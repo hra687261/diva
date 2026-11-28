@@ -1,0 +1,20 @@
+$ diva c run call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+
+$ diva c check call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+
+$ diva c opt call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+
+$ diva c hints call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+
+$ diva c cert --check call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+

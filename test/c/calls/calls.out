@@ -1,0 +1,37 @@
+$ diva c run calls.c
+12201
+[exit 0]
+
+$ diva c check calls.c
+calls.c:8:16-21: `a % b` may fail
+calls.c:8:16-21: `a % b`: possible division by zero (divisor: [-∞, +∞])
+calls.c:13:9-24: `n * fact(n - 1)`: may overflow 32-bit integers (result: [2, +∞])
+calls.c:24:9-20: `gcd(84, 36)`: the function called may fail (in the call `main`)
+calls.c:24:9-27: `gcd(84, 36) * 1000`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `main`)
+calls.c:24:30-37: `fact(5)`: the function called may fail (in the call `main`)
+calls.c:24:9-37: `gcd(84, 36) * 1000 + fact(5)`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `main`)
+calls.c:24:9-57: `gcd(84, 36) * 1000 + fact(5) + square(square(3))`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `main`)
+[exit 1]
+
+$ diva c opt calls.c
+(let rec gcd a = (fun b -> (let %k = (fun _ -> ((gcd b) (let %a = a in (let %b = b in (let _ = (assert (if (%a = -2147483648) then (%b <> -1) else true)) in (%a mod %b)))))) in (if (b = 0) then a else (%k ())))) in (let rec fact n = (let %k = (fun _ -> (let %r = (n * (fact (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (if (n <= 1) then 1 else (%k ()))) in (let square = (fun x -> (let %r = (x * x) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let nothing = (fun x -> (let %k = (fun _ -> ()) in (if (x > 0) then () else (%k ())))) in (let main = (fun _ -> (let _ = (nothing 3) in (let %r = ((let %r = ((let %r = (((gcd 84) 36) * 1000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (fact 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (square (square 3))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (main ()))))))
+[exit 0]
+
+$ diva c hints calls.c
+a#1 : [-∞, +∞]
+$gcd#0 : [-∞, +∞]
+b#2 : [-∞, +∞]
+_#3 : ()
+n#5 : [-∞, 5]
+$fact#4 : [-∞, +∞]
+_#6 : ()
+x#7 : [3, +∞]
+x#8 : 3
+_#9 : ⊥
+_#10 : ()
+[exit 0]
+
+$ diva c cert --check calls.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+

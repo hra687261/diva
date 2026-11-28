@@ -75,9 +75,14 @@ def unsupported (t : Json) (what : String) : M α :=
 def node (t : Json) (e : Expr) (kids : List LExpr) : LExpr :=
   ⟨e, .node (span t) (kids.map (·.loc))⟩
 
-/-- The names in scope: the id of their declaration in clang's tree, and their name in
-    the core language. A name of C refers to its declaration by its id. -/
-abbrev Env := List (String × String)
+/-- What the code can refer to. -/
+structure Env where
+  /-- The locals in scope: the id of their declaration in clang's tree, and their name in
+      the core language. A name of C refers to its declaration by its id. -/
+  locals : List (String × String) := []
+  /-- The functions defined before the code, and the function of the code: the code can
+      call them. A function has its name of C in the core language. -/
+  fns : List String := []
 
 /-- The operator of the C operator `op`, on `int`s. -/
 def arith : String → Option BinOp
@@ -117,6 +122,15 @@ def cmp : String → Option BinOp
   | "==" => some .eq | "!=" => some .ne
   | _ => none
 
+/-- The name of the function that `t` refers to, with the conversion of clang around it. -/
+partial def calleeName (t : Json) : Option String :=
+  match kind t, inner t with
+  | "ImplicitCastExpr", [a] => calleeName a
+  | "DeclRefExpr", [] =>
+    let d := field t "referencedDecl"
+    if (d.bind (str · "kind")) == some "FunctionDecl" then d.bind (str · "name") else none
+  | _, _ => none
+
 /-- The node `t` is a condition of C: a comparison, `&&`, `||` or `!`. Its value is `0` or
     `1`, and `cond` gives it as a boolean. -/
 def isCond (t : Json) : Bool :=
@@ -148,7 +162,7 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     | none => unsupported t "this constant"
   | "ParenExpr", [a] => expr env a
   | "DeclRefExpr", [] =>
-    match ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env) with
+    match ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals) with
     | some x => return ⟨.var x, .leaf (span t)⟩
     | none => unsupported t "this name"
   -- a name read as a value
@@ -173,7 +187,19 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     | op => unsupported t s!"the operator `{op.getD ""}`"
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
+  | "CallExpr", _ => call env t
   | k, _ => unsupported t s!"this expression ({k})"
+
+/-- The call `t` of a function defined before it: `f(a, b)` is `f a b`, and `f()` is
+    `f ()`. The arguments are computed from the first to the last (C doesn't say in which
+    order). -/
+partial def call (env : Env) (t : Json) : M LExpr := do
+  let callee :: args := inner t | unsupported t "this call"
+  let some f := calleeName callee | unsupported callee "a call of this (only of a function)"
+  unless env.fns.contains f do
+    unsupported callee s!"a call of `{f}`, which isn't defined before it"
+  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (expr env)
+  return args.foldl (fun g a => node t (.app g.expr a.expr) [g, a]) ⟨.var f, .leaf (span callee)⟩
 
 /-- The condition `t` as a boolean: a comparison, `&&` and `||` (which compute their right
     side only if they need it), `!`, or an `int` that holds if it isn't `0`. -/
@@ -233,7 +259,7 @@ def letin (t : Json) (x : String) (e rest : LExpr) : LExpr :=
     around it. -/
 partial def local? (env : Env) (t : Json) : Option String :=
   match kind t, inner t with
-  | "DeclRefExpr", [] => ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env)
+  | "DeclRefExpr", [] => ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals)
   | "ParenExpr", [a] => local? env a
   | _, _ => none
 
@@ -259,6 +285,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S LExpr) : S LExpr := do
       let o := if op == "++" then BinOp.add else .sub
       return letin t x (update x o (int t 1)) (← k env)
     else return letin t "_" (← expr env t) (← k env)
+  | "CallExpr", _, _ => return letin t "_" (← call env t) (← k env)
   | _, _, _ => return letin t "_" (← expr env t) (← k env)
 
 /-- The locals declared by `ds` (`int x = e, y;`), then `k`. A local without a value is
@@ -275,7 +302,7 @@ def decls (env : Env) (ds : List Json) (k : Env → S LExpr) : S LExpr := do
       | [e] => expr env e
       | _ => pure (int d 0)
     let y ← fresh x
-    return letin d y e (← decls ((id, y) :: env) ds k)
+    return letin d y e (← decls { env with locals := (id, y) :: env.locals } ds k)
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
 partial def assigned (t : Json) : List String :=
@@ -344,9 +371,10 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
   | "CompoundStmt", ss => stmts jumps env ss fun _ => k env
   | "DeclStmt", ds => decls env ds k
   | "ReturnStmt", [e] => expr env e
+  | "ReturnStmt", [] => return ⟨.unit, .leaf (span s)⟩
   -- `if`: both branches end with the call of the join point of the code after the `if`
   | "IfStmt", c :: t :: e =>
-    let xs := env.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
+    let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
     let (kn, fn, call) ← join s xs (← k env)
     let c ← cond env c
     let t ← stmt jumps env t fun _ => pure call
@@ -382,7 +410,7 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
     condition holds. `break` is `%k x y`, and `continue` is `inc; %loop x y`. -/
 partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Option Json)
     (k : Env → S LExpr) : S LExpr := do
-  let xs := env.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
+  let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall s xs
   let c ← match c with
@@ -397,7 +425,7 @@ partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Opti
 /-- The loop `do b while (c)`: as `loop`, with the test of `c` after `b`. `continue` goes
     to the test. -/
 partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S LExpr) : S LExpr := do
-  let xs := env.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
+  let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall s xs
   let test := ite s (← cond env c) again exit
@@ -420,29 +448,45 @@ def body (f : String) (env : Env) (names : List String) (t : Json) : M LExpr :=
   let fallOff : LExpr := if f == "main" then int t 0 else ⟨.unit, .leaf (span t)⟩
   (stmt none env t fun _ => pure fallOff).run' names
 
+/-- The names of the functions that `e` calls. -/
+partial def calls : Expr → List String
+  | .app (.var f) a => f :: calls a
+  | e => (Expr.kids e).flatMap calls
+
 /-- The type `int` of C, for the hints of `--entry`: the integers of 32 bits. -/
 def intTy : Ty := .range IntType.int32.min IntType.int32.max
 
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. -/
-def function (t : Json) : M (String × Item × Loc × List TypeHint) := do
+def function (fns : List String) (t : Json) : M (String × Item × Loc × List TypeHint) := do
   let some f := str t "name" | unsupported t "a function without a name"
-  unless (qualType t).startsWith "int (" do
-    unsupported t s!"the type `{qualType t}` (only functions that return an `int`)"
+  unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
+    unsupported t s!"the type `{qualType t}` (only functions that return an `int` or `void`)"
   let params := (inner t).filter (kind · == "ParmVarDecl")
-  let env ← params.mapM fun p => do
+  let locals ← params.mapM fun p => do
     unless qualType p == "int" do unsupported p s!"the type `{qualType p}`"
     let some id := str p "id" | unsupported p "a parameter without an id"
     let some x := str p "name" | unsupported p "a parameter without a name"
     return (id, x)
   let some b := (inner t).getLast? | unsupported t "a function without a body"
-  let b ← body f env (env.map (·.2)) b
-  let names := if env.isEmpty then ["_"] else env.map (·.2)
-  let e := names.foldr (fun x b => node t (.lam x b.expr) [b]) b
+  let names := locals.map (·.2)
+  let b ← body f { locals, fns := f :: fns } names b
   let sp := span t
-  let types := env.map fun (_, x) => { start := sp.start, stop := sp.stop, name := x, ty := intTy }
-  return (f, .decl (.val f e.expr) none, e.loc, types)
+  let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
+  let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
+  -- a function that calls itself: `let rec f x = fun y -> body`
+  if (calls b.expr).contains f then
+    let (x, ys) := match names with
+      | x :: ys => (x, ys)
+      | [] => ("_", [])
+    let e := lams ys
+    -- the type of `x` is keyed by the span of the body of `let rec` (see `paramTypes`)
+    let ts := (names.head?.map (types e.loc.span)).toList ++ ys.map (types sp)
+    return (f, .decl (.recFn f x e.expr) none, e.loc, ts)
+  else
+    let e := lams (if names.isEmpty then ["_"] else names)
+    return (f, .decl (.val f e.expr) none, e.loc, names.map (types sp))
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -467,12 +511,16 @@ def translate (tu : Json) (path : String) : M (List (Item × Loc) × List TypeHi
   let mut items := #[]
   let mut types := #[]
   let mut main : Option Span := none
+  let mut fns := []
   for d in ofFile path (inner tu) do
     match kind d with
+    -- a declaration without body (a prototype) declares a function defined after it
     | "FunctionDecl" =>
-      let (f, i, l, ts) ← function d
+      if !(inner d).any (kind · == "CompoundStmt") then continue
+      let (f, i, l, ts) ← function fns d
       items := items.push (i, l)
       types := types ++ ts
+      fns := f :: fns
       if f == "main" then main := some (nameSpan d)
     | _ => unsupported d "this declaration (only functions)"
   -- the call has the span of the name `main`
