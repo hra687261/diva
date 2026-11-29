@@ -209,12 +209,14 @@ def proofEnv : IO Lean.Environment := do
 
 /-- Write the Lean file that `cmd` gives for the program to `outFile`. With `--check`,
     also run Lean on that file, so Lean's errors give positions in it, and print the
-    message `ok` if Lean accepts it (`runLean`). -/
-def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Parsed) :
-    IO UInt32 := do
+    message `ok` if Lean accepts it (`runLean`). If Lean rejects it, `explain` gives
+    lines printed before Lean's errors, from the source of the program. -/
+def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Parsed)
+    (explain : String → List String := fun _ => []) : IO UInt32 := do
   let path := p.positionalArg! "file" |>.as! String
   let output := outFile p path stdin
-  let r := cmd (← readSource path)
+  let src ← readSource path
+  let r := cmd src
   for l in r.err do IO.eprintln l
   if r.code != 0 then return r.code
   IO.FS.writeFile output ("\n".intercalate r.out)
@@ -225,6 +227,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
     IO.println ok
     return 0
   | some errors =>
+    for l in explain src do IO.println l
     IO.print errors
     return 1
 
@@ -244,13 +247,18 @@ def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
   else runWith (Commands.opt (infer := infer) (depth := depth p) (file := some (fileName p)) (read := ← reader l p)) p
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
-    With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept. -/
+    With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept.
+    If Lean rejects the file, the calls that `check` says may break a `requires` are
+    printed before Lean's errors. -/
 def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
-    writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some (fileName p)) (read := ← reader l p))
+    let (read, types) ← fileReader l p
+    writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some (fileName p)) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
+      (explain := Commands.brokenRequires (depth := depth p) (file := some (fileName p))
+        (read := read) (types := types))
   | some cmd => do
     let path := p.positionalArg! "file" |>.as! String
     let output := outFile p path "prove.lean"

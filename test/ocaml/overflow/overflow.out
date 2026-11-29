@@ -10,7 +10,7 @@ overflow.ml:13:3-47: `sum 10 + Int32.to_int (next32 Int32.max_int)`: may overflo
 [exit 1]
 
 $ diva ocaml opt overflow.ml
-(let rec sum n = (let _ = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + 2147483648) in (let _ = (assert (%r <= 4611686018427387903)) in %r))))))
+(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + 2147483648) in (let _ = (assert (%r <= 4611686018427387903)) in %r))))))
 [exit 0]
 
 $ diva ocaml hints overflow.ml
@@ -31,6 +31,6 @@ No usable constraints found. You may need to unfold definitions so `omega` can s
 [exit 1]
 
 $ diva ocaml print overflow.ml
-(let rec sum n = (let _ = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))))
+(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))))
 [exit 0]
 

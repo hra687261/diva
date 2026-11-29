@@ -115,6 +115,19 @@ def check (src : String) (file : Option String := none)
     let fails := Report.mayFailUnproved σ e (depth := depth)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
+/-- The messages of `check` about the calls of the program `src` that may break a
+    `requires` (`Report.brokenRequires`), without the other messages of `check`.
+    `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
+    of the top-level expressions fail. `src` is the text of the whole file. -/
+def brokenRequires (src : String) (file : Option String := none)
+    (read : Reader := parseItemsLoc) (types : List TypeHint := []) (depth : Nat := 5) :
+    List String :=
+  match readEntries read src file types [] with
+  | .error _ => []
+  | .ok (⟨e, l⟩, σ) =>
+    Report.brokenRequires σ e (l := l) (place := place src file) (code := Span.text src)
+      (depth := depth)
+
 /-- `diva check --oracle`: parse the program `src`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
     round, then what `check` prints with the last hints, with the positions in `file`. -/

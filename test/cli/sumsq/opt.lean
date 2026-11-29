@@ -6,7 +6,7 @@ that `optimized` is equivalent to `source`. -/
 
 /-- The program. -/
 def source : Diva.Expr :=
-  (.letrec "sumsq#0" "n#1" (.lam "acc#2" (.letin "_" (.assert (.binop .le (.var "n#1") (.int 10))) (.letin "_" (.assert (.binop .ge (.var "acc#2") (.int 0))) (.ite (.binop .eq (.var "n#1") (.int 0)) (.var "acc#2") (.letin "acc" (.binop .add (.var "acc#2") (.binop .mul (.var "n#1") (.var "n#1"))) (.ite (.binop .lt (.var "acc") (.int 0)) (.int 0) (.app (.app (.var "sumsq#0") (.binop .sub (.var "n#1") (.int 1))) (.var "acc")))))))) (.app (.app (.var "sumsq#0") (.int 10)) (.int 0)))
+  (.letrec "sumsq#0" "n#1" (.lam "acc#2" (.letin "%requires" (.assert (.binop .le (.var "n#1") (.int 10))) (.letin "%requires" (.assert (.binop .ge (.var "acc#2") (.int 0))) (.ite (.binop .eq (.var "n#1") (.int 0)) (.var "acc#2") (.letin "acc" (.binop .add (.var "acc#2") (.binop .mul (.var "n#1") (.var "n#1"))) (.ite (.binop .lt (.var "acc") (.int 0)) (.int 0) (.app (.app (.var "sumsq#0") (.binop .sub (.var "n#1") (.int 1))) (.var "acc")))))))) (.app (.app (.var "sumsq#0") (.int 10)) (.int 0)))
 
 /-- The hints of the analysis. `opt` uses them to choose what to rewrite. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := [

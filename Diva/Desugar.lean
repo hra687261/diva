@@ -27,6 +27,38 @@ def Term.toExpr (ren : List (String × String)) : Term → Expr
   | .not a => notExpr (a.toExpr ren)
   | .length a => .listLen (a.toExpr ren)
 
+/-- The name of the `let` that checks a `requires` at the start of a function's body:
+    `let %requires = assert t in body`. `check` recognises the check by this name, and
+    reports it at the call that breaks it (`Report.diagnose`). -/
+def requiresMark : String := "%requires"
+
+/-- The condition `e` of a `requires` check, as the contract writes it: `Term.toExpr`
+    backwards. `if a then b else false` is `a && b`, and `if a then true else b` is
+    `a || b`. `clean` removes the `#n` suffixes of the names. -/
+def condText (clean : String → String) : Expr → String
+  | .int n => toString n
+  | .bool b => toString b
+  | .var x => clean x
+  | .binop op a b => s!"{inner a (condText clean a)} {ppBinOp op} {inner b (condText clean b)}"
+  | .ite a (.bool false) (.bool true) => s!"not {inner a (condText clean a)}"
+  | .ite a b (.bool false) => s!"{logic a (condText clean a)} && {logic b (condText clean b)}"
+  | .ite a (.bool true) b => s!"{logic a (condText clean a)} || {logic b (condText clean b)}"
+  | .listLen a => s!"length {inner a (condText clean a)}"
+  | e => clean (ppExpr e)
+where
+  /-- The text `s` of `e`, inside a larger condition: in parentheses, unless `e` is a
+      number, a boolean or a name. -/
+  inner (e : Expr) (s : String) : String :=
+    match e with
+    | .int _ | .bool _ | .var _ => s
+    | _ => s!"({s})"
+  /-- The text `s` of `e`, as a side of `&&` or `||`: in parentheses if `e` is itself an
+      `&&`, an `||` or a `not` (an `if`). -/
+  logic (e : Expr) (s : String) : String :=
+    match e with
+    | .ite .. => s!"({s})"
+    | _ => s
+
 /-- `e` with `k` applied inside its leading `fun`s: `fun x -> fun y -> b` gives
     `fun x -> fun y -> k b`. -/
 def insideLams (k : Expr → Expr) : Expr → Expr
@@ -40,14 +72,15 @@ def lamParams : Expr → List String
 
 /-- The declaration `b`, where the `requires` of its contract `sp` are checked at the
     start of its body, once all its parameters are given: `requires t` becomes
-    `assert t;`. So in the body, after the checks, the precondition holds. A call that
-    breaks the precondition fails, as in Eiffel or SPARK. `ensures` isn't checked. -/
+    `let %requires = assert t in` (`requiresMark`). So in the body, after the checks, the
+    precondition holds. A call that breaks the precondition fails, as in Eiffel or SPARK.
+    `ensures` isn't checked. -/
 def Binding.withRequires (b : Binding) : Option Spec → Binding
   | none => b
   | some sp =>
     let check (params : List String) (body : Expr) : Expr :=
       let ren := sp.params.zip params
-      sp.requires.foldr (fun t e => .letin "_" (.assert (t.toExpr ren)) e) body
+      sp.requires.foldr (fun t e => .letin requiresMark (.assert (t.toExpr ren)) e) body
     match b with
     | .val f e => .val f (insideLams (check (lamParams e)) e)
     | .recFn f x e => .recFn f x (insideLams (check (x :: lamParams e)) e)

@@ -24,7 +24,7 @@ def checked (bits : Nat) (s : String) : String :=
 #guard checked 4 "7 mod 2 < 1" == "((7 mod 2) < 1)"
 -- a contract keeps integers without bound
 #guard checked 4 "let f x = x\n(*@ requires x + 1 > 0 *)" ==
-  "(let f = (fun x -> (let _ = (assert ((x + 1) > 0)) in x)) in f)"
+  "(let f = (fun x -> (let %requires = (assert ((x + 1) > 0)) in x)) in f)"
 
 -- `7 + 1` doesn't fit in 4 bits: `run` fails, and `check` says why
 #guard run "7 + 1" (read := bitsReader 4) == { err := ["runtime error: assertion failed"], code := 1 }

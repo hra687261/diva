@@ -25,9 +25,9 @@ open Diva Commands
 -- a message shows the source text, on one line
 #guard (check "let f y = (10\n  / y) in f 0").out.head? ==
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
--- a check that DIVA adds for a `requires` has no source text: it is printed
+-- a call that breaks a `requires` is reported at the call, with the values of the parameters
 #guard (check (file := some "f.ml") "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0").out ==
-  ["f.ml:1:10-10: `(assert (x <> 0))` may fail (in the call `f 0`)",
+  ["f.ml:3:3-6: `f 0`: may break the requires `x <> 0` (x: 0)",
    "f.ml:1:10-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
 -- a comment after an expression isn't in its span
 #guard check (file := some "f.ml") "let f y = 10 / y (* y = 0 *)\n;; f 0" == {
@@ -43,7 +43,7 @@ open Diva Commands
   { out := ["(let f = (fun x -> (x + 1)) in (f 3))"] }
 -- `f (0 - 1)` fails the check, so the check is kept
 #guard opt "let f x = x + 1\n(*@ r = f x\n    requires x >= 0 *)\n;; f (0 - 1)" ==
-  { out := ["(let f = (fun x -> (let _ = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
+  { out := ["(let f = (fun x -> (let %requires = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
 
 -- `hints`: one line per hint, names with their `#n` suffix, `$f` for results
 #guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#0 : [3, 7]"] }
