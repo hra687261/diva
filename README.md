@@ -1,1 +1,158 @@
-# diva
+# DIVA
+
+DIVA is a (protoype) program verification and analysis tool for a subset of C
+and OCaml, written in Lean4.
+It runs programs, proves that they can't crash (runtime errors: division by
+zero, failed `assert`, type errors, uncaught exceptions, integer overflow),
+proves that functions meet their contracts, and optimises programs and proves
+the validity of the optimizations.
+Its outputs are Lean files that the Lean kernel checks.
+
+Contracts are written in a subset of
+[Gospel](https://ocaml-gospel.github.io/gospel/) for OCaml contracts and a
+subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
+
+The trusted base is the Lean kernel and the semantics of the core language
+([Diva/Semantics.lean](Diva/Semantics.lean)). Everything else is either proved
+against that semantics or untrusted, with its output checked.
+
+## Build
+
+```bash
+nix develop
+lake build
+```
+
+## Example
+
+Given the test [buggy.ml](test/cli/buggy/buggy.ml):
+```ocaml
+let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t
+let rec sum l = match l with [] -> 0 | x :: xs -> x + sum xs
+let average l = sum l / count l
+
+let a = average [1; 2; 3]
+let b = average []
+;;
+a + b
+```
+After `lake build`:
+```
+$ .lake/build/bin/diva check test/cli/buggy/buggy.ml
+buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: [0, +∞]) (in the call `average [1; 2; 3]`)
+buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: [0, +∞]) (in the call `average []`)
+```
+
+In C, with contracts in ACSL, as in [contracts.c](test/c/contracts/contracts.c):
+```c
+/*@ requires 0 <= x && x <= 1000;
+    ensures \result == 2 * x; */
+int twice(int x) { return x * 2; }
+
+/*@ requires 0 <= a && a <= 100 && 0 <= b && b <= 100;
+    ensures \result >= a && \result >= b && \result <= 100; */
+int max(int a, int b) {
+  if (a > b) return a;
+  return b;
+}
+
+int main(void) { return twice(3) + max(1, 2); }
+```
+```
+$ .lake/build/bin/diva c prove --check -o prove.lean test/c/contracts/contracts.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+```
+`prove` also proves that no `int` operation overflows: `x * 2` because `requires` bounds
+`x`, and the sum in `main` because the `ensures` bound the results.
+
+A call that breaks a `requires` is reported at the call, with the clause it may break and
+the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c), where `main`
+calls `twice(2000)`:
+```
+$ .lake/build/bin/diva c check test/c/bad_call/bad_call.c
+test/c/bad_call/bad_call.c:8:24-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:4:4-32 (x: 2000)
+```
+When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
+
+## Commands
+
+| command | does |
+|---|---|
+| `diva run FILE` | evaluate the program and print its value |
+| `diva print FILE` | print the program as DIVA reads it |
+| `diva check FILE` | prove that the program can't fail, or say where it may |
+| `diva hints FILE` | print the hints the analysis infers: the values of parameters and results |
+| `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
+| `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
+| `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
+| `diva spec --oracle CMD FILE` | an LLM writes missing contracts, and Lean checks them |
+| `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an LLM writes a body, and Lean checks that it meets the contract |
+| `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
+| `diva c CMD FILE.c` | the same commands (but `spec` and `synth`) on a C file, read by clang and the C frontend |
+
+Options of `check`:
+- `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
+  of a library;
+- `--oracle CMD`: ask a command (such as an LLM), for hints when the check fails;
+- `--depth N`: how deep the hints describe nested data.
+
+`--oracle CMD` runs the shell command `CMD` (such as an LLM) with a question on its standard
+input, and reads the answer from its standard output (as a json object the format of which is
+described in the question).
+DIVA checks the answer, and if it is rejected, asks again with the reason at most `--rounds N`
+times (3 by default).
+`--timeout S` ensures that the call to `CMD` does not take longer than `S` seconds.
+
+## How it works
+
+- **Core language** ([Ast.lean](Diva/Ast.lean), [Semantics.lean](Diva/Semantics.lean)):
+  an untyped ML with integers, booleans, lists, closures, arrays, refs, constructors
+  and exceptions, and a big-step semantics `Eval`.
+- **Frontends:** the parser of DIVA's native language ([Parser.lean](Diva/Parser.lean)),
+  an OCaml frontend ([frontend/ocaml](frontend/ocaml)) that type-checks the file with
+  the OCaml compiler and prints the core program as S-expressions (library functions are
+  written in OCaml in [prelude.ml](frontend/ocaml/prelude.ml)), and a C frontend
+  ([C.lean](Diva/C.lean)) that reads the typed tree of clang (`-ast-dump=json`).
+  In C, each `int` operation checks that its result fits in 32 bits, locals and loops
+  are translated in continuation-passing style, and contracts are read by
+  [Acsl.lean](Diva/Acsl.lean). It supports functions on `int`s, with `if`, loops, calls
+  and recursion: no pointers, arrays or structs yet.
+- **Abstract interpretation** ([AbsInt/](Diva/AbsInt)): an untrusted inference finds
+  hints (intervals, kinds of values, function summaries). A checker, proved sound,
+  checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
+  lists and ADT values are analysed too, but that part isn't proved yet.
+- **Deductive verification** ([Wp.lean](Diva/Wp.lean), [Prove.lean](Diva/Prove.lean)):
+  a weakest-precondition calculus proves that each function with a contract, called on
+  arguments that satisfy its `requires`, gives a result that satisfies its `ensures`.
+- **Optimiser** ([Opt.lean](Diva/Opt.lean)): the program is rewritten with what the
+  analysis proved about its values: constants are folded, dead branches and proved
+  `assert`s are removed. The result is proved equivalent to the program
+  (`optimize_correct`).
+- **LLMs** are untrusted oracles: their hints, contracts and proofs are checked.
+
+## Tests
+
+```bash
+lake build DivaTest   # unit tests (#guard)
+test/cli.sh           # end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
+```
+
+`test/diff.sh` runs the programs of `test/diff/` under OCaml and under `diva ocaml run`,
+and compares their results.
+
+## TODO
+
+- C: unsigned integers, casts, arrays, pointers, structs, global variables, `switch`.
+- C: calls to functions defined later and mutual recursion.
+- `prove`: loop invariants, divisions by a variable, `void` functions with a contract.
+- `check`: narrow the values after a `requires`, and avoid copying the code after each
+  `if` (its size doubles with each `if`).
+- OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
+  equality, strings, several files.
+- Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
