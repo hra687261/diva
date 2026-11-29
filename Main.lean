@@ -88,12 +88,16 @@ def runWith' (cmd : String → IO Commands.Result) (p : Parsed) : IO UInt32 := d
   for l in r.err do IO.eprintln l
   return r.code
 
+/-- The value of the flag `--fuel`: how deep a run may go (100000 by default). -/
+def fuel (p : Parsed) : Nat :=
+  (p.flag? "fuel").map (·.as! Nat) |>.getD 100000
+
 /-- Runs `cmd` on the file given as argument, and prints its result. -/
 def runWith (cmd : String → Commands.Result) : Parsed → IO UInt32 :=
   runWith' fun src => pure (cmd src)
 
 def runRun (l : Lang) (p : Parsed) : IO UInt32 := do
-  runWith (Commands.run (file := some (fileName p)) (read := ← reader l p)) p
+  runWith (Commands.run (fuel := fuel p) (file := some (fileName p)) (read := ← reader l p)) p
 
 /-- The result of `reader`, or `none` if `seconds` seconds pass first (no limit if
     `seconds` is `none`). A second task, `timer`, sleeps for `seconds` seconds.
@@ -310,6 +314,9 @@ def roundsDoc := "How many times to ask the oracle (3 by default)."
 def depthDoc :=
   "How deep the inferred hints describe the parts of lists and other ADT values (5 by default). Deeper hints are more precise for nested data, but the inference is slower."
 
+def fuelDoc :=
+  "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it."
+
 def entryDoc :=
   "Functions that other code may call, as in a library, separated by commas: after the top-level code, each one is checked for all the arguments of its OCaml type (with `diva ocaml`), or for any argument. Without it, a function that nothing calls never runs, so it can't fail."
 
@@ -338,6 +345,7 @@ def runCmd (l : Lang) : Cmd :=
   run VIA go;
   "Evaluate the program and print its return value."
   FLAGS:
+    fuel : Nat; fuelDoc
     quiet; quietDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."

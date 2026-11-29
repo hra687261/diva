@@ -49,11 +49,6 @@ structure Result where
   code : UInt32 := 0
   deriving Inhabited, BEq, Repr
 
-/-- Evaluation fuel bound. -/
-def fuel : Nat := 100000
--- TODO: should be determined through the cli, and the default value should be
--- set there
-
 /-- A parse error of the program in `file` (`msg` gives the line and the column). -/
 def parseError (file : Option String) (msg : String) : Result :=
   { err := [match file with | some f => s!"{f}:{msg}" | none => msg], code := 1 }
@@ -66,9 +61,10 @@ def withParse (file : Option String) (src : String) (cmd : Expr → Result)
   | .error msg => parseError file msg
 
 /-- `diva run`: parse the program `src`, run it, and print the value it returns. If
-    the run fails, or takes more than `fuel` steps, print why and exit with code 1. -/
+    the run fails, or goes deeper than `fuel` (option `--fuel`), print why and exit with
+    code 1. -/
 def run (src : String) (file : Option String := none)
-    (read : Reader := parseItemsLoc) : Result :=
+    (read : Reader := parseItemsLoc) (fuel : Nat) : Result :=
   withParse file src (read := read) fun e =>
     match eval fuel [] [] e with
     | .ok v _ => { out := [Report.clean (toString v)] }

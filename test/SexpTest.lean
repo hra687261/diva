@@ -18,7 +18,7 @@ private def sexp := "(program
 private def read (s : String) : Reader := fun _ => Sexp.items s
 
 -- the commands work on the program read, with the positions in `src`
-#guard run src (read := read sexp) ==
+#guard run (fuel := 1000) src (read := read sexp) ==
   { err := ["runtime error: division by zero"], code := 1 }
 #guard check src (file := some "f.ml") (read := read sexp) ==
   { out := ["f.ml:1:10-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"],
@@ -48,7 +48,7 @@ private def err (s : String) : String :=
 #guard (check "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 127) (int 4 5 1)))))")).out ==
   ["`(127 + 1)`: may overflow 8-bit integers (result: 128)"]
-#guard run "" (read := read "(program
+#guard run (fuel := 1000) "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 126) (int 4 5 1)))))") == { out := ["127"] }
 
 -- the types of the parameters (`TypeHints.lean`): the item `(types ...)` isn't a

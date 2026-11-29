@@ -4,11 +4,11 @@ import Diva.AbsInt.ItvDomain
 open Diva Commands
 
 -- `run`: the value, or a runtime error with exit code 1
-#guard run "let f x = x * 2 in f 21" == { out := ["42"] }
-#guard run "1 / 0" == { err := ["runtime error: division by zero"], code := 1 }
-#guard run "let rec f x = f x in f 0" == { err := ["out of fuel"], code := 1 }
-#guard run "1 +" == { err := ["1:2: parse error"], code := 1 }
-#guard run "let x = 1\n  in x +" == { err := ["2:7: parse error"], code := 1 }
+#guard run (fuel := 1000) "let f x = x * 2 in f 21" == { out := ["42"] }
+#guard run (fuel := 1000) "1 / 0" == { err := ["runtime error: division by zero"], code := 1 }
+#guard run (fuel := 1000) "let rec f x = f x in f 0" == { err := ["out of fuel"], code := 1 }
+#guard run (fuel := 1000) "1 +" == { err := ["1:2: parse error"], code := 1 }
+#guard run (fuel := 1000) "let x = 1\n  in x +" == { err := ["2:7: parse error"], code := 1 }
 
 -- `check`: exit code 1 if the program may fail
 #guard check "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }
@@ -76,8 +76,8 @@ list := false, fn := false, loc := false, ctor := false, len := .bot })]"
 
 -- `requires` is checked when the function is called: a call that breaks it fails. The
 -- header `r = f y` names the parameter `y`, which is `x` in the code.
-#guard run "let f x = x\n(*@ requires x >= 0 *)\n;; f (0 - 1)" ==
+#guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f (0 - 1)" ==
   { err := ["runtime error: assertion failed"], code := 1 }
-#guard run "let f x = x\n(*@ r = f y\n    requires y >= 0 *)\n;; f (0 - 1)" ==
+#guard run (fuel := 1000) "let f x = x\n(*@ r = f y\n    requires y >= 0 *)\n;; f (0 - 1)" ==
   { err := ["runtime error: assertion failed"], code := 1 }
-#guard run "let f x = x\n(*@ requires x >= 0 *)\n;; f 2" == { out := ["2"] }
+#guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f 2" == { out := ["2"] }

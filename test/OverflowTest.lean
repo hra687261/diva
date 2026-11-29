@@ -27,7 +27,7 @@ def checked (bits : Nat) (s : String) : String :=
   "(let f = (fun x -> (let %requires = (assert ((x + 1) > 0)) in x)) in f)"
 
 -- `7 + 1` doesn't fit in 4 bits: `run` fails, and `check` says why
-#guard run "7 + 1" (read := bitsReader 4) == { err := ["runtime error: assertion failed"], code := 1 }
+#guard run (fuel := 1000) "7 + 1" (read := bitsReader 4) == { err := ["runtime error: assertion failed"], code := 1 }
 #guard (check "7 + 1" (read := bitsReader 4)).out == ["`7 + 1`: may overflow 4-bit integers (result: 8)"]
 #guard (check "7 + 1" (read := bitsReader 5)).out == ["no runtime error is possible"]
 -- `min / -1` is the only `/` that overflows
