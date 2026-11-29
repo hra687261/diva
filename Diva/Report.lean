@@ -112,17 +112,23 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
       let vc := aevalExt H σ c
       let values := ", ".intercalate
         ((freeNames [] c).eraseDups.map fun y => s!"{clean y}: {aevalExt H σ (.var y)}")
-      let req := s!"`{condText clean c}`"
+      -- the clause as the contract writes it, and where it is, if the file has it
+      let clause := (l.kid 0).span
+      let req := match code clause with
+        | "" => s!"the requires `{condText clean c}`"
+        | s => match place clause with
+          | "" => s!"`{s}`"
+          | p => s!"`{s}` at {p}"
       let broken :=
-        if !vc.within Flat.anyBool then [msg l s!"the requires {req} may not be a boolean ({vc})"]
+        if !vc.within Flat.anyBool then [msg l s!"{req} may not be a boolean ({vc})"]
         else if vc.ff then
           [match call with
            | some sp =>
              let what := match code sp with
                | "" => "the call"
                | s => s!"`{s}`"
-             atSpan sp s!"{what}: may break the requires {req} ({values})" .requires
-           | none => msg l s!"a call may break the requires {req} ({values})" .requires]
+             atSpan sp s!"{what}: may break {req} ({values})" .requires
+           | none => msg l s!"a call may break {req} ({values})" .requires]
         else []
       diagnose H place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
         diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)

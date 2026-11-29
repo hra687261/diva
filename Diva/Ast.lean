@@ -1,5 +1,11 @@
 namespace Diva
 
+/-- A part of the source: the bytes from `start` to `stop`. -/
+structure Span where
+  start : Nat
+  stop : Nat
+  deriving Inhabited, Repr, BEq
+
 /-- Binary operators. -/
 inductive BinOp where
   | add | sub | mul | div | mod
@@ -205,7 +211,16 @@ structure Spec where
   params : List String := []
   requires : List Term := []
   ensures : List Term := []
-  deriving Inhabited, Repr, BEq
+  /-- The spans of the `requires` clauses in the file, in the same order as `requires`.
+      Empty if they aren't known, as for a contract that DIVA infers. -/
+  requiresSpans : List Span := []
+  deriving Inhabited, Repr
+
+/-- Two contracts are equal if they have the same header and the same clauses. Where
+    the clauses are in the file doesn't count. -/
+instance : BEq Spec where
+  beq a b := a.result == b.result && a.name == b.name && a.params == b.params &&
+    a.requires == b.requires && a.ensures == b.ensures
 
 /-- A declaration `let f ... = e` or `let rec f x ... = e`, without what follows
     it. -/

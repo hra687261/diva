@@ -101,14 +101,16 @@ def insideLamsLoc (kl : Loc → Loc) : Expr → Loc → Loc
   | _, l => kl l
 
 /-- The positions of `b.withRequires sp`, from the positions `l` of the expression
-    bound by `b`. The checks get an empty span at the start of the body: they are added
-    there, and have no source text. -/
+    bound by `b`. The check of a `requires` gets the span of its clause in the contract,
+    if the contract has its spans (`Spec.requiresSpans`). Otherwise it gets an empty span
+    at the start of the body, where it is added. -/
 def Binding.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
   | none => l
   | some sp =>
     let check (bl : Loc) : Loc :=
       let start : Span := ⟨bl.span.start, bl.span.start⟩
-      sp.requires.foldr (fun _ r => .node bl.span [.node start [.leaf start], r]) bl
+      let spans := sp.requires.zipIdx.map fun (_, i) => sp.requiresSpans.getD i start
+      spans.foldr (fun c r => .node bl.span [.node c [.leaf c], r]) bl
     match b with
     | .val _ e | .recFn _ _ e => insideLamsLoc check e l
 

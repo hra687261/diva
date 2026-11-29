@@ -539,10 +539,11 @@ def specHeader : P (String × String × List String) := do
   let xs ← takeMany specIdent
   return (r, f, xs.toList)
 
-/-- A clause `requires t` (`true`) or `ensures t` (`false`). -/
-def clause : P (Bool × Term) :=
-  (do keyword "requires"; return (true, ← term)) <|>
-  (do keyword "ensures"; return (false, ← term))
+/-- A clause `requires t` (`true`) or `ensures t` (`false`), with the span of the clause. -/
+def clause : P (Bool × Term × Span) := do
+  let s ← pos
+  (do keyword "requires"; let t ← term; return (true, t, ← spanFrom s)) <|>
+  (do keyword "ensures"; let t ← term; return (false, t, ← spanFrom s))
 
 /-- A contract `(*@ r = f x requires ... ensures ... *)`. The header is optional. -/
 def specComment : P Spec := do
@@ -554,8 +555,9 @@ def specComment : P Spec := do
     | some (r, f, xs) => (r, some f, xs)
     | none => ("result", none, [])
   return { result, name, params,
-           requires := clauses.filterMap fun (r, t) => if r then some t else none,
-           ensures := clauses.filterMap fun (r, t) => if r then none else some t }
+           requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
+           ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
+           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
 
 /-- A declaration, with the contract after it, and the positions of the expression
     that it binds. -/

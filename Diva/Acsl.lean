@@ -86,24 +86,31 @@ partial def atomTerm : P Term :=
 
 end
 
-/-- A clause `requires t;` (`true`) or `ensures t;` (`false`). -/
-def clause : P (Bool × Term) :=
-  (do keyword "requires"; let t ← term; symbol ";"; return (true, t)) <|>
-  (do keyword "ensures"; let t ← term; symbol ";"; return (false, t))
+/-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with the span of the clause
+    in the text of the contract. -/
+def clause : P (Bool × Term × Span) := do
+  let s ← pos
+  (do keyword "requires"; let t ← term; let sp ← spanFrom s; symbol ";"; return (true, t, sp)) <|>
+  (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp))
 
-/-- The contract `/*@ ... */` of the function `f` of parameters `params`. -/
+/-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
+    clauses are in the text of the contract. -/
 def contract (f : String) (params : List String) : P Spec := do
   symbol "/*@"
   let clauses := (← takeMany clause).toList
   symbol "*/"
   return { result, name := some f, params,
-           requires := clauses.filterMap fun (r, t) => if r then some t else none,
-           ensures := clauses.filterMap fun (r, t) => if r then none else some t }
+           requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
+           ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
+           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
 
-/-- Parse the contract `s` of the function `f` of parameters `params`. -/
-def parse (f : String) (params : List String) (s : String) : Except String Spec :=
+/-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
+    byte `start` of the file, so `start` is added to the spans of the clauses. -/
+def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
+    Except String Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
-  | .ok sp => .ok sp
+  | .ok sp =>
+    .ok { sp with requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
   | .error err => .error (errorAt s err.pos.byteIdx)
 
 end Diva.Acsl

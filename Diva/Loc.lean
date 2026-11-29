@@ -12,12 +12,6 @@ A `Loc` node has a span, and the `Loc`s of the sub-expressions in constructor or
 
 namespace Diva
 
-/-- A part of the source: the bytes from `start` to `stop`. -/
-structure Span where
-  start : Nat
-  stop : Nat
-  deriving Inhabited, Repr, BEq
-
 /-- The positions of an expression: its span, and the positions of its
     sub-expressions. -/
 inductive Loc where

@@ -497,7 +497,7 @@ def function (src : String) (prevEnd : Nat) (fns : List String) (t : Json) :
     | none => pure none
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
-      match Acsl.parse f names text with
+      match Acsl.parse f names text off with
       | .ok sp => pure (some sp)
       | .error msg => throw (⟨off, off⟩, s!"the contract can't be read: {msg}")
   let sp := span t

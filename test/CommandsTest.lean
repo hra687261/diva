@@ -27,7 +27,7 @@ open Diva Commands
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters
 #guard (check (file := some "f.ml") "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0").out ==
-  ["f.ml:3:3-6: `f 0`: may break the requires `x <> 0` (x: 0)",
+  ["f.ml:3:3-6: `f 0`: may break `requires x <> 0` at f.ml:2:4-19 (x: 0)",
    "f.ml:1:10-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
 -- a comment after an expression isn't in its span
 #guard check (file := some "f.ml") "let f y = 10 / y (* y = 0 *)\n;; f 0" == {
