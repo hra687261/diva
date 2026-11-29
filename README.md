@@ -39,8 +39,7 @@ a + b
 After `lake build`:
 ```
 $ .lake/build/bin/diva check test/cli/buggy/buggy.ml
-buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: [0, +∞]) (in the call `average [1; 2; 3]`)
-buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: [0, +∞]) (in the call `average []`)
+test/cli/buggy/buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
 ```
 
 In C, with contracts in ACSL, as in [contracts.c](test/c/contracts/contracts.c):
@@ -96,7 +95,9 @@ Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
   of a library;
 - `--oracle CMD`: ask a command (such as an LLM), for hints when the check fails;
-- `--depth N`: how deep the hints describe nested data.
+- `--depth N`: how deep the hints describe nested data;
+- `--fuel N`: how deep a run may go (also for `run`). `check` runs the calls whose
+  arguments are literals, such as `count [1; 2; 3]`, and uses their results.
 
 `--oracle CMD` runs the shell command `CMD` (such as an LLM) with a question on its standard
 input, and reads the answer from its standard output (as a json object the format of which is
