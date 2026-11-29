@@ -76,10 +76,14 @@ def run (src : String) (file : Option String := none)
     | .outOfFuel => { err := ["out of fuel"], code := 1 }
 
 /-- How the reports print a span of `src`: `file:line:col-col`, or nothing without
-    `file`. -/
-def place (src : String) : Option String → Span → String
-  | some file, sp => sp.format src file
-  | none, _ => ""
+    `file`. The lines of `src` are indexed once, when `place src file` is computed, and
+    each span uses the index. -/
+def place (src : String) (file : Option String) : Span → String :=
+  match file with
+  | none => fun _ => ""
+  | some file =>
+    let fm := Lean.FileMap.ofString src
+    fun sp => sp.format src fm file
 
 /-- `diva print`: parse the program `src`, and print it as DIVA reads it: one expression,
     where the `requires` of the contracts are `assert`s. -/

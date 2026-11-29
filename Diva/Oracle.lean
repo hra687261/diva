@@ -76,9 +76,12 @@ def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
   let source := match src with
     | none => ""
     | some s => s!"The source, in `{s.file}`:\n\n{indent s.text}\n\n"
-  let place (sp : Span) : String := match src with
-    | none => ""
-    | some s => sp.format s.text s.file
+  -- the lines of the source are indexed once, for all the spans
+  let place : Span → String := match src with
+    | none => fun _ => ""
+    | some s =>
+      let fm := Lean.FileMap.ofString s.text
+      fun sp => sp.format s.text fm s.file
   let code (sp : Span) : String := match src with
     | none => ""
     | some s => sp.text s.text

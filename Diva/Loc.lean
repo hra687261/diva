@@ -1,4 +1,5 @@
 import Diva.Ast
+import Lean.Data.Position
 
 /-!
 # Source locations (untrusted)
@@ -45,20 +46,16 @@ structure Source where
   text : String
   loc : Loc
 
-/-- The line (from 1) and the column (from 0) of the byte `off` of `src`. -/
-def lineCol (src : String) (off : Nat) : Nat × Nat := Id.run do
-  let mut line := 1
-  let mut col := 0
-  let mut i := 0
-  for c in src.toList do
-    if i ≥ off then break
-    if c == '\n' then
-      line := line + 1
-      col := 0
-    else
-      col := col + 1
-    i := i + c.utf8Size
-  return (line, col)
+/-- The line (from 1) and the column (from 0, in characters) of the byte `off` of the
+    file whose lines are indexed by `fm` (`Lean.FileMap.ofString`). -/
+def FileMap.lineCol (fm : Lean.FileMap) (off : Nat) : Nat × Nat :=
+  let p := fm.toPosition ⟨off⟩
+  (p.line, p.column)
+
+/-- The line (from 1) and the column (from 0) of the byte `off` of `src`. It indexes the
+    lines of `src` each time: for several positions, use `FileMap.lineCol`. -/
+def lineCol (src : String) (off : Nat) : Nat × Nat :=
+  FileMap.lineCol (Lean.FileMap.ofString src) off
 
 /-- The end of the last character of `src` between the bytes `start` and `stop` that
     isn't a space or in a comment `(* ... *)`. A span ends after the spaces and comments
@@ -109,11 +106,12 @@ def Span.text (src : String) (s : Span) : String :=
   out
 
 /-- `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several lines,
-    as in Lean's messages: lines from 1, columns from 0. Code of the prelude is `prelude`. -/
-def Span.format (src file : String) (s : Span) : String :=
+    as in Lean's messages: lines from 1, columns from 0. Code of the prelude is `prelude`.
+    `fm` indexes the lines of `src`. -/
+def Span.format (src : String) (fm : Lean.FileMap) (file : String) (s : Span) : String :=
   if s.inPrelude then "prelude" else
-  let (l1, c1) := lineCol src s.start
-  let (l2, c2) := lineCol src (trimEnd src s.start s.stop)
+  let (l1, c1) := FileMap.lineCol fm s.start
+  let (l2, c2) := FileMap.lineCol fm (trimEnd src s.start s.stop)
   if l1 == l2 then s!"{file}:{l1}:{c1}-{c2}" else s!"{file}:{l1}:{c1}-{l2}:{c2}"
 
 end Diva
