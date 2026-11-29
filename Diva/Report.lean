@@ -302,25 +302,31 @@ where
       let m := s!"{snippet code e l}: may raise an exception that isn't caught ({r})"
       [if p.isEmpty then m else s!"{p}: {m}"]
 
-/-- What `diva check` says when the program can't fail, but only the analysis of the
-    store and of exceptions, which isn't proved yet, shows it. -/
-def unprovedSafe : String :=
-  "no runtime error found, but not proved: the analysis of arrays, refs, exceptions and \
-    the elements of lists isn't proved yet"
+/-- What the analysis uses that isn't proved yet: the inlining of function calls and the
+    calls on literals that are run (`Inline.expand`), and the analysis of the store, of
+    exceptions and of the elements of lists. -/
+def unprovedParts : String :=
+  "the inlining of function calls, the calls on literals that are run, and the analysis \
+    of arrays, refs, exceptions and the elements of lists, aren't proved yet"
+
+/-- What `diva check` says when the program can't fail, but only the parts of the
+    analysis that aren't proved yet (`unprovedParts`) show it. -/
+def unprovedSafe : String := s!"no runtime error found, but not proved: {unprovedParts}"
 
 /-- `e` with its calls replaced by copies of the functions called (`Inline.expand`), and
     the hints of the analysis that isn't proved yet for it. `l` has the positions of
-    `e`. `depth` is that of `inferHints`. -/
+    `e`. `depth` is that of `inferHints`. With a fuel, the calls on literals are run, and
+    replaced by their results (see `Inline.expand`). -/
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
-    (depth : Nat := 5) : LExpr × Hints A :=
-  let e' := Inline.expand [] e l
+    (depth : Nat := 5) (fuel : Option Nat := none) : LExpr × Hints A :=
+  let e' := Inline.expand [] fuel [] e l
   (e', inferHints σ e'.expr fixed (ext := true) (depth := depth))
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, by the analysis that
     isn't proved yet (`mayFailExt`), with its calls replaced by copies (see `unprovedHints`). -/
-def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Nat := 5) :
-    Bool :=
-  let (e', HS) := unprovedHints σ e fixed (depth := depth)
+def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Nat := 5)
+    (fuel : Option Nat := none) : Bool :=
+  let (e', HS) := unprovedHints σ e fixed (depth := depth) (fuel := fuel)
   mayFailExt HS σ e'.expr
 
 /-- What `diva check` prints for the program `e`: where `e` may fail, or that it
@@ -328,7 +334,8 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
     defining them (`[]` for a complete program). `inferHints` infers the hints, but
     uses the hints of `fixed` unchanged. The report still checks the hints of
     `fixed`. `l` has the positions of `e`, `place` prints a span (`""` for none), and
-    `code` gives the source text of a span (`""` for none). `depth` is that of `inferHints`.
+    `code` gives the source text of a span (`""` for none). `depth` is that of `inferHints`,
+    and `fuel` that of `unprovedHints`.
 
     If the checker (`mayFail`) proves that `e` can't fail, the report says so.
     Otherwise it follows the analysis with arrays, refs and exceptions (`mayFailExt`), which
@@ -336,10 +343,10 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
     isn't caught, or `unprovedSafe`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) : List String :=
+    (depth : Nat := 5) (fuel : Option Nat := none) : List String :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
   let H := inferHints σ e fixed (depth := depth)
-  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth
+  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth fuel
   if !mayFail H σ e then ["no runtime error is possible"]
   else if mayFailExt HS σ e' then
     -- a copy of a function gives its messages again: they are kept once
@@ -349,15 +356,14 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     | ds => ds
   else [unprovedSafe]
 
-
 /-- The messages about the calls of `e` that may break a `requires`, as `report` gives
     them, but without the other messages. The arguments are those of `report`.
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
     of the top-level expressions fail. -/
 def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) : List String :=
-  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth
+    (depth : Nat := 5) (fuel : Option Nat := none) : List String :=
+  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth fuel
   let ds := (diagnose HS place code none σ e' l').filter (·.kind == .requires)
   (ds.map (·.text)).eraseDups
 

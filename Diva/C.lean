@@ -489,7 +489,7 @@ def function (src : String) (prevEnd : Nat) (fns : List String) (t : Json) :
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
   let b ← body f { locals, fns } names b
-  let b := Inline.expand [] b.expr b.loc
+  let b := Inline.expand [] none [] b.expr b.loc
   if names.contains Acsl.result then
     unsupported t s!"a parameter named `{Acsl.result}`, the name of `\\result` in contracts"
   -- the contract `/*@ ... */` just before the function, if there is one

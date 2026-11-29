@@ -88,7 +88,8 @@ def runWith' (cmd : String → IO Commands.Result) (p : Parsed) : IO UInt32 := d
   for l in r.err do IO.eprintln l
   return r.code
 
-/-- The value of the flag `--fuel`: how deep a run may go (100000 by default). -/
+/-- The value of the flag `--fuel`: how deep a run may go, for `run`, and for the calls on
+    literals that `check` computes (100000 by default, see `Inline.expand`). -/
 def fuel (p : Parsed) : Nat :=
   (p.flag? "fuel").map (·.as! Nat) |>.getD 100000
 
@@ -157,12 +158,13 @@ def runCheck (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    runWith (Commands.check (depth := depth p) (file := some (fileName p))
+    runWith (Commands.check (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p))
       (read := read) (types := types) (entries := entries p)) p
   | some cmd => do
     let (read, types) ← fileReader l p
     runWith' (Commands.checkOracle (← oracleOf p (cmd.as! String)) (rounds p)
-      (depth := depth p) (file := some (fileName p)) (read := read) (types := types) (entries := entries p)) p
+      (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p)) (read := read)
+      (types := types) (entries := entries p)) p
 
 def runHints (l : Lang) (p : Parsed) : IO UInt32 := do
   let (read, types) ← fileReader l p
@@ -238,7 +240,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
 /-- `diva cert`: write the certificate, a Lean file stating that the program never
     fails. -/
 def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
-  writeAndCheck (Commands.cert (depth := depth p) (file := some (fileName p)) (read := ← reader l p)) "cert.lean"
+  writeAndCheck (Commands.cert (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p)) (read := ← reader l p)) "cert.lean"
     "certificate checked by Lean: the program never fails" p
 
 /-- `diva opt`: print the optimised program. With `--cert`, write the certificate of the
@@ -261,7 +263,8 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some (fileName p)) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
-      (explain := Commands.brokenRequires (depth := depth p) (file := some (fileName p))
+      (explain := Commands.brokenRequires (depth := depth p) (fuel := some (fuel p))
+        (file := some (fileName p))
         (read := read) (types := types))
   | some cmd => do
     let path := p.positionalArg! "file" |>.as! String
@@ -315,7 +318,7 @@ def depthDoc :=
   "How deep the inferred hints describe the parts of lists and other ADT values (5 by default). Deeper hints are more precise for nested data, but the inference is slower."
 
 def fuelDoc :=
-  "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it."
+  "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it. `check` runs each call whose arguments are literals and uses its result if the run ends within the fuel."
 
 def entryDoc :=
   "Functions that other code may call, as in a library, separated by commas: after the top-level code, each one is checked for all the arguments of its OCaml type (with `diva ocaml`), or for any argument. Without it, a function that nothing calls never runs, so it can't fail."
@@ -362,6 +365,7 @@ def checkCmd (l : Lang) : Cmd :=
   FLAGS:
     entry : Array String; entryDoc
     depth : Nat; depthDoc
+    fuel : Nat; fuelDoc
     oracle : String; checkOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
@@ -410,6 +414,7 @@ def certCmd (l : Lang) : Cmd :=
    Exits with 1 if the program may fail."
   FLAGS:
     depth : Nat; depthDoc
+    fuel : Nat; fuelDoc
     check; "Also run Lean on the certificate. Exits with 1 if Lean rejects it."
     o, output : String; "The certificate file to write. By default `<name>.lean` for `<name>.ml`, `cert.lean` for `-`."
     quiet; quietDoc
@@ -429,6 +434,7 @@ def proveCmd (l : Lang) : Cmd :=
    `(*@ requires ... ensures ... *)` comments. Exits with 1 if there is no contract."
   FLAGS:
     depth : Nat; depthDoc
+    fuel : Nat; fuelDoc
     check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
     infer; "Give each function without a contract the contract that the analysis infers (see `diva hints`)."
     o, output : String; "The file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."

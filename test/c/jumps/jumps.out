@@ -3,17 +3,8 @@ $ diva c run jumps.c
 [exit 0]
 
 $ diva c check jumps.c
-jumps.c:14:4-12: `odd += i`: may overflow 32-bit integers (result: [0, +∞])
-jumps.c:18:4-7: `k++`: may overflow 32-bit integers (result: [1, +∞])
-jumps.c:19:8-13: `k * k`: may overflow 32-bit integers (result: [1, +∞])
-jumps.c:27:9-20: `odd * 10000`: may overflow 32-bit integers (result: [0, +∞])
-jumps.c:27:23-30: `k * 100`: may overflow 32-bit integers (result: [100, +∞])
-jumps.c:27:9-30: `odd * 10000 + k * 100`: may overflow 32-bit integers (result: [100, +∞])
-jumps.c:27:9-34: `odd * 10000 + k * 100 + j`: may overflow 32-bit integers (result: [103, +∞])
-jumps.c:22:2-26:13: `do { j++; if (j < 3) continue; break; } while (1)`: the function called may fail
-jumps.c:17:2-20:3: `while (1) { k++; if (k * k > 50) break; }`: the function called may fail
-jumps.c:12:2-15:3: `for (int i = 0; i < 10; i++) { if (i % 2 == 0) continue; ...`: the function called may fail
-[exit 1]
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva c opt jumps.c
 (let rec %loop%3 i = (fun odd -> (if (i < 10) then (if ((let %a = i in (%a mod 2)) = 0) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)) else (let odd = (let %r = (odd + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)))) else (let odd = odd in (let rec %loop%2 k = (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if ((let %r = (k * k) in (let _ = (assert (%r <= 2147483647)) in %r)) > 50) then (let k = k in (let rec %loop j = (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (j < 3) then (%loop j) else (let j = j in (let %r = ((let %r = ((let %r = (odd * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (k * 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + j) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (%loop 0))) else (%loop%2 k))) in (%loop%2 0))))) in ((%loop%3 0) 0))
@@ -35,7 +26,7 @@ $%loop#10 : ⊥
 [exit 0]
 
 $ diva c cert --check jumps.c
-the program may fail, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean jumps.c
@@ -43,15 +34,6 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 [exit 1]
 
 $ diva c check --entry smallest_divisor jumps.c
-jumps.c:14:4-12: `odd += i`: may overflow 32-bit integers (result: [0, +∞])
-jumps.c:18:4-7: `k++`: may overflow 32-bit integers (result: [1, +∞])
-jumps.c:19:8-13: `k * k`: may overflow 32-bit integers (result: [1, +∞])
-jumps.c:27:9-20: `odd * 10000`: may overflow 32-bit integers (result: [0, +∞])
-jumps.c:27:23-30: `k * 100`: may overflow 32-bit integers (result: [100, +∞])
-jumps.c:27:9-30: `odd * 10000 + k * 100`: may overflow 32-bit integers (result: [100, +∞])
-jumps.c:27:9-34: `odd * 10000 + k * 100 + j`: may overflow 32-bit integers (result: [103, +∞])
-jumps.c:22:2-26:13: `do { j++; if (j < 3) continue; break; } while (1)`: the function called may fail
-jumps.c:17:2-20:3: `while (1) { k++; if (k * k > 50) break; }`: the function called may fail
-jumps.c:12:2-15:3: `for (int i = 0; i < 10; i++) { if (i % 2 == 0) continue; ...`: the function called may fail
-[exit 1]
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 

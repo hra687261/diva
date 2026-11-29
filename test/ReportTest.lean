@@ -22,6 +22,34 @@ private def check (s : String) : Option (List String) :=
   "`(f 3)`: the function called may fail",
   "`(f 0)`: the function called may fail"]
 
+/-- The report for the program `s`, where the calls on literals are run with the fuel
+    1000 (`Inline.expand`). -/
+private def checkRun (s : String) : Option (List String) :=
+  (Diva.parse s).toOption.map (Report.report ([] : AEnv Itv) (fuel := some 1000))
+
+-- `f 3` is run, and gives 3. `f 0` fails, so it is kept, and reported
+#guard checkRun "let rec f y = 10 / y in f 3 + f 0" = some [
+  "`(10 / y)`: possible division by zero (divisor: 0)",
+  "`(f 0)`: the function called may fail"]
+-- `count [1; 2; 3]` is run, and gives 3: no false alarm, unlike the summary of `count`
+#guard check "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  6 / count [1; 2; 3]" = some [
+  "`(6 / (count (1 :: (2 :: (3 :: [])))))`: possible division by zero (divisor: [0, +∞])"]
+#guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  6 / count [1; 2; 3]" = some [Report.unprovedSafe]
+-- `count []` is run, and gives 0: the division by zero is reported
+#guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  6 / count []" = some ["`(6 / 0)`: possible division by zero (divisor: 0)"]
+-- an argument may be the name of a literal
+#guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  let l = [1; 2; 3] in 6 / count l" = some [Report.unprovedSafe]
+-- a run that doesn't end runs out of fuel: the call is kept
+#guard checkRun "let rec f x = f x in 10 / f 1" = some ["no runtime error is possible"]
+-- the run sees only the functions and the literals around the call: `g` uses `n`, which
+-- isn't a literal, so `g 3` isn't run, and its copy is analysed
+#guard checkRun "let n = 1 + 2 in let g x = x - n in 10 / g 3" = some [
+  "`(10 / (let %call = () in (let x = 3 in (x - n))))`: possible division by zero (divisor: 0)"]
+
 -- type errors
 #guard check "1 + true" = some ["`(1 + true)`: the operands may not be integers (1 and true)"]
 #guard check "1 :: 2" = some ["`(1 :: 2)`: the tail may not be a list (2)"]

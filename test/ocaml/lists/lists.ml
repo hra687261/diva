@@ -9,8 +9,9 @@ let second l = match l with _ :: x :: _ -> x | _ -> 0
 let b = second (0 :: l)
 
 (* the `match` matches every list: its last case `[]` isn't tested, so no
-   `Match_failure` is possible. But the analysis doesn't know that the recursive call
-   gets a non-empty list: `Failure` is reported. *)
+   `Match_failure` is possible. The summary of `last` doesn't know that the recursive
+   call gets a non-empty list, but `last l` is run (`l` is a literal), and gives 2: no
+   `Failure` is reported. *)
 let rec last = function [ x ] -> x | _ :: l -> last l | [] -> failwith "last"
 let c = last l
 

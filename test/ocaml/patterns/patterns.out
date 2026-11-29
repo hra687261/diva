@@ -3,7 +3,7 @@ $ diva ocaml run patterns.ml
 [exit 0]
 
 $ diva ocaml check patterns.ml
-no runtime error found, but not proved: the analysis of arrays, refs, exceptions and the elements of lists isn't proved yet
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva ocaml opt patterns.ml
@@ -25,7 +25,7 @@ l2#10 : list of 3 (length [0, 1])
 [exit 0]
 
 $ diva ocaml cert --check patterns.ml
-the analysis of arrays, refs, exceptions and the elements of lists isn't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean patterns.ml

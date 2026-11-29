@@ -1,0 +1,43 @@
+$ diva c run concrete.c
+1000
+[exit 0]
+
+$ diva c check concrete.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt concrete.c
+(let rec sum n = (if (n = 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %r = (1000 / (let %r = ((sum 10) - 54) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
+[exit 0]
+
+$ diva c hints concrete.c
+n#1 : [-∞, 10]
+$sum#0 : [-∞, +∞]
+n#2 : ⊥
+i#4 : 0
+$%loop#3 : ⊥
+s#5 : 0
+[exit 0]
+
+$ diva c cert --check concrete.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean concrete.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+
+$ diva c check --entry twice concrete.c
+concrete.c:6:58-64: `s += 2`: may overflow 32-bit integers (result: [2, +∞])
+concrete.c:6:30-64: `for (int i = 0; i < n; i++) s += 2`: the function called may fail
+[exit 1]
+
+$ diva c check --fuel 0 concrete.c
+concrete.c:5:54-59: `n - 1`: may overflow 32-bit integers (result: [-∞, 9])
+concrete.c:5:46-60: `n + sum(n - 1)`: may overflow 32-bit integers (result: [-∞, +∞])
+concrete.c:7:32-39: `sum(10)`: the function called may fail
+concrete.c:7:32-44: `sum(10) - 54`: may overflow 32-bit integers (result: [-∞, +∞])
+concrete.c:7:24-45: `1000 / (sum(10) - 54)`: possible division by zero (divisor: [-∞, +∞])
+concrete.c:7:24-45: `1000 / (sum(10) - 54)`: may overflow 32-bit integers (result: [-∞, +∞])
+[exit 1]
+

@@ -67,9 +67,10 @@ private def indent (s : String) : String :=
 /-- The question to the oracle about the program `e`. `fixed` are the hints of the
     previous answer, and `rejected` says why it was rejected (`none` in the first
     round). With `src`, the question also shows the source, and the places where the
-    program may fail have their positions in it. -/
+    program may fail have their positions in it. `depth` and `fuel` are those of
+    `Report.report`. -/
 def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
-    (src : Option Source := none) (depth : Nat := 5) : String :=
+    (src : Option Source := none) (depth : Nat := 5) (fuel : Option Nat := none) : String :=
   let rejected := match rejected with
     | none => ""
     | some why => s!"\nYour previous answer was rejected: {why}\n"
@@ -97,7 +98,7 @@ unique name):
 
 Where it may fail{positions}:
 
-{"\n".intercalate ((Report.report σ e fixed loc place code (depth := depth)).map ("  " ++ ·))}
+{"\n".intercalate ((Report.report σ e fixed loc place code (depth := depth) (fuel := fuel)).map ("  " ++ ·))}
 
 What DIVA knows about the values (`x` is the parameter `x`, `$f` is the result of the
 function `f`):
@@ -123,17 +124,18 @@ structure Round (A : Type) where
 
 /-- Ask `oracle` for hints, at most `rounds` times, until the program `e` is safe with
     them. `σ` describes the free variables of `e`. `src` is the source of `e`, for the
-    positions in the questions. `depth` is that of `inferHints`. Returns the rounds.
+    positions in the questions. `depth` is that of `inferHints`, and `fuel` that of
+    `Report.report`. Returns the rounds.
     If `e` is safe without hints, the oracle isn't asked. -/
 def consult [Monad m] (oracle : String → m String) (σ : AEnv A) (e : Expr)
-    (rounds : Nat := 3) (src : Option Source := none) (depth : Nat := 5) :
-    m (List (Round A)) :=
+    (rounds : Nat := 3) (src : Option Source := none) (depth : Nat := 5)
+    (fuel : Option Nat := none) : m (List (Round A)) :=
   if verifies σ e [] depth then return [] else go rounds [] none
 where
   go : Nat → Hints A → Option String → m (List (Round A))
     | 0, _, _ => return []
     | k + 1, fixed, rejected => do
-      let answer ← oracle (prompt σ e fixed rejected src depth)
+      let answer ← oracle (prompt σ e fixed rejected src depth fuel)
       match parseFacts (hintKeys e).eraseDups answer with
       | .error msg =>
         return { hints := [], error := some msg, accepted := false } ::

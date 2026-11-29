@@ -102,17 +102,18 @@ def readEntries (read : Reader) (src : String) (file : Option String)
     code 0 if the program can't fail, and 1 if it may. Code 0 may come from the analysis
     of arrays, refs, exceptions and the elements of lists (`mayFailExt`), which isn't
     proved yet. The message then says so. The functions of `entries` are checked for all
-    the arguments of their types (`readEntries`). -/
+    the arguments of their types (`readEntries`). With a fuel, the calls on literals are
+    run (`Inline.expand`). -/
 def check (src : String) (file : Option String := none)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
-    (depth : Nat := 5) : Result :=
+    (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   match readEntries read src file types entries with
   | .error r => r
   | .ok (⟨e, l⟩, σ) =>
     let H := inferHints σ e (depth := depth)
     let msgs := Report.report σ e (l := l) (place := place src file) (code := Span.text src)
-      (depth := depth)
-    let fails := Report.mayFailUnproved σ e (depth := depth)
+      (depth := depth) (fuel := fuel)
+    let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
 /-- The messages of `check` about the calls of the program `src` that may break a
@@ -120,25 +121,25 @@ def check (src : String) (file : Option String := none)
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
     of the top-level expressions fail. `src` is the text of the whole file. -/
 def brokenRequires (src : String) (file : Option String := none)
-    (read : Reader := parseItemsLoc) (types : List TypeHint := []) (depth : Nat := 5) :
-    List String :=
+    (read : Reader := parseItemsLoc) (types : List TypeHint := []) (depth : Nat := 5)
+    (fuel : Option Nat := none) : List String :=
   match readEntries read src file types [] with
   | .error _ => []
   | .ok (⟨e, l⟩, σ) =>
     Report.brokenRequires σ e (l := l) (place := place src file) (code := Span.text src)
-      (depth := depth)
+      (depth := depth) (fuel := fuel)
 
 /-- `diva check --oracle`: parse the program `src`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
     round, then what `check` prints with the last hints, with the positions in `file`. -/
 def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc)
-    (types : List TypeHint := []) (entries : List String := []) (depth : Nat := 5) :
-    m Result :=
+    (types : List TypeHint := []) (entries : List String := []) (depth : Nat := 5)
+    (fuel : Option Nat := none) : m Result :=
   match readEntries read src file types entries with
   | .error r => return r
   | .ok (⟨e, l⟩, σ) => do
-    let rs ← Oracle.consult oracle σ e rounds (file.map fun f => ⟨f, src, l⟩) depth
+    let rs ← Oracle.consult oracle σ e rounds (file.map fun f => ⟨f, src, l⟩) depth fuel
     let shown := rs.zipIdx.flatMap fun (r, i) =>
       [s!"round {i + 1}: the oracle proposes"] ++
         (match r.error with
@@ -148,8 +149,8 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : S
         [if r.accepted then "accepted" else "rejected"]
     let fixed := (rs.getLast?.map (·.hints)).getD []
     let H := inferHints σ e fixed (depth := depth)
-    let msgs := Report.report σ e fixed l (place src file) (Span.text src) depth
-    let fails := Report.mayFailUnproved σ e fixed depth
+    let msgs := Report.report σ e fixed l (place src file) (Span.text src) depth fuel
+    let fails := Report.mayFailUnproved σ e fixed depth fuel
     return { out := shown ++ msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
 /-- `diva opt`: parse the program `src`, optimise it using what the analysis knows
@@ -200,14 +201,15 @@ def hints (src : String) (file : Option String := none)
     hints inferred for it. If the analysis says that the program may fail, there is
     no certificate: print why and exit with code 1. -/
 def cert (src : String) (file : Option String := none)
-    (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
+    (read : Reader := parseItemsLoc) (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   withParse file src (read := read) fun e =>
     let H := inferHints ([] : AEnv Itv) e (depth := depth)
     match Cert.certificate H e with
     | some c => { out := [c] }
     | none =>
-      let why := if Report.mayFailUnproved ([] : AEnv Itv) e (depth := depth) then "the program may fail"
-        else "the analysis of arrays, refs, exceptions and the elements of lists isn't proved yet"
+      let fails := Report.mayFailUnproved ([] : AEnv Itv) e (depth := depth) (fuel := fuel)
+      let why := if fails then "the program may fail"
+        else Report.unprovedParts
       { err := [s!"{why}, so there is no certificate (see `diva check`)"], code := 1 }
 
 /-- `diva prove`: parse the program `src`, and print the Lean file (`Prove.file`) that
