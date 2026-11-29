@@ -22,7 +22,7 @@ the analysis of arrays, refs, exceptions and the elements of lists isn't proved 
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean order.ml
-no function has a contract: write one in a `(*@ ... *)` comment after a function
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
 [exit 1]
 
 $ diva ocaml print order.ml

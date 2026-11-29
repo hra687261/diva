@@ -1,0 +1,30 @@
+$ diva c run contracts.c
+8
+[exit 0]
+
+$ diva c check contracts.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt contracts.c
+(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let max = (fun a -> (fun b -> (if (a > b) then a else b))) in (let %r = ((twice 3) + ((max 1) 2)) in 8)))
+[exit 0]
+
+$ diva c hints contracts.c
+x#0 : 3
+a#1 : 1
+b#2 : 2
+[exit 0]
+
+$ diva c cert --check contracts.c
+[diva] running Lean on contracts.lean
+wrote contracts.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean contracts.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

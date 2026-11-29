@@ -330,7 +330,7 @@ def file (items : List Item) (proofs : List (String × String) := [])
     (inferred : List String := []) : Except String String := do
   let st ← items.foldlM (item proofs (calledWithoutContract items) inferred) {}
   if st.fns.isEmpty then
-    throw "no function has a contract: write one in a `(*@ ... *)` comment after a function"
+    throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
   return s!"import Diva.Wp
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the

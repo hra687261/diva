@@ -7,11 +7,10 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt expr.c
-(let main = (fun _ -> (let %r = ((let %r = (21 - (3 mod 2)) in %r) + -1) in %r)) in (main ()))
+(let %r = ((let %r = (21 - (3 mod 2)) in %r) + -1) in %r)
 [exit 0]
 
 $ diva c hints expr.c
-_#0 : ()
 [exit 0]
 
 $ diva c cert --check expr.c
@@ -19,4 +18,8 @@ $ diva c cert --check expr.c
 wrote expr.lean
 certificate checked by Lean: the program never fails
 [exit 0]
+
+$ diva c prove --check -o prove.lean expr.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
 

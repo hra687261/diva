@@ -1,6 +1,8 @@
 import Lean.Data.Json
 import Diva.Overflow
 import Diva.TypeHints
+import Diva.Acsl
+import Diva.Inline
 
 /-!
 # The C frontend (untrusted)
@@ -8,7 +10,7 @@ import Diva.TypeHints
 `diva c CMD file.c` runs clang (`clang -Xclang -ast-dump=json -fsyntax-only`), which
 parses and type-checks the file, and prints its tree in JSON. `translate` translates the
 tree to the items of DIVA's core language, with their positions, as the OCaml frontend
-does. The program is the functions of the file, then the call `main ()`.
+does. The program is the functions of the file, then the body of `main`.
 
 The C that is supported, so far: functions with `int` parameters, whose bodies have
 locals of type `int`, assignments to them (`=`, `+=`, `++`, ...), `if`, `while`, `for`, `do`,
@@ -53,13 +55,6 @@ def span (t : Json) : Span :=
   let start := (nat (pos "begin") "offset").getD 0
   let last := (nat (pos "end") "offset").getD start
   ⟨start, last + (nat (pos "end") "tokLen").getD 0⟩
-
-/-- The span of the name that the declaration `t` declares. -/
-def nameSpan (t : Json) : Span :=
-  let loc := field t "loc"
-  let nat (k : String) := (loc.bind (field · k)).bind (·.getNat?.toOption)
-  let start := (nat "offset").getD 0
-  ⟨start, start + (nat "tokLen").getD 0⟩
 
 /-! ## The translation -/
 
@@ -448,6 +443,23 @@ def body (f : String) (env : Env) (names : List String) (t : Json) : M LExpr :=
   let fallOff : LExpr := if f == "main" then int t 0 else ⟨.unit, .leaf (span t)⟩
   (stmt none env t fun _ => pure fallOff).run' names
 
+/-- The contract `/*@ ... */` in the text `src` between the bytes `lo` and `hi`: the last
+    comment that starts with `/*@`, if only spaces follow it. Gives its offset and its
+    text. The text of the file is read again for it: clang doesn't keep comments in its
+    tree. -/
+def contractBefore (src : String) (lo hi : Nat) : Option (Nat × String) :=
+  let gap := (String.fromUTF8? (src.toUTF8.extract lo hi)).getD ""
+  match gap.splitOn "/*@" with
+  | [] | [_] => none
+  | parts =>
+    let last := parts.getLast!
+    match last.splitOn "*/" with
+    | c :: rest@(_ :: _) =>
+      if (String.intercalate "*/" rest).all Char.isWhitespace then
+        some (lo + gap.utf8ByteSize - ("/*@" ++ last).utf8ByteSize, "/*@" ++ c ++ "*/")
+      else none
+    | _ => none
+
 /-- The names of the functions that `e` calls. -/
 partial def calls : Expr → List String
   | .app (.var f) a => f :: calls a
@@ -459,7 +471,8 @@ def intTy : Ty := .range IntType.int32.min IntType.int32.max
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. -/
-def function (fns : List String) (t : Json) : M (String × Item × Loc × List TypeHint) := do
+def function (src : String) (prevEnd : Nat) (fns : List String) (t : Json) :
+    M (String × Item × Loc × List TypeHint × LExpr) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
     unsupported t s!"the type `{qualType t}` (only functions that return an `int` or `void`)"
@@ -471,7 +484,22 @@ def function (fns : List String) (t : Json) : M (String × Item × Loc × List T
     return (id, x)
   let some b := (inner t).getLast? | unsupported t "a function without a body"
   let names := locals.map (·.2)
-  let b ← body f { locals, fns := f :: fns } names b
+  -- the join points `%k` of the body are copied at their calls: `wp` (for `prove`) doesn't
+  -- go through calls of local functions, and the proved checker sees each branch
+  -- `main` can't call itself: it is the program, not a function (see `translate`)
+  let fns := if f == "main" then fns else f :: fns
+  let b ← body f { locals, fns } names b
+  let b := Inline.expand [] b.expr b.loc
+  if names.contains Acsl.result then
+    unsupported t s!"a parameter named `{Acsl.result}`, the name of `\\result` in contracts"
+  -- the contract `/*@ ... */` just before the function, if there is one
+  let spec ← match contractBefore src prevEnd (span t).start with
+    | none => pure none
+    | some (off, text) =>
+      if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
+      match Acsl.parse f names text with
+      | .ok sp => pure (some sp)
+      | .error msg => throw (⟨off, off⟩, s!"the contract can't be read: {msg}")
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
@@ -483,10 +511,10 @@ def function (fns : List String) (t : Json) : M (String × Item × Loc × List T
     let e := lams ys
     -- the type of `x` is keyed by the span of the body of `let rec` (see `paramTypes`)
     let ts := (names.head?.map (types e.loc.span)).toList ++ ys.map (types sp)
-    return (f, .decl (.recFn f x e.expr) none, e.loc, ts)
+    return (f, .decl (.recFn f x e.expr) spec, e.loc, ts, b)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
-    return (f, .decl (.val f e.expr) none, e.loc, names.map (types sp))
+    return (f, .decl (.val f e.expr) spec, e.loc, names.map (types sp), b)
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -506,28 +534,36 @@ def ofFile (path : String) (decls : List Json) : List Json := Id.run do
 
 /-- The items of the program in the clang tree `tu` of the file `path`, with their
     positions, and the types of the parameters (for `--entry`). The functions, then
-    `main ()` if there is a `main`. -/
-def translate (tu : Json) (path : String) : M (List (Item × Loc) × List TypeHint) := do
+    the body of `main` if there is one: `main` is the program, not a function, so
+    that `prove` proves that its body doesn't fail. `src` is the text of the file, for the
+    contracts. -/
+def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List TypeHint) := do
   let mut items := #[]
   let mut types := #[]
-  let mut main : Option Span := none
+  let mut main : Option LExpr := none
   let mut fns := []
+  -- the end of the previous declaration: a contract is after it
+  let mut prevEnd := 0
   for d in ofFile path (inner tu) do
     match kind d with
     -- a declaration without body (a prototype) declares a function defined after it
     | "FunctionDecl" =>
-      if !(inner d).any (kind · == "CompoundStmt") then continue
-      let (f, i, l, ts) ← function fns d
-      items := items.push (i, l)
-      types := types ++ ts
-      fns := f :: fns
-      if f == "main" then main := some (nameSpan d)
+      if !(inner d).any (kind · == "CompoundStmt") then
+        prevEnd := (span d).stop
+        continue
+      let (f, i, l, ts, b) ← function src prevEnd fns d
+      prevEnd := (span d).stop
+      -- the body of `main` is the program, after the functions
+      if f == "main" then main := some b
+      else
+        items := items.push (i, l)
+        types := types ++ ts
+        fns := f :: fns
     | _ => unsupported d "this declaration (only functions)"
-  -- the call has the span of the name `main`
-  let call := match main with
-    | some sp => [(Item.expr (.app (.var "main") .unit), Loc.node sp [.leaf sp, .leaf sp])]
+  let program := match main with
+    | some b => [(Item.expr b.expr, b.loc)]
     | none => []
-  return (items.toList ++ call, types.toList)
+  return (items.toList ++ program, types.toList)
 
 /-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
     from 1 and columns from 0, as DIVA's own parser writes it. -/

@@ -18,3 +18,7 @@ $ diva c cert --check call_later.c
 call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
 [exit 1]
 
+$ diva c prove --check -o prove.lean call_later.c
+call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+[exit 1]
+

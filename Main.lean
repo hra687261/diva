@@ -41,7 +41,7 @@ def cReader (path : String) : IO (Reader × List TypeHint) := do
   let out ← IO.Process.output { cmd := "clang", args }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
-  match C.translate tu path with
+  match C.translate tu path (← IO.FS.readFile path) with
   | .ok (items, types) => return (fun _ => .ok items, types)
   | .error (sp, msg) => return (fun src => .error (C.locate src sp msg), [])
 
@@ -477,8 +477,8 @@ def ocamlCmd : Cmd :=
 ]
 
 def cCmd : Cmd :=
-  let (run, print, check, opt, hints, cert) :=
-    (runCmd .c, printCmd .c, checkCmd .c, optCmd .c, hintsCmd .c, certCmd .c)
+  let (run, print, check, opt, hints, cert, prove) := (runCmd .c, printCmd .c, checkCmd .c,
+    optCmd .c, hintsCmd .c, certCmd .c, proveCmd .c)
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
@@ -489,7 +489,8 @@ def cCmd : Cmd :=
     check;
     opt;
     hints;
-    cert
+    cert;
+    prove
 ]
 
 def divaCmd : Cmd :=

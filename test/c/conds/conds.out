@@ -7,7 +7,7 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt conds.c
-(let main = (fun _ -> 191) in (main ()))
+191
 [exit 0]
 
 $ diva c hints conds.c
@@ -16,7 +16,6 @@ y#1 : ⊥
 a#2 : ⊥
 b#3 : ⊥
 x#4 : ⊥
-_#5 : ()
 [exit 0]
 
 $ diva c cert --check conds.c
@@ -24,6 +23,10 @@ $ diva c cert --check conds.c
 wrote conds.lean
 certificate checked by Lean: the program never fails
 [exit 0]
+
+$ diva c prove --check -o prove.lean conds.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
 
 $ diva c check --entry big,max,sign conds.c
 conds.c:6:40-45: `x / y`: may overflow 32-bit integers (result: [-∞, +∞])
@@ -35,6 +38,5 @@ y#1 : [-2147483648, 2147483647]
 a#2 : [-2147483648, 2147483647]
 b#3 : [-2147483648, 2147483647]
 x#4 : [-2147483648, 2147483647]
-_#5 : ()
 [exit 0]
 

@@ -32,8 +32,6 @@ outputs() {
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi
   for command in "${all[@]}"; do
-    # `diva c` has no contracts, so no `prove`
-    if [ "$2" = "c " ] && [ "${command%% *}" = "prove" ]; then continue; fi
     command="$2$command"
     echo "\$ diva $command $(basename "$1")"
     # `$command` unquoted: `cert --check` is two arguments
