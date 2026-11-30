@@ -108,6 +108,29 @@ times (3 by default).
 
 ## How it works
 
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
+flowchart TD
+  ml["OCaml file"] -- "OCaml frontend" --> core
+  c["C file"] -- "clang, C.lean" --> core
+  d["DIVA file"] -- "Parser.lean" --> core
+  core["Core program<br/>Ast.lean, Semantics.lean"] --> run["Interpreter<br/>run"]
+  core --> wp["Deductive verification (WP)<br/>prove"]
+  core --> absint["Abstract interpreter<br/>check, cert"]
+  absint -- "inferred contracts<br/>(prove --infer)" --> wp
+  absint -- "proved values" --> opt["Optimiser<br/>opt"]
+  llm(["LLM"]) -. "hints" .-> absint
+  llm -. "contracts, bodies" .-> wp
+  wp --> lean["Lean file"]
+  absint --> lean
+  opt --> lean
+  lean --> kernel["Lean kernel"]
+```
+
+Only the Lean kernel and the semantics are trusted. The hints, contracts and bodies that
+the abstract interpreter and the LLM find are checked by Lean. The commands are in
+[Commands.lean](Diva/Commands.lean).
+
 - **Core language** ([Ast.lean](Diva/Ast.lean), [Semantics.lean](Diva/Semantics.lean)):
   an untyped ML with integers, booleans, lists, closures, arrays, refs, constructors
   and exceptions, and a big-step semantics `Eval`.
