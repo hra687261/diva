@@ -549,7 +549,7 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
       match Acsl.parse f names text off with
       | .ok sp => pure (some sp)
-      | .error msg => throw (⟨off, off⟩, s!"the contract can't be read: {msg}")
+      | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b

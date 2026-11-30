@@ -116,12 +116,16 @@ def clause : P (Option (Bool × Term × Span)) := do
   (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp)) <|>
   (do keyword "assigns"; symbol "\\nothing"; symbol ";"; return none)
 
+/-- The clauses of a contract, up to its `*/`. A clause that fails is an error where it
+    fails, not at its start. -/
+partial def clauses : P (List (Option (Bool × Term × Span))) :=
+  (do symbol "*/"; return []) <|> (do let c ← clause; return c :: (← clauses))
+
 /-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
     clauses are in the text of the contract. -/
 def contract (f : String) (params : List String) : P Spec := do
   symbol "/*@"
-  let clauses := (← takeMany clause).toList.filterMap id
-  symbol "*/"
+  let clauses := (← clauses).filterMap id
   return { result, name := some f, params,
            requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
            ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
@@ -181,17 +185,20 @@ def badName (sp : Spec) : Option String :=
 /-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
     byte `start` of the file, so `start` is added to the spans of the clauses. Names that
     the function doesn't have are errors (`badName`). The clauses are conditions, read as
-    in C (`asCond`). -/
+    in C (`asCond`). An error gives its byte in the file, and why. -/
 def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
-    Except String Spec :=
+    Except (Nat × String) Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
   | .ok sp =>
+    -- an error about the names or the kinds of the terms is at the start of the contract
+    let atStart {α} : Except String α → Except (Nat × String) α := (·.mapError (start, ·))
     match badName sp with
-    | some why => .error why
+    | some why => .error (start, why)
     | none => do
-      let requires ← sp.requires.mapM asCond
-      let ensures ← sp.ensures.mapM asCond
-      .ok { sp with requires, ensures, requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
-  | .error err => .error (errorAt s err.pos.byteIdx)
+      let requires ← atStart (sp.requires.mapM asCond)
+      let ensures ← atStart (sp.ensures.mapM asCond)
+      let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
+      .ok { sp with requires, ensures, requiresSpans }
+  | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 end Diva.Acsl

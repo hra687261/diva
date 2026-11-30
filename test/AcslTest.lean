@@ -8,7 +8,7 @@ open Diva
 private def err (s : String) : String :=
   match Acsl.parse "f" ["x", "y"] s with
   | .ok _ => ""
-  | .error msg => msg
+  | .error (_, msg) => msg
 
 #guard err "/*@ requires x > 0; ensures \\result >= y; */" == ""
 -- a name that isn't a parameter
@@ -52,3 +52,12 @@ private def reqs (s : String) : List Term :=
 -- `assigns \nothing` always holds: it is accepted, and gives no clause
 #guard reqs "/*@ requires x > 0; assigns \\nothing; */" == [.binop .gt (.var "x") (.int 0)]
 #guard err "/*@ assigns x; */" != ""
+
+/-- Where the contract `s` of `f x y` fails: its byte, from the start of the contract. -/
+private def errAt (s : String) : Nat :=
+  match Acsl.parse "f" ["x", "y"] s with
+  | .ok _ => 0
+  | .error (p, _) => p
+
+-- a parse error is where the term fails (`>>`), not at the start of its clause
+#guard errAt "/*@ requires x > 0;\n    ensures \\result >> 0; */" == 40

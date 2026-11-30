@@ -1,0 +1,24 @@
+$ diva c run contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
+$ diva c check contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
+$ diva c opt contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
+$ diva c hints contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
+$ diva c cert --check contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
+$ diva c prove --check -o prove.lean contract_error.c
+contract_error.c:4:20: the contract can't be read: parse error
+[exit 1]
+
