@@ -104,6 +104,46 @@ def contract (f : String) (params : List String) : P Spec := do
            ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
            requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
 
+/-- `op` compares two values: its result is a condition. -/
+def isCmp : BinOp → Bool
+  | .eq | .ne | .lt | .le | .gt | .ge => true
+  | _ => false
+
+/-- `t` is a condition: a comparison, `&&`, `||`, `!`, `\true` or `\false`. -/
+def isCond : Term → Bool
+  | .binop op _ _ => isCmp op
+  | .and .. | .or .. | .not _ | .bool _ => true
+  | _ => false
+
+mutual
+
+/-- The term `t`, used as a condition, as DIVA reads conditions: an integer `t` is `t != 0`,
+    as in C. So `!x` on an integer `x` is `x == 0`. -/
+partial def asCond : Term → Except String Term
+  | .and a b => return .and (← asCond a) (← asCond b)
+  | .or a b => return .or (← asCond a) (← asCond b)
+  | .not a => return .not (← asCond a)
+  | t@(.bool _) => pure t
+  | .binop op a b =>
+    if isCmp op then compare op a b else return .binop .ne (← asInt (.binop op a b)) (.int 0)
+  | t => return .binop .ne (← asInt t) (.int 0)
+
+/-- The term `t`, used as a number. A condition can't be one, as in ACSL. -/
+partial def asInt : Term → Except String Term
+  | .binop op a b =>
+    if isCmp op then .error "a comparison can't be used as a number"
+    else return .binop op (← asInt a) (← asInt b)
+  | .and .. | .or .. | .not _ | .bool _ => .error "a condition can't be used as a number"
+  | t => pure t
+
+/-- The comparison `a op b`. `==` and `!=` may compare two conditions. -/
+partial def compare (op : BinOp) (a b : Term) : Except String Term :=
+  if (op == .eq || op == .ne) && isCond a && isCond b then
+    return .binop op (← asCond a) (← asCond b)
+  else return .binop op (← asInt a) (← asInt b)
+
+end
+
 /-- Why the names of the contract `sp` are wrong, if they are: a `requires` may name only
     the parameters, and an `ensures` also `\result`. -/
 def badName (sp : Spec) : Option String :=
@@ -117,15 +157,18 @@ def badName (sp : Spec) : Option String :=
 
 /-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
     byte `start` of the file, so `start` is added to the spans of the clauses. Names that
-    the function doesn't have are errors (`badName`). -/
+    the function doesn't have are errors (`badName`). The clauses are conditions, read as
+    in C (`asCond`). -/
 def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
     Except String Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
   | .ok sp =>
     match badName sp with
     | some why => .error why
-    | none =>
-      .ok { sp with requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
+    | none => do
+      let requires ← sp.requires.mapM asCond
+      let ensures ← sp.ensures.mapM asCond
+      .ok { sp with requires, ensures, requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
   | .error err => .error (errorAt s err.pos.byteIdx)
 
 end Diva.Acsl
