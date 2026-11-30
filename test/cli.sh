@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end tests of `diva`. Run from the repository root: test/cli.sh [--update]
+# End-to-end tests of `diva`. Run from the repository root: test/cli.sh [--update] [-j N]
 #
 # Each `test/cli/<folder>/<name>.ml` is a test, one per folder. It is copied to a
 # temporary folder, and each command of `commands` is run on it there. The outputs and
@@ -12,9 +12,23 @@
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
-# command is run as `diva c CMD`: they are read by clang and the C frontend. Then `test/diff.sh` runs the programs of
-# `test/diff/` under OCaml and under DIVA, and compares their results.
+# command is run as `diva c CMD`: they are read by clang and the C frontend. Then
+# `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
+# compares their results.
+#
+# The tests run in parallel: `-j 4` runs 4 at a time (by default, as many as there are
+# processors).
 set -u
+update=""
+jobs=$(nproc)
+while [ $# -gt 0 ]; do
+  case $1 in
+    --update) update=--update ;;
+    -j) jobs=$2; shift ;;
+    *) echo "usage: test/cli.sh [--update] [-j N]"; exit 2 ;;
+  esac
+  shift
+done
 export PATH=$HOME/.elan/bin:$PATH
 lake build diva >/dev/null || exit 1
 # the OCaml frontend, if dune is installed (`nix develop`). Without it, the tests in
@@ -41,28 +55,30 @@ outputs() {
   done
 }
 
-for test in $(find test/cli test/ocaml test/c -name "*.ml" -o -name "*.c" | sort); do
+# One test: its result goes to the standard output, and its last line is `fail` if it
+# failed. $1 is the test, $2 is `--update` or nothing.
+one() {
+  local test=$1 dir prefix="" work d
   dir=$(dirname "$test")
-  prefix=""
   if [ "${test#test/c/}" != "$test" ]; then
     prefix="c "
     if ! command -v clang >/dev/null; then
       echo "skip $test (no clang)"
-      continue
+      return
     fi
   fi
   if [ "${test#test/ocaml/}" != "$test" ]; then
     prefix="ocaml "
     if [ ! -x .lake/build/bin/ocaml-frontend ]; then
       echo "skip $test (no OCaml)"
-      continue
+      return
     fi
   fi
   work=$(mktemp -d)
   cp "$test" "$work"
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
-  if [ "${1:-}" = "--update" ] || [ ! -f "${test%.*}.out" ]; then
+  if [ "$2" = "--update" ] || [ ! -f "${test%.*}.out" ]; then
     rm -f "$dir"/*.lean
     cp "$work"/* "$dir"
     echo "wrote $dir"
@@ -71,10 +87,30 @@ for test in $(find test/cli test/ocaml test/c -name "*.ml" -o -name "*.c" | sort
   else
     echo "FAIL $test"
     echo "$d"
-    fails=$((fails + 1))
+    echo fail
   fi
   rm -rf "$work"
+}
+
+# The tests run in parallel, `jobs` at a time.
+# Each one writes its result to a file of `results`. They are printed in order at the end.
+results=$(mktemp -d)
+i=0
+for test in $(find test/cli test/ocaml test/c -name "*.ml" -o -name "*.c" | sort); do
+  while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
+  one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1 &
+  i=$((i + 1))
 done
+wait
+for r in "$results"/*; do
+  if [ "$(tail -n 1 "$r")" = fail ]; then
+    sed '$d' "$r"
+    fails=$((fails + 1))
+  else
+    cat "$r"
+  fi
+done
+rm -rf "$results"
 
 # the differential tests, if OCaml is installed
 if [ -x .lake/build/bin/ocaml-frontend ] && command -v ocaml >/dev/null; then
