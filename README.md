@@ -12,10 +12,30 @@ Contracts are written in a subset of
 [Gospel](https://ocaml-gospel.github.io/gospel/) for OCaml contracts and a
 subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
 
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
+flowchart TD
+  ml["OCaml file"] -- "OCaml frontend" --> core
+  c["C file"] -- "clang, C.lean" --> core
+  d["DIVA file"] -- "Parser.lean" --> core
+  core["Core program<br/>Ast.lean, Semantics.lean"] --> run["Interpreter<br/>run"]
+  core --> wp["Deductive verification (WP)<br/>prove"]
+  core --> absint["Abstract interpreter<br/>check, cert"]
+  absint -- "inferred contracts<br/>(prove --infer)" --> wp
+  absint -- "proved values" --> opt["Optimiser<br/>opt"]
+  llm(["LLM"]) -. "hints" .-> absint
+  llm -. "contracts, bodies" .-> wp
+  wp --> lean["Lean file"]
+  absint --> lean
+  opt --> lean
+  lean --> kernel["Lean kernel"]
+```
+
 The trusted base is the Lean kernel and the semantics of the core language
 ([Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). Everything else is either proved
-against that semantics or untrusted, with its output checked. The main theorems are
-restated in [Diva/Proved.lean](Diva/Proved.lean).
+correct with respect to that semantics, or untrusted and checked by Lean. This includes
+the hints of the abstract interpreter, and the contracts and function bodies written by
+an LLM. The main theorems are listed in [Diva/Proved.lean](Diva/Proved.lean).
 
 ## Build
 
@@ -109,28 +129,7 @@ times (3 by default).
 
 ## How it works
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
-flowchart TD
-  ml["OCaml file"] -- "OCaml frontend" --> core
-  c["C file"] -- "clang, C.lean" --> core
-  d["DIVA file"] -- "Parser.lean" --> core
-  core["Core program<br/>Ast.lean, Semantics.lean"] --> run["Interpreter<br/>run"]
-  core --> wp["Deductive verification (WP)<br/>prove"]
-  core --> absint["Abstract interpreter<br/>check, cert"]
-  absint -- "inferred contracts<br/>(prove --infer)" --> wp
-  absint -- "proved values" --> opt["Optimiser<br/>opt"]
-  llm(["LLM"]) -. "hints" .-> absint
-  llm -. "contracts, bodies" .-> wp
-  wp --> lean["Lean file"]
-  absint --> lean
-  opt --> lean
-  lean --> kernel["Lean kernel"]
-```
-
-Only the Lean kernel and the semantics are trusted. The hints, contracts and bodies that
-the abstract interpreter and the LLM find are checked by Lean. The commands are in
-[Commands.lean](Diva/Cli/Commands.lean).
+The commands are in [Commands.lean](Diva/Cli/Commands.lean).
 
 - **Core language** ([Ast.lean](Diva/Core/Ast.lean), [Semantics.lean](Diva/Core/Semantics.lean)):
   an untyped ML with integers, booleans, lists, closures, arrays, refs, constructors
