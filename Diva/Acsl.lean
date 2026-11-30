@@ -104,13 +104,28 @@ def contract (f : String) (params : List String) : P Spec := do
            ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
            requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
 
+/-- Why the names of the contract `sp` are wrong, if they are: a `requires` may name only
+    the parameters, and an `ensures` also `\result`. -/
+def badName (sp : Spec) : Option String :=
+  let wrong (ok : List String) (ts : List Term) := (ts.flatMap Term.vars).find? (!ok.contains ·)
+  match wrong sp.params sp.requires, wrong (sp.result :: sp.params) sp.ensures with
+  | some x, _ =>
+    if x == sp.result then some "`\\result` can't be in a `requires`: the function hasn't run yet"
+    else some s!"`{x}` isn't a parameter of `{sp.name.getD ""}`"
+  | none, some x => some s!"`{x}` isn't a parameter of `{sp.name.getD ""}`, or `\\result`"
+  | none, none => none
+
 /-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
-    byte `start` of the file, so `start` is added to the spans of the clauses. -/
+    byte `start` of the file, so `start` is added to the spans of the clauses. Names that
+    the function doesn't have are errors (`badName`). -/
 def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
     Except String Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
   | .ok sp =>
-    .ok { sp with requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
+    match badName sp with
+    | some why => .error why
+    | none =>
+      .ok { sp with requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩ }
   | .error err => .error (errorAt s err.pos.byteIdx)
 
 end Diva.Acsl
