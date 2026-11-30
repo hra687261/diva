@@ -7,7 +7,7 @@ bad_call.c:8:24-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at b
 [exit 1]
 
 $ diva c opt bad_call.c
-(let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (twice 2000))
+(let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in %r))) in (twice 2000))
 [exit 0]
 
 $ diva c hints bad_call.c

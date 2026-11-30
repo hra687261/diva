@@ -9,11 +9,11 @@ contract_layouts.c:17:33-39: `10 / x`: may overflow 32-bit integers (result: [-�
 contract_layouts.c:19:42-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:4-18 (y: 0)
 contract_layouts.c:10:34-40: `10 / y`: possible division by zero (divisor: 0) (in the call `line_comments(0)`)
 contract_layouts.c:10:34-40: `10 / y`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `line_comments(0)`)
-contract_layouts.c:19:24-58: `on_prototype(0) + line_comments(0)`: may overflow 32-bit integers (result: [-∞, +∞])
+contract_layouts.c:19:24-58: `on_prototype(0) + line_comments(0)`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
 contract_layouts.c:19:61-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:4-18 (z: 0)
 contract_layouts.c:15:34-40: `10 / z`: possible division by zero (divisor: 0) (in the call `comment_after(0)`)
 contract_layouts.c:15:34-40: `10 / z`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `comment_after(0)`)
-contract_layouts.c:19:24-77: `on_prototype(0) + line_comments(0) + comment_after(0)`: may overflow 32-bit integers (result: [-∞, +∞])
+contract_layouts.c:19:24-77: `on_prototype(0) + line_comments(0) + comment_after(0)`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
 [exit 1]
 
 $ diva c opt contract_layouts.c

@@ -20,13 +20,13 @@ d#6 : 1
 $%loop#5 : ⊥
 n#7 : ⊥
 i#9 : [0, 4]
-$%loop%3#8 : [1, +∞]
-s#10 : [0, +∞]
+$%loop%3#8 : [1, 2147483647]
+s#10 : [0, 2147483647]
 k#12 : [0, 10]
-$%loop%2#11 : [1, +∞]
-t#13 : [0, +∞]
-d#15 : [1, +∞]
-$%loop#14 : [1, +∞]
+$%loop%2#11 : [1, 2147483647]
+t#13 : [0, 2147483647]
+d#15 : [1, 2147483647]
+$%loop#14 : [1, 2147483647]
 n#16 : [1, 12345]
 [exit 0]
 
@@ -39,10 +39,10 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 [exit 1]
 
 $ diva c check --entry sum,digits loops.c
-loops.c:8:31-37: `s += i`: may overflow 32-bit integers (result: [1, +∞])
+loops.c:8:31-37: `s += i`: may overflow 32-bit integers (result: [1, 4294967294])
 loops.c:8:26-29: `i++`: may overflow 32-bit integers (result: [2, 2147483648])
 loops.c:8:2-37: `for (int i = 1; i <= n; i++) s += i`: the function called may fail
-loops.c:16:4-7: `d++`: may overflow 32-bit integers (result: [2, +∞])
+loops.c:16:4-7: `d++`: may overflow 32-bit integers (result: [2, 2147483648])
 loops.c:14:2-17:3: `while (n >= 10) { n = n / 10; d++; }`: the function called may fail
 [exit 1]
 

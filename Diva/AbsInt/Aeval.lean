@@ -101,7 +101,19 @@ def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | .binop .gt l r, false => σ.refineLe l r
   | .binop .ge l r, true  => σ.refineLe r l
   | .binop .ge l r, false => σ.refineLt l r
+  -- `a && b` (`if a then b else false`) is true: both are. `a || b` (`if a then true else
+  -- b`) is false: both are.
+  | .ite a t e, true =>
+    if e = .bool false then (σ.assume a true).bind (·.assume t true) else some σ
+  | .ite a t e, false =>
+    if t = .bool true then (σ.assume a false).bind (·.assume e false) else some σ
   | _, _ => some σ
+
+/-- `σ` for the code after `e1`: after `assert c`, `c` holds, so `σ` is narrowed by it, as
+    in the branch of an `if`. -/
+def afterAssert (σ : AEnv A) : Expr → AEnv A
+  | .assert c => (σ.assume c true).getD σ
+  | _ => σ
 
 end AEnv
 
@@ -336,7 +348,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     else (aevalM opt ext H σ a).cons (aevalM opt ext H σ b)
   | .var x => σ.get x
   | .binop op a b => abinopE op a b (aevalM opt ext H σ a) (aevalM opt ext H σ b)
-  | .letin x e1 e2 => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ) e2
+  -- after `assert c`, `c` holds (`afterAssert`)
+  | .letin x e1 e2 => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2
   | .lam x b =>
     -- the body, analysed with `x` in its precondition
     let P := H.param x
@@ -443,7 +456,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .cons a b =>
     mayFailM opt ext H σ a || mayFailM opt ext H σ b || !(aevalM opt ext H σ b).within Flat.listV
   | .letin x e1 e2 =>
-    mayFailM opt ext H σ e1 || mayFailM opt ext H ((x, aevalM opt ext H σ e1) :: σ) e2
+    mayFailM opt ext H σ e1 || mayFailM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2
   | .app f a =>
     mayFailM opt ext H σ f || mayFailM opt ext H σ a ||
       callMayFail (aevalM opt ext H σ f) (aevalM opt ext H σ a)
@@ -559,7 +572,8 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     ((raisesM opt ext H σ f).join (raisesM opt ext H σ a)).join
       (callRaises opt (aevalM opt ext H σ f) (aevalM opt ext H σ a))
   | .letin x e1 e2 =>
-    (raisesM opt ext H σ e1).join (raisesM opt ext H ((x, aevalM opt ext H σ e1) :: σ) e2)
+    (raisesM opt ext H σ e1).join
+      (raisesM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
     let P := H.param x
@@ -1036,8 +1050,8 @@ theorem refineEq_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
 /-- Narrowing doesn't add variables. -/
 theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     (h : σ.assume c b = some σ') : σ'.Bound ρ := by
-  cases c
-  case binop op l r =>
+  induction c generalizing σ σ' b
+  case binop op l r _ _ =>
     cases op <;> cases b <;> simp only [assume] at h
     case lt.true  => exact refineLt_bound hb h
     case lt.false => exact refineLe_bound hb h
@@ -1053,6 +1067,25 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     all_goals
       cases h
       exact hb
+  -- `a && b` true, or `a || b` false: narrowed by `a`, then by the other side
+  case ite a t e iha iht ihe =>
+    cases b
+    case true =>
+      by_cases he : e = .bool false
+      · simp only [assume, he, ↓reduceIte, Option.bind_eq_some_iff] at h
+        obtain ⟨σ1, h1, h2⟩ := h
+        exact iht (iha hb h1) h2
+      · simp only [assume, he, ↓reduceIte] at h
+        cases h
+        exact hb
+    case false =>
+      by_cases ht : t = .bool true
+      · simp only [assume, ht, ↓reduceIte, Option.bind_eq_some_iff] at h
+        obtain ⟨σ1, h1, h2⟩ := h
+        exact ihe (iha hb h1) h2
+      · simp only [assume, ht, ↓reduceIte] at h
+        cases h
+        exact hb
   all_goals
     simp only [assume] at h
     cases h
@@ -1277,8 +1310,8 @@ theorem abinopE_sound [NumDomain A] {op : BinOp} {ea eb : Expr} {a b : AVal A}
 theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {c : Expr}
     {b : Bool} (hσ : σ.Describes ρ) (h : Eval ρ μ c (.ok (.bool b)) μ') :
     ∃ σ', σ.assume c b = some σ' ∧ σ'.Describes ρ := by
-  cases c
-  case binop op l r =>
+  induction c generalizing σ b μ μ'
+  case binop op l r _ _ =>
     generalize hres : Outcome.ok (.bool b) = res at h
     cases h with
     | binop hl hr =>
@@ -1309,8 +1342,46 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
       case ge.true  => exact refineLe_sound hσ hr hl hres
       case ge.false => exact refineLt_sound hσ hl hr (by omega)
     | _ => cases hres
+  -- `a && b` true, or `a || b` false: narrowed by `a`, then by the other side, which ran
+  -- after `a`
+  case ite a t e iha iht ihe =>
+    cases b
+    case true =>
+      by_cases he : e = .bool false
+      · subst he
+        cases h with
+        | ifT ha ht =>
+          obtain ⟨σ1, h1, d1⟩ := iha hσ ha
+          obtain ⟨σ2, h2, d2⟩ := iht d1 ht
+          exact ⟨σ2, by simp only [assume, ↓reduceIte, h1, Option.bind_some, h2], d2⟩
+        | ifF _ he => cases he
+      · exact ⟨σ, by simp only [assume, he, ↓reduceIte], hσ⟩
+    case false =>
+      by_cases ht : t = .bool true
+      · subst ht
+        cases h with
+        | ifT _ ht => cases ht
+        | ifF ha he =>
+          obtain ⟨σ1, h1, d1⟩ := iha hσ ha
+          obtain ⟨σ2, h2, d2⟩ := ihe d1 he
+          exact ⟨σ2, by simp only [assume, ↓reduceIte, h1, Option.bind_some, h2], d2⟩
+      · exact ⟨σ, by simp only [assume, ht, ↓reduceIte], hσ⟩
   -- any other condition doesn't narrow
   all_goals exact ⟨σ, by cases b <;> rfl, hσ⟩
+
+/-- After `e1` gives a value, `σ.afterAssert e1` still describes the run, and has no other
+    variables: after `assert c`, `c` gave `true`. -/
+theorem AEnv.afterAssert_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e1 : Expr}
+    {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e1 (.ok v) μ') :
+    (σ.afterAssert e1).Describes ρ ∧ (σ.afterAssert e1).Bound ρ := by
+  cases e1
+  case assert c =>
+    cases h with
+    | assert hc =>
+      obtain ⟨σ', hs, hd⟩ := σ.assume_sound hσ hc
+      simp only [AEnv.afterAssert, hs, Option.getD_some]
+      exact ⟨hd, AEnv.assume_bound hB hs⟩
+  all_goals exact ⟨hσ, hB⟩
 
 theorem joinOpt_sound_l [NumDomain A] {a : AVal A} {o : Option (AVal A)} {v : Value}
     (h : a.mem v) : (joinOpt (some a) o).mem v := by
@@ -1532,9 +1603,10 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | binop hea heb iha ihb =>
     intro H σ v hσ hB hr
     exact abinopE_sound hea heb (iha hσ hB rfl) (ihb hσ hB rfl) hr
-  | letin _ _ ih1 ih2 =>
+  | letin h1 _ ih1 ih2 =>
     intro H σ v hσ hB hr
-    exact ih2 (hσ.cons (ih1 hσ hB rfl)) hB.cons hr
+    obtain ⟨hd, hb⟩ := σ.afterAssert_sound hσ hB h1
+    exact ih2 (hd.cons (ih1 hσ hB rfl)) hb.cons hr
   | letrec _ ih2 =>
     intro H σ v hσ hB hr
     exact ih2 (hσ.cons (letrecVal_mem hσ hB)) hB.cons hr

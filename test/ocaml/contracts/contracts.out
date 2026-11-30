@@ -14,7 +14,7 @@ $ diva ocaml hints contracts.ml
 a#0 : true
 b#1 : true
 l#3 : list of [1, 2] (length [0, 2])
-$length#2 : [0, +∞]
+$length#2 : [0, 4611686018427387903]
 l#4 : [3; 4]
 [exit 0]
 

@@ -7,12 +7,12 @@ overflow.ml:11:25-39: `Int32.add x 1l`: may overflow 32-bit integers (result: 21
 [exit 1]
 
 $ diva ocaml opt overflow.ml
-(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + 2147483648) in (let _ = (assert (%r <= 4611686018427387903)) in %r))))))
+(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (if (n <= 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in %r))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let next32 = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + 2147483648) in (let _ = (assert (%r <= 4611686018427387903)) in %r))))))
 [exit 0]
 
 $ diva ocaml hints overflow.ml
 n#1 : [0, 10]
-$sum#0 : [0, +∞]
+$sum#0 : [0, 4611686018427387903]
 x#2 : 2147483647
 [exit 0]
 

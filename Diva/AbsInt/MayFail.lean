@@ -204,7 +204,8 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
   | letin h1 _ _ ih2 =>
     intro H σ k hσ hB hr
     simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inr (ih2 (hσ.cons (aeval_sound hσ hB h1)) hB.cons hr)
+    obtain ⟨hd, hb⟩ := σ.afterAssert_sound hσ hB h1
+    exact Or.inr (ih2 (hd.cons (aeval_sound hσ hB h1)) hb.cons hr)
   | letinErr _ ih =>
     intro H σ k hσ hB hr
     simp only [mayFail, mayFailM, Bool.or_eq_true]

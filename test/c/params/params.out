@@ -30,7 +30,7 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 $ diva c check --entry avg,safe params.c
 params.c:4:32-37: `x + y`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
 params.c:5:32-37: `x * x`: may overflow 32-bit integers (result: [0, 4611686018427387904])
-params.c:5:32-41: `x * x + 1`: may overflow 32-bit integers (result: [1, 4611686018427387905])
+params.c:5:32-41: `x * x + 1`: may overflow 32-bit integers (result: [1, 2147483648])
 params.c:5:25-42: `100 / (x * x + 1)`: may overflow 32-bit integers (result: [-∞, +∞])
 [exit 1]
 

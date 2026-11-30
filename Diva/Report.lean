@@ -136,16 +136,16 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
            | none => msg l s!"a call may break {req} ({values})"]
         else []
       diagnose H place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
-        diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
+        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
     -- the check of `a % b` in C (`Overflow.remMark`): its message says which case fails
     else if x == Overflow.remMark && (aevalExt H σ c).ff then
       diagnose H place code call σ c (l.kid 0 |>.kid 0) ++
         [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't fit in \
           an `int` (undefined in C)"] ++
-        diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
+        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
     else
       diagnose H place code call σ e1 (l.kid 0) ++
-        diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
+        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
   | σ, e@(.letin x e1 e2), l =>
     let v1 := aevalExt H σ e1
     -- a copy of a function at a call (`Inline.copy`): its messages name the call
@@ -155,18 +155,19 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
         | "" => ""
         | s => s!" (in the call `{s}`)"
       let here := place l.span ++ ": "
-      (diagnose H place code (some l.span) ((x, v1) :: σ) e2 (l.kid 1)).map fun m =>
+      (diagnose H place code (some l.span) ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)).map fun m =>
         if m.text.startsWith here then m else { m with text := m.text ++ suffix }
     else
     match Overflow.bits? e with
     -- a check that `Overflow.check` adds: its message is about the operation `e1`
     | some bits =>
       diagnose H place code call σ e1 (l.kid 0) ++
-        (if mayFailExt H ((x, v1) :: σ) e2 then
+        (if mayFailExt H ((x, v1) :: σ.afterAssert e1) e2 then
            [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {bits}-bit integers (result: {v1})"]
          else [])
     | none =>
-      diagnose H place code call σ e1 (l.kid 0) ++ diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
+      diagnose H place code call σ e1 (l.kid 0) ++
+        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
   -- a body that no call reaches (its parameter has no value) can't fail
   | σ, .lam x b, l =>
     if (H.param x).leq Flat.bot then []

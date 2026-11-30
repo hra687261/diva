@@ -5,11 +5,10 @@ $ diva ocaml run arrays.ml
 $ diva ocaml check arrays.ml
 arrays.ml:7:22-33: `100 / a.(2)`: may overflow 63-bit integers (result: [-∞, +∞])
 arrays.ml:7:8-19: `100 / a.(0)`: may overflow 63-bit integers (result: [-∞, +∞])
-arrays.ml:7:8-33: `100 / a.(0) + 100 / a.(2)`: may overflow 63-bit integers (result: [-∞, +∞])
-arrays.ml:12:9-19: `!s + t.(i)`: may overflow 63-bit integers (result: [2, +∞]) (in the call `sum a`)
+arrays.ml:7:8-33: `100 / a.(0) + 100 / a.(2)`: may overflow 63-bit integers (result: [-9223372036854775808, 9223372036854775806])
+arrays.ml:12:9-19: `!s + t.(i)`: may overflow 63-bit integers (result: [2, 4611686018427387911]) (in the call `sum a`)
 arrays.ml:11:2-13:6: `for i = 0 to Array.length t - 1 do s := !s + t.(i) done`: the function called may fail (in the call `sum a`)
-arrays.ml:20:0-9: `b + sum a`: may overflow 63-bit integers (result: [-∞, +∞])
-arrays.ml:20:0-13: `b + sum a + c`: may overflow 63-bit integers (result: [-∞, +∞])
+arrays.ml:20:0-9: `b + sum a`: may overflow 63-bit integers (result: [-4611686018427387904, 9223372036854775806])
 [exit 1]
 
 $ diva ocaml opt arrays.ml
@@ -20,7 +19,7 @@ $ diva ocaml hints arrays.ml
 !0 : [2, 8]
 !0.length : 3
 t#0 : array !0
-!1 : [0, +∞]
+!1 : [0, 4611686018427387903]
 i#2 : [0, 3]
 $%for#1 : ()
 !2 : ()
