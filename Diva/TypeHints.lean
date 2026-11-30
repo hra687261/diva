@@ -109,12 +109,30 @@ partial def Expr.sitesEnd (e : Expr) : Nat :=
     | _ => 0
   e.kids.foldl (fun n k => max n k.sitesEnd) here
 
-/-- The top-level functions of `e` (after `resolve`), with their parameters. `l` has the
-    positions of `e`: the span of each function is that of its declaration. -/
-def topFns : Expr → Loc → List (String × List String × Span)
-  | .letrec f x b r, l => (f, x :: lamParams b, l.span) :: topFns r (l.kid 1)
+/-- The conditions of the `requires` of the function `a` (`fun x -> ... -> body`): the
+    checks `let %requires = assert c in` at the start of its body (`Binding.withRequires`). -/
+def requiresOf : Expr → List Expr
+  | .lam _ b => requiresOf b
+  | .letin x (.assert c) r => if x == requiresMark then c :: requiresOf r else []
+  | _ => []
+
+/-- The condition `c` of a `requires`, with the names of `m` renamed. Such a condition binds no
+    name (`Term.toExpr`). -/
+def renameIn (m : List (String × String)) : Expr → Expr
+  | .var x => .var ((m.lookup x).getD x)
+  | .binop op a b => .binop op (renameIn m a) (renameIn m b)
+  | .ite a b c => .ite (renameIn m a) (renameIn m b) (renameIn m c)
+  | .listLen a => .listLen (renameIn m a)
+  | e => e
+
+/-- The top-level functions of `e` (after `resolve`), with their parameters and the conditions
+    of their `requires`. `l` has the positions of `e`: the span of each function is that of
+    its declaration. -/
+def topFns : Expr → Loc → List (String × List String × Span × List Expr)
+  | .letrec f x b r, l => (f, x :: lamParams b, l.span, requiresOf b) :: topFns r (l.kid 1)
   | .letin f a r, l =>
-    (if lamParams a |>.isEmpty then [] else [(f, lamParams a, l.span)]) ++ topFns r (l.kid 1)
+    (if lamParams a |>.isEmpty then [] else [(f, lamParams a, l.span, requiresOf a)]) ++
+      topFns r (l.kid 1)
   | _, _ => []
 
 /-- `e` with `let _ = c in` before its last expression, after its top-level code. `lc`
@@ -141,7 +159,11 @@ def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (a : String) :
 
 /-- `e`, then a call of each function of `fs`, with free names as arguments. `σ` gives
     these names the values of the types `ts`. A parameter that is a ref gets a new ref
-    (`argOf`). `l` has the positions of `e`. -/
+    (`argOf`). `l` has the positions of `e`.
+
+    A contract says what the callers of the function promise. So the call is made only if
+    the arguments satisfy the `requires` of the function: `if c then f a b else ()`. The
+    analysis then knows `c` in the call. -/
 def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     (ts : List TypeHint) (e : Expr) (l : Loc) : Except String (LExpr × AbsInt.AEnv A) := do
   let T := paramTypes ts e l
@@ -151,16 +173,25 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
   let mut site := e.sitesEnd
   for name in fs do
     -- the last declaration of `name`: the one that the end of the program sees
-    let some (f, xs, _) := (fns.filter (sourceName ·.1 == name)).getLast?
+    let some (f, xs, _, reqs) := (fns.filter (sourceName ·.1 == name)).getLast?
       | throw s!"no top-level function `{name}`"
     let mut call := Expr.var f
+    -- the parameters whose argument is a name: the `requires` may name them
+    let mut names : List (String × String) := []
     for (x, i) in xs.zipIdx do
       let a := s!"%{name}.{i}"
       let (arg, next, v) := argOf (A := A) a ((T.lookup x).getD .any) site
       site := next
       call := .app call arg
+      if arg matches .var _ then names := (x, a) :: names
       σ := σ ++ [(a, AbsInt.AVal.ofFlat v)]
-    out := atEnd call (.leaf Span.prelude) out.expr out.loc
+    -- the `requires` on these parameters, on the arguments
+    let conds := (reqs.filter fun c => (freeNames [] c).all fun y => (names.lookup y).isSome)
+      |>.map (renameIn names)
+    let guarded := match conds with
+      | [] => call
+      | c :: cs => .ite (cs.foldl (fun g c => .ite g c (.bool false)) c) call .unit
+    out := atEnd guarded (.leaf Span.prelude) out.expr out.loc
   return (out, σ)
 
 end Diva
