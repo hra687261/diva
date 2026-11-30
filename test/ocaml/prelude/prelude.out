@@ -3,16 +3,16 @@ $ diva ocaml run prelude.ml
 [exit 0]
 
 $ diva ocaml check prelude.ml
-prelude.ml:7:23-28: `( + )`: may overflow 63-bit integers (result: [1, 4611686018427387906])
+prelude.ml:7:24-28: `( + )`: may overflow 63-bit integers (result: [1, 4611686018427387906])
 prelude: `((f accu) a)`: the function called may fail
 prelude: `((fold_left accu) l)`: the function called may fail
-prelude.ml:13:20-25: `n + s`: may overflow 63-bit integers (result: [3, +∞])
-prelude.ml:13:20-40: `n + s + List.nth m 0`: may overflow 63-bit integers (result: [5, 4611686018427387909])
-prelude.ml:13:20-52: `n + s + List.nth m 0 + List.hd r`: may overflow 63-bit integers (result: [9, 4611686018427387907])
-prelude.ml:13:20-56: `n + s + List.nth m 0 + List.hd r + f`: may overflow 63-bit integers (result: [24, 4611686018427387918])
-prelude.ml:13:20-60: `n + s + List.nth m 0 + List.hd r + f + h`: may overflow 63-bit integers (result: [27, 4611686018427387906])
-prelude.ml:13:19-65: `(n + s + List.nth m 0 + List.hd r + f + h + o)`: may overflow 63-bit integers (result: [28, 4611686018427387904])
-prelude.ml:13:19-65: `(n + s + List.nth m 0 + List.hd r + f + h + o)`: may raise an exception that isn't caught (Failure)
+prelude.ml:13:21-25: `n + s`: may overflow 63-bit integers (result: [3, +∞])
+prelude.ml:13:21-40: `n + s + List.nth m 0`: may overflow 63-bit integers (result: [5, 4611686018427387909])
+prelude.ml:13:21-52: `n + s + List.nth m 0 + List.hd r`: may overflow 63-bit integers (result: [9, 4611686018427387907])
+prelude.ml:13:21-56: `n + s + List.nth m 0 + List.hd r + f`: may overflow 63-bit integers (result: [24, 4611686018427387918])
+prelude.ml:13:21-60: `n + s + List.nth m 0 + List.hd r + f + h`: may overflow 63-bit integers (result: [27, 4611686018427387906])
+prelude.ml:13:20-65: `(n + s + List.nth m 0 + List.hd r + f + h + o)`: may overflow 63-bit integers (result: [28, 4611686018427387904])
+prelude.ml:13:20-65: `(n + s + List.nth m 0 + List.hd r + f + h + o)`: may raise an exception that isn't caught (Failure)
 [exit 1]
 
 $ diva ocaml opt prelude.ml

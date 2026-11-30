@@ -46,13 +46,14 @@ structure Source where
   text : String
   loc : Loc
 
-/-- The line (from 1) and the column (from 0, in characters) of the byte `off` of the
-    file whose lines are indexed by `fm` (`Lean.FileMap.ofString`). -/
+/-- The line and the column of the byte `off` of the file whose lines are indexed by `fm`
+    (`Lean.FileMap.ofString`). Both start at 1, as in clang and editors. The column counts
+    characters. -/
 def FileMap.lineCol (fm : Lean.FileMap) (off : Nat) : Nat × Nat :=
   let p := fm.toPosition ⟨off⟩
-  (p.line, p.column)
+  (p.line, p.column + 1)
 
-/-- The line (from 1) and the column (from 0) of the byte `off` of `src`. It indexes the
+/-- The line and the column (from 1) of the byte `off` of `src`. It indexes the
     lines of `src` each time: for several positions, use `FileMap.lineCol`. -/
 def lineCol (src : String) (off : Nat) : Nat × Nat :=
   FileMap.lineCol (Lean.FileMap.ofString src) off
@@ -105,13 +106,16 @@ def Span.text (src : String) (s : Span) : String :=
     else ((if space && !acc.isEmpty then acc.push ' ' else acc).push c, false)
   out
 
-/-- `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several lines,
-    as in Lean's messages: lines from 1, columns from 0. Code of the prelude is `prelude`.
-    `fm` indexes the lines of `src`. -/
+/-- `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several lines, as
+    clang does: lines and columns from 1, from the first character of `s` to its last one.
+    An empty span gives its column twice. Code of the prelude is `prelude`. `fm` indexes
+    the lines of `src`. -/
 def Span.format (src : String) (fm : Lean.FileMap) (file : String) (s : Span) : String :=
   if s.inPrelude then "prelude" else
   let (l1, c1) := FileMap.lineCol fm s.start
+  -- the column after the last character, minus 1: the column of the last character
   let (l2, c2) := FileMap.lineCol fm (trimEnd src s.start s.stop)
+  let c2 := if l1 == l2 then max c1 (c2 - 1) else c2 - 1
   if l1 == l2 then s!"{file}:{l1}:{c1}-{c2}" else s!"{file}:{l1}:{c1}-{l2}:{c2}"
 
 end Diva

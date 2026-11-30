@@ -1,24 +1,24 @@
 $ diva c run big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 
 $ diva c check big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 
 $ diva c opt big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 
 $ diva c hints big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 
 $ diva c cert --check big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 
 $ diva c prove --check -o prove.lean big_literal.c
-big_literal.c:3:24: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
+big_literal.c:3:25: DIVA doesn't support the conversion from `long` to `int`: `2147483648` doesn't fit in an `int`, so it is a `long`. `INT_MIN` is `-2147483647 - 1`
 [exit 1]
 

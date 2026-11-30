@@ -3,8 +3,8 @@ runtime error: assertion failed
 [exit 1]
 
 $ diva c check int_conditions.c
-int_conditions.c:9:33-39: `inv(0)`: may break `requires d` at int_conditions.c:3:4-14 (d: 0)
-int_conditions.c:4:24-31: `100 / d`: possible division by zero (divisor: 0) (in the call `inv(0)`)
+int_conditions.c:9:34-39: `inv(0)`: may break `requires d` at int_conditions.c:3:5-14 (d: 0)
+int_conditions.c:4:25-31: `100 / d`: possible division by zero (divisor: 0) (in the call `inv(0)`)
 [exit 1]
 
 $ diva c opt int_conditions.c
@@ -23,7 +23,7 @@ the program may fail, so there is no certificate (see `diva check`)
 $ diva c prove --check -o prove.lean int_conditions.c
 [diva] running Lean on prove.lean
 wrote prove.lean
-int_conditions.c:9:33-39: `inv(0)`: may break `requires d` at int_conditions.c:3:4-14 (d: 0)
+int_conditions.c:9:34-39: `inv(0)`: may break `requires d` at int_conditions.c:3:5-14 (d: 0)
 prove.lean:70:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

@@ -3,7 +3,7 @@ runtime error: assertion failed
 [exit 1]
 
 $ diva ocaml check overflow.ml
-overflow.ml:11:25-39: `Int32.add x 1l`: may overflow 32-bit integers (result: 2147483648) (in the call `(next32 Int32.max_int)`)
+overflow.ml:11:26-39: `Int32.add x 1l`: may overflow 32-bit integers (result: 2147483648) (in the call `(next32 Int32.max_int)`)
 [exit 1]
 
 $ diva ocaml opt overflow.ml

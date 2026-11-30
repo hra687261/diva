@@ -3,7 +3,7 @@ runtime error: index out of bounds
 [exit 1]
 
 $ diva check store.ml
-store.ml:16:8-14: `a.(10)`: the index (10) may be out of bounds (length: 10)
+store.ml:16:9-14: `a.(10)`: the index (10) may be out of bounds (length: 10)
 [exit 1]
 
 $ diva opt store.ml

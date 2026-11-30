@@ -7,8 +7,8 @@ open Diva Commands
 #guard run (fuel := 1000) "let f x = x * 2 in f 21" == { out := ["42"] }
 #guard run (fuel := 1000) "1 / 0" == { err := ["runtime error: division by zero"], code := 1 }
 #guard run (fuel := 1000) "let rec f x = f x in f 0" == { err := ["out of fuel"], code := 1 }
-#guard run (fuel := 1000) "1 +" == { err := ["1:2: parse error"], code := 1 }
-#guard run (fuel := 1000) "let x = 1\n  in x +" == { err := ["2:7: parse error"], code := 1 }
+#guard run (fuel := 1000) "1 +" == { err := ["1:3: parse error"], code := 1 }
+#guard run (fuel := 1000) "let x = 1\n  in x +" == { err := ["2:8: parse error"], code := 1 }
 
 -- `check`: exit code 1 if the program may fail
 #guard check "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }
@@ -17,9 +17,9 @@ open Diva Commands
   out := ["`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 -- with a file name, each message starts with its position: `file:line:col-col`, with
--- lines from 1 and columns from 0, as in Lean
+-- lines and columns from 1, as in clang
 #guard check (file := some "f.ml") "let f y =\n  10 / y\n;; f 0" == {
-  out := ["f.ml:2:2-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
+  out := ["f.ml:2:3-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 
 -- a message shows the source text, on one line
@@ -27,11 +27,11 @@ open Diva Commands
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters
 #guard (check (file := some "f.ml") "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0").out ==
-  ["f.ml:3:3-6: `f 0`: may break `requires x <> 0` at f.ml:2:4-19 (x: 0)",
-   "f.ml:1:10-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
+  ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)",
+   "f.ml:1:11-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
 -- a comment after an expression isn't in its span
 #guard check (file := some "f.ml") "let f y = 10 / y (* y = 0 *)\n;; f 0" == {
-  out := ["f.ml:1:10-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
+  out := ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 
 -- `opt`: the optimised program, without the `#n` suffixes of names

@@ -39,7 +39,7 @@ a + b
 After `lake build`:
 ```
 $ .lake/build/bin/diva check test/cli/buggy/buggy.ml
-test/cli/buggy/buggy.ml:7:16-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
+test/cli/buggy/buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
 ```
 
 In C, with contracts in ACSL, as in [contracts.c](test/c/contracts/contracts.c):
@@ -71,7 +71,7 @@ the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c), wh
 calls `twice(2000)`:
 ```
 $ .lake/build/bin/diva c check test/c/bad_call/bad_call.c
-test/c/bad_call/bad_call.c:8:24-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:4:4-32 (x: 2000)
+test/c/bad_call/bad_call.c:8:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:4:5-32 (x: 2000)
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 

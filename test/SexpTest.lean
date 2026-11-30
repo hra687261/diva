@@ -21,7 +21,7 @@ private def read (s : String) : Reader := fun _ => Sexp.items s
 #guard run (fuel := 1000) src (read := read sexp) ==
   { err := ["runtime error: division by zero"], code := 1 }
 #guard check src (file := some "f.ml") (read := read sexp) ==
-  { out := ["f.ml:1:10-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"],
+  { out := ["f.ml:1:11-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"],
     code := 1 }
 
 -- a contract is the text of its comment: `requires` is checked, and erased by `opt`
@@ -42,7 +42,7 @@ private def err (s : String) : String :=
 #guard err "(program (expr (foo 0 1)))" == "`(foo 0 1)` is not an expression"
 -- the position of an error in a contract is in its text: the frontend puts spaces and
 -- newlines before the comment, so that the position is the one in the file
-#guard err "(program (let \"f\" (int 0 1 2) \"(*@ requires *)\"))" == "1:4: parse error"
+#guard err "(program (let \"f\" (int 0 1 2) \"(*@ requires *)\"))" == "1:5: parse error"
 
 -- `(overflow START STOP BITS E)`: the frontend checks that `E` fits in `BITS` bits
 #guard (check "" (read := read "(program

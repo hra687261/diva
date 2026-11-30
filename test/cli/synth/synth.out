@@ -3,7 +3,7 @@ runtime error: assertion failed
 [exit 1]
 
 $ diva check synth.ml
-synth.ml:3:12-24: `assert false` may fail (in the call `abs (0 - 7)`)
+synth.ml:3:13-24: `assert false` may fail (in the call `abs (0 - 7)`)
 [exit 1]
 
 $ diva opt synth.ml

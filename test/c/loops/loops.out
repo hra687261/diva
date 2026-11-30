@@ -49,10 +49,10 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 [exit 1]
 
 $ diva c check --entry sum,digits loops.c
-loops.c:8:31-37: `s += i`: may overflow 32-bit integers (result: [1, 4294967294])
-loops.c:8:26-29: `i++`: may overflow 32-bit integers (result: [2, 2147483648])
-loops.c:8:2-37: `for (int i = 1; i <= n; i++) s += i`: the function called may fail
-loops.c:16:4-7: `d++`: may overflow 32-bit integers (result: [2, 2147483648])
-loops.c:14:2-17:3: `while (n >= 10) { n = n / 10; d++; }`: the function called may fail
+loops.c:8:32-37: `s += i`: may overflow 32-bit integers (result: [1, 4294967294])
+loops.c:8:27-29: `i++`: may overflow 32-bit integers (result: [2, 2147483648])
+loops.c:8:3-37: `for (int i = 1; i <= n; i++) s += i`: the function called may fail
+loops.c:16:5-7: `d++`: may overflow 32-bit integers (result: [2, 2147483648])
+loops.c:14:3-17:3: `while (n >= 10) { n = n / 10; d++; }`: the function called may fail
 [exit 1]
 

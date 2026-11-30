@@ -87,7 +87,7 @@ def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
     | none => ""
     | some s => sp.text s.text
   let loc := (src.map (·.loc)).getD default
-  let positions := if src.isSome then " (`file:line:col-col`, lines from 1, columns from 0)" else ""
+  let positions := if src.isSome then " (`file:line:col-col`, lines and columns from 1)" else ""
   s!"DIVA, a verifier for a small ML-like language, can't prove that this program never
 fails (division by zero, failed `assert`, type error).
 

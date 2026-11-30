@@ -1,24 +1,24 @@
 $ diva c run unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 
 $ diva c check unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 
 $ diva c opt unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 
 $ diva c hints unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 
 $ diva c cert --check unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 
 $ diva c prove --check -o prove.lean unknown_name.c
-unknown_name.c:2:0: the contract can't be read: `y` isn't a parameter of `f`
+unknown_name.c:2:1: the contract can't be read: `y` isn't a parameter of `f`
 [exit 1]
 

@@ -31,16 +31,16 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 [exit 1]
 
 $ diva c check --entry twice concrete.c
-concrete.c:6:58-64: `s += 2`: may overflow 32-bit integers (result: [2, 2147483649])
-concrete.c:6:30-64: `for (int i = 0; i < n; i++) s += 2`: the function called may fail
+concrete.c:6:59-64: `s += 2`: may overflow 32-bit integers (result: [2, 2147483649])
+concrete.c:6:31-64: `for (int i = 0; i < n; i++) s += 2`: the function called may fail
 [exit 1]
 
 $ diva c check --fuel 0 concrete.c
-concrete.c:5:54-59: `n - 1`: may overflow 32-bit integers (result: [-2147483649, 9])
-concrete.c:5:46-60: `n + sum(n - 1)`: may overflow 32-bit integers (result: [-4294967296, 2147483657])
-concrete.c:7:32-39: `sum(10)`: the function called may fail
-concrete.c:7:32-44: `sum(10) - 54`: may overflow 32-bit integers (result: [-2147483702, 2147483593])
-concrete.c:7:24-45: `1000 / (sum(10) - 54)`: possible division by zero (divisor: [-2147483648, 2147483593])
-concrete.c:7:24-45: `1000 / (sum(10) - 54)`: may overflow 32-bit integers (result: [-∞, +∞])
+concrete.c:5:55-59: `n - 1`: may overflow 32-bit integers (result: [-2147483649, 9])
+concrete.c:5:47-60: `n + sum(n - 1)`: may overflow 32-bit integers (result: [-4294967296, 2147483657])
+concrete.c:7:33-39: `sum(10)`: the function called may fail
+concrete.c:7:33-44: `sum(10) - 54`: may overflow 32-bit integers (result: [-2147483702, 2147483593])
+concrete.c:7:25-45: `1000 / (sum(10) - 54)`: possible division by zero (divisor: [-2147483648, 2147483593])
+concrete.c:7:25-45: `1000 / (sum(10) - 54)`: may overflow 32-bit integers (result: [-∞, +∞])
 [exit 1]
 

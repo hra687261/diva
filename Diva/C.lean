@@ -700,7 +700,7 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
   return ((← order items.toList) ++ program, types.toList)
 
 /-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
-    from 1 and columns from 0, as DIVA's own parser writes it. -/
+    and columns from 1, as DIVA's own parser writes it. -/
 def locate (src : String) (sp : Span) (msg : String) : String :=
   let (l, c) := lineCol src sp.start
   s!"{l}:{c}: {msg}"

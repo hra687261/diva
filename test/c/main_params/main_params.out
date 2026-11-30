@@ -1,24 +1,24 @@
 $ diva c run main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
 $ diva c check main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
 $ diva c opt main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
 $ diva c hints main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
 $ diva c cert --check main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
 $ diva c prove --check -o prove.lean main_params.c
-main_params.c:2:0: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
+main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
 [exit 1]
 
