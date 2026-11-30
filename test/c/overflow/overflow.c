@@ -13,4 +13,5 @@ int rem_assign(int x, int y) {
   return x;
 }
 int rem10(int x) { return x % 10; }
+// cdiff: clang computes `2147483647 + 1` at compile time, so UBSan doesn't see the overflow
 int main(void) { return 2147483647 + 1; }

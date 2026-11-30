@@ -71,7 +71,7 @@ the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c), wh
 calls `twice(2000)`:
 ```
 $ .lake/build/bin/diva c check test/c/bad_call/bad_call.c
-test/c/bad_call/bad_call.c:8:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:4:5-32 (x: 2000)
+test/c/bad_call/bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:5:5-32 (x: 2000)
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 

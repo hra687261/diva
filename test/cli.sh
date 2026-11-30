@@ -14,7 +14,8 @@
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
-# compares their results.
+# compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
+# and UBSan with `diva c run`.
 #
 # The tests run in parallel: `-j 4` runs 4 at a time (by default, as many as there are
 # processors).
@@ -117,6 +118,13 @@ if [ -x .lake/build/bin/ocaml-frontend ] && command -v ocaml >/dev/null; then
   test/diff.sh || fails=$((fails + 1))
 else
   echo "skip test/diff (no OCaml)"
+fi
+
+# the differential tests of C, if clang is installed
+if command -v clang >/dev/null; then
+  test/cdiff.sh || fails=$((fails + 1))
+else
+  echo "skip test/cdiff (no clang)"
 fi
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
