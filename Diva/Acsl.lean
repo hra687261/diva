@@ -14,8 +14,10 @@ The C frontend finds the comment in the text of the file (`contractBefore` in
 `Diva/C.lean`): clang doesn't keep comments in its tree. So a contract isn't preprocessed.
 
 The terms: integers, `\true`, `\false`, the parameters, `\result`, `+`, `-`, `*`, `/`, `%`,
-the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, and `&&`, `||`, `!`. `\result` is the name
-`result` of DIVA's contracts.
+the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, chained as in `0 <= x < n`, and `&&`, `||`,
+`!`, `==>`, `<==>`. `\result` is the name `result` of DIVA's contracts. The clauses are
+`requires`, `ensures`, and `assigns \nothing`, which always holds: the functions that DIVA
+reads change only their locals.
 -/
 
 namespace Diva.Acsl
@@ -26,33 +28,53 @@ open ParseIt ParseIt.Char
     have this name. -/
 def result : String := "result"
 
-/-- A name of C in a contract. `requires` and `ensures` start a clause, so they aren't
-    names. -/
+/-- A name of C in a contract. `requires`, `ensures` and `assigns` start a clause, so they
+    aren't names. -/
 def ident : P String := lexeme do
   let x ← rawIdent
-  if x == "requires" || x == "ensures" then throwUnexpected else pure x
+  if x == "requires" || x == "ensures" || x == "assigns" then throwUnexpected else pure x
 
 mutual
 
-/-- `a || b`, or `a && b`. -/
+/-- `a <==> b`, or `a ==> b`: `(a && b) || (!a && !b)`. -/
 partial def term : P Term := do
+  let a ← implTerm
+  (do symbol "<==>"; let b ← term; return .or (.and a b) (.and (.not a) (.not b))) <|> pure a
+
+/-- `a ==> b`, or `a || b`: `!a || b`. `==>` groups to the right. -/
+partial def implTerm : P Term := do
+  let a ← orTerm
+  (do symbol "==>"; let b ← implTerm; return .or (.not a) b) <|> pure a
+
+/-- `a || b`, or `a && b`. -/
+partial def orTerm : P Term := do
   let a ← andTerm
-  (do symbol "||"; let b ← term; return .or a b) <|> pure a
+  (do symbol "||"; let b ← orTerm; return .or a b) <|> pure a
 
 /-- `a && b`, or a comparison. -/
 partial def andTerm : P Term := do
   let a ← cmpTerm
   (do symbol "&&"; let b ← andTerm; return .and a b) <|> pure a
 
-/-- `a op b` for a comparison `op`, or `a`. -/
+/-- A comparison, which isn't the start of `==>` or `<==>`. -/
+partial def cmpOp : P BinOp := do
+  notFollowedBy (symbol "==>")
+  notFollowedBy (symbol "<==>")
+  (symbol "==" *> pure BinOp.eq) <|> (symbol "!=" *> pure .ne) <|>
+    (symbol "<=" *> pure .le) <|> (symbol "<" *> pure .lt) <|>
+    (symbol ">=" *> pure .ge) <|> (symbol ">" *> pure .gt)
+
+/-- `a op b` for a comparison `op`, or `a`. Comparisons may be chained, as in ACSL:
+    `a < b <= c` is `a < b && b <= c`. -/
 partial def cmpTerm : P Term := do
   let a ← sumTerm
-  let op ← option? ((symbol "==" *> pure BinOp.eq) <|> (symbol "!=" *> pure .ne) <|>
-    (symbol "<=" *> pure .le) <|> (symbol "<" *> pure .lt) <|>
-    (symbol ">=" *> pure .ge) <|> (symbol ">" *> pure .gt))
-  match op with
-  | some op => return .binop op a (← sumTerm)
-  | none => return a
+  let rest := (← takeMany (do let op ← cmpOp; return (op, ← sumTerm))).toList
+  -- each comparison, from the previous term
+  let (_, cs) := rest.foldl (init := (a, ([] : List Term))) fun (l, cs) (op, r) =>
+    (r, cs ++ [.binop op l r])
+  match cs with
+  | [] => return a
+  | c :: cs => return cs.foldl .and c
 
 /-- `a + b - c ...`, left-associative. -/
 partial def sumTerm : P Term := do
@@ -87,17 +109,18 @@ partial def atomTerm : P Term :=
 end
 
 /-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with the span of the clause
-    in the text of the contract. -/
-def clause : P (Bool × Term × Span) := do
+    in the text of the contract. `assigns \nothing;` gives `none`: it always holds. -/
+def clause : P (Option (Bool × Term × Span)) := do
   let s ← pos
   (do keyword "requires"; let t ← term; let sp ← spanFrom s; symbol ";"; return (true, t, sp)) <|>
-  (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp))
+  (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp)) <|>
+  (do keyword "assigns"; symbol "\\nothing"; symbol ";"; return none)
 
 /-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
     clauses are in the text of the contract. -/
 def contract (f : String) (params : List String) : P Spec := do
   symbol "/*@"
-  let clauses := (← takeMany clause).toList
+  let clauses := (← takeMany clause).toList.filterMap id
   symbol "*/"
   return { result, name := some f, params,
            requires := clauses.filterMap fun (r, t, _) => if r then some t else none,

@@ -34,3 +34,21 @@ private def reqs (s : String) : List Term :=
   [.binop .eq (.binop .gt (.var "x") (.int 0)) (.binop .gt (.var "y") (.int 0))]
 -- a condition isn't a number
 #guard err "/*@ requires (x > 0) + 1 == 2; */" == "a comparison can't be used as a number"
+
+-- `a ==> b` is `!a || b`
+#guard reqs "/*@ requires x > 0 ==> y > 0; */" ==
+  [.or (.not (.binop .gt (.var "x") (.int 0))) (.binop .gt (.var "y") (.int 0))]
+-- `a <==> b` is `(a && b) || (!a && !b)`
+#guard reqs "/*@ requires x > 0 <==> y > 0; */" ==
+  let a : Term := .binop .gt (.var "x") (.int 0)
+  let b : Term := .binop .gt (.var "y") (.int 0)
+  [.or (.and a b) (.and (.not a) (.not b))]
+-- chained comparisons: `0 <= x < y` is `0 <= x && x < y`
+#guard reqs "/*@ requires 0 <= x < y; */" ==
+  [.and (.binop .le (.int 0) (.var "x")) (.binop .lt (.var "x") (.var "y"))]
+-- `==` and `<=` aren't read in `==>` and `<==>`
+#guard reqs "/*@ requires x == 1 ==> y <= 2; */" ==
+  [.or (.not (.binop .eq (.var "x") (.int 1))) (.binop .le (.var "y") (.int 2))]
+-- `assigns \nothing` always holds: it is accepted, and gives no clause
+#guard reqs "/*@ requires x > 0; assigns \\nothing; */" == [.binop .gt (.var "x") (.int 0)]
+#guard err "/*@ assigns x; */" != ""

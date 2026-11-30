@@ -1,0 +1,28 @@
+$ diva c run acsl_more.c
+20
+[exit 0]
+
+$ diva c check acsl_more.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt acsl_more.c
+(let fold = (fun x -> (if (x > 50) then (let %r = (x - 50) in %r) else x)) in (fold 70))
+[exit 0]
+
+$ diva c hints acsl_more.c
+x#0 : 70
+[exit 0]
+
+$ diva c cert --check acsl_more.c
+[diva] running Lean on acsl_more.lean
+wrote acsl_more.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean acsl_more.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
