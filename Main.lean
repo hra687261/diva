@@ -32,12 +32,13 @@ def frontendPath : IO String := do
   return p.toString
 
 /-- The C program `path`, read by clang, then translated by DIVA's C frontend
-    (`C.translate`). A translation error is given as a reader that fails, so that it has
-    the position of the code in the file. -/
-def cReader (path : String) : IO (Reader × List TypeHint) := do
+    (`C.translate`). `extra` are more arguments for clang (`--clang-args`). A translation
+    error is given as a reader that fails, so that it has the position of the code in the
+    file. -/
+def cReader (path : String) (extra : List String := []) : IO (Reader × List TypeHint) := do
   if path == "-" then throw (IO.userError "`diva c` needs a file, not `-`")
   let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
-    "-Wno-unused-command-line-argument", path]
+    "-Wno-unused-command-line-argument"] ++ extra.toArray ++ #[path]
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
   let out ← try IO.Process.output { cmd := "clang", args } catch _ => throw noClang
@@ -76,7 +77,9 @@ def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) := do
   match l with
   | .diva => return (parseItemsLoc, [])
   | .ocaml => ocamlReader path
-  | .c => cReader path
+  | .c =>
+    let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
+    cReader path ((extra.splitOn " ").filter (!·.isEmpty))
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
     integers have no bound. -/
@@ -316,6 +319,9 @@ def oracleDoc :=
 
 def quietDoc := "Don't print the lines `[diva] ...` that say what diva is doing."
 
+def clangArgsDoc :=
+  "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
+
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
 def depthDoc :=
@@ -341,6 +347,7 @@ def printCmd (l : Lang) : Cmd :=
   "Print the program as DIVA reads it."
   FLAGS:
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -354,6 +361,7 @@ def runCmd (l : Lang) : Cmd :=
   FLAGS:
     fuel : Nat; fuelDoc
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -374,6 +382,7 @@ def checkCmd (l : Lang) : Cmd :=
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -391,6 +400,7 @@ def optCmd (l : Lang) : Cmd :=
     check; "With `--cert`, also run Lean on the certificate. Exits with 1 if Lean rejects it."
     o, output : String; "With `--cert`, the certificate file to write. By default `<name>.lean` for `<name>.ml`, `opt.lean` for `-`."
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -405,6 +415,7 @@ def hintsCmd (l : Lang) : Cmd :=
     entry : Array String; entryDoc
     depth : Nat; depthDoc
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -422,6 +433,7 @@ def certCmd (l : Lang) : Cmd :=
     check; "Also run Lean on the certificate. Exits with 1 if Lean rejects it."
     o, output : String; "The certificate file to write. By default `<name>.lean` for `<name>.ml`, `cert.lean` for `-`."
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -446,6 +458,7 @@ def proveCmd (l : Lang) : Cmd :=
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -464,6 +477,7 @@ def specCmd : Cmd := `[Cli|
     timeout : Nat; timeoutDoc
     o, output : String; "The Lean file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
@@ -481,6 +495,7 @@ def synthCmd : Cmd := `[Cli|
     timeout : Nat; timeoutDoc
     o, output : String; "The Lean file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."
     quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]

@@ -1,0 +1,2 @@
+run --clang-args -DN=5
+check --clang-args -DN=5
