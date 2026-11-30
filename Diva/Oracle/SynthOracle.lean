@@ -8,10 +8,9 @@ followed by its contract. An oracle (an LLM) writes the code, and Lean proves th
 it meets the contract.
 
 - `stubs` lists the stubs of a program. Each must have a contract.
-- `changes` rejects an answer that changes the rest of the program or a contract of
-  the user, that leaves a stub, or that defines a name twice.
-- `consult` asks the oracle for the whole program, at most `rounds` times, until Lean
-  accepts the file of `diva prove` for it (`ContractOracle.consultWith`).
+- `consult` asks for the bodies, puts each one in place of `assert false`
+  (`bodyEdits`), and checks the result with Lean.
+- `changes` rejects an answer that changes anything else.
 
 Here the contracts come from the user. So the proof says that the code does what the
 user asked for.
@@ -32,6 +31,22 @@ def stubs (items : List Item) : List (String × Option Spec) :=
     | .decl b sp => if isStub b then some (b.name, sp) else none
     | .expr _ => none
 
+/-- The positions of the body of the function `e`, after its parameters. `l` are the
+    positions of `e`. -/
+def bodyLoc : Expr → Loc → Loc
+  | .lam _ b, l => bodyLoc b (l.kid 0)
+  | _, l => l
+
+/-- `bs` maps function names to new bodies. The edits replace `assert false` by the new
+    body in each of these functions. Error if a function of `bs` isn't a stub. -/
+def bodyEdits (src : String) (items : List (Item × Loc)) (bs : List (String × String)) :
+    Except String (List Splice.Edit) :=
+  bs.mapM fun (f, text) =>
+    match items.find? fun (i, _) => (stubs [i]).map (·.1) == [f] with
+    | some (.decl (.val _ e) _, l) | some (.decl (.recFn _ _ e) _, l) =>
+      pure (Splice.replace src (bodyLoc e l).span text)
+    | _ => throw s!"`{f}` isn't a function whose body is `assert false`"
+
 /-- The answer `l` is right for the item `u` of the user: `l` is `u`, or, if `u` is a
     stub, `l` is a function of the same name and contract that isn't a stub. -/
 def fits (u l : Item) : Bool :=
@@ -40,38 +55,16 @@ def fits (u l : Item) : Bool :=
     if isStub b then b'.name == b.name && sp' == sp && !isStub b' else u == l
   | _, _ => u == l
 
-/-- The items `us` of the user appear in `ls`, in the same order (`fits`). `ls` may
-    have more items: the functions that the oracle adds. -/
-def keeps : List Item → List Item → Bool
-  | [], _ => true
-  | _ :: _, [] => false
-  | u :: us, l :: ls => if fits u l then keeps us ls else keeps (u :: us) ls
-
-/-- Why the program `ls` of the oracle is rejected without running Lean, if it is. -/
+/-- Why `ls` is rejected before Lean runs: an item doesn't fit the user's item in `us`
+    (`fits`). This can still happen: a body can add code after its function. -/
 def changes (us ls : List Item) : Option String :=
-  let names := ls.filterMap fun | .decl b _ => some b.name | .expr _ => none
-  if !keeps us ls then
-    some "it changes the program outside the stubs, or a contract, or it leaves a stub"
-  else if names.eraseDups.length != names.length then some "it defines a name twice"
-  else none
+  if us.length == ls.length && (us.zip ls).all fun (u, l) => fits u l then none
+  else some "it changes the program outside the stubs, or a contract, or it leaves a stub"
 
 /-- The question to the oracle about the program `src`, whose stubs are `fs`.
     `previous` is the previous answer, and why it was rejected. -/
 def prompt (src : String) (fs : List String) (previous : Option (String × String)) :
     String :=
-  let rejected := match previous with
-    | none => ""
-    | some (prog, reason) => s!"
-Your previous answer was rejected:
-
-```
-{prog}
-```
-
-Why:
-
-{reason}
-"
   s!"DIVA proves that functions in a small ML-like language meet their contracts.
 
 {grammar}
@@ -82,21 +75,22 @@ In this program, these functions have no code yet: their body is `assert false`.
 ```
 {src}
 ```
-{rejected}
-The code can use only the rules marked `prove` in the grammar above. You can add
-functions before the stubs. Don't change the contracts or the rest of the program.
+{ContractOracle.prompt.rejected previous}
+The code can use only the rules marked `prove` in the grammar above. DIVA puts the
+body of each function in place of `assert false`.
 
-Answer with JSON only, in this format, with the whole program, one line of the program
-per string:
+Answer with JSON only, in this format, with the new body of each function:
 
-  \{\"program\": [\"let f x = x + 1\", \"(*@ r = f x ensures r > x *)\", ...]}"
+  \{\"bodies\": \{\"f\": \"if x < 0 then 0 - x else x\"}}"
 
-/-- Ask `oracle` for the code of the stubs of the program `src` (its items are `items`),
-    at most `rounds` times, until Lean accepts the file of `diva prove` for the
-    program. `lean` checks a file: `none` if Lean accepts it, or Lean's errors. -/
+/-- Ask `oracle` for the bodies of the stubs of `src`, until Lean accepts them. `items`
+    are the items of `src`, with their positions. -/
 def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (src : String) (items : List Item) (rounds : Nat) : m ContractOracle.Outcome :=
-  consultWith oracle lean (prompt src ((stubs items).map (·.1))) (changes items) (fun _ => [])
-    rounds
+    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
+  let plain := items.map (·.1)
+  let edit (answer : String) := do
+    let bs ← Answer.texts "bodies" answer
+    return (bs, Splice.apply src (← bodyEdits src items bs))
+  consultWith oracle lean (prompt src ((stubs plain).map (·.1))) edit (changes plain) rounds
 
 end Diva.SynthOracle

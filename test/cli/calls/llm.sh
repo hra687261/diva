@@ -4,21 +4,7 @@
 # When the question says that it was rejected, it adds `requires x >= 0`.
 question=$(cat)
 if grep -q "previous answer was rejected" <<<"$question"; then
-  requires='"    requires x >= 0",'
+  echo '{"contracts": {"double": "(*@ r = double x\n    requires x >= 0\n    ensures r >= 0 *)"}}'
 else
-  requires=""
+  echo '{"contracts": {"double": "(*@ r = double x\n    ensures r >= 0 *)"}}'
 fi
-cat <<JSON
-{"program": [
-  "let double x = x + x",
-  "(*@ r = double x",
-  $requires
-  "    ensures r >= 0 *)",
-  "",
-  "let quad x = double (double x)",
-  "(*@ r = quad x",
-  "    requires x >= 0",
-  "    ensures r >= 0 *)",
-  "",
-  ";; quad 3"]}
-JSON

@@ -2,9 +2,9 @@ import Diva.Cli.Commands
 
 open Diva ContractOracle Lean
 
-/-- An answer with the program `src`, one line per string. -/
-def answer (src : String) : String :=
-  (json% {"program": $((src.splitOn "\n").toArray)}).compress
+/-- An answer with the contracts `cs`, by function. -/
+def answer (cs : List (String × String)) : String :=
+  (Json.mkObj [("contracts", Json.mkObj (cs.map fun (f, c) => (f, Json.str c)))]).compress
 
 /-- The items of `src`. -/
 def items (src : String) : List Item := (parseItems src).toOption.getD []
@@ -26,17 +26,24 @@ def src := "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)
 /-- A mock Lean, without IO: it accepts every file. -/
 def lean (_ : String) : Id (Option String) := none
 
--- an answer that Lean accepts: the round, then the program
-#guard (Commands.specOracle (fun _ => (answer src : Id String)) lean 1 src).out ==
-  ["round 1: the oracle proposes", "accepted", "", src]
+-- accepted: each contract goes after its function
+#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)"),
+    ("b", "(*@ ensures result = x *)")] : Id String)) lean 1 src).out ==
+  ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "  b: (*@ ensures result = x *)",
+   "accepted", "",
+   "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\n(*@ ensures result = x *)\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
 -- an answer that isn't only JSON is rejected, and the oracle is asked again
 #guard (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
-  ["round 1: the answer of the oracle isn't in the format: the answer is not only JSON"]
+  ["round 1: the answer of the oracle is wrong: the answer is not only JSON"]
+-- a contract for a function that already has one is rejected
+#guard (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
+    lean 1 src).out ==
+  ["round 1: the answer of the oracle is wrong: `c` isn't a function without a contract"]
 -- no contract: the oracle writes the contracts of all the functions, with a warning
 #guard toSpecify (items "let f x = x\nlet g x = f x\n;; g 1") == ["f", "g"]
-#guard (Commands.specOracle (fun _ => (answer "let f x = x\n(*@ ensures result = x *)" : Id String))
+#guard (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
     lean 1 "let f x = x").out ==
-  ["round 1: the oracle proposes", "  f: (*@ ensures (result = x) *)", "accepted", "",
+  ["round 1: the oracle proposes", "  f: (*@ ensures result = x *)", "accepted", "",
    "warning: the oracle wrote all the contracts. Read them to know what is proved.", "",
    "let f x = x\n(*@ ensures result = x *)"]
 #guard (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err ==

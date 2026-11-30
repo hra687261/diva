@@ -8,11 +8,4 @@ if grep -q "previous answer was rejected" <<<"$question"; then
 else
   ensures="r >= 0 && r <= 100 && r >= x"
 fi
-cat <<JSON
-{"program": [
-  "let clamp x = if x < 0 then 0 else if x > 100 then 100 else x",
-  "(*@ r = clamp x",
-  "    ensures $ensures *)",
-  "",
-  ";; clamp 150"]}
-JSON
+echo "{\"contracts\": {\"clamp\": \"(*@ r = clamp x\n    ensures $ensures *)\"}}"

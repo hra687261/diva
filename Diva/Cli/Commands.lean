@@ -271,14 +271,15 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc) : m Result := do
-  match read.items src with
+  match read src with
   | .error msg => return parseError file msg
-  | .ok items =>
+  | .ok located =>
+    let items := located.map (·.1)
     if ContractOracle.toSpecify items |>.isEmpty then
       let msg := if ContractOracle.noContract items then "the program has no function"
         else "the functions called by the functions with a contract have one: use `diva prove`"
       return { err := [msg], code := 1 }
-    let r ← ContractOracle.consult oracle lean src items rounds
+    let r ← ContractOracle.consult oracle lean src located rounds
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then
@@ -295,16 +296,17 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
 def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc) : m Result := do
-  match read.items src with
+  match read src with
   | .error msg => return parseError file msg
-  | .ok items =>
+  | .ok located =>
+    let items := located.map Prod.fst
     let fs := SynthOracle.stubs items
     if fs.isEmpty then
       return { err := ["no function to write: write `let f x = assert false`, then its contract"],
                code := 1 }
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [s!"the stub `{f}` has no contract"], code := 1 }
-    let r ← SynthOracle.consult oracle lean src items rounds
+    let r ← SynthOracle.consult oracle lean src located rounds
     match r.program with
     | some prog => return { out := r.log ++ ["", prog] }
     | none => return { out := r.log, err := [r.errors], code := 1 }

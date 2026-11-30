@@ -26,6 +26,7 @@ import Diva.Verify.Prove
 import Diva.Verify.SpecOfHints
 import Diva.AbsInt.Fact
 import Diva.Oracle.Answer
+import Diva.Oracle.Splice
 import Diva.Oracle.Oracle
 import Diva.Oracle.ProveOracle
 import Diva.Oracle.Grammar

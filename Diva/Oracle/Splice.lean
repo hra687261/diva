@@ -1,0 +1,54 @@
+import Diva.Frontend.Loc
+
+/-!
+# Edits of the user's file (untrusted)
+
+`spec` and `synth` ask the LLM for pieces of text, not for the whole program. DIVA puts
+each piece in the file:
+- a contract after its function (`after`), or before it in C (`before`);
+- a body in place of a stub's body (`replace`).
+
+The rest of the file is unchanged. Positions are byte offsets, as in `Span`.
+-/
+
+namespace Diva.Splice
+
+/-- Replace the bytes from `start` to `stop` by `text`. If `start = stop`, insert `text`. -/
+structure Edit where
+  start : Nat
+  stop : Nat
+  text : String
+
+/-- The byte is a space, a tab or a line break. -/
+def isSpace (b : UInt8) : Bool := b == 32 || b == 9 || b == 10 || b == 13
+
+/-- `stop`, moved back before the spaces just before it. DIVA's parser includes the
+    spaces after an item in its span. -/
+def codeEnd (bytes : ByteArray) : Nat → Nat
+  | 0 => 0
+  | i + 1 => if isSpace bytes[i]! then codeEnd bytes i else i + 1
+
+/-- Insert `text` on a new line after the code that ends at `stop`. -/
+def after (src : String) (stop : Nat) (text : String) : Edit :=
+  let at_ := codeEnd src.toUTF8 stop
+  ⟨at_, at_, "\n" ++ text⟩
+
+/-- Insert `text` on a new line before the code that starts at `start`. -/
+def before (start : Nat) (text : String) : Edit :=
+  ⟨start, start, text ++ "\n"⟩
+
+/-- Replace the code of the span `sp` by `text`. -/
+def replace (src : String) (sp : Span) (text : String) : Edit :=
+  ⟨sp.start, codeEnd src.toUTF8 sp.stop, text⟩
+
+/-- The bytes of `src` from `start` to `stop`. -/
+def slice (src : String) (start stop : Nat) : String :=
+  String.Pos.Raw.extract src ⟨start⟩ ⟨stop⟩
+
+/-- `src` with the edits `es`, which must not overlap. -/
+def apply (src : String) (es : List Edit) : String :=
+  -- last edit first, so that the positions of the other edits stay valid
+  let es := es.mergeSort fun a b => a.start ≥ b.start
+  es.foldl (fun s e => slice s 0 e.start ++ e.text ++ slice s e.stop s.utf8ByteSize) src
+
+end Diva.Splice

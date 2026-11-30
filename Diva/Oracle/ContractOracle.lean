@@ -1,6 +1,7 @@
 import Diva.Verify.Prove
 import Diva.Oracle.Grammar
 import Diva.Oracle.Answer
+import Diva.Oracle.Splice
 
 /-!
 # LLM contracts for `diva spec` (untrusted)
@@ -13,12 +14,11 @@ contracts of the functions that `f` calls. Here an oracle (an LLM) writes them.
   contract, all the functions need one (`functions`).
 - `prompt` is the question: the program, the functions that need a contract, and
   why the previous answer was rejected.
-- `consult` asks the oracle, at most `rounds` times, for the whole program with the
-  new contracts, until Lean accepts the file of `diva prove` for it.
+- `consult` asks for the contracts, adds them to the source (`contractEdits`), and
+  checks the result with Lean. It asks again, at most `rounds` times.
 
-The answer is rejected if it changes the code, or a contract written by the user.
-So the contracts written by the user are the ones proved. The new contracts are only
-the steps of the proof.
+`changes` rejects an answer that changes the code or the user's contracts. So Lean
+still proves the user's contracts. The new contracts only help.
 
 TODO: allow for hints/suggestions, when generating intermediary-function contracts
 is not enough to prove the program, the llm should give the user hints on what
@@ -49,33 +49,15 @@ def noContract (items : List Item) : Bool :=
 def toSpecify (items : List Item) : List String :=
   if noContract items then functions items else calledWithoutContract items
 
-/-- The term `t` as Gospel. -/
-def termText : Term → String
-  | .int n => toString n
-  | .var x => x
-  | .bool b => toString b
-  | .binop op a b => s!"({termText a} {ppBinOp op} {termText b})"
-  | .and a b => s!"({termText a} && {termText b})"
-  | .or a b => s!"({termText a} || {termText b})"
-  | .not a => s!"(not {termText a})"
-  | .length a => s!"(length {termText a})"
-
-/-- The contract `sp` as Gospel, on one line. -/
-def specText (sp : Spec) : String :=
-  let header := match sp.name with
-    | some g => [" ".intercalate (sp.result :: "=" :: g :: sp.params)]
-    | none => []
-  let rs := sp.requires.map fun t => s!"requires {termText t}"
-  let es := sp.ensures.map fun t => s!"ensures {termText t}"
-  "(*@ " ++ " ".intercalate (header ++ rs ++ es) ++ " *)"
-
-/-- The program in an answer `{"program": [line, ...]}`: the lines, joined. Any other
-    answer is an error. -/
-def parseProgram (answer : String) : Except String String := do
-  let j ← Answer.json answer
-  let lines ← (j.getObjValAs? (Array String) "program").mapError fun _ =>
-    "the answer has no list of lines `program`"
-  return "\n".intercalate lines.toList
+/-- `cs` maps function names to new contracts. The edits insert each contract after its
+    function in `src`. Error if a name of `cs` isn't a function without a contract. -/
+def contractEdits (src : String) (items : List (Item × Loc)) (cs : List (String × String)) :
+    Except String (List Splice.Edit) :=
+  cs.mapM fun (f, text) =>
+    -- `i == code i`: the item `i` has no contract
+    match items.find? fun (i, _) => i == code i && functions [i] == [f] with
+    | some (_, l) => pure (Splice.after src l.span.stop text)
+    | none => throw s!"`{f}` isn't a function without a contract"
 
 /-- The question to the oracle about the program `src`. `need` are the functions that
     need a contract. `scratch` says that no function has one yet. `previous` is the
@@ -89,19 +71,6 @@ contract says what the function computes, as precisely as you can."
     else
       s!"To prove the contracts of this program, DIVA needs a contract for each function
 that they call. These functions have none: {need}."
-  let rejected := match previous with
-    | none => ""
-    | some (prog, reason) => s!"
-Your previous answer was rejected:
-
-```
-{prog}
-```
-
-Why:
-
-{reason}
-"
   s!"DIVA proves that functions in a small ML-like language meet their contracts.
 
 {grammar}
@@ -111,14 +80,28 @@ Why:
 ```
 {src}
 ```
-{rejected}
-Write a contract after each of these functions, so that every contract can be
-proved. Don't change the code or the existing contracts.
+{rejected previous}
+Write a contract for each of these functions, so that every contract can be proved.
+DIVA puts each contract after its function.
 
-Answer with JSON only, in this format, with the whole program, one line of the program
-per string:
+Answer with JSON only, in this format, with the contract of each function:
 
-  \{\"program\": [\"let f x = x + 1\", \"(*@ r = f x ensures r > x *)\", ...]}"
+  \{\"contracts\": \{\"f\": \"(*@ r = f x ensures r > x *)\"}}"
+where
+  /-- The previous answer, and why it was rejected, if there is one. -/
+  rejected : Option (String × String) → String
+    | none => ""
+    | some (answer, reason) => s!"
+Your previous answer was rejected:
+
+```
+{answer}
+```
+
+Why:
+
+{reason}
+"
 
 /-- What `consult` gives: the rounds, the accepted program if there is one, and why
     the last answer was rejected otherwise. -/
@@ -127,14 +110,8 @@ structure Outcome where
   program : Option String
   errors : String := ""
 
-/-- The new contracts of `items'` (they are not in `items`), one line each. -/
-def newSpecs (items items' : List Item) : List String :=
-  (items.zip items').filterMap fun
-    | (.decl _ none, .decl b (some sp)) => some s!"  {b.name}: {specText sp}"
-    | _ => none
-
-/-- Why the program `items'` of the oracle is rejected without running Lean: it changes
-    the code of `items`, or a contract of `items`. -/
+/-- Why `items'` is rejected before Lean runs: it changes the code or a contract of
+    `items`. This can still happen: a contract can close its comment and add code. -/
 def changes (items items' : List Item) : Option String :=
   if items.map code != items'.map code then some "it changes the code"
   else (items.zip items').findSome? fun
@@ -142,48 +119,52 @@ def changes (items items' : List Item) : Option String :=
       if sp' != some sp then some s!"it changes the contract of `{b.name}`" else none
     | _ => none
 
-/-- Ask `oracle` for a program, at most `rounds` times, until Lean accepts the file of
-    `diva prove` for it. `ask previous` is the question, where `previous` is the
-    previous answer and why it was rejected. `changes` says why an answer is rejected
-    before running Lean, if it is. `describe` gives the lines that describe an answer.
-    `lean` checks a file: `none` if Lean accepts it, or Lean's errors. -/
+/-- The texts of an answer, one per line, for the log. -/
+def describe (texts : List (String × String)) : List String :=
+  texts.map fun (f, t) => s!"  {f}: {t}"
+
+/-- Ask `oracle` until Lean accepts the program, at most `rounds` times.
+    - `ask`: the question, given the previous answer and why it was rejected.
+    - `edit`: the texts of an answer, by function, and the program with them.
+    - `changes`: why a program is rejected before Lean runs.
+    - `lean`: Lean's errors on a file, or `none`. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (ask : Option (String × String) → String) (changes : List Item → Option String)
-    (describe : List Item → List String) (rounds : Nat) : m Outcome :=
+    (ask : Option (String × String) → String)
+    (edit : String → Except String (List (String × String) × String))
+    (changes : List Item → Option String) (rounds : Nat) : m Outcome :=
   go rounds 1 none []
 where
   go : Nat → Nat → Option (String × String) → List String → m Outcome
     | 0, _, previous, log => return ⟨log, none, (previous.map (·.2)).getD ""⟩
     | k + 1, i, previous, log => do
       let answer ← oracle (ask previous)
-      match parseProgram answer with
+      match edit answer with
       | .error msg =>
-        let log := log ++ [s!"round {i}: the answer of the oracle isn't in the format: {msg}"]
-        go k (i + 1) (some (answer, s!"it isn't in the format: {msg}")) log
-      | .ok prog =>
-        let log := log ++ [s!"round {i}: the oracle proposes"]
+        let log := log ++ [s!"round {i}: the answer of the oracle is wrong: {msg}"]
+        go k (i + 1) (some (answer, msg)) log
+      | .ok (texts, prog) =>
+        let log := log ++ [s!"round {i}: the oracle proposes"] ++ describe texts
+        let reject (why line : String) := go k (i + 1) (some (answer, why)) (log ++ [line])
         match parseItems prog with
-        | .error msg =>
-          go k (i + 1) (some (prog, s!"it doesn't parse: {msg}")) (log ++ ["rejected: it doesn't parse"])
+        | .error msg => reject s!"the program doesn't parse: {msg}" "rejected: it doesn't parse"
         | .ok items' =>
-          let log := log ++ describe items'
-          if let some why := changes items' then
-            go k (i + 1) (some (prog, why)) (log ++ [s!"rejected: {why}"])
+          if let some why := changes items' then reject why s!"rejected: {why}"
           else match Prove.file items' with
-            | .error msg => go k (i + 1) (some (prog, msg)) (log ++ [s!"rejected: {msg}"])
+            | .error msg => reject msg s!"rejected: {msg}"
             | .ok file =>
               match ← lean file with
               | none => return ⟨log ++ ["accepted"], some prog, ""⟩
-              | some errors =>
-                go k (i + 1) (some (prog, errors)) (log ++ ["rejected by Lean"])
+              | some errors => reject errors "rejected by Lean"
 
-/-- Ask `oracle` for the contracts of the functions of `toSpecify` in the program `src`
-    (its items are `items`), at most `rounds` times, until Lean accepts the file of
-    `diva prove` for the program. `lean` checks a file: `none` if Lean accepts it, or
-    Lean's errors. -/
+/-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), until Lean accepts
+    them. `items` are the items of `src`, with their positions. -/
 def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (src : String) (items : List Item) (rounds : Nat) : m Outcome :=
-  consultWith oracle lean (prompt src (toSpecify items) (noContract items)) (changes items)
-    (newSpecs items) rounds
+    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
+  let plain := items.map (·.1)
+  let edit (answer : String) := do
+    let cs ← Answer.texts "contracts" answer
+    return (cs, Splice.apply src (← contractEdits src items cs))
+  consultWith oracle lean (prompt src (toSpecify plain) (noContract plain)) edit
+    (changes plain) rounds
 
 end Diva.ContractOracle
