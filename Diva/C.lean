@@ -206,7 +206,7 @@ partial def call (env : Env) (t : Json) : M LExpr := do
   let callee :: args := inner t | unsupported t "this call"
   let some f := calleeName callee | unsupported callee "a call of this (only of a function)"
   unless env.fns.contains f do
-    unsupported callee s!"a call of `{f}`, which isn't defined before it"
+    unsupported callee s!"a call of `{f}`, which isn't defined in the file"
   let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (expr env)
   return args.foldl (fun g a => node t (.app g.expr a.expr) [g, a]) ⟨.var f, .leaf (span callee)⟩
 
@@ -595,6 +595,34 @@ def ofFile (path : String) (decls : List Json) : List Json := Id.run do
     if !implicit && file == path then out := out.push d
   return out.toList
 
+/-- The functions `fs` of the file, with their names and positions, ordered so that each
+    one comes after the functions that it calls: a function is a `let`, which sees only the
+    functions before it. The order of the file is kept where it can be. Functions that call
+    each other (mutual recursion) can't be ordered: that is an error. -/
+partial def order (fs : List (String × Item × Loc)) : M (List (Item × Loc)) :=
+  go [] fs
+where
+  /-- The functions called by the item `i` of the function `f`, among those of `fs`, other
+      than `f` itself. -/
+  callees (f : String) (i : Item) : List String :=
+    let e := match i with
+      | .decl (.val _ e) _ | .decl (.recFn _ _ e) _ | .expr e => e
+    (calls e).filter fun g => g != f && fs.any (·.1 == g)
+  /-- `rest` ordered, after the functions `done`. -/
+  go (done : List String) (rest : List (String × Item × Loc)) : M (List (Item × Loc)) := do
+    match rest with
+    | [] => return []
+    | _ =>
+      -- the first function whose callees all come before it
+      match rest.find? fun (f, i, _) => (callees f i).all done.contains with
+      | some (f, i, l) => return (i, l) :: (← go (f :: done) (rest.filter (·.1 != f)))
+      | none =>
+        let names := ", ".intercalate (rest.map fun (f, _, _) => s!"`{f}`")
+        let sp := match rest with
+          | (_, _, l) :: _ => l.span
+          | [] => default
+        throw (sp, s!"DIVA doesn't support functions that call each other: {names}")
+
 /-- The items of the program in the clang tree `tu` of the file `path`, with their
     positions, and the types of the parameters (for `--entry`). The functions, then
     the body of `main` if there is one: `main` is the program, not a function, so
@@ -604,12 +632,17 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
   let mut items := #[]
   let mut types := #[]
   let mut main : Option LExpr := none
-  let mut fns := []
+  let decls := ofFile path (inner tu)
+  -- the functions of the file (but `main`, the program): each one may call the others
+  let fns := decls.filterMap fun d =>
+    if kind d == "FunctionDecl" && (inner d).any (kind · == "CompoundStmt") then
+      (str d "name").filter (· != "main")
+    else none
   -- the end of the previous declaration: a contract is after it
   let mut prevEnd := 0
   -- the contracts written on prototypes, by function
   let mut protos : List (String × (Nat × String)) := []
-  for d in ofFile path (inner tu) do
+  for d in decls do
     match kind d with
     | "FunctionDecl" =>
       let contract ← contractBefore src prevEnd (span d).start
@@ -631,14 +664,13 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some b
       else
-        items := items.push (i, l)
+        items := items.push (f, i, l)
         types := types ++ ts
-        fns := f :: fns
     | _ => unsupported d "this declaration (only functions)"
   let program := match main with
     | some b => [(Item.expr b.expr, b.loc)]
     | none => []
-  return (items.toList ++ program, types.toList)
+  return ((← order items.toList) ++ program, types.toList)
 
 /-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
     from 1 and columns from 0, as DIVA's own parser writes it. -/

@@ -1,24 +1,27 @@
 $ diva c run call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
-[exit 1]
+7
+[exit 0]
 
 $ diva c check call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva c opt call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
-[exit 1]
+(let g = (fun x -> (let %r = (x * 2) in %r)) in (let f = (fun x -> (let %r = ((g x) + 1) in %r)) in (f 3)))
+[exit 0]
 
 $ diva c hints call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
-[exit 1]
+x#0 : 3
+x#1 : 3
+[exit 0]
 
 $ diva c cert --check call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
-[exit 1]
+[diva] running Lean on call_later.lean
+wrote call_later.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean call_later.c
-call_later.c:4:22: DIVA doesn't support a call of `g`, which isn't defined before it
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
 [exit 1]
 

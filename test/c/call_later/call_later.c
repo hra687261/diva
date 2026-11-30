@@ -1,5 +1,5 @@
-/* A call of a function defined after it: not supported yet (it would need the functions
-   that call each other to be translated together). */
+/* A call of a function defined after it: the functions are ordered so that each one comes
+   after the functions that it calls (`g`, then `f`). */
 int g(int x);
 int f(int x) { return g(x) + 1; }
 int g(int x) { return x * 2; }

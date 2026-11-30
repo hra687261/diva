@@ -1,0 +1,24 @@
+$ diva c run mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
+$ diva c check mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
+$ diva c opt mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
+$ diva c hints mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
+$ diva c cert --check mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
+$ diva c prove --check -o prove.lean mutual.c
+mutual.c:3:0: DIVA doesn't support functions that call each other: `even`, `odd`
+[exit 1]
+
