@@ -38,7 +38,11 @@ def cReader (path : String) : IO (Reader × List TypeHint) := do
   if path == "-" then throw (IO.userError "`diva c` needs a file, not `-`")
   let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
     "-Wno-unused-command-line-argument", path]
-  let out ← IO.Process.output { cmd := "clang", args }
+  let noClang := IO.userError
+    "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
+  let out ← try IO.Process.output { cmd := "clang", args } catch _ => throw noClang
+  -- without clang, the process that would run it fails with this message
+  if out.stderr.startsWith "could not execute external process" then throw noClang
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
   match C.translate tu path (← IO.FS.readFile path) with
