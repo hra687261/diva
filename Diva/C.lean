@@ -47,10 +47,14 @@ def inner (t : Json) : List Json :=
 /-- The C type of `t`, as clang writes it: `int`, or `int (int, int)` for a function. -/
 def qualType (t : Json) : String := ((field t "type").bind (str · "qualType")).getD ""
 
+/-- The position `p` of clang, or, for a position in a macro, where the macro is used
+    (`expansionLoc`, not `spellingLoc`, where it is defined). -/
+def expansion (p : Json) : Json := (field p "expansionLoc").getD p
+
 /-- The part of the file of `t`: from the start of its first token to the end of its last
-    token. -/
+    token. In a macro, it is where the macro is used. -/
 def span (t : Json) : Span :=
-  let pos (k : String) := (field t "range").bind (field · k)
+  let pos (k : String) := ((field t "range").bind (field · k)).map expansion
   let nat (p : Option Json) (k : String) := (p.bind (field · k)).bind (·.getNat?.toOption)
   let start := (nat (pos "begin") "offset").getD 0
   let last := (nat (pos "end") "offset").getD start
@@ -571,7 +575,7 @@ def ofFile (path : String) (decls : List Json) : List Json := Id.run do
   let mut out := #[]
   for d in decls do
     let posns := [field d "loc", (field d "range").bind (field · "begin"),
-      (field d "range").bind (field · "end")]
+      (field d "range").bind (field · "end")] |>.map (·.map expansion)
     for p in posns do
       if let some f := p.bind (str · "file") then file := f
     let implicit := ((field d "isImplicit").bind (·.getBool?.toOption)).getD false
