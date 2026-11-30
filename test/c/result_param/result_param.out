@@ -1,0 +1,28 @@
+$ diva c run result_param.c
+4
+[exit 0]
+
+$ diva c check result_param.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt result_param.c
+(let next = (fun result -> (let %r = (result + 1) in %r)) in (next 3))
+[exit 0]
+
+$ diva c hints result_param.c
+result#0 : 3
+[exit 0]
+
+$ diva c cert --check result_param.c
+[diva] running Lean on result_param.lean
+wrote result_param.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean result_param.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

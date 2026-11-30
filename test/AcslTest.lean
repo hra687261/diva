@@ -61,3 +61,9 @@ private def errAt (s : String) : Nat :=
 
 -- a parse error is where the term fails (`>>`), not at the start of its clause
 #guard errAt "/*@ requires x > 0;\n    ensures \\result >> 0; */" == 40
+
+-- a parameter named `result`: `\result` is `result'`
+#guard (match Acsl.parse "f" ["result"] "/*@ ensures \\result > result; */" with
+  | .ok sp => sp.result == "result'" &&
+      sp.ensures == [.binop .gt (.var "result'") (.var "result")]
+  | .error _ => false)

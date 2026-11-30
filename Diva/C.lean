@@ -540,8 +540,6 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
   let fns := if f == "main" then fns else f :: fns
   let b ← body f { locals, fns } names b
   let b := Inline.expand [] none [] b.expr b.loc
-  if names.contains Acsl.result then
-    unsupported t s!"a parameter named `{Acsl.result}`, the name of `\\result` in contracts"
   -- the contract of the function, if it has one
   let spec ← match contract with
     | none => pure none

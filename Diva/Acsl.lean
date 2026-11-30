@@ -15,18 +15,35 @@ The C frontend finds the comment in the text of the file (`contractBefore` in
 
 The terms: integers, `\true`, `\false`, the parameters, `\result`, `+`, `-`, `*`, `/`, `%`,
 the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, chained as in `0 <= x < n`, and `&&`, `||`,
-`!`, `==>`, `<==>`. `\result` is the name `result` of DIVA's contracts. The clauses are
-`requires`, `ensures`, and `assigns \nothing`, which always holds: the functions that DIVA
-reads change only their locals.
+`!`, `==>`, `<==>`. In DIVA, `\result` becomes the name `result`. If a parameter is
+already named `result`, it becomes `result'` instead, then `result''`, and so on
+(`resultName`). The clauses are `requires`, `ensures`,
+and `assigns \nothing`, which always holds: the functions that DIVA reads change only their
+locals.
 -/
 
 namespace Diva.Acsl
 
 open ParseIt ParseIt.Char
 
-/-- The name of the result in the contracts of C functions: `\result`. A parameter can't
-    have this name. -/
-def result : String := "result"
+/-- The name of `\result` in the terms, while the contract is read: no name of C has a `\`.
+    `parse` then gives it a name of DIVA (`resultName`). -/
+def result : String := "\\result"
+
+/-- The name of `\result` for a function of parameters `params`: `result`, or `result'`, ...
+    if a parameter has that name. -/
+partial def resultName (params : List String) (r : String := "result") : String :=
+  if params.contains r then resultName params (r ++ "'") else r
+
+/-- `t`, with the name `a` renamed `b`. -/
+def rename (a b : String) : Term → Term
+  | .var x => .var (if x == a then b else x)
+  | .binop op x y => .binop op (rename a b x) (rename a b y)
+  | .and x y => .and (rename a b x) (rename a b y)
+  | .or x y => .or (rename a b x) (rename a b y)
+  | .not x => .not (rename a b x)
+  | .length x => .length (rename a b x)
+  | t => t
 
 /-- A name of C in a contract. `requires`, `ensures` and `assigns` start a clause, so they
     aren't names. -/
@@ -198,7 +215,9 @@ def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
       let requires ← atStart (sp.requires.mapM asCond)
       let ensures ← atStart (sp.ensures.mapM asCond)
       let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-      .ok { sp with requires, ensures, requiresSpans }
+      let res := resultName params
+      .ok { sp with result := res, ensures := ensures.map (rename result res), requires,
+                    requiresSpans }
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 end Diva.Acsl
