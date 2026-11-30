@@ -1,0 +1,24 @@
+$ diva c run after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c check after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c opt after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c hints after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c cert --check after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c prove --check -o prove.lean after_return.c
+after_return.c:3:27: DIVA doesn't support the type `int *`
+[exit 1]
+

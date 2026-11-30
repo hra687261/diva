@@ -379,8 +379,10 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
   -- the locals of a block are only in scope in the block
   | "CompoundStmt", ss => stmts jumps env ss fun _ => k env
   | "DeclStmt", ds => decls env ds k
-  | "ReturnStmt", [e] => expr env e
-  | "ReturnStmt", [] => return ⟨.unit, .leaf (span s)⟩
+  -- the code after `return`, `break` and `continue` never runs. It is translated anyway,
+  -- and dropped, so that code that isn't supported there is rejected too.
+  | "ReturnStmt", [e] => do let _ ← k env; expr env e
+  | "ReturnStmt", [] => do let _ ← k env; return ⟨.unit, .leaf (span s)⟩
   -- `if`: both branches end with the call of the join point of the code after the `if`
   | "IfStmt", c :: t :: e =>
     let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
@@ -401,11 +403,11 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
   | "DoStmt", [b, c] => doLoop s env b c k
   | "BreakStmt", _ =>
     match jumps with
-    | some j => return j.brk
+    | some j => do let _ ← k env; return j.brk
     | none => unsupported s "`break` outside a loop"
   | "ContinueStmt", _ =>
     match jumps with
-    | some j => return j.cont
+    | some j => do let _ ← k env; return j.cont
     | none => unsupported s "`continue` outside a loop"
   | "NullStmt", _ => k env
   | k', _ =>
