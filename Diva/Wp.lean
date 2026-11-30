@@ -1,4 +1,6 @@
 import Diva.Triple
+import Lean.Elab.Tactic.Basic
+import Lean.Meta.Tactic.Assert
 
 /-!
 # Weakest preconditions
@@ -474,11 +476,54 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     intro h v m hv
     rw [hv]
     exact h m
+/-- `|a / b| ≤ |a|`, and `a / b` has the sign of `a` when `0 ≤ b`, for the truncating
+    division, as facts that `omega` can use: `omega` treats `Int.tdiv a b` as an unknown when
+    `b` isn't a constant. -/
+theorem tdiv_bound (a b : Int) :
+    (0 ≤ a → -a ≤ a.tdiv b ∧ a.tdiv b ≤ a) ∧ (a ≤ 0 → a ≤ a.tdiv b ∧ a.tdiv b ≤ -a) ∧
+      (0 ≤ a → 0 ≤ b → 0 ≤ a.tdiv b) ∧ (a ≤ 0 → 0 ≤ b → a.tdiv b ≤ 0) := by
+  -- `|a / b| = |a| / |b| ≤ |a|`
+  have h := Int.natAbs_tdiv a b
+  have hle : a.natAbs.div b.natAbs ≤ a.natAbs := Nat.div_le_self a.natAbs b.natAbs
+  have habs : (a.tdiv b).natAbs ≤ a.natAbs := by omega
+  -- the signs: `(-a) / b = -(a / b)`
+  have hpos : 0 ≤ a → 0 ≤ b → 0 ≤ a.tdiv b := Int.tdiv_nonneg
+  have hneg : a ≤ 0 → 0 ≤ b → a.tdiv b ≤ 0 := by
+    intro ha hb
+    have := Int.tdiv_nonneg (a := -a) (b := b) (by omega) hb
+    rw [Int.neg_tdiv] at this
+    omega
+  omega
+
+open Lean Meta Elab Tactic in
+/-- The arguments `a` and `b` of each `Int.tdiv a b` in `e` that has no bound variable. -/
+partial def tdivArgs (e : Lean.Expr) : List (Lean.Expr × Lean.Expr) :=
+  let here :=
+    if e.isAppOfArity ``Int.tdiv 2 && !e.hasLooseBVars then [(e.appFn!.appArg!, e.appArg!)]
+    else []
+  here ++ match e with
+    | .app f a => tdivArgs f ++ tdivArgs a
+    | .lam _ t b _ | .forallE _ t b _ => tdivArgs t ++ tdivArgs b
+    | .letE _ t v b _ => tdivArgs t ++ tdivArgs v ++ tdivArgs b
+    | .mdata _ b => tdivArgs b
+    | _ => []
+
+open Lean Meta Elab Tactic in
+/-- For each `Int.tdiv a b` in the goal and its hypotheses, the hypothesis `tdiv_bound a b`. -/
+elab "tdiv_facts" : tactic => withMainContext do
+  let mut ds := tdivArgs (← instantiateMVars (← getMainTarget))
+  for d in ← getLCtx do
+    if !d.isImplementationDetail then ds := ds ++ tdivArgs (← instantiateMVars d.type)
+  for (a, b) in ds do
+    let (_, g) ← (← getMainGoal).note `htdiv (mkAppN (mkConst ``Diva.tdiv_bound) #[a, b])
+    replaceMainGoal [g]
+
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
     `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then
-    run `omega` on each part. `repeat'` splits every goal, not only the first one. -/
+    run `omega` on each part. `repeat'` splits every goal, not only the first one. Each
+    division by a name gets the bounds of `tdiv_bound` (`tdiv_facts`). -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> omega)
+  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> (tdiv_facts; omega))
 
 /-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
     function on lists. As `split_omega`, and also:

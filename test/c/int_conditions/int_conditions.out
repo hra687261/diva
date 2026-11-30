@@ -24,20 +24,6 @@ $ diva c prove --check -o prove.lean int_conditions.c
 [diva] running Lean on prove.lean
 wrote prove.lean
 int_conditions.c:9:33-39: `inv(0)`: may break `requires d` at int_conditions.c:3:4-14 (d: 0)
-prove.lean:30:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  b ≤ -1
-  a ≥ 2147483648
-where
- a := Int.tdiv 100 d
- b := d
-prove.lean:30:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  b ≤ -1
-  a ≤ -2147483649
-where
- a := Int.tdiv 100 d
- b := d
 prove.lean:70:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

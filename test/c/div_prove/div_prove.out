@@ -1,0 +1,28 @@
+$ diva c run div_prove.c
+25
+[exit 0]
+
+$ diva c check div_prove.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt div_prove.c
+(let share = (fun a -> (let %r = (100 / (let %r = (a + 1) in %r)) in %r)) in (share 3))
+[exit 0]
+
+$ diva c hints div_prove.c
+a#0 : 3
+[exit 0]
+
+$ diva c cert --check div_prove.c
+[diva] running Lean on div_prove.lean
+wrote div_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean div_prove.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
