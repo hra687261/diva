@@ -180,6 +180,12 @@ def items (intTy : Option IntType) (src : String) (is : List (Item × Loc)) :
       let (l, c) := lineCol src sp.start
       .error s!"{l}:{c}: the integer {n} doesn't fit in {t.bits}-bit integers"
 
+/-- The name of the `let` of the check that the C frontend adds to `a % b`:
+    `let %rem = assert (if a = INT_MIN then b <> -1 else true) in a mod b`. In C, `a % b` is
+    undefined when `a / b` doesn't fit, which is only `INT_MIN % -1`. `check` recognises the
+    check by this name (`Report.diagnose`). -/
+def remMark : String := "%rem"
+
 /-- The number of bits of the integer type, if `e` is a check that `wrap` gives:
     `let %r = e1 in assert (min <= %r && %r <= max); %r`. -/
 def bits? : Expr → Option Nat

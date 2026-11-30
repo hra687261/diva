@@ -113,7 +113,7 @@ def remChecked (t : Json) (a b : LExpr) : LExpr :=
   -- `%a mod %b`, after the check
   let rem := node t (.binop .mod (.var "%a") (.var "%b")) [leaf (.var "%a"), leaf (.var "%b")]
   -- `a` and `b` are computed once, before the check
-  letin "%a" a (letin "%b" b (letin "_" check rem))
+  letin "%a" a (letin "%b" b (letin Overflow.remMark check rem))
 
 /-- The comparison of C `op`, on `int`s: its result is a boolean of the core language. -/
 def cmp : String → Option BinOp

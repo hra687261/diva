@@ -132,6 +132,12 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
         else []
       diagnose H place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
         diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
+    -- the check of `a % b` in C (`Overflow.remMark`): its message says which case fails
+    else if x == Overflow.remMark && (aevalExt H σ c).ff then
+      diagnose H place code call σ c (l.kid 0 |>.kid 0) ++
+        [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't fit in \
+          an `int` (undefined in C)"] ++
+        diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
     else
       diagnose H place code call σ e1 (l.kid 0) ++
         diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)

@@ -38,9 +38,9 @@ overflow.c:6:24-26: `-x`: may overflow 32-bit integers (result: [-2147483647, 21
 
 $ diva c check --entry rem,rem10,rem_assign overflow.c
 overflow.c:16:24-38: `2147483647 + 1` may fail
-overflow.c:10:31-36: `x % y` may fail
+overflow.c:10:31-36: `x % y`: may be `INT_MIN % -1`, whose quotient doesn't fit in an `int` (undefined in C)
 overflow.c:10:31-36: `x % y`: possible division by zero (divisor: [-2147483648, 2147483647])
-overflow.c:12:2-8: `x %= y` may fail
+overflow.c:12:2-8: `x %= y`: may be `INT_MIN % -1`, whose quotient doesn't fit in an `int` (undefined in C)
 overflow.c:12:2-8: `x %= y`: possible division by zero (divisor: [-2147483648, 2147483647])
 [exit 1]
 
