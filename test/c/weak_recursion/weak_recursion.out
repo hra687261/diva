@@ -1,0 +1,34 @@
+$ diva c run weak_recursion.c
+55
+[exit 0]
+
+$ diva c check weak_recursion.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt weak_recursion.c
+(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (if (n = 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (sum 10))
+[exit 0]
+
+$ diva c hints weak_recursion.c
+n#1 : [-∞, 10]
+$sum#0 : [-∞, +∞]
+[exit 0]
+
+$ diva c cert --check weak_recursion.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean weak_recursion.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  1 ≤ a ≤ 100
+  a + b ≥ 2147483648
+where
+ a := n
+ b := m✝
+[exit 1]
+

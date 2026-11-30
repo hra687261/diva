@@ -33,7 +33,7 @@ variable {A : Type} [NumDomain A] [ToString A]
 
 /-- What a message of `diagnose` is about. -/
 inductive MsgKind where
-  /-- A call that may break the `requires` of the function called. -/
+  /-- A call that may break the `requires` of the function called, at the call. -/
   | requires
   /-- Another place where the program may fail. -/
   | other
@@ -128,7 +128,12 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
                | "" => "the call"
                | s => s!"`{s}`"
              atSpan sp s!"{what}: may break {req} ({values})" .requires
-           | none => msg l s!"a call may break {req} ({values})" .requires]
+           -- The check isn't in a copy of the function at a call. It is in the body of a
+           -- recursive function, analysed once with the values of all its calls, which
+           -- the summary joins (`n` in [-1, 10] for `sum(10)` and `sum(n - 1)`). No call
+           -- is known to break the `requires`. So the message has the kind `.other`, and
+           -- `prove` doesn't print it.
+           | none => msg l s!"a call may break {req} ({values})"]
         else []
       diagnose H place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
         diagnose H place code call ((x, v1) :: σ) e2 (l.kid 1)
