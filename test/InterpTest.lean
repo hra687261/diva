@@ -1,5 +1,5 @@
-import Diva.Parser
-import Diva.Interp
+import Diva.Frontend.Parser
+import Diva.Core.Interp
 
 /-- Parse and run `s`, and return its outcome, a value, an error, or none if out
     of fuel -/

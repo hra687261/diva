@@ -1,7 +1,7 @@
-import Diva.Parser
+import Diva.Frontend.Parser
 import Diva.AbsInt.ItvDomain
 import Diva.AbsInt.Fact
-import Diva.Prove
+import Diva.Verify.Prove
 
 open Diva Diva.AbsInt
 

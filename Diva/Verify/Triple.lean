@@ -1,4 +1,4 @@
-import Diva.Semantics
+import Diva.Core.Semantics
 
 /-!
 # Contracts as triples, and their proof rules

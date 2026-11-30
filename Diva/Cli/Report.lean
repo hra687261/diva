@@ -1,8 +1,8 @@
 import Diva.AbsInt.Infer
-import Diva.Loc
-import Diva.Overflow
-import Diva.Inline
-import Diva.Desugar
+import Diva.Frontend.Loc
+import Diva.Frontend.Overflow
+import Diva.Cli.Inline
+import Diva.Frontend.Desugar
 
 /-!
 # Diagnostics (untrusted)

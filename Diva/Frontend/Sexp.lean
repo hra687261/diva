@@ -1,5 +1,5 @@
-import Diva.Parser
-import Diva.TypeHints
+import Diva.Frontend.Parser
+import Diva.Cli.TypeHints
 
 /-!
 # Programs as S-expressions (untrusted)

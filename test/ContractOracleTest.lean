@@ -1,4 +1,4 @@
-import Diva.Commands
+import Diva.Cli.Commands
 
 open Diva ContractOracle Lean
 

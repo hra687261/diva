@@ -1,5 +1,5 @@
-import Diva.Loc
-import Diva.Interp
+import Diva.Frontend.Loc
+import Diva.Core.Interp
 
 /-!
 # Copies of functions at their calls (untrusted)

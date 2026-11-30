@@ -1,5 +1,5 @@
 import Diva.AbsInt.ItvDomain
-import Diva.OptSound
+import Diva.Verify.OptSound
 
 /-! Certificate written by `diva opt --cert`. The theorem `optimized_correct` states
 that `optimized` is equivalent to `source`. -/

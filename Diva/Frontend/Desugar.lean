@@ -1,4 +1,4 @@
-import Diva.Loc
+import Diva.Frontend.Loc
 
 /-!
 # From the parsed items to one expression

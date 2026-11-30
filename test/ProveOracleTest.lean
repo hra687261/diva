@@ -1,5 +1,5 @@
-import Diva.Commands
-import Diva.CheckFile
+import Diva.Cli.Commands
+import Diva.Verify.CheckFile
 
 open Diva ProveOracle Lean
 

@@ -1,4 +1,4 @@
-import Diva.Parser
+import Diva.Frontend.Parser
 
 /-- Parse `s` and render its tree, or `none` on a parse error. -/
 private def parseStr (s : String) : Option String :=

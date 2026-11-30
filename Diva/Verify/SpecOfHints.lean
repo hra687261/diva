@@ -1,4 +1,4 @@
-import Diva.Prove
+import Diva.Verify.Prove
 import Diva.AbsInt.Infer
 import Diva.AbsInt.ItvDomain
 

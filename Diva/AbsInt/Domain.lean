@@ -1,4 +1,4 @@
-import Diva.Semantics
+import Diva.Core.Semantics
 
 /-!
 # Integer intervals

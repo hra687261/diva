@@ -1,4 +1,4 @@
-import Diva.ContractOracle
+import Diva.Oracle.ContractOracle
 
 /-!
 # LLM code from contracts for `diva synth` (untrusted)

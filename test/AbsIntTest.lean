@@ -1,4 +1,4 @@
-import Diva.Parser
+import Diva.Frontend.Parser
 import Diva.AbsInt.ItvDomain
 import Diva.AbsInt.Aeval
 import Diva.AbsInt.Infer

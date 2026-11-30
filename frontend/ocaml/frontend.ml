@@ -2,12 +2,12 @@
 
    [ocaml-frontend FILE.ml] parses and type-checks FILE.ml with the OCaml compiler's own
    libraries ([compiler-libs]), translates it to DIVA's core language, and prints the
-   result as S-expressions, in the format of [Diva/Sexp.lean]. A construct that it
+   result as S-expressions, in the format of [Diva/Frontend/Sexp.lean]. A construct that it
    doesn't translate stops it, with its position and exit code 1. An OCaml error (a
    syntax or type error) is printed as the compiler prints it, with exit code 2.
 
    The translation keeps the constructs of DIVA's own syntax, desugared as DIVA's
-   parser does ([Diva/Parser.lean]): [a && b] is [if a then b else false], [for] is a
+   parser does ([Diva/Frontend/Parser.lean]): [a && b] is [if a then b else false], [for] is a
    recursive function, ... So on a program in DIVA's syntax, [diva ocaml print] and
    [diva print] give almost the same program.
 
@@ -30,8 +30,8 @@ exception Bad_contract of Location.t * string
 
 (**** DIVA's core language ****)
 
-(* [expr] is [Expr] in [Diva/Ast.lean], with the part of the file that each expression
-   comes from. [to_sexp] prints it in the format of [Diva/Sexp.lean]: it is the only
+(* [expr] is [Expr] in [Diva/Core/Ast.lean], with the part of the file that each expression
+   comes from. [to_sexp] prints it in the format of [Diva/Frontend/Sexp.lean]: it is the only
    place with the names of that format. *)
 
 type op = Add | Sub | Mul | Div | Mod | Eq | Ne | Lt | Le | Gt | Ge
@@ -77,7 +77,7 @@ type item =
   | Letrec_item of string * string * expr * string option
   | Expr_item of expr
 
-(* A type, for DIVA's inference ([Diva/TypeHints.lean]). *)
+(* A type, for DIVA's inference ([Diva/Cli/TypeHints.lean]). *)
 type ty =
   | Ty_range of int64 * int64  (** the integers from [lo] to [hi] *)
   | Ty_bool

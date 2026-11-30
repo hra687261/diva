@@ -1,4 +1,4 @@
-import Diva.Triple
+import Diva.Verify.Triple
 import Lean.Elab.Tactic.Basic
 import Lean.Meta.Tactic.Assert
 

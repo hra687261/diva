@@ -1,5 +1,5 @@
 import Diva.AbsInt.Framework
-import Diva.Semantics
+import Diva.Core.Semantics
 
 /-!
 # Abstract values

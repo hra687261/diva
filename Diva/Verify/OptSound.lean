@@ -1,4 +1,4 @@
-import Diva.Opt
+import Diva.Verify.Opt
 import Diva.AbsInt.MayFail
 
 /-!

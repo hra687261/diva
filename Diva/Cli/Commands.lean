@@ -1,16 +1,16 @@
-import Diva.Parser
-import Diva.Interp
+import Diva.Frontend.Parser
+import Diva.Core.Interp
 import Diva.AbsInt.ItvDomain
-import Diva.Report
-import Diva.Opt
-import Diva.Cert
-import Diva.Prove
-import Diva.SpecOfHints
-import Diva.Oracle
-import Diva.TypeHints
-import Diva.ProveOracle
-import Diva.ContractOracle
-import Diva.SynthOracle
+import Diva.Cli.Report
+import Diva.Verify.Opt
+import Diva.Verify.Cert
+import Diva.Verify.Prove
+import Diva.Verify.SpecOfHints
+import Diva.Oracle.Oracle
+import Diva.Cli.TypeHints
+import Diva.Oracle.ProveOracle
+import Diva.Oracle.ContractOracle
+import Diva.Oracle.SynthOracle
 
 /-!
 # Command-line commands (untrusted)

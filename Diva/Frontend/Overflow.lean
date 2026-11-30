@@ -1,4 +1,4 @@
-import Diva.Loc
+import Diva.Frontend.Loc
 
 /-!
 # Overflow checks (untrusted)

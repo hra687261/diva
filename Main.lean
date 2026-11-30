@@ -218,7 +218,7 @@ def runLean (p : Parsed) (output : String) : IO (Option String) := do
     `main` must run `Lean.enableInitializersExecution` first. -/
 def proofEnv : IO Lean.Environment := do
   initSearchPath
-  return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Wp" "<header>")).1
+  return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Verify.Wp" "<header>")).1
 
 /-- Write the Lean file that `cmd` gives for the program to `outFile`. With `--check`,
     also run Lean on that file, so Lean's errors give positions in it, and print the
@@ -524,7 +524,7 @@ def cCmd : Cmd :=
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
-   (see `Diva/C.lean`). Only a small part of C is supported. (WIP)"
+   (see `Diva/Frontend/C.lean`). Only a small part of C is supported. (WIP)"
   SUBCOMMANDS:
     run;
     print;

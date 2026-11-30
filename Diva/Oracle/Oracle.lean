@@ -1,7 +1,7 @@
-import Diva.Report
+import Diva.Cli.Report
 import Diva.AbsInt.Fact
-import Diva.Parser
-import Diva.Answer
+import Diva.Frontend.Parser
+import Diva.Oracle.Answer
 
 /-!
 # LLM oracle (untrusted)

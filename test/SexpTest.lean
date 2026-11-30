@@ -1,5 +1,5 @@
-import Diva.Commands
-import Diva.Sexp
+import Diva.Cli.Commands
+import Diva.Frontend.Sexp
 
 open Diva Commands
 

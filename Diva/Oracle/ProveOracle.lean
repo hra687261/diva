@@ -1,6 +1,6 @@
-import Diva.Prove
-import Diva.Answer
-import Diva.ParseProof
+import Diva.Verify.Prove
+import Diva.Oracle.Answer
+import Diva.Oracle.ParseProof
 
 /-!
 # LLM proofs for `diva prove` (untrusted)

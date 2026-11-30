@@ -13,8 +13,9 @@ Contracts are written in a subset of
 subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
 
 The trusted base is the Lean kernel and the semantics of the core language
-([Diva/Semantics.lean](Diva/Semantics.lean)). Everything else is either proved
-against that semantics or untrusted, with its output checked.
+([Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). Everything else is either proved
+against that semantics or untrusted, with its output checked. The main theorems are
+restated in [Diva/Proved.lean](Diva/Proved.lean).
 
 ## Build
 
@@ -129,28 +130,28 @@ flowchart TD
 
 Only the Lean kernel and the semantics are trusted. The hints, contracts and bodies that
 the abstract interpreter and the LLM find are checked by Lean. The commands are in
-[Commands.lean](Diva/Commands.lean).
+[Commands.lean](Diva/Cli/Commands.lean).
 
-- **Core language** ([Ast.lean](Diva/Ast.lean), [Semantics.lean](Diva/Semantics.lean)):
+- **Core language** ([Ast.lean](Diva/Core/Ast.lean), [Semantics.lean](Diva/Core/Semantics.lean)):
   an untyped ML with integers, booleans, lists, closures, arrays, refs, constructors
   and exceptions, and a big-step semantics `Eval`.
-- **Frontends:** the parser of DIVA's native language ([Parser.lean](Diva/Parser.lean)),
+- **Frontends:** the parser of DIVA's native language ([Parser.lean](Diva/Frontend/Parser.lean)),
   an OCaml frontend ([frontend/ocaml](frontend/ocaml)) that type-checks the file with
   the OCaml compiler and prints the core program as S-expressions (library functions are
   written in OCaml in [prelude.ml](frontend/ocaml/prelude.ml)), and a C frontend
-  ([C.lean](Diva/C.lean)) that reads the typed tree of clang (`-ast-dump=json`).
+  ([C.lean](Diva/Frontend/C.lean)) that reads the typed tree of clang (`-ast-dump=json`).
   In C, each `int` operation checks that its result fits in 32 bits, locals and loops
   are translated in continuation-passing style, and contracts are read by
-  [Acsl.lean](Diva/Acsl.lean). It supports functions on `int`s, with `if`, loops, calls
+  [Acsl.lean](Diva/Frontend/Acsl.lean). It supports functions on `int`s, with `if`, loops, calls
   and recursion: no pointers, arrays or structs yet.
 - **Abstract interpretation** ([AbsInt/](Diva/AbsInt)): an untrusted inference finds
   hints (intervals, kinds of values, function summaries). A checker, proved sound,
   checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
   lists and ADT values are analysed too, but that part isn't proved yet.
-- **Deductive verification** ([Wp.lean](Diva/Wp.lean), [Prove.lean](Diva/Prove.lean)):
+- **Deductive verification** ([Wp.lean](Diva/Verify/Wp.lean), [Prove.lean](Diva/Verify/Prove.lean)):
   a weakest-precondition calculus proves that each function with a contract, called on
   arguments that satisfy its `requires`, gives a result that satisfies its `ensures`.
-- **Optimiser** ([Opt.lean](Diva/Opt.lean)): the program is rewritten with what the
+- **Optimiser** ([Opt.lean](Diva/Verify/Opt.lean)): the program is rewritten with what the
   analysis proved about its values: constants are folded, dead branches and proved
   `assert`s are removed. The result is proved equivalent to the program
   (`optimize_correct`).

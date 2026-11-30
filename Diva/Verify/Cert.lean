@@ -1,6 +1,6 @@
 import Diva.AbsInt.ItvDomain
 import Diva.AbsInt.MayFail
-import Diva.Opt
+import Diva.Verify.Opt
 
 /-!
 # Certificates (untrusted)
@@ -130,7 +130,7 @@ theorem optimized_correct : Diva.Opt.Equiv hints true source optimized :=
 theorem optimized_correct : Diva.Opt.Equiv hints false source optimized :=
   opt_source ▸ Diva.Opt.opt_correct hints source"
   s!"import Diva.AbsInt.ItvDomain
-import Diva.OptSound
+import Diva.Verify.OptSound
 
 /-! Certificate written by `diva opt --cert`. The theorem `optimized_correct` states
 that `optimized` is equivalent to `source`. -/

@@ -1,4 +1,4 @@
-import Diva.Ast
+import Diva.Core.Ast
 import Lean.Data.Position
 
 /-!

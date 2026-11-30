@@ -1,4 +1,4 @@
-import Diva.Ast
+import Diva.Core.Ast
 
 /-!
 # Operational semantics (ground truth)

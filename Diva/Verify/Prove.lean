@@ -1,6 +1,6 @@
-import Diva.Parser
-import Diva.Cert
-import Diva.Inline
+import Diva.Frontend.Parser
+import Diva.Verify.Cert
+import Diva.Cli.Inline
 
 /-!
 # Contract files (untrusted)
@@ -356,7 +356,7 @@ def file (items : List Item) (proofs : List (String × String) := [])
   let st ← items.foldlM (item proofs (calledWithoutContract items) inferred) {}
   if st.fns.isEmpty then
     throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
-  return s!"import Diva.Wp
+  return s!"import Diva.Verify.Wp
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is

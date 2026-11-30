@@ -1,8 +1,8 @@
-import Diva.Parser
-import Diva.Interp
+import Diva.Frontend.Parser
+import Diva.Core.Interp
 import Diva.AbsInt.ItvDomain
-import Diva.Opt
-import Diva.Report
+import Diva.Verify.Opt
+import Diva.Cli.Report
 
 open Diva Diva.AbsInt
 

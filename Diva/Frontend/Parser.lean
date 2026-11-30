@@ -1,6 +1,6 @@
 import ParseIt
-import Diva.Desugar
-import Diva.Overflow
+import Diva.Frontend.Desugar
+import Diva.Frontend.Overflow
 
 open Std
 open ParseIt ParseIt.Char

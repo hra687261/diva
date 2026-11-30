@@ -1,5 +1,5 @@
 import Diva.AbsInt.Aeval
-import Diva.Desugar
+import Diva.Frontend.Desugar
 
 /-!
 # Entry points (untrusted)

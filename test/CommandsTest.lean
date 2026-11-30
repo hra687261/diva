@@ -1,4 +1,4 @@
-import Diva.Commands
+import Diva.Cli.Commands
 import Diva.AbsInt.ItvDomain
 
 open Diva Commands

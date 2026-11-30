@@ -1,4 +1,4 @@
-import Diva.Acsl
+import Diva.Frontend.Acsl
 
 /-! Tests of the ACSL contracts of C functions (`Acsl.parse`). -/
 

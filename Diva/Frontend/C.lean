@@ -1,8 +1,8 @@
 import Lean.Data.Json
-import Diva.Overflow
-import Diva.TypeHints
-import Diva.Acsl
-import Diva.Inline
+import Diva.Frontend.Overflow
+import Diva.Cli.TypeHints
+import Diva.Frontend.Acsl
+import Diva.Cli.Inline
 
 /-!
 # The C frontend (untrusted)

@@ -1,5 +1,5 @@
 import Diva.AbsInt.AVal
-import Diva.Ast
+import Diva.Core.Ast
 
 /-!
 # Facts

@@ -1,6 +1,6 @@
-import Diva.Prove
-import Diva.Grammar
-import Diva.Answer
+import Diva.Verify.Prove
+import Diva.Oracle.Grammar
+import Diva.Oracle.Answer
 
 /-!
 # LLM contracts for `diva spec` (untrusted)

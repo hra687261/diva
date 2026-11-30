@@ -1,4 +1,4 @@
-import Diva.Parser
+import Diva.Frontend.Parser
 
 /-!
 # Contracts of C functions (ACSL, untrusted)
@@ -11,7 +11,7 @@ in a small part of ACSL, the specification language of Frama-C:
 int f(int x) { ... }
 ```
 The C frontend finds the comment in the text of the file (`contractBefore` in
-`Diva/C.lean`): clang doesn't keep comments in its tree. So a contract isn't preprocessed.
+`Diva/Frontend/C.lean`): clang doesn't keep comments in its tree. So a contract isn't preprocessed.
 
 The terms: integers, `\true`, `\false`, the parameters, `\result`, `+`, `-`, `*`, `/`, `%`,
 the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, chained as in `0 <= x < n`, and `&&`, `||`,
