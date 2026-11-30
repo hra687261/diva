@@ -7,13 +7,14 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt ifs.c
-110
+(let %join = (fun _ -> 110) in (%join ()))
 [exit 0]
 
 $ diva c hints ifs.c
 x#0 : ⊥
 lo#1 : ⊥
 hi#2 : ⊥
+_#3 : ()
 [exit 0]
 
 $ diva c cert --check ifs.c

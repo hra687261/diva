@@ -175,8 +175,13 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
   | σ, e@(.app f a), l =>
     let vf := aevalExt H σ f
     let va := aevalExt H σ a
+    -- a call of a join point of C isn't in the file: its failures are reported inside it
+    let join := match f with
+      | .var g => g.startsWith Inline.joinMark
+      | _ => false
     diagnose H place code call σ f (l.kid 0) ++ diagnose H place code call σ a (l.kid 1) ++
-      (if callMayFail vf va then [msg l s!"{snippet code e l}: {callReason vf va}"] else [])
+      (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
+       else [])
   | σ, .letrec f x b e2, l =>
     -- the body, assuming that the recursive calls don't fail (as in `mayFail`)
     let P := H.param x
@@ -331,7 +336,7 @@ def unprovedSafe : String := s!"no runtime error found, but not proved: {unprove
     replaced by their results (see `Inline.expand`). -/
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (depth : Nat := 5) (fuel : Option Nat := none) : LExpr × Hints A :=
-  let e' := Inline.expand [] fuel [] e l
+  let e' := Inline.expand false [] fuel [] e l
   (e', inferHints σ e'.expr fixed (ext := true) (depth := depth))
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, by the analysis that

@@ -1,5 +1,6 @@
 import Diva.Parser
 import Diva.Cert
+import Diva.Inline
 
 /-!
 # Contract files (untrusted)
@@ -346,6 +347,12 @@ def {n}_val : Value := .clos {sStr} {Cert.str x} {Cert.expr body} {env}
     functions whose contract the analysis inferred. -/
 def file (items : List Item) (proofs : List (String × String) := [])
     (inferred : List String := []) : Except String String := do
+  -- the join points of C are copied at their calls: `wp` doesn't go through local functions
+  let copy (e : Expr) : Expr := (Inline.expand true [] none [] e default).expr
+  let items := items.map fun
+    | .decl (.val f e) sp => .decl (.val f (copy e)) sp
+    | .decl (.recFn f x e) sp => .decl (.recFn f x (copy e)) sp
+    | .expr e => .expr (copy e)
   let st ← items.foldlM (item proofs (calledWithoutContract items) inferred) {}
   if st.fns.isEmpty then
     throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"

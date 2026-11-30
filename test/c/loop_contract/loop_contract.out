@@ -7,14 +7,16 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva c opt loop_contract.c
-(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else (let s = s in s))) in ((%loop 0) 0)))) in (sum 10))
+(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (sum 10))
 [exit 0]
 
 $ diva c hints loop_contract.c
 n#0 : 10
-i#2 : [0, 10]
-$%loop#1 : [0, +∞]
-s#3 : [0, 2147483647]
+i#1 : 10
+s#2 : [0, 2147483647]
+i#4 : [0, 10]
+$%loop#3 : [0, +∞]
+s#5 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check loop_contract.c

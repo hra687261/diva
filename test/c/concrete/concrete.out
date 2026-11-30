@@ -7,16 +7,19 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva c opt concrete.c
-(let rec sum n = (if (n = 0) then 0 else (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %r = (1000 / (let %r = ((sum 10) - 54) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
+(let rec sum n = (let %join = (fun _ -> (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (if (n = 0) then 0 else (%join ()))) in (let %r = (1000 / (let %r = ((sum 10) - 54) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
 [exit 0]
 
 $ diva c hints concrete.c
 n#1 : [-2147483648, 10]
 $sum#0 : [-2147483648, 2147483647]
-n#2 : ⊥
-i#4 : 0
-$%loop#3 : ⊥
-s#5 : 0
+_#2 : ()
+n#3 : ⊥
+i#4 : ⊥
+s#5 : ⊥
+i#7 : 0
+$%loop#6 : ⊥
+s#8 : 0
 [exit 0]
 
 $ diva c cert --check concrete.c

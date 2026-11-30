@@ -242,11 +242,11 @@ A statement is translated with the code that comes after it, its continuation `k
 function has its own name in the core language, so a local that hides another one in a
 block gets another name, and the code after the block sees the first one again. An
 assignment `x = e;` binds the name of `x` again: `let x = e in rest`. `return e;` gives
-`e`, without its continuation. After an `if`, its continuation is a function `%k` of the locals that
-the branches may assign, called at the end of each branch (a join point). `Inline` copies
-it into each branch, so the analysis sees the values of each branch. A loop is a recursive
-function `%loop` of the locals that it may assign: each iteration calls it again with their
-values, and the loop ends by calling the join point of the code after it. -/
+`e`, without its continuation. An `if` without jumps gives the new values of the locals
+(`ifValues`). After an `if` with a jump, the continuation is a function `%join` of the
+locals, called at the end of each branch (a join point, `Inline.joinMark`). A loop is a
+recursive function `%loop` of the locals that it may assign. It ends by calling the join
+point of the code after it. -/
 
 /-- The translation of statements, which also gives each local of the function its own
     name: the state is the names used so far. -/
@@ -328,20 +328,23 @@ where
     | "ParenExpr", [a] => declId a
     | _, _ => []
 
+/-- The statement `t` has a `return`, a `break` or a `continue`. -/
+partial def hasJump (t : Json) : Bool :=
+  ["ReturnStmt", "BreakStmt", "ContinueStmt"].contains (kind t) || (inner t).any hasJump
+
 /-- The application of `f` to `args`, with the positions of `t`. -/
 def apps (t : Json) (f : LExpr) (args : List LExpr) : LExpr :=
   args.foldl (fun f a => node t (.app f.expr a.expr) [f, a]) f
 
 /-- The join point of the code `rest` after the statement `t`: the function
     `fun x -> fun y -> rest` of the names `xs` of the locals that `t` may change (`fun _`
-    without any), and its call `%k x y` (or `%k ()`), which ends each branch of `t`.
-    Gives the name `%k`, the function and the call. -/
+    without any), and its call `%join x y` (or `%join ()`), which ends each branch of `t`.
+    Gives the name `%join`, the function and the call. -/
 def join (t : Json) (xs : List String) (rest : LExpr) : S (String × LExpr × LExpr) := do
-  let k ← fresh "%k"
+  let k ← fresh Inline.joinMark
   let ps := if xs.isEmpty then ["_"] else xs
   let fn := ps.foldr (fun x b => node t (.lam x b.expr) [b]) rest
-  -- the call isn't in the file: it has no span, so the messages about the code of the
-  -- join point, copied at the call (`Inline`), don't name the call
+  -- the call isn't in the file, so it has no span
   let sp := Span.prelude
   let var (x : String) : LExpr := ⟨.var x, .leaf sp⟩
   let args := if xs.isEmpty then [⟨.unit, .leaf sp⟩] else xs.map var
@@ -386,6 +389,7 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
   -- `if`: both branches end with the call of the join point of the code after the `if`
   | "IfStmt", c :: t :: e =>
     let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
+    if !hasJump s then ifValues env s c t e.head? xs k else
     let (kn, fn, call) ← join s xs (← k env)
     let c ← cond env c
     let t ← stmt jumps env t fun _ => pure call
@@ -414,11 +418,33 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
     if k'.endsWith "Stmt" then unsupported s s!"this statement ({k'})"
     else exprStmt env s k
 
+/-- The `if` `s` without jumps, then `k`, without join point. Each local `x` of `xs` gets
+    the value of an `if`: `let x' = (if c then (t; x) else (e; x)) in let x = x' in k`. -/
+partial def ifValues (env : Env) (s c t : Json) (e : Option Json) (xs : List String)
+    (k : Env → S LExpr) : S LExpr := do
+  let c ← cond env c
+  -- the value of `x` after the branch `b` (`()` without `x`), or before, without `else`
+  let after (b : Option Json) (x : Option String) : S LExpr :=
+    let v : LExpr := ⟨(x.map Expr.var).getD .unit, .leaf (span s)⟩
+    match b with
+    | some b => stmt none env b fun _ => pure v
+    | none => pure v
+  let targets := if xs.isEmpty then [none] else xs.map some
+  -- the new values, in fresh names, so that each `if` sees the values before them
+  let mut vals : List (String × LExpr) := []
+  for x in targets do
+    let tmp ← fresh ((x.getD "_") ++ "%if")
+    vals := vals ++ [(tmp, ite s c (← after (some t) x) (← after e x))]
+  -- then each local gets its new value
+  let rest := (xs.zip vals).foldr (fun (x, (tmp, _)) r =>
+    letin s x ⟨.var tmp, .leaf (span s)⟩ r) (← k env)
+  return vals.foldr (fun (tmp, v) r => letin s tmp v r) rest
+
 /-- The loop `s`, `while (c) b`, with `inc` after `b` for a `for`: the recursive function
     `%loop` of the locals `xs` that the loop may assign,
-    `let rec %loop x = fun y -> if c then [b; inc; %loop x y] else %k x y in %loop x y`,
-    where `%k` is the join point of the code after the loop (`join`). Without `c`, the
-    condition holds. `break` is `%k x y`, and `continue` is `inc; %loop x y`. -/
+    `let rec %loop x = fun y -> if c then [b; inc; %loop x y] else %join x y in %loop x y`,
+    where `%join` is the join point of the code after the loop (`join`). Without `c`, the
+    condition holds. `break` is `%join x y`, and `continue` is `inc; %loop x y`. -/
 partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Option Json)
     (k : Env → S LExpr) : S LExpr := do
   let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
@@ -549,12 +575,9 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
   -- `main` is the program, not a function: nothing gives it arguments
   if f == "main" && !names.isEmpty then
     unsupported t "`main` with parameters (the program is the body of `main`, which nothing calls)"
-  -- the join points `%k` of the body are copied at their calls: `wp` (for `prove`) doesn't
-  -- go through calls of local functions, and the proved checker sees each branch
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
   let b ← body f { locals, fns } names b
-  let b := Inline.expand [] none [] b.expr b.loc
   -- the contract of the function, if it has one
   let spec ← match contract with
     | none => pure none

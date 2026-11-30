@@ -7,13 +7,14 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt contracts.c
-(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let max = (fun a -> (fun b -> (if (a > b) then a else b))) in (let %r = ((twice 3) + ((max 1) 2)) in 8)))
+(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let max = (fun a -> (fun b -> (let %join = (fun _ -> b) in (if (a > b) then a else (%join ()))))) in (let %r = ((twice 3) + ((max 1) 2)) in 8)))
 [exit 0]
 
 $ diva c hints contracts.c
 x#0 : 3
 a#1 : 1
 b#2 : 2
+_#3 : ()
 [exit 0]
 
 $ diva c cert --check contracts.c
