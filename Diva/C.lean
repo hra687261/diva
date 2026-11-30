@@ -544,6 +544,9 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
     return (id, x)
   let some b := (inner t).getLast? | unsupported t "a function without a body"
   let names := locals.map (·.2)
+  -- `main` is the program, not a function: nothing gives it arguments
+  if f == "main" && !names.isEmpty then
+    unsupported t "`main` with parameters (the program is the body of `main`, which nothing calls)"
   -- the join points `%k` of the body are copied at their calls: `wp` (for `prove`) doesn't
   -- go through calls of local functions, and the proved checker sees each branch
   -- `main` can't call itself: it is the program, not a function (see `translate`)
