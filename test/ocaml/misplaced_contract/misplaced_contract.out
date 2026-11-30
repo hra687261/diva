@@ -1,0 +1,42 @@
+$ diva ocaml run misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+
+$ diva ocaml check misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+
+$ diva ocaml opt misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+
+$ diva ocaml hints misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+
+$ diva ocaml cert --check misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean misplaced_contract.ml
+error: File "misplaced_contract.ml", lines 4-5, characters 0-22:
+4 | (*@ r = twice x
+5 |     requires 0 <= x *)
+Error: a contract must come just after its function
+[exit 1]
+

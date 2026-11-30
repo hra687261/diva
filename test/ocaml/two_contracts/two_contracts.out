@@ -1,0 +1,42 @@
+$ diva ocaml run two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+
+$ diva ocaml check two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+
+$ diva ocaml opt two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+
+$ diva ocaml hints two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+
+$ diva ocaml cert --check two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean two_contracts.ml
+error: File "two_contracts.ml", lines 6-7, characters 0-24:
+6 | (*@ r = twice x
+7 |     ensures r = 2 * x *)
+Error: a function has only one contract
+[exit 1]
+

@@ -25,6 +25,9 @@ exception Unsupported of Location.t * string
 let unsupported loc fmt =
   Format.kasprintf (fun s -> raise (Unsupported (loc, s))) fmt
 
+(* A contract [(*@ ... *)] that would be ignored, with its position and why. *)
+exception Bad_contract of Location.t * string
+
 (**** DIVA's core language ****)
 
 (* [expr] is [Expr] in [Diva/Ast.lean], with the part of the file that each expression
@@ -1408,6 +1411,39 @@ let needed prelude fs =
     (fun f -> if List.memq f need then Some f.item else None)
     prelude
 
+(* Each contract [(*@ ... *)] of [comments] comes just after a function of [items], and a
+   function has at most one. Otherwise a contract would be ignored without a message. *)
+let check_contracts comments (items : structure_item list) =
+  let has_name si =
+    match si.str_desc with
+    | Tstr_value (_, [ vb ]) -> (
+        match simple_name vb.vb_pat with Some "_" | None -> false | Some _ -> true)
+    | _ -> false
+  in
+  (* each item that may have a contract, with the bytes where its contract may be *)
+  let rec places = function
+    | [] -> []
+    | si :: rest ->
+        let next =
+          match rest with n :: _ -> n.str_loc.loc_start.pos_cnum | [] -> max_int
+        in
+        let here = if has_name si then [ (si.str_loc.loc_end.pos_cnum, next) ] else [] in
+        here @ places rest
+  in
+  let places = places items in
+  let seen = Hashtbl.create 8 in
+  List.iter
+    (fun (s, (l : Location.t)) ->
+      if String.length s > 0 && Char.equal s.[0] '@' then
+        let p = l.loc_start.pos_cnum in
+        match List.find_opt (fun (stop, next) -> stop <= p && p < next) places with
+        | None -> raise (Bad_contract (l, "a contract must come just after its function"))
+        | Some (stop, _) ->
+            if Hashtbl.mem seen stop then
+              raise (Bad_contract (l, "a function has only one contract"));
+            Hashtbl.add seen stop ())
+    comments
+
 let program src comments prelude (str : structure) =
   let rec go = function
     | [] -> []
@@ -1420,6 +1456,7 @@ let program src comments prelude (str : structure) =
         let items = item src comments next si in
         items @ go rest
   in
+  check_contracts comments str.str_items;
   used := [];
   let items = go str.str_items in
   let prelude = needed prelude !used in
@@ -1468,4 +1505,7 @@ let () =
       | exception Unsupported (loc, msg) ->
           Location.print_report Format.err_formatter
             (Location.errorf ~loc "DIVA doesn't support %s" msg);
+          exit 1
+      | exception Bad_contract (loc, msg) ->
+          Location.print_report Format.err_formatter (Location.errorf ~loc "%s" msg);
           exit 1)
