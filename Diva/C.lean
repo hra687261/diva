@@ -121,6 +121,16 @@ def cmp : String → Option BinOp
   | "==" => some .eq | "!=" => some .ne
   | _ => none
 
+/-- Why an integer literal under `t` has another type than `int`, if it has: a literal too
+    big for an `int`, such as `2147483648` in `-2147483648`, is a `long` in C. -/
+partial def bigLiteral (t : Json) : String :=
+  match kind t, inner t with
+  | "IntegerLiteral", [] =>
+    s!": `{(str t "value").getD ""}` doesn't fit in an `int`, so it is a `{qualType t}`. \
+      `INT_MIN` is `-2147483647 - 1`"
+  | "UnaryOperator", [a] | "ParenExpr", [a] => bigLiteral a
+  | _, _ => ""
+
 /-- The name of the function that `t` refers to, with the conversion of clang around it. -/
 partial def calleeName (t : Json) : Option String :=
   match kind t, inner t with
@@ -167,7 +177,7 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
   -- a name read as a value
   | "ImplicitCastExpr", [a] =>
     if str t "castKind" == some "LValueToRValue" then expr env a
-    else unsupported t "this conversion"
+    else unsupported t s!"the conversion from `{qualType a}` to `int`{bigLiteral a}"
   | "BinaryOperator", [a, b] =>
     match arith ((str t "opcode").getD "") with
     | some op =>
