@@ -1,0 +1,34 @@
+$ diva c run loop_contract.c
+45
+[exit 0]
+
+$ diva c check loop_contract.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt loop_contract.c
+(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else (let s = s in s))) in ((%loop 0) 0)))) in (sum 10))
+[exit 0]
+
+$ diva c hints loop_contract.c
+n#0 : 10
+i#2 : [0, 10]
+$%loop#1 : [0, +∞]
+s#3 : [0, 2147483647]
+[exit 0]
+
+$ diva c cert --check loop_contract.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean loop_contract.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+`sum` has a loop: `prove` can't prove it yet (no loop invariants)
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 100
+where
+ a := n
+[exit 1]
+

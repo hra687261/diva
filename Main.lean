@@ -261,8 +261,8 @@ def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
     With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept.
-    If Lean rejects the file, the calls that `check` says may break a `requires` are
-    printed before Lean's errors. -/
+    If Lean rejects the file, the calls that `check` says may break a `requires`, and the
+    functions with a contract and a loop, are printed before Lean's errors. -/
 def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
@@ -270,9 +270,10 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some (fileName p)) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
-      (explain := Commands.brokenRequires (depth := depth p) (fuel := some (fuel p))
-        (file := some (fileName p))
-        (read := read) (types := types))
+      (explain := fun src =>
+        Commands.brokenRequires (depth := depth p) (fuel := some (fuel p))
+          (file := some (fileName p)) (read := read) (types := types) src ++
+        Commands.loopNotes src (read := read))
   | some cmd => do
     let path := p.positionalArg! "file" |>.as! String
     let output := outFile p path "prove.lean"

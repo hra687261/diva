@@ -116,6 +116,25 @@ def check (src : String) (file : Option String := none)
     let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
+/-- `e` has a loop: a `let rec` inside it, such as the loops of C. -/
+partial def hasLoop (e : Expr) : Bool :=
+  match e with
+  | .letrec .. => true
+  | e => e.kids.any hasLoop
+
+/-- A line for each function of `src` that has a contract and a loop: `prove` can't prove
+    it, since loops would need invariants, which contracts don't have yet. `diva prove`
+    prints them when Lean rejects its proofs. -/
+def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
+  match read.items src with
+  | .error _ => []
+  | .ok items => items.filterMap fun
+    | .decl (.val f e) (some _) | .decl (.recFn f _ e) (some _) =>
+      if hasLoop e then
+        some s!"`{Report.clean f}` has a loop: `prove` can't prove it yet (no loop invariants)"
+      else none
+    | _ => none
+
 /-- The messages of `check` about the calls of the program `src` that may break a
     `requires` (`Report.brokenRequires`), without the other messages of `check`.
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
