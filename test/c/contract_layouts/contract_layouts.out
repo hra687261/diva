@@ -1,0 +1,93 @@
+$ diva c run contract_layouts.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c check contract_layouts.c
+contract_layouts.c:19:24-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:4-18 (x: 0)
+contract_layouts.c:17:33-39: `10 / x`: possible division by zero (divisor: 0) (in the call `on_prototype(0)`)
+contract_layouts.c:17:33-39: `10 / x`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `on_prototype(0)`)
+contract_layouts.c:19:42-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:4-18 (y: 0)
+contract_layouts.c:10:34-40: `10 / y`: possible division by zero (divisor: 0) (in the call `line_comments(0)`)
+contract_layouts.c:10:34-40: `10 / y`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `line_comments(0)`)
+contract_layouts.c:19:24-58: `on_prototype(0) + line_comments(0)`: may overflow 32-bit integers (result: [-∞, +∞])
+contract_layouts.c:19:61-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:4-18 (z: 0)
+contract_layouts.c:15:34-40: `10 / z`: possible division by zero (divisor: 0) (in the call `comment_after(0)`)
+contract_layouts.c:15:34-40: `10 / z`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `comment_after(0)`)
+contract_layouts.c:19:24-77: `on_prototype(0) + line_comments(0) + comment_after(0)`: may overflow 32-bit integers (result: [-∞, +∞])
+[exit 1]
+
+$ diva c opt contract_layouts.c
+(let line_comments = (fun y -> (let %requires = (assert (y > 0)) in (let %r = (10 / y) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let comment_after = (fun z -> (let %requires = (assert (z > 0)) in (let %r = (10 / z) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let on_prototype = (fun x -> (let %requires = (assert (x > 0)) in (let %r = (10 / x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva c hints contract_layouts.c
+y#0 : 0
+z#1 : 0
+x#2 : 0
+[exit 0]
+
+$ diva c cert --check contract_layouts.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean contract_layouts.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+contract_layouts.c:19:24-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:4-18 (x: 0)
+contract_layouts.c:19:42-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:4-18 (y: 0)
+contract_layouts.c:19:61-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:4-18 (z: 0)
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 2147483648
+  a ≥ 1
+where
+ a := y
+ b := Int.tdiv 10 y
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ -2147483648
+  b - c ≤ -1
+  a ≥ 1
+where
+ a := y
+ b := Int.tdiv 10 y
+ c := 10 / y
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ -2147483649
+  a ≥ 1
+where
+ a := y
+ b := Int.tdiv 10 y
+prove.lean:58:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 2147483648
+  a ≥ 1
+where
+ a := z
+ b := Int.tdiv 10 z
+prove.lean:58:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ -2147483649
+  a ≥ 1
+where
+ a := z
+ b := Int.tdiv 10 z
+prove.lean:86:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 2147483648
+  a ≥ 1
+where
+ a := x
+ b := Int.tdiv 10 x
+prove.lean:86:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ -2147483649
+  a ≥ 1
+where
+ a := x
+ b := Int.tdiv 10 x
+prove.lean:98:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+[exit 1]
+

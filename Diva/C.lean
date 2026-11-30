@@ -443,22 +443,67 @@ def body (f : String) (env : Env) (names : List String) (t : Json) : M LExpr :=
   let fallOff : LExpr := if f == "main" then int t 0 else ⟨.unit, .leaf (span t)⟩
   (stmt none env t fun _ => pure fallOff).run' names
 
-/-- The contract `/*@ ... */` in the text `src` between the bytes `lo` and `hi`: the last
-    comment that starts with `/*@`, if only spaces follow it. Gives its offset and its
-    text. The text of the file is read again for it: clang doesn't keep comments in its
-    tree. -/
-def contractBefore (src : String) (lo hi : Nat) : Option (Nat × String) :=
-  let gap := (String.fromUTF8? (src.toUTF8.extract lo hi)).getD ""
-  match gap.splitOn "/*@" with
-  | [] | [_] => none
-  | parts =>
-    let last := parts.getLast!
-    match last.splitOn "*/" with
-    | c :: rest@(_ :: _) =>
-      if (String.intercalate "*/" rest).all Char.isWhitespace then
-        some (lo + gap.utf8ByteSize - ("/*@" ++ last).utf8ByteSize, "/*@" ++ c ++ "*/")
-      else none
-    | _ => none
+/-- A part of the text before a declaration, for `contractBefore`. -/
+inductive BeforeDecl where
+  /-- An ACSL annotation from the byte `start` to the byte `stop`: `/*@ ... */`, or a
+      line `//@ ...` (`line`). -/
+  | annot (start stop : Nat) (line : Bool)
+  /-- Code at the byte `at_`. -/
+  | code (at_ : Nat)
+
+open ParseIt ParseIt.Char in
+/-- One part of a text that starts at the byte `lo` of the file. A space, an ordinary
+    comment or a `#` line gives `none`. -/
+def beforeDeclPart (lo : Nat) : P (Option BeforeDecl) := do
+  let s := lo + (← pos)
+  let str (t : String) : P Unit := ParseIt.Char.string t *> pure ()
+  let toLineEnd : P Unit := dropMany (tokenFilter (· != '\n')) *> pure ()
+  let toCommentEnd : P Unit := dropUntil (str "*/") anyToken *> pure ()
+  let annot (line : Bool) : P (Option BeforeDecl) := do
+    return some (.annot s (lo + (← pos)) line)
+  (do str "/*@"; toCommentEnd; annot false) <|>
+  (do str "/*"; toCommentEnd; return none) <|>
+  (do str "//@"; toLineEnd; annot true) <|>
+  (do str "//"; toLineEnd; return none) <|>
+  (do str "#"; toLineEnd; return none) <|>
+  (do let _ ← ASCII.whitespace; return none) <|>
+  (do let _ ← anyToken; return some (.code s))
+
+open ParseIt ParseIt.Char in
+/-- The annotations and the code in `text`, which starts at the byte `lo` of the file. -/
+def beforeDeclParts (text : String) (lo : Nat) : List BeforeDecl :=
+  let p : P (Array (Option BeforeDecl)) := takeMany (beforeDeclPart lo) <* endOfInput
+  match p.parseString text with
+  | .ok parts => parts.toList.filterMap id
+  | .error _ => []
+
+/-- The contract just before a declaration, in the bytes `lo` to `hi` of `src`: its offset
+    and its text. Clang drops comments, so the text is read again (TODO: its possible to
+    ask clang to keep comments, investiage if it would be better). The contract is one
+    `/*@ ... */`, or `//@` lines in a row, given as one `/*@ ... */`. Ordinary comments and
+    `#` lines may follow it. Two contracts, or code after the contract, are errors, so that
+    no contract is ignored. -/
+def contractBefore (src : String) (lo hi : Nat) : M (Option (Nat × String)) := do
+  let before := (String.fromUTF8? (src.toUTF8.extract lo hi)).getD ""
+  let parts : List BeforeDecl := beforeDeclParts before lo
+  -- the `//@` lines one after the other form one annotation
+  let annots : List BeforeDecl := parts.foldr (init := []) fun p acc =>
+    match p, acc with
+    | .annot s _ true, .annot _ e true :: rest => .annot s e true :: rest
+    | .annot .., _ => p :: acc
+    | .code _, _ => acc
+  let slice (s e : Nat) := (String.fromUTF8? (src.toUTF8.extract s e)).getD ""
+  match annots with
+  | [] => return none
+  | [.annot s e line] =>
+    if let some (.code c) := parts.find? fun | .code c => c > s | _ => false then
+      throw (⟨c, c⟩, "a contract must come just before its function")
+    if !line then return some (s, slice s e)
+    -- `//@ a` and `//@ b` on the next line: `/*@ a` and `    b`, then `*/`
+    let text := slice s e
+    return some (s, "/*@" ++ (text.drop 3).toString.replace "//@" "   " ++ " */")
+  | _ :: .annot s _ _ :: _ => throw (⟨s, s⟩, "a function has only one contract")
+  | _ => return none
 
 /-- The names of the functions that `e` calls. -/
 partial def calls : Expr → List String
@@ -470,8 +515,9 @@ def intTy : Ty := .range IntType.int32.min IntType.int32.max
 
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
-    by the span of their `fun`. -/
-def function (src : String) (prevEnd : Nat) (fns : List String) (t : Json) :
+    by the span of their `fun`. `contract` is its contract, with its offset in the file
+    (`contractBefore`). -/
+def function (contract : Option (Nat × String)) (fns : List String) (t : Json) :
     M (String × Item × Loc × List TypeHint × LExpr) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
@@ -492,8 +538,8 @@ def function (src : String) (prevEnd : Nat) (fns : List String) (t : Json) :
   let b := Inline.expand [] none [] b.expr b.loc
   if names.contains Acsl.result then
     unsupported t s!"a parameter named `{Acsl.result}`, the name of `\\result` in contracts"
-  -- the contract `/*@ ... */` just before the function, if there is one
-  let spec ← match contractBefore src prevEnd (span t).start with
+  -- the contract of the function, if it has one
+  let spec ← match contract with
     | none => pure none
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
@@ -544,15 +590,27 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
   let mut fns := []
   -- the end of the previous declaration: a contract is after it
   let mut prevEnd := 0
+  -- the contracts written on prototypes, by function
+  let mut protos : List (String × (Nat × String)) := []
   for d in ofFile path (inner tu) do
     match kind d with
-    -- a declaration without body (a prototype) declares a function defined after it
     | "FunctionDecl" =>
-      if !(inner d).any (kind · == "CompoundStmt") then
-        prevEnd := (span d).stop
-        continue
-      let (f, i, l, ts, b) ← function src prevEnd fns d
+      let contract ← contractBefore src prevEnd (span d).start
       prevEnd := (span d).stop
+      let name := (str d "name").getD ""
+      -- a declaration without body (a prototype) declares a function defined after it.
+      -- Its contract is the contract of the function.
+      if !(inner d).any (kind · == "CompoundStmt") then
+        if let some c := contract then
+          if (protos.lookup name).isSome then
+            throw (⟨c.1, c.1⟩, "a function has only one contract")
+          protos := (name, c) :: protos
+        continue
+      let contract ← match contract, protos.lookup name with
+        | some c, some _ => throw (⟨c.1, c.1⟩, "a function has only one contract")
+        | some c, none | none, some c => pure (some c)
+        | none, none => pure none
+      let (f, i, l, ts, b) ← function contract fns d
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some b
       else

@@ -1,0 +1,24 @@
+$ diva c run two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
+$ diva c check two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
+$ diva c opt two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
+$ diva c hints two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
+$ diva c cert --check two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
+$ diva c prove --check -o prove.lean two_contracts.c
+two_contracts.c:5:0: a function has only one contract
+[exit 1]
+
