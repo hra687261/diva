@@ -1,0 +1,28 @@
+$ diva c run void_contract.c
+0
+[exit 0]
+
+$ diva c check void_contract.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt void_contract.c
+(let check_range = (fun a -> ()) in (let _ = (check_range 3) in 0))
+[exit 0]
+
+$ diva c hints void_contract.c
+a#0 : 3
+[exit 0]
+
+$ diva c cert --check void_contract.c
+[diva] running Lean on void_contract.lean
+wrote void_contract.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean void_contract.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

@@ -561,7 +561,11 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
       match Acsl.parse f names text off with
-      | .ok sp => pure (some sp)
+      | .ok sp =>
+        -- a `void` function gives no result
+        if (qualType t).startsWith "void (" && (sp.ensures.flatMap Term.vars).contains sp.result then
+          throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
+        pure (some sp)
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }

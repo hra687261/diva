@@ -80,11 +80,21 @@ def subscript (i : Nat) : String :=
 def argNames (xs : List String) : List String :=
   (List.range xs.length).map (s!"arg{subscript ·}")
 
+/-- The body `e` of a function gives `()` at each of its ends, as a `void` function of C. -/
+def givesUnit : Expr → Bool
+  | .unit | .assign .. => true
+  | .letin _ _ b | .letrec _ _ _ b => givesUnit b
+  | .ite _ t e => givesUnit t && givesUnit e
+  | .matchList _ n _ _ c => givesUnit n && givesUnit c
+  | _ => false
+
 /-- The contract `sp` as a Lean term of type `FunSpec`. `xs` are the names of the
     parameters in `sp`. Every name of `sp` must be one of `xs`, or the result in
     `ensures`. The arguments and the result are `arg₀`, `arg₁`, ... and `res₀`: a name
-    of the program can't be one of them, because the parser doesn't accept `₀`. -/
-def funSpec (f : String) (xs : List String) (sp : Spec) : Except String String := do
+    of the program can't be one of them, because the parser doesn't accept `₀`.
+    `unitResult` says that the function gives `()` (`givesUnit`). -/
+def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := false) :
+    Except String String := do
   if xs.eraseDups.length != xs.length then
     throw s!"the contract of `{f}` uses the same name for two parameters"
   if xs.contains sp.result then
@@ -109,13 +119,21 @@ def funSpec (f : String) (xs : List String) (sp : Spec) : Except String String :
     | .list => s!"{a} = {x} ∧ {x}.isProperList = true"
   let isArg := " ∧ ".intercalate ((args.zip xs).map fun (a, x) => isValue a x)
   let names := " ".intercalate (xs.map binder)
+  -- a function that gives `()` (a `void` function of C), and whose `ensures` don't name the
+  -- result: the post says nothing about it. Otherwise the result has the kind of its name.
+  let post := if !unitResult || (sp.ensures.flatMap Term.vars).contains sp.result then
+      s!"| {pattern}, res₀ => ∃ {names} {binder sp.result}, {isArg} ∧ {isValue "res₀" sp.result} ∧
+        {conj kinds sp.ensures}"
+    else
+      let body := " ∧ ".intercalate ([isArg, conj kinds sp.ensures].filter (!·.isEmpty))
+      if names.isEmpty then s!"| {pattern}, _ => {body}"
+      else s!"| {pattern}, _ => ∃ {names}, {body}"
   return s!"\{
     pre := fun
       | {pattern} => ∃ {names}, {isArg} ∧ {conj kinds sp.requires}
       | _ => False
     post := fun
-      | {pattern}, res₀ => ∃ {names} {binder sp.result}, {isArg} ∧ {isValue "res₀" sp.result} ∧
-        {conj kinds sp.ensures}
+      {post}
       | _, _ => False }"
 
 /-- What `prove` knows while it goes through the top-level items. -/
@@ -202,7 +220,7 @@ def withContract (proofs : List (String × String)) (st : State) (n f : String)
   let xs := if sp.params.isEmpty then code else sp.params
   if xs.length != code.length then
     throw s!"the contract of `{f}` has {xs.length} parameters, but `{f}` has {code.length}"
-  let spec ← funSpec f xs sp
+  let spec ← funSpec f xs sp (unitResult := givesUnit inner)
   let simps := ", ".intercalate ((n ++ "_fn") :: st.defs ++
     ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
      "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"])
