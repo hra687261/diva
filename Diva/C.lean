@@ -332,6 +332,15 @@ where
 partial def hasJump (t : Json) : Bool :=
   ["ReturnStmt", "BreakStmt", "ContinueStmt"].contains (kind t) || (inner t).any hasJump
 
+/-- Every path of the statement `t` ends with a `return`, a `break` or a `continue`. So the
+    code after `t` never runs after `t`. -/
+partial def alwaysJumps (t : Json) : Bool :=
+  match kind t, inner t with
+  | "ReturnStmt", _ | "BreakStmt", _ | "ContinueStmt", _ => true
+  | "CompoundStmt", ss => ss.any alwaysJumps
+  | "IfStmt", [_, a, b] => alwaysJumps a && alwaysJumps b
+  | _, _ => false
+
 /-- The application of `f` to `args`, with the positions of `t`. -/
 def apps (t : Json) (f : LExpr) (args : List LExpr) : LExpr :=
   args.foldl (fun f a => node t (.app f.expr a.expr) [f, a]) f
@@ -390,6 +399,26 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S LE
   | "IfStmt", c :: t :: e =>
     let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
     if !hasJump s then ifValues env s c t e.head? xs k else
+    -- A branch that always jumps never reaches the code after the `if`. If only one branch
+    -- reaches that code, the code goes at the end of that branch, without a join point.
+    -- The branch that jumps gets `()` as its continuation, and drops it.
+    let tJumps := alwaysJumps t
+    let eJumps := match e with
+      | [e] => alwaysJumps e
+      | _ => false
+    if tJumps || eJumps then
+      let dropped : Env → S LExpr := fun _ => pure ⟨.unit, .leaf (span s)⟩
+      -- if both branches jump, the code after the `if` is translated anyway, and dropped,
+      -- so that code that isn't supported there is rejected too
+      if tJumps && eJumps then
+        let _ ← k env
+      let c ← cond env c
+      let t ← stmt jumps env t (if tJumps then dropped else k)
+      let e ← match e with
+        | [e] => stmt jumps env e (if eJumps then dropped else k)
+        | _ => k env
+      return ite s c t e
+    else
     let (kn, fn, call) ← join s xs (← k env)
     let c ← cond env c
     let t ← stmt jumps env t fun _ => pure call

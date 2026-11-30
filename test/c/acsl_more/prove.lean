@@ -11,7 +11,7 @@ def fold_fn : RecFun where
   name := "fold"
   f := none
   x := "x"
-  body := (.ite (.binop .gt (.var "x") (.int 50)) (.letin "%r" (.binop .sub (.var "x") (.int 50)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.letin "%call" .unit (.letin "_" .unit (.var "x"))))
+  body := (.ite (.binop .gt (.var "x") (.int 50)) (.letin "%r" (.binop .sub (.var "x") (.int 50)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.var "x"))
   ρ := []
   spec := {
     pre := fun

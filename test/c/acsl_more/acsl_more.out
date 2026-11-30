@@ -7,12 +7,11 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt acsl_more.c
-(let fold = (fun x -> (let %join = (fun _ -> x) in (if (x > 50) then (let %r = (x - 50) in %r) else (%join ())))) in (fold 70))
+(let fold = (fun x -> (if (x > 50) then (let %r = (x - 50) in %r) else x)) in (fold 70))
 [exit 0]
 
 $ diva c hints acsl_more.c
 x#0 : 70
-_#1 : ⊥
 [exit 0]
 
 $ diva c cert --check acsl_more.c

@@ -1,7 +1,8 @@
 /* `if`: each local that the branches assign gets the value of an `if`, and the code after
-   it isn't copied. An `if` with a `return` in it, as `if (b == 0) return 1 / b;`, has its
-   code after it in a function of the locals, called at the end of each branch (a join
-   point). In `main`, `b` is 7 or 10, so `1 / b` never runs. */
+   it isn't copied. In `if (b == 0) return 1 / b;`, only the path where `b != 0` reaches
+   the code after the `if`, so that code goes into that path, without a join point. An `if`
+   where several paths reach that code puts the code in a function of the locals, called at
+   the end of each path (a join point). In `main`, `b` is 7 or 10, so `1 / b` never runs. */
 int clamp(int x, int lo, int hi) {
   int r = x;
   if (x < lo) r = lo;

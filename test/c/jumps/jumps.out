@@ -7,7 +7,7 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva c opt jumps.c
-(let %join%5 = (fun i -> (fun odd -> (let %join%3 = (fun k -> (let %join = (fun j -> (let %r = ((let %r = ((let %r = (odd * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (k * 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + j) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop j = (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join%2 = (fun _ -> (%join j)) in (if (j < 3) then (%loop j) else (%join%2 ())))) in (%loop 0)))) in (let rec %loop%2 k = (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join%4 = (fun _ -> (%loop%2 k)) in (if ((let %r = (k * k) in (let _ = (assert (%r <= 2147483647)) in %r)) > 50) then (%join%3 k) else (%join%4 ())))) in (%loop%2 0))))) in (let rec %loop%3 i = (fun odd -> (if (i < 10) then (let %join%6 = (fun _ -> (let odd = (let %r = (odd + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)))) in (if ((let %a = i in (%a mod 2)) = 0) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)) else (%join%6 ()))) else ((%join%5 i) odd))) in ((%loop%3 0) 0)))
+(let %join%3 = (fun i -> (fun odd -> (let %join%2 = (fun k -> (let %join = (fun j -> (let %r = ((let %r = ((let %r = (odd * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (k * 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + j) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop j = (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (j < 3) then (%loop j) else (%join j))) in (%loop 0)))) in (let rec %loop%2 k = (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if ((let %r = (k * k) in (let _ = (assert (%r <= 2147483647)) in %r)) > 50) then (%join%2 k) else (%loop%2 k))) in (%loop%2 0))))) in (let rec %loop%3 i = (fun odd -> (if (i < 10) then (if ((let %a = i in (%a mod 2)) = 0) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)) else (let odd = (let %r = (odd + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%3 i) odd)))) else ((%join%3 i) odd))) in ((%loop%3 0) 0)))
 [exit 0]
 
 $ diva c hints jumps.c
@@ -15,21 +15,17 @@ n#0 : ⊥
 d#1 : ⊥
 d#3 : 2
 $%loop#2 : ⊥
-_#4 : ⊥
-i#5 : 10
-odd#6 : [0, +∞]
-k#7 : [1, 2147483647]
-j#8 : [1, 3]
-j#10 : [0, 2]
-$%loop#9 : [101, 2147483647]
-_#11 : ()
-k#13 : [0, 2147483647]
-$%loop%2#12 : [101, 2147483647]
-_#14 : ()
-i#16 : [0, 10]
-$%loop%3#15 : [101, 2147483647]
-odd#17 : [0, +∞]
-_#18 : ()
+i#4 : 10
+odd#5 : [0, +∞]
+k#6 : [1, 2147483647]
+j#7 : 3
+j#9 : [0, 2]
+$%loop#8 : [103, 2147483647]
+k#11 : [0, 2147483647]
+$%loop%2#10 : [103, 2147483647]
+i#13 : [0, 10]
+$%loop%3#12 : [103, 2147483647]
+odd#14 : [0, +∞]
 [exit 0]
 
 $ diva c cert --check jumps.c

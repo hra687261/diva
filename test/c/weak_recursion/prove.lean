@@ -11,7 +11,7 @@ def sum_fn : RecFun where
   name := "sum"
   f := some "sum"
   x := "n"
-  body := (.ite (.binop .eq (.var "n") (.int 0)) (.int 0) (.letin "%call" .unit (.letin "_" .unit (.letin "%r" (.binop .add (.var "n") (.app (.var "sum") (.letin "%r" (.binop .sub (.var "n") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))))
+  body := (.ite (.binop .eq (.var "n") (.int 0)) (.int 0) (.letin "%r" (.binop .add (.var "n") (.app (.var "sum") (.letin "%r" (.binop .sub (.var "n") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))
   ρ := []
   spec := {
     pre := fun

@@ -40,7 +40,7 @@ def max_fn : RecFun where
   f := none
   x := "a"
   rest := ["b"]
-  body := (.ite (.binop .gt (.var "a") (.var "b")) (.var "a") (.letin "%call" .unit (.letin "_" .unit (.var "b"))))
+  body := (.ite (.binop .gt (.var "a") (.var "b")) (.var "a") (.var "b"))
   ρ := [("twice", twice_fn.clos)]
   spec := {
     pre := fun
