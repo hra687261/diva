@@ -4,7 +4,6 @@ runtime error: division by zero
 
 $ diva c check macros.c
 macros.c:6:22-29: `TEN / z`: possible division by zero (divisor: 0) (in the call `f(0)`)
-macros.c:6:22-29: `TEN / z`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `f(0)`)
 [exit 1]
 
 $ diva c opt macros.c

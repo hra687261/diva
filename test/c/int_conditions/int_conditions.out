@@ -5,12 +5,10 @@ runtime error: assertion failed
 $ diva c check int_conditions.c
 int_conditions.c:9:33-39: `inv(0)`: may break `requires d` at int_conditions.c:3:4-14 (d: 0)
 int_conditions.c:4:24-31: `100 / d`: possible division by zero (divisor: 0) (in the call `inv(0)`)
-int_conditions.c:4:24-31: `100 / d`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `inv(0)`)
-int_conditions.c:9:24-39: `one(0) + inv(0)`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
 [exit 1]
 
 $ diva c opt int_conditions.c
-(let inv = (fun d -> (let %requires = (assert (d <> 0)) in (let %r = (100 / d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let one = (fun z -> (let %requires = (assert (if (z <> 0) then false else true)) in (let %r = (z + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %r = ((one 0) + (inv 0)) in (let _ = (assert (%r <= 2147483647)) in %r))))
+(let inv = (fun d -> (let %requires = (assert (d <> 0)) in (let %r = (100 / d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let one = (fun z -> (let %requires = (assert (if (z <> 0) then false else true)) in (let %r = (z + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %r = ((one 0) + (inv 0)) in %r)))
 [exit 0]
 
 $ diva c hints int_conditions.c

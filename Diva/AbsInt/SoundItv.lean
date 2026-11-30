@@ -233,27 +233,117 @@ theorem mem_mul {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) :
     next => exact mem_top _
   · exact mem_top _
 
-/-- Truncating division by a constant is monotone (`k > 0`) or antitone (`k < 0`). -/
-theorem mem_div {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (_hm : m ≠ 0) :
+/-- For `0 ≤ n` and `0 < k ≤ m`: `0 ≤ n / m ≤ n / k`. -/
+private theorem tdiv_le_of_le {n k m : Int} (hn : 0 ≤ n) (hk : 0 < k) (hkm : k ≤ m) :
+    0 ≤ n.tdiv m ∧ n.tdiv m ≤ n.tdiv k := by
+  rw [Int.tdiv_eq_ediv_of_nonneg hn, Int.tdiv_eq_ediv_of_nonneg hn]
+  obtain ⟨a, rfl⟩ := Int.eq_ofNat_of_zero_le hn
+  obtain ⟨c, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hk)
+  obtain ⟨d, rfl⟩ := Int.eq_ofNat_of_zero_le (by omega : 0 ≤ m)
+  constructor
+  · exact Int.ediv_nonneg hn (by omega)
+  · rw [Int.ofNat_ediv_ofNat, Int.ofNat_ediv_ofNat]
+    exact Int.ofNat_le.mpr (Nat.div_le_div_left (by omega) (by omega))
+
+/-- For `0 < k ≤ m`: `n / m` is between `0` and `n / k`. -/
+private theorem tdiv_between_pos {n k m : Int} (hk : 0 < k) (hkm : k ≤ m) :
+    (0 ≤ n → 0 ≤ n.tdiv m ∧ n.tdiv m ≤ n.tdiv k) ∧
+      (n ≤ 0 → n.tdiv k ≤ n.tdiv m ∧ n.tdiv m ≤ 0) := by
+  constructor
+  · intro hn
+    exact tdiv_le_of_le hn hk hkm
+  · intro hn
+    -- `n = -p` with `0 ≤ p`, and `(-p) / m = -(p / m)`
+    have h := tdiv_le_of_le (n := -n) (by omega) hk hkm
+    rw [Int.neg_tdiv, Int.neg_tdiv] at h
+    omega
+
+/-- For `m ≤ k < 0`: `n / m` is between `0` and `n / k`. -/
+private theorem tdiv_between_neg {n k m : Int} (hk : k < 0) (hmk : m ≤ k) :
+    (0 ≤ n → n.tdiv k ≤ n.tdiv m ∧ n.tdiv m ≤ 0) ∧
+      (n ≤ 0 → 0 ≤ n.tdiv m ∧ n.tdiv m ≤ n.tdiv k) := by
+  -- `n / m = -(n / (-m))`, with `0 < -k ≤ -m`
+  have h := tdiv_between_pos (n := n) (k := -k) (m := -m) (by omega) (by omega)
+  rw [Int.tdiv_neg, Int.tdiv_neg] at h
+  constructor
+  · intro hn
+    have := h.1 hn
+    omega
+  · intro hn
+    have := h.2 hn
+    omega
+
+theorem mem_divPos {a b : Bound} {n k m : Int} (h1 : (range a b).mem n) (hk : 0 < k)
+    (hkm : k ≤ m) : (divPos a b k).mem (n.tdiv m) := by
+  simp only [mem, divPos] at h1 ⊢
+  have h := tdiv_between_pos (n := n) hk hkm
+  by_cases hn : 0 ≤ n
+  · have hq := h.1 hn
+    constructor
+    · exact min_le' (fin_le_fin.mpr hq.1)
+    · exact le_max (le_trans (fin_le_fin.mpr hq.2) (le_divBy_pos hk h1.2))
+  · have hq := h.2 (by omega)
+    constructor
+    · exact min_le (le_trans (divBy_le_pos hk h1.1) (fin_le_fin.mpr hq.1))
+    · exact le_max' (fin_le_fin.mpr hq.2)
+
+theorem mem_divNeg {a b : Bound} {n k m : Int} (h1 : (range a b).mem n) (hk : k < 0)
+    (hmk : m ≤ k) : (divNeg a b k).mem (n.tdiv m) := by
+  simp only [mem, divNeg] at h1 ⊢
+  have h := tdiv_between_neg (n := n) hk hmk
+  by_cases hn : 0 ≤ n
+  · have hq := h.1 hn
+    constructor
+    · exact min_le (le_trans (divBy_le_neg hk h1.2) (fin_le_fin.mpr hq.1))
+    · exact le_max' (fin_le_fin.mpr hq.2)
+  · have hq := h.2 (by omega)
+    constructor
+    · exact min_le' (fin_le_fin.mpr hq.1)
+    · exact le_max (le_trans (fin_le_fin.mpr hq.2) (le_divBy_neg hk h1.1))
+
+/-- Truncating division by a constant is monotone (`k > 0`) or antitone (`k < 0`). By a
+    divisor of one sign, see `mem_divPos` and `mem_divNeg`. By `0` only, there is no `m`. -/
+theorem mem_div {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (hm : m ≠ 0) :
     (i.div j).mem (n.tdiv m) := by
   unfold div
   split
   · simp [mem] at h1
   · simp [mem] at h2
-  · rename_i k k'
-    simp only [mem, fin_le_fin] at h1 h2
+  next a b k k' =>
+    simp only [mem, fin_le_fin] at h2
     split
     next hk =>
       obtain ⟨hkk, hpos⟩ := hk
       obtain rfl : m = k := by omega
+      simp only [mem] at h1
       exact ⟨divBy_le_pos hpos h1.1, le_divBy_pos hpos h1.2⟩
     next =>
       split
       next hk =>
         obtain ⟨hkk, hneg⟩ := hk
         obtain rfl : m = k := by omega
+        simp only [mem] at h1
         exact ⟨divBy_le_neg hneg h1.2, le_divBy_neg hneg h1.1⟩
-      next => exact mem_top _
+      next =>
+        split
+        next hz => omega
+        next =>
+          split
+          next hpos => exact mem_divPos h1 hpos h2.1
+          next =>
+            split
+            next hneg => exact mem_divNeg h1 hneg h2.2
+            next => exact mem_top _
+  next a b k =>
+    simp only [mem, fin_le_fin, le_posInf, and_true] at h2
+    split
+    next hpos => exact mem_divPos h1 hpos h2
+    next => exact mem_top _
+  next a b k =>
+    simp only [mem, fin_le_fin, negInf_le, true_and] at h2
+    split
+    next hneg => exact mem_divNeg h1 hneg h2
+    next => exact mem_top _
   · exact mem_top _
 
 /-- `|n mod m| ≤ |m| - 1`. -/

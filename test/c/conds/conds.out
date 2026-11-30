@@ -29,8 +29,8 @@ no function has a contract: write one in a `(*@ ... *)` comment after an OCaml f
 [exit 1]
 
 $ diva c check --entry big,max,sign conds.c
-conds.c:6:40-45: `x / y`: may overflow 32-bit integers (result: [-∞, +∞])
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva c hints --entry big,max,sign conds.c
 x#0 : [-2147483648, 2147483647]

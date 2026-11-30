@@ -126,13 +126,28 @@ def mul : Itv → Itv → Itv
     else top
   | _, _ => top
 
-/-- Truncating division by a non-zero constant, otherwise unknown. -/
+/-- `[a, b] / m` for a divisor `m ≥ k > 0`: between `0` and `n / k`, with the sign of `n`
+    (division truncates toward 0). -/
+def divPos (a b : Bound) (k : Int) : Itv := range (min (a.divBy k) (fin 0)) (max (b.divBy k) (fin 0))
+
+/-- `[a, b] / m` for a divisor `m ≤ k < 0`: between `0` and `n / k`, with the sign opposite
+    to that of `n`. -/
+def divNeg (a b : Bound) (k : Int) : Itv := range (min (b.divBy k) (fin 0)) (max (a.divBy k) (fin 0))
+
+/-- Truncating division. By a constant, exactly. By a divisor of one sign, between `0` and
+    the division by the bound of the divisor that is the closest to `0`. By `0` only: no
+    result, the division fails. Otherwise unknown. -/
 def div : Itv → Itv → Itv
   | bot, _ | _, bot => bot
   | range a b, range (fin k) (fin k') =>
     if k = k' ∧ 0 < k then range (a.divBy k) (b.divBy k)
     else if k = k' ∧ k < 0 then range (b.divBy k) (a.divBy k)
+    else if k = 0 ∧ k' = 0 then bot
+    else if 0 < k then divPos a b k
+    else if k' < 0 then divNeg a b k'
     else top
+  | range a b, range (fin k) posInf => if 0 < k then divPos a b k else top
+  | range a b, range negInf (fin k') => if k' < 0 then divNeg a b k' else top
   | _, _ => top
 
 /-- `[a, b] mod k` for a non-zero constant `k` (the result has the sign of the
