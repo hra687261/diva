@@ -96,6 +96,109 @@ test/c/bad_call/bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x &&
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 
+### With an Oracle
+
+`spec` and `synth` ask an oracle for the missing parts of a program (contracts or the
+code/body of functions). The oracle is provided through the command `--oracle CMD`
+(such as an LLM's command-line tool). DIVA puts them in the file, and Lean checks that every
+contract holds. DIVA then writes the file in place, or to `-o FILE`. The rest of the file
+stays as it was. The examples below use the oracles of the tests, scripts that give fixed
+answers.
+
+`synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C,
+as `max` in [synth.c](test/c/synth/synth.c):
+```c
+/*@ ensures \result >= a && \result >= b && (\result == a || \result == b); */
+int max(int a, int b) { assert(0); }
+```
+DIVA sends clang's and Lean's errors back to the oracle, until an answer is accepted:
+```
+$ .lake/build/bin/diva c synth --quiet --oracle test/c/synth/llm.sh -o max.c test/c/synth/synth.c
+round 1: the oracle proposes
+  max: { return a }
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: { return a; }
+rejected by Lean
+round 3: the oracle proposes
+  max: { if (a > b) return a; return b; }
+accepted
+
+wrote max.c
+```
+In `max.c`, the body of `max` is now `{ if (a > b) return a; return b; }`.
+
+With an LLM as the oracle, such as Claude (`claude -p` reads the question on
+its standard input):
+```
+$ .lake/build/bin/diva c synth --oracle "claude -p" -o max.c test/c/synth/synth.c
+[diva] asking the oracle `claude -p` (question 1)
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+round 1: the oracle proposes
+  max: { if (a >= b) return a; return b; }
+accepted
+
+wrote max.c
+```
+In `max.c`:
+```c
+/*@ ensures \result >= a && \result >= b && (\result == a || \result == b); */
+int max(int a, int b) { if (a >= b) return a; return b; }
+```
+
+`spec` writes the contracts that `prove` needs. In [spec.ml](test/ocaml/spec/spec.ml),
+`quad` has a contract, but `double`, which it calls, has none:
+```ocaml
+let double x = x + x
+
+let quad x = double (double x)
+(*@ r = quad x
+    requires 0 <= x && x <= 1000
+    ensures r >= 0 *)
+```
+```
+$ .lake/build/bin/diva ocaml spec --quiet --oracle test/ocaml/spec/llm.sh -o spec.ml test/ocaml/spec/spec.ml
+round 1: the oracle proposes
+  double: (*@ r = double x
+    ensures r = x + x *)
+rejected by Lean
+round 2: the oracle proposes
+  double: (*@ r = double x
+    requires 0 <= x && x <= 2000
+    ensures r = x + x *)
+accepted
+
+wrote spec.ml
+```
+The first contract is rejected because `x + x` may overflow without a bound on `x`. The
+accepted contract is written after `double`, in `spec.ml`.
+
+With Claude Code:
+```
+$ .lake/build/bin/diva ocaml spec --oracle "claude -p" -o spec.ml test/ocaml/spec/spec.ml
+[diva] asking the oracle `claude -p` (question 1)
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+round 1: the oracle proposes
+  double: (*@ r = double x
+    requires 0 <= x && x <= 2000
+    ensures r = x + x *)
+accepted
+
+wrote spec.ml
+```
+In `spec.ml`:
+```ocaml
+let double x = x + x
+(*@ r = double x
+    requires 0 <= x && x <= 2000
+    ensures r = x + x *)
+
+let quad x = double (double x)
+(*@ r = quad x
+    requires 0 <= x && x <= 1000
+    ensures r >= 0 *)
+```
+
 ## Commands
 
 | command | does |
@@ -107,8 +210,8 @@ When Lean rejects the proofs of `prove`, these messages are printed before Lean'
 | `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
 | `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
-| `diva spec --oracle CMD FILE` | an LLM writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
-| `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an LLM writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
+| `diva spec --oracle CMD FILE` | an oracle writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
+| `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
 | `diva c CMD FILE.c` | the same commands on a C file, read by clang and the C frontend |
 
@@ -154,7 +257,7 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   analysis proved about its values: constants are folded, dead branches and proved
   `assert`s are removed. The result is proved equivalent to the program
   (`optimize_correct`).
-- **LLMs** are untrusted oracles: their hints, contracts and proofs are checked.
+- **Oracles**, such as LLMs, are (ironically) untrusted: their hints, contracts and proofs are checked.
 
 ## Tests
 
@@ -173,6 +276,8 @@ test/cli.sh           # end-to-end: each test/cli, test/ocaml and test/c program
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, several files.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
+- Add an MCP
+- Use one session/instance of an "oracle" for a whole run
 
 ## License
 
