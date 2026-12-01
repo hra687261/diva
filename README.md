@@ -131,6 +131,7 @@ rejected: DIVA can't read the program
 round 2: the oracle proposes
   max: { return a; }
 rejected by Lean
+  `max` may not meet its contract
 round 3: the oracle proposes
   max: { if (a > b) return a; return b; }
 accepted
@@ -173,6 +174,7 @@ round 1: the oracle proposes
   double: (*@ r = double x
     ensures r = x + x *)
 rejected by Lean
+  `double` may not meet its contract
 round 2: the oracle proposes
   double: (*@ r = double x
     requires 0 <= x && x <= 2000

@@ -33,6 +33,7 @@ round 1: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 && r >= x *)
 rejected by Lean
+  `clamp` may not meet its contract
 round 2: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 *)

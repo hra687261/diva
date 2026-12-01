@@ -3,6 +3,7 @@ import Diva.Oracle.Grammar
 import Diva.Oracle.Answer
 import Diva.Oracle.Splice
 import Diva.Frontend.Lang
+import Diva.Oracle.ProveOracle
 
 /-!
 # LLM contracts for `diva spec` (untrusted)
@@ -163,6 +164,17 @@ def changes (items items' : List Item) : Option String :=
 def describe (texts : List (String × String)) : List String :=
   texts.map fun (f, t) => s!"  {f}: {t}"
 
+/-- What Lean can't prove in the file of `diva prove`, one line per theorem with an error
+    (`ProveOracle.withErrors`). `f_body` is the proof that `f` meets its contract, and
+    `topi_wp` the proof that a top-level expression doesn't fail. -/
+def unproved (file errors : String) : List String :=
+  (ProveOracle.withErrors file errors).map fun name =>
+    if name.endsWith "_body" then
+      s!"`{name.dropEnd 5}` may not meet its contract"
+    else if name.startsWith "top" then
+      "a top-level expression: a call may break a `requires`"
+    else s!"`{name}`"
+
 /-- Ask `oracle` until Lean accepts the program, at most `rounds` times.
     - `read`: reads a program, in the language of the file.
     - `ask`: the question, given the previous answer and why it was rejected.
@@ -195,7 +207,11 @@ where
             | .ok file =>
               match ← lean file with
               | none => return ⟨log ++ ["accepted"], some prog, ""⟩
-              | some errors => reject errors "rejected by Lean"
+              | some errors =>
+                -- what Lean can't prove, then Lean's errors
+                let what := unproved file errors
+                let why := "\n".intercalate (what ++ ["Lean's errors:", errors])
+                reject why ("\n".intercalate ("rejected by Lean" :: what.map ("  " ++ ·)))
 
 /-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), until Lean accepts
     them. `src` is in the language `l`. `items` are the items of `src`, with their

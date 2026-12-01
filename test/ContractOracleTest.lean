@@ -70,3 +70,11 @@ def has (s part : String) : Bool := (s.splitOn part).length > 1
 #guard has (prompt .c "int f(int x) { return x; }" ["f"] true none)
   "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
 #guard has (prompt .ocaml "let f x = x" ["f"] true none) "A contract is a Gospel comment"
+
+-- `unproved` names the theorem that contains Lean's error: here `double_body`, then `top0_wp`
+#guard unproved "theorem double_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
+    "prove.lean:2:2: error: omega could not prove the goal" ==
+  ["`double` may not meet its contract"]
+#guard unproved "theorem double_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
+    "prove.lean:4:2: error: omega could not prove the goal" ==
+  ["a top-level expression: a call may break a `requires`"]

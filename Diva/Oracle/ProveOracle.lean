@@ -36,16 +36,18 @@ def errorLines (errors : String) : List Nat :=
       | _ :: n :: _ => n.toNat?
       | _ => none
 
-/-- The obligations (`f_body`) of `file` that contain an error of `errors`. An error
-    belongs to the last line `theorem ...` before it. -/
-def failing (file errors : String) : List String :=
+/-- The theorems of `file` that contain an error of `errors`. An error belongs to the
+    last line `theorem ...` before it. -/
+def withErrors (file errors : String) : List String :=
   let lines := (file.splitOn "\n").zipIdx
   let names := (errorLines errors).filterMap fun n =>
     let before := lines.filter fun (l, i) => i + 1 ≤ n && l.startsWith "theorem "
-    before.getLast?.bind fun (l, _) =>
-      let name := ((l.drop 8).toString.splitOn " ").headD ""
-      if name.endsWith "_body" then some name else none
+    before.getLast?.map fun (l, _) => ((l.drop 8).toString.splitOn " ").headD ""
   names.eraseDups
+
+/-- The obligations (`f_body`) of `file` that contain an error of `errors`. -/
+def failing (file errors : String) : List String :=
+  (withErrors file errors).filter (·.endsWith "_body")
 
 /-- The proof in an answer `{"proof": [line, ...]}`: the lines, one tactic per line.
     Any other answer is an error. -/
