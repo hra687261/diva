@@ -15,27 +15,27 @@ subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400}}}%%
 flowchart TD
-  ml["OCaml file"] -- "OCaml frontend" --> core
-  c["C file"] -- "clang, C.lean" --> core
-  d["DIVA file"] -- "Parser.lean" --> core
-  core["Core program<br/>Ast.lean, Semantics.lean"] --> run["Interpreter<br/>run"]
-  core --> wp["Deductive verification (WP)<br/>prove"]
-  core --> absint["Abstract interpreter<br/>check, cert"]
-  absint -- "inferred contracts<br/>(prove --infer)" --> wp
-  absint -- "proved values" --> opt["Optimiser<br/>opt"]
-  llm(["LLM"]) -. "hints" .-> absint
-  llm -. "contracts, bodies" .-> wp
-  wp --> lean["Lean file"]
+  ml["<center>OCaml file</center>"] -- "OCaml frontend" --> core
+  c["<center>C file</center>"] -- "clang, <code>C.lean</code>" --> core
+  d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
+  core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
+  core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
+  core --> absint["<center>Abstract interpreter<br/><code>check</code>, <code>cert</code></center>"]
+  absint -- "inferred contracts<br/>(<code>prove --infer</code>)" --> wp
+  absint -- "proved values" --> opt["<center>Optimiser<br/><code>opt</code></center>"]
+  oracle(["<center>Oracle<br>(e.g. an LLM)</center>"]) -. "hints" .-> absint
+  oracle -. "contracts, bodies" .-> wp
+  wp --> lean["<center>Lean file</center>"]
   absint --> lean
   opt --> lean
-  lean --> kernel["Lean kernel"]
+  lean --> kernel["<center>Lean kernel</center>"]
 ```
 
 The trusted base is the Lean kernel and the semantics of the core language
 ([Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). Everything else is either proved
 correct with respect to that semantics, or untrusted and checked by Lean. This includes
 the hints of the abstract interpreter, and the contracts and function bodies written by
-an LLM. The main theorems are listed in [Diva/Proved.lean](Diva/Proved.lean).
+an oracle, such as an LLM. The main theorems are listed in [Diva/Proved.lean](Diva/Proved.lean).
 
 ## Build
 
