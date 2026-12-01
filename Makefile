@@ -1,6 +1,9 @@
+# The tools that are missing from the PATH.
+MISSING := $(strip $(foreach t,lake dune clang,$(if $(shell command -v $(t)),,$(t))))
+
 ifneq ($(MAKECMDGOALS),init)
-ifndef IN_NIX_SHELL
-$(error run `make init` first: it opens a shell with the needed deps: Lean, OCaml, dune and clang)
+ifneq ($(MISSING),)
+$(error missing: $(MISSING). Run `make init` first: it opens a shell with the needed deps: Lean, OCaml, dune and clang)
 endif
 endif
 

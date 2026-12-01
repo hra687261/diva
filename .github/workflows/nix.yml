@@ -22,6 +22,6 @@ jobs:
             .lake
           key: nix-lake-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
       - name: Build
-        run: nix develop --command lake build
+        run: nix develop --command make
       - name: Test
-        run: nix develop --command lake test
+        run: nix develop --command make test
