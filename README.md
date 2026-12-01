@@ -39,10 +39,21 @@ an oracle, such as an LLM. The main theorems are listed in [Diva/Proved.lean](Di
 
 ## Build
 
+First, once, with [Nix](https://nixos.org/download/) installed: download the tools that
+DIVA needs (Lean, its libraries, OCaml, dune and clang), and open a shell with them.
 ```bash
-nix develop
-lake build
+make init
 ```
+
+Then, in the shell, build `diva`, in `.lake/build/bin/diva`, and the OCaml
+frontend that `diva ocaml` uses.
+```bash
+make
+```
+
+Without Nix, install [`elan`](https://github.com/leanprover/elan) (it installs Lean), OCaml 5.4,
+`dune` (for example with [`opam`](https://opam.ocaml.org/doc/Install.html)), and `clang`.
+Then run `make`.
 
 ## Example
 
@@ -57,7 +68,7 @@ let b = average []
 ;;
 a + b
 ```
-After `lake build`:
+After `make`:
 ```
 $ .lake/build/bin/diva check test/cli/buggy/buggy.ml
 test/cli/buggy/buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
@@ -262,8 +273,7 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
 ## Tests
 
 ```bash
-lake build DivaTest   # unit tests (#guard)
-test/cli.sh           # end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
+make test   # unit tests (#guard), then end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
 ```
 
 ## TODO
