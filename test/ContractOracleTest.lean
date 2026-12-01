@@ -54,3 +54,8 @@ def lean (_ : String) : Id (Option String) := none
   (items "let a x = x\nlet c x = let a = 3 in a + x\n(*@ ensures result = x *)") == []
 #guard calledWithoutContract
   (items "let a x = x\nlet c x = (fun a -> a) x\n(*@ ensures result = x *)") == []
+
+-- the edited program is read by `reread`: an error of the frontend rejects the answer
+#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
+    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out ==
+  ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "rejected: DIVA can't read the program"]

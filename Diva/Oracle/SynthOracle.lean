@@ -84,13 +84,14 @@ Answer with JSON only, in this format, with the new body of each function:
   \{\"bodies\": \{\"f\": \"if x < 0 then 0 - x else x\"}}"
 
 /-- Ask `oracle` for the bodies of the stubs of `src`, until Lean accepts them. `items`
-    are the items of `src`, with their positions. -/
+    are the items of `src`, with their positions. `read` is as in
+    `ContractOracle.consultWith`. -/
 def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
+    (read : String → m (Except String (List Item))) (src : String) (items : List (Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
   let plain := items.map (·.1)
   let edit (answer : String) := do
     let bs ← Answer.texts "bodies" answer
     return (bs, Splice.apply src (← bodyEdits src items bs))
-  consultWith oracle lean (prompt src ((stubs plain).map (·.1))) edit (changes plain) rounds
+  consultWith oracle lean read (prompt src ((stubs plain).map (·.1))) edit (changes plain) rounds
 
 end Diva.SynthOracle

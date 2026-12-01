@@ -124,12 +124,13 @@ def describe (texts : List (String × String)) : List String :=
   texts.map fun (f, t) => s!"  {f}: {t}"
 
 /-- Ask `oracle` until Lean accepts the program, at most `rounds` times.
+    - `read`: reads a program, in the language of the file.
     - `ask`: the question, given the previous answer and why it was rejected.
     - `edit`: the texts of an answer, by function, and the program with them.
     - `changes`: why a program is rejected before Lean runs.
     - `lean`: Lean's errors on a file, or `none`. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (ask : Option (String × String) → String)
+    (read : String → m (Except String (List Item))) (ask : Option (String × String) → String)
     (edit : String → Except String (List (String × String) × String))
     (changes : List Item → Option String) (rounds : Nat) : m Outcome :=
   go rounds 1 none []
@@ -145,8 +146,8 @@ where
       | .ok (texts, prog) =>
         let log := log ++ [s!"round {i}: the oracle proposes"] ++ describe texts
         let reject (why line : String) := go k (i + 1) (some (answer, why)) (log ++ [line])
-        match parseItems prog with
-        | .error msg => reject s!"the program doesn't parse: {msg}" "rejected: it doesn't parse"
+        match ← read prog with
+        | .error msg => reject s!"DIVA can't read the program: {msg}" "rejected: DIVA can't read the program"
         | .ok items' =>
           if let some why := changes items' then reject why s!"rejected: {why}"
           else match Prove.file items' with
@@ -157,14 +158,15 @@ where
               | some errors => reject errors "rejected by Lean"
 
 /-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), until Lean accepts
-    them. `items` are the items of `src`, with their positions. -/
+    them. `items` are the items of `src`, with their positions. `read` is as in
+    `consultWith`. -/
 def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
+    (read : String → m (Except String (List Item))) (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
   let plain := items.map (·.1)
   let edit (answer : String) := do
     let cs ← Answer.texts "contracts" answer
     return (cs, Splice.apply src (← contractEdits src items cs))
-  consultWith oracle lean (prompt src (toSpecify plain) (noContract plain)) edit
+  consultWith oracle lean read (prompt src (toSpecify plain) (noContract plain)) edit
     (changes plain) rounds
 
 end Diva.ContractOracle

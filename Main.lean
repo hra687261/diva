@@ -69,17 +69,29 @@ inductive Lang where
   /-- C: `diva c CMD`. -/
   | c
 
-/-- How the commands read the file, in the language `l`, and the types of its parameters:
-    DIVA's parser, without types, or the frontend of the language.
--/
-def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) := do
-  let path := p.positionalArg! "file" |>.as! String
+/-- The reader of the file `path` in the language `l`, and the types of its parameters.
+    DIVA's parser gives no types. -/
+def readerAt (l : Lang) (p : Parsed) (path : String) : IO (Reader × List TypeHint) := do
   match l with
   | .diva => return (parseItemsLoc, [])
   | .ocaml => ocamlReader path
   | .c =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     cReader path ((extra.splitOn " ").filter (!·.isEmpty))
+
+/-- How the commands read the file given as argument (`readerAt`). -/
+def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
+  readerAt l p (p.positionalArg! "file" |>.as! String)
+
+/-- The items of the program `text` in the language `l`, or the reader's error. For
+    OCaml and C, `text` is read from a temporary file with the input file's name. -/
+def readText (l : Lang) (p : Parsed) (text : String) : IO (Except String (List Item)) := do
+  if let .diva := l then return parseItems text
+  let name := (System.FilePath.mk (p.positionalArg! "file" |>.as! String)).fileName.getD "program"
+  let path := (← IO.FS.createTempDir) / name
+  IO.FS.writeFile path text
+  try return ((← readerAt l p path.toString).1.items text)
+  catch e => return .error e.toString
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
     integers have no bound. -/
@@ -313,14 +325,14 @@ def saveProgram (p : Parsed) (prog : String) : IO (List String) := do
 def runSpec (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
   runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p) (save := saveProgram p)) p
+    (file := some (fileName p)) (read := ← reader .diva p) (reread := readText .diva p) (save := saveProgram p)) p
 
 /-- `diva synth --oracle CMD`: `CMD` writes the bodies of the stubs. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSynth (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
   runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p) (save := saveProgram p)) p
+    (file := some (fileName p)) (read := ← reader .diva p) (reread := readText .diva p) (save := saveProgram p)) p
 
 /-- `diva` without a command: print the help. -/
 def runDiva (p : Parsed) : IO UInt32 := do
