@@ -1,0 +1,47 @@
+$ diva ocaml run synth.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml check synth.ml
+synth.ml:3:15-26: `assert false` may fail (in the call `(max 3 4)`)
+[exit 1]
+
+$ diva ocaml opt synth.ml
+(let max = (fun a -> (fun b -> (assert false))) in (let _ = ((max 3) 4) in ()))
+[exit 0]
+
+$ diva ocaml hints synth.ml
+a#0 : 3
+b#1 : 4
+[exit 0]
+
+$ diva ocaml cert --check synth.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean synth.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:31:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+[exit 1]
+
+$ diva ocaml synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  max: if a > b then a
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: a
+rejected by Lean
+round 3: the oracle proposes
+  max: if a > b then a else b
+accepted
+
+wrote synth.new
+[exit 0]
+

@@ -312,17 +312,17 @@ def saveProgram (p : Parsed) (prog : String) : IO (List String) := do
 
 /-- `diva spec --oracle CMD`: `CMD` writes the missing contracts. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
-def runSpec (p : Parsed) : IO UInt32 := do
+def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
   runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p) (reread := readText .diva p) (save := saveProgram p)) p
+    (file := some (fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
 /-- `diva synth --oracle CMD`: `CMD` writes the bodies of the stubs. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
-def runSynth (p : Parsed) : IO UInt32 := do
+def runSynth (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
   runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p) (reread := readText .diva p) (save := saveProgram p)) p
+    (file := some (fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
 /-- `diva` without a command: print the help. -/
 def runDiva (p : Parsed) : IO UInt32 := do
@@ -480,8 +480,11 @@ def proveCmd (l : Lang) : Cmd :=
 
 def specOracleDoc := oracleDoc ++ " It writes the new contracts. Required."
 
-def specCmd : Cmd := `[Cli|
-  spec VIA runSpec;
+/-- `spec`, for a file in the language `l`. -/
+def specCmd (l : Lang) : Cmd :=
+  let go := runSpec l
+  `[Cli|
+  spec VIA go;
   "Ask an LLM for the contracts of the functions called by the functions with a contract \
    (or of all the functions, if none has one), and prove all the contracts with Lean. \
    Write the program with the new contracts in place of the file (or to `-o`). \
@@ -500,8 +503,11 @@ def specCmd : Cmd := `[Cli|
 
 def synthOracleDoc := oracleDoc ++ " It writes the code of the functions. Required."
 
-def synthCmd : Cmd := `[Cli|
-  synth VIA runSynth;
+/-- `synth`, for a file in the language `l`. -/
+def synthCmd (l : Lang) : Cmd :=
+  let go := runSynth l
+  `[Cli|
+  synth VIA go;
   "Ask an LLM for the code of the functions whose body is `assert false`, and prove with \
    Lean that the code meets their contracts. Write the program with the code in place of \
    the file (or to `-o`). \
@@ -519,8 +525,9 @@ def synthCmd : Cmd := `[Cli|
 ]
 
 def ocamlCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, prove) := (runCmd .ocaml, printCmd .ocaml,
-    checkCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml, proveCmd .ocaml)
+  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
+    printCmd .ocaml, checkCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
+    specCmd .ocaml, synthCmd .ocaml, proveCmd .ocaml)
   `[Cli|
   ocaml VIA runDiva;
   "Run a command on an OCaml file: the OCaml compiler type-checks it, and DIVA's \
@@ -532,7 +539,9 @@ def ocamlCmd : Cmd :=
     opt;
     hints;
     cert;
-    prove
+    prove;
+    spec;
+    synth
 ]
 
 def cCmd : Cmd :=
@@ -553,8 +562,9 @@ def cCmd : Cmd :=
 ]
 
 def divaCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, prove) := (runCmd .diva, printCmd .diva,
-    checkCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva, proveCmd .diva)
+  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
+    printCmd .diva, checkCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
+    specCmd .diva, synthCmd .diva, proveCmd .diva)
   `[Cli|
   diva VIA runDiva; ["dev"]
   "A simple program verifier."
@@ -566,8 +576,8 @@ def divaCmd : Cmd :=
     hints;
     cert;
     prove;
-    specCmd;
-    synthCmd;
+    spec;
+    synth;
     ocamlCmd;
     cCmd
 ]

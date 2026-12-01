@@ -43,3 +43,7 @@ def lean (_ : String) : Id (Option String) := none
   ["round 1: the answer of the oracle is wrong: the answer is not only JSON"]
 #guard (Commands.synthOracle (fun _ => (answer [("f", "0")] : Id String)) lean 1 src).out ==
   ["round 1: the answer of the oracle is wrong: `f` isn't a function whose body is `assert false`"]
+
+-- a stub with several parameters
+#guard (stubs (items "let max a b = assert false\n(*@ ensures result >= a *)")).map (·.1) == ["max"]
+#guard (stubs (items "let x = assert false")).isEmpty

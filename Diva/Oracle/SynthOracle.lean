@@ -20,9 +20,16 @@ namespace Diva.SynthOracle
 
 open ContractOracle
 
-/-- `b` is a stub: `let f x = assert false` or `let rec f x = assert false`. -/
+/-- `e` is `assert false`, after the parameters of a function. -/
+def isStubBody : Expr → Bool
+  | .lam _ b => isStubBody b
+  | .assert (.bool false) => true
+  | _ => false
+
+/-- `b` is a stub: a function whose body is `assert false`, such as `let f x y = assert false`
+    or `let rec f x = assert false`. -/
 def isStub : Binding → Bool
-  | .val _ (.lam _ (.assert (.bool false))) | .recFn _ _ (.assert (.bool false)) => true
+  | .val _ e@(.lam ..) | .recFn _ _ e => isStubBody e
   | _ => false
 
 /-- The stubs of `items`, with their contracts (`none` if a stub has none). -/
