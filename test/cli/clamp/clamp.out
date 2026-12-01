@@ -24,7 +24,7 @@ $ diva prove --check -o prove.lean clamp.ml
 no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
 [exit 1]
 
-$ diva spec --oracle ./llm.sh -o prove.lean clamp.ml
+$ diva spec --oracle ./llm.sh --lean prove.lean -o clamp.new clamp.ml
 [diva] asking the oracle `./llm.sh` (question 1)
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
@@ -40,13 +40,6 @@ accepted
 
 warning: the oracle wrote all the contracts. Read them to know what is proved.
 
-(* No function has a contract. `diva spec --oracle ./llm.sh` asks the mock LLM
-   `llm.sh` for the contract of `clamp`. *)
-let clamp x = if x < 0 then 0 else if x > 100 then 100 else x
-(*@ r = clamp x
-    ensures r >= 0 && r <= 100 *)
-
-;; clamp 150
-
+wrote clamp.new
 [exit 0]
 

@@ -262,15 +262,16 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     | .ok ⟨log, none⟩ => return { out := log ++ ["checked by Lean: the functions meet their contracts, and the top-level expressions don't fail"] }
     | .ok ⟨log, some errors⟩ => return { out := log, err := [errors], code := 1 }
 
-/-- `diva spec --oracle`: parse the program `src`, and ask `oracle` for the contracts of
-    the functions that the functions with a contract call (`ContractOracle.consult`),
-    at most `rounds` times. If no function has a contract, ask for the contracts of all
-    the functions. `lean` checks the file of `prove` for the program with these
-    contracts (`none`: accepted, or Lean's errors). Print each round, then the program
-    with the new contracts. Exit with code 1 if no answer is accepted. -/
+/-- `diva spec --oracle`: ask `oracle` for the missing contracts of `src`
+    (`ContractOracle.consult`), and print each round.
+    - `lean`: Lean's errors on the file of `prove`, or `none`.
+    - `save`: saves the accepted program, and gives the lines to print. By default, the
+      program.
+    Exit code 1 if no answer is accepted. -/
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc) : m Result := do
+    (file : Option String := none) (read : Reader := parseItemsLoc)
+    (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
   | .error msg => return parseError file msg
   | .ok located =>
@@ -285,17 +286,16 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       let warning := if ContractOracle.noContract items then
           ["", "warning: the oracle wrote all the contracts. Read them to know what is proved."]
         else []
-      return { out := r.log ++ warning ++ ["", prog] }
+      return { out := r.log ++ warning ++ (← save prog) }
     | none => return { out := r.log, err := [r.errors], code := 1 }
 
-/-- `diva synth --oracle`: parse the program `src`, and ask `oracle` for the code of its
-    stubs, the functions `let f x = assert false` (`SynthOracle.consult`), at most
-    `rounds` times. `lean` checks the file of `prove` for the program with this code
-    (`none`: accepted, or Lean's errors). Print each round, then the program. Exit with
-    code 1 if no answer is accepted. -/
+/-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `src`, the
+    functions `let f x = assert false` (`SynthOracle.consult`), and print each round.
+    `lean` and `save` are as in `specOracle`. Exit code 1 if no answer is accepted. -/
 def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc) : m Result := do
+    (file : Option String := none) (read : Reader := parseItemsLoc)
+    (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
   | .error msg => return parseError file msg
   | .ok located =>
@@ -308,7 +308,7 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
       return { err := [s!"the stub `{f}` has no contract"], code := 1 }
     let r ← SynthOracle.consult oracle lean src located rounds
     match r.program with
-    | some prog => return { out := r.log ++ ["", prog] }
+    | some prog => return { out := r.log ++ (← save prog) }
     | none => return { out := r.log, err := [r.errors], code := 1 }
 
 end Diva.Commands

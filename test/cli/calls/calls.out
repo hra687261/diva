@@ -33,7 +33,7 @@ where
  b := a✝¹
 [exit 1]
 
-$ diva spec --oracle ./llm.sh -o prove.lean calls.ml
+$ diva spec --oracle ./llm.sh --lean prove.lean -o calls.new calls.ml
 [diva] asking the oracle `./llm.sh` (question 1)
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
@@ -48,20 +48,6 @@ round 2: the oracle proposes
     ensures r >= 0 *)
 accepted
 
-(* `quad` has a contract, and calls `double`, which has none. So `diva prove` can't
-   prove the contract of `quad`. `diva spec --oracle ./llm.sh` asks the mock LLM
-   `llm.sh` for the contract of `double`. *)
-let double x = x + x
-(*@ r = double x
-    requires x >= 0
-    ensures r >= 0 *)
-
-let quad x = double (double x)
-(*@ r = quad x
-    requires x >= 0
-    ensures r >= 0 *)
-
-;; quad 3
-
+wrote calls.new
 [exit 0]
 

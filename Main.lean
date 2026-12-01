@@ -284,31 +284,43 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     runWith' (Commands.proveOracle (← oracleOf p (cmd.as! String)) lean check (rounds p)
       (file := some (fileName p)) (read := ← reader l p)) p
 
-/-- `diva spec --oracle CMD`: the command `CMD` writes the contracts of the functions
-    that the functions with a contract call. Lean checks the file of `diva prove`, which
-    is written to `outFile`. -/
+/-- For `spec` and `synth`: write the file of `diva prove` to `--lean`, or to a
+    temporary folder, and run Lean on it. -/
+def leanChecker (p : Parsed) : IO (String → IO (Option String)) := do
+  let output ← match p.flag? "lean" with
+    | some f => pure (f.as! String)
+    | none => pure ((← IO.FS.createTempDir) / "prove.lean").toString
+  return fun file => do
+    IO.FS.writeFile output file
+    runLean p output
+
+/-- For `spec` and `synth`: write the accepted program to `-o`, or over the input file.
+    Print it if the target is `-`. Write a temporary file, then rename it, so that a
+    crash never leaves half a file. -/
+def saveProgram (p : Parsed) (prog : String) : IO (List String) := do
+  let path := p.positionalArg! "file" |>.as! String
+  let target := match p.flag? "output" with
+    | some f => f.as! String
+    | none => path
+  if target == "-" then return ["", prog]
+  let tmp := target ++ ".diva"
+  IO.FS.writeFile tmp prog
+  IO.FS.rename tmp target
+  return ["", s!"wrote {target}"]
+
+/-- `diva spec --oracle CMD`: `CMD` writes the missing contracts. Lean checks them
+    (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSpec (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
-  let path := p.positionalArg! "file" |>.as! String
-  let output := outFile p path "prove.lean"
-  let lean (file : String) : IO (Option String) := do
-    IO.FS.writeFile output file
-    runLean p output
-  runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) lean (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p)) p
+  runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
+    (file := some (fileName p)) (read := ← reader .diva p) (save := saveProgram p)) p
 
-/-- `diva synth --oracle CMD`: the command `CMD` writes the code of the functions whose
-    body is `assert false`. Lean checks the file of `diva prove`, which is written to
-    `outFile`. -/
+/-- `diva synth --oracle CMD`: `CMD` writes the bodies of the stubs. Lean checks them
+    (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSynth (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
-  let path := p.positionalArg! "file" |>.as! String
-  let output := outFile p path "prove.lean"
-  let lean (file : String) : IO (Option String) := do
-    IO.FS.writeFile output file
-    runLean p output
-  runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) lean (rounds p)
-    (file := some (fileName p)) (read := ← reader .diva p)) p
+  runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
+    (file := some (fileName p)) (read := ← reader .diva p) (save := saveProgram p)) p
 
 /-- `diva` without a command: print the help. -/
 def runDiva (p : Parsed) : IO UInt32 := do
@@ -464,37 +476,40 @@ def proveCmd (l : Lang) : Cmd :=
     file : String; "The program (`-` reads the standard input)."
 ]
 
-def specOracleDoc := oracleDoc ++ " It writes the program with the new contracts. Required."
+def specOracleDoc := oracleDoc ++ " It writes the new contracts. Required."
 
 def specCmd : Cmd := `[Cli|
   spec VIA runSpec;
   "Ask an LLM for the contracts of the functions called by the functions with a contract \
    (or of all the functions, if none has one), and prove all the contracts with Lean. \
-   Print the program with the new contracts. \
+   Write the program with the new contracts in place of the file (or to `-o`). \
    Exits with 1 if no answer is accepted."
   FLAGS:
     oracle : String; specOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
-    o, output : String; "The Lean file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."
+    o, output : String; "Write the program to this file, instead of changing the file given as argument."
+    lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
 ]
 
-def synthOracleDoc := oracleDoc ++ " It writes the program with the code. Required."
+def synthOracleDoc := oracleDoc ++ " It writes the code of the functions. Required."
 
 def synthCmd : Cmd := `[Cli|
   synth VIA runSynth;
   "Ask an LLM for the code of the functions whose body is `assert false`, and prove with \
-   Lean that the code meets their contracts. Print the program with the code. \
+   Lean that the code meets their contracts. Write the program with the code in place of \
+   the file (or to `-o`). \
    Exits with 1 if no answer is accepted."
   FLAGS:
     oracle : String; synthOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
-    o, output : String; "The Lean file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."
+    o, output : String; "Write the program to this file, instead of changing the file given as argument."
+    lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:

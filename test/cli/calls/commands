@@ -1,1 +1,1 @@
-spec --oracle ./llm.sh -o prove.lean
+spec --oracle ./llm.sh --lean prove.lean -o calls.new
