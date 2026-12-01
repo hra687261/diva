@@ -545,8 +545,9 @@ def ocamlCmd : Cmd :=
 ]
 
 def cCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, prove) := (runCmd .c, printCmd .c, checkCmd .c,
-    optCmd .c, hintsCmd .c, certCmd .c, proveCmd .c)
+  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .c,
+    printCmd .c, checkCmd .c, optCmd .c, hintsCmd .c, certCmd .c, specCmd .c,
+    synthCmd .c, proveCmd .c)
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
@@ -558,7 +559,9 @@ def cCmd : Cmd :=
     opt;
     hints;
     cert;
-    prove
+    prove;
+    spec;
+    synth
 ]
 
 def divaCmd : Cmd :=

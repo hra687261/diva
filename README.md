@@ -110,7 +110,7 @@ When Lean rejects the proofs of `prove`, these messages are printed before Lean'
 | `diva spec --oracle CMD FILE` | an LLM writes missing contracts, and Lean checks them |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an LLM writes a body, and Lean checks that it meets the contract |
 | `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
-| `diva c CMD FILE.c` | the same commands (but `spec` and `synth`) on a C file, read by clang and the C frontend |
+| `diva c CMD FILE.c` | the same commands on a C file, read by clang and the C frontend |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions

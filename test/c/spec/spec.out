@@ -1,0 +1,86 @@
+$ diva c run spec.c
+6
+[exit 0]
+
+$ diva c check spec.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt spec.c
+(let rec count n = (if (n <= 0) then 0 else (let %r = (1 + (count (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let sum2 = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %r = ((count n) + (count n)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (sum2 3)))
+[exit 0]
+
+$ diva c hints spec.c
+n#1 : [0, 3]
+$count#0 : [0, 2147483647]
+n#2 : 3
+[exit 0]
+
+$ diva c cert --check spec.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean spec.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2147483649
+where
+ a := n
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 2147483647
+  a ≥ 1
+where
+ a := n
+ b := a✝²
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ -2147483650
+  a ≥ 1
+where
+ a := n
+ b := a✝¹
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 1000
+where
+ a := n
+ b := a✝³
+ c := a✝²
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b + c ≤ -1
+  0 ≤ a ≤ 1000
+where
+ a := n
+ b := a✝³
+ c := a✝²
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b + c ≤ -2147483649
+  0 ≤ a ≤ 1000
+where
+ a := n
+ b := a✝²
+ c := a✝¹
+[exit 1]
+
+$ diva c spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.c
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  count: /*@ ensures \result == n; */
+rejected by Lean
+round 2: the oracle proposes
+  count: /*@ requires 0 <= n && n <= 1000;
+    ensures \result == n; */
+accepted
+
+wrote spec.new
+[exit 0]
+

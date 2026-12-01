@@ -584,11 +584,19 @@ partial def calls : Expr → List String
 /-- The type `int` of C, for the hints of `--entry`: the integers of 32 bits. -/
 def intTy : Ty := .range IntType.int32.min IntType.int32.max
 
+/-- The function body `t` is `{ assert(0); }`, up to spaces, in the file text `src`. Such
+    a function is a stub: `diva synth` asks an LLM for its body. -/
+def isStub (src : String) (t : Json) : Bool :=
+  let sp := span t
+  let text := String.Pos.Raw.extract src ⟨sp.start⟩ ⟨sp.stop⟩
+  String.ofList (text.toList.filter (!·.isWhitespace)) == "{assert(0);}"
+
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. `contract` is its contract, with its offset in the file
-    (`contractBefore`). -/
-def function (contract : Option (Nat × String)) (fns : List String) (t : Json) :
+    (`contractBefore`). A stub (`isStub`) is translated to `assert false`. `src` is the
+    text of the file. -/
+def function (src : String) (contract : Option (Nat × String)) (fns : List String) (t : Json) :
     M (String × Item × Loc × List TypeHint × LExpr) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
@@ -606,7 +614,8 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
     unsupported t "`main` with parameters (the program is the body of `main`, which nothing calls)"
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
-  let b ← body f { locals, fns } names b
+  let b ← if isStub src b then pure (node b (.assert (.bool false)) [])
+    else body f { locals, fns } names b
   -- the contract of the function, if it has one
   let spec ← match contract with
     | none => pure none
@@ -628,9 +637,11 @@ def function (contract : Option (Nat × String)) (fns : List String) (t : Json) 
       | x :: ys => (x, ys)
       | [] => ("_", [])
     let e := lams ys
-    -- the type of `x` is keyed by the span of the body of `let rec` (see `paramTypes`)
-    let ts := (names.head?.map (types e.loc.span)).toList ++ ys.map (types sp)
-    return (f, .decl (.recFn f x e.expr) spec, e.loc, ts, b)
+    -- the span of the whole function, so that `spec` can put a contract before it. The
+    -- type of `x` is keyed by this span (`paramTypes`).
+    let l := match e.loc with
+      | .node _ ks => Loc.node sp ks
+    return (f, .decl (.recFn f x e.expr) spec, l, names.map (types sp), b)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
     return (f, .decl (.val f e.expr) spec, e.loc, names.map (types sp), b)
@@ -716,7 +727,7 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
         | some c, some _ => throw (⟨c.1, c.1⟩, "a function has only one contract")
         | some c, none | none, some c => pure (some c)
         | none, none => pure none
-      let (f, i, l, ts, b) ← function contract fns d
+      let (f, i, l, ts, b) ← function src contract fns d
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some b
       else

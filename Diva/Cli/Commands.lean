@@ -309,7 +309,8 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     let items := located.map Prod.fst
     let fs := SynthOracle.stubs items
     if fs.isEmpty then
-      return { err := ["no function to write: write `let f x = assert false`, then its contract"],
+      let stub := SynthOracle.stubBody lang
+      return { err := [s!"no function to write: write a function whose body is `{stub}`, with a contract"],
                code := 1 }
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [s!"the stub `{f}` has no contract"], code := 1 }

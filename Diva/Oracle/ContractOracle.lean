@@ -50,14 +50,17 @@ def noContract (items : List Item) : Bool :=
 def toSpecify (items : List Item) : List String :=
   if noContract items then functions items else calledWithoutContract items
 
-/-- `cs` maps function names to new contracts. The edits insert each contract after its
-    function in `src`. Error if a name of `cs` isn't a function without a contract. -/
-def contractEdits (src : String) (items : List (Item × Loc)) (cs : List (String × String)) :
-    Except String (List Splice.Edit) :=
+/-- `cs` maps function names to new contracts. The edits insert each contract before
+    its function in C, after it otherwise. Error if a name of `cs` isn't a function
+    without a contract. -/
+def contractEdits (l : Lang) (src : String) (items : List (Item × Loc))
+    (cs : List (String × String)) : Except String (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
     -- `i == code i`: the item `i` has no contract
     match items.find? fun (i, _) => i == code i && functions [i] == [f] with
-    | some (_, l) => pure (Splice.after src l.span.stop text)
+    | some (_, loc) => match l with
+      | .c => pure (Splice.before loc.span.start text)
+      | _ => pure (Splice.after src loc.span.stop text)
     | none => throw s!"`{f}` isn't a function without a contract"
 
 /-- The start of a question about a program in the language `l`: what DIVA does, and the
@@ -203,7 +206,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
   let plain := items.map (·.1)
   let edit (answer : String) := do
     let cs ← Answer.texts "contracts" answer
-    return (cs, Splice.apply src (← contractEdits src items cs))
+    return (cs, Splice.apply src (← contractEdits l src items cs))
   consultWith oracle lean read (prompt l src (toSpecify plain) (noContract plain)) edit
     (changes plain) rounds
 
