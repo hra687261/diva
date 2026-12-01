@@ -107,8 +107,8 @@ When Lean rejects the proofs of `prove`, these messages are printed before Lean'
 | `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
 | `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
-| `diva spec --oracle CMD FILE` | an LLM writes missing contracts, and Lean checks them |
-| `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an LLM writes a body, and Lean checks that it meets the contract |
+| `diva spec --oracle CMD FILE` | an LLM writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
+| `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an LLM writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
 | `diva c CMD FILE.c` | the same commands on a C file, read by clang and the C frontend |
 
@@ -162,9 +162,6 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
 lake build DivaTest   # unit tests (#guard)
 test/cli.sh           # end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
 ```
-
-`test/diff.sh` runs the programs of `test/diff/` under OCaml and under `diva ocaml run`,
-and compares their results.
 
 ## TODO
 
