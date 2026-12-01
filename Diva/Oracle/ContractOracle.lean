@@ -2,6 +2,7 @@ import Diva.Verify.Prove
 import Diva.Oracle.Grammar
 import Diva.Oracle.Answer
 import Diva.Oracle.Splice
+import Diva.Frontend.Lang
 
 /-!
 # LLM contracts for `diva spec` (untrusted)
@@ -59,10 +60,48 @@ def contractEdits (src : String) (items : List (Item × Loc)) (cs : List (String
     | some (_, l) => pure (Splice.after src l.span.stop text)
     | none => throw s!"`{f}` isn't a function without a contract"
 
-/-- The question to the oracle about the program `src`. `need` are the functions that
-    need a contract. `scratch` says that no function has one yet. `previous` is the
-    previous answer, and why it was rejected. -/
-def prompt (src : String) (need : List String) (scratch : Bool)
+/-- The start of a question about a program in the language `l`: what DIVA does, and the
+    syntax. For OCaml and C, a short text: the frontend's errors tell the LLM the rest. -/
+def intro : Lang → String
+  | .diva => s!"DIVA proves that functions in a small ML-like language meet their contracts.
+
+{grammar}"
+  | .ocaml => "DIVA proves that OCaml functions meet their contracts. It supports a small
+part of OCaml: functions on integers, booleans and lists, with `if`, `match` and
+`let rec`. A contract is a Gospel comment just after its function. It names the result
+and the parameters:
+
+  let abs x = if x < 0 then -x else x
+  (*@ r = abs x
+      requires x > -1000
+      ensures r >= 0 && (r = x || r = -x) *)"
+  | .c => "DIVA proves that C functions meet their contracts. It supports a small part of
+C: functions on `int`s, with `if`, loops, calls and recursion, without pointers, arrays
+or structs. A contract is an ACSL comment just before its function:
+
+  /*@ requires x > -1000;
+      ensures \\result >= 0 && (\\result == x || \\result == -x); */
+  int abs(int x) { if (x < 0) return -x; return x; }"
+
+/-- Where a contract goes in the language `l`: before its function in C, after it
+    otherwise. -/
+def place : Lang → String
+  | .c => "before"
+  | _ => "after"
+
+/-- An example contract of `f x` in the language `l`. -/
+def contractExample : Lang → String
+  | .c => "/*@ ensures \\result > x; */"
+  | _ => "(*@ r = f x ensures r > x *)"
+
+/-- An example answer: `texts` under the key `key`, as JSON. -/
+def example_ (key : String) (texts : List (String × String)) : String :=
+  (Lean.Json.mkObj [(key, Lean.Json.mkObj (texts.map fun (f, t) => (f, Lean.Json.str t)))]).compress
+
+/-- The question about `src`, in the language `l`. `need`: the functions that need a
+    contract. `scratch`: no function has one yet. `previous`: the previous answer, and
+    why it was rejected. -/
+def prompt (l : Lang) (src : String) (need : List String) (scratch : Bool)
     (previous : Option (String × String)) : String :=
   let need := ", ".intercalate (need.map (s!"`{·}`"))
   let task := if scratch then
@@ -71,9 +110,7 @@ contract says what the function computes, as precisely as you can."
     else
       s!"To prove the contracts of this program, DIVA needs a contract for each function
 that they call. These functions have none: {need}."
-  s!"DIVA proves that functions in a small ML-like language meet their contracts.
-
-{grammar}
+  s!"{intro l}
 
 {task}
 
@@ -82,11 +119,11 @@ that they call. These functions have none: {need}."
 ```
 {rejected previous}
 Write a contract for each of these functions, so that every contract can be proved.
-DIVA puts each contract after its function.
+DIVA puts each contract {place l} its function.
 
 Answer with JSON only, in this format, with the contract of each function:
 
-  \{\"contracts\": \{\"f\": \"(*@ r = f x ensures r > x *)\"}}"
+  {example_ "contracts" [("f", contractExample l)]}"
 where
   /-- The previous answer, and why it was rejected, if there is one. -/
   rejected : Option (String × String) → String
@@ -158,15 +195,16 @@ where
               | some errors => reject errors "rejected by Lean"
 
 /-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), until Lean accepts
-    them. `items` are the items of `src`, with their positions. `read` is as in
-    `consultWith`. -/
-def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (read : String → m (Except String (List Item))) (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
+    them. `src` is in the language `l`. `items` are the items of `src`, with their
+    positions. `read` is as in `consultWith`. -/
+def consult [Monad m] (l : Lang) (oracle : String → m String)
+    (lean : String → m (Option String)) (read : String → m (Except String (List Item)))
+    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
   let plain := items.map (·.1)
   let edit (answer : String) := do
     let cs ← Answer.texts "contracts" answer
     return (cs, Splice.apply src (← contractEdits src items cs))
-  consultWith oracle lean read (prompt src (toSpecify plain) (noContract plain)) edit
+  consultWith oracle lean read (prompt l src (toSpecify plain) (noContract plain)) edit
     (changes plain) rounds
 
 end Diva.ContractOracle

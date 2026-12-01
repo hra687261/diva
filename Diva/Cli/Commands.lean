@@ -265,6 +265,7 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
 /-- `diva spec --oracle`: ask `oracle` for the missing contracts of `src`
     (`ContractOracle.consult`), and print each round.
     - `lean`: Lean's errors on the file of `prove`, or `none`.
+    - `lang`: the language of `src`.
     - `reread`: reads the edited program, in the language of `src`.
     - `save`: saves the accepted program, and gives the lines to print. By default, the
       program.
@@ -272,6 +273,7 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc)
+    (lang : Lang := .diva)
     (reread : String → m (Except String (List Item)) := fun s => pure (parseItems s))
     (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
@@ -282,7 +284,7 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       let msg := if ContractOracle.noContract items then "the program has no function"
         else "the functions called by the functions with a contract have one: use `diva prove`"
       return { err := [msg], code := 1 }
-    let r ← ContractOracle.consult oracle lean reread src located rounds
+    let r ← ContractOracle.consult lang oracle lean reread src located rounds
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then
@@ -293,11 +295,12 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
 
 /-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `src`, the
     functions `let f x = assert false` (`SynthOracle.consult`), and print each round.
-    `lean`, `reread` and `save` are as in `specOracle`. Exit code 1 if no answer is
-    accepted. -/
+    `lean`, `lang`, `reread` and `save` are as in `specOracle`. Exit code 1 if no answer
+    is accepted. -/
 def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc)
+    (lang : Lang := .diva)
     (reread : String → m (Except String (List Item)) := fun s => pure (parseItems s))
     (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
@@ -310,7 +313,7 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
                code := 1 }
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [s!"the stub `{f}` has no contract"], code := 1 }
-    let r ← SynthOracle.consult oracle lean reread src located rounds
+    let r ← SynthOracle.consult lang oracle lean reread src located rounds
     match r.program with
     | some prog => return { out := r.log ++ (← save prog) }
     | none => return { out := r.log, err := [r.errors], code := 1 }

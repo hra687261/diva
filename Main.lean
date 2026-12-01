@@ -59,16 +59,6 @@ def ocamlReader (path : String) : IO (Reader × List TypeHint) := do
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
 
-/-- The language of the file that a command reads. Each command is built for one language
-    (`runCmd l`, ...), and gives it to the function that runs it. -/
-inductive Lang where
-  /-- DIVA's native language: `diva CMD`. -/
-  | diva
-  /-- OCaml: `diva ocaml CMD`. -/
-  | ocaml
-  /-- C: `diva c CMD`. -/
-  | c
-
 /-- The reader of the file `path` in the language `l`, and the types of its parameters.
     DIVA's parser gives no types. -/
 def readerAt (l : Lang) (p : Parsed) (path : String) : IO (Reader × List TypeHint) := do

@@ -61,37 +61,49 @@ def changes (us ls : List Item) : Option String :=
   if us.length == ls.length && (us.zip ls).all fun (u, l) => fits u l then none
   else some "it changes the program outside the stubs, or a contract, or it leaves a stub"
 
-/-- The question to the oracle about the program `src`, whose stubs are `fs`.
-    `previous` is the previous answer, and why it was rejected. -/
-def prompt (src : String) (fs : List String) (previous : Option (String × String)) :
+/-- The body of a stub in the language `l`. -/
+def stubBody : Lang → String
+  | .c => "{ assert(0); }"
+  | _ => "assert false"
+
+/-- An example body of `f x` in the language `l`. -/
+def bodyExample : Lang → String
+  | .c => "{ if (x < 0) return -x; return x; }"
+  | _ => "if x < 0 then 0 - x else x"
+
+/-- The question about `src`, in the language `l`. `fs`: its stubs. `previous`: the
+    previous answer, and why it was rejected. -/
+def prompt (l : Lang) (src : String) (fs : List String) (previous : Option (String × String)) :
     String :=
-  s!"DIVA proves that functions in a small ML-like language meet their contracts.
+  -- in DIVA's language, the grammar says which rules `prove` supports
+  let rules := match l with
+    | .diva => "The code can use only the rules marked `prove` in the grammar above. "
+    | _ => ""
+  s!"{intro l}
 
-{grammar}
-
-In this program, these functions have no code yet: their body is `assert false`.
+In this program, these functions have no code yet: their body is `{stubBody l}`.
 {", ".intercalate (fs.map (s!"`{·}`"))}. Write their code, so that each one meets its contract.
 
 ```
 {src}
 ```
 {ContractOracle.prompt.rejected previous}
-The code can use only the rules marked `prove` in the grammar above. DIVA puts the
-body of each function in place of `assert false`.
+{rules}DIVA puts the body of each function in place of `{stubBody l}`.
 
 Answer with JSON only, in this format, with the new body of each function:
 
-  \{\"bodies\": \{\"f\": \"if x < 0 then 0 - x else x\"}}"
+  {example_ "bodies" [("f", bodyExample l)]}"
 
-/-- Ask `oracle` for the bodies of the stubs of `src`, until Lean accepts them. `items`
-    are the items of `src`, with their positions. `read` is as in
-    `ContractOracle.consultWith`. -/
-def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (read : String → m (Except String (List Item))) (src : String) (items : List (Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
+/-- Ask `oracle` for the bodies of the stubs of `src`, until Lean accepts them. `src` is
+    in the language `l`. `items` are the items of `src`, with their positions. `read` is
+    as in `ContractOracle.consultWith`. -/
+def consult [Monad m] (l : Lang) (oracle : String → m String)
+    (lean : String → m (Option String)) (read : String → m (Except String (List Item)))
+    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
   let plain := items.map (·.1)
   let edit (answer : String) := do
     let bs ← Answer.texts "bodies" answer
     return (bs, Splice.apply src (← bodyEdits src items bs))
-  consultWith oracle lean read (prompt src ((stubs plain).map (·.1))) edit (changes plain) rounds
+  consultWith oracle lean read (prompt l src ((stubs plain).map (·.1))) edit (changes plain) rounds
 
 end Diva.SynthOracle

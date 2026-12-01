@@ -3,6 +3,7 @@ import Diva.Frontend.Desugar
 import Diva.Frontend.Overflow
 import Diva.Frontend.Parser
 import Diva.Frontend.Sexp
+import Diva.Frontend.Lang
 import Diva.Core.Semantics
 import Diva.Core.Interp
 import Diva.AbsInt.Domain

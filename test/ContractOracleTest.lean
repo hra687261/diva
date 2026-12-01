@@ -59,3 +59,14 @@ def lean (_ : String) : Id (Option String) := none
 #guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
     lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "rejected: DIVA can't read the program"]
+
+/-- `s` contains `part`. -/
+def has (s part : String) : Bool := (s.splitOn part).length > 1
+
+-- in C, the question says that a contract goes before its function, and the example is
+-- in ACSL
+#guard has (prompt .c "int f(int x) { return x; }" ["f"] true none)
+  "DIVA puts each contract before its function."
+#guard has (prompt .c "int f(int x) { return x; }" ["f"] true none)
+  "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
+#guard has (prompt .ocaml "let f x = x" ["f"] true none) "A contract is a Gospel comment"
