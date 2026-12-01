@@ -180,11 +180,14 @@ def unproved (file errors : String) : List String :=
     - `ask`: the question, given the previous answer and why it was rejected.
     - `edit`: the texts of an answer, by function, and the program with them.
     - `changes`: why a program is rejected before Lean runs.
-    - `lean`: Lean's errors on a file, or `none`. -/
+    - `lean`: Lean's errors on a file, or `none`.
+    - `blocks`: whether an error in this theorem rejects the answer. By default, every
+      error does. An error outside every theorem always does. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (read : String → m (Except String (List Item))) (ask : Option (String × String) → String)
     (edit : String → Except String (List (String × String) × String))
-    (changes : List Item → Option String) (rounds : Nat) : m Outcome :=
+    (changes : List Item → Option String) (rounds : Nat)
+    (blocks : String → Bool := fun _ => true) : m Outcome :=
   go rounds 1 none []
 where
   go : Nat → Nat → Option (String × String) → List String → m Outcome
@@ -208,6 +211,9 @@ where
               match ← lean file with
               | none => return ⟨log ++ ["accepted"], some prog, ""⟩
               | some errors =>
+                let names := ProveOracle.withErrors file errors
+                if !names.isEmpty && !names.any blocks then
+                  return ⟨log ++ ["accepted"], some prog, ""⟩
                 -- what Lean can't prove, then Lean's errors
                 let what := unproved file errors
                 let why := "\n".intercalate (what ++ ["Lean's errors:", errors])

@@ -212,6 +212,69 @@ let quad x = double (double x)
     ensures r >= 0 *)
 ```
 
+`verify` runs `synth` and `spec` with the oracle, then `check` and `prove`, and prints a
+summary. In [verify.ml](test/ocaml/verify/verify.ml), `close` has a contract but no code.
+It calls `dist`, which calls `abs`, which has no contract:
+```ocaml
+let abs x = if x < 0 then -x else x
+
+let dist a b = abs (a - b)
+(*@ r = dist a b
+    requires -1000 <= a && a <= 1000 && -1000 <= b && b <= 1000
+    ensures r >= 0 && (r = a - b || r = b - a) *)
+
+(* whether `a` and `b` are at most `d` apart, by `dist` *)
+let close a b d = assert false
+(*@ r = close a b d
+    requires -1000 <= a && a <= 1000 && -1000 <= b && b <= 1000
+    ensures r = (a - b <= d && b - a <= d) *)
+```
+```
+$ .lake/build/bin/diva ocaml verify --oracle "claude -p" -o verify.ml test/ocaml/verify/verify.ml
+[diva] asking the oracle `claude -p` (question 1)
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+round 1: the oracle proposes
+  close: dist a b <= d
+accepted
+
+wrote verify.ml
+[diva] asking the oracle `claude -p` (question 2)
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+round 1: the oracle proposes
+  abs: (*@ r = abs x
+    requires -2000 <= x && x <= 2000
+    ensures r >= 0 && (r = x || r = -x) *)
+accepted
+
+wrote verify.ml
+no runtime error is possible
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+
+summary:
+  the oracle wrote the code of `close`, and Lean proved it
+  the oracle wrote the contracts of `abs`, and Lean proved them
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+```
+In `verify.ml`:
+```ocaml
+let abs x = if x < 0 then -x else x
+(*@ r = abs x
+    requires -2000 <= x && x <= 2000
+    ensures r >= 0 && (r = x || r = -x) *)
+
+let dist a b = abs (a - b)
+(*@ r = dist a b
+    requires -1000 <= a && a <= 1000 && -1000 <= b && b <= 1000
+    ensures r >= 0 && (r = a - b || r = b - a) *)
+
+(* whether `a` and `b` are at most `d` apart, by `dist` *)
+let close a b d = dist a b <= d
+(*@ r = close a b d
+    requires -1000 <= a && a <= 1000 && -1000 <= b && b <= 1000
+    ensures r = (a - b <= d && b - a <= d) *)
+```
+
 ## Commands
 
 | command | does |
@@ -225,6 +288,7 @@ let quad x = double (double x)
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
+| `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first |
 | `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
 | `diva c CMD FILE.c` | the same commands on a C file, read by clang and the C frontend |
 

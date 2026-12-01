@@ -28,3 +28,12 @@ wrote prove.lean
 checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
 [exit 0]
 
+$ diva c verify --lean verify.lean contracts.c
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+[exit 0]
+

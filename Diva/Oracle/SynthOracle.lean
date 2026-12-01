@@ -111,6 +111,9 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
   let edit (answer : String) := do
     let bs ← Answer.texts "bodies" answer
     return (bs, Splice.apply src (← bodyEdits src items bs))
-  consultWith oracle lean read (prompt l src ((stubs plain).map (·.1))) edit (changes plain) rounds
+  let names := (stubs plain).map (·.1)
+  -- only the proofs of the functions written by the oracle matter
+  consultWith oracle lean read (prompt l src names) edit (changes plain) rounds
+    (blocks := fun t => names.any (· ++ "_body" == t))
 
 end Diva.SynthOracle

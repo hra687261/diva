@@ -26,3 +26,10 @@ $ diva prove --check -o prove.lean buggy.ml
 no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
 [exit 1]
 
+$ diva verify buggy.ml
+buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
+
+summary:
+  the program may fail: see the messages of `check` above
+[exit 1]
+

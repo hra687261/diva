@@ -1,0 +1,99 @@
+$ diva ocaml run verify.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml check verify.ml
+verify.ml:12:19-30: `assert false` may fail (in the call `close 3 5 2`)
+verify.ml:17:24-34: `close 3 5 2` may not be a boolean (())
+[exit 1]
+
+$ diva ocaml opt verify.ml
+(let close = (fun a -> (fun b -> (fun d -> (let %requires = (assert (if (-1000 <= a) then (if (a <= 1000) then (if (-1000 <= b) then (b <= 1000) else false) else false) else false)) in (assert false))))) in (let _ = (if (((close 3) 5) 2) then 1 else 0) in ()))
+[exit 0]
+
+$ diva ocaml hints verify.ml
+x#0 : ⊥
+a#1 : ⊥
+b#2 : ⊥
+a#3 : 3
+b#4 : 5
+d#5 : 2
+[exit 0]
+
+$ diva ocaml cert --check verify.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean verify.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -4611686018427387904
+where
+ a := x
+prove.lean:60:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≤ -1
+  -1000 ≤ d ≤ 1000
+  -1000 ≤ c ≤ 1000
+  c - d ≥ -4611686018427387904
+where
+ c := a
+ d := b
+ e := a✝¹
+prove.lean:60:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -1000 ≤ d ≤ 1000
+  -1000 ≤ c ≤ 1000
+  c - d ≥ -4611686018427387904
+  c - d - e ≥ 1
+  c - d + e ≤ -1
+where
+ c := a
+ d := b
+ e := a✝¹
+prove.lean:89:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -1000 ≤ e ≤ 1000
+  -1000 ≤ c ≤ 1000
+where
+ c := a
+ e := b
+[exit 1]
+
+$ diva ocaml verify --oracle ./llm.sh --lean verify.lean -o verify.new verify.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  close: dist a b <= d
+accepted
+
+wrote verify.new
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on verify.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  abs: (*@ r = abs x
+    ensures r >= 0 *)
+rejected by Lean
+  `abs` may not meet its contract
+  `dist` may not meet its contract
+round 2: the oracle proposes
+  abs: (*@ r = abs x
+    requires x > -10000
+    ensures r >= 0 && (r = x || r = -x) *)
+accepted
+
+wrote verify.new
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  the oracle wrote the code of `close`, and Lean proved it
+  the oracle wrote the contracts of `abs`, and Lean proved them
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+[exit 0]
+

@@ -324,6 +324,85 @@ def runSynth (l : Lang) (p : Parsed) : IO UInt32 := do
   runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
     (file := some (fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
+/-- Print the result `r` of a command. -/
+def printResult (r : Commands.Result) : IO Unit := do
+  for l in r.out do IO.println l
+  (← IO.getStdout).flush
+  for l in r.err do IO.eprintln l
+
+/-- `diva verify`: run the commands that apply to the file, then print a summary.
+    1. With `--oracle CMD`: `synth` writes the code of the stubs, then `spec` writes the
+       missing contracts. Each one updates the file, as the command does.
+    2. `check` looks for runtime errors.
+    3. If a function has a contract, `prove` proves the contracts with Lean.
+    Exit code 1 if a step fails. -/
+def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
+  let path := p.positionalArg! "file" |>.as! String
+  let mut file := path
+  let mut summary : Array String := #[]
+  if let some cmd := p.flag? "oracle" then
+    let target := ((p.flag? "output").map (·.as! String)).getD path
+    if target == "-" then
+      throw (IO.userError "`diva verify --oracle` writes the program: give a file, or `-o FILE`")
+    let oracle ← oracleOf p (cmd.as! String)
+    let lean ← leanChecker p
+    -- 1. `synth`, if there are stubs
+    let src ← readSource file
+    let read := (← readerAt l p file).1
+    let stubs := (SynthOracle.stubs ((read.items src).toOption.getD [])).map (·.1)
+    if !stubs.isEmpty then
+      let r ← Commands.synthOracle oracle lean (rounds p) src (file := some file) (read := read)
+        (lang := l) (reread := readText l p) (save := saveProgram p)
+      printResult r
+      if r.code != 0 then return r.code
+      summary := summary.push s!"the oracle wrote the code of {names stubs}, and Lean proved it"
+      file := target
+    -- 1. `spec`, if a function with a contract calls a function without one
+    let src ← readSource file
+    let read := (← readerAt l p file).1
+    let items := (read.items src).toOption.getD []
+    let need := ContractOracle.toSpecify items
+    if !ContractOracle.noContract items && !need.isEmpty then
+      let r ← Commands.specOracle oracle lean (rounds p) src (file := some file) (read := read)
+        (lang := l) (reread := readText l p) (save := saveProgram p)
+      printResult r
+      if r.code != 0 then return r.code
+      summary := summary.push s!"the oracle wrote the contracts of {names need}, and Lean proved them"
+      file := target
+  -- 2. `check`
+  let src ← readSource file
+  let (read, types) ← readerAt l p file
+  let r := Commands.check src (file := some file) (read := read) (types := types)
+    (entries := entries p) (depth := depth p) (fuel := some (fuel p))
+  printResult r
+  let mut ok := r.code == 0
+  -- `check` says whether the absence of runtime errors is proved
+  summary := summary.push (if !ok then "the program may fail: see the messages of `check` above"
+    else if r.out == ["no runtime error is possible"] then "no runtime error is possible"
+    else "no runtime error found, but not proved: see the message of `check` above")
+  -- 3. `prove`, if a function has a contract
+  if !ContractOracle.noContract ((read.items src).toOption.getD []) then
+    let r := Commands.prove src (file := some file) (read := read) (depth := depth p)
+    if r.code != 0 then
+      printResult r
+      return r.code
+    match ← (← leanChecker p) ("\n".intercalate r.out) with
+    | none => summary := summary.push "Lean proved that the functions meet their contracts"
+    | some errors =>
+      for l in Commands.brokenRequires src (file := some file) (read := read) (types := types)
+          (depth := depth p) (fuel := some (fuel p)) ++ Commands.loopNotes src (read := read) do
+        IO.println l
+      IO.print errors
+      ok := false
+      summary := summary.push "Lean can't prove some contracts: see Lean's errors above"
+  IO.println ""
+  IO.println "summary:"
+  for l in summary do IO.println s!"  {l}"
+  return if ok then 0 else 1
+where
+  /-- The names `fs`, as `` `f`, `g` ``. -/
+  names (fs : List String) : String := ", ".intercalate (fs.map fun f => s!"`{f}`")
+
 /-- `diva` without a command: print the help. -/
 def runDiva (p : Parsed) : IO UInt32 := do
   p.printHelp
@@ -524,10 +603,37 @@ def synthCmd (l : Lang) : Cmd :=
     file : String; "The program (`-` reads the standard input)."
 ]
 
+def verifyOracleDoc :=
+  oracleDoc ++ " It writes the code of the stubs and the missing contracts, which Lean checks."
+
+/-- `verify`, for a file in the language `l`. -/
+def verifyCmd (l : Lang) : Cmd :=
+  let go := runVerify l
+  `[Cli|
+  verify VIA go;
+  "Run the commands that apply to the program, then print a summary: with `--oracle`, \
+   `synth` and `spec` (which update the file), then `check`, then `prove` if a function \
+   has a contract. Exits with 1 if a step fails."
+  FLAGS:
+    entry : Array String; entryDoc
+    depth : Nat; depthDoc
+    fuel : Nat; fuelDoc
+    oracle : String; verifyOracleDoc
+    rounds : Nat; roundsDoc
+    timeout : Nat; timeoutDoc
+    o, output : String; "With `--oracle`, write the program to this file, instead of changing the file given as argument."
+    lean : String; "The Lean file of the proofs to write (by default, in a temporary folder)."
+    quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
+  ARGS:
+    file : String; "The program (`-` reads the standard input, without `--oracle`)."
+]
+
 def ocamlCmd : Cmd :=
   let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
     printCmd .ocaml, checkCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
     specCmd .ocaml, synthCmd .ocaml, proveCmd .ocaml)
+  let verify := verifyCmd .ocaml
   `[Cli|
   ocaml VIA runDiva;
   "Run a command on an OCaml file: the OCaml compiler type-checks it, and DIVA's \
@@ -541,13 +647,15 @@ def ocamlCmd : Cmd :=
     cert;
     prove;
     spec;
-    synth
+    synth;
+    verify
 ]
 
 def cCmd : Cmd :=
   let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .c,
     printCmd .c, checkCmd .c, optCmd .c, hintsCmd .c, certCmd .c, specCmd .c,
     synthCmd .c, proveCmd .c)
+  let verify := verifyCmd .c
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
@@ -561,13 +669,15 @@ def cCmd : Cmd :=
     cert;
     prove;
     spec;
-    synth
+    synth;
+    verify
 ]
 
 def divaCmd : Cmd :=
   let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
     printCmd .diva, checkCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
     specCmd .diva, synthCmd .diva, proveCmd .diva)
+  let verify := verifyCmd .diva
   `[Cli|
   diva VIA runDiva; ["dev"]
   "A simple program verifier."
@@ -581,6 +691,7 @@ def divaCmd : Cmd :=
     prove;
     spec;
     synth;
+    verify;
     ocamlCmd;
     cCmd
 ]

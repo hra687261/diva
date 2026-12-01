@@ -60,3 +60,29 @@ accepted
 wrote spec.new
 [exit 0]
 
+$ diva ocaml verify --oracle ./llm.sh --lean verify.lean -o verify.new spec.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on verify.lean
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  double: (*@ r = double x
+    ensures r = x + x *)
+rejected by Lean
+  `double` may not meet its contract
+round 2: the oracle proposes
+  double: (*@ r = double x
+    requires 0 <= x && x <= 2000
+    ensures r = x + x *)
+accepted
+
+wrote verify.new
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[diva] running Lean on verify.lean
+
+summary:
+  the oracle wrote the contracts of `double`, and Lean proved them
+  no runtime error found, but not proved: see the message of `check` above
+  Lean proved that the functions meet their contracts
+[exit 0]
+

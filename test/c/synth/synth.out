@@ -46,3 +46,24 @@ accepted
 wrote synth.new
 [exit 0]
 
+$ diva c verify --oracle ./llm.sh --lean verify.lean -o verify.new synth.c
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on verify.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  max: { return a }
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: { return a; }
+rejected by Lean
+  `max` may not meet its contract
+round 3: the oracle proposes
+  max: { if (a > b) return a; return b; }
+accepted
+
+wrote verify.new
+error: offset 0: unexpected end of input
+[exit 1]
+
