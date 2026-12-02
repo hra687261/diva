@@ -272,7 +272,7 @@ structure Names where
   loopTypes : List (String × List Ty) := []
 
 /-- The type `int` of C: the integers of 32 bits. -/
-def intTy : Ty := .range IntType.int32.min IntType.int32.max
+def intTy : Ty := .machine IntType.int32
 
 /-- The translation of statements, which also gives each local of the function its own
     name. -/

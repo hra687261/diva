@@ -15,7 +15,7 @@ def check_range_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ ((-2147483648) ≤ a) ∧ (a ≤ 2147483647) ∧ ((0 ≤ a) ∧ (a ≤ 100))
+      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
       | _ => False
     post := fun
       | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ True

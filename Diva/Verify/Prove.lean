@@ -56,6 +56,14 @@ def binOp : BinOp → String
 def leanName (x : String) : String :=
   if x.all fun c => c.isAlphanum || c == '_' || c == '\'' then x else "«" ++ x ++ "»"
 
+/-- The Lean predicate (`Wp.lean`) that says that an integer is in the type `t`:
+    `isSInt32`, `isUInt8`, ... for 8, 16, 32 and 64 bits, else `isSInt n` or `isUInt n`. -/
+def intPred (t : IntType) : String :=
+  let name := if t.signed then "isSInt" else "isUInt"
+  match t.bits with
+  | 8 | 16 | 32 | 64 => s!"{name}{t.bits}"
+  | n => s!"({name} {n})"
+
 mutual
 
 /-- `t` as a Lean `Int`. `kinds` gives the kind of each name. -/
@@ -83,6 +91,7 @@ partial def propTerm (kinds : String → Kind) : Term → String
     if bools && op == .eq then s!"({propTerm kinds a} ↔ {propTerm kinds b})"
     else if bools && op == .ne then s!"(¬ ({propTerm kinds a} ↔ {propTerm kinds b}))"
     else s!"({intTerm kinds a} {binOp op} {intTerm kinds b})"
+  | .inRange t a => s!"({intPred t} {intTerm kinds a})"
   | t => intTerm kinds t
 
 end
@@ -158,9 +167,11 @@ def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := fa
       {post}
       | _, _ => False }"
 
-/-- The terms that say that the value of `x` has the type `ty`: `lo <= x` and `x <= hi`
-    for the integers from `lo` to `hi`, such as `int` in C. None for the other types. -/
+/-- The terms that say that the value of `x` has the type `ty`: `x` is in the machine
+    integer type, such as `int` of C, or between `lo` and `hi` for the integers from `lo`
+    to `hi`. None for the other types. -/
 def typeTerms (x : String) : Ty → List Term
+  | .machine t => [.inRange t (.var x)]
   | .range lo hi => [.binop .le (.int lo) (.var x), .binop .le (.var x) (.int hi)]
   | _ => []
 

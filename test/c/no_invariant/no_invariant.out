@@ -30,6 +30,27 @@ certificate checked by Lean: the program never fails
 $ diva c prove --check -o prove.lean no_invariant.c
 [diva] running Lean on prove.lean
 wrote prove.lean
-checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
-[exit 0]
+`halve` has a loop without a `loop invariant`: `prove` uses the invariant `True`
+`grow` has a loop without a `loop invariant`: `prove` uses the invariant `True`
+prove.lean:46:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -2147483649
+where
+ a := x
+prove.lean:46:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2147483648
+where
+ a := x
+prove.lean:74:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -2147483649
+where
+ a := x
+prove.lean:74:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2147483648
+where
+ a := x
+[exit 1]
 

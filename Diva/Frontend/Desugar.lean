@@ -26,6 +26,9 @@ def Term.toExpr (ren : List (String × String)) : Term → Expr
   | .or a b => .ite (a.toExpr ren) (.bool true) (b.toExpr ren)
   | .not a => notExpr (a.toExpr ren)
   | .length a => .listLen (a.toExpr ren)
+  | .inRange t a =>
+    let e := a.toExpr ren
+    .ite (.binop .le (.int t.min) e) (.binop .le e (.int t.max)) (.bool false)
 
 /-- The name of the `let` that checks a `requires` at the start of a function's body:
     `let %requires = assert t in body`. `check` recognises the check by this name, and

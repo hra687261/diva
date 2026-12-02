@@ -46,6 +46,7 @@ def rename (a b : String) : Term → Term
   | .or x y => .or (rename a b x) (rename a b y)
   | .not x => .not (rename a b x)
   | .length x => .length (rename a b x)
+  | .inRange t x => .inRange t (rename a b x)
   | t => t
 
 /-- A name of C in a contract. `requires`, `ensures` and `assigns` start a clause, so they

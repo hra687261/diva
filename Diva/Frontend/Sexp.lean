@@ -226,7 +226,7 @@ partial def expr (x : Sexp) : Except String LExpr := do
     return node (.ctorCase s.expr (← name c) (← name y) h.expr m.expr) [s, h, m]
   | "overflow", [bits, e] =>
     let e ← expr e
-    let t : IntType := ⟨← nat bits⟩
+    let t : IntType := { bits := ← nat bits }
     -- an operation whose result always fits, such as `mod` or a comparison, isn't checked
     return match e.expr with
       | .binop op _ _ => if Overflow.mayOverflow op then Overflow.wrap t e span else e

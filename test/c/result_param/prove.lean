@@ -15,11 +15,11 @@ def next_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (result : Int), arg₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ ((0 ≤ result) ∧ (result ≤ 100))
+      | [arg₀] => ∃ (result : Int), arg₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (result : Int) (result' : Int), arg₀ = .int result ∧ res₀ = .int result' ∧
-        ((-2147483648) ≤ result') ∧ (result' ≤ 2147483647) ∧ (result' = (result + 1))
+        (isSInt32 result') ∧ (result' = (result + 1))
       | _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/

@@ -21,25 +21,6 @@ integers without bound.
 
 namespace Diva
 
-/-- A type of integers with `bits` bits (at least 1): the integers from `-2^(bits-1)`
-    to `2^(bits-1) - 1`. -/
-structure IntType where
-  bits : Nat
-  deriving Inhabited, BEq, Repr
-
-namespace IntType
-
-def int63 : IntType := ⟨63⟩
-def int32 : IntType := ⟨32⟩
-def int64 : IntType := ⟨64⟩
-
-/-- The smallest integer of `t`. -/
-def min (t : IntType) : Int := -((2 ^ (t.bits - 1) : Nat) : Int)
-/-- The largest integer of `t`. -/
-def max (t : IntType) : Int := (2 ^ (t.bits - 1) : Nat) - 1
-
-end IntType
-
 namespace Overflow
 
 /-- The result of `op` may not fit in an integer type: `op` is `+`, `-`, `*` or `/`. -/

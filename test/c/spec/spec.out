@@ -25,12 +25,22 @@ $ diva c prove --check -o prove.lean spec.c
 wrote prove.lean
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  1 ≤ a ≤ 2147483647
+  a ≥ 2147483649
 where
  a := n
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  1 ≤ a ≤ 2147483647
+  a ≥ 2147483649
+where
+ a := n
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 1
+where
+ a := n
+prove.lean:31:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 1
 where
  a := n
 prove.lean:59:12: error: omega could not prove the goal:

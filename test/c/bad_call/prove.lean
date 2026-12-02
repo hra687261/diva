@@ -15,11 +15,11 @@ def twice_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((-2147483648) ≤ x) ∧ (x ≤ 2147483647) ∧ ((0 ≤ x) ∧ (x ≤ 1000))
+      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x ≤ 1000))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (2 * x))
+        (isSInt32 result) ∧ (result = (2 * x))
       | _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/

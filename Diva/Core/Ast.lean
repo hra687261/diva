@@ -162,6 +162,28 @@ theorem lams_splitLams (e : Expr) : lams (splitLams e).1 (splitLams e).2 = e := 
   | lam y b ih => simp [splitLams, ih]
   | _ => rfl
 
+/-- A type of machine integers, of `bits` bits (at least 1). A signed type has the
+    integers from `-2^(bits-1)` to `2^(bits-1) - 1`, and an unsigned one those from `0`
+    to `2^bits - 1`. -/
+structure IntType where
+  bits : Nat
+  signed : Bool := true
+  deriving Inhabited, BEq, Repr
+
+namespace IntType
+
+def int63 : IntType := { bits := 63 }
+def int32 : IntType := { bits := 32 }
+def int64 : IntType := { bits := 64 }
+
+/-- The smallest integer of `t`. -/
+def min (t : IntType) : Int := if t.signed then -((2 ^ (t.bits - 1) : Nat) : Int) else 0
+/-- The largest integer of `t`. -/
+def max (t : IntType) : Int :=
+  if t.signed then (2 ^ (t.bits - 1) : Nat) - 1 else (2 ^ t.bits : Nat) - 1
+
+end IntType
+
 /-- A term of a contract: integers, booleans, names, `+`, `-`, `*`, comparisons, `&&`,
     `||`, `not`, and `length l` for a list `l`. Contracts use a small part of Gospel, the
     specification language for OCaml: https://ocaml-gospel.github.io/gospel/ -/
@@ -175,6 +197,8 @@ inductive Term where
   | not : Term → Term
   /-- `length l`: the number of elements of the list `l`. -/
   | length : Term → Term
+  /-- `inRange t a`: the integer `a` is in the machine integer type `t`, such as `int` of C. -/
+  | inRange : IntType → Term → Term
   deriving Inhabited, Repr, BEq
 
 /-- The names used in `t`. -/
@@ -182,7 +206,7 @@ def Term.vars : Term → List String
   | .int _ | .bool _ => []
   | .var x => [x]
   | .binop _ a b | .and a b | .or a b => a.vars ++ b.vars
-  | .not a | .length a => a.vars
+  | .not a | .length a | .inRange _ a => a.vars
 
 /-- The kind of a name of a contract: an integer, a boolean or a list. -/
 inductive Kind where
@@ -192,7 +216,7 @@ inductive Kind where
 /-- The kind of the value of `t`, if `t` shows it: a name doesn't. -/
 def Term.kind? : Term → Option Kind
   | .int _ | .length _ => some .int
-  | .bool _ | .and .. | .or .. | .not _ => some .bool
+  | .bool _ | .and .. | .or .. | .not _ | .inRange .. => some .bool
   | .binop op _ _ => some (if op.isCmp then .bool else .int)
   | .var _ => none
 
@@ -205,6 +229,7 @@ def Term.kindsAt (k : Kind) : Term → List (String × Kind)
   | .and a b | .or a b => a.kindsAt .bool ++ b.kindsAt .bool
   | .not a => a.kindsAt .bool
   | .length a => a.kindsAt .list
+  | .inRange _ a => a.kindsAt .int
   | .binop op a b =>
     if op == .eq || op == .ne then
       match a.kind? <|> b.kind? with
@@ -223,6 +248,8 @@ inductive Ty where
   | int
   /-- The integers from `lo` to `hi`: `int` of C, `char`, `Int32.t`, `Int64.t` of OCaml. -/
   | range (lo hi : Int)
+  /-- A type of machine integers, such as `int` of C. -/
+  | machine (t : IntType)
   | bool | unit | ctor | fn
   | list (t : Ty)
   /-- A ref, with the type of its contents. -/

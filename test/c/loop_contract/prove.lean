@@ -12,9 +12,9 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((-2147483648) ≤ i) ∧ (i ≤ 2147483647) ∧ ((-2147483648) ≤ s) ∧ (s ≤ 2147483647)
+        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ (isSInt32 i) ∧ (isSInt32 s)
         | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result ≥ 0) }
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ (result ≥ 0) }
   | _ => none
 
 /-- `let sum n = ...`, with its contract. -/
@@ -26,11 +26,11 @@ def sum_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result ≥ 0)
+        (isSInt32 result) ∧ (result ≥ 0)
       | _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/

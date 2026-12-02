@@ -10,7 +10,7 @@ open Diva Commands
 #guard IntType.int64.max == 9223372036854775807
 
 /-- DIVA's parser, with integers of `bits` bits. -/
-def bitsReader (bits : Nat) : Reader := parseItemsLoc.withIntTy (some ⟨bits⟩)
+def bitsReader (bits : Nat) : Reader := parseItemsLoc.withIntTy (some { bits })
 
 /-- The program `s` as DIVA reads it, with integers of `bits` bits. -/
 def checked (bits : Nat) (s : String) : String :=

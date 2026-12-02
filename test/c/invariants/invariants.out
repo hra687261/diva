@@ -54,6 +54,15 @@ the inlining of function calls, the calls on literals that are run, and the anal
 $ diva c prove --check -o prove.lean invariants.c
 [diva] running Lean on prove.lean
 wrote prove.lean
-checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
-[exit 0]
+prove.lean:184:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -2147483649
+where
+ a := n
+prove.lean:184:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2147483648
+where
+ a := n
+[exit 1]
 

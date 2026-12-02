@@ -33,6 +33,7 @@ partial def flat [Inhabited A] : Ty → Flat A
   | .ref _ => Flat.top
   | .int => Flat.ofInt AbsDomain.top
   | .range lo hi => Flat.ofInt (AbsDomain.join (const lo) (const hi))
+  | .machine t => Flat.ofInt (AbsDomain.join (const t.min) (const t.max))
   | .bool => Flat.bools true true
   | .unit => Flat.unitV
   | .ctor => Flat.ctorV
