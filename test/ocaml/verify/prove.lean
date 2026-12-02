@@ -27,7 +27,7 @@ def abs_fn : RecFun where
 theorem abs_body : abs_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -56,7 +56,7 @@ def dist_fn : RecFun where
 theorem dist_body : dist_fn.BodyOk .none [abs_fn] := by
   intro va₀ va₁ μ ⟨a, b, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -85,7 +85,7 @@ def close_fn : RecFun where
 theorem close_body : close_fn.BodyOk .none [dist_fn, abs_fn] := by
   intro va₀ va₁ va₂ μ ⟨a, b, d, hva₀, hva₁, hva₂, hpre⟩
   subst hva₀ hva₁ hva₂
-  simp [close_fn, dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [close_fn, dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy

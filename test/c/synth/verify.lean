@@ -27,7 +27,7 @@ def max_fn : RecFun where
 theorem max_body : max_fn.BodyOk .none [] := by
   intro va₀ va₁ μ ⟨a, b, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [max_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [max_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy

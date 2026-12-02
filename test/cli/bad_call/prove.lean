@@ -26,7 +26,7 @@ def inv_fn : RecFun where
 theorem inv_body : inv_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy

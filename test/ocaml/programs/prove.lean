@@ -38,7 +38,7 @@ def fact_fn : RecFun where
 theorem fact_body : fact_fn.BodyOk .none [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [fact_fn, sum_to_val, safe_head_val, head_val, length_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [fact_fn, sum_to_val, safe_head_val, head_val, length_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `fact` meets its contract: every call of `fact` on arguments that satisfy

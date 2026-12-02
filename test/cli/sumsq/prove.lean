@@ -27,7 +27,7 @@ def sumsq_fn : RecFun where
 theorem sumsq_body : sumsq_fn.BodyOk .none [] := by
   intro va₀ va₁ μ ⟨n, acc, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [sumsq_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [sumsq_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy

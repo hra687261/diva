@@ -25,7 +25,7 @@ def check_range_fn : RecFun where
 theorem check_range_body : check_range_fn.BodyOk .none [] := by
   intro va μ ⟨a, hva, hpre⟩
   subst hva
-  simp [check_range_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [check_range_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `check_range` meets its contract: every call of `check_range` on arguments that satisfy

@@ -331,8 +331,10 @@ def defaultProof (xs : List String) (simps : String) (kinds : String → Kind :=
     | .int => none
     | .bool => some s!"\n  cases {x}"
     | .list => some s!"\n  cases {v}"
-  -- with cases, `simp` also simplifies `hpre`, where each case puts a value
-  let simp := if cases.isEmpty then s!"simp [{simps}]" else s!"all_goals simp [{simps}] at *"
+  -- `simp` also simplifies `hpre`, so that `omega` sees the bounds of the types, such as
+  -- `isSInt32 a`. With cases, each case also puts a value in `hpre`.
+  let simp := if cases.isEmpty then s!"simp [{simps}] at hpre ⊢"
+    else s!"all_goals simp [{simps}] at *"
   -- a list parameter: the goals are about its tail too (`split_lists`)
   let last := if xs.any (kinds · == .list) then "split_lists"
     else if loops then "split_subst_omega" else "split_omega"

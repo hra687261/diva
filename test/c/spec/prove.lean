@@ -26,7 +26,7 @@ def count_fn : RecFun where
 theorem count_body : count_fn.BodyOk .none [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -54,7 +54,7 @@ def sum2_fn : RecFun where
 theorem sum2_body : sum2_fn.BodyOk .none [count_fn] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [sum2_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [sum2_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy

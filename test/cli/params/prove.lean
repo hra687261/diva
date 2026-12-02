@@ -27,7 +27,7 @@ def mul_fn : RecFun where
 theorem mul_body : mul_fn.BodyOk .none [] := by
   intro va₀ va₁ μ ⟨a, b, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `mul` meets its contract: every call of `mul` on arguments that satisfy
@@ -56,7 +56,7 @@ def max_fn : RecFun where
 theorem max_body : max_fn.BodyOk .none [mul_fn] := by
   intro va₀ va₁ μ ⟨a, b, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -85,7 +85,7 @@ def max3_fn : RecFun where
 theorem max3_body : max3_fn.BodyOk .none [max_fn, mul_fn] := by
   intro va₀ va₁ va₂ μ ⟨a, b, c, hva₀, hva₁, hva₂, hpre⟩
   subst hva₀ hva₁ hva₂
-  simp [max3_fn, max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [max3_fn, max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `max3` meets its contract: every call of `max3` on arguments that satisfy
@@ -114,7 +114,7 @@ def area_fn : RecFun where
 theorem area_body : area_fn.BodyOk .none [max3_fn, max_fn, mul_fn] := by
   intro va₀ va₁ μ ⟨w, h, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [area_fn, max3_fn, max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [area_fn, max3_fn, max_fn, mul_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `area` meets its contract: every call of `area` on arguments that satisfy

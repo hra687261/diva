@@ -27,7 +27,7 @@ def half_fn : RecFun where
 theorem half_body : half_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
@@ -56,7 +56,7 @@ def inv_fn : RecFun where
 theorem inv_body : inv_fn.BodyOk .none [half_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [inv_fn, half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [inv_fn, half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -87,7 +87,7 @@ def f_fn : RecFun where
 theorem f_body : f_fn.BodyOk .none [inv_fn, half_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [f_fn, unused_val, inv_fn, half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [f_fn, unused_val, inv_fn, half_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `f` meets its contract: every call of `f` on arguments that satisfy

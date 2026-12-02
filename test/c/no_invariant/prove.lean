@@ -42,7 +42,7 @@ def halve_fn : RecFun where
 theorem halve_body : halve_fn.BodyOk loopContracts [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `halve` meets its contract: every call of `halve` on arguments that satisfy
@@ -70,7 +70,7 @@ def grow_fn : RecFun where
 theorem grow_body : grow_fn.BodyOk loopContracts [halve_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `grow` meets its contract: every call of `grow` on arguments that satisfy

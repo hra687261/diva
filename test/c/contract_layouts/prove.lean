@@ -26,7 +26,7 @@ def line_comments_fn : RecFun where
 theorem line_comments_body : line_comments_fn.BodyOk .none [] := by
   intro va μ ⟨y, hva, hpre⟩
   subst hva
-  simp [line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `line_comments` meets its contract: every call of `line_comments` on arguments that satisfy
@@ -54,7 +54,7 @@ def comment_after_fn : RecFun where
 theorem comment_after_body : comment_after_fn.BodyOk .none [line_comments_fn] := by
   intro va μ ⟨z, hva, hpre⟩
   subst hva
-  simp [comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `comment_after` meets its contract: every call of `comment_after` on arguments that satisfy
@@ -82,7 +82,7 @@ def on_prototype_fn : RecFun where
 theorem on_prototype_body : on_prototype_fn.BodyOk .none [comment_after_fn, line_comments_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [on_prototype_fn, comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [on_prototype_fn, comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `on_prototype` meets its contract: every call of `on_prototype` on arguments that satisfy

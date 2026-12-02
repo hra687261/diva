@@ -23,7 +23,12 @@ $ diva c prove --check -o prove.lean synth.c
 [diva] running Lean on prove.lean
 wrote prove.lean
 prove.lean:31:12: error: omega could not prove the goal:
-No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ d ≤ 2147483647
+  -2147483648 ≤ c ≤ 2147483647
+where
+ c := a
+ d := b
 [exit 1]
 
 $ diva c synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.c
@@ -41,40 +46,10 @@ rejected by Lean
   `max` may not meet its contract
 round 3: the oracle proposes
   max: { if (a > b) return a; return b; }
-rejected by Lean
-  `max` may not meet its contract
-`max` may not meet its contract
-Lean's errors:
-prove.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≤ -2147483649
-  c - d ≥ 1
-where
- c := a
- d := b
-prove.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
-  c - d ≥ 1
-where
- c := a
- d := b
-prove.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≤ -2147483649
-  c - d ≥ 0
-where
- c := b
- d := a
-prove.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
-  c - d ≥ 0
-where
- c := b
- d := a
+accepted
 
-[exit 1]
+wrote synth.new
+[exit 0]
 
 $ diva c verify --oracle ./llm.sh --lean verify.lean -o verify.new synth.c
 [diva] asking the oracle `./llm.sh` (question 1)
@@ -91,38 +66,9 @@ rejected by Lean
   `max` may not meet its contract
 round 3: the oracle proposes
   max: { if (a > b) return a; return b; }
-rejected by Lean
-  `max` may not meet its contract
-`max` may not meet its contract
-Lean's errors:
-verify.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≤ -2147483649
-  c - d ≥ 1
-where
- c := a
- d := b
-verify.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
-  c - d ≥ 1
-where
- c := a
- d := b
-verify.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≤ -2147483649
-  c - d ≥ 0
-where
- c := b
- d := a
-verify.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
-  c - d ≥ 0
-where
- c := b
- d := a
+accepted
 
+wrote verify.new
+error: offset 0: unexpected end of input
 [exit 1]
 

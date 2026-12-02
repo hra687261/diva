@@ -37,7 +37,7 @@ def count_fn : RecFun where
 theorem count_body : count_fn.BodyOk loopContracts [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy

@@ -67,7 +67,7 @@ def count_fn : RecFun where
 theorem count_body : count_fn.BodyOk loopContracts [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -95,7 +95,7 @@ def twice_fn : RecFun where
 theorem twice_body : twice_fn.BodyOk loopContracts [count_fn] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -123,7 +123,7 @@ def down_fn : RecFun where
 theorem down_body : down_fn.BodyOk loopContracts [twice_fn, count_fn] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `down` meets its contract: every call of `down` on arguments that satisfy
@@ -151,7 +151,7 @@ def tens_fn : RecFun where
 theorem tens_body : tens_fn.BodyOk loopContracts [down_fn, twice_fn, count_fn] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `tens` meets its contract: every call of `tens` on arguments that satisfy
@@ -180,7 +180,7 @@ def steps_fn : RecFun where
 theorem steps_body : steps_fn.BodyOk loopContracts [tens_fn, down_fn, twice_fn, count_fn] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [steps_fn, tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [steps_fn, tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `steps` meets its contract: every call of `steps` on arguments that satisfy

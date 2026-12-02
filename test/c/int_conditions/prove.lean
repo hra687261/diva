@@ -26,7 +26,7 @@ def inv_fn : RecFun where
 theorem inv_body : inv_fn.BodyOk .none [] := by
   intro va μ ⟨d, hva, hpre⟩
   subst hva
-  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -54,7 +54,7 @@ def one_fn : RecFun where
 theorem one_body : one_fn.BodyOk .none [inv_fn] := by
   intro va μ ⟨z, hva, hpre⟩
   subst hva
-  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `one` meets its contract: every call of `one` on arguments that satisfy

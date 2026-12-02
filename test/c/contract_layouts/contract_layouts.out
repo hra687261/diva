@@ -35,7 +35,7 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 10
   b - c ≤ -1
-  a ≥ 1
+  1 ≤ a ≤ 2147483647
 where
  a := y
  b := Int.tdiv 10 y
@@ -44,7 +44,7 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -2147483649
   0 ≤ b ≤ 10
-  a ≥ 1
+  1 ≤ a ≤ 2147483647
 where
  a := y
  b := Int.tdiv 10 y
@@ -53,7 +53,7 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 2147483648
   0 ≤ b ≤ 10
-  a ≥ 1
+  1 ≤ a ≤ 2147483647
 where
  a := y
  b := Int.tdiv 10 y

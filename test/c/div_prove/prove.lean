@@ -26,7 +26,7 @@ def share_fn : RecFun where
 theorem share_body : share_fn.BodyOk .none [] := by
   intro va μ ⟨a, hva, hpre⟩
   subst hva
-  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy
