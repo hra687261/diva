@@ -34,7 +34,7 @@ theorem sum_body : sum_fn.BodyOk .none [] := by
 theorem sum_correct : sum_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sum_body⟩
 
-/-- The obligation of the top-level expression `(sum 10)`. Each call in it must
+/-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum_fn] (.app (.var "sum") (.int 10)) (fun _ _ => True) [("sum", sum_fn.clos)] μ := by

@@ -20,6 +20,9 @@ already named `result`, it becomes `result'` instead, then `result''`, and so on
 (`resultName`). The clauses are `requires`, `ensures`,
 and `assigns \nothing`, which always holds: the functions that DIVA reads change only their
 locals.
+
+Just before a loop, an annotation `/*@ loop invariant t; ... */` gives the invariants of
+the loop (`parseInvariants`). They may name the locals in scope at the loop.
 -/
 
 namespace Diva.Acsl
@@ -218,6 +221,20 @@ def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
       let res := resultName params
       .ok { sp with result := res, ensures := ensures.map (rename result res), requires,
                     requiresSpans }
+  | .error err => .error (start + err.pos.byteIdx, "parse error")
+
+/-- The clauses `loop invariant t;` of an annotation before a loop, up to its `*/`. -/
+partial def invariantClauses : P (List Term) :=
+  (do symbol "*/"; return []) <|>
+  (do keyword "loop"; keyword "invariant"; let t ← term; symbol ";"
+      return t :: (← invariantClauses))
+
+/-- Parse the annotation `s` before a loop: `/*@ loop invariant t; ... */`. `s` starts at
+    the byte `start` of the file. The invariants are conditions, read as in C (`asCond`).
+    Their names aren't checked here: they are the locals around the loop. -/
+def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Term) :=
+  match (whitespace *> symbol "/*@" *> invariantClauses <* endOfInput).parseString s with
+  | .ok ts => (ts.mapM asCond).mapError (start, ·)
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 end Diva.Acsl

@@ -30,8 +30,7 @@ integer programs, `simp [wp]` then `omega` usually does it.
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists (`[]`, `::`
 and `match`), calls of the functions of `Γ` with all their arguments, and `let rec` with
-one parameter. On any
-other construct, `wp` is `False`.
+a contract in `S`. On any other construct, `wp` is `False`.
 -/
 
 namespace Diva
@@ -42,8 +41,10 @@ structure FunSpec where
   pre : List Value → Prop
   post : List Value → Value → Prop
 
-/-- The contracts of the functions defined by `let rec`, by function name. -/
-abbrev Contracts := String → Option FunSpec
+/-- The contracts of the functions defined by `let rec`, by function name. A contract
+    may read the environment where its function is defined. A loop of C is a function
+    defined by `let rec`: its invariant can name the locals around the loop. -/
+abbrev Contracts := String → Option (Env → FunSpec)
 
 /-- No function has a contract. -/
 def Contracts.none : Contracts := fun _ => Option.none
@@ -105,6 +106,8 @@ abbrev CPost := Callee → Store → Prop
   | .after g vs E p ps => g.stepResult (vs ++ [va]) ((p, va) :: E) K μ ps
   | .val _ => False
 
+mutual
+
 /-- The weakest precondition of `e` for the postcondition `K`, from `ρ` and `μ`. `Γ`
     lists the functions with a contract that `e` can call, innermost first. -/
 def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Prop
@@ -141,21 +144,42 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
     wp S Γ a (fun ca μ₁ => wp S Γ b K ((x, ca.value) :: ρ) μ₁) ρ μ
   | Γ, .assert c, K, ρ, μ =>
     wp S Γ c (fun cc μ₁ => cc.value = .bool true ∧ K (.val .unit) μ₁) ρ μ
-  -- `f` has a contract `sp`. The body meets it, assuming it at recursive calls. Then
-  -- `e₂` runs with `f` defined. Here `f` has one parameter.
+  -- `f` has a contract `c ρ`, which may read the environment `ρ` where `f` is defined.
+  -- For every first argument `va`, the body meets the contract (as in `wpBody`). It
+  -- assumes the contract at recursive calls: `g`, which is `f`, is added to `Γ`. Then
+  -- `e₂` runs with `f` defined. `let rec f x y = b` is `let rec f x = fun y -> b`.
   | Γ, .letrec f x body e₂, K, ρ, μ =>
-    ∃ sp, S f = some sp ∧ -- There exists a contract `sp` for `f`
-      (∀ va μ₁, sp.pre [va] →
-        wp S (⟨f, some f, x, [], body, ρ, sp⟩ :: Γ) body (fun c _ => sp.post [va] c.value)
-          (callEnv (some f) x body ρ va) μ₁) ∧
-      -- body meets the `f`'s contract `sp`
-      -- `f` is added to `Γ` for recursive calls
-      -- `μ₁` is any store because the function can be called with any store
-      wp S (⟨f, some f, x, [], body, ρ, sp⟩ :: Γ) e₂ K ((f, .clos (some f) x body ρ) :: ρ) μ
+    ∃ c, S f = some c ∧
+      let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩
+      (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv (some f) x body ρ va) body
+        else ∀ μ₁, (c ρ).pre [va] →
+          wp S (g :: Γ) body (fun c' _ => (c ρ).post [va] c'.value) (callEnv (some f) x body ρ va) μ₁) ∧
+      wp S (g :: Γ) e₂ K ((f, .clos (some f) x body ρ) :: ρ) μ
   -- the call of what `fn` gives, on what `a` gives (`Callee.step`)
   | Γ, .app fn a, K, ρ, μ =>
     wp S Γ fn (fun cf μ₁ => wp S Γ a (fun ca μ₂ => cf.step ca.value K μ₂) ρ μ₁) ρ μ
   | _, _, _, _, _ => False
+
+/-- `wpBody` for a body `fun y -> b`: for every `y`, the proof obligation of `b`. The arguments
+    `vs` come before `y`. Each call is on a part of the body, so the recursion is
+    structural and `simp` can unfold it. -/
+def wpFun (S : Contracts) (Γ : List RecFun) (sp : FunSpec) :
+    List Value → Env → Expr → Prop
+  | vs, E, .lam y b => ∀ v,
+    if b.isLam then wpFun S Γ sp (vs ++ [v]) ((y, v) :: E) b
+    else ∀ μ, sp.pre (vs ++ [v]) →
+      wp S Γ b (fun c _ => sp.post (vs ++ [v]) c.value) ((y, v) :: E) μ
+  | _, _, _ => True
+
+end
+
+/-- The proof obligation of a function with the contract `sp` and the body `b`: what Lean
+    must prove so that the function meets `sp`. If the arguments `vs` satisfy `sp.pre`, `b`
+    meets `sp.post`. If `b` is a `fun`, see `wpFun`. -/
+def wpBody (S : Contracts) (Γ : List RecFun) (sp : FunSpec) (vs : List Value) (E : Env)
+    (b : Expr) : Prop :=
+  if b.isLam then wpFun S Γ sp vs E b
+  else ∀ μ, sp.pre vs → wp S Γ b (fun c _ => sp.post vs c.value) E μ
 
 /-- The proof obligation of `g`, after the arguments `vs`, in the environment `E`. `ps`
     are the parameters that have no argument yet. For all their arguments, if all the
@@ -188,8 +212,39 @@ theorem Verified.of_mem {S : Contracts} {g : RecFun} :
     | head => exact ⟨Γ, hv⟩
     | tail _ hg => exact Verified.of_mem hv.1 hg
 
+/-- The proof obligation `wpBody` of the body `b` gives `BodyFrom`, for a function `g` whose
+    parameters after `vs` are those of `b`, and whose body is what comes after them. -/
+theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun} :
+    ∀ (b : Expr) {vs : List Value} {E : Env}, wpBody S (g :: Γ) g.spec vs E b →
+    (splitLams b).2 = g.body → g.BodyFrom S Γ vs E (splitLams b).1 := by
+  intro b
+  induction b with
+  | lam y b ih =>
+    intro vs E h hbody v
+    -- `b` is the rest of the body, after `y`
+    have hv : wpBody S (g :: Γ) g.spec (vs ++ [v]) ((y, v) :: E) b := h v
+    exact ih hv hbody
+  | _ =>
+    intro vs E h hbody
+    simp only [wpBody, Expr.isLam] at h
+    simp only [splitLams] at hbody ⊢
+    intro μ hpre
+    rw [← hbody]
+    exact h μ hpre
+
+/-- The proof obligation of `let rec f x = body` in `wp` gives `BodyOk` for `f`, as a `RecFun`. -/
+theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : String} {body : Expr}
+    {ρ : Env} {sp : FunSpec}
+    (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ :: Γ) sp
+      [va] (callEnv (some f) x body ρ va) body) :
+    RecFun.BodyOk ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ S Γ := by
+  intro v
+  have hv := RecFun.bodyFrom_of_wpBody body (h v) rfl
+  simp only [RecFun.env₁, lams_splitLams]
+  exact hv
+
 /-- What `wp_sound` knows about a `Callee` that a run gives. For a function `g` after
-    some arguments, `g` meets its contract, and its obligation holds after these
+    some arguments, `g` meets its contract, and its proof obligation holds after these
     arguments. -/
 def Callee.Valid (S : Contracts) : Callee → Prop
   | .start g => ∃ Γ', Verified S (g :: Γ')
@@ -391,9 +446,11 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     cases rc
   | @letrec f x body ρ _ _ _ _ _ ih =>
     intro Γ K hv hw
-    obtain ⟨sp, _, hbody, he⟩ := hw
+    obtain ⟨c, _, hbody, he⟩ := hw
     -- `f` meets its contract, so `Γ` with `f` is verified
-    have hv' : Verified S (⟨f, some f, x, [], body, ρ, sp⟩ :: Γ) := ⟨hv, hbody⟩
+    have hv' : Verified S
+        (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩ :: Γ) :=
+      ⟨hv, RecFun.bodyOk_of_wp hbody⟩
     exact ih _ K hv' he
   | app _ _ hb ihf iha ihb =>
     intro Γ K hv hw
@@ -525,6 +582,13 @@ elab "tdiv_facts" : tactic => withMainContext do
 macro "split_omega" : tactic =>
   `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> (tdiv_facts; omega))
 
+/-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
+    goal is simplified again. The contract of a loop gives such equations: `wp` names the
+    arguments of the loop, such as `va`, before its `pre` gives `va = .int i`. -/
+macro "split_subst_omega" : tactic =>
+  `(tactic| (repeat' (first | (intro h; subst h; try simp) | (intro) | (apply And.intro))) <;>
+    (tdiv_facts; omega))
+
 /-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
     function on lists. As `split_omega`, and also:
     - an equation `t = h :: r` that `intro` gives is substituted, then the hypotheses are
@@ -576,7 +640,7 @@ def RecFun.MeetsFrom (g : RecFun) : List Value → Env → List String → Prop
 def RecFun.Meets (g : RecFun) : Prop :=
   ∀ v, g.MeetsFrom [v] (g.env₁ v) g.rest
 
-/-- The obligation of `g` after the arguments `vs` (`BodyFrom`) gives `MeetsFrom`. -/
+/-- The proof obligation of `g` after the arguments `vs` (`BodyFrom`) gives `MeetsFrom`. -/
 theorem RecFun.meetsFrom_of_bodyFrom {S : Contracts} {g : RecFun} {Γ : List RecFun}
     (h : Verified S (g :: Γ)) :
     ∀ {ps : List String} {vs : List Value} {E : Env},

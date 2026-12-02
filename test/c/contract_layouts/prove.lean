@@ -90,7 +90,7 @@ theorem on_prototype_body : on_prototype_fn.BodyOk .none [comment_after_fn, line
 theorem on_prototype_correct : on_prototype_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [comment_after_fn, line_comments_fn]) ⟨⟨⟨trivial, line_comments_body⟩, comment_after_body⟩, on_prototype_body⟩
 
-/-- The obligation of the top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
+/-- The proof obligation of the top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [on_prototype_fn, comment_after_fn, line_comments_fn] (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "on_prototype") (.int 0)) (.app (.var "line_comments") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "comment_after") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("on_prototype", on_prototype_fn.clos), ("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)] μ := by

@@ -34,7 +34,7 @@ theorem next_body : next_fn.BodyOk .none [] := by
 theorem next_correct : next_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, next_body⟩
 
-/-- The obligation of the top-level expression `(next 3)`. Each call in it must
+/-- The proof obligation of the top-level expression `(next 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next_fn] (.app (.var "next") (.int 3)) (fun _ _ => True) [("next", next_fn.clos)] μ := by

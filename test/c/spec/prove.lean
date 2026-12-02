@@ -62,7 +62,7 @@ theorem sum2_body : sum2_fn.BodyOk .none [count_fn] := by
 theorem sum2_correct : sum2_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [count_fn]) ⟨⟨trivial, count_body⟩, sum2_body⟩
 
-/-- The obligation of the top-level expression `(sum2 3)`. Each call in it must
+/-- The proof obligation of the top-level expression `(sum2 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum2_fn, count_fn] (.app (.var "sum2") (.int 3)) (fun _ _ => True) [("sum2", sum2_fn.clos), ("count", count_fn.clos)] μ := by

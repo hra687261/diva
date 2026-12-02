@@ -34,7 +34,7 @@ theorem inv_body : inv_fn.BodyOk .none [] := by
 theorem inv_correct : inv_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, inv_body⟩
 
-/-- The obligation of the top-level expression `(inv 0)`. Each call in it must
+/-- The proof obligation of the top-level expression `(inv 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inv_fn] (.app (.var "inv") (.int 0)) (fun _ _ => True) [("inv", inv_fn.clos)] μ := by

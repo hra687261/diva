@@ -34,7 +34,7 @@ theorem clamp_body : clamp_fn.BodyOk .none [] := by
 theorem clamp_correct : clamp_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, clamp_body⟩
 
-/-- The obligation of the top-level expression `(clamp 150)`. Each call in it must
+/-- The proof obligation of the top-level expression `(clamp 150)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [clamp_fn] (.app (.var "clamp") (.int 150)) (fun _ _ => True) [("clamp", clamp_fn.clos)] μ := by

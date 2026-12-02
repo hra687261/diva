@@ -33,7 +33,7 @@ theorem check_range_body : check_range_fn.BodyOk .none [] := by
 theorem check_range_correct : check_range_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, check_range_body⟩
 
-/-- The obligation of the top-level expression `(let _ = (check_range 3) in 0)`. Each call in it must
+/-- The proof obligation of the top-level expression `(let _ = (check_range 3) in 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [check_range_fn] (.letin "_" (.app (.var "check_range") (.int 3)) (.int 0)) (fun _ _ => True) [("check_range", check_range_fn.clos)] μ := by

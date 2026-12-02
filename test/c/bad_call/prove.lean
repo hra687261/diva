@@ -34,7 +34,7 @@ theorem twice_body : twice_fn.BodyOk .none [] := by
 theorem twice_correct : twice_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, twice_body⟩
 
-/-- The obligation of the top-level expression `(twice 2000)`. Each call in it must
+/-- The proof obligation of the top-level expression `(twice 2000)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice_fn] (.app (.var "twice") (.int 2000)) (fun _ _ => True) [("twice", twice_fn.clos)] μ := by

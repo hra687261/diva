@@ -42,8 +42,8 @@ def intTerms (x : String) (a : Flat Itv) : Option (List Term) :=
     function: its name if it can call itself, and the names of its parameters. `none`
     for a declaration that isn't a function, and for `;; e`. -/
 def topDecls : Expr → List (Option (Option String × List String))
-  | .letrec f x b e₂ => some (some f, x :: (Prove.moreParams b).1) :: topDecls e₂
-  | .letin _ (.lam x b) e₂ => some (none, x :: (Prove.moreParams b).1) :: topDecls e₂
+  | .letrec f x b e₂ => some (some f, x :: (splitLams b).1) :: topDecls e₂
+  | .letin _ (.lam x b) e₂ => some (none, x :: (splitLams b).1) :: topDecls e₂
   | .letin _ _ e₂ => none :: topDecls e₂
   | _ => []
 
@@ -53,8 +53,8 @@ def topDecls : Expr → List (Option (Option String × List String))
 def contractOf (H : Hints Itv) (b : Binding) (f : Option String) (xs : List String) :
     Option Spec := do
   let (x, rest) ← match b with
-    | .recFn _ x e => some (x, (Prove.moreParams e).1)
-    | .val _ (.lam x e) => some (x, (Prove.moreParams e).1)
+    | .recFn _ x e => some (x, (splitLams e).1)
+    | .val _ (.lam x e) => some (x, (splitLams e).1)
     | .val _ _ => none
   let params := x :: rest
   let requires ← (params.zip xs).mapM fun (p, p') => intTerms p (H.param p')

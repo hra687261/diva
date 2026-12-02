@@ -62,7 +62,7 @@ theorem quad_body : quad_fn.BodyOk .none [double_fn] := by
 theorem quad_correct : quad_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [double_fn]) ⟨⟨trivial, double_body⟩, quad_body⟩
 
-/-- The obligation of the top-level expression `(quad 3)`. Each call in it must
+/-- The proof obligation of the top-level expression `(quad 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad_fn, double_fn] (.app (.var "quad") (.int 3)) (fun _ _ => True) [("quad", quad_fn.clos), ("double", double_fn.clos)] μ := by

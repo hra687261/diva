@@ -116,22 +116,22 @@ def check (src : String) (file : Option String := none)
     let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
-/-- `e` has a loop: a `let rec` inside it, such as the loops of C. -/
-partial def hasLoop (e : Expr) : Bool :=
+/-- `e` contains a `let rec` whose name isn't in `invs`. The C frontend turns each C loop
+    into a `let rec`, and `invs` lists the loops that have a `loop invariant`. -/
+partial def hasLoop (invs : List String) (e : Expr) : Bool :=
   match e with
-  | .letrec .. => true
-  | e => e.kids.any hasLoop
+  | .letrec f _ a b => !invs.contains f || hasLoop invs a || hasLoop invs b
+  | e => e.kids.any (hasLoop invs)
 
-/-- A line for each function of `src` that has a contract and a loop: `prove` can't prove
-    it, since loops would need invariants, which contracts don't have yet. `diva prove`
-    prints them when Lean rejects its proofs. -/
+/-- A line for each function of `src` that has a contract and a loop without an invariant:
+    `prove` can't prove it. `diva prove` prints them when Lean rejects its proofs. -/
 def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun
-    | .decl (.val f e) (some _) | .decl (.recFn f _ e) (some _) =>
-      if hasLoop e then
-        some s!"`{Report.clean f}` has a loop: `prove` can't prove it yet (no loop invariants)"
+    | .decl (.val f e) (some sp) | .decl (.recFn f _ e) (some sp) =>
+      if hasLoop (sp.invariants.map (·.1)) e then
+        some s!"`{Report.clean f}` has a loop without a `loop invariant`: `prove` can't prove it"
       else none
     | _ => none
 

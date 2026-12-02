@@ -62,7 +62,7 @@ theorem one_body : one_fn.BodyOk .none [inv_fn] := by
 theorem one_correct : one_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [inv_fn]) ⟨⟨trivial, inv_body⟩, one_body⟩
 
-/-- The obligation of the top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
+/-- The proof obligation of the top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [one_fn, inv_fn] (.letin "%r" (.binop .add (.app (.var "one") (.int 0)) (.app (.var "inv") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("one", one_fn.clos), ("inv", inv_fn.clos)] μ := by

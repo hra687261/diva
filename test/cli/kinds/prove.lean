@@ -123,7 +123,7 @@ theorem at_least_two_body : at_least_two_fn.BodyOk .none [is_empty_fn, negate_fn
 theorem at_least_two_correct : at_least_two_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [is_empty_fn, negate_fn, pick_fn]) ⟨⟨⟨⟨trivial, pick_body⟩, negate_body⟩, is_empty_body⟩, at_least_two_body⟩
 
-/-- The obligation of the top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))`. Each call in it must
+/-- The proof obligation of the top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [at_least_two_fn, is_empty_fn, negate_fn, pick_fn] (.binop .add (.binop .add (.app (.app (.app (.var "pick") (.app (.var "negate") (.bool false))) (.int 1)) (.int 2)) (.app (.var "at_least_two") (.cons (.int 3) (.cons (.int 4) .nil)))) (.ite (.app (.var "is_empty") .nil) (.int 1) (.int 0))) (fun _ _ => True) [("at_least_two", at_least_two_fn.clos), ("is_empty", is_empty_fn.clos), ("negate", negate_fn.clos), ("pick", pick_fn.clos)] μ := by

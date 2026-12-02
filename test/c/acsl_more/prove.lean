@@ -34,7 +34,7 @@ theorem fold_body : fold_fn.BodyOk .none [] := by
 theorem fold_correct : fold_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, fold_body⟩
 
-/-- The obligation of the top-level expression `(fold 70)`. Each call in it must
+/-- The proof obligation of the top-level expression `(fold 70)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold_fn] (.app (.var "fold") (.int 70)) (fun _ _ => True) [("fold", fold_fn.clos)] μ := by

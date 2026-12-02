@@ -34,7 +34,7 @@ theorem twice_body : twice_fn.BodyOk .none [] := by
 theorem twice_correct : twice_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, twice_body⟩
 
-/-- The obligation of the top-level expression `(let %r = ((twice 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
+/-- The proof obligation of the top-level expression `(let %r = ((twice 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice_fn] (.letin "%r" (.binop .add (.app (.var "twice") (.int 3)) (.app (.var "twice") (.int 4))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("twice", twice_fn.clos)] μ := by

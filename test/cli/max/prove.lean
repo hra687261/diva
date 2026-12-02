@@ -35,7 +35,7 @@ theorem max_body : max_fn.BodyOk .none [] := by
 theorem max_correct : max_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, max_body⟩
 
-/-- The obligation of the top-level expression `((max 1) 2)`. Each call in it must
+/-- The proof obligation of the top-level expression `((max 1) 2)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max_fn] (.app (.app (.var "max") (.int 1)) (.int 2)) (fun _ _ => True) [("max", max_fn.clos)] μ := by

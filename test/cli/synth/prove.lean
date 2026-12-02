@@ -34,7 +34,7 @@ theorem abs_body : abs_fn.BodyOk .none [] := by
 theorem abs_correct : abs_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, abs_body⟩
 
-/-- The obligation of the top-level expression `(abs (0 - 7))`. Each call in it must
+/-- The proof obligation of the top-level expression `(abs (0 - 7))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [abs_fn] (.app (.var "abs") (.binop .sub (.int 0) (.int 7))) (fun _ _ => True) [("abs", abs_fn.clos)] μ := by

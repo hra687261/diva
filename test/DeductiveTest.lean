@@ -101,7 +101,7 @@ def sumX : Expr :=
 
 /-- The contract of `sum`: on an integer, it gives an integer `≥ 0`. -/
 def sumContracts : Contracts := fun f =>
-  if f = "sum" then some
+  if f = "sum" then some fun _ =>
     { pre := fun | [va] => ∃ n, va = .int n | _ => False
       post := fun _ v => ∃ m, v = .int m ∧ m ≥ 0 }
   else none
@@ -111,7 +111,7 @@ example : Triple (intIs "x" (fun _ => True)) sumX (resIs (· ≥ 0)) := by
   apply triple_of_wp sumContracts
   intro ρ μ ⟨n, hx, _⟩
   simp [sumX, sumContracts, wp, hx, BinOp.denote, Value.isBool, List.lookup, callEnv,
-    RecFun.clos, resIs]
+    RecFun.clos, resIs, Expr.isLam, splitLams]
   omega
 
 /-- `sum x > 0` is wrong: `x = 0` gives `0`. -/

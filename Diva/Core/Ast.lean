@@ -91,6 +91,11 @@ inductive Expr where
     -- `match e1 with C x -> e2 | _ -> e3`: test the constructor of `e1`
   deriving Inhabited, BEq, DecidableEq
 
+/-- Whether `e` is a `fun`. -/
+def Expr.isLam : Expr → Bool
+  | .lam _ _ => true
+  | _ => false
+
 /-- `e` contains no call and doesn't have side effects on the store (no `Array.make`,
     `<-`, `ref` or `:=`). Such expressions can be optimized and replaced by their
     value. As in Lean, a pure expression may still fail (`1 / 0`, `assert`,
@@ -142,6 +147,20 @@ instance : ToString Expr := ⟨ppExpr⟩
 @[simp] def lams : List String → Expr → Expr
   | [], body => body
   | x :: xs, body => .lam x (lams xs body)
+
+/-- The parameters of a function after its first one, and its body after them:
+    `fun y -> fun z -> e` gives `[y, z]` and `e`. -/
+def splitLams : Expr → List String × Expr
+  | .lam y e =>
+    let (ys, e') := splitLams e
+    (y :: ys, e')
+  | e => ([], e)
+
+/-- Putting the parameters back in front of the body gives `e` again. -/
+theorem lams_splitLams (e : Expr) : lams (splitLams e).1 (splitLams e).2 = e := by
+  induction e with
+  | lam y b ih => simp [splitLams, ih]
+  | _ => rfl
 
 /-- A term of a contract: integers, booleans, names, `+`, `-`, `*`, comparisons, `&&`,
     `||`, `not`, and `length l` for a list `l`. Contracts use a small part of Gospel, the
@@ -214,13 +233,16 @@ structure Spec where
   /-- The spans of the `requires` clauses in the file, in the same order as `requires`.
       Empty if they aren't known, as for a contract that DIVA infers. -/
   requiresSpans : List Span := []
+  /-- The invariants of the loops of the function. The C frontend makes each loop a
+      function `%loop` defined by `let rec`: the invariants are keyed by its name. -/
+  invariants : List (String × List Term) := []
   deriving Inhabited, Repr
 
 /-- Two contracts are equal if they have the same header and the same clauses. Where
     the clauses are in the file doesn't count. -/
 instance : BEq Spec where
   beq a b := a.result == b.result && a.name == b.name && a.params == b.params &&
-    a.requires == b.requires && a.ensures == b.ensures
+    a.requires == b.requires && a.ensures == b.ensures && a.invariants == b.invariants
 
 /-- A declaration `let f ... = e` or `let rec f x ... = e`, without what follows
     it. -/

@@ -93,7 +93,7 @@ theorem close_body : close_fn.BodyOk .none [dist_fn, abs_fn] := by
 theorem close_correct : close_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dist_fn, abs_fn]) ⟨⟨⟨trivial, abs_body⟩, dist_body⟩, close_body⟩
 
-/-- The obligation of the top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())`. Each call in it must
+/-- The proof obligation of the top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close_fn, dist_fn, abs_fn] (.letin "_" (.ite (.app (.app (.app (.var "close") (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [("close", close_fn.clos), ("dist", dist_fn.clos), ("abs", abs_fn.clos)] μ := by

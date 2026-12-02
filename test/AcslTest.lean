@@ -67,3 +67,12 @@ private def errAt (s : String) : Nat :=
   | .ok sp => sp.result == "result'" &&
       sp.ensures == [.binop .gt (.var "result'") (.var "result")]
   | .error _ => false)
+
+-- the clauses `loop invariant` of an annotation before a loop, read as conditions
+#guard (match Acsl.parseInvariants "/*@ loop invariant 0 <= i;\n    loop invariant s == 2 * i; */" with
+  | .ok ts => ts == [.binop .le (.int 0) (.var "i"),
+      .binop .eq (.var "s") (.binop .mul (.int 2) (.var "i"))]
+  | .error _ => false)
+
+-- an annotation before a loop has only `loop invariant` clauses
+#guard (Acsl.parseInvariants "/*@ requires i > 0; */").toOption.isNone

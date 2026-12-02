@@ -196,11 +196,6 @@ def apply [NumDomain A] (opt : Bool) (af aa : AVal A) : AVal A :=
     else AVal.top
   | none => AVal.top
 
-/-- Whether `e` is a `fun`. -/
-def _root_.Diva.Expr.isLam : Expr → Bool
-  | .lam _ _ => true
-  | _ => false
-
 /-- The preconditions of the parameters of the `fun`s that `b` starts with: for
     `fun y -> fun z -> e`, those of `y` and `z`. -/
 def restPres [NumDomain A] (H : Hints A) : Expr → List (Flat A)

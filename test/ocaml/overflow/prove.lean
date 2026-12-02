@@ -37,7 +37,7 @@ theorem sum_correct : sum_fn.Meets :=
 /-- `next32`, which has no contract. -/
 def next32_val : Value := .clos none "x" (.letin "%r" (.binop .add (.var "x") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) [("sum", sum_fn.clos)]
 
-/-- The obligation of the top-level expression `(let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))`. Each call in it must
+/-- The proof obligation of the top-level expression `(let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum_fn] (.letin "%t2" (.app (.var "next32") (.int 2147483647)) (.letin "%t1" (.app (.var "sum") (.int 10)) (.letin "%r" (.binop .add (.var "%t1") (.var "%t2")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (fun _ _ => True) [("next32", next32_val), ("sum", sum_fn.clos)] μ := by

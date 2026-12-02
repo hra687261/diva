@@ -63,7 +63,7 @@ theorem max_body : max_fn.BodyOk .none [twice_fn] := by
 theorem max_correct : max_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice_fn]) ⟨⟨trivial, twice_body⟩, max_body⟩
 
-/-- The obligation of the top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
+/-- The proof obligation of the top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max_fn, twice_fn] (.letin "%r" (.binop .add (.app (.var "twice") (.int 3)) (.app (.app (.var "max") (.int 1)) (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("max", max_fn.clos), ("twice", twice_fn.clos)] μ := by

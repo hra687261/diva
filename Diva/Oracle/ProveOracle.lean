@@ -5,11 +5,11 @@ import Diva.Oracle.ParseProof
 /-!
 # LLM proofs for `diva prove` (untrusted)
 
-When Lean rejects the proof of an obligation `f_body` in the file of `diva prove`,
+When Lean rejects the proof of a proof obligation `f_body` in the file of `diva prove`,
 an oracle (an LLM) writes another proof. Lean checks it.
 
-- `failing` finds the obligations whose proof Lean rejects, from Lean's errors.
-- `prompt` is the question: the file, the obligation, and Lean's errors.
+- `failing` finds the proof obligations whose proof Lean rejects, from Lean's errors.
+- `prompt` is the question: the file, the proof obligation, and Lean's errors.
 - `parseProof` reads the answer, which must be JSON only: `{"proof": ["simp", "omega"]}`,
   one tactic per line.
 - `check` (given by `diva`, see `ParseProof.check`) parses the proof with Lean's
@@ -45,7 +45,7 @@ def withErrors (file errors : String) : List String :=
     before.getLast?.map fun (l, _) => ((l.drop 8).toString.splitOn " ").headD ""
   names.eraseDups
 
-/-- The obligations (`f_body`) of `file` that contain an error of `errors`. -/
+/-- The proof obligations (`f_body`) of `file` that contain an error of `errors`. -/
 def failing (file errors : String) : List String :=
   (withErrors file errors).filter (·.endsWith "_body")
 
@@ -58,7 +58,7 @@ def parseProof (answer : String) : Except String String := do
   if lines.all (·.trimAscii.isEmpty) then throw "the proof is empty"
   return "\n".intercalate lines.toList
 
-/-- The question to the oracle: write a proof of the obligation `name` of `file`, which
+/-- The question to the oracle: write a proof of the proof obligation `name` of `file`, which
     Lean rejects with `errors`. `rejected` says why the previous answer was rejected,
     if it was rejected before Lean checked it. -/
 def prompt (file name errors : String) (rejected : Option String) : String :=
@@ -96,7 +96,7 @@ structure Outcome where
   errors : Option String
 
 /-- Write the file of `diva prove` for the program `items`, and check it with `lean`
-    (`none`: accepted, or Lean's errors). If Lean rejects the proof of an obligation,
+    (`none`: accepted, or Lean's errors). If Lean rejects the proof of a proof obligation,
     ask `oracle` for another one, at most `rounds` times. `check` says why a proof from
     `oracle` can't be used, or gives `none` if it can. -/
 def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))

@@ -74,6 +74,15 @@ def unsupported (t : Json) (what : String) : M α :=
 def node (t : Json) (e : Expr) (kids : List LExpr) : LExpr :=
   ⟨e, .node (span t) (kids.map (·.loc))⟩
 
+/-- An annotation `/*@ loop invariant ... */` in the body of a function. -/
+structure Annot where
+  /-- The byte of the code just after the annotation. -/
+  next : Nat
+  /-- The byte of the annotation. -/
+  start : Nat
+  /-- The invariants of the annotation. -/
+  invariants : List Term
+
 /-- What the code can refer to. -/
 structure Env where
   /-- The locals in scope: the id of their declaration in clang's tree, and their name in
@@ -82,6 +91,8 @@ structure Env where
   /-- The functions defined before the code, and the function of the code: the code can
       call them. A function has its name of C in the core language. -/
   fns : List String := []
+  /-- The annotations in the body of the function (`loopAnnots`). -/
+  annots : List Annot := []
 
 /-- The operator of the C operator `op`, on `int`s. -/
 def arith : String → Option BinOp
@@ -248,17 +259,45 @@ locals, called at the end of each branch (a join point, `Inline.joinMark`). A lo
 recursive function `%loop` of the locals that it may assign. It ends by calling the join
 point of the code after it. -/
 
+/-- What the translation of statements records. -/
+structure Names where
+  /-- The names used so far. -/
+  used : List String := []
+  /-- The invariants of the loops so far, by the name of the function `%loop` of each loop. -/
+  invariants : List (String × List Term) := []
+  /-- The bytes of the annotations used so far as loop invariants. -/
+  annotsUsed : List Nat := []
+
 /-- The translation of statements, which also gives each local of the function its own
-    name: the state is the names used so far. -/
-abbrev S := StateT (List String) M
+    name. -/
+abbrev S := StateT Names M
 
 /-- A name for the local `x` that the function doesn't use yet: `x`, else `x%2`, ... -/
 def fresh (x : String) : S String := do
-  let used ← get
+  let used := (← get).used
   let t := (used.filter fun u => u == x || u.startsWith (x ++ "%")).length
   let y := if t == 0 then x else s!"{x}%{t + 1}"
-  set (y :: used)
+  modify fun st => { st with used := y :: used }
   return y
+
+/-- The name of C of the local `y` of the core language: `x` for `x%2` (`fresh`). -/
+def cName (y : String) : String :=
+  (y.splitOn "%").headD y
+
+/-- The invariants of the annotation just before the loop `s`, if there is one, recorded
+    for the function `ln` of the loop. Their names of C become the names of the locals in
+    the core language. -/
+def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
+  let some a := env.annots.find? (·.next == (span s).start) | return
+  let off := a.start
+  -- each name of C, as the innermost local of that name
+  let mut ts := a.invariants
+  for x in (ts.flatMap Term.vars).eraseDups do
+    match env.locals.find? (cName ·.2 == x) with
+    | some (_, y) => ts := ts.map (Acsl.rename x y)
+    | none => throw (⟨off, off⟩, s!"the loop invariant uses `{x}`, which isn't a local here")
+  modify fun st => { st with invariants := st.invariants ++ [(ln, ts)],
+                             annotsUsed := off :: st.annotsUsed }
 
 /-- `let x = e in rest`, with the positions of `t`. -/
 def letin (t : Json) (x : String) (e rest : LExpr) : LExpr :=
@@ -479,6 +518,7 @@ partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Opti
   let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall s xs
+  invariantsOf env s ln
   let c ← match c with
     | some c => cond env c
     | none => pure (bool s true)
@@ -494,7 +534,8 @@ partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S LExpr) : S
   let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall s xs
-  let test := ite s (← cond env c) again exit
+  invariantsOf env s ln
+  let test :=ite s (← cond env c) again exit
   let body ← stmt (some ⟨exit, test⟩) env b fun _ => pure test
   return letin s kn kfn (recFn s ln xs body again)
 
@@ -509,10 +550,12 @@ end
 
 /-- The body `t` of the function `f`. If it ends without `return`, `main` gives `0`, as
     in C, and the other functions `()`: their result is undefined in C, and `()` makes
-    any use of it an error. `names` are the names of the parameters. -/
-def body (f : String) (env : Env) (names : List String) (t : Json) : M LExpr :=
+    any use of it an error. `names` are the names of the parameters, and of the loops of
+    the functions before `f`: each loop of the file gets its own name. Also gives what the
+    translation recorded. -/
+def body (f : String) (env : Env) (names : List String) (t : Json) : M (LExpr × Names) :=
   let fallOff : LExpr := if f == "main" then int t 0 else ⟨.unit, .leaf (span t)⟩
-  (stmt none env t fun _ => pure fallOff).run' names
+  (stmt none env t fun _ => pure fallOff).run { used := names }
 
 /-- A part of the text before a declaration, for `contractBefore`. -/
 inductive BeforeDecl where
@@ -548,6 +591,13 @@ def beforeDeclParts (text : String) (lo : Nat) : List BeforeDecl :=
   | .ok parts => parts.toList.filterMap id
   | .error _ => []
 
+/-- The text of the annotation from the byte `s` to the byte `e` of `src`. `line` says
+    that it is made of `//@` lines: they are given as one `/*@ ... */`. -/
+def annotText (src : String) (s e : Nat) (line : Bool) : String :=
+  let text := (String.fromUTF8? (src.toUTF8.extract s e)).getD ""
+  -- `//@ a` and `//@ b` on the next line: `/*@ a` and `    b`, then `*/`
+  if line then "/*@" ++ (text.drop 3).toString.replace "//@" "   " ++ " */" else text
+
 /-- The contract just before a declaration, in the bytes `lo` to `hi` of `src`: its offset
     and its text. Clang drops comments, so the text is read again (TODO: its possible to
     ask clang to keep comments, investiage if it would be better). The contract is one
@@ -563,18 +613,35 @@ def contractBefore (src : String) (lo hi : Nat) : M (Option (Nat × String)) := 
     | .annot s _ true, .annot _ e true :: rest => .annot s e true :: rest
     | .annot .., _ => p :: acc
     | .code _, _ => acc
-  let slice (s e : Nat) := (String.fromUTF8? (src.toUTF8.extract s e)).getD ""
   match annots with
   | [] => return none
   | [.annot s e line] =>
     if let some (.code c) := parts.find? fun | .code c => c > s | _ => false then
       throw (⟨c, c⟩, "a contract must come just before its function")
-    if !line then return some (s, slice s e)
-    -- `//@ a` and `//@ b` on the next line: `/*@ a` and `    b`, then `*/`
-    let text := slice s e
-    return some (s, "/*@" ++ (text.drop 3).toString.replace "//@" "   " ++ " */")
+    return some (s, annotText src s e line)
   | _ :: .annot s _ _ :: _ => throw (⟨s, s⟩, "a function has only one contract")
   | _ => return none
+
+/-- The annotations in the body `t` of a function, read as `loop invariant`s. `//@` lines
+    in a row form one annotation. An annotation that can't be read is an error. -/
+def loopAnnots (src : String) (t : Json) : M (List Annot) := do
+  let sp := span t
+  let text := (String.fromUTF8? (src.toUTF8.extract sp.start sp.stop)).getD ""
+  -- the `//@` lines in a row, without code between them, form one annotation
+  let parts : List BeforeDecl := (beforeDeclParts text sp.start).foldr (init := []) fun p acc =>
+    match p, acc with
+    | .annot s _ true, .annot _ e true :: rest => .annot s e true :: rest
+    | _, _ => p :: acc
+  let rec go : List BeforeDecl → M (List Annot)
+    | .annot s e line :: rest => do
+      let some (.code c) := rest.find? (fun | .code _ => true | _ => false)
+        | throw (⟨s, s⟩, "an annotation in a function must be a `loop invariant`, just before its loop")
+      match Acsl.parseInvariants (annotText src s e line) s with
+      | .ok ts => return { next := c, start := s, invariants := ts } :: (← go rest)
+      | .error (p, msg) => throw (⟨p, p⟩, s!"the loop invariant can't be read: {msg}")
+    | _ :: rest => go rest
+    | [] => return []
+  go parts
 
 /-- The names of the functions that `e` calls. -/
 partial def calls : Expr → List String
@@ -595,9 +662,11 @@ def isStub (src : String) (t : Json) : Bool :=
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. `contract` is its contract, with its offset in the file
     (`contractBefore`). A stub (`isStub`) is translated to `assert false`. `src` is the
-    text of the file. -/
-def function (src : String) (contract : Option (Nat × String)) (fns : List String) (t : Json) :
-    M (String × Item × Loc × List TypeHint × LExpr) := do
+    text of the file. `loops` are the names of the loops of the functions before `t`, and
+    the result gives them with those of `t`: each loop of the file gets its own name. -/
+def function (src : String) (contract : Option (Nat × String)) (fns : List String)
+    (loops : List String) (t : Json) :
+    M (String × Item × Loc × List TypeHint × LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
     unsupported t s!"the type `{qualType t}` (only functions that return an `int` or `void`)"
@@ -614,8 +683,14 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     unsupported t "`main` with parameters (the program is the body of `main`, which nothing calls)"
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
-  let b ← if isStub src b then pure (node b (.assert (.bool false)) [])
-    else body f { locals, fns } names b
+  let annots ← loopAnnots src b
+  let (b, rec_) ← if isStub src b then pure (node b (.assert (.bool false)) [], {})
+    else body f { locals, fns, annots } (names ++ loops) b
+  -- an annotation in the body that isn't just before a loop would be ignored
+  if let some a := annots.find? fun a => !rec_.annotsUsed.contains a.start then
+    let s := a.start
+    throw (⟨s, s⟩, "an annotation in a function must be a `loop invariant`, just before its loop")
+  let loops := loops ++ rec_.used.filter (·.startsWith "%loop")
   -- the contract of the function, if it has one
   let spec ← match contract with
     | none => pure none
@@ -626,8 +701,14 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
         -- a `void` function gives no result
         if (qualType t).startsWith "void (" && (sp.ensures.flatMap Term.vars).contains sp.result then
           throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
-        pure (some sp)
+        pure (some { sp with invariants := rec_.invariants })
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
+  -- `prove` uses the invariants of a function with a contract only
+  if spec.isNone then
+    if let some a := annots.head? then
+      let s := a.start
+      let what := if f == "main" then "`main`" else s!"`{f}`, which has no contract"
+      throw (⟨s, s⟩, s!"DIVA doesn't support loop invariants in {what}")
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
@@ -641,10 +722,10 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     -- type of `x` is keyed by this span (`paramTypes`).
     let l := match e.loc with
       | .node _ ks => Loc.node sp ks
-    return (f, .decl (.recFn f x e.expr) spec, l, names.map (types sp), b)
+    return (f, .decl (.recFn f x e.expr) spec, l, names.map (types sp), b, loops)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
-    return (f, .decl (.val f e.expr) spec, e.loc, names.map (types sp), b)
+    return (f, .decl (.val f e.expr) spec, e.loc, names.map (types sp), b, loops)
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -707,6 +788,8 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
     else none
   -- the end of the previous declaration: a contract is after it
   let mut prevEnd := 0
+  -- the names of the loops so far (`function`)
+  let mut loops : List String := []
   -- the contracts written on prototypes, by function
   let mut protos : List (String × (Nat × String)) := []
   for d in decls do
@@ -727,7 +810,8 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
         | some c, some _ => throw (⟨c.1, c.1⟩, "a function has only one contract")
         | some c, none | none, some c => pure (some c)
         | none, none => pure none
-      let (f, i, l, ts, b) ← function src contract fns d
+      let (f, i, l, ts, b, loops') ← function src contract fns loops d
+      loops := loops'
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some b
       else

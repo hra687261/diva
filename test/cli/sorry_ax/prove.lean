@@ -34,7 +34,7 @@ theorem square_body : square_fn.BodyOk .none [] := by
 theorem square_correct : square_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, square_body⟩
 
-/-- The obligation of the top-level expression `(square 3)`. Each call in it must
+/-- The proof obligation of the top-level expression `(square 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [square_fn] (.app (.var "square") (.int 3)) (fun _ _ => True) [("square", square_fn.clos)] μ := by

@@ -95,7 +95,7 @@ theorem has_two_body : has_two_fn.BodyOk .none [length_fn, both_fn] := by
 theorem has_two_correct : has_two_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [length_fn, both_fn]) ⟨⟨⟨trivial, both_body⟩, length_body⟩, has_two_body⟩
 
-/-- The obligation of the top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())`. Each call in it must
+/-- The proof obligation of the top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [has_two_fn, length_fn, both_fn] (.ite (.app (.app (.var "both") (.bool true)) (.app (.var "has_two") (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin "_" (.app (.var "length") (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [("has_two", has_two_fn.clos), ("length", length_fn.clos), ("both", both_fn.clos)] μ := by

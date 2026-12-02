@@ -34,7 +34,7 @@ theorem share_body : share_fn.BodyOk .none [] := by
 theorem share_correct : share_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, share_body⟩
 
-/-- The obligation of the top-level expression `(share 3)`. Each call in it must
+/-- The proof obligation of the top-level expression `(share 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [share_fn] (.app (.var "share") (.int 3)) (fun _ _ => True) [("share", share_fn.clos)] μ := by

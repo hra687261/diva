@@ -98,6 +98,26 @@ checked by Lean: the functions meet their contracts, and the top-level expressio
 `prove` also proves that no `int` operation overflows: `x * 2` because `requires` bounds
 `x`, and the sum in `main` because the `ensures` bound the results.
 
+A loop needs a `loop invariant` just before it, as in
+[invariants.c](test/c/invariants/invariants.c):
+```c
+/*@ requires 0 <= n && n <= 1000;
+    ensures \result == 2 * n; */
+int twice(int n) {
+  int s = 0;
+  /*@ loop invariant 0 <= i && i <= n;
+      loop invariant s == 2 * i; */
+  for (int i = 0; i < n; i++) {
+    s = s + 2;
+  }
+  return s;
+}
+```
+`prove` proves that the invariant holds when the loop starts, and after each iteration.
+When the loop ends, the invariant and the negated condition must give the `ensures` of
+the function. In the loop, `prove` also knows the `requires` about the locals that the
+loop doesn't change.
+
 A call that breaks a `requires` is reported at the call, with the clause it may break and
 the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c), where `main`
 calls `twice(2000)`:
@@ -346,7 +366,7 @@ make test   # unit tests (#guard), then end-to-end: each test/cli, test/ocaml an
 
 - C: unsigned integers, casts, arrays, pointers, structs, global variables, `switch`.
 - C: calls to functions defined later and mutual recursion.
-- `prove`: loop invariants, divisions by a variable, `void` functions with a contract.
+- `prove`: divisions by a variable, `void` functions with a contract.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
