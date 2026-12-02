@@ -16,11 +16,11 @@ def max_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ True
+      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ ((-2147483648) ≤ a) ∧ (a ≤ 2147483647) ∧ ((-2147483648) ≤ b) ∧ (b ≤ 2147483647)
       | _ => False
     post := fun
       | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (result : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int result ∧
-        ((result ≥ a) ∧ ((result ≥ b) ∧ ((result = a) ∨ (result = b))))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ ((result ≥ a) ∧ ((result ≥ b) ∧ ((result = a) ∨ (result = b))))
       | _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/

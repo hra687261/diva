@@ -564,13 +564,13 @@ def specComment : P Spec := do
 def declItem : P (Item × Loc) := do
   let (b, l) ← binding
   let s ← option? specComment
-  return (.decl b s [], l)
+  return (.decl b s {}, l)
 
 /-- A top-level item, with its positions. -/
 def item : P (Item × Loc) :=
-  (do let e ← letinxpr; return (Item.expr e.expr [], e.loc)) <|>
+  (do let e ← letinxpr; return (Item.expr e.expr {}, e.loc)) <|>
   declItem <|>
-  (do let e ← seqExpr; return (Item.expr e.expr [], e.loc))
+  (do let e ← seqExpr; return (Item.expr e.expr {}, e.loc))
 
 /-- The top-level items of a program.
     As in OCaml, `;;` is optional between declarations but required before an

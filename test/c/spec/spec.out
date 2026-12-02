@@ -25,47 +25,54 @@ $ diva c prove --check -o prove.lean spec.c
 wrote prove.lean
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  a ≥ 2147483649
+  1 ≤ a ≤ 2147483647
 where
  a := n
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≥ 2147483647
-  a ≥ 1
+  1 ≤ a ≤ 2147483647
 where
  a := n
- b := a✝²
-prove.lean:31:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  b ≤ -2147483650
-  a ≥ 1
-where
- a := n
- b := a✝¹
 prove.lean:59:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
   b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
  a := n
- b := a✝³
- c := a✝²
+ b := m✝¹
+ c := m✝
 prove.lean:59:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 1000
+where
+ a := n
+ b := m✝¹
+ c := m✝
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
   -2147483648 ≤ b + c ≤ -1
   0 ≤ a ≤ 1000
 where
  a := n
- b := a✝³
- c := a✝²
+ b := m✝¹
+ c := m✝
 prove.lean:59:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
   b + c ≤ -2147483649
   0 ≤ a ≤ 1000
 where
  a := n
- b := a✝²
- c := a✝¹
+ b := m✝¹
+ c := m✝
 [exit 1]
 
 $ diva c spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.c

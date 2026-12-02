@@ -133,12 +133,14 @@ def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun
-    | .decl (.val f e) sp invs | .decl (.recFn f _ e) sp invs =>
-      if (sp.isSome || !invs.isEmpty) && hasLoop (invs.map (·.1)) e then
+    | .decl (.val f e) sp info | .decl (.recFn f _ e) sp info =>
+      if (sp.isSome || !info.invariants.isEmpty) && hasLoop (info.invariants.map (·.1)) e then
         some (note s!"`{Report.clean f}`")
       else none
-    | .expr e invs =>
-      if !invs.isEmpty && hasLoop (invs.map (·.1)) e then some (note "the program") else none
+    | .expr e info =>
+      if !info.invariants.isEmpty && hasLoop (info.invariants.map (·.1)) e then
+        some (note "the program")
+      else none
 
 /-- The messages of `check` about the calls of the program `src` that may break a
     `requires` (`Report.brokenRequires`), without the other messages of `check`.

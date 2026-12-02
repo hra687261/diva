@@ -15,11 +15,11 @@ def fold_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x ≤ 100))
+      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((-2147483648) ≤ x) ∧ (x ≤ 2147483647) ∧ ((0 ≤ x) ∧ (x ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        ((¬ (x > 50)) ∨ (result = (x - 50))) ∧ ((¬ (x ≤ 50)) ∨ (result = x))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ ((¬ (x > 50)) ∨ (result = (x - 50))) ∧ ((¬ (x ≤ 50)) ∨ (result = x))
       | _, _ => False }
 
 /-- The proof obligation of `fold`. If the proof fails, write one by hand. -/

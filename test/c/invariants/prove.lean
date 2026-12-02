@@ -12,39 +12,39 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun ρ => {
       pre := fun
-        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ ((0 ≤ i) ∧ (i ≤ n))
+        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ ((-2147483648) ≤ i) ∧ (i ≤ 2147483647) ∧ ((0 ≤ i) ∧ (i ≤ n))
         | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (result = n) }
+      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = n) }
   | "%loop%2" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ ((0 ≤ i) ∧ (i ≤ n)) ∧ (s = (2 * i))
+        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ ((-2147483648) ≤ i) ∧ (i ≤ 2147483647) ∧ ((-2147483648) ≤ s) ∧ (s ≤ 2147483647) ∧ ((0 ≤ i) ∧ (i ≤ n)) ∧ (s = (2 * i))
         | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (result = (2 * n)) }
+      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (2 * n)) }
   | "%loop%4" => some <| fun _ => {
       pre := fun
-        | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+        | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
         | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (result = 0) }
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = 0) }
   | "%loop%8" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((0 ≤ i) ∧ ((i ≤ n) ∧ (s = (10 * i))))
+        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((-2147483648) ≤ i) ∧ (i ≤ 2147483647) ∧ ((-2147483648) ≤ s) ∧ (s ≤ 2147483647) ∧ ((0 ≤ i) ∧ ((i ≤ n) ∧ (s = (10 * i))))
         | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (result = (10 * n)) }
+      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (10 * n)) }
   | "%loop%9" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (j : Int) (s : Int) (n : Int) (i : Int), arg₀ = .int j ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ρ.lookup "i" = some (.int i) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((0 ≤ j) ∧ ((j ≤ 10) ∧ ((0 ≤ i) ∧ ((i < n) ∧ (s = ((10 * i) + j))))))
+        | [arg₀, arg₁] => ∃ (j : Int) (s : Int) (n : Int) (i : Int), arg₀ = .int j ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ρ.lookup "i" = some (.int i) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((-2147483648) ≤ j) ∧ (j ≤ 2147483647) ∧ ((-2147483648) ≤ s) ∧ (s ≤ 2147483647) ∧ ((0 ≤ j) ∧ ((j ≤ 10) ∧ ((0 ≤ i) ∧ ((i < n) ∧ (s = ((10 * i) + j))))))
         | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (result = (10 * n)) }
-  | "%loop%17" => some <| fun _ => {
+      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (10 * n)) }
+  | "%loop%17" => some <| fun ρ => {
       pre := fun
-        | [arg₀] => ∃ (i : Int), arg₀ = .int i ∧ ((0 ≤ i) ∧ (i ≤ 100))
+        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((-2147483648) ≤ i) ∧ (i ≤ 2147483647) ∧ ((0 ≤ i) ∧ (i ≤ 100))
         | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ True }
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) }
   | "%loop%34" => some <| fun _ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (k : Int) (s : Int), arg₀ = .int k ∧ arg₁ = .int s ∧ ((0 ≤ k) ∧ ((k ≤ 5) ∧ (s = (3 * k))))
+        | [arg₀, arg₁] => ∃ (k : Int) (s : Int), arg₀ = .int k ∧ arg₁ = .int s ∧ ((-2147483648) ≤ k) ∧ (k ≤ 2147483647) ∧ ((-2147483648) ≤ s) ∧ (s ≤ 2147483647) ∧ ((0 ≤ k) ∧ ((k ≤ 5) ∧ (s = (3 * k))))
         | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ True }
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
@@ -56,11 +56,11 @@ def count_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        (result = n)
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = n)
       | _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
@@ -84,11 +84,11 @@ def twice_fn : RecFun where
   ρ := [("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        (result = (2 * n))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (2 * n))
       | _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
@@ -112,11 +112,11 @@ def down_fn : RecFun where
   ρ := [("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        (result = 0)
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = 0)
       | _, _ => False }
 
 /-- The proof obligation of `down`. If the proof fails, write one by hand. -/
@@ -140,11 +140,11 @@ def tens_fn : RecFun where
   ρ := [("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 100))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        (result = (10 * n))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (10 * n))
       | _, _ => False }
 
 /-- The proof obligation of `tens`. If the proof fails, write one by hand. -/
@@ -169,11 +169,11 @@ def steps_fn : RecFun where
   ρ := [("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ True
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647)
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        True
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)
       | _, _ => False }
 
 /-- The proof obligation of `steps`. If the proof fails, write one by hand. -/

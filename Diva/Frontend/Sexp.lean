@@ -244,13 +244,13 @@ def item (x : Sexp) : Except String (Item × Loc) := do
   match x with
   | .list (.atom "let" :: f :: e :: sp) =>
     let e ← expr e
-    return (.decl (.val (← name f) e.expr) (← spec sp) [], e.loc)
+    return (.decl (.val (← name f) e.expr) (← spec sp) {}, e.loc)
   | .list (.atom "letrec" :: f :: y :: e :: sp) =>
     let e ← expr e
-    return (.decl (.recFn (← name f) (← name y) e.expr) (← spec sp) [], e.loc)
+    return (.decl (.recFn (← name f) (← name y) e.expr) (← spec sp) {}, e.loc)
   | .list [.atom "expr", e] =>
     let e ← expr e
-    return (.expr e.expr [], e.loc)
+    return (.expr e.expr {}, e.loc)
   | _ => .error s!"`{x.text}` is not a top-level item"
 
 /-- A type, as the frontend writes it (`Ty`). -/

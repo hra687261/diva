@@ -15,11 +15,11 @@ def sum_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((0 ≤ n) ∧ (n ≤ 100))
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ ((-2147483648) ≤ n) ∧ (n ≤ 2147483647) ∧ ((0 ≤ n) ∧ (n ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
-        (result ≥ 0)
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result ≥ 0)
       | _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/

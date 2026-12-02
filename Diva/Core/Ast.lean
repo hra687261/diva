@@ -218,6 +218,22 @@ def kindOf (ts : List Term) (x : String) : Kind :=
   let ks := (ts.flatMap (·.kindsAt .bool)).filterMap fun (y, k) => if y == x then some k else none
   if ks.contains .list then .list else if ks.contains .bool then .bool else .int
 
+/-- A type of the source language (OCaml or C), as the frontend gives it. -/
+inductive Ty where
+  | int
+  /-- The integers from `lo` to `hi`: `int` of C, `char`, `Int32.t`, `Int64.t` of OCaml. -/
+  | range (lo hi : Int)
+  | bool | unit | ctor | fn
+  | list (t : Ty)
+  /-- A ref, with the type of its contents. -/
+  | ref (t : Ty)
+  | tuple (ts : List Ty)
+  /-- A variant type: its constructors, each with the type of its argument, if any. -/
+  | variant (cs : List (String × Option Ty))
+  /-- Any value: a type variable, or a type that DIVA doesn't describe. -/
+  | any
+  deriving Inhabited, Repr, BEq
+
 /-- The contract of a function, written in a Gospel comment after it:
     `(*@ r = f x requires ... ensures ... *)`. -/
 structure Spec where
@@ -263,17 +279,32 @@ def Binding.bind : Binding → Expr → Expr
     function `%loop` defined by `let rec`. The invariants are keyed by its name. -/
 abbrev Invariants := List (String × List Term)
 
+/-- What the frontend knows about a top-level item, besides its code. -/
+structure ItemInfo where
+  invariants : Invariants := []
+  /-- The types of the parameters of the function, in order. Empty if they aren't known. -/
+  params : List Ty := []
+  /-- The type of the result of the function, or of the top-level expression, if known. -/
+  result : Option Ty := none
+  /-- The types of the parameters of each loop, in order, by the name of its function
+      `%loop`. -/
+  loops : List (String × List Ty) := []
+  deriving Inhabited, BEq
+
 /-- A top-level item: a declaration `let f x = e` (without `in`), with the contract
-    that follows it if there is one, or an expression. Both come with the invariants of
-    their loops. -/
+    that follows it if there is one, or an expression. Both come with what the frontend
+    knows about them. -/
 inductive Item where
-  | decl : Binding → Option Spec → Invariants → Item
-  | expr : Expr → Invariants → Item
+  | decl : Binding → Option Spec → ItemInfo → Item
+  | expr : Expr → ItemInfo → Item
   deriving BEq
 
+/-- What the frontend knows about the item `i`. -/
+def Item.info : Item → ItemInfo
+  | .decl _ _ info | .expr _ info => info
+
 /-- The invariants of the loops of the item `i`. -/
-def Item.invariants : Item → Invariants
-  | .decl _ _ invs | .expr _ invs => invs
+def Item.invariants (i : Item) : Invariants := i.info.invariants
 
 /-- The free names of `e`: the names that `e` uses, minus the names in `bound` and the
     names that `e` binds. A name is bound by `fun`, `let`, `let rec`,

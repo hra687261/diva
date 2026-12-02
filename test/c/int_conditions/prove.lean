@@ -15,11 +15,11 @@ def inv_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (d : Int), arg₀ = .int d ∧ (d ≠ 0)
+      | [arg₀] => ∃ (d : Int), arg₀ = .int d ∧ ((-2147483648) ≤ d) ∧ (d ≤ 2147483647) ∧ (d ≠ 0)
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (d : Int) (result : Int), arg₀ = .int d ∧ res₀ = .int result ∧
-        True
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)
       | _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
@@ -43,11 +43,11 @@ def one_fn : RecFun where
   ρ := [("inv", inv_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ (¬ (z ≠ 0))
+      | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ ((-2147483648) ≤ z) ∧ (z ≤ 2147483647) ∧ (¬ (z ≠ 0))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧
-        (result = 1)
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = 1)
       | _, _ => False }
 
 /-- The proof obligation of `one`. If the proof fails, write one by hand. -/

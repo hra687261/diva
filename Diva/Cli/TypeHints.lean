@@ -11,22 +11,6 @@ parameters' OCaml types (`Ty`), which trusts the OCaml type checker.
 
 namespace Diva
 
-/-- A type of OCaml, as the frontend gives it. -/
-inductive Ty where
-  | int
-  /-- The integers from `lo` to `hi`: `char`, `Int32.t`, `Int64.t`. -/
-  | range (lo hi : Int)
-  | bool | unit | ctor | fn
-  | list (t : Ty)
-  /-- A ref, with the type of its contents. -/
-  | ref (t : Ty)
-  | tuple (ts : List Ty)
-  /-- A variant type: its constructors, each with the type of its argument, if any. -/
-  | variant (cs : List (String × Option Ty))
-  /-- Any value: a type variable, or a type that DIVA doesn't describe. -/
-  | any
-  deriving Inhabited, Repr
-
 /-- The type of a parameter: the span of its `fun`, its name in the source, and its
     type. For the first parameter of a `let rec`, the span of the body. -/
 structure TypeHint where

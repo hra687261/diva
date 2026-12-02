@@ -15,11 +15,11 @@ def line_comments_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (y : Int), arg₀ = .int y ∧ (y > 0)
+      | [arg₀] => ∃ (y : Int), arg₀ = .int y ∧ ((-2147483648) ≤ y) ∧ (y ≤ 2147483647) ∧ (y > 0)
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (y : Int) (result : Int), arg₀ = .int y ∧ res₀ = .int result ∧
-        (result = (10 / y))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ (result = (10 / y))
       | _, _ => False }
 
 /-- The proof obligation of `line_comments`. If the proof fails, write one by hand. -/
@@ -43,11 +43,11 @@ def comment_after_fn : RecFun where
   ρ := [("line_comments", line_comments_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ (z > 0)
+      | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ ((-2147483648) ≤ z) ∧ (z ≤ 2147483647) ∧ (z > 0)
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧
-        True
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)
       | _, _ => False }
 
 /-- The proof obligation of `comment_after`. If the proof fails, write one by hand. -/
@@ -71,11 +71,11 @@ def on_prototype_fn : RecFun where
   ρ := [("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (x > 0)
+      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((-2147483648) ≤ x) ∧ (x ≤ 2147483647) ∧ (x > 0)
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        True
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)
       | _, _ => False }
 
 /-- The proof obligation of `on_prototype`. If the proof fails, write one by hand. -/

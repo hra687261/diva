@@ -15,11 +15,11 @@ def share_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ ((0 ≤ a) ∧ (a ≤ 100))
+      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ ((-2147483648) ≤ a) ∧ (a ≤ 2147483647) ∧ ((0 ≤ a) ∧ (a ≤ 100))
       | _ => False
     post := fun
       | [arg₀], res₀ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧
-        ((0 ≤ result) ∧ (result ≤ 100))
+        ((-2147483648) ≤ result) ∧ (result ≤ 2147483647) ∧ ((0 ≤ result) ∧ (result ≤ 100))
       | _, _ => False }
 
 /-- The proof obligation of `share`. If the proof fails, write one by hand. -/

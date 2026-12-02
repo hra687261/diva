@@ -267,6 +267,12 @@ structure Names where
   invariants : List (String × List Term) := []
   /-- The bytes of the annotations used so far as loop invariants. -/
   annotsUsed : List Nat := []
+  /-- The types of the parameters of the loops so far, by the name of the function `%loop`
+      of each loop. -/
+  loopTypes : List (String × List Ty) := []
+
+/-- The type `int` of C: the integers of 32 bits. -/
+def intTy : Ty := .range IntType.int32.min IntType.int32.max
 
 /-- The translation of statements, which also gives each local of the function its own
     name. -/
@@ -399,9 +405,12 @@ def join (t : Json) (xs : List String) (rest : LExpr) : S (String × LExpr × LE
   let call := args.foldl (fun f a => ⟨.app f.expr a.expr, .node sp [f.loc, a.loc]⟩) (var k)
   return (k, fn, call)
 
-/-- A recursive function `%loop` of the names `xs`, and its call `%loop x y`. -/
+/-- A recursive function `%loop` of the locals `xs`, and its call `%loop x y`. The types of
+    its parameters are recorded: `int` for each local, or `unit` if there is no local. -/
 def recCall (t : Json) (xs : List String) : S (String × LExpr) := do
   let ln ← fresh "%loop"
+  let tys := if xs.isEmpty then [Ty.unit] else xs.map fun _ => intTy
+  modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : LExpr := ⟨.var x, .leaf (span t)⟩
   let args := if xs.isEmpty then [⟨.unit, .leaf (span t)⟩] else xs.map var
   return (ln, apps t (var ln) args)
@@ -648,9 +657,6 @@ partial def calls : Expr → List String
   | .app (.var f) a => f :: calls a
   | e => (Expr.kids e).flatMap calls
 
-/-- The type `int` of C, for the hints of `--entry`: the integers of 32 bits. -/
-def intTy : Ty := .range IntType.int32.min IntType.int32.max
-
 /-- The function body `t` is `{ assert(0); }`, up to spaces, in the file text `src`. Such
     a function is a stub: `diva synth` asks an LLM for its body. -/
 def isStub (src : String) (t : Json) : Bool :=
@@ -703,6 +709,11 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
           throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
         pure (some sp)
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
+  -- what `prove` needs to know: the invariants and the types
+  let info : ItemInfo := {
+    invariants := rec_.invariants, loops := rec_.loopTypes,
+    params := if names.isEmpty then [Ty.unit] else names.map fun _ => intTy,
+    result := some (if (qualType t).startsWith "void (" then Ty.unit else intTy) }
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
@@ -716,10 +727,10 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     -- type of `x` is keyed by this span (`paramTypes`).
     let l := match e.loc with
       | .node _ ks => Loc.node sp ks
-    return (f, .decl (.recFn f x e.expr) spec rec_.invariants, l, names.map (types sp), b, loops)
+    return (f, .decl (.recFn f x e.expr) spec info, l, names.map (types sp), b, loops)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
-    return (f, .decl (.val f e.expr) spec rec_.invariants, e.loc, names.map (types sp), b, loops)
+    return (f, .decl (.val f e.expr) spec info, e.loc, names.map (types sp), b, loops)
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -773,7 +784,7 @@ where
 def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List TypeHint) := do
   let mut items := #[]
   let mut types := #[]
-  let mut main : Option (LExpr × Invariants) := none
+  let mut main : Option (LExpr × ItemInfo) := none
   let decls := ofFile path (inner tu)
   -- the functions of the file (but `main`, the program): each one may call the others
   let fns := decls.filterMap fun d =>
@@ -807,13 +818,13 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
       let (f, i, l, ts, b, loops') ← function src contract fns loops d
       loops := loops'
       -- the body of `main` is the program, after the functions
-      if f == "main" then main := some (b, i.invariants)
+      if f == "main" then main := some (b, { i.info with params := [] })
       else
         items := items.push (f, i, l)
         types := types ++ ts
     | _ => unsupported d "this declaration (only functions)"
   let program := match main with
-    | some (b, invs) => [(Item.expr b.expr invs, b.loc)]
+    | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
   return ((← order items.toList) ++ program, types.toList)
 

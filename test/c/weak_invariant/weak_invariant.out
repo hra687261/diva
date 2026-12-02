@@ -1,37 +1,58 @@
 $ diva c run weak_invariant.c
-0
+10
 [exit 0]
 
 $ diva c check weak_invariant.c
-no runtime error is possible
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva c opt weak_invariant.c
-(let down = (fun n -> (let %join = (fun n -> n) in (let rec %loop n = (if (n > 0) then (let n = (let %r = (n - 1) in %r) in (%loop n)) else (%join n)) in (%loop n)))) in (down 5))
+(let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (twice 5))
 [exit 0]
 
 $ diva c hints weak_invariant.c
 n#0 : 5
-n#1 : 0
-n#3 : [0, 5]
-$%loop#2 : [-∞, 0]
+i#1 : 5
+s#2 : [0, 2147483647]
+i#4 : [0, 5]
+$%loop#3 : [0, +∞]
+s#5 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_invariant.c
-[diva] running Lean on weak_invariant.lean
-wrote weak_invariant.lean
-certificate checked by Lean: the program never fails
-[exit 0]
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
 
 $ diva c prove --check -o prove.lean weak_invariant.c
 [diva] running Lean on prove.lean
 wrote prove.lean
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≥ 2147483649
+  2147483646 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
+  a - b ≥ 1
 where
  a := n
- b := m✝
+ b := x✝¹
+ c := x✝
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  2147483646 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  a - b ≥ 1
+where
+ a := n
+ b := x✝¹
+ c := x✝
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  2*a - b ≥ 1
+where
+ a := x✝¹
+ b := x✝
 [exit 1]
 
