@@ -35,8 +35,8 @@ def isStub : Binding → Bool
 /-- The stubs of `items`, with their contracts (`none` if a stub has none). -/
 def stubs (items : List Item) : List (String × Option Spec) :=
   items.filterMap fun
-    | .decl b sp => if isStub b then some (b.name, sp) else none
-    | .expr _ => none
+    | .decl b sp _ => if isStub b then some (b.name, sp) else none
+    | .expr _ _ => none
 
 /-- The positions of the body of the function `e`, after its parameters. `l` are the
     positions of `e`. -/
@@ -50,7 +50,7 @@ def bodyEdits (src : String) (items : List (Item × Loc)) (bs : List (String × 
     Except String (List Splice.Edit) :=
   bs.mapM fun (f, text) =>
     match items.find? fun (i, _) => (stubs [i]).map (·.1) == [f] with
-    | some (.decl (.val _ e) _, l) | some (.decl (.recFn _ _ e) _, l) =>
+    | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l) =>
       pure (Splice.replace src (bodyLoc e l).span text)
     | _ => throw s!"`{f}` isn't a function whose body is `assert false`"
 
@@ -58,7 +58,7 @@ def bodyEdits (src : String) (items : List (Item × Loc)) (bs : List (String × 
     stub, `l` is a function of the same name and contract that isn't a stub. -/
 def fits (u l : Item) : Bool :=
   match u, l with
-  | .decl b sp, .decl b' sp' =>
+  | .decl b sp _, .decl b' sp' _ =>
     if isStub b then b'.name == b.name && sp' == sp && !isStub b' else u == l
   | _, _ => u == l
 

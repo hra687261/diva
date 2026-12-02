@@ -701,14 +701,8 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
         -- a `void` function gives no result
         if (qualType t).startsWith "void (" && (sp.ensures.flatMap Term.vars).contains sp.result then
           throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
-        pure (some { sp with invariants := rec_.invariants })
+        pure (some sp)
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
-  -- `prove` uses the invariants of a function with a contract only
-  if spec.isNone then
-    if let some a := annots.head? then
-      let s := a.start
-      let what := if f == "main" then "`main`" else s!"`{f}`, which has no contract"
-      throw (⟨s, s⟩, s!"DIVA doesn't support loop invariants in {what}")
   let sp := span t
   let types (s : Span) (x : String) : TypeHint := { start := s.start, stop := s.stop, name := x, ty := intTy }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
@@ -722,10 +716,10 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     -- type of `x` is keyed by this span (`paramTypes`).
     let l := match e.loc with
       | .node _ ks => Loc.node sp ks
-    return (f, .decl (.recFn f x e.expr) spec, l, names.map (types sp), b, loops)
+    return (f, .decl (.recFn f x e.expr) spec rec_.invariants, l, names.map (types sp), b, loops)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
-    return (f, .decl (.val f e.expr) spec, e.loc, names.map (types sp), b, loops)
+    return (f, .decl (.val f e.expr) spec rec_.invariants, e.loc, names.map (types sp), b, loops)
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -754,7 +748,7 @@ where
       than `f` itself. -/
   callees (f : String) (i : Item) : List String :=
     let e := match i with
-      | .decl (.val _ e) _ | .decl (.recFn _ _ e) _ | .expr e => e
+      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .expr e _ => e
     (calls e).filter fun g => g != f && fs.any (·.1 == g)
   /-- `rest` ordered, after the functions `done`. -/
   go (done : List String) (rest : List (String × Item × Loc)) : M (List (Item × Loc)) := do
@@ -779,7 +773,7 @@ where
 def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List TypeHint) := do
   let mut items := #[]
   let mut types := #[]
-  let mut main : Option LExpr := none
+  let mut main : Option (LExpr × Invariants) := none
   let decls := ofFile path (inner tu)
   -- the functions of the file (but `main`, the program): each one may call the others
   let fns := decls.filterMap fun d =>
@@ -813,13 +807,13 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
       let (f, i, l, ts, b, loops') ← function src contract fns loops d
       loops := loops'
       -- the body of `main` is the program, after the functions
-      if f == "main" then main := some b
+      if f == "main" then main := some (b, i.invariants)
       else
         items := items.push (f, i, l)
         types := types ++ ts
     | _ => unsupported d "this declaration (only functions)"
   let program := match main with
-    | some b => [(Item.expr b.expr, b.loc)]
+    | some (b, invs) => [(Item.expr b.expr invs, b.loc)]
     | none => []
   return ((← order items.toList) ++ program, types.toList)
 

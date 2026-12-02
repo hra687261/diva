@@ -72,9 +72,9 @@ def inferContracts (items : List Item) (depth : Nat := 5) : List Item × List St
   let H := inferHints ([] : AEnv Itv) e (depth := depth)
   let pairs := (items.zip (topDecls e)).map fun (i, d) =>
     match i, d with
-    | .decl b none, some (f, xs) =>
+    | .decl b none invs, some (f, xs) =>
       match contractOf H b f xs with
-      | some sp => (Item.decl b (some sp), [b.name])
+      | some sp => (Item.decl b (some sp) invs, [b.name])
       | none => (i, [])
     | _, _ => (i, [])
   -- the items after the last declaration (`;; e` at the end) are kept as they are

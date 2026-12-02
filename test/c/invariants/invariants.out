@@ -1,5 +1,5 @@
 $ diva c run invariants.c
-31
+46
 [exit 0]
 
 $ diva c check invariants.c
@@ -7,7 +7,7 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva c opt invariants.c
-(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop%2 i = (fun s -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%2 i) s))) else ((%join i) s))) in ((%loop%2 0) 0))))) in (let down = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun n -> n) in (let rec %loop%4 n = (if (n > 0) then (let n = (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%loop%4 n)) else (%join n)) in (%loop%4 n))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop%8 i = (fun s -> (if (i < n) then (let %join%2 = (fun j -> (fun s -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%8 i) s)))) in (let rec %loop%9 j = (fun s -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%9 j) s))) else ((%join%2 j) s))) in ((%loop%9 0) s))) else ((%join i) s))) in ((%loop%8 0) 0))))) in (let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r))))))
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop%2 i = (fun s -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%2 i) s))) else ((%join i) s))) in ((%loop%2 0) 0))))) in (let down = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun n -> n) in (let rec %loop%4 n = (if (n > 0) then (let n = (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%loop%4 n)) else (%join n)) in (%loop%4 n))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop%8 i = (fun s -> (if (i < n) then (let %join%2 = (fun j -> (fun s -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%8 i) s)))) in (let rec %loop%9 j = (fun s -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%9 j) s))) else ((%join%2 j) s))) in ((%loop%9 0) s))) else ((%join i) s))) in ((%loop%8 0) 0))))) in (let steps = (fun n -> (let %join = (fun i -> i) in (let rec %loop%17 i = (if (if (i < n) then (i < 100) else false) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop%17 i)) else (%join i)) in (%loop%17 0)))) in (let _ = (steps 7) in (let %join = (fun k -> (fun s -> (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop%34 k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%34 k) s))) else ((%join k) s))) in ((%loop%34 0) 0)))))))))
 [exit 0]
 
 $ diva c hints invariants.c
@@ -36,6 +36,15 @@ s#21 : [0, +∞]
 j#23 : [0, 10]
 $%loop%9#22 : [0, +∞]
 s#24 : [0, +∞]
+n#25 : 7
+i#26 : [0, 7]
+i#28 : [0, 7]
+$%loop%17#27 : [0, +∞]
+k#29 : 5
+s#30 : [0, 2147483647]
+k#32 : [0, 5]
+$%loop%34#31 : [-2147483648, 2147483647]
+s#33 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check invariants.c

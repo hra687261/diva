@@ -233,16 +233,13 @@ structure Spec where
   /-- The spans of the `requires` clauses in the file, in the same order as `requires`.
       Empty if they aren't known, as for a contract that DIVA infers. -/
   requiresSpans : List Span := []
-  /-- The invariants of the loops of the function. The C frontend makes each loop a
-      function `%loop` defined by `let rec`: the invariants are keyed by its name. -/
-  invariants : List (String × List Term) := []
   deriving Inhabited, Repr
 
 /-- Two contracts are equal if they have the same header and the same clauses. Where
     the clauses are in the file doesn't count. -/
 instance : BEq Spec where
   beq a b := a.result == b.result && a.name == b.name && a.params == b.params &&
-    a.requires == b.requires && a.ensures == b.ensures && a.invariants == b.invariants
+    a.requires == b.requires && a.ensures == b.ensures
 
 /-- A declaration `let f ... = e` or `let rec f x ... = e`, without what follows
     it. -/
@@ -262,12 +259,21 @@ def Binding.bind : Binding → Expr → Expr
   | .val f a, e => .letin f a e
   | .recFn f x a, e => .letrec f x a e
 
+/-- The invariants of the loops of a top-level item. The C frontend makes each loop a
+    function `%loop` defined by `let rec`. The invariants are keyed by its name. -/
+abbrev Invariants := List (String × List Term)
+
 /-- A top-level item: a declaration `let f x = e` (without `in`), with the contract
-    that follows it if there is one, or an expression. -/
+    that follows it if there is one, or an expression. Both come with the invariants of
+    their loops. -/
 inductive Item where
-  | decl : Binding → Option Spec → Item
-  | expr : Expr → Item
+  | decl : Binding → Option Spec → Invariants → Item
+  | expr : Expr → Invariants → Item
   deriving BEq
+
+/-- The invariants of the loops of the item `i`. -/
+def Item.invariants : Item → Invariants
+  | .decl _ _ invs | .expr _ invs => invs
 
 /-- The free names of `e`: the names that `e` uses, minus the names in `bound` and the
     names that `e` binds. A name is bound by `fun`, `let`, `let rec`,

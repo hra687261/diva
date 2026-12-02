@@ -89,10 +89,10 @@ def Binding.withRequires (b : Binding) : Option Spec → Binding
     the contracts are checked at run time (`Binding.withRequires`). -/
 def Item.toExpr : List Item → Expr
   | [] => .unit
-  | [.expr e] => e
-  | .expr e :: r => .letin "_" e (Item.toExpr r)
-  | [.decl b sp] => (b.withRequires sp).bind (.var b.name)
-  | .decl b sp :: r => (b.withRequires sp).bind (Item.toExpr r)
+  | [.expr e _] => e
+  | .expr e _ :: r => .letin "_" e (Item.toExpr r)
+  | [.decl b sp _] => (b.withRequires sp).bind (.var b.name)
+  | .decl b sp _ :: r => (b.withRequires sp).bind (Item.toExpr r)
 
 /-- The positions of `insideLams k e`, from the positions `l` of `e`. `kl` gives the
     positions of `k b` from those of `b`. -/
@@ -117,9 +117,9 @@ def Binding.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
 /-- The positions of `Item.toExpr`, from the items and their positions. -/
 def Item.toLoc : List (Item × Loc) → Loc
   | [] => default
-  | [(.expr _, l)] => l
-  | (.expr _, l) :: r => .node l.span [l, Item.toLoc r]
-  | [(.decl b sp, l)] => .node l.span [b.withRequiresLoc l sp, .leaf l.span]
-  | (.decl b sp, l) :: r => .node l.span [b.withRequiresLoc l sp, Item.toLoc r]
+  | [(.expr _ _, l)] => l
+  | (.expr _ _, l) :: r => .node l.span [l, Item.toLoc r]
+  | [(.decl b sp _, l)] => .node l.span [b.withRequiresLoc l sp, .leaf l.span]
+  | (.decl b sp _, l) :: r => .node l.span [b.withRequiresLoc l sp, Item.toLoc r]
 
 end Diva

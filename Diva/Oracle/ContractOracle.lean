@@ -33,18 +33,18 @@ export Prove (calledWithoutContract)
 
 /-- The item `i` without its contract. -/
 def code : Item → Item
-  | .decl b _ => .decl b none
+  | .decl b _ invs => .decl b none invs
   | i => i
 
 /-- The functions of `items`: the declarations `let rec f x = ...` and `let f x = ...`. -/
 def functions (items : List Item) : List String :=
   items.filterMap fun
-    | .decl (.recFn f _ _) _ | .decl (.val f (.lam ..)) _ => some f
+    | .decl (.recFn f _ _) _ _ | .decl (.val f (.lam ..)) _ _ => some f
     | _ => none
 
 /-- No item of `items` has a contract. -/
 def noContract (items : List Item) : Bool :=
-  items.all fun | .decl _ sp => sp.isNone | .expr _ => true
+  items.all fun | .decl _ sp _ => sp.isNone | .expr _ _ => true
 
 /-- The functions of `items` that need a contract: `calledWithoutContract`, or all the functions if no
     function has a contract. -/
@@ -156,7 +156,7 @@ structure Outcome where
 def changes (items items' : List Item) : Option String :=
   if items.map code != items'.map code then some "it changes the code"
   else (items.zip items').findSome? fun
-    | (.decl b (some sp), .decl _ sp') =>
+    | (.decl b (some sp) _, .decl _ sp' _) =>
       if sp' != some sp then some s!"it changes the contract of `{b.name}`" else none
     | _ => none
 

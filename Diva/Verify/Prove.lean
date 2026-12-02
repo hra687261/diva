@@ -28,6 +28,9 @@ after them can call them.
 A loop of C is a function `%loop` defined by `let rec` inside its function. If it has a
 `loop invariant`, the file starts with `invariants`, the contracts of the loops, by name
 (`loopSpec`). The proof obligations `f_body` then use `invariants` instead of `.none`.
+A function without a contract whose loops have invariants gets the empty contract, so
+that its loops are proved. A top-level expression whose loops have invariants (the body
+of `main` in C) gets `topi_wp` even if no function has a contract.
 
 Nothing here is trusted. Reading `f_fn` and the theorem `f_correct` in the file is
 enough to know what is proved.
@@ -203,19 +206,19 @@ partial def findLoop (ln : String) : Expr → Option (String × Expr)
   | e => e.kids.findSome? (findLoop ln)
 
 /-- The Lean definition `invariants` of the contracts of the loops of `items`, by the name of
-    their function `%loop` (`loopSpec`), or `none` if no loop has an invariant. -/
+    their function `%loop` (`loopSpec`), or `none` if no loop has an invariant. A loop in a
+    function without a contract, or in a top-level expression, uses the empty contract:
+    no `requires` and no `ensures`. -/
 def invariantsDef (items : List Item) : Option String :=
-  let loops := items.flatMap fun
-    | .decl b (some sp) =>
-      let e := match b with | .val _ e | .recFn _ _ e => e
-      -- the body of the function, after its parameters
-      let inner := match b with
-        | .val _ (.lam _ body) | .recFn _ _ body => (splitLams body).2
-        | .val _ e => e
-      sp.invariants.filterMap fun (ln, inv) =>
-        (findLoop ln e).map fun (x, lb) =>
-          s!"  | {Cert.str ln} => some <| {loopSpec (x :: (splitLams lb).1) sp inv (givesUnit inner)}\n"
-    | _ => []
+  let loops := items.flatMap fun i =>
+    -- the code of the item, its contract, and its body after its parameters
+    let (e, sp, inner) : Expr × Spec × Expr := match i with
+      | .decl (.val _ e) sp _ => (e, sp.getD {}, (splitLams e).2)
+      | .decl (.recFn _ _ body) sp _ => (body, sp.getD {}, (splitLams body).2)
+      | .expr e _ => (e, {}, e)
+    i.invariants.filterMap fun (ln, inv) =>
+      (findLoop ln e).map fun (x, lb) =>
+        s!"  | {Cert.str ln} => some <| {loopSpec (x :: (splitLams lb).1) sp inv (givesUnit inner)}\n"
   if loops.isEmpty then none
   else some s!"/-- The contracts of the loops, by the name of their function `%loop`: the
     invariant, then the `ensures` of the function around the loop. -/
@@ -296,10 +299,11 @@ def defaultProof (xs : List String) (simps : String) (kinds : String → Kind :=
     program, and `sp` is the empty contract. `inferred` says that the analysis
     inferred `sp`. `x` is its first parameter, and `body` is what
     comes after it. `proofs` gives the proofs of some proof obligations (`f_body`), as
-    tactics. The others get `defaultProof`. -/
+    tactics. The others get `defaultProof`. `loops` says that `f` has loops with invariants. -/
 def withContract (proofs : List (String × String)) (st : State) (n f : String)
     (s : Option String) (x : String) (body : Expr) (env : String) (sp : Spec)
-    (empty : Bool := false) (inferred : Bool := false) : Except String String := do
+    (empty : Bool := false) (inferred : Bool := false) (loops : Bool := false) :
+    Except String String := do
   if let some g := sp.name then
     if g != f then throw s!"the contract after `{f}` is about `{g}`"
   let (rest, inner) := splitLams body
@@ -314,7 +318,7 @@ def withContract (proofs : List (String × String)) (st : State) (n f : String)
      "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"] ++ st.loopSimps)
   let kw := if s.isSome then "let rec" else "let"
   let proof := (proofs.lookup (n ++ "_body")).getD
-    (defaultProof xs simps (kindOf (sp.requires ++ sp.ensures)) (!sp.invariants.isEmpty))
+    (defaultProof xs simps (kindOf (sp.requires ++ sp.ensures)) loops)
   let restField := if rest.isEmpty then ""
     else s!"\n  rest := [{", ".intercalate (rest.map Cert.str)}]"
   let what :=
@@ -343,8 +347,8 @@ theorem {n}_correct : {n}_fn.Meets :=
 
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
-    contract defined so far. -/
-def topExpr (st : State) (i : Nat) (e : Expr) (env : String) : String :=
+    contract defined so far. `loops` says that `e` has loops with invariants. -/
+def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool) : String :=
   let simps := ", ".intercalate (st.defs ++
     ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
      "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"] ++ st.loopSimps)
@@ -353,7 +357,7 @@ def topExpr (st : State) (i : Nat) (e : Expr) (env : String) : String :=
 theorem top{i}_wp (μ : Store) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} μ := by
   simp [{simps}]
-  all_goals split_omega
+  all_goals {if loops then "split_subst_omega" else "split_omega"}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
 theorem top{i}_safe (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ :=
@@ -367,9 +371,11 @@ def declFreeNames : Binding → List String
   | .recFn f x e => freeNames [f, x] e
 
 /-- The functions of `items` without a contract that are called by a function with a
-    contract, or by a function of this list. -/
+    contract or with loop invariants, or by a function of this list. -/
 def calledWithoutContract (items : List Item) : List String :=
-  let decls := items.filterMap fun | .decl b sp => some (b, sp.isSome) | .expr _ => none
+  let decls := items.filterMap fun
+    | .decl b sp invs => some (b, sp.isSome || !invs.isEmpty)
+    | .expr _ _ => none
   -- `called`: the functions found so far. Each step adds the ones that they call.
   let step (called : List String) : List String :=
     called ++ (decls.flatMap fun (b, has) =>
@@ -382,19 +388,21 @@ def calledWithoutContract (items : List Item) : List String :=
 /-- `prove` on one top-level item. `called` are the functions without a contract that
     a function with a contract calls. `file` computes them with `calledWithoutContract`.
     Each one gets the empty contract: integer parameters and result, with no
-    `requires` and no `ensures`. Its proof says that it doesn't fail. `inferred` are
+    `requires` and no `ensures`. So does a function without a contract that has loop
+    invariants. Its proof says that it doesn't fail, and that the invariants hold. `inferred` are
     the functions whose contract the analysis inferred (`SpecOfHints`). -/
 def item (proofs : List (String × String)) (called inferred : List String) (st : State) :
     Item → Except String State
-  | .expr e =>
+  | .expr e invs =>
     let i := st.exprs + 1
     let st' := { st with env := ("_", none) :: st.env, exprs := i }
-    -- an expression before the functions with a contract, or after a name that isn't
-    -- a function, gets no proof obligation
-    match st.fns, envTerm st.env with
-    | _ :: _, .ok env => return { st' with out := st'.out.push (topExpr st i e env) }
+    -- an expression without loop invariants before the functions with a contract, or
+    -- an expression after a name that isn't a function, gets no proof obligation
+    match st.fns.isEmpty && invs.isEmpty, envTerm st.env with
+    | false, .ok env =>
+      return { st' with out := st'.out.push (topExpr st i e env (!invs.isEmpty)) }
     | _, _ => return st'
-  | .decl b sp => do
+  | .decl b sp invs => do
     let f := b.name
     -- the function: its name if it can call itself, its parameter, and its body
     let fn : Option (Option String × String × Expr) := match b with
@@ -415,11 +423,13 @@ def item (proofs : List (String × String)) (called inferred : List String) (st 
       | .error _, none => return { st with env := (f, none) :: st.env }
       | .ok env, some sp =>
         let text ← withContract proofs st n f s x body env sp (inferred := inferred.contains f)
+          (loops := !invs.isEmpty)
         return { st with out := st.out.push text, env := (f, some s!"{n}_fn.clos") :: st.env,
                          fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
       | .ok env, none =>
-        if called.contains f then
+        if called.contains f || !invs.isEmpty then
           let text ← withContract proofs st n f s x body env {} (empty := true)
+            (loops := !invs.isEmpty)
           return { st with out := st.out.push text, env := (f, some s!"{n}_fn.clos") :: st.env,
                            fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
         let sStr := match s with | some s => s!"(some {Cert.str s})" | none => "none"
@@ -437,9 +447,9 @@ def file (items : List Item) (proofs : List (String × String) := [])
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
   let copy (e : Expr) : Expr := (Inline.expand true [] none [] e default).expr
   let items := items.map fun
-    | .decl (.val f e) sp => .decl (.val f (copy e)) sp
-    | .decl (.recFn f x e) sp => .decl (.recFn f x (copy e)) sp
-    | .expr e => .expr (copy e)
+    | .decl (.val f e) sp invs => .decl (.val f (copy e)) sp invs
+    | .decl (.recFn f x e) sp invs => .decl (.recFn f x (copy e)) sp invs
+    | .expr e invs => .expr (copy e) invs
   -- the contracts of the loops, if a loop has an invariant
   let invs := invariantsDef items
   let init : State := match invs with
@@ -447,7 +457,7 @@ def file (items : List Item) (proofs : List (String × String) := [])
                   loopSimps := ["invariants", "wpFun", "Expr.isLam", "splitLams"] }
     | none => {}
   let st ← items.foldlM (item proofs (calledWithoutContract items) inferred) init
-  if st.fns.isEmpty then
+  if st.fns.isEmpty && invs.isNone then
     throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
   return s!"import Diva.Verify.Wp
 

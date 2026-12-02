@@ -156,15 +156,15 @@ def check (t : IntType) : Expr → Loc → Except (Int × Span) LExpr
 
 /-- A top-level item, with a check after each operation that may overflow `t`. -/
 def item (t : IntType) : Item × Loc → Except (Int × Span) (Item × Loc)
-  | (.decl (.val f e) sp, l) => do
+  | (.decl (.val f e) sp invs, l) => do
     let e ← check t e l
-    return (.decl (.val f e.expr) sp, e.loc)
-  | (.decl (.recFn f x e) sp, l) => do
+    return (.decl (.val f e.expr) sp invs, e.loc)
+  | (.decl (.recFn f x e) sp invs, l) => do
     let e ← check t e l
-    return (.decl (.recFn f x e.expr) sp, e.loc)
-  | (.expr e, l) => do
+    return (.decl (.recFn f x e.expr) sp invs, e.loc)
+  | (.expr e invs, l) => do
     let e ← check t e l
-    return (.expr e.expr, e.loc)
+    return (.expr e.expr invs, e.loc)
 
 /-- The items `is` of the program `src`, with the checks for the integer type `intTy`
     (none without one). An integer literal that doesn't fit is an error, with its line

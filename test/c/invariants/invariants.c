@@ -52,4 +52,25 @@ int tens(int n) {
   return s;
 }
 
-int main(void) { return count(3) + twice(4) + down(5) + tens(2); }
+// no contract: `prove` gives `steps` the empty contract, and proves that its invariant
+// holds and that `steps` doesn't fail
+int steps(int n) {
+  int i = 0;
+  /*@ loop invariant 0 <= i && i <= 100; */
+  while (i < n && i < 100) {
+    i = i + 1;
+  }
+  return i;
+}
+
+// a loop in `main`: `prove` proves its invariant in the proof of the program. `steps`
+// has no contract, so nothing is known of its result: adding it may overflow.
+int main(void) {
+  steps(7);
+  int s = 0;
+  /*@ loop invariant 0 <= k && k <= 5 && s == 3 * k; */
+  for (int k = 0; k < 5; k++) {
+    s = s + 3;
+  }
+  return count(3) + twice(4) + down(5) + tens(2) + s;
+}

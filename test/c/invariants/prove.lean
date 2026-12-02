@@ -34,6 +34,16 @@ def invariants : Contracts := fun
         | [arg₀, arg₁] => ∃ (j : Int) (s : Int) (n : Int) (i : Int), arg₀ = .int j ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ρ.lookup "i" = some (.int i) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ ((0 ≤ j) ∧ ((j ≤ 10) ∧ ((0 ≤ i) ∧ ((i < n) ∧ (s = ((10 * i) + j))))))
         | _ => False
       post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (result = (10 * n)) }
+  | "%loop%17" => some <| fun _ => {
+      pre := fun
+        | [arg₀] => ∃ (i : Int), arg₀ = .int i ∧ ((0 ≤ i) ∧ (i ≤ 100))
+        | _ => False
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ True }
+  | "%loop%34" => some <| fun _ => {
+      pre := fun
+        | [arg₀, arg₁] => ∃ (k : Int) (s : Int), arg₀ = .int k ∧ arg₁ = .int s ∧ ((0 ≤ k) ∧ ((k ≤ 5) ∧ (s = (3 * k))))
+        | _ => False
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ True }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
@@ -148,13 +158,42 @@ theorem tens_body : tens_fn.BodyOk invariants [down_fn, twice_fn, count_fn] := b
 theorem tens_correct : tens_fn.Meets :=
   RecFun.meets_of_verified (S := invariants) (Γ := [down_fn, twice_fn, count_fn]) ⟨⟨⟨⟨trivial, count_body⟩, twice_body⟩, down_body⟩, tens_body⟩
 
-/-- The proof obligation of the top-level expression `(let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
+/-- `let steps n = ...`, without a contract: it gets the empty contract. Its proof
+    says that `steps` doesn't fail on integers. -/
+def steps_fn : RecFun where
+  name := "steps"
+  f := none
+  x := "n"
+  body := (.letin "i" (.int 0) (.letrec "%loop%17" "i" (.ite (.ite (.binop .lt (.var "i") (.var "n")) (.binop .lt (.var "i") (.int 100)) (.bool false)) (.letin "i" (.letin "%r" (.binop .add (.var "i") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "%loop%17") (.var "i"))) (.letin "%call" .unit (.letin "i" (.var "i") (.var "i")))) (.app (.var "%loop%17") (.var "i"))))
+  ρ := [("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)]
+  spec := {
+    pre := fun
+      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ True
+      | _ => False
+    post := fun
+      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧
+        True
+      | _, _ => False }
+
+/-- The proof obligation of `steps`. If the proof fails, write one by hand. -/
+theorem steps_body : steps_fn.BodyOk invariants [tens_fn, down_fn, twice_fn, count_fn] := by
+  intro va μ ⟨n, hva, hpre⟩
+  subst hva
+  simp [steps_fn, tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, invariants, wpFun, Expr.isLam, splitLams]
+  all_goals split_subst_omega
+
+/-- `steps` meets its contract: every call of `steps` on arguments that satisfy
+    `requires` gives a result that satisfies `ensures`. -/
+theorem steps_correct : steps_fn.Meets :=
+  RecFun.meets_of_verified (S := invariants) (Γ := [tens_fn, down_fn, twice_fn, count_fn]) ⟨⟨⟨⟨⟨trivial, count_body⟩, twice_body⟩, down_body⟩, tens_body⟩, steps_body⟩
+
+/-- The proof obligation of the top-level expression `(let _ = (steps 7) in (let s = 0 in (let k = 0 in (let rec %loop%34 k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop%34 k) s))) else (let %call = () in (let k = k in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop%34 k) s)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp invariants [tens_fn, down_fn, twice_fn, count_fn] (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "count") (.int 3)) (.app (.var "twice") (.int 4))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "down") (.int 5))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "tens") (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)] μ := by
-  simp [tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, invariants, wpFun, Expr.isLam, splitLams]
-  all_goals split_omega
+    wp invariants [steps_fn, tens_fn, down_fn, twice_fn, count_fn] (.letin "_" (.app (.var "steps") (.int 7)) (.letin "s" (.int 0) (.letin "k" (.int 0) (.letrec "%loop%34" "k" (.lam "s" (.ite (.binop .lt (.var "k") (.int 5)) (.letin "s" (.letin "%r" (.binop .add (.var "s") (.int 3)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.letin "k" (.letin "%r" (.binop .add (.var "k") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.app (.var "%loop%34") (.var "k")) (.var "s")))) (.letin "%call" .unit (.letin "k" (.var "k") (.letin "s" (.var "s") (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "count") (.int 3)) (.app (.var "twice") (.int 4))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "down") (.int 5))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "tens") (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.var "s")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))))))) (.app (.app (.var "%loop%34") (.var "k")) (.var "s")))))) (fun _ _ => True) [("steps", steps_fn.clos), ("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)] μ := by
+  simp [steps_fn, tens_fn, down_fn, twice_fn, count_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, invariants, wpFun, Expr.isLam, splitLams]
+  all_goals split_subst_omega
 
-/-- The top-level expression `(let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "count") (.int 3)) (.app (.var "twice") (.int 4))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "down") (.int 5))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "tens") (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)] μ :=
-  Holds.of_wp (S := invariants) (Γ := [tens_fn, down_fn, twice_fn, count_fn]) ⟨⟨⟨⟨trivial, count_body⟩, twice_body⟩, down_body⟩, tens_body⟩ (top1_wp μ)
+/-- The top-level expression `(let _ = (steps 7) in (let s = 0 in (let k = 0 in (let rec %loop%34 k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop%34 k) s))) else (let %call = () in (let k = k in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop%34 k) s)))))` runs without error. -/
+theorem top1_safe (μ : Store) : Holds (.letin "_" (.app (.var "steps") (.int 7)) (.letin "s" (.int 0) (.letin "k" (.int 0) (.letrec "%loop%34" "k" (.lam "s" (.ite (.binop .lt (.var "k") (.int 5)) (.letin "s" (.letin "%r" (.binop .add (.var "s") (.int 3)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.letin "k" (.letin "%r" (.binop .add (.var "k") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.app (.var "%loop%34") (.var "k")) (.var "s")))) (.letin "%call" .unit (.letin "k" (.var "k") (.letin "s" (.var "s") (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "count") (.int 3)) (.app (.var "twice") (.int 4))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "down") (.int 5))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "tens") (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.var "s")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))))))) (.app (.app (.var "%loop%34") (.var "k")) (.var "s")))))) (fun _ _ => True) [("steps", steps_fn.clos), ("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)] μ :=
+  Holds.of_wp (S := invariants) (Γ := [steps_fn, tens_fn, down_fn, twice_fn, count_fn]) ⟨⟨⟨⟨⟨trivial, count_body⟩, twice_body⟩, down_body⟩, tens_body⟩, steps_body⟩ (top1_wp μ)

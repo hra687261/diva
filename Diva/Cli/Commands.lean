@@ -123,17 +123,21 @@ partial def hasLoop (invs : List String) (e : Expr) : Bool :=
   | .letrec f _ a b => !invs.contains f || hasLoop invs a || hasLoop invs b
   | e => e.kids.any (hasLoop invs)
 
-/-- A line for each function of `src` that has a contract and a loop without an invariant:
-    `prove` can't prove it. `diva prove` prints them when Lean rejects its proofs. -/
+/-- A line for each item of `src` that `prove` checks and that has a loop without an
+    invariant: `prove` can't prove it. `prove` checks the functions with a contract or with
+    loop invariants, and the top-level expressions with loop invariants. `diva prove`
+    prints the lines when Lean rejects its proofs. -/
 def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
+  let note (what : String) := s!"{what} has a loop without a `loop invariant`: `prove` can't prove it"
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun
-    | .decl (.val f e) (some sp) | .decl (.recFn f _ e) (some sp) =>
-      if hasLoop (sp.invariants.map (·.1)) e then
-        some s!"`{Report.clean f}` has a loop without a `loop invariant`: `prove` can't prove it"
+    | .decl (.val f e) sp invs | .decl (.recFn f _ e) sp invs =>
+      if (sp.isSome || !invs.isEmpty) && hasLoop (invs.map (·.1)) e then
+        some (note s!"`{Report.clean f}`")
       else none
-    | _ => none
+    | .expr e invs =>
+      if !invs.isEmpty && hasLoop (invs.map (·.1)) e then some (note "the program") else none
 
 /-- The messages of `check` about the calls of the program `src` that may break a
     `requires` (`Report.brokenRequires`), without the other messages of `check`.
