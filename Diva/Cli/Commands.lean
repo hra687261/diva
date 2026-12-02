@@ -124,11 +124,12 @@ partial def hasLoop (invs : List String) (e : Expr) : Bool :=
   | e => e.kids.any (hasLoop invs)
 
 /-- A line for each item of `src` that `prove` checks and that has a loop without an
-    invariant: `prove` can't prove it. `prove` checks the functions with a contract or with
-    loop invariants, and the top-level expressions with loop invariants. `diva prove`
-    prints the lines when Lean rejects its proofs. -/
+    invariant: `prove` uses the invariant `True`, which is often not enough. `prove`
+    checks the functions with a contract or with loop invariants, and the top-level
+    expressions with loop invariants. `diva prove` prints the lines when Lean rejects its
+    proofs. -/
 def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
-  let note (what : String) := s!"{what} has a loop without a `loop invariant`: `prove` can't prove it"
+  let note (what : String) := s!"{what} has a loop without a `loop invariant`: `prove` uses the invariant `True`"
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun

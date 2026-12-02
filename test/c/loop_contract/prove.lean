@@ -6,6 +6,17 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
+/-- The contracts of the loops, by the name of their function `%loop`: the
+    invariant (`True` if the loop has none), then the `ensures` of the function around
+    the loop. -/
+def loopContracts : Contracts := fun
+  | "%loop" => some <| fun ρ => {
+      pre := fun
+        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
+        | _ => False
+      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (result ≥ 0) }
+  | _ => none
+
 /-- `let sum n = ...`, with its contract. -/
 def sum_fn : RecFun where
   name := "sum"
@@ -23,24 +34,24 @@ def sum_fn : RecFun where
       | _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum_body : sum_fn.BodyOk .none [] := by
+theorem sum_body : sum_fn.BodyOk loopContracts [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [sum_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
-  all_goals split_omega
+  simp [sum_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  all_goals split_subst_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sum_correct : sum_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sum_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, sum_body⟩
 
 /-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [sum_fn] (.app (.var "sum") (.int 10)) (fun _ _ => True) [("sum", sum_fn.clos)] μ := by
-  simp [sum_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+    wp loopContracts [sum_fn] (.app (.var "sum") (.int 10)) (fun _ _ => True) [("sum", sum_fn.clos)] μ := by
+  simp [sum_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(sum 10)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var "sum") (.int 10)) (fun _ _ => True) [("sum", sum_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sum_fn]) ⟨trivial, sum_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [sum_fn]) ⟨trivial, sum_body⟩ (top1_wp μ)

@@ -98,7 +98,7 @@ checked by Lean: the functions meet their contracts, and the top-level expressio
 `prove` also proves that no `int` operation overflows: `x * 2` because `requires` bounds
 `x`, and the sum in `main` because the `ensures` bound the results.
 
-A loop needs a `loop invariant` just before it, as in
+A loop usually needs a `loop invariant` just before it, as in
 [invariants.c](test/c/invariants/invariants.c):
 ```c
 /*@ requires 0 <= n && n <= 1000;

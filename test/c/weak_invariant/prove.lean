@@ -7,8 +7,9 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- The contracts of the loops, by the name of their function `%loop`: the
-    invariant, then the `ensures` of the function around the loop. -/
-def invariants : Contracts := fun
+    invariant (`True` if the loop has none), then the `ensures` of the function around
+    the loop. -/
+def loopContracts : Contracts := fun
   | "%loop" => some <| fun _ => {
       pre := fun
         | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (n ≥ 0)
@@ -33,24 +34,24 @@ def down_fn : RecFun where
       | _, _ => False }
 
 /-- The proof obligation of `down`. If the proof fails, write one by hand. -/
-theorem down_body : down_fn.BodyOk invariants [] := by
+theorem down_body : down_fn.BodyOk loopContracts [] := by
   intro va μ ⟨n, hva, hpre⟩
   subst hva
-  simp [down_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, invariants, wpFun, Expr.isLam, splitLams]
+  simp [down_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_subst_omega
 
 /-- `down` meets its contract: every call of `down` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem down_correct : down_fn.Meets :=
-  RecFun.meets_of_verified (S := invariants) (Γ := []) ⟨trivial, down_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, down_body⟩
 
 /-- The proof obligation of the top-level expression `(down 5)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp invariants [down_fn] (.app (.var "down") (.int 5)) (fun _ _ => True) [("down", down_fn.clos)] μ := by
-  simp [down_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, invariants, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [down_fn] (.app (.var "down") (.int 5)) (fun _ _ => True) [("down", down_fn.clos)] μ := by
+  simp [down_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(down 5)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var "down") (.int 5)) (fun _ _ => True) [("down", down_fn.clos)] μ :=
-  Holds.of_wp (S := invariants) (Γ := [down_fn]) ⟨trivial, down_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [down_fn]) ⟨trivial, down_body⟩ (top1_wp μ)
