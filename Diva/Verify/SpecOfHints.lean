@@ -80,4 +80,48 @@ def inferContracts (items : List Item) (depth : Nat := 5) : List Item × List St
   -- the items after the last declaration (`;; e` at the end) are kept as they are
   (pairs.map (·.1) ++ items.drop pairs.length, pairs.flatMap (·.2))
 
+/-- A call of the function of the item `i` on each argument of the types of its
+    parameters, and the values of these arguments. The arguments are free names
+    `%f.0`, `%f.1`, ..., and their values are those of the types (`Ty.flat`). `none` if
+    the types of the parameters aren't known. -/
+def entryCall (i : Item) : Option (Expr × AEnv Itv) :=
+  match i with
+  | .decl b _ info =>
+    if info.params.isEmpty then none
+    else
+      let args := info.params.zipIdx.map fun (ty, k) =>
+        let a := s!"%{b.name}.{k}"
+        match ty with
+        | .unit => (Expr.unit, [])
+        | ty => (Expr.var a, [(a, AVal.ofFlat (ty.flat : Flat Itv))])
+      some (args.foldl (fun f (a, _) => .app f a) (.var b.name), args.flatMap (·.2))
+  | .expr .. => none
+
+/-- `items`, where each loop without a `loop invariant` gets the intervals that
+    `inferHints` infers for its locals. Each function is also called on all the values of
+    its parameter types (`entryCall`), so the intervals hold for every call that satisfies
+    the `requires`. -/
+def inferInvariants (items : List Item) (depth : Nat := 5) : List Item :=
+  let entries := items.filterMap entryCall
+  let program := items ++ entries.map fun (c, _) => Item.expr c {}
+  let e := (resolve [] (Item.toExpr program)).run' {}
+  let H := inferHints (entries.flatMap (·.2)) e (depth := depth)
+  -- the invariant of each loop: the intervals of its parameters, by its name in the source
+  let found := (Prove.cLoops e).map fun (ln, x, b) =>
+    let terms := (x :: (splitLams b).1).flatMap fun p =>
+      ((intTerms (sourceName p) (H.param p)).getD [])
+    (sourceName ln, terms)
+  items.map fun i =>
+    -- the loops of `i` that have no invariant
+    let code := match i with
+      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .expr e _ => e
+    let added := (Prove.cLoops code).filterMap fun (ln, _, _) =>
+      if (i.invariants.lookup ln).isSome then none
+      else match found.lookup ln with
+        | some ts@(_ :: _) => some (ln, ts)
+        | _ => none
+    match i with
+    | .decl b sp info => .decl b sp { info with invariants := info.invariants ++ added }
+    | .expr e info => .expr e { info with invariants := info.invariants ++ added }
+
 end Diva.SpecOfHints

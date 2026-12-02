@@ -546,7 +546,7 @@ def proveCmd (l : Lang) : Cmd :=
     depth : Nat; depthDoc
     fuel : Nat; fuelDoc
     check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
-    infer; "Give each function without a contract the contract that the analysis infers (see `diva hints`)."
+    infer; "Give each function (loop) without a contract (loop invariant) the contract (loop invariant) that the analysis infers (see `diva hints`)."
     o, output : String; "The file to write. By default `<name>.lean` for `<name>.ml`, `prove.lean` for `-`."
     oracle : String; proveOracleDoc
     rounds : Nat; roundsDoc

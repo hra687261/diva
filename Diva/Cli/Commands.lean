@@ -242,13 +242,16 @@ def cert (src : String) (file : Option String := none)
     states and proves that its functions meet their contracts. If the program doesn't
     parse, has no contract, or has a contract that isn't supported, print why and exit
     with code 1. With `infer`, each function without a contract gets the contract that
-    the analysis infers (`SpecOfHints.inferContracts`). -/
+    the analysis infers (`SpecOfHints.inferContracts`), and each loop without a
+    `loop invariant` gets the intervals that the analysis infers for its locals
+    (`SpecOfHints.inferInvariants`). -/
 def prove (src : String) (infer : Bool := false) (file : Option String := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
   match read.items src with
   | .error msg => parseError file msg
   | .ok items =>
     let (items, inferred) := if infer then SpecOfHints.inferContracts items depth else (items, [])
+    let items := if infer then SpecOfHints.inferInvariants items depth else items
     match Prove.file items (inferred := inferred) with
     | .ok f => { out := [f] }
     | .error msg => { err := [msg], code := 1 }

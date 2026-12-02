@@ -1,0 +1,1 @@
+prove --check --infer -o prove_infer.lean
