@@ -14,7 +14,8 @@ does. The program is the functions of the file, then the body of `main`.
 
 The C that is supported, so far: functions with `int` parameters, whose bodies have
 locals of type `int`, assignments to them (`=`, `+=`, `++`, ...), `if`, `while`, `for`, `do`,
-`return`, `break` and `continue`, local and global arrays of `int`s of constant length
+`return`, `break` and `continue`, global `int`s (refs of the core language), local and
+global arrays of `int`s of constant length
 (`int a[3] = {1, 2};`, `a[i]`, `a[i] = e`, ...: an index out of bounds is a runtime error),
 and expressions on `int`s (literals, parameters, `+`, `-`, `*`,
 `/`, `%`, comparisons, `&&`, `||`, `!`, `c ? a : b`). Each `+`, `-`, `*` and `/` checks that
@@ -44,6 +45,24 @@ def inner (t : Json) : List Json :=
   match field t "inner" with
   | some (.arr a) => a.toList
   | _ => []
+
+/-- The id of a declaration in clang's tree. A name of C refers to its declaration by its
+    id. -/
+abbrev DeclId := Nat
+
+/-- The number written in hexadecimal by `s`, such as `0x1f`. -/
+def hexNat? (s : String) : Option Nat := do
+  guard (s.startsWith "0x" && s.length > 2)
+  (s.toList.drop 2).foldlM (init := 0) fun n c =>
+    if c.isDigit then some (16 * n + (c.toNat - '0'.toNat))
+    else if 'a' ≤ c && c ≤ 'f' then some (16 * n + (c.toNat - 'a'.toNat + 10))
+    else none
+
+/-- The id of the declaration `t`. clang writes it in hexadecimal: `"0x55d0c8a3e1a8"`. -/
+def declId? (t : Json) : Option DeclId := (str t "id").bind hexNat?
+
+/-- The id of the declaration that `t` refers to, if `t` is a name (`DeclRefExpr`). -/
+def refId? (t : Json) : Option DeclId := (field t "referencedDecl").bind declId?
 
 /-- The C type of `t`, as clang writes it: `int`, or `int (int, int)` for a function. -/
 def qualType (t : Json) : String := ((field t "type").bind (str · "qualType")).getD ""
@@ -86,10 +105,13 @@ structure Annot where
 
 /-- What the code can refer to. -/
 structure Env where
-  /-- The locals and the global arrays in scope: the id of their declaration in clang's
-      tree, and their name in the core language. A name of C refers to its declaration by
-      its id. -/
-  locals : List (String × String) := []
+  /-- The locals and the global arrays in scope: the id of their declaration, and their
+      name in the core language. -/
+  locals : List (DeclId × String) := []
+  /-- The global variables other than arrays, by id, with their name. The global variable
+      `x` is a ref `x` of the core language: a read of `x` is `!x`, and `x = e` is
+      `x := e`. -/
+  refs : List (DeclId × String) := []
   /-- The functions defined before the code, and the function of the code: the code can
       call them. A function has its name of C in the core language. -/
   fns : List String := []
@@ -185,8 +207,20 @@ partial def arrayLocal? (env : Env) (t : Json) : Option String :=
   | "ParenExpr", _, [a] => arrayLocal? env a
   | "DeclRefExpr", _, [] =>
     if (arrayLength (qualType t)).isNone then none
-    else ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals)
+    else (refId? t).bind (List.lookup · env.locals)
   | _, _, _ => none
+
+/-- The name in the core language of the global variable that `t` refers to (`Env.refs`). -/
+partial def globalRef? (env : Env) (t : Json) : Option String :=
+  match kind t, inner t with
+  | "DeclRefExpr", [] => (refId? t).bind (List.lookup · env.refs)
+  | "ParenExpr", [a] => globalRef? env a
+  | _, _ => none
+
+/-- `!x`, the value of the global variable `x`, with the positions of `t`. -/
+def deref (t : Json) (x : String) : LExpr :=
+  let r : LExpr := ⟨.var x, .leaf (span t)⟩
+  node t (.deref r.expr) [r]
 
 mutual
 
@@ -202,9 +236,12 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     | none => unsupported t "this constant"
   | "ParenExpr", [a] => expr env a
   | "DeclRefExpr", [] =>
-    match ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals) with
+    match (refId? t).bind (List.lookup · env.locals) with
     | some x => return ⟨.var x, .leaf (span t)⟩
-    | none => unsupported t "this name"
+    | none =>
+      match globalRef? env t with
+      | some x => return deref t x
+      | none => unsupported t "this name"
   -- a name read as a value
   | "ImplicitCastExpr", [a] =>
     if str t "castKind" == some "LValueToRValue" then expr env a
@@ -339,24 +376,28 @@ def letin (t : Json) (x : String) (e rest : LExpr) : LExpr :=
     around it. -/
 partial def local? (env : Env) (t : Json) : Option String :=
   match kind t, inner t with
-  | "DeclRefExpr", [] => ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals)
+  | "DeclRefExpr", [] => (refId? t).bind (List.lookup · env.locals)
   | "ParenExpr", [a] => local? env a
   | _, _ => none
 
 /-- The expression statement `t`: an assignment (`l = e`, `l += e`, `l++`, `--l`, ...),
-    or an expression whose value is dropped. `l` is a local or an element `a[i]` of a local
-    array. -/
+    or an expression whose value is dropped. `l` is a local, a global variable, or an element
+    `a[i]` of an array. -/
 def exprStmt (env : Env) (t : Json) (k : Env → S LExpr) : S LExpr := do
   -- `v op e`, with the check of `op` (`remChecked` for `%`)
   let update (op : BinOp) (e : LExpr) (v : LExpr) : LExpr :=
     if op == .mod then remChecked t v e
     else checked t op (node t (.binop op v.expr e.expr) [v, e])
   -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
-  -- `let x = f x in ...`. For `a[i]`, it is `(let %i = i in a.(%i) <- f a.(%i)); ...`:
-  -- `i` is computed once.
+  -- `let x = f x in ...`. For a global variable `x`, it is `x := f !x; ...`. For `a[i]`, it
+  -- is `(let %i = i in a.(%i) <- f a.(%i)); ...`: `i` is computed once.
   let assign (l : Json) (f : LExpr → LExpr) : S LExpr := do
     if let some x := local? env l then
       return letin t x (f ⟨.var x, .leaf (span t)⟩) (← k env)
+    if let some x := globalRef? env l then
+      let r : LExpr := ⟨.var x, .leaf (span l)⟩
+      let v := f (deref l x)
+      return letin t "_" (node t (.assign r.expr v.expr) [r, v]) (← k env)
     match kind l, inner l with
     | "ArraySubscriptExpr", [a, i] =>
       let some y := arrayLocal? env a | unsupported a "this array (only a local or global array)"
@@ -419,7 +460,7 @@ def decls (env : Env) (ds : List Json) (k : Env → S LExpr) : S LExpr := do
   | [] => k env
   | d :: ds =>
     unless kind d == "VarDecl" do unsupported d "this declaration"
-    let some id := str d "id" | unsupported d "a declaration without an id"
+    let some id := declId? d | unsupported d "a declaration without an id"
     let some x := str d "name" | unsupported d "a declaration without a name"
     let y ← fresh x
     let rest ← decls { env with locals := (id, y) :: env.locals } ds k
@@ -431,7 +472,7 @@ def decls (env : Env) (ds : List Json) (k : Env → S LExpr) : S LExpr := do
     return letin d y e rest
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
-partial def assigned (t : Json) : List String :=
+partial def assigned (t : Json) : List DeclId :=
   let here := match kind t, str t "opcode", inner t with
     | "BinaryOperator", some "=", l :: _ | "CompoundAssignOperator", _, l :: _ => declId l
     | "UnaryOperator", some op, [l] => if op == "++" || op == "--" then declId l else []
@@ -439,9 +480,9 @@ partial def assigned (t : Json) : List String :=
   here ++ (inner t).flatMap assigned
 where
   /-- The id of the declaration that `t` refers to. -/
-  declId (t : Json) : List String :=
+  declId (t : Json) : List DeclId :=
     match kind t, inner t with
-    | "DeclRefExpr", _ => ((field t "referencedDecl").bind (str · "id")).toList
+    | "DeclRefExpr", _ => (refId? t).toList
     | "ParenExpr", [a] => declId a
     | _, _ => []
 
@@ -739,12 +780,12 @@ def isStub (src : String) (t : Json) : Bool :=
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. `contract` is its contract, with its offset in the file
-    (`contractBefore`). `globals` are the global arrays before `t`, by id. A stub
+    (`contractBefore`). `globals` gives the global variables before `t`. A stub
     (`isStub`) is translated to `assert false`. `src` is the text of the file. `loops`
     are the names of the loops of the functions before `t`, and the result gives them
     with those of `t`: each loop of the file gets its own name. -/
 def function (src : String) (contract : Option (Nat × String)) (fns : List String)
-    (globals : List (String × String)) (loops : List String) (t : Json) :
+    (globals : Env) (loops : List String) (t : Json) :
     M (String × Item × Loc × List TypeHint × LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
@@ -752,7 +793,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let params := (inner t).filter (kind · == "ParmVarDecl")
   let locals ← params.mapM fun p => do
     unless qualType p == "int" do unsupported p s!"the type `{qualType p}`"
-    let some id := str p "id" | unsupported p "a parameter without an id"
+    let some id := declId? p | unsupported p "a parameter without an id"
     let some x := str p "name" | unsupported p "a parameter without a name"
     return (id, x)
   let some b := (inner t).getLast? | unsupported t "a function without a body"
@@ -763,9 +804,11 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
   let annots ← loopAnnots src b
+  -- the locals get names other than those of the global variables
+  let used := names ++ loops ++ (globals.locals ++ globals.refs).map (·.2)
+  let env := { globals with locals := locals ++ globals.locals, fns, annots }
   let (b, rec_) ← if isStub src b then pure (node b (.assert (.bool false)) [], {})
-    -- the locals get names other than those of the global arrays
-    else body f { locals := locals ++ globals, fns, annots } (names ++ loops ++ globals.map (·.2)) b
+    else body f env used b
   -- an annotation in the body that isn't just before a loop would be ignored
   if let some a := annots.find? fun a => !rec_.annotsUsed.contains a.start then
     let s := a.start
@@ -857,9 +900,9 @@ where
     contracts. -/
 def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List TypeHint) := do
   let mut items := #[]
-  -- the global arrays, as items, and by the id of their declaration, with their name
-  let mut arrays := #[]
-  let mut globals : List (String × String) := []
+  -- the global variables, as items, and as names in scope
+  let mut vars := #[]
+  let mut globals : Env := {}
   let mut types := #[]
   let mut main : Option (LExpr × ItemInfo) := none
   let decls := ofFile path (inner tu)
@@ -899,22 +942,31 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
       else
         items := items.push (f, i, l)
         types := types ++ ts
-    -- a global array: zeros, then the values of its list
+    -- a global variable. Without a value, it is `0`, as in C.
     | "VarDecl" =>
       prevEnd := (span d).stop
-      let some n := arrayLength (qualType d)
-        | unsupported d s!"the type `{qualType d}` (only arrays of `int`s)"
       if str d "storageClass" == some "extern" then unsupported d "`extern`"
-      let some id := str d "id" | unsupported d "a declaration without an id"
+      let some id := declId? d | unsupported d "a declaration without an id"
       let some x := str d "name" | unsupported d "a declaration without a name"
-      let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
-      arrays := arrays.push (Item.decl (.val x e.expr) none {}, e.loc)
-      globals := (id, x) :: globals
-    | _ => unsupported d "this declaration (only functions and arrays of `int`s)"
+      -- an array: zeros, then the values of its list
+      if let some n := arrayLength (qualType d) then
+        let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
+        vars := vars.push (Item.decl (.val x e.expr) none {}, e.loc)
+        globals := { globals with locals := (id, x) :: globals.locals }
+      -- an `int`: a ref
+      else if qualType d == "int" then
+        let v ← match inner d with
+          | [e] => expr {} e
+          | _ => pure (int d 0)
+        let e := node d (.ref 0 v.expr) [v]
+        vars := vars.push (Item.decl (.val x e.expr) none {}, e.loc)
+        globals := { globals with refs := (id, x) :: globals.refs }
+      else unsupported d s!"the type `{qualType d}` (only `int` and arrays of `int`s)"
+    | _ => unsupported d "this declaration (only functions and global variables)"
   let program := match main with
     | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
-  return (arrays.toList ++ (← order items.toList) ++ program, types.toList)
+  return (vars.toList ++ (← order items.toList) ++ program, types.toList)
 
 /-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
     and columns from 1, as DIVA's own parser writes it. -/

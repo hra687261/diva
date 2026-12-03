@@ -1,0 +1,33 @@
+$ diva c run global_ints.c
+136
+[exit 0]
+
+$ diva c check global_ints.c
+global_ints.c:8:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
+global_ints.c:23:10-22: `total + count`: may overflow 32-bit integers (result: [100, 2147483747])
+global_ints.c:12:3-12: `total += v`: may overflow 32-bit integers (result: [10, 4294967294]) (in the call `add(count)`)
+global_ints.c:19:3-21:3: `for (int i = 0; i < 3; i++) { add(count); }`: the function called may fail
+[exit 1]
+
+$ diva c opt global_ints.c
+(let count = (ref 10) in (let total = (ref 0) in (let tick = (fun _ -> (let _ = (count := (let %r = (!count + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in ())) in (let add = (fun v -> (let _ = (total := (let %r = (!total + v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in !total)) in (let _ = (tick ()) in (let _ = (tick ()) in (let %join = (fun i -> (let %r = (!total + 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop i = (if (i < 3) then (let _ = (add !count) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i))) else (%join i)) in (%loop 0)))))))))
+[exit 0]
+
+$ diva c hints global_ints.c
+!0 : [10, 2147483647]
+!1 : [0, 2147483647]
+_#0 : ()
+v#1 : [10, 2147483647]
+i#2 : 3
+i#4 : [0, 3]
+$%loop#3 : [100, 2147483647]
+[exit 0]
+
+$ diva c cert --check global_ints.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean global_ints.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+
