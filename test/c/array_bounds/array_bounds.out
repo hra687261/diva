@@ -1,0 +1,32 @@
+$ diva c run array_bounds.c
+runtime error: index out of bounds
+[exit 1]
+
+$ diva c check array_bounds.c
+array_bounds.c:7:10-13: `a[i]`: the index ([0, 5]) may be out of bounds (length: 5)
+array_bounds.c:7:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 2147483652])
+array_bounds.c:6:3-8:3: `for (int i = 0; i <= 5; i++) { s += a[i]; }`: the function called may fail
+[exit 1]
+
+$ diva c opt array_bounds.c
+(let a = (Array.make 5 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (let _ = (a.(2) <- 3) in (let _ = (a.(3) <- 4) in (let _ = (a.(4) <- 5) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i <= 5) then (let s = (let %r = (s + a.(i)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))))))))
+[exit 0]
+
+$ diva c hints array_bounds.c
+!0 : [0, 5]
+!0.length : 5
+i#0 : 6
+s#1 : [0, 2147483647]
+i#3 : [0, 6]
+$%loop#2 : [0, +∞]
+s#4 : [0, 2147483647]
+[exit 0]
+
+$ diva c cert --check array_bounds.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean array_bounds.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+

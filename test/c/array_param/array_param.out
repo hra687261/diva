@@ -1,0 +1,24 @@
+$ diva c run array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c check array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c opt array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c hints array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c cert --check array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+
+$ diva c prove --check -o prove.lean array_param.c
+array_param.c:2:11: DIVA doesn't support the type `int *`
+[exit 1]
+

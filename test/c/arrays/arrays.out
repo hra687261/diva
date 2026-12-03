@@ -1,0 +1,43 @@
+$ diva c run arrays.c
+50
+[exit 0]
+
+$ diva c check arrays.c
+arrays.c:11:3-12: `a[1] += 10`: may overflow 32-bit integers (result: [10, 2147483657])
+arrays.c:12:3-8: `b[2]++`: may overflow 32-bit integers (result: [1, 2147483648])
+arrays.c:17:10-17: `s + b[0]`: may overflow 32-bit integers (result: [0, 4294967294])
+arrays.c:17:10-24: `s + b[0] + b[1]`: may overflow 32-bit integers (result: [0, 4294967294])
+arrays.c:17:10-31: `s + b[0] + b[1] + b[2]`: may overflow 32-bit integers (result: [0, 4294967294])
+arrays.c:15:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294])
+prelude: `((%join i%2) s)`: the function called may fail
+arrays.c:14:3-16:3: `for (int i = 0; i < 5; i++) { s += a[i]; }`: the function called may fail
+arrays.c:8:3-10:3: `for (int i = 0; i < 5; i++) { a[i] = i * i; }`: the function called may fail
+[exit 1]
+
+$ diva c opt arrays.c
+(let a = (Array.make 5 0) in (let b = (Array.make 3 0) in (let _ = (b.(0) <- 4) in (let _ = (b.(1) <- 5) in (let %join%2 = (fun i -> (let _ = (a.(1) <- (let %r = (a.(1) + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (b.(2) <- (let %r = (b.(2) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %join = (fun i%2 -> (fun s -> (let %r = ((let %r = ((let %r = (s + b.(0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop i%2 = (fun s -> (if (i%2 < 5) then (let s = (let %r = (s + a.(i%2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i%2 = (let %r = (i%2 + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i%2) s))) else ((%join i%2) s))) in ((%loop 0) 0)))))) in (let rec %loop%2 i = (if (i < 5) then (let _ = (let %i = i in (a.(%i) <- (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r)))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop%2 i))) else (%join%2 i)) in (%loop%2 0)))))))
+[exit 0]
+
+$ diva c hints arrays.c
+!0 : [0, 2147483647]
+!0.length : 5
+!1 : [0, 2147483647]
+!1.length : 3
+i#0 : 5
+i%2#1 : 5
+s#2 : [0, 2147483647]
+i%2#4 : [0, 5]
+$%loop#3 : [0, 2147483647]
+s#5 : [0, 2147483647]
+i#7 : [0, 5]
+$%loop%2#6 : [0, 2147483647]
+[exit 0]
+
+$ diva c cert --check arrays.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean arrays.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+

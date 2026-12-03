@@ -14,8 +14,9 @@ does. The program is the functions of the file, then the body of `main`.
 
 The C that is supported, so far: functions with `int` parameters, whose bodies have
 locals of type `int`, assignments to them (`=`, `+=`, `++`, ...), `if`, `while`, `for`, `do`,
-`return`, `break` and `continue`, and
-expressions on `int`s (literals, parameters, `+`, `-`, `*`,
+`return`, `break` and `continue`, local arrays of `int`s of constant length
+(`int a[3] = {1, 2};`, `a[i]`, `a[i] = e`, ...: an index out of bounds is a runtime error),
+and expressions on `int`s (literals, parameters, `+`, `-`, `*`,
 `/`, `%`, comparisons, `&&`, `||`, `!`, `c ? a : b`). Each `+`, `-`, `*` and `/` checks that
 its result fits in an `int`: signed overflow is undefined behaviour. `a % b` checks that
 `a / b` fits (only `INT_MIN % -1` doesn't). A condition is a boolean of the core language:
@@ -168,6 +169,24 @@ def bool (t : Json) (b : Bool) : LExpr := ⟨.bool b, .leaf (span t)⟩
 /-- The integer `v`, with the positions of `t`. -/
 def int (t : Json) (v : Int) : LExpr := ⟨.int v, .leaf (span t)⟩
 
+/-- The length of the C type `ty` if it is an array of `int`s of constant length: `3` for
+    `int[3]`. -/
+def arrayLength (ty : String) : Option Nat :=
+  if ty.startsWith "int[" && ty.endsWith "]" then
+    ((ty.drop 4).dropEnd 1).toString.toNat?
+  else none
+
+/-- The name in the core language of the local array that `t` refers to. In `a[i]`, clang
+    writes `a` as a pointer to its first element (`ArrayToPointerDecay`). -/
+partial def arrayLocal? (env : Env) (t : Json) : Option String :=
+  match kind t, str t "castKind", inner t with
+  | "ImplicitCastExpr", some "ArrayToPointerDecay", [a] => arrayLocal? env a
+  | "ParenExpr", _, [a] => arrayLocal? env a
+  | "DeclRefExpr", _, [] =>
+    if (arrayLength (qualType t)).isNone then none
+    else ((field t "referencedDecl").bind (str · "id")).bind (List.lookup · env.locals)
+  | _, _, _ => none
+
 mutual
 
 /-- The expression `t`, of type `int`. `env` gives the names in scope. -/
@@ -207,6 +226,12 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     | op => unsupported t s!"the operator `{op.getD ""}`"
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
+  -- `a[i]`, which reads `a.(i)`: out of bounds, it is a runtime error
+  | "ArraySubscriptExpr", [a, i] =>
+    let some x := arrayLocal? env a | unsupported a "this array (only a local array)"
+    let a : LExpr := ⟨.var x, .leaf (span a)⟩
+    let i ← expr env i
+    return node t (.get a.expr i.expr) [a, i]
   | "CallExpr", _ => call env t
   | k, _ => unsupported t s!"this expression ({k})"
 
@@ -317,46 +342,88 @@ partial def local? (env : Env) (t : Json) : Option String :=
   | "ParenExpr", [a] => local? env a
   | _, _ => none
 
-/-- The expression statement `t`: an assignment to a local (`x = e`, `x += e`, `x++`,
-    `--x`, ...), or an expression whose value is dropped. -/
+/-- The expression statement `t`: an assignment (`l = e`, `l += e`, `l++`, `--l`, ...),
+    or an expression whose value is dropped. `l` is a local or an element `a[i]` of a local
+    array. -/
 def exprStmt (env : Env) (t : Json) (k : Env → S LExpr) : S LExpr := do
-  -- `x = v op e`, with the check of `op` (`remChecked` for `%`)
-  let update (x : String) (op : BinOp) (e : LExpr) : LExpr :=
-    let v : LExpr := ⟨.var x, .leaf (span t)⟩
+  -- `v op e`, with the check of `op` (`remChecked` for `%`)
+  let update (op : BinOp) (e : LExpr) (v : LExpr) : LExpr :=
     if op == .mod then remChecked t v e
     else checked t op (node t (.binop op v.expr e.expr) [v, e])
+  -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
+  -- `let x = f x in ...`. For `a[i]`, it is `(let %i = i in a.(%i) <- f a.(%i)); ...`:
+  -- `i` is computed once.
+  let assign (l : Json) (f : LExpr → LExpr) : S LExpr := do
+    if let some x := local? env l then
+      return letin t x (f ⟨.var x, .leaf (span t)⟩) (← k env)
+    match kind l, inner l with
+    | "ArraySubscriptExpr", [a, i] =>
+      let some y := arrayLocal? env a | unsupported a "this array (only a local array)"
+      let arr : LExpr := ⟨.var y, .leaf (span a)⟩
+      let idx : LExpr := ⟨.var "%i", .leaf (span i)⟩
+      let v := f (node l (.get arr.expr idx.expr) [arr, idx])
+      let write := node t (.set arr.expr idx.expr v.expr) [arr, idx, v]
+      return letin t "_" (letin t "%i" (← expr env i) write) (← k env)
+    | _, _ => unsupported l "an assignment to this"
   match kind t, str t "opcode", inner t with
   | "BinaryOperator", some "=", [l, r] =>
-    let some x := local? env l | unsupported l "an assignment to this"
-    return letin t x (← expr env r) (← k env)
+    let r ← expr env r
+    assign l fun _ => r
   | "CompoundAssignOperator", some op, [l, r] =>
-    let some x := local? env l | unsupported l "an assignment to this"
     let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t s!"the operator `{op}`"
-    return letin t x (update x o (← expr env r)) (← k env)
+    let r ← expr env r
+    assign l (update o r)
   | "UnaryOperator", some op, [l] =>
     if op == "++" || op == "--" then
-      let some x := local? env l | unsupported l "an assignment to this"
       let o := if op == "++" then BinOp.add else .sub
-      return letin t x (update x o (int t 1)) (← k env)
+      assign l (update o (int t 1))
     else return letin t "_" (← expr env t) (← k env)
   | "CallExpr", _, _ => return letin t "_" (← call env t) (← k env)
   | _, _, _ => return letin t "_" (← expr env t) (← k env)
 
-/-- The locals declared by `ds` (`int x = e, y;`), then `k`. A local without a value is
-    `0`: reading it is undefined behaviour in C (not reported yet). -/
+/-- The values of the list `l`, such as `{1, 2}` in `int a[3] = {1, 2};`. If the list has
+    fewer values than the array has elements, clang puts the values in `array_filler`,
+    after the value of the other elements (`ImplicitValueInitExpr`, which is `0`). -/
+def initList (env : Env) (l : Json) : M (List LExpr) :=
+  match field l "array_filler" with
+  | some (.arr a) =>
+    match a.toList with
+    | f :: es =>
+      if kind f == "ImplicitValueInitExpr" then es.mapM (expr env)
+      else unsupported f "this value of the other elements"
+    | [] => pure []
+  | _ => (inner l).mapM (expr env)
+
+/-- The locals declared by `ds` (`int x = e, y;`, `int a[3] = {1, 2};`), then `k`. A local
+    without a value is `0`: reading it is undefined behaviour in C (not reported yet). An
+    array `int a[n]` is `Array.make n 0`, and its first elements are those of `{1, 2}`. -/
 def decls (env : Env) (ds : List Json) (k : Env → S LExpr) : S LExpr := do
   match ds with
   | [] => k env
   | d :: ds =>
     unless kind d == "VarDecl" do unsupported d "this declaration"
-    unless qualType d == "int" do unsupported d s!"the type `{qualType d}`"
     let some id := str d "id" | unsupported d "a declaration without an id"
     let some x := str d "name" | unsupported d "a declaration without a name"
+    let y ← fresh x
+    let rest ← decls { env with locals := (id, y) :: env.locals } ds k
+    if let some n := arrayLength (qualType d) then
+      let elems ← match inner d with
+        | [l] => if kind l == "InitListExpr" then initList env l
+                 else unsupported l "this value of an array"
+        | _ => pure []
+      -- `a.(j) <- e`, for the `j`-th element `e` of the list
+      let arr : LExpr := ⟨.var y, .leaf (span d)⟩
+      let writes := elems.zipIdx.foldr (fun (e, j) r =>
+        let jl := int d j
+        letin d "_" (node d (.set arr.expr jl.expr e.expr) [arr, jl, e]) r) rest
+      let n := int d n
+      let zero := int d 0
+      return letin d y (node d (.alloc 0 n.expr zero.expr) [n, zero]) writes
+    unless qualType d == "int" do unsupported d s!"the type `{qualType d}`"
     let e ← match inner d with
       | [e] => expr env e
       | _ => pure (int d 0)
-    let y ← fresh x
-    return letin d y e (← decls { env with locals := (id, y) :: env.locals } ds k)
+    return letin d y e rest
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
 partial def assigned (t : Json) : List String :=
