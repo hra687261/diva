@@ -343,9 +343,8 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   ([C.lean](Diva/Frontend/C.lean)) that reads the typed tree of clang (`-ast-dump=json`).
   In C, each `int` operation checks that its result fits in 32 bits, locals and loops
   are translated in continuation-passing style, and contracts are read by
-  [Acsl.lean](Diva/Frontend/Acsl.lean). It supports functions on `int`s, with `if`, loops, calls
-  and recursion, local and global arrays of `int`s of constant length (not in `prove` yet): no
-  pointers or structs yet.
+  [Acsl.lean](Diva/Frontend/Acsl.lean). It supports functions on integers, with `if`, loops,
+  calls, recursion, global variables and arrays: no pointers or structs yet.
 - **Abstract interpretation** ([AbsInt/](Diva/AbsInt)): an untrusted inference finds
   hints (intervals, kinds of values, function summaries). A checker, proved sound,
   checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
@@ -391,7 +390,8 @@ make test   # unit tests (#guard), then end-to-end: each test/cli, test/ocaml an
 
 ## TODO
 
-- C: unsigned integers, casts, array parameters, pointers, structs, `switch`.
+- C: other integer types (`long`, `char`, ...), array parameters, pointers, structs,
+  `switch`.
 - C: calls to functions defined later and mutual recursion.
 - `prove`: divisions by a variable, `void` functions with a contract.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each

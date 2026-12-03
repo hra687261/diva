@@ -174,6 +174,7 @@ namespace IntType
 
 def int63 : IntType := { bits := 63 }
 def int32 : IntType := { bits := 32 }
+def uint32 : IntType := { bits := 32, signed := false }
 def int64 : IntType := { bits := 64 }
 
 /-- The smallest integer of `t`. -/

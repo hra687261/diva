@@ -584,42 +584,47 @@ theorem tdiv_bound (a b : Int) :
     omega
   omega
 
+/-- For `omega`, which doesn't know `Int.tmod`. -/
+theorem tmod_of_nonneg (a b : Int) : 0 ≤ a → a.tmod b = a % b := Int.tmod_eq_emod_of_nonneg
+
 open Lean Meta Elab Tactic in
-/-- The arguments `a` and `b` of each `Int.tdiv a b` in `e` that has no bound variable. -/
-partial def tdivArgs (e : Lean.Expr) : List (Lean.Expr × Lean.Expr) :=
+/-- The arguments `a` and `b` of each `op a b` in `e` that has no bound variable. -/
+partial def opArgs (op : Name) (e : Lean.Expr) : List (Lean.Expr × Lean.Expr) :=
   let here :=
-    if e.isAppOfArity ``Int.tdiv 2 && !e.hasLooseBVars then [(e.appFn!.appArg!, e.appArg!)]
+    if e.isAppOfArity op 2 && !e.hasLooseBVars then [(e.appFn!.appArg!, e.appArg!)]
     else []
   here ++ match e with
-    | .app f a => tdivArgs f ++ tdivArgs a
-    | .lam _ t b _ | .forallE _ t b _ => tdivArgs t ++ tdivArgs b
-    | .letE _ t v b _ => tdivArgs t ++ tdivArgs v ++ tdivArgs b
-    | .mdata _ b => tdivArgs b
+    | .app f a => opArgs op f ++ opArgs op a
+    | .lam _ t b _ | .forallE _ t b _ => opArgs op t ++ opArgs op b
+    | .letE _ t v b _ => opArgs op t ++ opArgs op v ++ opArgs op b
+    | .mdata _ b => opArgs op b
     | _ => []
 
 open Lean Meta Elab Tactic in
-/-- For each `Int.tdiv a b` in the goal and its hypotheses, the hypothesis `tdiv_bound a b`. -/
-elab "tdiv_facts" : tactic => withMainContext do
-  let mut ds := tdivArgs (← instantiateMVars (← getMainTarget))
+/-- `tdiv_bound a b` for each `Int.tdiv a b` in the goal and its hypotheses, and
+    `tmod_of_nonneg a b` for each `Int.tmod a b`. -/
+elab "div_facts" : tactic => withMainContext do
+  let mut es := #[← instantiateMVars (← getMainTarget)]
   for d in ← getLCtx do
-    if !d.isImplementationDetail then ds := ds ++ tdivArgs (← instantiateMVars d.type)
-  for (a, b) in ds do
-    let (_, g) ← (← getMainGoal).note `htdiv (mkAppN (mkConst ``Diva.tdiv_bound) #[a, b])
-    replaceMainGoal [g]
+    if !d.isImplementationDetail then es := es.push (← instantiateMVars d.type)
+  for (op, fact) in [(``Int.tdiv, ``Diva.tdiv_bound), (``Int.tmod, ``Diva.tmod_of_nonneg)] do
+    for (a, b) in es.toList.flatMap (opArgs op) do
+      let (_, g) ← (← getMainGoal).note `hdiv (mkAppN (mkConst fact) #[a, b])
+      replaceMainGoal [g]
 
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
     `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then
     run `omega` on each part. `repeat'` splits every goal, not only the first one. Each
-    division by a name gets the bounds of `tdiv_bound` (`tdiv_facts`). -/
+    division and remainder gets facts from `div_facts`. -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> (tdiv_facts; omega))
+  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> (div_facts; omega))
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the
     arguments of the loop, such as `va`, before its `pre` gives `va = .int i`. -/
 macro "split_subst_omega" : tactic =>
   `(tactic| (repeat' (first | (intro h; subst h; try simp) | (intro) | (apply And.intro))) <;>
-    (tdiv_facts; omega))
+    (div_facts; omega))
 
 /-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
     function on lists. As `split_omega`, and also:
