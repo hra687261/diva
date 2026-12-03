@@ -1,1 +1,2 @@
 prove --check --infer -o prove_infer.lean
+verify --infer --lean verify.lean

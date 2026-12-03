@@ -383,6 +383,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items src).toOption.getD []) then
     let r := Commands.prove src (file := some file) (read := read) (depth := depth p)
+      (infer := p.hasFlag "infer")
     if r.code != 0 then
       printResult r
       return r.code
@@ -618,6 +619,7 @@ def verifyCmd (l : Lang) : Cmd :=
     entry : Array String; entryDoc
     depth : Nat; depthDoc
     fuel : Nat; fuelDoc
+    infer; "Run `prove` with `--infer`: functions and loops without a contract or a `loop invariant` get the ones that the analysis infers."
     oracle : String; verifyOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc

@@ -43,3 +43,12 @@ wrote prove_infer.lean
 checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
 [exit 0]
 
+$ diva c verify --infer --lean verify.lean infer_invariant.c
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+[exit 0]
+
