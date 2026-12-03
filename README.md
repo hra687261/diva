@@ -31,28 +31,6 @@ flowchart TD
   lean --> kernel["<center>Lean kernel</center>"]
 ```
 
-A result of DIVA is correct if these parts are correct:
-- The Lean kernel, which checks every proof.
-- The semantics of the core language
-  ([Diva/Core/Ast.lean](Diva/Core/Ast.lean) and
-  [Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). The theorems are about what
-  programs of the core language do.
-- The frontends, which translate OCaml, C (read by clang) and the contracts in Gospel
-  and ACSL into the core language.
-
-Nothing else is trusted:
-- The abstract interpreter, the optimiser and the proof obligations (`wp`) are proved
-  correct against the semantics. The main theorems are in
-  [Diva/Proved.lean](Diva/Proved.lean), and `#print axioms` shows that they use only
-  Lean's standard axioms.
-- Lean checks the hints of the abstract interpreter, the inferred contracts and loop
-  invariants, and everything an oracle writes (contracts, function bodies, proofs).
-- DIVA rejects a Lean file whose proofs use `sorry` or `native_decide`.
-
-`check` and `opt` run DIVA's analysis as a compiled program, so their results also trust
-the Lean compiler. `cert --check`, `opt --cert --check` and `prove --check` don't: the
-Lean kernel checks their results.
-
 ## Build
 
 First, once, with [Nix](https://nixos.org/download/) installed: download the tools that
@@ -371,6 +349,30 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   `assert`s are removed. The result is proved equivalent to the program
   (`optimize_correct`).
 - **Oracles**, such as LLMs, are (ironically) untrusted: their hints, contracts and proofs are checked.
+
+### What is trusted
+
+A result of DIVA is correct if these parts are correct:
+- The Lean kernel, which checks every proof.
+- The semantics of the core language
+  ([Diva/Core/Ast.lean](Diva/Core/Ast.lean) and
+  [Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). The theorems are about what
+  programs of the core language do.
+- The frontends, which translate OCaml, C (read by clang) and the contracts in Gospel
+  and ACSL into the core language.
+
+Nothing else is trusted:
+- The abstract interpreter, the optimiser and the proof obligations (`wp`) are proved
+  correct against the semantics. The main theorems are in
+  [Diva/Proved.lean](Diva/Proved.lean), and `#print axioms` shows that they use only
+  Lean's standard axioms.
+- Lean checks the hints of the abstract interpreter, the inferred contracts and loop
+  invariants, and everything an oracle writes (contracts, function bodies, proofs).
+- DIVA rejects a Lean file whose proofs use `sorry` or `native_decide`.
+
+`check` and `opt` run DIVA's analysis as a compiled program, so their results also trust
+the Lean compiler. `cert --check`, `opt --cert --check` and `prove --check` don't: the
+Lean kernel checks their results.
 
 ## Tests
 
