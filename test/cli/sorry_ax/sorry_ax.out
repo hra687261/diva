@@ -22,7 +22,9 @@ certificate checked by Lean: the program never fails
 
 $ diva prove --check -o prove.lean sorry_ax.ml
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
+sorry_ax.ml:6:5-18: `square` may not meet `ensures r >= 0`
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1

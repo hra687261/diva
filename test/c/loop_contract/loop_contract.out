@@ -25,8 +25,10 @@ the inlining of function calls, the calls on literals that are run, and the anal
 
 $ diva c prove --check -o prove.lean loop_contract.c
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
 `sum` has a loop without a `loop invariant`: `prove` uses the invariant `True`
+`sum` may fail, or break a `requires` or a loop invariant
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647

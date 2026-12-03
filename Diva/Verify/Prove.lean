@@ -247,8 +247,8 @@ partial def cLoops : Expr → List (String × String × Expr)
     name of their function `%loop` (`loopSpec`), or `none` if there is no loop. A loop
     without a `loop invariant` gets the invariant `True`. A loop in a function without a
     contract, or in a top-level expression, uses the empty contract: no `requires` and no
-    `ensures`. -/
-def loopContractsDef (items : List Item) : Option String :=
+    `ensures`. `name` is the name of the Lean definition. -/
+def loopContractsDef (items : List Item) (name : String := "loopContracts") : Option String :=
   let loops := items.flatMap fun i =>
     -- the code of the item, its contract, and its body after its parameters
     let (e, sp, xs, inner) : Expr × Spec × List String × Expr := match i with
@@ -269,9 +269,16 @@ def loopContractsDef (items : List Item) : Option String :=
   else some s!"/-- The contracts of the loops, by the name of their function `%loop`: the
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
-def loopContracts : Contracts := fun
+def {name} : Contracts := fun
 {String.join loops}  | _ => none
 "
+
+/-- A theorem `thm` of `clauseChecks`, about the function `fn`. -/
+structure Check where
+  thm : String
+  fn : String
+  /-- The `ensures` checked, and its span if known. `none`: the body with no `ensures`. -/
+  clause : Option (Term × Option Span)
 
 /-- What `prove` knows while it goes through the top-level items. -/
 structure State where
@@ -293,6 +300,8 @@ structure State where
   contracts : String := ".none"
   /-- The Lean defs for `simp`, to unfold the contracts of the loops. -/
   loopSimps : List String := []
+  /-- The theorems of `clauseChecks` so far. -/
+  checks : Array Check := #[]
 
 /-- A Lean name for the function `f` that isn't used yet: `f`, `f'`, `f''`, ... -/
 partial def fresh (used : List String) (f : String) : String :=
@@ -314,6 +323,12 @@ def verified : List String → String
 /-- The Lean list of the functions `Γ` (their Lean names, innermost first). -/
 def gamma (Γ : List String) : String :=
   "[" ++ ", ".intercalate (Γ.map (· ++ "_fn")) ++ "]"
+
+/-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`. -/
+def simpsOf (defs loopSimps : List String) : String :=
+  ", ".intercalate (defs ++
+    ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
+     "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"] ++ loopSimps)
 
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
     then `omega`. `xs` are the names of the parameters in the contract. `loops` says that
@@ -348,11 +363,12 @@ def defaultProof (xs : List String) (simps : String) (kinds : String → Kind :=
     program, and `sp` is the empty contract. `inferred` says that the analysis
     inferred `sp`. `x` is its first parameter, and `body` is what
     comes after it. `proofs` gives the proofs of some proof obligations (`f_body`), as
-    tactics. The others get `defaultProof`. `loops` says that `f` has loops. -/
+    tactics. The others get `defaultProof`. `loops` says that `f` has loops. Without
+    `theorems`, only `f_fn`. -/
 def withContract (proofs : List (String × String)) (st : State) (n f : String)
     (s : Option String) (x : String) (body : Expr) (env : String) (sp : Spec)
     (empty : Bool := false) (inferred : Bool := false) (loops : Bool := false)
-    (info : ItemInfo := {}) : Except String String := do
+    (info : ItemInfo := {}) (theorems : Bool := true) : Except String String := do
   if let some g := sp.name then
     if g != f then throw s!"the contract after `{f}` is about `{g}`"
   let (rest, inner) := splitLams body
@@ -364,9 +380,7 @@ def withContract (proofs : List (String × String)) (st : State) (n f : String)
   -- the contract, with the types of the parameters and of the result
   let sp := typedSpec sp xs info.params info.result
   let spec ← funSpec f xs sp (unitResult := givesUnit inner)
-  let simps := ", ".intercalate ((n ++ "_fn") :: st.defs ++
-    ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
-     "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"] ++ st.loopSimps)
+  let simps := simpsOf ((n ++ "_fn") :: st.defs) st.loopSimps
   let kw := if s.isSome then "let rec" else "let"
   let proof := (proofs.lookup (n ++ "_body")).getD
     (defaultProof xs simps (kindOf (sp.requires ++ sp.ensures)) loops)
@@ -377,7 +391,7 @@ def withContract (proofs : List (String × String)) (st : State) (n f : String)
     says that `{f}` doesn't fail on integers"
     else if inferred then "with the contract that the analysis infers (`diva hints`)"
     else "with its contract"
-  return s!"/-- `{kw} {f} {" ".intercalate code} = ...`, {what}. -/
+  let fnDef := s!"/-- `{kw} {f} {" ".intercalate code} = ...`, {what}. -/
 def {n}_fn : RecFun where
   name := {Cert.str f}
   f := {match s with | some s => s!"some {Cert.str s}" | none => "none"}
@@ -385,7 +399,9 @@ def {n}_fn : RecFun where
   body := {Cert.expr inner}
   ρ := {env}
   spec := {spec}
-
+"
+  if !theorems then return fnDef
+  return fnDef ++ s!"
 /-- The proof obligation of `{f}`. If the proof fails, write one by hand. -/
 theorem {n}_body : {n}_fn.BodyOk {st.contracts} {gamma st.fns} := by
 {proof}
@@ -396,13 +412,44 @@ theorem {n}_correct : {n}_fn.Meets :=
   RecFun.meets_of_verified (S := {st.contracts}) (Γ := {gamma st.fns}) ⟨{verified st.fns}, {n}_body⟩
 "
 
+/-- When Lean can't prove `{n}_body`: theorems that check the contract `sp` of `f` part by
+    part, with `RecFun.BodyOkPost`. `{n}_safe` checks the body with no `ensures`, and
+    `{n}_ensures{i}` with only the `i`-th `ensures`. -/
+def clauseChecks (st : State) (n f : String) (s : Option String) (x : String) (body : Expr)
+    (sp : Spec) (info : ItemInfo) : Except String (String × List Check) := do
+  let (rest, inner) := splitLams body
+  let xs := if sp.params.isEmpty then x :: rest else sp.params
+  let typed := typedSpec sp xs info.params info.result
+  -- the types of the result come first in `ensures`, and have no span
+  let nTypes := typed.ensures.length - sp.ensures.length
+  let clauses := typed.ensures.zipIdx.map fun (t, i) =>
+    (t, if i < nTypes then none else sp.ensuresSpans[i - nTypes]?)
+  let b : Binding := if s.isSome then .recFn f x body else .val f (.lam x body)
+  let kinds := kindOf (typed.requires ++ typed.ensures)
+  let parts := (none, "safe") :: clauses.zipIdx.map fun (c, i) => (some c, s!"ensures{i + 1}")
+  let mut texts : Array String := #[]
+  let mut checks : Array Check := #[]
+  for (c, suffix) in parts do
+    let thm := s!"{n}_{suffix}"
+    let sp' := { sp with ensures := (c.map (·.1)).toList }
+    let spec ← funSpec f xs (typedSpec sp' xs info.params none) (unitResult := givesUnit inner)
+    -- the loops of `f` check its `ensures`, so they get contracts with only `sp'.ensures`
+    let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm ++ "_loops")
+    let (contracts, loopSimps) := match loops with
+      | some _ => (thm ++ "_loops", [thm ++ "_loops", "wpFun", "Expr.isLam", "splitLams"])
+      | none => (st.contracts, st.loopSimps)
+    texts := texts ++ loops.toArray
+    texts := texts.push s!"theorem {thm} : {n}_fn.BodyOkPost {contracts} {gamma st.fns} ({spec} : FunSpec).post := by
+{defaultProof xs (simpsOf ((n ++ "_fn") :: st.defs) loopSimps) kinds loops.isSome}
+"
+    checks := checks.push { thm, fn := f, clause := c }
+  return ("\n".intercalate texts.toList, checks.toList)
+
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
     contract defined so far. `loops` says that `e` has loops. -/
 def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool) : String :=
-  let simps := ", ".intercalate (st.defs ++
-    ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
-     "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos"] ++ st.loopSimps)
+  let simps := simpsOf st.defs st.loopSimps
   s!"/-- The proof obligation of the top-level expression `{ppExpr e}`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top{i}_wp (μ : Store) :
@@ -436,20 +483,31 @@ def calledWithoutContract (items : List Item) : List String :=
       else []).eraseDups
   (decls.foldl (fun called _ => step called) []).eraseDups
 
+/-- `st` with `text`, and with the `clauseChecks` of `f` if `diagnose` has `n`. -/
+def withChecks (diagnose : List String) (st : State) (n f : String) (s : Option String)
+    (x : String) (body : Expr) (sp : Spec) (info : ItemInfo) (text : String) :
+    Except String State := do
+  let st' := { st with out := st.out.push text }
+  if !diagnose.contains n then return st'
+  let (checksText, cs) ← clauseChecks st n f s x body sp info
+  return { st' with out := st'.out.push checksText, checks := st'.checks ++ cs.toArray }
+
 /-- `prove` on one top-level item. `called` are the functions without a contract that
     a function with a contract calls. `file` computes them with `calledWithoutContract`.
     Each one gets the empty contract: integer parameters and result, with no
     `requires` and no `ensures`. So does a function without a contract that has loop
     invariants. Its proof says that it doesn't fail, and that the invariants hold. `inferred` are
-    the functions whose contract the analysis inferred (`SpecOfHints`). -/
-def item (proofs : List (String × String)) (called inferred : List String) (st : State) :
-    Item → Except String State
+    the functions whose contract the analysis inferred (`SpecOfHints`). `diagnose`: see
+    `fileWithChecks`. -/
+def item (proofs : List (String × String)) (called inferred diagnose : List String)
+    (st : State) : Item → Except String State
   | .expr e info =>
     let i := st.exprs + 1
     let st' := { st with env := ("_", none) :: st.env, exprs := i }
     -- an expression without loop invariants before the functions with a contract, or
-    -- an expression after a name that isn't a function, gets no proof obligation
-    match st.fns.isEmpty && info.invariants.isEmpty, envTerm st.env with
+    -- an expression after a name that isn't a function, gets no proof obligation. Nor does
+    -- an expression in a file of `clauseChecks`.
+    match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
       return { st' with out := st'.out.push (topExpr st i e env (!(cLoops e).isEmpty)) }
     | _, _ => return st'
@@ -474,14 +532,17 @@ def item (proofs : List (String × String)) (called inferred : List String) (st 
       | .error _, none => return { st with env := (f, none) :: st.env }
       | .ok env, some sp =>
         let text ← withContract proofs st n f s x body env sp (inferred := inferred.contains f)
-          (loops := !(cLoops body).isEmpty) (info := info)
-        return { st with out := st.out.push text, env := (f, some s!"{n}_fn.clos") :: st.env,
+          (loops := !(cLoops body).isEmpty) (info := info) (theorems := diagnose.isEmpty)
+        let st ← withChecks diagnose st n f s x body sp info text
+        return { st with env := (f, some s!"{n}_fn.clos") :: st.env,
                          fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
       | .ok env, none =>
         if called.contains f || !info.invariants.isEmpty then
           let text ← withContract proofs st n f s x body env {} (empty := true)
             (loops := !(cLoops body).isEmpty) (info := info)
-          return { st with out := st.out.push text, env := (f, some s!"{n}_fn.clos") :: st.env,
+            (theorems := diagnose.isEmpty)
+          let st ← withChecks diagnose st n f s x body {} info text
+          return { st with env := (f, some s!"{n}_fn.clos") :: st.env,
                            fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
         let sStr := match s with | some s => s!"(some {Cert.str s})" | none => "none"
         let text := s!"/-- `{f}`, which has no contract. -/
@@ -491,10 +552,13 @@ def {n}_val : Value := .clos {sStr} {Cert.str x} {Cert.expr body} {env}
                          defs := (n ++ "_val") :: st.defs }
 
 /-- The Lean file for the program whose top-level items are `items`, or why there is
-    none. `proofs` gives the proofs of some proof obligations, as tactics. `inferred` are the
-    functions whose contract the analysis inferred. -/
-def file (items : List Item) (proofs : List (String × String) := [])
-    (inferred : List String := []) : Except String String := do
+    none. `proofs` gives the proofs of some proof obligations, as tactics. `inferred` are
+    the functions whose contract the analysis inferred. With `diagnose`, the Lean names of
+    some functions, the file has instead the `clauseChecks` of these functions, and no
+    other theorem. -/
+def fileWithChecks (items : List Item) (proofs : List (String × String) := [])
+    (inferred : List String := []) (diagnose : List String := []) :
+    Except String (String × List Check) := do
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
   let copy (e : Expr) : Expr := (Inline.expand true [] none [] e default).expr
   let items := items.map fun
@@ -507,10 +571,10 @@ def file (items : List Item) (proofs : List (String × String) := [])
     | some d => { out := #[d], contracts := "loopContracts",
                   loopSimps := ["loopContracts", "wpFun", "Expr.isLam", "splitLams"] }
     | none => {}
-  let st ← items.foldlM (item proofs (calledWithoutContract items) inferred) init
+  let st ← items.foldlM (item proofs (calledWithoutContract items) inferred diagnose) init
   if st.fns.isEmpty && items.all (·.invariants.isEmpty) then
     throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
-  return s!"import Diva.Verify.Wp
+  return (s!"import Diva.Verify.Wp
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -518,6 +582,11 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-" ++ "\n".intercalate st.out.toList
+" ++ "\n".intercalate st.out.toList, st.checks.toList)
+
+/-- `fileWithChecks` without checks. -/
+def file (items : List Item) (proofs : List (String × String) := [])
+    (inferred : List String := []) : Except String String :=
+  (fileWithChecks items proofs inferred).map (·.1)
 
 end Diva.Prove

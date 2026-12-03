@@ -276,6 +276,9 @@ structure Spec where
   /-- The spans of the `requires` clauses in the file, in the same order as `requires`.
       Empty if they aren't known, as for a contract that DIVA infers. -/
   requiresSpans : List Span := []
+  /-- The spans of the `ensures` clauses in the file, in the same order as `ensures`.
+      Empty if they aren't known. -/
+  ensuresSpans : List Span := []
   deriving Inhabited, Repr
 
 /-- Two contracts are equal if they have the same header and the same clauses. Where

@@ -121,6 +121,14 @@ test/c/bad_call/bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x &&
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 
+When Lean can't prove that a function meets its contract, `prove` checks each `ensures`
+alone, and names the ones that Lean can't prove. As in
+[wrong_contract.ml](test/cli/wrong_contract/wrong_contract.ml):
+```
+wrong_contract.ml:5:5-17: `sum` may not meet `ensures r > 0`
+```
+If the body may fail, or break a `requires` or a loop invariant, `prove` says so instead.
+
 ### With an Oracle
 
 `spec` and `synth` ask an oracle for the missing parts of a program (contracts or the

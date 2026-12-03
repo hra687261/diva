@@ -222,12 +222,27 @@ def proofEnv : IO Lean.Environment := do
   initSearchPath
   return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Verify.Wp" "<header>")).1
 
+/-- The parts of the contracts that Lean can't prove, when it rejects `leanFile` with
+    `errors` (`Commands.clauseFile`, checked without writing it). -/
+def clauseNotes (p : Parsed) (read : Reader) (file src leanFile errors : String) :
+    IO (List String) := do
+  let some (text, checks) := Commands.clauseFile src leanFile errors
+    (infer := p.hasFlag "infer") (read := read) (depth := depth p) | return []
+  log p "the proof failed: checking each clause"
+  initSearchPath
+  match ← CheckFile.run "checks.lean" text with
+  | none => return []
+  | some errs => return Commands.clauseMessages src file text errs checks
+
 /-- Write the Lean file that `cmd` gives for the program to `outFile`. With `--check`,
     also run Lean on that file, so Lean's errors give positions in it, and print the
     message `ok` if Lean accepts it (`runLean`). If Lean rejects it, `explain` gives
-    lines printed before Lean's errors, from the source of the program. -/
+    lines printed before Lean's errors, from the source of the program, and so does
+    `diagnose`, from the source, the Lean file and the errors. -/
 def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Parsed)
-    (explain : String → List String := fun _ => []) : IO UInt32 := do
+    (explain : String → List String := fun _ => [])
+    (diagnose : String → String → String → IO (List String) := fun _ _ _ => pure []) :
+    IO UInt32 := do
   let path := p.positionalArg! "file" |>.as! String
   let output := outFile p path stdin
   let src ← readSource path
@@ -243,6 +258,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
     return 0
   | some errors =>
     for l in explain src do IO.println l
+    for l in ← diagnose src ("\n".intercalate r.out) errors do IO.println l
     IO.print errors
     return 1
 
@@ -276,6 +292,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
         Commands.brokenRequires (depth := depth p) (fuel := some (fuel p))
           (file := some (fileName p)) (read := read) (types := types) src ++
         Commands.loopNotes src (read := read))
+      (diagnose := clauseNotes p read (fileName p))
   | some cmd => do
     let path := p.positionalArg! "file" |>.as! String
     let output := outFile p path "prove.lean"
@@ -393,6 +410,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       for l in Commands.brokenRequires src (file := some file) (read := read) (types := types)
           (depth := depth p) (fuel := some (fuel p)) ++ Commands.loopNotes src (read := read) do
         IO.println l
+      for l in ← clauseNotes p read file src ("\n".intercalate r.out) errors do IO.println l
       IO.print errors
       ok := false
       summary := summary.push "Lean can't prove some contracts: see Lean's errors above"

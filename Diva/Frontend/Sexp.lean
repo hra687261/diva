@@ -236,7 +236,8 @@ partial def expr (x : Sexp) : Except String LExpr := do
 /-- The contract of a declaration, if it has one. -/
 def spec : List Sexp → Except String (Option Spec)
   | [] => .ok none
-  | [.str s] => (parseSpec s).map some
+  -- the spans of the `ensures` are in the text of the contract, not in the file
+  | [.str s] => (parseSpec s).map fun sp => some { sp with ensuresSpans := [] }
   | xs => .error s!"`{(Sexp.list xs).text}` is not a contract"
 
 /-- A top-level item, with the positions of its expression. -/

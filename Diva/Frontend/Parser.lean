@@ -557,7 +557,8 @@ def specComment : P Spec := do
   return { result, name, params,
            requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
            ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
-           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
+           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none,
+           ensuresSpans := clauses.filterMap fun (r, _, sp) => if r then none else some sp }
 
 /-- A declaration, with the contract after it, and the positions of the expression
     that it binds. -/

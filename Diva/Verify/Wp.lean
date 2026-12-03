@@ -216,6 +216,18 @@ def RecFun.BodyFrom (g : RecFun) (S : Contracts) (Γ : List RecFun) :
 def RecFun.BodyOk (g : RecFun) (S : Contracts) (Γ : List RecFun) : Prop :=
   ∀ v, g.BodyFrom S Γ [v] (g.env₁ v) g.rest
 
+/-- `BodyFrom`, where the body must meet `post`. Calls still assume `g.spec`. -/
+def RecFun.BodyFromPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
+    (post : List Value → Value → Prop) : List Value → Env → List String → Prop
+  | vs, E, [] => ∀ μ, g.spec.pre vs → wp S (g :: Γ) g.body (fun c _ => post vs c.value) E μ
+  | vs, E, p :: ps => ∀ v, g.BodyFromPost S Γ post (vs ++ [v]) ((p, v) :: E) ps
+
+/-- `BodyOk`, where the body must meet `post`. `diva prove` uses it to name the `ensures`
+    that Lean can't prove. -/
+def RecFun.BodyOkPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
+    (post : List Value → Value → Prop) : Prop :=
+  ∀ v, g.BodyFromPost S Γ post [v] (g.env₁ v) g.rest
+
 /-- Every function `g` of `Γ` meets its contract: its body satisfies `wp` for its
     contract. In that `wp`, the calls in the body of `g` can use the contract of `g`
     (recursive calls) and the contracts of the functions defined before `g`. -/

@@ -27,10 +27,12 @@ the program may fail, so there is no certificate (see `diva check`)
 
 $ diva c prove --check -o prove.lean contract_layouts.c
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
 contract_layouts.c:19:25-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:5-18 (x: 0)
 contract_layouts.c:19:43-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:5-18 (y: 0)
 contract_layouts.c:19:62-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:5-18 (z: 0)
+contract_layouts.c:9:5-29: `line_comments` may not meet `ensures \result == 10 / y`
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 10

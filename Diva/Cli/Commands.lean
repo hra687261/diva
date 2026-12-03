@@ -238,6 +238,15 @@ def cert (src : String) (file : Option String := none)
         else Report.unprovedParts
       { err := [s!"{why}, so there is no certificate (see `diva check`)"], code := 1 }
 
+/-- The items of `src` for `prove`, and the functions whose contract the analysis inferred
+    (`SpecOfHints`, with `infer`). -/
+def proveItems (src : String) (infer : Bool) (read : Reader) (depth : Nat) :
+    Except String (List Item × List String) := do
+  let items ← read.items src
+  let (items, inferred) := if infer then SpecOfHints.inferContracts items depth else (items, [])
+  let items := if infer then SpecOfHints.inferInvariants items depth else items
+  return (items, inferred)
+
 /-- `diva prove`: parse the program `src`, and print the Lean file (`Prove.file`) that
     states and proves that its functions meet their contracts. If the program doesn't
     parse, has no contract, or has a contract that isn't supported, print why and exit
@@ -247,14 +256,36 @@ def cert (src : String) (file : Option String := none)
     (`SpecOfHints.inferInvariants`). -/
 def prove (src : String) (infer : Bool := false) (file : Option String := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
-  match read.items src with
+  match proveItems src infer read depth with
   | .error msg => parseError file msg
-  | .ok items =>
-    let (items, inferred) := if infer then SpecOfHints.inferContracts items depth else (items, [])
-    let items := if infer then SpecOfHints.inferInvariants items depth else items
+  | .ok (items, inferred) =>
     match Prove.file items (inferred := inferred) with
     | .ok f => { out := [f] }
     | .error msg => { err := [msg], code := 1 }
+
+/-- When Lean rejects the file `leanFile` of `prove` with `errors`: the file of the
+    `Prove.clauseChecks` of the functions whose proof fails, and these checks. -/
+def clauseFile (src leanFile errors : String) (infer : Bool := false)
+    (read : Reader := parseItemsLoc) (depth : Nat := 5) : Option (String × List Prove.Check) :=
+  let failing := (ProveOracle.failing leanFile errors).map (·.dropEnd 5 |>.toString)
+  if failing.isEmpty then none else
+  match proveItems src infer read depth with
+  | .error _ => none
+  | .ok (items, inferred) =>
+    (Prove.fileWithChecks items (inferred := inferred) (diagnose := failing)).toOption
+
+/-- The parts of the contracts that Lean can't prove, from its `errors` on the file
+    `checkFile` of `clauseFile`. -/
+def clauseMessages (src file checkFile errors : String) (checks : List Prove.Check) :
+    List String :=
+  let thms := ProveOracle.withErrors checkFile errors
+  let failed := checks.filter (thms.contains ·.thm)
+  (checks.map (·.fn)).eraseDups.flatMap fun f =>
+    let mine := failed.filter (·.fn == f)
+    if mine.any (·.clause.isNone) then [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
+    else mine.filterMap fun c => c.clause.map fun
+      | (_, some sp) => s!"{place src (some file) sp}: `{f}` may not meet `{Span.text src sp}`"
+      | (t, none) => s!"`{f}` may not meet `ensures {Prove.propTerm (fun _ => .int) t}`"
 
 /-- `diva prove --oracle`: build the Lean file of `src` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with

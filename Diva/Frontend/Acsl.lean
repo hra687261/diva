@@ -150,7 +150,8 @@ def contract (f : String) (params : List String) : P Spec := do
   return { result, name := some f, params,
            requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
            ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
-           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none }
+           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none,
+           ensuresSpans := clauses.filterMap fun (r, _, sp) => if r then none else some sp }
 
 /-- `op` compares two values: its result is a condition. -/
 def isCmp : BinOp → Bool
@@ -219,9 +220,10 @@ def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
       let requires ← atStart (sp.requires.mapM asCond)
       let ensures ← atStart (sp.ensures.mapM asCond)
       let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
+      let ensuresSpans := sp.ensuresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
       let res := resultName params
       .ok { sp with result := res, ensures := ensures.map (rename result res), requires,
-                    requiresSpans }
+                    requiresSpans, ensuresSpans }
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 /-- The clauses `loop invariant t;` of an annotation before a loop, up to its `*/`. -/

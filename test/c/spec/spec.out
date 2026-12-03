@@ -22,7 +22,10 @@ the inlining of function calls, the calls on literals that are run, and the anal
 
 $ diva c prove --check -o prove.lean spec.c
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
+`count` may fail, or break a `requires` or a loop invariant
+`sum2` may fail, or break a `requires` or a loop invariant
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647

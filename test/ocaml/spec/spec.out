@@ -21,7 +21,10 @@ the inlining of function calls, the calls on literals that are run, and the anal
 
 $ diva ocaml prove --check -o prove.lean spec.ml
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
+`double` may fail, or break a `requires` or a loop invariant
+`quad` may not meet `ensures (r ≥ 0)`
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 2305843009213693952

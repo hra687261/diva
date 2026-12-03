@@ -26,7 +26,11 @@ the program may fail, so there is no certificate (see `diva check`)
 
 $ diva ocaml prove --check -o prove.lean verify.ml
 [diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
 wrote prove.lean
+`abs` may fail, or break a `requires` or a loop invariant
+`dist` may not meet `ensures ((r ≥ 0) ∧ ((r = (a - b)) ∨ (r = (b - a))))`
+`close` may fail, or break a `requires` or a loop invariant
 prove.lean:31:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -4611686018427387904
