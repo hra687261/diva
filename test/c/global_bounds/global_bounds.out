@@ -1,0 +1,26 @@
+$ diva c run global_bounds.c
+runtime error: index out of bounds
+[exit 1]
+
+$ diva c check global_bounds.c
+global_bounds.c:5:10-13: `a[i]`: the index (2) may be out of bounds (length: 2) (in the call `get(2)`)
+[exit 1]
+
+$ diva c opt global_bounds.c
+(let a = (let a = (Array.make 2 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in a))) in (let get = (fun i -> a.(i)) in (get 2)))
+[exit 0]
+
+$ diva c hints global_bounds.c
+!0 : [0, 2]
+!0.length : 2
+i#0 : 2
+[exit 0]
+
+$ diva c cert --check global_bounds.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean global_bounds.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+

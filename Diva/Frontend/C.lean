@@ -14,7 +14,7 @@ does. The program is the functions of the file, then the body of `main`.
 
 The C that is supported, so far: functions with `int` parameters, whose bodies have
 locals of type `int`, assignments to them (`=`, `+=`, `++`, ...), `if`, `while`, `for`, `do`,
-`return`, `break` and `continue`, local arrays of `int`s of constant length
+`return`, `break` and `continue`, local and global arrays of `int`s of constant length
 (`int a[3] = {1, 2};`, `a[i]`, `a[i] = e`, ...: an index out of bounds is a runtime error),
 and expressions on `int`s (literals, parameters, `+`, `-`, `*`,
 `/`, `%`, comparisons, `&&`, `||`, `!`, `c ? a : b`). Each `+`, `-`, `*` and `/` checks that
@@ -86,8 +86,9 @@ structure Annot where
 
 /-- What the code can refer to. -/
 structure Env where
-  /-- The locals in scope: the id of their declaration in clang's tree, and their name in
-      the core language. A name of C refers to its declaration by its id. -/
+  /-- The locals and the global arrays in scope: the id of their declaration in clang's
+      tree, and their name in the core language. A name of C refers to its declaration by
+      its id. -/
   locals : List (String × String) := []
   /-- The functions defined before the code, and the function of the code: the code can
       call them. A function has its name of C in the core language. -/
@@ -176,8 +177,8 @@ def arrayLength (ty : String) : Option Nat :=
     ((ty.drop 4).dropEnd 1).toString.toNat?
   else none
 
-/-- The name in the core language of the local array that `t` refers to. In `a[i]`, clang
-    writes `a` as a pointer to its first element (`ArrayToPointerDecay`). -/
+/-- The name in the core language of the local or global array that `t` refers to. In
+    `a[i]`, clang writes `a` as a pointer to its first element (`ArrayToPointerDecay`). -/
 partial def arrayLocal? (env : Env) (t : Json) : Option String :=
   match kind t, str t "castKind", inner t with
   | "ImplicitCastExpr", some "ArrayToPointerDecay", [a] => arrayLocal? env a
@@ -228,7 +229,7 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
   -- `a[i]`, which reads `a.(i)`: out of bounds, it is a runtime error
   | "ArraySubscriptExpr", [a, i] =>
-    let some x := arrayLocal? env a | unsupported a "this array (only a local array)"
+    let some x := arrayLocal? env a | unsupported a "this array (only a local or global array)"
     let a : LExpr := ⟨.var x, .leaf (span a)⟩
     let i ← expr env i
     return node t (.get a.expr i.expr) [a, i]
@@ -358,7 +359,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S LExpr) : S LExpr := do
       return letin t x (f ⟨.var x, .leaf (span t)⟩) (← k env)
     match kind l, inner l with
     | "ArraySubscriptExpr", [a, i] =>
-      let some y := arrayLocal? env a | unsupported a "this array (only a local array)"
+      let some y := arrayLocal? env a | unsupported a "this array (only a local or global array)"
       let arr : LExpr := ⟨.var y, .leaf (span a)⟩
       let idx : LExpr := ⟨.var "%i", .leaf (span i)⟩
       let v := f (node l (.get arr.expr idx.expr) [arr, idx])
@@ -394,6 +395,22 @@ def initList (env : Env) (l : Json) : M (List LExpr) :=
     | [] => pure []
   | _ => (inner l).mapM (expr env)
 
+/-- `let y = Array.make n 0 in ... rest`, for the array `int a[n] = {1, 2}` declared by `d`:
+    the first elements of `y` are those of `{1, 2}`. -/
+def array (env : Env) (d : Json) (y : String) (n : Nat) (rest : LExpr) : M LExpr := do
+  let elems ← match inner d with
+    | [l] => if kind l == "InitListExpr" then initList env l
+             else unsupported l "this value of an array"
+    | _ => pure []
+  -- `y.(j) <- e`, for the `j`-th element `e` of the list
+  let arr : LExpr := ⟨.var y, .leaf (span d)⟩
+  let writes := elems.zipIdx.foldr (fun (e, j) r =>
+    let jl := int d j
+    letin d "_" (node d (.set arr.expr jl.expr e.expr) [arr, jl, e]) r) rest
+  let n := int d n
+  let zero := int d 0
+  return letin d y (node d (.alloc 0 n.expr zero.expr) [n, zero]) writes
+
 /-- The locals declared by `ds` (`int x = e, y;`, `int a[3] = {1, 2};`), then `k`. A local
     without a value is `0`: reading it is undefined behaviour in C (not reported yet). An
     array `int a[n]` is `Array.make n 0`, and its first elements are those of `{1, 2}`. -/
@@ -406,19 +423,7 @@ def decls (env : Env) (ds : List Json) (k : Env → S LExpr) : S LExpr := do
     let some x := str d "name" | unsupported d "a declaration without a name"
     let y ← fresh x
     let rest ← decls { env with locals := (id, y) :: env.locals } ds k
-    if let some n := arrayLength (qualType d) then
-      let elems ← match inner d with
-        | [l] => if kind l == "InitListExpr" then initList env l
-                 else unsupported l "this value of an array"
-        | _ => pure []
-      -- `a.(j) <- e`, for the `j`-th element `e` of the list
-      let arr : LExpr := ⟨.var y, .leaf (span d)⟩
-      let writes := elems.zipIdx.foldr (fun (e, j) r =>
-        let jl := int d j
-        letin d "_" (node d (.set arr.expr jl.expr e.expr) [arr, jl, e]) r) rest
-      let n := int d n
-      let zero := int d 0
-      return letin d y (node d (.alloc 0 n.expr zero.expr) [n, zero]) writes
+    if let some n := arrayLength (qualType d) then return ← array env d y n rest
     unless qualType d == "int" do unsupported d s!"the type `{qualType d}`"
     let e ← match inner d with
       | [e] => expr env e
@@ -734,11 +739,12 @@ def isStub (src : String) (t : Json) : Bool :=
 /-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
     `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
     by the span of their `fun`. `contract` is its contract, with its offset in the file
-    (`contractBefore`). A stub (`isStub`) is translated to `assert false`. `src` is the
-    text of the file. `loops` are the names of the loops of the functions before `t`, and
-    the result gives them with those of `t`: each loop of the file gets its own name. -/
+    (`contractBefore`). `globals` are the global arrays before `t`, by id. A stub
+    (`isStub`) is translated to `assert false`. `src` is the text of the file. `loops`
+    are the names of the loops of the functions before `t`, and the result gives them
+    with those of `t`: each loop of the file gets its own name. -/
 def function (src : String) (contract : Option (Nat × String)) (fns : List String)
-    (loops : List String) (t : Json) :
+    (globals : List (String × String)) (loops : List String) (t : Json) :
     M (String × Item × Loc × List TypeHint × LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   unless (qualType t).startsWith "int (" || (qualType t).startsWith "void (" do
@@ -758,7 +764,8 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let fns := if f == "main" then fns else f :: fns
   let annots ← loopAnnots src b
   let (b, rec_) ← if isStub src b then pure (node b (.assert (.bool false)) [], {})
-    else body f { locals, fns, annots } (names ++ loops) b
+    -- the locals get names other than those of the global arrays
+    else body f { locals := locals ++ globals, fns, annots } (names ++ loops ++ globals.map (·.2)) b
   -- an annotation in the body that isn't just before a loop would be ignored
   if let some a := annots.find? fun a => !rec_.annotsUsed.contains a.start then
     let s := a.start
@@ -844,12 +851,15 @@ where
         throw (sp, s!"DIVA doesn't support functions that call each other: {names}")
 
 /-- The items of the program in the clang tree `tu` of the file `path`, with their
-    positions, and the types of the parameters (for `--entry`). The functions, then
-    the body of `main` if there is one: `main` is the program, not a function, so
+    positions, and the types of the parameters (for `--entry`). The global arrays, the
+    functions, then the body of `main` if there is one. `main` is the program, not a function, so
     that `prove` proves that its body doesn't fail. `src` is the text of the file, for the
     contracts. -/
 def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List TypeHint) := do
   let mut items := #[]
+  -- the global arrays, as items, and by the id of their declaration, with their name
+  let mut arrays := #[]
+  let mut globals : List (String × String) := []
   let mut types := #[]
   let mut main : Option (LExpr × ItemInfo) := none
   let decls := ofFile path (inner tu)
@@ -882,18 +892,29 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
         | some c, some _ => throw (⟨c.1, c.1⟩, "a function has only one contract")
         | some c, none | none, some c => pure (some c)
         | none, none => pure none
-      let (f, i, l, ts, b, loops') ← function src contract fns loops d
+      let (f, i, l, ts, b, loops') ← function src contract fns globals loops d
       loops := loops'
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some (b, { i.info with params := [] })
       else
         items := items.push (f, i, l)
         types := types ++ ts
-    | _ => unsupported d "this declaration (only functions)"
+    -- a global array: zeros, then the values of its list
+    | "VarDecl" =>
+      prevEnd := (span d).stop
+      let some n := arrayLength (qualType d)
+        | unsupported d s!"the type `{qualType d}` (only arrays of `int`s)"
+      if str d "storageClass" == some "extern" then unsupported d "`extern`"
+      let some id := str d "id" | unsupported d "a declaration without an id"
+      let some x := str d "name" | unsupported d "a declaration without a name"
+      let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
+      arrays := arrays.push (Item.decl (.val x e.expr) none {}, e.loc)
+      globals := (id, x) :: globals
+    | _ => unsupported d "this declaration (only functions and arrays of `int`s)"
   let program := match main with
     | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
-  return ((← order items.toList) ++ program, types.toList)
+  return (arrays.toList ++ (← order items.toList) ++ program, types.toList)
 
 /-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
     and columns from 1, as DIVA's own parser writes it. -/

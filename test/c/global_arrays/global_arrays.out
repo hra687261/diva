@@ -1,0 +1,37 @@
+$ diva c run global_arrays.c
+16
+[exit 0]
+
+$ diva c check global_arrays.c
+global_arrays.c:8:3-12: `a[i] += 10`: may overflow 32-bit integers (result: [10, 2147483657]) (in the call `bump(1)`)
+global_arrays.c:14:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294]) (in the call `sum()`)
+global_arrays.c:13:3-15:3: `for (int i = 0; i < 4; i++) { s += a[i]; }`: the function called may fail (in the call `sum()`)
+global_arrays.c:22:10-20: `b[0] + b[1]`: may overflow 32-bit integers (result: [0, +∞])
+[exit 1]
+
+$ diva c opt global_arrays.c
+(let a = (let a = (Array.make 4 0) in (let _ = (a.(0) <- 3) in (let _ = (a.(1) <- 1) in (let _ = (a.(2) <- 2) in a)))) in (let b = (let b = (Array.make 2 0) in b) in (let bump = (fun i -> (let _ = (let %i = i in (a.(%i) <- (let %r = (a.(%i) + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ())) in (let sum = (fun _ -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < 4) then (let s = (let %r = (s + a.(i)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let _ = (bump 1) in (let _ = (b.(1) <- (sum ())) in (let %r = (b.(0) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))
+[exit 0]
+
+$ diva c hints global_arrays.c
+!0 : [0, 2147483647]
+!0.length : 4
+!1 : [0, +∞]
+!1.length : 2
+i#0 : 1
+_#1 : ()
+i#2 : 4
+s#3 : [0, 2147483647]
+i#5 : [0, 4]
+$%loop#4 : [0, +∞]
+s#6 : [0, 2147483647]
+[exit 0]
+
+$ diva c cert --check global_arrays.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean global_arrays.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+
