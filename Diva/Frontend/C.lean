@@ -12,10 +12,10 @@ parses and type-checks the file, and prints its tree in JSON. `translate` transl
 tree to the items of DIVA's core language, with their positions, as the OCaml frontend
 does. The program is the functions of the file, then the body of `main`.
 
-The C that is supported, so far: functions on `int` and `unsigned int`, locals, global
-variables, arrays of `int`s, assignments, `if`, loops, `return`, `break`, `continue`,
-and integer expressions. A signed overflow is a runtime error, and `unsigned int` is
-modulo `2^32`. Anything else is rejected, with its position.
+The C that is supported, so far: functions on integers, locals, global
+variables, arrays of `int`s, assignments, `if`, loops, `return`, `break`, `continue`, and
+integer expressions. A signed overflow is a runtime error, and unsigned integers wrap
+around. Anything else is rejected, with its position.
 -/
 
 namespace Diva.C
@@ -122,25 +122,22 @@ def arith : String → Option BinOp
   | "%" => some .mod
   | _ => none
 
-/-- `e`, the operation `op` of the node `t`, with the check that its result fits in an
-    `int` if it may not (`Overflow.wrap`): the overflow of a signed integer is undefined
-    behaviour in C. -/
-def checked (t : Json) (op : BinOp) (e : LExpr) : LExpr :=
-  if Overflow.mayOverflow op then Overflow.wrap IntType.int32 e (span t) else e
+/-- `e`, the operation `op` of the node `t`, with the check that its result fits in the
+    signed type `ty` (`Overflow.wrap`): a signed overflow is undefined behaviour in C. -/
+def checked (t : Json) (ty : IntType) (op : BinOp) (e : LExpr) : LExpr :=
+  if Overflow.mayOverflow op then Overflow.wrap ty e (span t) else e
 
-/-- `a % b` of the node `t`, with the check that `a / b` fits in an `int`: C leaves `a % b`
-    undefined when `a / b` doesn't fit (C11, 6.5.5), which is `INT_MIN % -1`. So `a % b` is
-    `let %a = a in let %b = b in assert (if %a = INT_MIN then %b <> -1 else true); %a mod %b`.
-    -/
-def remChecked (t : Json) (a b : LExpr) : LExpr :=
+/-- `a % b` in the signed type `ty`, with the check that `a / b` fits: C leaves `a % b`
+    undefined otherwise, which is `MIN % -1`. So `a % b` is
+    `let %a = a in let %b = b in assert (if %a = MIN then %b <> -1 else true); %a mod %b`. -/
+def remChecked (t : Json) (ty : IntType) (a b : LExpr) : LExpr :=
   let leaf (e : Expr) : LExpr := ⟨e, .leaf (span t)⟩
   let letin (x : String) (e rest : LExpr) := node t (.letin x e.expr rest.expr) [e, rest]
-  -- `%a = INT_MIN`
-  let isMin := node t (.binop .eq (.var "%a") (.int IntType.int32.min))
-    [leaf (.var "%a"), leaf (.int IntType.int32.min)]
+  -- `%a = MIN`
+  let isMin := node t (.binop .eq (.var "%a") (.int ty.min)) [leaf (.var "%a"), leaf (.int ty.min)]
   -- `%b <> -1`
   let notM1 := node t (.binop .ne (.var "%b") (.int (-1))) [leaf (.var "%b"), leaf (.int (-1))]
-  -- `assert (if %a = INT_MIN then %b <> -1 else true)`
+  -- `assert (if %a = MIN then %b <> -1 else true)`
   let ok := node t (.ite isMin.expr notM1.expr (.bool true)) [isMin, notM1, leaf (.bool true)]
   let check := node t (.assert ok.expr) [ok]
   -- `%a mod %b`, after the check
@@ -153,16 +150,6 @@ def cmp : String → Option BinOp
   | "<" => some .lt | "<=" => some .le | ">" => some .gt | ">=" => some .ge
   | "==" => some .eq | "!=" => some .ne
   | _ => none
-
-/-- Why an integer literal under `t` has another type than `int`, if it has: a literal too
-    big for an `int`, such as `2147483648` in `-2147483648`, is a `long` in C. -/
-partial def bigLiteral (t : Json) : String :=
-  match kind t, inner t with
-  | "IntegerLiteral", [] =>
-    s!": `{(str t "value").getD ""}` doesn't fit in an `int`, so it is a `{qualType t}`. \
-      `INT_MIN` is `-2147483647 - 1`"
-  | "UnaryOperator", [a] | "ParenExpr", [a] => bigLiteral a
-  | _, _ => ""
 
 /-- The name of the function that `t` refers to, with the conversion of clang around it. -/
 partial def calleeName (t : Json) : Option String :=
@@ -190,39 +177,53 @@ def bool (t : Json) (b : Bool) : LExpr := ⟨.bool b, .leaf (span t)⟩
 /-- The integer `v`, with the positions of `t`. -/
 def int (t : Json) (v : Int) : LExpr := ⟨.int v, .leaf (span t)⟩
 
-/-- The integer type of the C type `ty`: `int` or `unsigned int`. -/
+/-- The integer type of the C type `ty`. `char` is signed, as on x86-64. -/
 def intType? : String → Option IntType
+  | "char" | "signed char" => some { bits := 8 }
+  | "unsigned char" => some { bits := 8, signed := false }
+  | "short" => some { bits := 16 }
+  | "unsigned short" => some { bits := 16, signed := false }
   | "int" => some .int32
   | "unsigned int" => some .uint32
+  | "long" | "long long" => some .int64
+  | "unsigned long" | "unsigned long long" => some { bits := 64, signed := false }
   | _ => none
 
-/-- `(e + 2^n) mod 2^n`: `e` in the unsigned type `ty` of `n` bits. -/
-def modulo (t : Json) (ty : IntType) (e : LExpr) : LExpr :=
-  let m := int t (2 ^ ty.bits)
+/-- `e` modulo `2^n`, from `0` to `2^n - 1`, where `lo` is the smallest value of `e`:
+    `(e + 2^n) mod 2^n` if `lo` is at least `-2^n`, else `((e mod 2^n) + 2^n) mod 2^n`
+    (`mod` has the sign of `e`). -/
+def modulo (t : Json) (n : Nat) (lo : Int) (e : LExpr) : LExpr :=
+  let m := int t (2 ^ n)
+  let e := if lo ≥ -2 ^ n then e else node t (.binop .mod e.expr m.expr) [e, m]
   let sum := node t (.binop .add e.expr m.expr) [e, m]
   node t (.binop .mod sum.expr m.expr) [sum, m]
 
-/-- `a op b` in the type `ty`: checked on `int`, modulo `2^32` on `unsigned int`. -/
+/-- `a op b` in the type `ty`: checked if `ty` is signed, else modulo `2^n`. -/
 def arithOp (t : Json) (ty : IntType) (op : BinOp) (a b : LExpr) : LExpr :=
   let e := node t (.binop op a.expr b.expr) [a, b]
   if ty.signed then
-    if op == .mod then remChecked t a b else checked t op e
+    if op == .mod then remChecked t ty a b else checked t ty op e
   else if op == .div || op == .mod then e
-  else modulo t ty e
+  else modulo t ty.bits (-ty.max) e
 
-/-- `e` converted from `src` to `dst`. To `int`, above `INT_MAX` is `e - 2^32`, as in clang
-    and gcc. -/
+/-- `e` converted from `src` to `dst`: modulo `2^n`, then, if `dst` is signed, a value above
+    its `max` is `e - 2^n`, as in clang and gcc. -/
 def convert (t : Json) (src dst : IntType) (e : LExpr) : LExpr :=
-  if src == dst then e
-  else if !dst.signed then modulo t dst e
+  -- every value of `src` fits in `dst`
+  if dst.min ≤ src.min && src.max ≤ dst.max then e
   else
-    let c : LExpr := ⟨.var "%c", .leaf (span t)⟩
-    let max := int t dst.max
-    let m := int t (2 ^ dst.bits)
-    let small := node t (.binop .le c.expr max.expr) [c, max]
-    let big := node t (.binop .sub c.expr m.expr) [c, m]
-    let v := node t (.ite small.expr c.expr big.expr) [small, c, big]
-    node t (.letin "%c" e.expr v.expr) [e, v]
+    let m : Int := 2 ^ dst.bits
+    let u := if 0 ≤ src.min && src.max < m then e else modulo t dst.bits src.min e
+    if !dst.signed then u
+    else
+      -- `let %c = u in if %c <= max then %c else %c - 2^n`
+      let c : LExpr := ⟨.var "%c", .leaf (span t)⟩
+      let max := int t dst.max
+      let mm := int t m
+      let small := node t (.binop .le c.expr max.expr) [c, max]
+      let big := node t (.binop .sub c.expr mm.expr) [c, mm]
+      let v := node t (.ite small.expr c.expr big.expr) [small, c, big]
+      node t (.letin "%c" u.expr v.expr) [u, v]
 
 /-- The length of the C type `ty` if it is an array of `int`s of constant length: `3` for
     `int[3]`. -/
@@ -266,6 +267,11 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     match (str t "value").bind String.toInt? with
     | some v => return int t v
     | none => unsupported t "this constant"
+  -- `'a'`, an `int` in C
+  | "CharacterLiteral", [] =>
+    match (field t "value").bind (·.getInt?.toOption) with
+    | some v => return int t v
+    | none => unsupported t "this character"
   | "ParenExpr", [a] => expr env a
   | "DeclRefExpr", [] =>
     match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
@@ -280,7 +286,7 @@ partial def expr (env : Env) (t : Json) : M LExpr := do
     match str t "castKind", src with
     | some "LValueToRValue", _ | some "NoOp", _ => expr env a
     | some "IntegralCast", some src => return convert t src ty (← expr env a)
-    | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`{bigLiteral a}"
+    | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
   | "BinaryOperator", [a, b] =>
     match arith ((str t "opcode").getD "") with
     | some op => return arithOp t ty op (← expr env a) (← expr env b)

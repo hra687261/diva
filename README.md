@@ -392,10 +392,11 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 
 ## TODO
 
-- C: other integer types (`long`, `char`, ...), array parameters, pointers, structs,
-  `switch`.
+- C: array parameters, pointers, structs, `switch`.
 - C: calls to functions defined later and mutual recursion.
+- C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
 - `prove`: divisions by a variable, `void` functions with a contract.
+- `prove`: arrays and global variables. `wp` doesn't handle the store, and contracts can't read it (`a[i]`, `assigns`).
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural

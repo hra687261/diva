@@ -1,0 +1,25 @@
+$ diva c run int_types.c
+348
+[exit 0]
+
+$ diva c check int_types.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt int_types.c
+(let big = (ref 3000000000) in (let low = (fun x -> (((x mod 256) + 256) mod 256)) in (let c = (let %c = (((65 mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256))) in (let s = (let %c = (((-1 mod 65536) + 65536) mod 65536) in (if (%c <= 32767) then %c else (%c - 65536))) in (let us = ((s + 65536) mod 65536) in (let l = (let %r = (!big * 2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let i = (let %c = (((l mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let ul = (18446744073709551615 mod 18446744073709551616) in (let sc = (let %c = (((200 mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((low -1) + (low 300)) in %r) + c) in %r) + (let %a = us in (%a mod 100))) in %r) + (if (ul = 18446744073709551615) then 1 else 0)) in %r) + (let %a = i in (%a mod 7))) in %r) + sc) in %r))))))))))
+[exit 0]
+
+$ diva c hints int_types.c
+!0 : 3000000000
+x#0 : [-1, 300]
+[exit 0]
+
+$ diva c cert --check int_types.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean int_types.c
+`low` has a contract, but `big`, defined before it, isn't a function: not supported yet
+[exit 1]
+

@@ -585,7 +585,13 @@ theorem tdiv_bound (a b : Int) :
   omega
 
 /-- For `omega`, which doesn't know `Int.tmod`. -/
-theorem tmod_of_nonneg (a b : Int) : 0 ≤ a → a.tmod b = a % b := Int.tmod_eq_emod_of_nonneg
+theorem tmod_facts (a b : Int) :
+    (0 ≤ a → a.tmod b = a % b) ∧ (a ≤ 0 → a.tmod b = -((-a) % b)) := by
+  constructor
+  case left => exact Int.tmod_eq_emod_of_nonneg
+  case right =>
+    intro h
+    rw [← Int.tmod_eq_emod_of_nonneg (by omega : 0 ≤ -a), Int.neg_tmod, Int.neg_neg]
 
 open Lean Meta Elab Tactic in
 /-- The arguments `a` and `b` of each `op a b` in `e` that has no bound variable. -/
@@ -602,12 +608,12 @@ partial def opArgs (op : Name) (e : Lean.Expr) : List (Lean.Expr × Lean.Expr) :
 
 open Lean Meta Elab Tactic in
 /-- `tdiv_bound a b` for each `Int.tdiv a b` in the goal and its hypotheses, and
-    `tmod_of_nonneg a b` for each `Int.tmod a b`. -/
+    `tmod_facts a b` for each `Int.tmod a b`. -/
 elab "div_facts" : tactic => withMainContext do
   let mut es := #[← instantiateMVars (← getMainTarget)]
   for d in ← getLCtx do
     if !d.isImplementationDetail then es := es.push (← instantiateMVars d.type)
-  for (op, fact) in [(``Int.tdiv, ``Diva.tdiv_bound), (``Int.tmod, ``Diva.tmod_of_nonneg)] do
+  for (op, fact) in [(``Int.tdiv, ``Diva.tdiv_bound), (``Int.tmod, ``Diva.tmod_facts)] do
     for (a, b) in es.toList.flatMap (opArgs op) do
       let (_, g) ← (← getMainGoal).note `hdiv (mkAppN (mkConst fact) #[a, b])
       replaceMainGoal [g]
