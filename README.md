@@ -386,6 +386,8 @@ Lean kernel checks their results.
 
 ```bash
 make test   # unit tests (#guard), then end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
+make test -j4    # 4 tests at a time
+make test-promote -j4  # the same, and rewrite the expected outputs
 ```
 
 ## TODO

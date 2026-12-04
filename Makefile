@@ -7,15 +7,20 @@ $(error missing: $(MISSING). Run `make init` first: it opens a shell with the ne
 endif
 endif
 
-.PHONY: all test init
+.PHONY: all test test-promote init
 
 all:
 	lake build
 	frontend/ocaml/build.sh
 
+JOBS = $(patsubst -j%,-j %,$(filter-out -j,$(filter -j%,$(MAKEFLAGS))))
+
 test: all
 	lake build DivaTest
-	test/cli.sh
+	test/cli.sh $(JOBS) $(UPDATE)
+
+test-promote: UPDATE = --update
+test-promote: test
 
 NIX = nix --extra-experimental-features "nix-command flakes"
 
