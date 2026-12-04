@@ -29,8 +29,9 @@ To prove `Triple P e Q`, prove that `P` implies `wp S [] e Q` (`triple_of_wp`). 
 integer programs, `simp [wp]` then `omega` usually does it.
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists (`[]`, `::`
-and `match`), calls of the functions of `Γ` with all their arguments, and `let rec` with
-a contract in `S`. On any other construct, `wp` is `False`.
+and `match`), arrays and refs, calls of the functions of `Γ` with all their arguments, and
+`let rec` with a contract in `S`. On any other construct, `wp` is `False`. A call forgets
+the store: a contract doesn't say anything about it yet.
 -/
 
 namespace Diva
@@ -164,6 +165,28 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
     wp S Γ a (fun ca μ₁ => wp S Γ b K ((x, ca.value) :: ρ) μ₁) ρ μ
   | Γ, .assert c, K, ρ, μ =>
     wp S Γ c (fun cc μ₁ => cc.value = .bool true ∧ K (.val .unit) μ₁) ρ μ
+  -- the store operations: each one must give a value, and `K` holds in the new store
+  | Γ, .alloc _ n v, K, ρ, μ =>
+    wp S Γ n (fun cn μ₁ => wp S Γ v (fun cv μ₂ =>
+      ∃ w, (allocV μ₂ cn.value cv.value).1 = .ok w ∧
+        K (.val w) (allocV μ₂ cn.value cv.value).2) ρ μ₁) ρ μ
+  | Γ, .get a i, K, ρ, μ =>
+    wp S Γ a (fun ca μ₁ => wp S Γ i (fun ci μ₂ =>
+      ∃ w, getV μ₂ ca.value ci.value = .ok w ∧ K (.val w) μ₂) ρ μ₁) ρ μ
+  | Γ, .set a i v, K, ρ, μ =>
+    wp S Γ a (fun ca μ₁ => wp S Γ i (fun ci μ₂ => wp S Γ v (fun cv μ₃ =>
+      ∃ w, (setV μ₃ ca.value ci.value cv.value).1 = .ok w ∧
+        K (.val w) (setV μ₃ ca.value ci.value cv.value).2) ρ μ₂) ρ μ₁) ρ μ
+  | Γ, .len a, K, ρ, μ =>
+    wp S Γ a (fun ca μ₁ => ∃ w, lenV μ₁ ca.value = .ok w ∧ K (.val w) μ₁) ρ μ
+  | Γ, .ref _ e, K, ρ, μ =>
+    wp S Γ e (fun ce μ₁ => K (.val (.ref μ₁.length)) (μ₁ ++ [[ce.value]])) ρ μ
+  | Γ, .deref r, K, ρ, μ =>
+    wp S Γ r (fun cr μ₁ => ∃ w, derefV μ₁ cr.value = .ok w ∧ K (.val w) μ₁) ρ μ
+  | Γ, .assign r e, K, ρ, μ =>
+    wp S Γ r (fun cr μ₁ => wp S Γ e (fun ce μ₂ =>
+      ∃ w, (assignV μ₂ cr.value ce.value).1 = .ok w ∧
+        K (.val w) (assignV μ₂ cr.value ce.value).2) ρ μ₁) ρ μ
   -- `f` has a contract `c ρ`, which may read the environment `ρ` where `f` is defined.
   -- For every first argument `va`, the body meets the contract (as in `wpBody`). It
   -- assumes the contract at recursive calls: `g`, which is `f`, is added to `Γ`. Then
@@ -524,6 +547,111 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     obtain ⟨_, rf, _, ha⟩ := ihf Γ _ hv hw
     obtain ⟨_, ra, _⟩ := iha Γ _ hv ha
     cases ra
+  | alloc _ _ ihn ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, rn, _, hn⟩ := ihn Γ _ hv hw
+    cases rn
+    obtain ⟨_, rv, _, w, hd, hq⟩ := ihv Γ _ hv hn
+    cases rv
+    exact ⟨.val w, hd, trivial, hq⟩
+  | allocErrN _ ihn =>
+    intro Γ K hv hw
+    obtain ⟨_, rn, _⟩ := ihn Γ _ hv hw
+    cases rn
+  | allocErrV _ _ ihn ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, rn, _, hn⟩ := ihn Γ _ hv hw
+    cases rn
+    obtain ⟨_, rv, _⟩ := ihv Γ _ hv hn
+    cases rv
+  | get _ _ iha ihi =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, hi⟩ := iha Γ _ hv hw
+    cases ra
+    obtain ⟨_, ri, _, w, hd, hq⟩ := ihi Γ _ hv hi
+    cases ri
+    exact ⟨.val w, hd, trivial, hq⟩
+  | getErrA _ iha =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _⟩ := iha Γ _ hv hw
+    cases ra
+  | getErrI _ _ iha ihi =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, hi⟩ := iha Γ _ hv hw
+    cases ra
+    obtain ⟨_, ri, _⟩ := ihi Γ _ hv hi
+    cases ri
+  | set _ _ _ iha ihi ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, hi⟩ := iha Γ _ hv hw
+    cases ra
+    obtain ⟨_, ri, _, hvv⟩ := ihi Γ _ hv hi
+    cases ri
+    obtain ⟨_, rv, _, w, hd, hq⟩ := ihv Γ _ hv hvv
+    cases rv
+    exact ⟨.val w, hd, trivial, hq⟩
+  | setErrA _ iha =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _⟩ := iha Γ _ hv hw
+    cases ra
+  | setErrI _ _ iha ihi =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, hi⟩ := iha Γ _ hv hw
+    cases ra
+    obtain ⟨_, ri, _⟩ := ihi Γ _ hv hi
+    cases ri
+  | setErrV _ _ _ iha ihi ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, hi⟩ := iha Γ _ hv hw
+    cases ra
+    obtain ⟨_, ri, _, hvv⟩ := ihi Γ _ hv hi
+    cases ri
+    obtain ⟨_, rv, _⟩ := ihv Γ _ hv hvv
+    cases rv
+  | len _ iha =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _, w, hd, hq⟩ := iha Γ _ hv hw
+    cases ra
+    exact ⟨.val w, hd, trivial, hq⟩
+  | lenErr _ iha =>
+    intro Γ K hv hw
+    obtain ⟨_, ra, _⟩ := iha Γ _ hv hw
+    cases ra
+  | ref _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _, hq⟩ := ihe Γ _ hv hw
+    cases re
+    exact ⟨.val _, rfl, trivial, hq⟩
+  | refErr _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv hw
+    cases re
+  | deref _ ihr =>
+    intro Γ K hv hw
+    obtain ⟨_, rr, _, w, hd, hq⟩ := ihr Γ _ hv hw
+    cases rr
+    exact ⟨.val w, hd, trivial, hq⟩
+  | derefErr _ ihr =>
+    intro Γ K hv hw
+    obtain ⟨_, rr, _⟩ := ihr Γ _ hv hw
+    cases rr
+  | assign _ _ ihr ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, rr, _, he⟩ := ihr Γ _ hv hw
+    cases rr
+    obtain ⟨_, re, _, w, hd, hq⟩ := ihe Γ _ hv he
+    cases re
+    exact ⟨.val w, hd, trivial, hq⟩
+  | assignErrR _ ihr =>
+    intro Γ K hv hw
+    obtain ⟨_, rr, _⟩ := ihr Γ _ hv hw
+    cases rr
+  | assignErrV _ _ ihr ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, rr, _, he⟩ := ihr Γ _ hv hw
+    cases rr
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv he
+    cases re
   | _ =>
     intro Γ K _ hw
     simp [wp] at hw
@@ -618,19 +746,24 @@ elab "div_facts" : tactic => withMainContext do
       let (_, g) ← (← getMainGoal).note `hdiv (mkAppN (mkConst fact) #[a, b])
       replaceMainGoal [g]
 
+/-- `omega` with `div_facts`. If it fails, `simp` first, with the hypotheses as rewrite
+    rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds. -/
+macro "omega_store" : tactic =>
+  `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega))
+
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
     `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then
     run `omega` on each part. `repeat'` splits every goal, not only the first one. Each
     division and remainder gets facts from `div_facts`. -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> (div_facts; omega))
+  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> omega_store)
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the
     arguments of the loop, such as `va`, before its `pre` gives `va = .int i`. -/
 macro "split_subst_omega" : tactic =>
   `(tactic| (repeat' (first | (intro h; subst h; try simp) | (intro) | (apply And.intro))) <;>
-    (div_facts; omega))
+    omega_store)
 
 /-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
     function on lists. As `split_omega`, and also:
