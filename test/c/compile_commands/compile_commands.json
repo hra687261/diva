@@ -1,0 +1,6 @@
+[
+  { "directory": ".", "file": "compile_commands.c",
+    "arguments": ["clang", "-DLIMIT=10", "-c", "compile_commands.c", "-o", "compile_commands.o"] },
+  { "directory": ".", "file": "lib.c",
+    "command": "clang -MD -MF lib.d -c lib.c -o lib.o" }
+]

@@ -16,10 +16,59 @@ def readSource (path : String) : IO String :=
 def log (p : Parsed) (msg : String) : IO Unit :=
   unless p.hasFlag "quiet" do IO.eprintln s!"[diva] {msg}"
 
+/-- A C file, as clang's compilation database (`compile_commands.json`) gives it: its path,
+    the folder where it is compiled, and its flags. -/
+structure CFile where
+  path : String
+  dir : Option String := none
+  flags : List String := []
+
+/-- The flags of a compile command, without the compiler, the file `file`, and the flags
+    that write files (`-c`, `-o`, `-MD`, ...). -/
+def compileFlags (file : String) : List String → List String
+  | [] => []
+  | x :: rest =>
+    if x == file || ["-c", "-MD", "-MMD"].contains x then compileFlags file rest
+    -- these flags are followed by a file name
+    else if ["-o", "-MF", "-MT", "-MQ"].contains x then
+      match rest with
+      | [] => []
+      | _ :: after => compileFlags file after
+    else x :: compileFlags file rest
+
+/-- The C files of the compilation database `db`. A path is relative to the current
+    folder when the file is in it. -/
+def readCompileCommands (db : String) : IO (List CFile) := do
+  let cwd := (← IO.currentDir).toString ++ "/"
+  let text ← IO.FS.readFile db
+  let files : Except String (List CFile) := do
+    let entries ← (← Lean.Json.parse text).getArr?
+    entries.toList.mapM fun e => do
+      let dir : String ← e.getObjValAs? String "directory"
+      let file : String ← e.getObjValAs? String "file"
+      -- the arguments are a list, or a string where spaces separate them
+      let args ← match e.getObjValAs? (List String) "arguments" with
+        | .ok args => pure args
+        | .error _ => pure (((← e.getObjValAs? String "command").splitOn " ").filter (!·.isEmpty))
+      let path := if dir == "." || file.startsWith "/" then file
+        else (System.FilePath.mk dir / file).toString
+      let path := if path.startsWith cwd then (path.drop cwd.length).toString else path
+      return { path, dir := some dir, flags := compileFlags file (args.drop 1) }
+  IO.ofExcept (files.mapError fun msg => IO.userError s!"{db}: {msg}")
+
+/-- The C files of the compilation database given as argument, if the file given is one
+    (`compile_commands.json`). -/
+def compileCommands (p : Parsed) : IO (Option (List CFile)) := do
+  let path := p.positionalArg! "file" |>.as! String
+  if path.endsWith "compile_commands.json" then return some (← readCompileCommands path)
+  return none
+
 /-- The files of the program: the file given as argument, then the other files given
-    after it (`diva c` only). -/
-def paths (p : Parsed) : List String :=
-  (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
+    after it (`diva c` and `diva ocaml`). In C, the file given may be a compilation
+    database (`compileCommands`). -/
+def paths (p : Parsed) : IO (List String) := do
+  if let some fs ← compileCommands p then return fs.map (·.path)
+  return (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
 
 /-- `t`, with a newline at its end if it has none and isn't empty. -/
 def withNewline (t : String) : String :=
@@ -39,8 +88,8 @@ def readFiles (paths : List String) : IO SourceMap := do
 
 /-- The program given as arguments. A program of one file `-` is read from the standard
     input, and its file is `<stdin>`. -/
-def readProgram (p : Parsed) : IO SourceMap :=
-  match paths p with
+def readProgram (p : Parsed) : IO SourceMap := do
+  match ← paths p with
   | [path] => return .ofFile (if path == "-" then "<stdin>" else path) (← readSource path)
   | ps => readFiles ps
 
@@ -53,20 +102,24 @@ def frontendPath : IO String := do
     throw (IO.userError "the OCaml frontend isn't built: run frontend/ocaml/build.sh")
   return p.toString
 
-/-- The C program of the files `paths`, read by clang, then translated by DIVA's C
-    frontend (`C.translate`). clang reads each file separately. `extra` are more arguments
-    for clang (`--clang-args`). A translation error is given as a reader that fails, so
+/-- The C program of the files `files`, read by clang, then translated by DIVA's C
+    frontend (`C.translate`). clang reads each file separately, with its flags. `extra` are
+    more arguments for clang (`--clang-args`). A translation error is given as a reader that fails, so
     that it has the position of the code in the file. -/
-def cReader (paths : List String) (extra : List String := []) : IO (Reader × List TypeHint) := do
-  if paths.contains "-" then throw (IO.userError "`diva c` needs a file, not `-`")
+def cReader (files : List CFile) (extra : List String := []) : IO (Reader × List TypeHint) := do
+  if files.any (·.path == "-") then throw (IO.userError "`diva c` needs a file, not `-`")
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
-  let sm ← readFiles paths
+  let sm ← readFiles (files.map (·.path))
+  let cwd ← IO.currentDir
   let mut tus := #[]
-  for (path, base) in sm.files do
+  for (f, (_, base)) in files.zip sm.files do
+    -- clang runs in the folder of the compile command, so it gets the full path of the file
+    let path := if f.dir.isNone || (System.FilePath.mk f.path).isAbsolute then f.path
+      else (cwd / f.path).toString
     let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
-      "-Wno-unused-command-line-argument"] ++ extra.toArray ++ #[path]
-    let out ← try IO.Process.output { cmd := "clang", args } catch _ => throw noClang
+      "-Wno-unused-command-line-argument"] ++ f.flags.toArray ++ extra.toArray ++ #[path]
+    let out ← try IO.Process.output { cmd := "clang", args, cwd := f.dir } catch _ => throw noClang
     -- without clang, the process that would run it fails with this message
     if out.stderr.startsWith "could not execute external process" then throw noClang
     if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
@@ -97,12 +150,16 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]
-    cReader paths (includes ++ (extra.splitOn " ").filter (!·.isEmpty))
+    -- the files of a compilation database keep their flags, in the same order
+    let files := match ← compileCommands p with
+      | some fs => paths.zipWith (fun path f => { f with path }) fs
+      | none => paths.map fun path => { path }
+    cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty))
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
 /-- How the commands read the files given as arguments (`readerAt`). -/
-def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
-  readerAt l p (paths p)
+def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) := do
+  readerAt l p (← paths p)
 
 /-- The folder of the file `path`, for clang's `-I`. -/
 def folder (path : String) : String :=
@@ -117,9 +174,10 @@ def folder (path : String) : String :=
 def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     IO (Except String (List Src.Item × List Item)) := do
   if let .diva := l then return (parseItemsLoc.both prog.text).mapError prog.error
+  let paths ← paths p
   let tmp ← IO.FS.createTempDir
   let mut files := #[]
-  for ((path, (_, text)), i) in ((paths p).zip prog.split).zipIdx do
+  for ((path, (_, text)), i) in (paths.zip prog.split).zipIdx do
     -- one folder per file: two files may have the same name
     let dir := tmp / toString i
     IO.FS.createDirAll dir
@@ -127,7 +185,7 @@ def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     IO.FS.writeFile file text
     files := files.push file.toString
   try
-    let read := (← readerAt l p files.toList ((paths p).map folder)).1
+    let read := (← readerAt l p files.toList (paths.map folder)).1
     return (read.both prog.text).mapError prog.error
   catch e => return .error e.toString
 
@@ -290,7 +348,7 @@ def writeAndCheck (cmd : SourceMap → Commands.Result) (stdin ok : String) (p :
     (explain : SourceMap → List String := fun _ => [])
     (diagnose : SourceMap → String → IO (List String) := fun _ _ => pure []) :
     IO UInt32 := do
-  let path := p.positionalArg! "file" |>.as! String
+  let path := (← paths p).headD "-"
   let output := outFile p path stdin
   let sm ← readProgram p
   let r := cmd sm
@@ -341,7 +399,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
         Commands.loopNotes sm.text (read := read))
       (diagnose := clauseNotes p read)
   | some cmd => do
-    let path := p.positionalArg! "file" |>.as! String
+    let path := (← paths p).headD "-"
     let output := outFile p path "prove.lean"
     let lean (file : String) : IO (Option String) := do
       IO.FS.writeFile output file
@@ -369,8 +427,8 @@ def writeFile (target text : String) : IO Unit := do
 
 /-- For `spec` and `synth`, a program of several files is written over its files: `-o FILE`
     can't say which file to write. `-o -` prints the files. -/
-def checkOutput (p : Parsed) : IO Unit :=
-  if (paths p).length > 1 && ((p.flag? "output").map (·.as! String)).any (· != "-") then
+def checkOutput (p : Parsed) : IO Unit := do
+  if (← paths p).length > 1 && ((p.flag? "output").map (·.as! String)).any (· != "-") then
     throw (IO.userError "a program of several files is written over its files: `-o` only takes `-`")
   else pure ()
 
@@ -378,7 +436,7 @@ def checkOutput (p : Parsed) : IO Unit :=
     Print it if the target is `-`. A program of several files is written over its files,
     but only the files that changed. With `-o -`, each file is printed after its name. -/
 def saveProgram (p : Parsed) (prog : SourceMap) : IO (List String) := do
-  match paths p with
+  match ← paths p with
   | [path] =>
     let target := match p.flag? "output" with
       | some f => f.as! String
@@ -424,7 +482,7 @@ def printResult (r : Commands.Result) : IO Unit := do
     3. If a function has a contract, `prove` proves the contracts with Lean.
     Exit code 1 if a step fails. -/
 def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
-  let path := p.positionalArg! "file" |>.as! String
+  let path := (← paths p).headD "-"
   let mut file := path
   let mut summary : Array String := #[]
   if let some cmd := p.flag? "oracle" then
@@ -492,7 +550,7 @@ where
   /-- The program, its reader and the types of its parameters. The program is the files
       given as arguments, or the file `file` that the oracle wrote (`-o`). -/
   program (l : Lang) (p : Parsed) (file : String) : IO (SourceMap × Reader × List TypeHint) := do
-    if file == (p.positionalArg! "file" |>.as! String) then
+    if file == (← paths p).headD "-" then
       let (read, types) ← fileReader l p
       return (← readProgram p, read, types)
     let (read, types) ← readerAt l p [file]
@@ -510,6 +568,9 @@ def quietDoc := "Don't print the lines `[diva] ...` that say what diva is doing.
 
 def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
+
+def fileDoc :=
+  "The program (`-` reads the standard input). With `diva c`, it may be a `compile_commands.json`."
 
 def moreDoc :=
   "With `diva c` and `diva ocaml`: the other files of the program."
@@ -541,7 +602,7 @@ def printCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -556,7 +617,7 @@ def runCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -578,7 +639,7 @@ def checkCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -597,7 +658,7 @@ def optCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -613,7 +674,7 @@ def hintsCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -632,7 +693,7 @@ def certCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -658,7 +719,7 @@ def proveCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -682,7 +743,7 @@ def specCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -706,7 +767,7 @@ def synthCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input)."
+    file : String; fileDoc
     ...more : String; moreDoc
 ]
 
@@ -734,7 +795,7 @@ def verifyCmd (l : Lang) : Cmd :=
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
-    file : String; "The program (`-` reads the standard input, without `--oracle`)."
+    file : String; "The program (`-` reads the standard input, without `--oracle`). With `diva c`, it may be a `compile_commands.json`."
     ...more : String; moreDoc
 ]
 

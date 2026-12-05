@@ -1,0 +1,28 @@
+$ diva c run compile_commands.json
+11
+[exit 0]
+
+$ diva c check compile_commands.json
+no runtime error is possible
+[exit 0]
+
+$ diva c opt compile_commands.json
+(let next = (fun x -> (let %r = (x + 1) in %r)) in (next 10))
+[exit 0]
+
+$ diva c hints compile_commands.json
+x#6 : 10
+[exit 0]
+
+$ diva c cert --check compile_commands.json
+[diva] running Lean on compile_commands.lean
+wrote compile_commands.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean compile_commands.json
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
