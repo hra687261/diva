@@ -18,15 +18,14 @@ def inv_fn : RecFun where
       | [arg₀] => ∃ (d : Int), arg₀ = .int d ∧ (isSInt32 d) ∧ (d ≠ 0)
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (d : Int) (result : Int), arg₀ = .int d ∧ res₀ = .int result ∧
-        (isSInt32 result)
+      | [arg₀], res₀ => ∃ (d : Int) (result : Int), arg₀ = .int d ∧ res₀ = .int result ∧ (isSInt32 result)
       | _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
 theorem inv_body : inv_fn.BodyOk .none [] := by
   intro va μ ⟨d, hva, hpre⟩
   subst hva
-  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -46,15 +45,14 @@ def one_fn : RecFun where
       | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ (isSInt32 z) ∧ (¬ (z ≠ 0))
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ (result = 1)
+      | [arg₀], res₀ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 1)
       | _, _ => False }
 
 /-- The proof obligation of `one`. If the proof fails, write one by hand. -/
 theorem one_body : one_fn.BodyOk .none [inv_fn] := by
   intro va μ ⟨z, hva, hpre⟩
   subst hva
-  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `one` meets its contract: every call of `one` on arguments that satisfy
@@ -66,7 +64,7 @@ theorem one_correct : one_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [one_fn, inv_fn] (.letin "%r" (.binop .add (.app (.var "one") (.int 0)) (.app (.var "inv") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("one", one_fn.clos), ("inv", inv_fn.clos)] μ := by
-  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [one_fn, inv_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

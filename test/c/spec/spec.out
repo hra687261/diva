@@ -26,17 +26,17 @@ $ diva c prove --check -o prove.lean spec.c
 wrote prove.lean
 `count` may fail, or break a `requires` or a loop invariant
 `sum2` may fail, or break a `requires` or a loop invariant
-prove.lean:31:12: error: omega could not prove the goal:
+prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
  a := n
-prove.lean:31:12: error: omega could not prove the goal:
+prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
  a := n
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -46,7 +46,7 @@ where
  a := n
  b := m✝¹
  c := m✝
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -56,7 +56,7 @@ where
  a := n
  b := m✝¹
  c := m✝
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -66,7 +66,7 @@ where
  a := n
  b := m✝¹
  c := m✝
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647

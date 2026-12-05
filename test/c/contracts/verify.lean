@@ -18,15 +18,14 @@ def twice_fn : RecFun where
       | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x ≤ 1000))
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ (result = (2 * x))
+      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * x))
       | _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice_body : twice_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -47,15 +46,14 @@ def max_fn : RecFun where
       | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (isSInt32 a) ∧ (isSInt32 b) ∧ ((0 ≤ a) ∧ ((a ≤ 100) ∧ ((0 ≤ b) ∧ (b ≤ 100))))
       | _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (result : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ ((result ≥ a) ∧ ((result ≥ b) ∧ (result ≤ 100)))
+      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (result : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≥ a) ∧ ((result ≥ b) ∧ (result ≤ 100)))
       | _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max_body : max_fn.BodyOk .none [twice_fn] := by
   intro va₀ va₁ μ ⟨a, b, hva₀, hva₁, hpre⟩
   subst hva₀ hva₁
-  simp [max_fn, twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [max_fn, twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -67,7 +65,7 @@ theorem max_correct : max_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max_fn, twice_fn] (.letin "%r" (.binop .add (.app (.var "twice") (.int 3)) (.app (.app (.var "max") (.int 1)) (.int 2))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("max", max_fn.clos), ("twice", twice_fn.clos)] μ := by
-  simp [max_fn, twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [max_fn, twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

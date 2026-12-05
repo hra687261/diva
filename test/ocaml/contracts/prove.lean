@@ -19,8 +19,7 @@ def both_fn : RecFun where
       | [arg₀, arg₁] => ∃ (a : Bool) (b : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ True
       | _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Bool) (b : Bool) (r : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ res₀ = .bool r ∧
-        ((r = true) ↔ ((a = true) ∧ (b = true)))
+      | [arg₀, arg₁], res₀ => ∃ (a : Bool) (b : Bool) (r : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ res₀ = .bool r ∧ ((r = true) ↔ ((a = true) ∧ (b = true)))
       | _, _ => False }
 
 /-- The proof obligation of `both`. If the proof fails, write one by hand. -/
@@ -29,7 +28,7 @@ theorem both_body : both_fn.BodyOk .none [] := by
   subst hva₀ hva₁
   cases a
   cases b
-  all_goals simp [both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at *
+  all_goals simp [both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_omega
 
 /-- `both` meets its contract: every call of `both` on arguments that satisfy
@@ -49,8 +48,7 @@ def length_fn : RecFun where
       | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ ((Diva.Value.length l) ≤ 100)
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧
-        (r = (Diva.Value.length l))
+      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧ (r = (Diva.Value.length l))
       | _, _ => False }
 
 /-- The proof obligation of `length`. If the proof fails, write one by hand. -/
@@ -58,7 +56,7 @@ theorem length_body : length_fn.BodyOk .none [both_fn] := by
   intro va μ ⟨l, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at *
+  all_goals simp [length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_lists
 
 /-- `length` meets its contract: every call of `length` on arguments that satisfy
@@ -78,8 +76,7 @@ def has_two_fn : RecFun where
       | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ True
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧
-        ((r = true) ↔ ((Diva.Value.length l) ≥ 2))
+      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧ ((r = true) ↔ ((Diva.Value.length l) ≥ 2))
       | _, _ => False }
 
 /-- The proof obligation of `has_two`. If the proof fails, write one by hand. -/
@@ -87,7 +84,7 @@ theorem has_two_body : has_two_fn.BodyOk .none [length_fn, both_fn] := by
   intro va μ ⟨l, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [has_two_fn, length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at *
+  all_goals simp [has_two_fn, length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_lists
 
 /-- `has_two` meets its contract: every call of `has_two` on arguments that satisfy
@@ -99,7 +96,7 @@ theorem has_two_correct : has_two_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [has_two_fn, length_fn, both_fn] (.ite (.app (.app (.var "both") (.bool true)) (.app (.var "has_two") (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin "_" (.app (.var "length") (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [("has_two", has_two_fn.clos), ("length", length_fn.clos), ("both", both_fn.clos)] μ := by
-  simp [has_two_fn, length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [has_two_fn, length_fn, both_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())` runs without error. -/

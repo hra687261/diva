@@ -19,7 +19,7 @@ int g(int i) {
 /*@ requires 0 <= i && i <= 3;
     ensures \result == 0; */
 int h(int i) {
-  int a[3];
+  int a[3] = {0, 0, 0};
   return a[i];
 }
 

@@ -23,7 +23,7 @@ certificate checked by Lean: the program never fails
 $ diva c prove --check -o prove.lean weak_contract.c
 [diva] running Lean on prove.lean
 wrote prove.lean
-prove.lean:42:12: error: omega could not prove the goal:
+prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   4 ≤ b ≤ 2147483647
   3 ≤ a ≤ 2147483647

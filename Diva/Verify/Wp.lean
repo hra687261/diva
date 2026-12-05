@@ -747,9 +747,11 @@ elab "div_facts" : tactic => withMainContext do
       replaceMainGoal [g]
 
 /-- `omega` with `div_facts`. If it fails, `simp` first, with the hypotheses as rewrite
-    rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds. -/
+    rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds.
+    If both fail, `omega` again, for its error message. -/
 macro "omega_store" : tactic =>
-  `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega))
+  `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega) |
+    (div_facts; omega))
 
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
     `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then

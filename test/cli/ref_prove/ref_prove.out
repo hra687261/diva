@@ -1,0 +1,29 @@
+$ diva run ref_prove.ml
+<fun>
+[exit 0]
+
+$ diva check ref_prove.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt ref_prove.ml
+(let add = (fun x -> (let r = (ref 1) in (let _ = (r := (!r + x)) in !r))) in add)
+[exit 0]
+
+$ diva hints ref_prove.ml
+x#0 : ⊥
+!0 : 1
+[exit 0]
+
+$ diva cert --check ref_prove.ml
+[diva] running Lean on ref_prove.lean
+wrote ref_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean ref_prove.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

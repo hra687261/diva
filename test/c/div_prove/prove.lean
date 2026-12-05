@@ -18,15 +18,14 @@ def share_fn : RecFun where
       | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
+      | [arg₀], res₀ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
       | _, _ => False }
 
 /-- The proof obligation of `share`. If the proof fails, write one by hand. -/
 theorem share_body : share_fn.BodyOk .none [] := by
   intro va μ ⟨a, hva, hpre⟩
   subst hva
-  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy
@@ -38,7 +37,7 @@ theorem share_correct : share_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [share_fn] (.app (.var "share") (.int 3)) (fun _ _ => True) [("share", share_fn.clos)] μ := by
-  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(share 3)` runs without error. -/

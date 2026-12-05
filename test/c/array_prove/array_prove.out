@@ -1,0 +1,40 @@
+$ diva c run array_prove.c
+9
+[exit 0]
+
+$ diva c check array_prove.c
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt array_prove.c
+(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (let _ = (a.(2) <- 3) in (let _ = (a.(1) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let a = (Array.make 3 0) in (let _ = (let %i = i in (a.(%i) <- 7)) in a.(i))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 0) in (let _ = (a.(1) <- 0) in (let _ = (a.(2) <- 0) in a.(i))))))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva c hints array_prove.c
+x#0 : 1
+!0 : [0, 3]
+!0.length : 3
+i#1 : 2
+!1 : [0, 7]
+!1.length : 3
+i#2 : 0
+!2 : 0
+!2.length : 3
+[exit 0]
+
+$ diva c cert --check array_prove.c
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean array_prove.c
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`h` may fail, or break a `requires` or a loop invariant
+prove.lean:83:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 3
+where
+ a := i
+[exit 1]
+

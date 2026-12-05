@@ -25,7 +25,7 @@ $ diva prove --check -o prove.lean sorry_ax.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 sorry_ax.ml:6:5-18: `square` may not meet `ensures r >= 0`
-prove.lean:30:12: error: omega could not prove the goal:
+prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1
 where
@@ -41,9 +41,9 @@ round 1: the oracle proposes a proof of `square_body`
   subst hva
   simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]
   exact sorryAx _ false
-prove.lean:26:0: error: `square_body` uses the axioms [sorryAx], so it isn't proved
-prove.lean:34:0: error: `square_correct` uses the axioms [sorryAx], so it isn't proved
-prove.lean:45:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
+prove.lean:25:0: error: `square_body` uses the axioms [sorryAx], so it isn't proved
+prove.lean:33:0: error: `square_correct` uses the axioms [sorryAx], so it isn't proved
+prove.lean:44:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
 
 [exit 1]
 

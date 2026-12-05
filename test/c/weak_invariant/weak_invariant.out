@@ -28,7 +28,7 @@ $ diva c prove --check -o prove.lean weak_invariant.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2147483646 ≤ c ≤ 2147483647
   0 ≤ b ≤ 2147483647
@@ -38,7 +38,7 @@ where
  a := n
  b := x✝¹
  c := x✝
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2147483646 ≤ c ≤ 2147483647
   0 ≤ b ≤ 2147483647
@@ -48,7 +48,7 @@ where
  a := n
  b := x✝¹
  c := x✝
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000

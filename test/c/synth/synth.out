@@ -24,7 +24,7 @@ $ diva c prove --check -o prove.lean synth.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `max` may fail, or break a `requires` or a loop invariant
-prove.lean:31:12: error: omega could not prove the goal:
+prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ d ≤ 2147483647
   -2147483648 ≤ c ≤ 2147483647

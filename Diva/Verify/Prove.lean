@@ -153,8 +153,7 @@ def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := fa
   -- a function that gives `()` (a `void` function of C), and whose `ensures` don't name the
   -- result: the post says nothing about it. Otherwise the result has the kind of its name.
   let post := if !unitResult || (sp.ensures.flatMap Term.vars).contains sp.result then
-      s!"| {pattern}, res₀ => ∃ {names} {binder sp.result}, {isArg} ∧ {isValue "res₀" sp.result} ∧
-        {conj kinds sp.ensures}"
+      s!"| {pattern}, res₀ => ∃ {names} {binder sp.result}, {isArg} ∧ {isValue "res₀" sp.result} ∧ {conj kinds sp.ensures}"
     else
       let body := " ∧ ".intercalate ([isArg, conj kinds sp.ensures].filter (!·.isEmpty))
       if names.isEmpty then s!"| {pattern}, _ => {body}"

@@ -18,15 +18,14 @@ def fold_fn : RecFun where
       | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x ≤ 100))
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ ((¬ (x > 50)) ∨ (result = (x - 50))) ∧ ((¬ (x ≤ 50)) ∨ (result = x))
+      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((¬ (x > 50)) ∨ (result = (x - 50))) ∧ ((¬ (x ≤ 50)) ∨ (result = x))
       | _, _ => False }
 
 /-- The proof obligation of `fold`. If the proof fails, write one by hand. -/
 theorem fold_body : fold_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [fold_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [fold_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `fold` meets its contract: every call of `fold` on arguments that satisfy
@@ -38,7 +37,7 @@ theorem fold_correct : fold_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold_fn] (.app (.var "fold") (.int 70)) (fun _ _ => True) [("fold", fold_fn.clos)] μ := by
-  simp [fold_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [fold_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(fold 70)` runs without error. -/

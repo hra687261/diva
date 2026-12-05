@@ -31,12 +31,12 @@ wrote prove.lean
 `abs` may fail, or break a `requires` or a loop invariant
 `dist` may not meet `ensures ((r ≥ 0) ∧ ((r = (a - b)) ∨ (r = (b - a))))`
 `close` may fail, or break a `requires` or a loop invariant
-prove.lean:31:12: error: omega could not prove the goal:
+prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -4611686018427387904
 where
  a := x
-prove.lean:60:12: error: omega could not prove the goal:
+prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   e ≤ -1
   -1000 ≤ d ≤ 1000
@@ -46,7 +46,7 @@ where
  c := a
  d := b
  e := a✝¹
-prove.lean:60:12: error: omega could not prove the goal:
+prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ d ≤ 1000
   -1000 ≤ c ≤ 1000
@@ -57,7 +57,7 @@ where
  c := a
  d := b
  e := a✝¹
-prove.lean:89:12: error: omega could not prove the goal:
+prove.lean:86:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ e ≤ 1000
   -1000 ≤ c ≤ 1000

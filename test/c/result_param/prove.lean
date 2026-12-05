@@ -18,15 +18,14 @@ def next_fn : RecFun where
       | [arg₀] => ∃ (result : Int), arg₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (result : Int) (result' : Int), arg₀ = .int result ∧ res₀ = .int result' ∧
-        (isSInt32 result') ∧ (result' = (result + 1))
+      | [arg₀], res₀ => ∃ (result : Int) (result' : Int), arg₀ = .int result ∧ res₀ = .int result' ∧ (isSInt32 result') ∧ (result' = (result + 1))
       | _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
 theorem next_body : next_fn.BodyOk .none [] := by
   intro va μ ⟨result, hva, hpre⟩
   subst hva
-  simp [next_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos] at hpre ⊢
+  simp [next_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -38,7 +37,7 @@ theorem next_correct : next_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next_fn] (.app (.var "next") (.int 3)) (fun _ _ => True) [("next", next_fn.clos)] μ := by
-  simp [next_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos]
+  simp [next_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(next 3)` runs without error. -/

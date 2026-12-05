@@ -29,7 +29,7 @@ $ diva c prove --check -o prove.lean infer_invariant.c
 wrote prove.lean
 `count` has a loop without a `loop invariant`: `prove` uses the invariant `True`
 infer_invariant.c:7:5-43: `count` may not meet `ensures 0 <= \result && \result <= 1000`
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1001 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000

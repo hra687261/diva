@@ -34,15 +34,14 @@ def halve_fn : RecFun where
       | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ (result ≤ 0)
+      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≤ 0)
       | _, _ => False }
 
 /-- The proof obligation of `halve`. If the proof fails, write one by hand. -/
 theorem halve_body : halve_fn.BodyOk loopContracts [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `halve` meets its contract: every call of `halve` on arguments that satisfy
@@ -62,15 +61,14 @@ def grow_fn : RecFun where
       | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
       | _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧
-        (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000))
+      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000))
       | _, _ => False }
 
 /-- The proof obligation of `grow`. If the proof fails, write one by hand. -/
 theorem grow_body : grow_fn.BodyOk loopContracts [halve_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `grow` meets its contract: every call of `grow` on arguments that satisfy
@@ -82,7 +80,7 @@ theorem grow_correct : grow_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [grow_fn, halve_fn] (.letin "_" (.app (.var "halve") (.int 37)) (.app (.var "grow") (.int 3))) (fun _ _ => True) [("grow", grow_fn.clos), ("halve", halve_fn.clos)] μ := by
-  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [grow_fn, halve_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (halve 37) in (grow 3))` runs without error. -/
