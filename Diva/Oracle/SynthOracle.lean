@@ -80,7 +80,7 @@ def bodyExample : Lang → String
 
 /-- The question about `src`, in the language `l`. `fs`: its stubs. `previous`: the
     previous answer, and why it was rejected. -/
-def prompt (l : Lang) (src : String) (fs : List String) (previous : Option (String × String)) :
+def prompt (l : Lang) (src : SourceMap) (fs : List String) (previous : Option (String × String)) :
     String :=
   -- in DIVA's language, the grammar says which rules `prove` supports
   let rules := match l with
@@ -91,9 +91,7 @@ def prompt (l : Lang) (src : String) (fs : List String) (previous : Option (Stri
 In this program, these functions have no code yet: their body is `{stubBody l}`.
 {", ".intercalate (fs.map (s!"`{·}`"))}. Write their code, so that each one meets its contract.
 
-```
-{src}
-```
+{src.markdown}
 {ContractOracle.prompt.rejected previous}
 {rules}DIVA puts the body of each function in place of `{stubBody l}`.
 
@@ -106,12 +104,13 @@ Answer with JSON only, in this format, with the new body of each function:
     positions. `read` is as in `ContractOracle.consultWith`. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
-    (read : String → m (Except String (List Src.Item × List Item)))
-    (src : String) (located : List (Src.Item × Loc)) (rounds : Nat) : m ContractOracle.Outcome :=
+    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (src : SourceMap) (located : List (Src.Item × Loc)) (rounds : Nat) :
+    m ContractOracle.Outcome :=
   let plain := located.map (·.1)
   let edit (answer : String) := do
     let bs ← Answer.texts "bodies" answer
-    return (bs, Splice.apply src (← bodyEdits src located bs))
+    return (bs, Splice.applyTo src (← bodyEdits src.text located bs))
   -- only the proofs of the functions written by the oracle matter: the functions that are
   -- stubs in `src`, at the same place in the program that the oracle answers
   let isStubAt := plain.map fun i => !(stubs [i]).isEmpty

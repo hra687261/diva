@@ -105,7 +105,7 @@ def example_ (key : String) (texts : List (String × String)) : String :=
 /-- The question about `src`, in the language `l`. `need`: the functions that need a
     contract. `scratch`: no function has one yet. `previous`: the previous answer, and
     why it was rejected. -/
-def prompt (l : Lang) (src : String) (need : List String) (scratch : Bool)
+def prompt (l : Lang) (src : SourceMap) (need : List String) (scratch : Bool)
     (previous : Option (String × String)) : String :=
   let need := ", ".intercalate (need.map (s!"`{·}`"))
   let task := if scratch then
@@ -118,9 +118,7 @@ that they call. These functions have none: {need}."
 
 {task}
 
-```
-{src}
-```
+{src.markdown}
 {rejected previous}
 Write a contract for each of these functions, so that every contract can be proved.
 DIVA puts each contract {place l} its function.
@@ -148,7 +146,7 @@ Why:
     the last answer was rejected otherwise. -/
 structure Outcome where
   log : List String
-  program : Option String
+  program : Option SourceMap
   errors : String := ""
 
 /-- Why `items'` is rejected before Lean runs: it changes the code or a contract of
@@ -184,9 +182,9 @@ def unproved (o : Prove.Output) (errors : String) : List String :=
       the frontend. By default, every error does. An error outside every theorem always
       does. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (read : String → m (Except String (List Src.Item × List Item)))
+    (read : SourceMap → m (Except String (List Src.Item × List Item)))
     (ask : Option (String × String) → String)
-    (edit : String → Except String (List (String × String) × String))
+    (edit : String → Except String (List (String × String) × SourceMap))
     (changes : List Src.Item → Option String) (rounds : Nat)
     (blocks : List Item → Prove.Thm → Bool := fun _ _ => true) : m Outcome :=
   go rounds 1 none []
@@ -226,13 +224,13 @@ where
     `consultWith`. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
-    (read : String → m (Except String (List Src.Item × List Item)))
-    (src : String) (located : List (Src.Item × Loc)) (items : List Item) (rounds : Nat) :
+    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (src : SourceMap) (located : List (Src.Item × Loc)) (items : List Item) (rounds : Nat) :
     m Outcome :=
   let plain := located.map (·.1)
   let edit (answer : String) := do
     let cs ← Answer.texts "contracts" answer
-    return (cs, Splice.apply src (← contractEdits l src located cs))
+    return (cs, Splice.applyTo src (← contractEdits l src.text located cs))
   consultWith oracle lean read
     (prompt l src ((toSpecify items).map (·.name)) (noContract items)) edit
     (changes plain) rounds

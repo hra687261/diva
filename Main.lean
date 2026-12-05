@@ -86,31 +86,48 @@ def ocamlReader (path : String) : IO (Reader × List TypeHint) := do
   return (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
-    DIVA's parser gives no types. Only C programs may have several files. -/
-def readerAt (l : Lang) (p : Parsed) (paths : List String) : IO (Reader × List TypeHint) := do
+    DIVA's parser gives no types. Only C programs may have several files. clang also looks
+    for headers in the folders `dirs`. -/
+def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String := []) :
+    IO (Reader × List TypeHint) := do
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
   | .ocaml, [path] => ocamlReader path
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
-    cReader paths ((extra.splitOn " ").filter (!·.isEmpty))
+    let includes := dirs.flatMap fun d => ["-I", d]
+    cReader paths (includes ++ (extra.splitOn " ").filter (!·.isEmpty))
   | _, _ => throw (IO.userError "only `diva c` reads a program of several files")
 
 /-- How the commands read the files given as arguments (`readerAt`). -/
 def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
   readerAt l p (paths p)
 
-/-- The items of the program `text` in the language `l`, in the source and after the
-    frontend (`Reader.both`), or the reader's error. For OCaml and C, `text` is read from
-    a temporary file with the input file's name. -/
-def readText (l : Lang) (p : Parsed) (text : String) :
+/-- The folder of the file `path`, for clang's `-I`. -/
+def folder (path : String) : String :=
+  match (System.FilePath.mk path).parent with
+  | some d => if d.toString.isEmpty then "." else d.toString
+  | none => "."
+
+/-- The items of the program `prog` in the language `l`, in the source and after the
+    frontend (`Reader.both`), or the reader's error. For OCaml and C, each file of `prog`
+    is written to a temporary folder, with the name of the file given as argument. clang
+    also looks for headers in the folders of the files given as arguments. -/
+def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     IO (Except String (List Src.Item × List Item)) := do
-  let name := (System.FilePath.mk (p.positionalArg! "file" |>.as! String)).fileName.getD "program"
-  let sm := SourceMap.ofFile name text
-  if let .diva := l then return (parseItemsLoc.both text).mapError sm.error
-  let path := (← IO.FS.createTempDir) / name
-  IO.FS.writeFile path text
-  try return ((← readerAt l p [path.toString]).1.both text).mapError sm.error
+  if let .diva := l then return (parseItemsLoc.both prog.text).mapError prog.error
+  let tmp ← IO.FS.createTempDir
+  let mut files := #[]
+  for ((path, (_, text)), i) in ((paths p).zip prog.split).zipIdx do
+    -- one folder per file: two files may have the same name
+    let dir := tmp / toString i
+    IO.FS.createDirAll dir
+    let file := dir / ((System.FilePath.mk path).fileName.getD "program")
+    IO.FS.writeFile file text
+    files := files.push file.toString
+  try
+    let read := (← readerAt l p files.toList ((paths p).map folder)).1
+    return (read.both prog.text).mapError prog.error
   catch e => return .error e.toString
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
@@ -342,24 +359,46 @@ def leanChecker (p : Parsed) : IO (String → IO (Option String)) := do
     IO.FS.writeFile output file
     runLean p output
 
-/-- For `spec` and `synth`: write the accepted program to `-o`, or over the input file.
-    Print it if the target is `-`. Write a temporary file, then rename it, so that a
-    crash never leaves half a file. -/
-def saveProgram (p : Parsed) (prog : String) : IO (List String) := do
-  let path := p.positionalArg! "file" |>.as! String
-  let target := match p.flag? "output" with
-    | some f => f.as! String
-    | none => path
-  if target == "-" then return ["", prog]
+/-- Write `text` to `target`: first to a temporary file, then renamed, so that a crash
+    never leaves half a file. -/
+def writeFile (target text : String) : IO Unit := do
   let tmp := target ++ ".diva"
-  IO.FS.writeFile tmp prog
+  IO.FS.writeFile tmp text
   IO.FS.rename tmp target
-  return ["", s!"wrote {target}"]
+
+/-- For `spec` and `synth`, a program of several files is written over its files: `-o FILE`
+    can't say which file to write. `-o -` prints the files. -/
+def checkOutput (p : Parsed) : IO Unit :=
+  if (paths p).length > 1 && ((p.flag? "output").map (·.as! String)).any (· != "-") then
+    throw (IO.userError "a program of several files is written over its files: `-o` only takes `-`")
+  else pure ()
+
+/-- For `spec` and `synth`: write the accepted program to `-o`, or over the input file.
+    Print it if the target is `-`. A program of several files is written over its files,
+    but only the files that changed. With `-o -`, each file is printed after its name. -/
+def saveProgram (p : Parsed) (prog : SourceMap) : IO (List String) := do
+  match paths p with
+  | [path] =>
+    let target := match p.flag? "output" with
+      | some f => f.as! String
+      | none => path
+    if target == "-" then return ["", prog.text]
+    writeFile target prog.text
+    return ["", s!"wrote {target}"]
+  | ps =>
+    if ((p.flag? "output").map (·.as! String)) == some "-" then return ["", prog.markdown]
+    let mut out := #[""]
+    for (path, (_, text)) in ps.zip prog.split do
+      if withNewline (← IO.FS.readFile path) != text then
+        writeFile path text
+        out := out.push s!"wrote {path}"
+    return out.toList
 
 /-- `diva spec --oracle CMD`: `CMD` writes the missing contracts. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
+  checkOutput p
   runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
     (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
@@ -367,6 +406,7 @@ def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSynth (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
+  checkOutput p
   runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
     (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
@@ -387,8 +427,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   let mut file := path
   let mut summary : Array String := #[]
   if let some cmd := p.flag? "oracle" then
-    if (paths p).length > 1 then
-      throw (IO.userError "`diva verify --oracle` writes the program: give it one file")
+    checkOutput p
     let target := ((p.flag? "output").map (·.as! String)).getD path
     if target == "-" then
       throw (IO.userError "`diva verify --oracle` writes the program: give a file, or `-o FILE`")
@@ -637,12 +676,13 @@ def specCmd (l : Lang) : Cmd :=
     oracle : String; specOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
-    o, output : String; "Write the program to this file, instead of changing the file given as argument."
+    o, output : String; "Write the program to this file, or print it with `-`, instead of changing the files given as arguments. With several files, only `-` is accepted."
     lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 def synthOracleDoc := oracleDoc ++ " It writes the code of the functions. Required."
@@ -660,12 +700,13 @@ def synthCmd (l : Lang) : Cmd :=
     oracle : String; synthOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
-    o, output : String; "Write the program to this file, instead of changing the file given as argument."
+    o, output : String; "Write the program to this file, or print it with `-`, instead of changing the files given as arguments. With several files, only `-` is accepted."
     lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 def verifyOracleDoc :=

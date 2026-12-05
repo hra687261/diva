@@ -1,0 +1,80 @@
+$ diva c run multi_spec.c lib.c
+4
+[exit 0]
+
+$ diva c check multi_spec.c lib.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt multi_spec.c lib.c
+(let inc = (fun x -> (let %r = (x + 1) in %r)) in (let next = (fun x -> (inc x)) in (next 3)))
+[exit 0]
+
+$ diva c hints multi_spec.c lib.c
+x#6 : 3
+x#9 : 3
+[exit 0]
+
+$ diva c cert --check multi_spec.c lib.c
+[diva] running Lean on multi_spec.lean
+wrote multi_spec.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean multi_spec.c lib.c
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`inc` may fail, or break a `requires` or a loop invariant
+multi_spec.c:6:5-28: `next` may not meet `ensures \result == x + 1`
+prove.lean:30:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:30:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 99
+  a - b ≥ 0
+where
+ a := x₉
+ b := m✝
+[exit 1]
+
+$ diva c spec --oracle ./llm.sh --lean prove.lean -o - multi_spec.c lib.c
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  inc: /*@ requires 0 <= x && x < 100;
+    ensures \result == x + 1; */
+accepted
+
+`multi_spec.c`:
+
+```
+/* `spec` on a program of two files: `next` calls `inc` of `lib.c`, which has no
+   contract. The mock LLM `llm.sh` writes it, and DIVA puts it in `lib.c`. */
+int inc(int x);
+
+/*@ requires 0 <= x && x < 100;
+    ensures \result == x + 1; */
+int next(int x) {
+  return inc(x);
+}
+
+int main(void) { return next(3); }
+```
+
+`lib.c`:
+
+```
+/* The second file of `multi_spec.c`. */
+
+/*@ requires 0 <= x && x < 100;
+    ensures \result == x + 1; */
+int inc(int x) {
+  return x + 1;
+}
+```
+[exit 0]
+

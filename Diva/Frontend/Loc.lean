@@ -177,6 +177,19 @@ def error (sm : SourceMap) (e : SrcError) : String :=
   | none, false => s!"{sm.names}: {e.msg}"
   | none, true => e.msg
 
+/-- The text of each file, with the name of the file. -/
+def split (sm : SourceMap) : List (String × String) :=
+  let stops := (sm.files.drop 1).map (·.2) ++ [sm.text.utf8ByteSize]
+  (sm.files.zip stops).map fun ((f, start), stop) =>
+    (f, String.Pos.Raw.extract sm.text ⟨start⟩ ⟨stop⟩)
+
+/-- The program in a question to an oracle: its text in a Markdown code block. With
+    several files, each file has its own block, after its name. -/
+def markdown (sm : SourceMap) : String :=
+  match sm.files with
+  | [] | [_] => s!"```\n{sm.text}\n```"
+  | _ => "\n\n".intercalate (sm.split.map fun (f, t) => s!"`{f}`:\n\n```\n{t}```")
+
 end SourceMap
 
 /-- A user-provided program, and the positions of its expression. -/

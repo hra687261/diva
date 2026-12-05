@@ -304,7 +304,8 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     (`ContractOracle.consult`), and print each round.
     - `lean`: Lean's errors on the file of `prove`, or `none`.
     - `lang`: the language of `sm`.
-    - `reread`: reads the edited program, in the language of `sm`.
+    - `reread`: reads the edited program, in the language of `sm`. It has the files of
+      `sm`.
     - `save`: saves the accepted program, and gives the lines to print. By default, the
       program.
     Exit code 1 if no answer is accepted. -/
@@ -312,9 +313,9 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : String → m (Except String (List Src.Item × List Item)) :=
-      fun s => pure ((parseItemsLoc.both s).mapError (SourceMap.ofText s).error))
-    (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
+    (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
+      fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
+    (save : SourceMap → m (List String) := fun sm => pure ["", sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e
   | .ok located =>
@@ -325,7 +326,7 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       let msg := if ContractOracle.noContract items then "the program has no function"
         else "the functions called by the functions with a contract have one: use `diva prove`"
       return { err := [msg], code := 1 }
-    let r ← ContractOracle.consult lang oracle lean reread sm.text located items rounds
+    let r ← ContractOracle.consult lang oracle lean reread sm located items rounds
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then
@@ -342,9 +343,9 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : String → m (Except String (List Src.Item × List Item)) :=
-      fun s => pure ((parseItemsLoc.both s).mapError (SourceMap.ofText s).error))
-    (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
+    (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
+      fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
+    (save : SourceMap → m (List String) := fun sm => pure ["", sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e
   | .ok located =>
@@ -356,7 +357,7 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
                code := 1 }
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [s!"the stub `{f}` has no contract"], code := 1 }
-    let r ← SynthOracle.consult lang oracle lean reread sm.text located rounds
+    let r ← SynthOracle.consult lang oracle lean reread sm located rounds
     match r.program with
     | some prog => return { out := r.log ++ (← save prog) }
     | none => return { out := r.log, err := [r.errors], code := 1 }

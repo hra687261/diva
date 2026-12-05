@@ -51,4 +51,17 @@ def apply (src : String) (es : List Edit) : String :=
   let es := es.mergeSort fun a b => a.start ≥ b.start
   es.foldl (fun s e => slice s 0 e.start ++ e.text ++ slice s e.stop s.utf8ByteSize) src
 
+/-- The files `fs` of a text (`SourceMap.files`), after the edits `es` of the text. An edit
+    is in the file where it starts. A file starts later by the bytes that the edits before
+    it add. -/
+def files (fs : List (String × Nat)) (es : List Edit) : List (String × Nat) :=
+  fs.map fun (f, base) =>
+    let moved := es.foldl (init := base) fun b e =>
+      if e.start < base then b + e.text.utf8ByteSize - (e.stop - e.start) else b
+    (f, moved)
+
+/-- The program `sm` with the edits `es`, which must not overlap. -/
+def applyTo (sm : SourceMap) (es : List Edit) : SourceMap :=
+  .make (apply sm.text es) (files sm.files es)
+
 end Diva.Splice

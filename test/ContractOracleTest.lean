@@ -68,11 +68,11 @@ def has (s part : String) : Bool := (s.splitOn part).length > 1
 
 -- in C, the question says that a contract goes before its function, and the example is
 -- in ACSL
-#guard has (prompt .c "int f(int x) { return x; }" ["f"] true none)
+#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] true none)
   "DIVA puts each contract before its function."
-#guard has (prompt .c "int f(int x) { return x; }" ["f"] true none)
+#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] true none)
   "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
-#guard has (prompt .ocaml "let f x = x" ["f"] true none) "A contract is a Gospel comment"
+#guard has (prompt .ocaml (.ofFile "f.ml" "let f x = x") ["f"] true none) "A contract is a Gospel comment"
 
 -- `unproved` names the theorem that contains Lean's error: here `double₇_body`, the proof
 -- obligation of `double`, then `top0_wp`
@@ -85,3 +85,18 @@ def doubleFile : Prove.Output :=
 #guard unproved doubleFile
     "prove.lean:4:2: error: omega could not prove the goal" ==
   ["a top-level expression: a call may break a `requires`"]
+
+/-- A program of two files: `a.c`, then `b.c`, which starts at the byte 12. -/
+def twoFiles : SourceMap := .make "int a = 1;\n\nint b = 2;\n" [("a.c", 0), ("b.c", 12)]
+
+-- the text of each file
+#guard twoFiles.split == [("a.c", "int a = 1;\n\n"), ("b.c", "int b = 2;\n")]
+
+-- the question shows each file after its name
+#guard has (prompt .c twoFiles ["b"] true none) "`b.c`:\n\n```\nint b = 2;\n```"
+
+-- an edit of `a.c` moves the start of `b.c`. An edit of `b.c` doesn't.
+#guard (Splice.applyTo twoFiles [Splice.before 0 "/*@ ensures 1; */"]).split ==
+  [("a.c", "/*@ ensures 1; */\nint a = 1;\n\n"), ("b.c", "int b = 2;\n")]
+#guard (Splice.applyTo twoFiles [Splice.before 12 "/*@ ensures 2; */"]).split ==
+  [("a.c", "int a = 1;\n\n"), ("b.c", "/*@ ensures 2; */\nint b = 2;\n")]
