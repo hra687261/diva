@@ -1,0 +1,63 @@
+$ diva ocaml run lib.ml multi_synth.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml check lib.ml multi_synth.ml
+lib.ml:4:15-26: `assert false` may fail (in the call `(Lib.twice 4)`)
+[exit 1]
+
+$ diva ocaml opt lib.ml multi_synth.ml
+(let Lib.twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (assert false))) in (let _ = (Lib.twice 4) in ()))
+[exit 0]
+
+$ diva ocaml hints lib.ml multi_synth.ml
+x#6 : 4
+[exit 0]
+
+$ diva ocaml cert --check lib.ml multi_synth.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean lib.ml multi_synth.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`Lib.twice` may fail, or break a `requires` or a loop invariant
+prove.lean:29:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 99
+where
+ a := x₆
+[exit 1]
+
+$ diva ocaml synth --oracle ./llm.sh --lean prove.lean -o - lib.ml multi_synth.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  Lib.twice: x +
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  Lib.twice: x + x
+accepted
+
+`lib.ml`:
+
+```
+(* The first file of `multi_synth.ml`: the module `Lib`. `twice` has a contract but no
+   code. *)
+
+let twice x = x + x
+(*@ r = twice x requires 0 <= x && x < 100 ensures r = 2 * x *)
+```
+
+`multi_synth.ml`:
+
+```
+(* `synth` on a program of two files: the mock LLM `llm.sh` writes the code of
+   `Lib.twice`, and DIVA puts it in `lib.ml`. *)
+
+let () = print_int (Lib.twice 4)
+```
+[exit 0]
+

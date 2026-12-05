@@ -621,10 +621,10 @@ def parseTerm (s : String) : Except String Src.Term :=
   | .ok t => .ok t
   | .error err => .error (errorAt s err.pos.byteIdx)
 
-/-- Parse a contract `(*@ ... *)`. -/
-def parseSpec (s : String) : Except String Src.Spec :=
+/-- Parse a contract `(*@ ... *)`. An error is at a byte of `s`. -/
+def parseSpec (s : String) : Except SrcError Src.Spec :=
   match (whitespace *> specComment <* endOfInput).parseString s with
   | .ok sp => .ok sp
-  | .error err => .error (errorAt s err.pos.byteIdx)
+  | .error err => .error { pos := some err.pos.byteIdx, msg := "parse error" }
 
 end Diva

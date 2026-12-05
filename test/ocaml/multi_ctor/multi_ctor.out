@@ -1,0 +1,25 @@
+$ diva ocaml run shape.ml multi_ctor.ml
+()
+[exit 0]
+
+$ diva ocaml check shape.ml multi_ctor.ml
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt shape.ml multi_ctor.ml
+(let Shape.area = (fun s -> (match s with Circle r -> (let %r = ((let %r = (3 * r) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) * r) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) | _ -> (match s with Square a -> (let %r = (a * a) in (let _ = (assert (%r <= 4611686018427387903)) in %r)) | _ -> (raise Match_failure)))) in (let side = (fun s -> (match s with Square a -> a | _ -> (match s with Circle r -> r | _ -> (raise Match_failure)))) in (let _ = (let %t2 = (Shape.area (Circle 2)) in (let %t1 = (side (Square 4)) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())))
+[exit 0]
+
+$ diva ocaml hints shape.ml multi_ctor.ml
+s#6 : Circle 2
+s#13 : Square 4
+[exit 0]
+
+$ diva ocaml cert --check shape.ml multi_ctor.ml
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean shape.ml multi_ctor.ml
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+

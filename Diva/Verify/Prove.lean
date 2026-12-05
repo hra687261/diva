@@ -67,6 +67,13 @@ def leanName (x : Var) : String :=
   let s := x.name ++ subscript x.id
   if x.name.all fun c => c.isAlphanum || c == '_' || c == '\'' then s else "«" ++ s ++ "»"
 
+/-- The name of the function `f` at the start of the Lean names of its declarations, such
+    as `f₇` in `f₇_fn`. A function `g` of the OCaml module `Lib` stays dotted: `Lib.g₇_fn`
+    is `g₇_fn` in the namespace `Lib`. -/
+def declName (f : Var) : String :=
+  let plain (s : String) := !s.isEmpty && s.all fun c => c.isAlphanum || c == '_' || c == '\''
+  if (f.name.splitOn ".").all plain then f.name ++ subscript f.id else leanName f
+
 /-- The Lean predicate (`Wp.lean`) that says that an integer is in the type `t`:
     `isSInt32`, `isUInt8`, ... for 8, 16, 32 and 64 bits, else `isSInt n` or `isUInt n`. -/
 def intPred (t : IntType) : String :=
@@ -429,10 +436,10 @@ inductive Thm where
 
 /-- The name of the theorem in the Lean file. -/
 def Thm.text : Thm → String
-  | .body f => s!"{leanName f}_body"
-  | .correct f => s!"{leanName f}_correct"
-  | .safe f => s!"{leanName f}_safe"
-  | .ensures f i => s!"{leanName f}_ensures{i}"
+  | .body f => s!"{declName f}_body"
+  | .correct f => s!"{declName f}_correct"
+  | .safe f => s!"{declName f}_safe"
+  | .ensures f i => s!"{declName f}_ensures{i}"
   | .topWp i => s!"top{i}_wp"
   | .topSafe i => s!"top{i}_safe"
 
@@ -485,7 +492,7 @@ def verified : List Var → String
 
 /-- The Lean list of the functions `Γ` (innermost first). -/
 def gamma (Γ : List Var) : String :=
-  "[" ++ ", ".intercalate (Γ.map (leanName · ++ "_fn")) ++ "]"
+  "[" ++ ", ".intercalate (Γ.map (declName · ++ "_fn")) ++ "]"
 
 /-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`. -/
 def simpsOf (defs loopSimps : List String) : String :=
@@ -747,7 +754,7 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     | none, some _ => throw s!"`{f}` has a contract but isn't a function"
     | none, none => return { st with env := (f, sc.value.bind valueTerm) :: st.env }
     | some (s, x, body), sp =>
-      let n := leanName f
+      let n := declName f
       match envTerm st.env, sp with
       | .error y, some _ =>
         let before := if y.anonymous then "an expression `;; ...` comes before it"

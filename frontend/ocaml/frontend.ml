@@ -2,7 +2,9 @@
 
    [ocaml-frontend FILE.ml] parses and type-checks FILE.ml with the OCaml compiler's own
    libraries ([compiler-libs]), translates it to DIVA's core language, and prints the
-   result as S-expressions, in the format of [Diva/Frontend/Sexp.lean]. A construct that it
+   result as S-expressions. [ocaml-frontend A.ml B.ml MAIN.ml] does the same for a program
+   of several files, in the order of the compiler: each file is a module ([A]) that the
+   files after it can use. The S-expressions are in the format of [Diva/Frontend/Sexp.lean]. A construct that it
    doesn't translate stops it, with its position and exit code 1. An OCaml error (a
    syntax or type error) is printed as the compiler prints it, with exit code 2.
 
@@ -71,10 +73,14 @@ and desc =
       (** [e], an integer of [bits] bits: DIVA checks that its value fits, if it
           may not ([Overflow.wrap]) *)
 
-(* A top-level item, with the text of its contract, if it has one. *)
+(* A contract: its text, and, in a program of several files, where its file starts
+   ([base]). *)
+type contract = string * int option
+
+(* A top-level item, with its contract, if it has one. *)
 type item =
-  | Let_item of string * expr * string option
-  | Letrec_item of string * string * expr * string option
+  | Let_item of string * expr * contract option
+  | Letrec_item of string * string * expr * contract option
   | Expr_item of expr
 
 (* A type, for DIVA's inference ([Diva/Cli/TypeHints.lean]). *)
@@ -183,6 +189,25 @@ let ctors : (string, string) Hashtbl.t = Hashtbl.create 16
    keyed by the part of the file of its [Lam] and its name. *)
 let types : (Location.t * string * ty) list ref = ref []
 
+(* The program's files before the current one, as modules: the [Ident.t] of the module
+   [A] of the file [a.ml], and its name. *)
+let units : (Ident.t * string) list ref = ref []
+
+(* [A.] while the file [a.ml] is translated, if a file comes after it. Its top-level names
+   are then [A.f]. [""] for the last file. *)
+let unit_prefix = ref ""
+
+(* The DIVA names of the top-level names of the files, such as [A.f], by their
+   [Ident.t]. *)
+let unit_names : string Ident.Tbl.t = Ident.Tbl.create 64
+
+(* Where the current file starts in the text of the program: its files one after the
+   other, each one ending with a newline. *)
+let base = ref 0
+
+(* The program has several files. *)
+let several_files = ref false
+
 (* The path of the type [ref] of the library. Its values are DIVA's refs, not records:
    [{ contents = v }] is [ref v], and [r.contents] is [!r]. *)
 let ref_path : Path.t option ref = ref None
@@ -217,13 +242,14 @@ let same_loc (a : Location.t) (b : Location.t) =
   Int.equal a.loc_start.pos_cnum b.loc_start.pos_cnum
   && Int.equal a.loc_end.pos_cnum b.loc_end.pos_cnum
 
-(* [e] as [(KIND START STOP args...)], for its part of the file. Code of the prelude has
+(* [e] as [(KIND START STOP args...)], for its part of the file. [START] and [STOP] are bytes of
+   the text of the program (see [base]). Code of the prelude has
    no location ([Location.none]) and gets the span [1 0], which DIVA reads as "not in
    the file" ([Span.prelude]). *)
 let rec to_sexp (e : expr) =
   let start, stop =
     if same_loc e.loc Location.none then (1, 0)
-    else (e.loc.loc_start.pos_cnum, e.loc.loc_end.pos_cnum)
+    else (!base + e.loc.loc_start.pos_cnum, !base + e.loc.loc_end.pos_cnum)
   in
   let node kind args =
     List
@@ -263,7 +289,11 @@ let rec to_sexp (e : expr) =
   | CtorCase (v, c, x, h, m) -> node "ctorCase" [ s v; Str c; Str x; s h; s m ]
   | Overflow (bits, e) -> node "overflow" [ Atom (string_of_int bits); s e ]
 
-let spec_sexp = function Some s -> [ Str s ] | None -> []
+(* A contract, as the S-expressions [STR], or [STR START] in a program of several files. *)
+let spec_sexp = function
+  | Some (s, Some start) -> [ Str s; Atom (string_of_int start) ]
+  | Some (s, None) -> [ Str s ]
+  | None -> []
 
 let item_to_sexp = function
   | Let_item (f, e, spec) ->
@@ -293,16 +323,17 @@ let rec ty_to_sexp = function
       List (Atom "variant" :: List.map ctor cs)
   | Ty_any -> Atom "any"
 
-(* The item [(types (START STOP "x" TYPE) ...)] of the types [ts]. *)
+(* The item [(types (START STOP "x" TYPE) ...)] of the types [ts], whose positions are
+   bytes of the text of the program (see [base]). *)
 let types_to_sexp ts =
   List
     (Atom "types"
     :: List.rev_map
-         (fun ((l : Location.t), x, t) ->
+         (fun (start, stop, x, t) ->
            List
              [
-               Atom (string_of_int l.loc_start.pos_cnum);
-               Atom (string_of_int l.loc_end.pos_cnum);
+               Atom (string_of_int start);
+               Atom (string_of_int stop);
                Str x;
                ty_to_sexp t;
              ])
@@ -522,11 +553,19 @@ let path_name p =
    [Stdlib.List.length]. The program can't define such a name, so it hides no function
    of the prelude. *)
 
-(* The name of [id] in DIVA: its name in [prelude_names], or its name in OCaml. *)
+(* The name of [id] in DIVA: its name in [prelude_names] or [unit_names], or its name in
+   OCaml. *)
 let local_name id =
   match Ident.Tbl.find_opt prelude_names id with
   | Some n -> n
-  | None -> Ident.name id
+  | None -> (
+      match Ident.Tbl.find_opt unit_names id with
+      | Some n -> n
+      | None -> Ident.name id)
+
+(* The module [A] of the file [a.ml] of the program, if [m] is one. *)
+let unit_name m =
+  List.find_map (fun (id, n) -> if Ident.same id m then Some n else None) !units
 
 (* The library function [p], if the translation knows it. In the prelude's code, a
    function of a module [M] of the prelude is [M.f]: a [Path.Pdot] on [M], with the name
@@ -563,6 +602,10 @@ let library f =
 let rec trivial e =
   match e.exp_desc with
   | Texp_ident (Path.Pident _, _, _) | Texp_constant _ | Texp_function _ -> true
+  (* [A.f], of the file [a.ml] *)
+  | Texp_ident (Path.Pdot (Path.Pident m, _), _, _) when Option.is_some (unit_name m)
+    ->
+      true
   | Texp_ident (p, _, _) -> (
       match known p with Some (Prelude _) -> true | _ -> false)
   | Texp_construct (_, _, args) -> List.for_all trivial args
@@ -606,14 +649,10 @@ let ctor_name loc (cd : Data_types.constructor_description) =
   if cd.cstr_generalized || cd.cstr_existentials <> [] then
     unsupported loc "GADTs";
   if cd.cstr_inlined <> None then unsupported loc "records (for now)";
-  let unique = function
-    | Path.Pident id -> Ident.unique_name id
-    | p -> Path.name p
-  in
+  (* the declaration of the constructor: the same one in every file *)
   let owner =
-    match cd.cstr_tag with
-    | Cstr_extension (p, _) -> "the exception " ^ unique p
-    | _ -> "the type " ^ unique (Data_types.cstr_res_type_path cd)
+    Printf.sprintf "%s:%d" cd.cstr_loc.loc_start.pos_fname
+      cd.cstr_loc.loc_start.pos_cnum
   in
   (match Hashtbl.find_opt ctors cd.cstr_name with
   | Some o when o <> owner ->
@@ -676,6 +715,9 @@ let rec expr (e : expression) : expr =
       match (p, known p) with
       | _, Some (Prelude f) -> var loc (use f)
       | Path.Pident id, _ -> var loc (local_name id)
+      (* [A.f], of the file [a.ml] *)
+      | Path.Pdot (Path.Pident m, x), _ when Option.is_some (unit_name m) ->
+          var loc (Option.get (unit_name m) ^ "." ^ x)
       (* an operator that isn't called, such as [( + )]: [fun a -> fun b -> a + b] *)
       | _, Some (Op op) ->
           let a = fresh () and b = fresh () in
@@ -1045,6 +1087,9 @@ and apply ?(checked = true) loc f args =
   | Some _, _ -> unsupported loc "the library function `%s`" (name ())
   | None, _ -> (
       match f.exp_desc with
+      | Texp_ident (Path.Pdot (Path.Pident m, _), _, _)
+        when Option.is_some (unit_name m) ->
+          call ()
       | Texp_ident (Path.Pdot _, _, _) ->
           unsupported loc "the library function `%s`" (name ())
       | _ -> call ())
@@ -1058,9 +1103,9 @@ and match_ ?(total = false) loc s cases =
       cases
   in
   match s.exp_desc with
-  | Texp_ident (Path.Pident id, _, _) when not (List.mem (Ident.name id) bound)
+  | Texp_ident (Path.Pident id, _, _) when not (List.exists (String.equal (local_name id)) bound)
     ->
-      match_cases ~total loc (Ident.name id) cases (match_failure loc)
+      match_cases ~total loc (local_name id) cases (match_failure loc)
   | _ ->
       let v = fresh () in
       let s = expr s in
@@ -1303,19 +1348,31 @@ let spec src comments stop next =
         && l.loc_start.pos_cnum < next)
       comments
   with
-  | Some (_, l) -> Some (comment_text src l)
+  | Some (_, l) ->
+      Some (comment_text src l, if !several_files then Some !base else None)
   | None -> None
 
 (* The top-level items for [si], whose contract is before [next]. *)
 let item src comments next (si : structure_item) =
   let spec () = spec src comments si.str_loc.loc_end.pos_cnum next in
+  (* the top-level names of a file before the last one are [A.f] *)
+  let top x = !unit_prefix ^ x in
+  (match si.str_desc with
+  | Tstr_value (_, vbs) ->
+      List.iter
+        (fun vb ->
+          List.iter
+            (fun id -> Ident.Tbl.replace unit_names id (top (Ident.name id)))
+            (pat_bound_idents vb.vb_pat))
+        vbs
+  | _ -> ());
   match si.str_desc with
   | Tstr_eval (e, _) -> [ Expr_item (expr e) ]
   | Tstr_value (Nonrecursive, [ vb ]) -> (
       match simple_name vb.vb_pat with
       (* [let _ = e] and [let () = e] define no name: they are the expression [e] *)
       | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
-      | Some x -> [ Let_item (x, expr vb.vb_expr, spec ()) ]
+      | Some x -> [ Let_item (top x, expr vb.vb_expr, spec ()) ]
       | None ->
           (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test
              of [p] on [v] *)
@@ -1329,7 +1386,7 @@ let item src comments next (si : structure_item) =
           | ids ->
               List.map
                 (fun id ->
-                  Let_item (Ident.name id, test (var loc (Ident.name id)), None))
+                  Let_item (top (Ident.name id), test (var loc (Ident.name id)), None))
                 ids))
   | Tstr_value (Recursive, [ vb ]) ->
       let f, x, b = rec_fun vb in
@@ -1444,21 +1501,54 @@ let check_contracts comments (items : structure_item list) =
             Hashtbl.add seen stop ())
     comments
 
-let program src comments prelude (str : structure) =
-  let rec go = function
-    | [] -> []
-    | si :: rest ->
-        let next =
-          match rest with
-          | n :: _ -> n.str_loc.loc_start.pos_cnum
-          | [] -> max_int
-        in
-        let items = item src comments next si in
-        items @ go rest
+(* A file of the program, type-checked: its name, its text, its comments, its code, where
+   it starts in the text of the program (see [base]), and, for a file before the last
+   one, its module. *)
+type file = {
+  name : string;
+  src : string;
+  comments : (string * Location.t) list;
+  str : structure;
+  start : int;
+  modl : (Ident.t * string) option;
+}
+
+(* The program of the files [files], as S-expressions: the functions of the prelude that it
+   uses, then the items of each file, then the types of the parameters. *)
+let program prelude several (files : file list) =
+  let all_types = ref [] in
+  let items_of f =
+    base := f.start;
+    several_files := several;
+    unit_prefix := (match f.modl with Some (_, m) -> m ^ "." | None -> "");
+    let rec go = function
+      | [] -> []
+      | si :: rest ->
+          let next =
+            match rest with
+            | n :: _ -> n.str_loc.loc_start.pos_cnum
+            | [] -> max_int
+          in
+          let items = item f.src f.comments next si in
+          items @ go rest
+    in
+    check_contracts f.comments f.str.str_items;
+    (* printed now: their positions move by the start of this file *)
+    let items = List.map item_to_sexp (go f.str.str_items) in
+    (* the types of this file, with their positions in the text of the program *)
+    all_types :=
+      List.map
+        (fun ((l : Location.t), x, t) ->
+          (f.start + l.loc_start.pos_cnum, f.start + l.loc_end.pos_cnum, x, t))
+        !types
+      @ !all_types;
+    types := [];
+    (* the files after this one see its module *)
+    Option.iter (fun m -> units := m :: !units) f.modl;
+    items
   in
-  check_contracts comments str.str_items;
   used := [];
-  let items = go str.str_items in
+  let items = List.concat_map items_of files in
   let prelude = needed prelude !used in
   let buf = Buffer.create 4096 in
   Buffer.add_string buf "(program";
@@ -1466,16 +1556,77 @@ let program src comments prelude (str : structure) =
     (fun x ->
       Buffer.add_string buf "\n  ";
       print buf x)
-    (List.map item_to_sexp (prelude @ items) @ [ types_to_sexp !types ]);
+    (List.map item_to_sexp prelude @ items @ [ types_to_sexp !all_types ]);
   Buffer.add_string buf ")\n";
   Buffer.contents buf
 
+(* [t], with a newline at its end if it has none and isn't empty: DIVA reads the files of
+   a program one after the other, each one ending with a newline. *)
+let with_newline t =
+  if String.equal t "" || Char.equal t.[String.length t - 1] '\n' then t else t ^ "\n"
+
+(* A parsed file: its name, its text, its comments and its code. *)
+type parsed = {
+  pname : string;
+  psrc : string;
+  pcomments : (string * Location.t) list;
+  ast : Parsetree.structure;
+}
+
+(* The module [A] of the file [a.ml]. *)
+let module_name file =
+  String.capitalize_ascii (Filename.remove_extension (Filename.basename file))
+
+(* The files [names], type-checked in [env]. They are checked as one program: each file
+   but the last is a module [module A = struct ... end], then come the items of the last
+   file. So each file can use the modules of the files before it. *)
+let check_files env names =
+  let parse name =
+    Location.input_name := name;
+    let ast = Pparse.parse_implementation ~tool_name:"ocaml-frontend" name in
+    let pcomments = Lexer.comments () in
+    let psrc = In_channel.with_open_bin name In_channel.input_all in
+    { pname = name; psrc; pcomments; ast }
+  in
+  let parsed = List.map parse names in
+  let rec code = function
+    | [] -> []
+    | [ last ] -> last.ast
+    | p :: rest ->
+        let m =
+          Ast_helper.Mb.mk
+            (Location.mknoloc (Some (module_name p.pname)))
+            (Ast_helper.Mod.structure p.ast)
+        in
+        Ast_helper.Str.module_ m :: code rest
+  in
+  let str, _, _, _, _ = Typemod.type_structure env (code parsed) in
+  (* the typed items of each file, from the items of the program *)
+  let rec split start ps (items : structure_item list) =
+    match (ps, items) with
+    | [], _ -> []
+    | [ p ], _ ->
+        [ { name = p.pname; src = p.psrc; comments = p.pcomments;
+            str = { str with str_items = items }; start; modl = None } ]
+    | ( p :: rest,
+        { str_desc =
+            Tstr_module
+              { mb_id = Some id; mb_expr = { mod_desc = Tmod_structure s; _ }; _ };
+          _ }
+        :: items ) ->
+        { name = p.pname; src = p.psrc; comments = p.pcomments; str = s; start;
+          modl = Some (id, module_name p.pname) }
+        :: split (start + String.length (with_newline p.psrc)) rest items
+    | _ :: _, _ -> failwith "the module of a file is missing"
+  in
+  split 0 parsed str.str_items
+
 let () =
-  if Array.length Sys.argv <> 2 then begin
-    prerr_endline "usage: ocaml-frontend FILE.ml";
+  let names = List.tl (Array.to_list Sys.argv) in
+  if List.is_empty names then begin
+    prerr_endline "usage: ocaml-frontend FILE.ml ...";
     exit 2
   end;
-  let file = Sys.argv.(1) in
   Compmisc.init_path ();
   let env = Compmisc.initial_env () in
   init_library env;
@@ -1488,19 +1639,12 @@ let () =
     in
     prelude_fns_of env str
   in
-  Location.input_name := file;
-  match
-    let ast = Pparse.parse_implementation ~tool_name:"ocaml-frontend" file in
-    let comments = Lexer.comments () in
-    let str, _, _, _, _ = Typemod.type_structure env ast in
-    (str, comments)
-  with
+  match check_files env names with
   | exception e ->
       Location.report_exception Format.err_formatter e;
       exit 2
-  | str, comments -> (
-      let src = In_channel.with_open_bin file In_channel.input_all in
-      match program src comments prelude str with
+  | files -> (
+      match program prelude (List.length names > 1) files with
       | out -> print_string out
       | exception Unsupported (loc, msg) ->
           Location.print_report Format.err_formatter

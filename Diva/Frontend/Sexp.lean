@@ -233,26 +233,36 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
       | _ => Overflow.wrap t e span
   | _, _ => .error s!"`{x.text}` is not an expression"
 
-/-- The contract of a declaration, if it has one. -/
-def spec : List Sexp → Except String (Option Src.Spec)
+/-- The error of `x`, without a position. -/
+def noPos (x : Except String α) : Except SrcError α := x.mapError fun msg => { msg }
+
+/-- The contract of a declaration, if it has one. Its bytes are those of its file, which
+    starts at the given byte in a program of several files. -/
+def spec : List Sexp → Except SrcError (Option Src.Spec)
   | [] => .ok none
   -- the spans of the `ensures` are in the text of the contract, not in the file
   | [.str s] => (parseSpec s).map fun sp => some { sp with ensuresSpans := [] }
-  | xs => .error s!"`{(Sexp.list xs).text}` is not a contract"
+  | [.str s, start] => do
+    let start ← noPos (nat start)
+    -- the bytes of the contract are in its file, which starts at the byte `start`
+    let sp ← (spec [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
+    let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
+    return sp.map fun sp => { sp with requiresSpans := sp.requiresSpans.map shift }
+  | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
 
 /-- A top-level item, with the positions of its expression. -/
-def item (x : Sexp) : Except String (Src.Item × Loc) := do
+def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do
   match x with
   | .list (.atom "let" :: f :: e :: sp) =>
-    let e ← expr e
-    return (.decl (.val (← name f) e.expr) (← spec sp) {}, e.loc)
+    let e ← noPos (expr e)
+    return (.decl (.val (← noPos (name f)) e.expr) (← spec sp) {}, e.loc)
   | .list (.atom "letrec" :: f :: y :: e :: sp) =>
-    let e ← expr e
-    return (.decl (.recFn (← name f) (← name y) e.expr) (← spec sp) {}, e.loc)
+    let e ← noPos (expr e)
+    return (.decl (.recFn (← noPos (name f)) (← noPos (name y)) e.expr) (← spec sp) {}, e.loc)
   | .list [.atom "expr", e] =>
-    let e ← expr e
+    let e ← noPos (expr e)
     return (.expr e.expr {}, e.loc)
-  | _ => .error s!"`{x.text}` is not a top-level item"
+  | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
 
 /-- A type, as the frontend writes it (`Ty`). -/
 partial def ty : Sexp → Except String Ty
@@ -287,15 +297,13 @@ def types (s : String) : Except String (List TypeHint) := do
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten
   | x => .error s!"`{x.text}` is not a program"
 
-/-- The top-level items of the program `s`. The item `(types ...)` isn't one. An error has
-    no position: the S-expressions are those of the OCaml frontend, not of the source. -/
-def items (s : String) : Except SrcError (List (Src.Item × Loc)) :=
-  let go : Except String (List (Src.Item × Loc)) := do
-    match ← parse s with
-    | .list (.atom "program" :: xs) =>
-      (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item
-    | x => .error s!"`{x.text}` is not a program"
-  go.mapError fun msg => { msg }
+/-- The top-level items of the program `s`. The item `(types ...)` isn't one. Only a parse
+    error in a contract has a position (`spec`). -/
+def items (s : String) : Except SrcError (List (Src.Item × Loc)) := do
+  match ← noPos (parse s) with
+  | .list (.atom "program" :: xs) =>
+    (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item
+  | x => .error { msg := s!"`{x.text}` is not a program" }
 
 end Sexp
 

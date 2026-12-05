@@ -40,9 +40,15 @@ private def err (s : String) : String :=
 #guard err "(program (let f (int 0 1 2)))" == "`f` is not a name in quotes"
 #guard err "(program (expr (int 0 1 2))" == "a list has no `)`"
 #guard err "(program (expr (foo 0 1)))" == "`(foo 0 1)` is not an expression"
--- the position of an error in a contract is in its text: the frontend puts spaces and
--- newlines before the comment, so that the position is the one in the file
-#guard err "(program (let \"f\" (int 0 1 2) \"(*@ requires *)\"))" == "1:5: parse error"
+-- the byte of an error in a contract is in its text: the frontend puts spaces and
+-- newlines before the comment, so that the byte is the one in the file
+#guard (match Sexp.items "(program (let \"f\" (int 0 1 2) \"(*@ requires *)\"))" with
+  | .error e => e.pos == some 4 && e.msg == "parse error"
+  | .ok _ => false)
+-- in a program of several files, the contract also gives the byte where its file starts
+#guard (match Sexp.items "(program (let \"f\" (int 0 1 2) \"(*@ requires *)\" 100))" with
+  | .error e => e.pos == some 104
+  | .ok _ => false)
 
 -- `(overflow START STOP BITS E)`: the frontend checks that `E` fits in `BITS` bits
 #guard (check "" (read := read "(program

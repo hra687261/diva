@@ -1,0 +1,35 @@
+$ diva ocaml run lib.ml multi_errors.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml check lib.ml multi_errors.ml
+multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
+lib.ml:8:17-21: `n / d`: possible division by zero (divisor: 0) (in the call `(Lib.ratio a (a - 24))`)
+[exit 1]
+
+$ diva ocaml opt lib.ml multi_errors.ml
+(let Lib.twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 10) else false)) in (let %r = (x + x) in %r))) in (let Lib.ratio = (fun n -> (fun d -> (let %r = (n / d) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let a = (Lib.twice 12) in (let _ = ((Lib.ratio 24) 0) in ()))))
+[exit 0]
+
+$ diva ocaml hints lib.ml multi_errors.ml
+x#6 : 12
+n#10 : 24
+d#11 : 0
+[exit 0]
+
+$ diva ocaml cert --check lib.ml multi_errors.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean lib.ml multi_errors.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
+`Lib.twice` may not meet `ensures r < 18`
+prove.lean:29:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:44:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+[exit 1]
+

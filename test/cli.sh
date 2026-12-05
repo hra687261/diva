@@ -10,7 +10,9 @@
 # A test's folder may also have a file `commands`, with more commands to run, one per
 # line, and scripts `*.sh` that these commands use. In `test/c/`, the other `.c` files of
 # the folder are more files of the program: each command gets them after `<name>.c`. The
-# headers `*.h` of the folder are copied too.
+# headers `*.h` of the folder are copied too. In `test/ocaml/`, the other `.ml` files of
+# the folder are modules of the program: each command gets them before `<name>.ml`, in
+# alphabetical order, as the OCaml compiler needs.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
@@ -48,8 +50,12 @@ outputs() {
   if [ -f "$(dirname "$1")/commands" ]; then
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi
-  # the other files of the program
-  local files=("$(basename "$1")") f
+  # the other files of the program: after a C file, before an OCaml file
+  local files=() f
+  for f in "$(dirname "$1")"/*.ml; do
+    if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
+  done
+  files+=("$(basename "$1")")
   for f in "$(dirname "$1")"/*.c; do
     if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
   done
@@ -85,6 +91,7 @@ one() {
   work=$(mktemp -d)
   cp "$test" "$work"
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$work" 2>/dev/null; fi
+  if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$work"; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
   if [ "$2" = "--update" ] || [ ! -f "${test%.*}.out" ]; then

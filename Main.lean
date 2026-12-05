@@ -76,28 +76,29 @@ def cReader (paths : List String) (extra : List String := []) : IO (Reader × Li
   | .ok (items, types) => return (fun _ => .ok items, types)
   | .error (sp, msg) => return (fun _ => .error { pos := some sp.start, msg }, [])
 
-/-- The OCaml program `path`, translated by the OCaml frontend: the commands read its
-    S-expressions (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
-def ocamlReader (path : String) : IO (Reader × List TypeHint) := do
-  if path == "-" then throw (IO.userError "`diva ocaml` needs a file, not `-`")
-  let out ← IO.Process.output { cmd := ← frontendPath, args := #[path] }
+/-- The OCaml program of the files `paths`, translated by the OCaml frontend. The files
+    are in the order of the OCaml compiler: each one may use the modules of the files
+    before it. The commands read its S-expressions (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
+def ocamlReader (paths : List String) : IO (Reader × List TypeHint) := do
+  if paths.contains "-" then throw (IO.userError "`diva ocaml` needs a file, not `-`")
+  let out ← IO.Process.output { cmd := ← frontendPath, args := paths.toArray }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
-    DIVA's parser gives no types. Only C programs may have several files. clang also looks
-    for headers in the folders `dirs`. -/
+    DIVA's parser gives no types. Only C and OCaml programs may have several files.
+    clang also looks for headers in the folders `dirs`. -/
 def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String := []) :
     IO (Reader × List TypeHint) := do
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
-  | .ocaml, [path] => ocamlReader path
+  | .ocaml, _ => ocamlReader paths
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]
     cReader paths (includes ++ (extra.splitOn " ").filter (!·.isEmpty))
-  | _, _ => throw (IO.userError "only `diva c` reads a program of several files")
+  | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
 /-- How the commands read the files given as arguments (`readerAt`). -/
 def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
@@ -511,7 +512,7 @@ def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
 
 def moreDoc :=
-  "With `diva c`: the other files of the program. clang reads each file separately, as a compiler does."
+  "With `diva c` and `diva ocaml`: the other files of the program. For OCaml, give each file after the files it uses."
 
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 

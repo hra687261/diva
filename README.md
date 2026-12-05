@@ -311,8 +311,8 @@ let close a b d = dist a b <= d
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
-| `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
-| `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files: clang reads each one, and `extern` names a global variable of another file. `spec` and `synth` take one file |
+| `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files. Give each file after the files it uses. |
+| `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files: clang reads each one, and `extern` names a global variable of another file |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
@@ -402,7 +402,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
-  equality, strings, several files.
+  equality, strings, `.mli` files.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

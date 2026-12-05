@@ -222,8 +222,9 @@ end
 def contract (f : String) (xs : List String) (vs : List Var) (refs : Scope) (l : Loc)
     (sp : Src.Spec) : M Spec := do
   let here (msg : String) : Option Span × String := (some l.span, msg)
+  -- the function `g` of the file `a.ml` of an OCaml program is `A.g`
   if let some g := sp.name then
-    if g != f then throw (here s!"the contract after `{f}` is about `{g}`")
+    if g != f && !f.endsWith ("." ++ g) then throw (here s!"the contract after `{f}` is about `{g}`")
   -- the names of the parameters in the contract: those of its header, if it has one
   let hs := if sp.params.isEmpty then xs else sp.params
   if hs.length != vs.length then

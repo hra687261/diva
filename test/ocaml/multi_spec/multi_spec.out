@@ -1,0 +1,77 @@
+$ diva ocaml run lib.ml multi_spec.ml
+()
+[exit 0]
+
+$ diva ocaml check lib.ml multi_spec.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt lib.ml multi_spec.ml
+(let Lib.inc = (fun x -> (let %r = (x + 1) in %r)) in (let next = (fun x -> (Lib.inc x)) in (let _ = (next 3) in ())))
+[exit 0]
+
+$ diva ocaml hints lib.ml multi_spec.ml
+x#6 : 3
+x#9 : 3
+[exit 0]
+
+$ diva ocaml cert --check lib.ml multi_spec.ml
+[diva] running Lean on lib.lean
+wrote lib.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean lib.ml multi_spec.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`Lib.inc` may fail, or break a `requires` or a loop invariant
+`next` may not meet `ensures r = (x + 1)`
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 4611686018427387903
+where
+ a := x₆
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -4611686018427387906
+where
+ a := x₆
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 99
+  a - b ≥ 0
+where
+ a := x₉
+ b := a✝¹
+[exit 1]
+
+$ diva ocaml spec --oracle ./llm.sh --lean prove.lean -o - lib.ml multi_spec.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  Lib.inc: (*@ r = inc x requires 0 <= x && x < 100 ensures r = x + 1 *)
+accepted
+
+`lib.ml`:
+
+```
+(* The first file of `multi_spec.ml`: the module `Lib`. `inc` has no contract. *)
+
+let inc x = x + 1
+(*@ r = inc x requires 0 <= x && x < 100 ensures r = x + 1 *)
+```
+
+`multi_spec.ml`:
+
+```
+(* `spec` on a program of two files: `next` calls `Lib.inc`, which has no contract. The
+   mock LLM `llm.sh` writes it, and DIVA puts it in `lib.ml`. *)
+
+let next x = Lib.inc x
+(*@ r = next x requires 0 <= x && x < 100 ensures r = x + 1 *)
+
+let () = print_int (next 3)
+```
+[exit 0]
+
