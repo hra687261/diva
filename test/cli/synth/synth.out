@@ -11,7 +11,7 @@ $ diva opt synth.ml
 [exit 0]
 
 $ diva hints synth.ml
-x#0 : -7
+x#6 : -7
 [exit 0]
 
 $ diva cert --check synth.ml

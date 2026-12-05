@@ -7,51 +7,51 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `length`, which has no contract. -/
-def length_val : Value := .clos (some "length") "%t1" (.matchList (.var "%t1") (.int 0) "_" "t" (.letin "%r" (.binop .add (.int 1) (.app (.var "length") (.var "t"))) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r")))) []
+def length₆_val : Value := .clos (some ⟨6, "length"⟩) ⟨7, "%t1"⟩ (.matchList (.var ⟨7, "%t1"⟩) (.int 0) ⟨8, "_"⟩ ⟨9, "t"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨6, "length"⟩) (.var ⟨9, "t"⟩))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) []
 
 /-- `head`, which has no contract. -/
-def head_val : Value := .clos none "l" (.matchList (.var "l") (.raise (.ctor "Empty" .unit)) "x" "_" (.var "x")) [("length", length_val)]
+def head₁₄_val : Value := .clos none ⟨11, "l"⟩ (.matchList (.var ⟨11, "l"⟩) (.raise (.ctor "Empty" .unit)) ⟨12, "x"⟩ ⟨13, "_"⟩ (.var ⟨12, "x"⟩)) [(⟨6, "length"⟩, length₆_val)]
 
 /-- `safe_head`, which has no contract. -/
-def safe_head_val : Value := .clos none "l" (.tryw (.app (.var "head") (.var "l")) "%exn" (.ctorCase (.var "%exn") "Empty" "_" (.int 0) (.raise (.var "%exn")))) [("head", head_val), ("length", length_val)]
+def safe_head₁₈_val : Value := .clos none ⟨15, "l"⟩ (.tryw (.app (.var ⟨14, "head"⟩) (.var ⟨15, "l"⟩)) ⟨16, "%exn"⟩ (.ctorCase (.var ⟨16, "%exn"⟩) "Empty" ⟨17, "_"⟩ (.int 0) (.raise (.var ⟨16, "%exn"⟩)))) [(⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
 
 /-- `sum_to`, which has no contract. -/
-def sum_to_val : Value := .clos none "n" (.letin "s" (.ref 0 (.int 0)) (.letin "_" (.letin "%lo" (.int 1) (.letin "%hi" (.var "n") (.letrec "%for" "i" (.ite (.binop .le (.var "i") (.var "%hi")) (.letin "_" (.assign (.var "s") (.letin "%r" (.binop .add (.deref (.var "s")) (.var "i")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r")))) (.app (.var "%for") (.binop .add (.var "i") (.int 1)))) .unit) (.app (.var "%for") (.var "%lo"))))) (.deref (.var "s")))) [("safe_head", safe_head_val), ("head", head_val), ("length", length_val)]
+def sum_to₂₈_val : Value := .clos none ⟨19, "n"⟩ (.letin ⟨20, "s"⟩ (.ref 0 (.int 0)) (.letin ⟨27, "_"⟩ (.letin ⟨21, "%lo"⟩ (.int 1) (.letin ⟨22, "%hi"⟩ (.var ⟨19, "n"⟩) (.letrec ⟨23, "%for"⟩ ⟨24, "i"⟩ (.ite (.binop .le (.var ⟨24, "i"⟩) (.var ⟨22, "%hi"⟩)) (.letin ⟨26, "_"⟩ (.assign (.var ⟨20, "s"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨20, "s"⟩)) (.var ⟨24, "i"⟩)) (.letin ⟨25, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨23, "%for"⟩) (.binop .add (.var ⟨24, "i"⟩) (.int 1)))) .unit) (.app (.var ⟨23, "%for"⟩) (.var ⟨21, "%lo"⟩))))) (.deref (.var ⟨20, "s"⟩)))) [(⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
 
 /-- `let rec fact n = ...`, with its contract. -/
-def fact_fn : RecFun where
-  name := "fact"
-  f := some "fact"
-  x := "n"
-  body := (.ite (.binop .le (.var "n") (.int 1)) (.int 1) (.letin "%r" (.binop .mul (.var "n") (.app (.var "fact") (.letin "%r" (.binop .sub (.var "n") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))
-  ρ := [("sum_to", sum_to_val), ("safe_head", safe_head_val), ("head", head_val), ("length", length_val)]
+def fact₂₉_fn : RecFun where
+  name := ⟨29, "fact"⟩
+  f := some ⟨29, "fact"⟩
+  x := ⟨30, "n"⟩
+  body := (.ite (.binop .le (.var ⟨30, "n"⟩) (.int 1)) (.int 1) (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨30, "n"⟩) (.app (.var ⟨29, "fact"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨30, "n"⟩) (.int 1)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
+  ρ := [(⟨28, "sum_to"⟩, sum_to₂₈_val), (⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (n ≥ 0)
+      | [arg0], _ => ∃ (n₃₀ : Int), arg0 = .int n₃₀ ∧ (n₃₀ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ True
+      | [arg0], _, res, _ => ∃ (n₃₀ : Int) (result₃₃ : Int), arg0 = .int n₃₀ ∧ res = .int result₃₃ ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `fact`. If the proof fails, write one by hand. -/
-theorem fact_body : fact_fn.BodyOk .none [] := by
-  intro va μ ⟨n, hva, hpre⟩
+theorem fact₂₉_body : fact₂₉_fn.BodyOk .none [] := by
+  intro va μ ⟨n₃₀, hva, hpre⟩
   subst hva
-  simp [fact_fn, sum_to_val, safe_head_val, head_val, length_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [fact₂₉_fn, sum_to₂₈_val, safe_head₁₈_val, head₁₄_val, length₆_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `fact` meets its contract: every call of `fact` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem fact_correct : fact_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, fact_body⟩
+theorem fact₂₉_correct : fact₂₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, fact₂₉_body⟩
 
 /-- The proof obligation of the top-level expression `(let l = (1 :: (2 :: (3 :: []))) in (let _ = (let _ = (let %t7 = (fact 5) in (let %t6 = (let %t5 = (sum_to 4) in (let %t4 = (let %t3 = (safe_head []) in (let %t2 = (length l) in (let %r = (%t2 + %t3) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t4 + %t5) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t6 + %t7) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()) in (let _ = (let _ = () in ()) in (if (97 <> 97) then (raise Failure) else ()))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [fact_fn] (.letin "l" (.cons (.int 1) (.cons (.int 2) (.cons (.int 3) .nil))) (.letin "_" (.letin "_" (.letin "%t7" (.app (.var "fact") (.int 5)) (.letin "%t6" (.letin "%t5" (.app (.var "sum_to") (.int 4)) (.letin "%t4" (.letin "%t3" (.app (.var "safe_head") .nil) (.letin "%t2" (.app (.var "length") (.var "l")) (.letin "%r" (.binop .add (.var "%t2") (.var "%t3")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (.letin "%r" (.binop .add (.var "%t4") (.var "%t5")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (.letin "%r" (.binop .add (.var "%t6") (.var "%t7")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) .unit) (.letin "_" (.letin "_" .unit .unit) (.ite (.binop .ne (.int 97) (.int 97)) (.raise (.ctor "Failure" .unit)) .unit)))) (fun _ _ => True) [("fact", fact_fn.clos), ("sum_to", sum_to_val), ("safe_head", safe_head_val), ("head", head_val), ("length", length_val)] μ := by
-  simp [fact_fn, sum_to_val, safe_head_val, head_val, length_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [fact₂₉_fn] (.letin ⟨34, "l"⟩ (.cons (.int 1) (.cons (.int 2) (.cons (.int 3) .nil))) (.letin ⟨45, "_"⟩ (.letin ⟨44, "_"⟩ (.letin ⟨35, "%t7"⟩ (.app (.var ⟨29, "fact"⟩) (.int 5)) (.letin ⟨42, "%t6"⟩ (.letin ⟨36, "%t5"⟩ (.app (.var ⟨28, "sum_to"⟩) (.int 4)) (.letin ⟨40, "%t4"⟩ (.letin ⟨37, "%t3"⟩ (.app (.var ⟨18, "safe_head"⟩) .nil) (.letin ⟨38, "%t2"⟩ (.app (.var ⟨6, "length"⟩) (.var ⟨34, "l"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨38, "%t2"⟩) (.var ⟨37, "%t3"⟩)) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨40, "%t4"⟩) (.var ⟨36, "%t5"⟩)) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨42, "%t6"⟩) (.var ⟨35, "%t7"⟩)) (.letin ⟨43, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) .unit) (.letin ⟨47, "_"⟩ (.letin ⟨46, "_"⟩ .unit .unit) (.ite (.binop .ne (.int 97) (.int 97)) (.raise (.ctor "Failure" .unit)) .unit)))) (fun _ _ => True) [(⟨29, "fact"⟩, fact₂₉_fn.clos), (⟨28, "sum_to"⟩, sum_to₂₈_val), (⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)] μ := by
+  simp [fact₂₉_fn, sum_to₂₈_val, safe_head₁₈_val, head₁₄_val, length₆_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let l = (1 :: (2 :: (3 :: []))) in (let _ = (let _ = (let %t7 = (fact 5) in (let %t6 = (let %t5 = (sum_to 4) in (let %t4 = (let %t3 = (safe_head []) in (let %t2 = (length l) in (let %r = (%t2 + %t3) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t4 + %t5) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t6 + %t7) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()) in (let _ = (let _ = () in ()) in (if (97 <> 97) then (raise Failure) else ()))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin "l" (.cons (.int 1) (.cons (.int 2) (.cons (.int 3) .nil))) (.letin "_" (.letin "_" (.letin "%t7" (.app (.var "fact") (.int 5)) (.letin "%t6" (.letin "%t5" (.app (.var "sum_to") (.int 4)) (.letin "%t4" (.letin "%t3" (.app (.var "safe_head") .nil) (.letin "%t2" (.app (.var "length") (.var "l")) (.letin "%r" (.binop .add (.var "%t2") (.var "%t3")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (.letin "%r" (.binop .add (.var "%t4") (.var "%t5")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) (.letin "%r" (.binop .add (.var "%t6") (.var "%t7")) (.letin "_" (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var "%r")) (.binop .le (.var "%r") (.int 4611686018427387903)) (.bool false))) (.var "%r"))))) .unit) (.letin "_" (.letin "_" .unit .unit) (.ite (.binop .ne (.int 97) (.int 97)) (.raise (.ctor "Failure" .unit)) .unit)))) (fun _ _ => True) [("fact", fact_fn.clos), ("sum_to", sum_to_val), ("safe_head", safe_head_val), ("head", head_val), ("length", length_val)] μ :=
-  Holds.of_wp (S := .none) (Γ := [fact_fn]) ⟨trivial, fact_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨34, "l"⟩ (.cons (.int 1) (.cons (.int 2) (.cons (.int 3) .nil))) (.letin ⟨45, "_"⟩ (.letin ⟨44, "_"⟩ (.letin ⟨35, "%t7"⟩ (.app (.var ⟨29, "fact"⟩) (.int 5)) (.letin ⟨42, "%t6"⟩ (.letin ⟨36, "%t5"⟩ (.app (.var ⟨28, "sum_to"⟩) (.int 4)) (.letin ⟨40, "%t4"⟩ (.letin ⟨37, "%t3"⟩ (.app (.var ⟨18, "safe_head"⟩) .nil) (.letin ⟨38, "%t2"⟩ (.app (.var ⟨6, "length"⟩) (.var ⟨34, "l"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨38, "%t2"⟩) (.var ⟨37, "%t3"⟩)) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨40, "%t4"⟩) (.var ⟨36, "%t5"⟩)) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨42, "%t6"⟩) (.var ⟨35, "%t7"⟩)) (.letin ⟨43, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) .unit) (.letin ⟨47, "_"⟩ (.letin ⟨46, "_"⟩ .unit .unit) (.ite (.binop .ne (.int 97) (.int 97)) (.raise (.ctor "Failure" .unit)) .unit)))) (fun _ _ => True) [(⟨29, "fact"⟩, fact₂₉_fn.clos), (⟨28, "sum_to"⟩, sum_to₂₈_val), (⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)] μ :=
+  Holds.of_wp (S := .none) (Γ := [fact₂₉_fn]) ⟨trivial, fact₂₉_body⟩ (top1_wp μ)

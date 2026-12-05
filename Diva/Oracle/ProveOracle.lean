@@ -36,18 +36,23 @@ def errorLines (errors : String) : List Nat :=
       | _ :: n :: _ => n.toNat?
       | _ => none
 
-/-- The theorems of `file` that contain an error of `errors`. An error belongs to the
-    last line `theorem ...` before it. -/
-def withErrors (file errors : String) : List String :=
+/-- The names of the theorems of the text `file` that contain an error of `errors`. An error
+    belongs to the last line `theorem ...` before it. -/
+def namesWithErrors (file errors : String) : List String :=
   let lines := (file.splitOn "\n").zipIdx
   let names := (errorLines errors).filterMap fun n =>
     let before := lines.filter fun (l, i) => i + 1 ≤ n && l.startsWith "theorem "
     before.getLast?.map fun (l, _) => ((l.drop 8).toString.splitOn " ").headD ""
   names.eraseDups
 
-/-- The proof obligations (`f_body`) of `file` that contain an error of `errors`. -/
-def failing (file errors : String) : List String :=
-  (withErrors file errors).filter (·.endsWith "_body")
+/-- The theorems of the file `o` of `diva prove` that contain an error of `errors`. -/
+def withErrors (o : Prove.Output) (errors : String) : List Prove.Thm :=
+  o.named (namesWithErrors o.text errors)
+
+/-- The functions of the file `o` whose proof obligation (`f_body`) contains an error of
+    `errors`. -/
+def failing (o : Prove.Output) (errors : String) : List Var :=
+  (withErrors o errors).filterMap fun | .body f => some f | _ => none
 
 /-- The proof in an answer `{"proof": [line, ...]}`: the lines, one tactic per line.
     Any other answer is an error. -/
@@ -58,7 +63,7 @@ def parseProof (answer : String) : Except String String := do
   if lines.all (·.trimAscii.isEmpty) then throw "the proof is empty"
   return "\n".intercalate lines.toList
 
-/-- The question to the oracle: write a proof of the proof obligation `name` of `file`, which
+/-- The question to the oracle: write a proof of the theorem `name` of `file`, which
     Lean rejects with `errors`. `rejected` says why the previous answer was rejected,
     if it was rejected before Lean checked it. -/
 def prompt (file name errors : String) (rejected : Option String) : String :=
@@ -104,14 +109,15 @@ def consult [Monad m] (oracle : String → m String) (lean : String → m (Optio
     ExceptT String m Outcome :=
   go rounds 1 [] [] none
 where
-  go : Nat → Nat → List (String × String) → List String → Option String →
+  go : Nat → Nat → List (Var × String) → List String → Option String →
       ExceptT String m Outcome
     | k, i, proofs, log, rejected => do
-      let file ← liftExcept (Prove.file items proofs)
-      let some errors ← (lean file : m _) | return ⟨log, none⟩
-      match failing file errors, k with
-      | name :: _, k + 1 => do
-        let answer ← (oracle (prompt file name errors rejected) : m _)
+      let out ← liftExcept (Prove.file items proofs)
+      let some errors ← (lean out.text : m _) | return ⟨log, none⟩
+      match failing out errors, k with
+      | f :: _, k + 1 => do
+        let name := (Prove.Thm.body f).text
+        let answer ← (oracle (prompt out.text name errors rejected) : m _)
         match parseProof answer with
         | .error msg =>
           let log := log ++ [s!"round {i}: the answer of the oracle isn't in the format: {msg}"]
@@ -122,7 +128,7 @@ where
           match check proof with
           | none =>
             let proof := "\n".intercalate ((proof.splitOn "\n").map ("  " ++ ·))
-            go k (i + 1) ((name, proof) :: proofs) log none
+            go k (i + 1) ((f, proof) :: proofs) log none
           | some why => go k (i + 1) proofs (log ++ [s!"rejected: {why}"]) (some why)
       | _, _ => return ⟨log, some errors⟩
   liftExcept {α} : Except String α → ExceptT String m α

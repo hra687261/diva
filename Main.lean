@@ -73,14 +73,16 @@ def readerAt (l : Lang) (p : Parsed) (path : String) : IO (Reader × List TypeHi
 def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
   readerAt l p (p.positionalArg! "file" |>.as! String)
 
-/-- The items of the program `text` in the language `l`, or the reader's error. For
-    OCaml and C, `text` is read from a temporary file with the input file's name. -/
-def readText (l : Lang) (p : Parsed) (text : String) : IO (Except String (List Item)) := do
-  if let .diva := l then return parseItems text
+/-- The items of the program `text` in the language `l`, in the source and after the
+    frontend (`Reader.both`), or the reader's error. For OCaml and C, `text` is read from
+    a temporary file with the input file's name. -/
+def readText (l : Lang) (p : Parsed) (text : String) :
+    IO (Except String (List Src.Item × List Item)) := do
+  if let .diva := l then return parseItemsLoc.both text
   let name := (System.FilePath.mk (p.positionalArg! "file" |>.as! String)).fileName.getD "program"
   let path := (← IO.FS.createTempDir) / name
   IO.FS.writeFile path text
-  try return ((← readerAt l p path.toString).1.items text)
+  try return ((← readerAt l p path.toString).1.both text)
   catch e => return .error e.toString
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
@@ -222,26 +224,26 @@ def proofEnv : IO Lean.Environment := do
   initSearchPath
   return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Verify.Wp" "<header>")).1
 
-/-- The parts of the contracts that Lean can't prove, when it rejects `leanFile` with
-    `errors` (`Commands.clauseFile`, checked without writing it). -/
-def clauseNotes (p : Parsed) (read : Reader) (file src leanFile errors : String) :
+/-- The parts of the contracts that Lean can't prove, when it rejects the file of `prove`
+    with `errors` (`Commands.clauseFile`, checked without writing it). -/
+def clauseNotes (p : Parsed) (read : Reader) (file src errors : String) :
     IO (List String) := do
-  let some (text, checks) := Commands.clauseFile src leanFile errors
+  let some o := Commands.clauseFile src errors
     (infer := p.hasFlag "infer") (read := read) (depth := depth p) | return []
   log p "the proof failed: checking each clause"
   initSearchPath
-  match ← CheckFile.run "checks.lean" text with
+  match ← CheckFile.run "checks.lean" o.text with
   | none => return []
-  | some errs => return Commands.clauseMessages src file text errs checks
+  | some errs => return Commands.clauseMessages src file o errs
 
 /-- Write the Lean file that `cmd` gives for the program to `outFile`. With `--check`,
     also run Lean on that file, so Lean's errors give positions in it, and print the
     message `ok` if Lean accepts it (`runLean`). If Lean rejects it, `explain` gives
     lines printed before Lean's errors, from the source of the program, and so does
-    `diagnose`, from the source, the Lean file and the errors. -/
+    `diagnose`, from the source and Lean's errors. -/
 def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Parsed)
     (explain : String → List String := fun _ => [])
-    (diagnose : String → String → String → IO (List String) := fun _ _ _ => pure []) :
+    (diagnose : String → String → IO (List String) := fun _ _ => pure []) :
     IO UInt32 := do
   let path := p.positionalArg! "file" |>.as! String
   let output := outFile p path stdin
@@ -258,7 +260,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
     return 0
   | some errors =>
     for l in explain src do IO.println l
-    for l in ← diagnose src ("\n".intercalate r.out) errors do IO.println l
+    for l in ← diagnose src errors do IO.println l
     IO.print errors
     return 1
 
@@ -366,7 +368,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     -- 1. `synth`, if there are stubs
     let src ← readSource file
     let read := (← readerAt l p file).1
-    let stubs := (SynthOracle.stubs ((read.items src).toOption.getD [])).map (·.1)
+    let stubs := (SynthOracle.stubs ((read.srcItems src).toOption.getD [])).map (·.1)
     if !stubs.isEmpty then
       let r ← Commands.synthOracle oracle lean (rounds p) src (file := some file) (read := read)
         (lang := l) (reread := readText l p) (save := saveProgram p)
@@ -378,7 +380,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     let src ← readSource file
     let read := (← readerAt l p file).1
     let items := (read.items src).toOption.getD []
-    let need := ContractOracle.toSpecify items
+    let need := (ContractOracle.toSpecify items).map (·.name)
     if !ContractOracle.noContract items && !need.isEmpty then
       let r ← Commands.specOracle oracle lean (rounds p) src (file := some file) (read := read)
         (lang := l) (reread := readText l p) (save := saveProgram p)
@@ -410,7 +412,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       for l in Commands.brokenRequires src (file := some file) (read := read) (types := types)
           (depth := depth p) (fuel := some (fuel p)) ++ Commands.loopNotes src (read := read) do
         IO.println l
-      for l in ← clauseNotes p read file src ("\n".intercalate r.out) errors do IO.println l
+      for l in ← clauseNotes p read file src errors do IO.println l
       IO.print errors
       ok := false
       summary := summary.push "Lean can't prove some contracts: see Lean's errors above"

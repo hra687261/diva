@@ -39,17 +39,13 @@ inductive MsgKind where
   | other
   deriving BEq
 
-/-- A message of `diagnose`: its text, with the position, and what it is about. -/
+/-- A message of `diagnose`: what it is about, the span of the code that it is about, and
+    its text, with the position. -/
 structure Msg where
   kind : MsgKind
+  span : Span
   text : String
   deriving BEq
-
-/-- `s` without the `#n` suffixes that `resolve` adds to names. -/
-def clean (s : String) : String :=
-  match s.splitOn "#" with
-  | [] => ""
-  | p :: ps => p ++ String.join (ps.map fun q => String.ofList (q.toList.dropWhile Char.isDigit))
 
 /-- The code that a message is about, in backquotes, cut to 60 characters. It is the
     text of the file at the span of `l`, as the user wrote it (`code` gives it). If the
@@ -57,7 +53,7 @@ def clean (s : String) : String :=
     expression `e`, printed. -/
 def snippet (code : Span → String) (e : Expr) (l : Loc) : String :=
   let s := match code l.span with
-    | "" => clean (ppExpr e)
+    | "" => ppExpr e
     | s => s
   if s.length ≤ 60 then s!"`{s}`" else s!"`{s.take 57}...`"
 
@@ -90,32 +86,33 @@ def opReason (op : BinOp) (a b : AVal A) : String :=
     `e`, `place` prints a span (`""` for none), and `code` gives the source text of a
     span (`""` for none). If `e` is in a copy of a function at a call (`Inline.copy`),
     `call` is the span of the innermost such call. A `requires` check that may fail is
-    reported at that call. -/
-def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
+    reported at that call. `joins` are the join points of C (`Program.joins`): their calls
+    aren't in the file, so the failures of a call of one are reported inside it. -/
+def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (call : Option Span) :
     AEnv A → Expr → Loc → List Msg
   | _, .int _, _ | _, .bool _, _ | _, .unit, _ | _, .nil, _ => []
-  | σ, .var x, l => if (σ.lookup x).isNone then [msg l s!"`{clean x}` may be unbound"] else []
+  | σ, .var x, l => if (σ.lookup x).isNone then [msg l s!"`{x}` may be unbound"] else []
   | σ, e@(.binop op a b), l =>
     let va := aevalExt H σ a
     let vb := aevalExt H σ b
-    diagnose H place code call σ a (l.kid 0) ++ diagnose H place code call σ b (l.kid 1) ++
+    diagnose H joins place code call σ a (l.kid 0) ++ diagnose H joins place code call σ b (l.kid 1) ++
       (if opMayFail op va vb then [msg l s!"{snippet code e l}: {opReason op va vb}"] else [])
   | σ, e@(.cons a b), l =>
     let vb := aevalExt H σ b
-    diagnose H place code call σ a (l.kid 0) ++ diagnose H place code call σ b (l.kid 1) ++
+    diagnose H joins place code call σ a (l.kid 0) ++ diagnose H joins place code call σ b (l.kid 1) ++
       (if vb.within Flat.listV then []
        else [msg l s!"{snippet code e l}: the tail may not be a list ({vb})"])
-  -- a `requires` check (`Binding.withRequires`): reported at the call that breaks it
+  -- a `requires` check (`BindingOf.withRequires`): reported at the call that breaks it
   | σ, .letin x e1@(.assert c) e2, l =>
     let v1 := aevalExt H σ e1
-    if x == requiresMark then
+    if x == Var.requires then
       let vc := aevalExt H σ c
       let values := ", ".intercalate
-        ((freeNames [] c).eraseDups.map fun y => s!"{clean y}: {aevalExt H σ (.var y)}")
+        ((freeNames [] c).eraseDups.map fun y => s!"{y}: {aevalExt H σ (.var y)}")
       -- the clause as the contract writes it, and where it is, if the file has it
       let clause := (l.kid 0).span
       let req := match code clause with
-        | "" => s!"the requires `{condText clean c}`"
+        | "" => s!"the requires `{condText c}`"
         | s => match place clause with
           | "" => s!"`{s}`"
           | p => s!"`{s}` at {p}"
@@ -135,51 +132,50 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
            -- `prove` doesn't print it.
            | none => msg l s!"a call may break {req} ({values})"]
         else []
-      diagnose H place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
-        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
-    -- the check of `a % b` in C (`Overflow.remMark`): its message says which case fails
-    else if x == Overflow.remMark && (aevalExt H σ c).ff then
-      diagnose H place code call σ c (l.kid 0 |>.kid 0) ++
+      diagnose H joins place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
+        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+    -- the check of `a % b` in C (`Var.rem`): its message says which case fails
+    else if x == Var.rem && (aevalExt H σ c).ff then
+      diagnose H joins place code call σ c (l.kid 0 |>.kid 0) ++
         [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't fit in \
           an `int` (undefined in C)"] ++
-        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
     else
-      diagnose H place code call σ e1 (l.kid 0) ++
-        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+      diagnose H joins place code call σ e1 (l.kid 0) ++
+        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
   | σ, e@(.letin x e1 e2), l =>
     let v1 := aevalExt H σ e1
     -- a copy of a function at a call (`Inline.copy`): its messages name the call
     -- (a message at the call itself already shows it, so it gets no suffix)
-    if x == Inline.callMark then
+    if x == Var.call then
       let suffix := match code l.span with
         | "" => ""
         | s => s!" (in the call `{s}`)"
-      let here := place l.span ++ ": "
-      (diagnose H place code (some l.span) ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)).map fun m =>
-        if m.text.startsWith here then m else { m with text := m.text ++ suffix }
+      (diagnose H joins place code (some l.span) ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)).map fun m =>
+        if m.span == l.span then m else { m with text := m.text ++ suffix }
     else
     match Overflow.bits? e with
     -- a check that `Overflow.check` adds: its message is about the operation `e1`
     | some bits =>
-      diagnose H place code call σ e1 (l.kid 0) ++
+      diagnose H joins place code call σ e1 (l.kid 0) ++
         (if mayFailExt H ((x, v1) :: σ.afterAssert e1) e2 then
            [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {bits}-bit integers (result: {v1})"]
          else [])
     | none =>
-      diagnose H place code call σ e1 (l.kid 0) ++
-        diagnose H place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+      diagnose H joins place code call σ e1 (l.kid 0) ++
+        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
   -- a body that no call reaches (its parameter has no value) can't fail
   | σ, .lam x b, l =>
     if (H.param x).leq Flat.bot then []
-    else diagnose H place code none ((x, AVal.ofFlat (H.param x)) :: σ) b (l.kid 0)
+    else diagnose H joins place code none ((x, AVal.ofFlat (H.param x)) :: σ) b (l.kid 0)
   | σ, e@(.app f a), l =>
     let vf := aevalExt H σ f
     let va := aevalExt H σ a
     -- a call of a join point of C isn't in the file: its failures are reported inside it
     let join := match f with
-      | .var g => g.startsWith Inline.joinMark
+      | .var g => joins.contains g
       | _ => false
-    diagnose H place code call σ f (l.kid 0) ++ diagnose H place code call σ a (l.kid 1) ++
+    diagnose H joins place code call σ f (l.kid 0) ++ diagnose H joins place code call σ a (l.kid 1) ++
       (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
        else [])
   | σ, .letrec f x b e2, l =>
@@ -190,49 +186,49 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
       ⟨P, restPres H b, H.result f, false, (vf.sum.map Summary.raises).getD Flat.ctorV⟩
     let rejected :=
       if vf.sum.isNone then
-        [msg l s!"`{clean f}`: the result of its body is not in the claimed result \
+        [msg l s!"`{f}`: the result of its body is not in the claimed result \
           ({H.result f}), so its calls are unknown"]
       else []
     (if P.leq Flat.bot then []
-     else diagnose H place code none ((x, AVal.ofFlat P) :: (f, AVal.summary S) :: σ) b (l.kid 0)) ++
+     else diagnose H joins place code none ((x, AVal.ofFlat P) :: (f, AVal.summary S) :: σ) b (l.kid 0)) ++
       rejected ++
-      diagnose H place code call ((f, vf) :: σ) e2 (l.kid 1)
+      diagnose H joins place code call ((f, vf) :: σ) e2 (l.kid 1)
   | σ, .ite c t e, l =>
     let vc := aevalExt H σ c
-    diagnose H place code call σ c (l.kid 0) ++
+    diagnose H joins place code call σ c (l.kid 0) ++
       (if vc.within Flat.anyBool then []
        else [msg (l.kid 0) s!"{snippet code c (l.kid 0)} may not be a boolean ({vc})"]) ++
-      (if vc.tt then ((σ.assume c true).map (diagnose H place code call · t (l.kid 1))).getD [] else []) ++
-      (if vc.ff then ((σ.assume c false).map (diagnose H place code call · e (l.kid 2))).getD [] else [])
+      (if vc.tt then ((σ.assume c true).map (diagnose H joins place code call · t (l.kid 1))).getD [] else []) ++
+      (if vc.ff then ((σ.assume c false).map (diagnose H joins place code call · e (l.kid 2))).getD [] else [])
   | σ, e@(.assert c), l =>
     let vc := aevalExt H σ c
-    diagnose H place code call σ c (l.kid 0) ++
+    diagnose H joins place code call σ c (l.kid 0) ++
       (if !vc.within Flat.anyBool then
          [msg l s!"{snippet code e l}: the condition may not be a boolean ({vc})"]
        else if vc.ff then [msg l s!"{snippet code e l} may fail"]
        else [])
   | σ, e@(.matchList s n x xs c), l =>
     let vs := aevalExt H σ s
-    diagnose H place code call σ s (l.kid 0) ++
+    diagnose H joins place code call σ s (l.kid 0) ++
       (if vs.within Flat.listV then [] else [msg l s!"{snippet code e l}: may not match a list ({vs})"]) ++
-      (if vs.mayBeNilI then diagnose H place code call σ n (l.kid 1) else []) ++
+      (if vs.mayBeNilI then diagnose H joins place code call σ n (l.kid 1) else []) ++
       (if vs.headsI.leq Flat.bot then []
-       else diagnose H place code call ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c (l.kid 2))
+       else diagnose H joins place code call ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c (l.kid 2))
   -- the store (as in `mayFailExt`)
   | σ, e@(.ref site v), l =>
-    diagnose H place code call σ v (l.kid 0) ++ writeMsgs l e [site] (aevalExt H σ v)
+    diagnose H joins place code call σ v (l.kid 0) ++ writeMsgs l e [site] (aevalExt H σ v)
   | σ, e@(.deref r), l =>
     let ar := aevalExt H σ r
-    diagnose H place code call σ r (l.kid 0) ++
+    diagnose H joins place code call σ r (l.kid 0) ++
       (if ar.refsOnly then [] else [msg l s!"{snippet code e l}: may not be a ref ({ar})"])
   | σ, e@(.assign r v), l =>
     let ar := aevalExt H σ r
-    diagnose H place code call σ r (l.kid 0) ++ diagnose H place code call σ v (l.kid 1) ++
+    diagnose H joins place code call σ r (l.kid 0) ++ diagnose H joins place code call σ v (l.kid 1) ++
       (if ar.refsOnly then writeMsgs l e ar.refs (aevalExt H σ v)
        else [msg l s!"{snippet code e l}: may not be a ref ({ar})"])
   | σ, e@(.alloc site n v), l =>
     let an := aevalExt H σ n
-    diagnose H place code call σ n (l.kid 0) ++ diagnose H place code call σ v (l.kid 1) ++
+    diagnose H joins place code call σ n (l.kid 0) ++ diagnose H joins place code call σ v (l.kid 1) ++
       (if !an.within Flat.ints then
          [msg l s!"{snippet code e l}: the length may not be an integer ({an})"]
        else if (cmpLe (const 0) an.int).2 then
@@ -243,40 +239,40 @@ def diagnose (H : Hints A) (place code : Span → String) (call : Option Span) :
        else []) ++
       writeMsgs l e [site] (aevalExt H σ v)
   | σ, e@(.get a i), l =>
-    diagnose H place code call σ a (l.kid 0) ++ diagnose H place code call σ i (l.kid 1) ++
+    diagnose H joins place code call σ a (l.kid 0) ++ diagnose H joins place code call σ i (l.kid 1) ++
       accessMsgs l e (aevalExt H σ a) (aevalExt H σ i)
   | σ, e@(.set a i v), l =>
     let aa := aevalExt H σ a
-    diagnose H place code call σ a (l.kid 0) ++ diagnose H place code call σ i (l.kid 1) ++
-      diagnose H place code call σ v (l.kid 2) ++
+    diagnose H joins place code call σ a (l.kid 0) ++ diagnose H joins place code call σ i (l.kid 1) ++
+      diagnose H joins place code call σ v (l.kid 2) ++
       (match accessMsgs l e aa (aevalExt H σ i) with
        | [] => writeMsgs l e aa.arrs (aevalExt H σ v)
        | ms => ms)
   | σ, e@(.len a), l =>
     let aa := aevalExt H σ a
-    diagnose H place code call σ a (l.kid 0) ++
+    diagnose H joins place code call σ a (l.kid 0) ++
       (if aa.arrsOnly then [] else [msg l s!"{snippet code e l}: may not be an array ({aa})"])
   | σ, e@(.listLen a), l =>
     let va := aevalExt H σ a
-    diagnose H place code call σ a (l.kid 0) ++
+    diagnose H joins place code call σ a (l.kid 0) ++
       (if va.within Flat.listV then [] else [msg l s!"{snippet code e l}: may not be a list ({va})"])
   -- exceptions (as in `mayFailExt`)
-  | σ, .ctor _ a, l => diagnose H place code call σ a (l.kid 0)
+  | σ, .ctor _ a, l => diagnose H joins place code call σ a (l.kid 0)
   | σ, e@(.raise v), l =>
     let vv := aevalExt H σ v
-    diagnose H place code call σ v (l.kid 0) ++
+    diagnose H joins place code call σ v (l.kid 0) ++
       (if vv.ctorsOnly then [] else [msg l s!"{snippet code e l}: may not raise an exception ({vv})"])
   | σ, .tryw a k h, l =>
     let ea := raisesExt H σ a
-    diagnose H place code call σ a (l.kid 0) ++
-      (if ea.leq Flat.bot then [] else diagnose H place code call ((k, AVal.ofFlat ea) :: σ) h (l.kid 1))
+    diagnose H joins place code call σ a (l.kid 0) ++
+      (if ea.leq Flat.bot then [] else diagnose H joins place code call ((k, AVal.ofFlat ea) :: σ) h (l.kid 1))
   | σ, e@(.ctorCase s c x h m), l =>
     let vs := aevalExt H σ s
-    diagnose H place code call σ s (l.kid 0) ++
+    diagnose H joins place code call σ s (l.kid 0) ++
       (if vs.ctorsOnly then []
        else [msg l s!"{snippet code e l}: may not match an exception or a constructor ({vs})"]) ++
-      (if vs.mayBeCtor c then diagnose H place code call (hitEnv σ s vs c x) h (l.kid 1) else []) ++
-      (if vs.mayBeOtherCtor c then diagnose H place code call (σ.bind s (vs.withoutCtor c)) m (l.kid 2)
+      (if vs.mayBeCtor c then diagnose H joins place code call (hitEnv σ s vs c x) h (l.kid 1) else []) ++
+      (if vs.mayBeOtherCtor c then diagnose H joins place code call (σ.bind s (vs.withoutCtor c)) m (l.kid 2)
        else [])
 where
   /-- `m`, after the position of `l` if `place` prints one. -/
@@ -284,7 +280,7 @@ where
   /-- `m`, after the position `sp` if `place` prints one. -/
   atSpan (sp : Span) (m : String) (kind : MsgKind := .other) : Msg :=
     let p := place sp
-    ⟨kind, if p.isEmpty then m else s!"{p}: {m}"⟩
+    ⟨kind, sp, if p.isEmpty then m else s!"{p}: {m}"⟩
   /-- The messages of the write `e` of `v` to the sites `ss`: for each site whose
       hint `!s` doesn't contain `v`. -/
   writeMsgs (l : Loc) (e : Expr) (ss : List Nat) (v : AVal A) : List Msg :=
@@ -333,17 +329,18 @@ def unprovedSafe : String := s!"no runtime error found, but not proved: {unprove
 /-- `e` with its calls replaced by copies of the functions called (`Inline.expand`), and
     the hints of the analysis that isn't proved yet for it. `l` has the positions of
     `e`. `depth` is that of `inferHints`. With a fuel, the calls on literals are run, and
-    replaced by their results (see `Inline.expand`). -/
+    replaced by their results (see `Inline.expand`). `joins` are the join points of C
+    (`Program.joins`): they aren't copied. -/
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
-    (depth : Nat := 5) (fuel : Option Nat := none) : LExpr × Hints A :=
-  let e' := Inline.expand false [] fuel [] e l
+    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : LExpr × Hints A :=
+  let e' := Inline.expand joins [] fuel [] e l
   (e', inferHints σ e'.expr fixed (ext := true) (depth := depth))
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, by the analysis that
     isn't proved yet (`mayFailExt`), with its calls replaced by copies (see `unprovedHints`). -/
 def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Nat := 5)
-    (fuel : Option Nat := none) : Bool :=
-  let (e', HS) := unprovedHints σ e fixed (depth := depth) (fuel := fuel)
+    (fuel : Option Nat := none) (joins : List Var := []) : Bool :=
+  let (e', HS) := unprovedHints σ e fixed (depth := depth) (fuel := fuel) (joins := joins)
   mayFailExt HS σ e'.expr
 
 /-- What `diva check` prints for the program `e`: where `e` may fail, or that it
@@ -352,7 +349,7 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
     uses the hints of `fixed` unchanged. The report still checks the hints of
     `fixed`. `l` has the positions of `e`, `place` prints a span (`""` for none), and
     `code` gives the source text of a span (`""` for none). `depth` is that of `inferHints`,
-    and `fuel` that of `unprovedHints`.
+    and `fuel` and `joins` those of `unprovedHints`.
 
     If the checker (`mayFail`) proves that `e` can't fail, the report says so.
     Otherwise it follows the analysis with arrays, refs and exceptions (`mayFailExt`), which
@@ -360,14 +357,14 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
     isn't caught, or `unprovedSafe`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) : List String :=
+    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : List String :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
   let H := inferHints σ e fixed (depth := depth)
-  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth fuel
+  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth fuel joins
   if !mayFail H σ e then ["no runtime error is possible"]
   else if mayFailExt HS σ e' then
     -- a copy of a function gives its messages again: they are kept once
-    let ds := (diagnose HS place code none σ e' l').map (·.text)
+    let ds := (diagnose HS joins place code none σ e' l').map (·.text)
     match (ds ++ uncaught HS place code σ e' l').eraseDups with
     | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
     | ds => ds
@@ -379,9 +376,9 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     of the top-level expressions fail. -/
 def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) : List String :=
-  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth fuel
-  let ds := (diagnose HS place code none σ e' l').filter (·.kind == .requires)
+    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : List String :=
+  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth fuel joins
+  let ds := (diagnose HS joins place code none σ e' l').filter (·.kind == .requires)
   (ds.map (·.text)).eraseDups
 
 end Diva.Report

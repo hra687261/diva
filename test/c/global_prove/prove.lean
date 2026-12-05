@@ -6,133 +6,133 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- The contracts of the loops, by the name of their function `%loop`: the
+/-- The contracts of the loops, by the id of their function `%loop`: the
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
-def loopContracts : Contracts := fun
-  | "%loop" => some <| fun _ => {
+def loopContracts : Contracts := fun f => match f.id with
+  | 21 => some <| fun _ => {
       pre := fun
-        | [arg₀], μ => ∃ (count : Int) (total : Int), μ[0]? = some [.int count] ∧ μ[1]? = some [.int total] ∧ arg₀ = .unit ∧ (total ≥ 0) ∧ (isSInt32 count) ∧ (isSInt32 total)
+        | [arg0], μ => ∃ (count₆ : Int) (total₇ : Int), μ[0]? = some [.int count₆] ∧ μ[1]? = some [.int total₇] ∧ arg0 = .unit ∧ (total₇ ≥ 0) ∧ (isSInt32 count₆) ∧ (isSInt32 total₇)
         | _, _ => False
-      post := fun _ μ _ μ' => ∃ (count : Int) (total : Int), μ'[0]? = some [.int count] ∧ μ'[1]? = some [.int total] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (total = 0) }
+      post := fun _ μ _ μ' => ∃ (count₆ : Int) (total₇ : Int), μ'[0]? = some [.int count₆] ∧ μ'[1]? = some [.int total₇] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (total₇ = 0) }
   | _ => none
 
 /-- `let tick _ = ...`, with its contract. -/
-def tick_fn : RecFun where
-  name := "tick"
+def tick₁₁_fn : RecFun where
+  name := ⟨11, "tick"⟩
   f := none
-  x := "_"
-  body := (.letin "_" (.assign (.var "count") (.letin "%r" (.binop .add (.deref (.var "count")) (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))) .unit)
-  ρ := [("total", (.ref 1)), ("count", (.ref 0))]
+  x := ⟨8, "_"⟩
+  body := (.letin ⟨10, "_"⟩ (.assign (.var ⟨6, "count"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "count"⟩)) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit)
+  ρ := [(⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg₀], μ => ∃ (count : Int) (total : Int), μ[0]? = some [.int count] ∧ μ[1]? = some [.int total] ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ ((0 ≤ count) ∧ (count < 100))
+      | [arg0], μ => ∃ (count₆ : Int) (total₇ : Int), μ[0]? = some [.int count₆] ∧ μ[1]? = some [.int total₇] ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ ((0 ≤ count₆) ∧ (count₆ < 100))
       | _, _ => False
     post := fun
-      | [arg₀], μ, _, μ' => ∃ (count : Int) (total : Int), μ'[0]? = some [.int count] ∧ μ'[1]? = some [.int total] ∧ μ'[1]? = μ[1]? ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (count ≥ 1)
+      | [arg0], μ, _, μ' => ∃ (count₆ : Int) (total₇ : Int), μ'[0]? = some [.int count₆] ∧ μ'[1]? = some [.int total₇] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (count₆ ≥ 1)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `tick`. If the proof fails, write one by hand. -/
-theorem tick_body : tick_fn.BodyOk loopContracts [] := by
-  intro va μ ⟨count, total, hg₀, hg₁, hva, hpre⟩
+theorem tick₁₁_body : tick₁₁_fn.BodyOk loopContracts [] := by
+  intro va μ ⟨count₆, total₇, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [tick_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams, hg₀, hg₁] at hpre ⊢
+  simp [tick₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `tick` meets its contract: every call of `tick` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem tick_correct : tick_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, tick_body⟩
+theorem tick₁₁_correct : tick₁₁_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, tick₁₁_body⟩
 
 /-- `let add v = ...`, with its contract. -/
-def add_fn : RecFun where
-  name := "add"
+def add₁₆_fn : RecFun where
+  name := ⟨16, "add"⟩
   f := none
-  x := "v"
-  body := (.letin "_" (.assign (.var "total") (.letin "%r" (.binop .add (.deref (.var "total")) (.var "v")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))) (.deref (.var "total")))
-  ρ := [("tick", tick_fn.clos), ("total", (.ref 1)), ("count", (.ref 0))]
+  x := ⟨13, "v"⟩
+  body := (.letin ⟨15, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨7, "total"⟩)) (.var ⟨13, "v"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.deref (.var ⟨7, "total"⟩)))
+  ρ := [(⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg₀], μ => ∃ (v : Int) (count : Int) (total : Int), μ[0]? = some [.int count] ∧ μ[1]? = some [.int total] ∧ arg₀ = .int v ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (isSInt32 v) ∧ ((0 ≤ v) ∧ ((v ≤ 100) ∧ ((0 ≤ total) ∧ (total ≤ 1000))))
+      | [arg0], μ => ∃ (v₁₃ : Int) (count₆ : Int) (total₇ : Int), μ[0]? = some [.int count₆] ∧ μ[1]? = some [.int total₇] ∧ arg0 = .int v₁₃ ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (isSInt32 v₁₃) ∧ ((0 ≤ v₁₃) ∧ ((v₁₃ ≤ 100) ∧ ((0 ≤ total₇) ∧ (total₇ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg₀], μ, res₀, μ' => ∃ (v : Int) (result : Int) (count : Int) (total : Int), μ'[0]? = some [.int count] ∧ μ'[1]? = some [.int total] ∧ μ'[0]? = μ[0]? ∧ arg₀ = .int v ∧ res₀ = .int result ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (isSInt32 result) ∧ (result = total)
+      | [arg0], μ, res, μ' => ∃ (v₁₃ : Int) (result₁₇ : Int) (count₆ : Int) (total₇ : Int), μ'[0]? = some [.int count₆] ∧ μ'[1]? = some [.int total₇] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int v₁₃ ∧ res = .int result₁₇ ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (isSInt32 result₁₇) ∧ (result₁₇ = total₇)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
-theorem add_body : add_fn.BodyOk loopContracts [tick_fn] := by
-  intro va μ ⟨v, count, total, hg₀, hg₁, hva, hpre⟩
+theorem add₁₆_body : add₁₆_fn.BodyOk loopContracts [tick₁₁_fn] := by
+  intro va μ ⟨v₁₃, count₆, total₇, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [add_fn, tick_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams, hg₀, hg₁] at hpre ⊢
+  simp [add₁₆_fn, tick₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem add_correct : add_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [tick_fn]) ⟨⟨trivial, tick_body⟩, add_body⟩
+theorem add₁₆_correct : add₁₆_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [tick₁₁_fn]) ⟨⟨trivial, tick₁₁_body⟩, add₁₆_body⟩
 
 /-- `let reset _ = ...`, with its contract. -/
-def reset_fn : RecFun where
-  name := "reset"
+def reset₂₇_fn : RecFun where
+  name := ⟨27, "reset"⟩
   f := none
-  x := "_"
-  body := (.letrec "%loop" "_" (.ite (.binop .ne (.deref (.var "total")) (.int 0)) (.letin "_%if" (.ite (.binop .gt (.deref (.var "total")) (.int 0)) (.letin "_" (.assign (.var "total") (.letin "%r" (.binop .sub (.deref (.var "total")) (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))) .unit) (.letin "_" (.assign (.var "total") (.int 0)) .unit)) (.app (.var "%loop") .unit)) (.letin "%call" .unit (.letin "_" .unit .unit))) (.app (.var "%loop") .unit))
-  ρ := [("add", add_fn.clos), ("tick", tick_fn.clos), ("total", (.ref 1)), ("count", (.ref 0))]
+  x := ⟨18, "_"⟩
+  body := (.letrec ⟨21, "%loop"⟩ ⟨22, "_"⟩ (.ite (.binop .ne (.deref (.var ⟨7, "total"⟩)) (.int 0)) (.letin ⟨26, "_"⟩ (.ite (.binop .gt (.deref (.var ⟨7, "total"⟩)) (.int 0)) (.letin ⟨24, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.deref (.var ⟨7, "total"⟩)) (.int 1)) (.letin ⟨23, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit) (.letin ⟨25, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.int 0)) .unit)) (.app (.var ⟨21, "%loop"⟩) .unit)) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨19, "_"⟩ .unit .unit))) (.app (.var ⟨21, "%loop"⟩) .unit))
+  ρ := [(⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg₀], μ => ∃ (count : Int) (total : Int), μ[0]? = some [.int count] ∧ μ[1]? = some [.int total] ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (total ≥ 0)
+      | [arg0], μ => ∃ (count₆ : Int) (total₇ : Int), μ[0]? = some [.int count₆] ∧ μ[1]? = some [.int total₇] ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (total₇ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg₀], μ, _, μ' => ∃ (count : Int) (total : Int), μ'[0]? = some [.int count] ∧ μ'[1]? = some [.int total] ∧ μ'[0]? = μ[0]? ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ (total = 0)
+      | [arg0], μ, _, μ' => ∃ (count₆ : Int) (total₇ : Int), μ'[0]? = some [.int count₆] ∧ μ'[1]? = some [.int total₇] ∧ μ'[0]? = μ[0]? ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ (total₇ = 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `reset`. If the proof fails, write one by hand. -/
-theorem reset_body : reset_fn.BodyOk loopContracts [add_fn, tick_fn] := by
-  intro va μ ⟨count, total, hg₀, hg₁, hva, hpre⟩
+theorem reset₂₇_body : reset₂₇_fn.BodyOk loopContracts [add₁₆_fn, tick₁₁_fn] := by
+  intro va μ ⟨count₆, total₇, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [reset_fn, add_fn, tick_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams, hg₀, hg₁] at hpre ⊢
+  simp [reset₂₇_fn, add₁₆_fn, tick₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `reset` meets its contract: every call of `reset` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem reset_correct : reset_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [add_fn, tick_fn]) ⟨⟨⟨trivial, tick_body⟩, add_body⟩, reset_body⟩
+theorem reset₂₇_correct : reset₂₇_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [add₁₆_fn, tick₁₁_fn]) ⟨⟨⟨trivial, tick₁₁_body⟩, add₁₆_body⟩, reset₂₇_body⟩
 
 /-- `let twice _ = ...`, with its contract. -/
-def twice_fn : RecFun where
-  name := "twice"
+def twice₃₂_fn : RecFun where
+  name := ⟨32, "twice"⟩
   f := none
-  x := "_"
-  body := (.letin "_" (.app (.var "tick") .unit) (.letin "_" (.app (.var "tick") .unit) .unit))
-  ρ := [("reset", reset_fn.clos), ("add", add_fn.clos), ("tick", tick_fn.clos), ("total", (.ref 1)), ("count", (.ref 0))]
+  x := ⟨29, "_"⟩
+  body := (.letin ⟨30, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) (.letin ⟨31, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) .unit))
+  ρ := [(⟨27, "reset"⟩, reset₂₇_fn.clos), (⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg₀], μ => ∃ (count : Int) (total : Int), μ[0]? = some [.int count] ∧ μ[1]? = some [.int total] ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total) ∧ ((0 ≤ count) ∧ (count < 50))
+      | [arg0], μ => ∃ (count₆ : Int) (total₇ : Int), μ[0]? = some [.int count₆] ∧ μ[1]? = some [.int total₇] ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇) ∧ ((0 ≤ count₆) ∧ (count₆ < 50))
       | _, _ => False
     post := fun
-      | [arg₀], μ, _, μ' => ∃ (count : Int) (total : Int), μ'[0]? = some [.int count] ∧ μ'[1]? = some [.int total] ∧ μ'[1]? = μ[1]? ∧ arg₀ = .unit ∧ (isSInt32 count) ∧ (isSInt32 total)
+      | [arg0], μ, _, μ' => ∃ (count₆ : Int) (total₇ : Int), μ'[0]? = some [.int count₆] ∧ μ'[1]? = some [.int total₇] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₆) ∧ (isSInt32 total₇)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice_body : twice_fn.BodyOk loopContracts [reset_fn, add_fn, tick_fn] := by
-  intro va μ ⟨count, total, hg₀, hg₁, hva, hpre⟩
+theorem twice₃₂_body : twice₃₂_fn.BodyOk loopContracts [reset₂₇_fn, add₁₆_fn, tick₁₁_fn] := by
+  intro va μ ⟨count₆, total₇, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [twice_fn, reset_fn, add_fn, tick_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams, hg₀, hg₁] at hpre ⊢
+  simp [twice₃₂_fn, reset₂₇_fn, add₁₆_fn, tick₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice_correct : twice_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [reset_fn, add_fn, tick_fn]) ⟨⟨⟨⟨trivial, tick_body⟩, add_body⟩, reset_body⟩, twice_body⟩
+theorem twice₃₂_correct : twice₃₂_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [reset₂₇_fn, add₁₆_fn, tick₁₁_fn]) ⟨⟨⟨⟨trivial, tick₁₁_body⟩, add₁₆_body⟩, reset₂₇_body⟩, twice₃₂_body⟩
 
 /-- The proof obligation of the top-level expression `(let _ = (tick ()) in (let _ = (reset ()) in (let %r = (!count + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. It runs from the store
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
-    wp loopContracts [twice_fn, reset_fn, add_fn, tick_fn] (.letin "_" (.app (.var "tick") .unit) (.letin "_" (.app (.var "reset") .unit) (.letin "%r" (.binop .add (.deref (.var "count")) (.deref (.var "total"))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))) (fun _ _ => True) [("twice", twice_fn.clos), ("reset", reset_fn.clos), ("add", add_fn.clos), ("tick", tick_fn.clos), ("total", (.ref 1)), ("count", (.ref 0))] [[(.int 10)], [(.int 0)]] := by
-  simp [twice_fn, reset_fn, add_fn, tick_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [twice₃₂_fn, reset₂₇_fn, add₁₆_fn, tick₁₁_fn] (.letin ⟨34, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) (.letin ⟨35, "_"⟩ (.app (.var ⟨27, "reset"⟩) .unit) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "count"⟩)) (.deref (.var ⟨7, "total"⟩))) (.letin ⟨36, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨32, "twice"⟩, twice₃₂_fn.clos), (⟨27, "reset"⟩, reset₂₇_fn.clos), (⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))] [[(.int 10)], [(.int 0)]] := by
+  simp [twice₃₂_fn, reset₂₇_fn, add₁₆_fn, tick₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (let _ = (reset ()) in (let %r = (!count + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/
-theorem top1_safe : Holds (.letin "_" (.app (.var "tick") .unit) (.letin "_" (.app (.var "reset") .unit) (.letin "%r" (.binop .add (.deref (.var "count")) (.deref (.var "total"))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))))) (fun _ _ => True) [("twice", twice_fn.clos), ("reset", reset_fn.clos), ("add", add_fn.clos), ("tick", tick_fn.clos), ("total", (.ref 1)), ("count", (.ref 0))] [[(.int 10)], [(.int 0)]] :=
-  Holds.of_wp (S := loopContracts) (Γ := [twice_fn, reset_fn, add_fn, tick_fn]) ⟨⟨⟨⟨trivial, tick_body⟩, add_body⟩, reset_body⟩, twice_body⟩ top1_wp
+theorem top1_safe : Holds (.letin ⟨34, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) (.letin ⟨35, "_"⟩ (.app (.var ⟨27, "reset"⟩) .unit) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "count"⟩)) (.deref (.var ⟨7, "total"⟩))) (.letin ⟨36, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨32, "twice"⟩, twice₃₂_fn.clos), (⟨27, "reset"⟩, reset₂₇_fn.clos), (⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))] [[(.int 10)], [(.int 0)]] :=
+  Holds.of_wp (S := loopContracts) (Γ := [twice₃₂_fn, reset₂₇_fn, add₁₆_fn, tick₁₁_fn]) ⟨⟨⟨⟨trivial, tick₁₁_body⟩, add₁₆_body⟩, reset₂₇_body⟩, twice₃₂_body⟩ top1_wp

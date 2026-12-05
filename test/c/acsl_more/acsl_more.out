@@ -11,7 +11,7 @@ $ diva c opt acsl_more.c
 [exit 0]
 
 $ diva c hints acsl_more.c
-x#0 : 70
+x#6 : 70
 [exit 0]
 
 $ diva c cert --check acsl_more.c

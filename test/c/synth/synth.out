@@ -11,8 +11,8 @@ $ diva c opt synth.c
 [exit 0]
 
 $ diva c hints synth.c
-a#0 : 3
-b#1 : 4
+a#6 : 3
+b#7 : 4
 [exit 0]
 
 $ diva c cert --check synth.c
@@ -26,11 +26,11 @@ wrote prove.lean
 `max` may fail, or break a `requires` or a loop invariant
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ d ≤ 2147483647
-  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
 where
- c := a
- d := b
+ a := a₆
+ b := b₇
 [exit 1]
 
 $ diva c synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.c

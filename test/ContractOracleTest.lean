@@ -6,21 +6,24 @@ open Diva ContractOracle Lean
 def answer (cs : List (String × String)) : String :=
   (Json.mkObj [("contracts", Json.mkObj (cs.map fun (f, c) => (f, Json.str c)))]).compress
 
-/-- The items of `src`. -/
+/-- The items of `src`, after the frontend. -/
 def items (src : String) : List Item := (parseItems src).toOption.getD []
+
+/-- The items of `src`, as in the source. -/
+def source (src : String) : List Src.Item := (parseItemsLoc.srcItems src).toOption.getD []
 
 /-- `c` calls `b`, which calls `a`. Only `c` has a contract. -/
 def src := "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"
 
 -- the functions that need a contract: those called by `c`, and the ones they call
-#guard calledWithoutContract (items src) == ["b", "a"]
+#guard (calledWithoutContract (items src)).map (·.name) == ["b", "a"]
 
 -- an answer that changes the code, or a contract of the user, is rejected
-#guard changes (items src) (items "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = 0") ==
+#guard changes (source src) (source "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = 0") ==
   some "it changes the code"
-#guard changes (items src) (items "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result >= x *)\nlet d x = x") ==
+#guard changes (source src) (source "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result >= x *)\nlet d x = x") ==
   some "it changes the contract of `c`"
-#guard changes (items src) (items "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x") ==
+#guard changes (source src) (source "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x") ==
   none
 
 /-- A mock Lean, without IO: it accepts every file. -/
@@ -40,7 +43,7 @@ def lean (_ : String) : Id (Option String) := none
     lean 1 src).out ==
   ["round 1: the answer of the oracle is wrong: `c` isn't a function without a contract"]
 -- no contract: the oracle writes the contracts of all the functions, with a warning
-#guard toSpecify (items "let f x = x\nlet g x = f x\n;; g 1") == ["f", "g"]
+#guard (toSpecify (items "let f x = x\nlet g x = f x\n;; g 1")).map (·.name) == ["f", "g"]
 #guard (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
     lean 1 "let f x = x").out ==
   ["round 1: the oracle proposes", "  f: (*@ ensures result = x *)", "accepted", "",
@@ -50,10 +53,10 @@ def lean (_ : String) : Id (Option String) := none
   ["the program has no function"]
 
 -- a local name with the name of a function isn't a call of that function
-#guard calledWithoutContract
-  (items "let a x = x\nlet c x = let a = 3 in a + x\n(*@ ensures result = x *)") == []
-#guard calledWithoutContract
-  (items "let a x = x\nlet c x = (fun a -> a) x\n(*@ ensures result = x *)") == []
+#guard (calledWithoutContract
+  (items "let a x = x\nlet c x = let a = 3 in a + x\n(*@ ensures result = x *)")).map (·.name) == []
+#guard (calledWithoutContract
+  (items "let a x = x\nlet c x = (fun a -> a) x\n(*@ ensures result = x *)")).map (·.name) == []
 
 -- the edited program is read by `reread`: an error of the frontend rejects the answer
 #guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
@@ -71,10 +74,14 @@ def has (s part : String) : Bool := (s.splitOn part).length > 1
   "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
 #guard has (prompt .ocaml "let f x = x" ["f"] true none) "A contract is a Gospel comment"
 
--- `unproved` names the theorem that contains Lean's error: here `double_body`, then `top0_wp`
-#guard unproved "theorem double_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
+-- `unproved` names the theorem that contains Lean's error: here `double₇_body`, the proof
+-- obligation of `double`, then `top0_wp`
+def doubleFile : Prove.Output :=
+  { text := "theorem double₇_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
+    thms := [.body ⟨7, "double"⟩, .topWp 0], checks := [] }
+#guard unproved doubleFile
     "prove.lean:2:2: error: omega could not prove the goal" ==
   ["`double` may not meet its contract"]
-#guard unproved "theorem double_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
+#guard unproved doubleFile
     "prove.lean:4:2: error: omega could not prove the goal" ==
   ["a top-level expression: a call may break a `requires`"]

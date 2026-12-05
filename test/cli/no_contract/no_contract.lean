@@ -6,14 +6,14 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letin "half" (.lam "x#0" (.binop .div (.var "x#0") (.int 2))) (.letin "inv" (.lam "x#1" (.binop .div (.int 100) (.var "x#1"))) (.letin "unused" (.lam "x#2" (.binop .div (.int 1) (.int 0))) (.letin "f" (.lam "x#3" (.binop .add (.app (.var "half") (.var "x#3")) (.app (.var "inv") (.var "x#3")))) (.app (.var "f") (.int 3))))))
+  (.letin ⟨7, "half"⟩ (.lam ⟨6, "x"⟩ (.binop .div (.var ⟨6, "x"⟩) (.int 2))) (.letin ⟨9, "inv"⟩ (.lam ⟨8, "x"⟩ (.binop .div (.int 100) (.var ⟨8, "x"⟩))) (.letin ⟨11, "unused"⟩ (.lam ⟨10, "x"⟩ (.binop .div (.int 1) (.int 0))) (.letin ⟨13, "f"⟩ (.lam ⟨12, "x"⟩ (.binop .add (.app (.var ⟨7, "half"⟩) (.var ⟨12, "x"⟩)) (.app (.var ⟨9, "inv"⟩) (.var ⟨12, "x"⟩)))) (.app (.var ⟨13, "f"⟩) (.int 3))))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := [
-  ("x#0", { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("x#1", { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("x#2", { int := .bot, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("x#3", { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
+  (.param ⟨6, "x"⟩, { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.param ⟨8, "x"⟩, { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.param ⟨10, "x"⟩, { int := .bot, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.param ⟨12, "x"⟩, { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

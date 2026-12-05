@@ -439,7 +439,7 @@ structure Summary (A : Type) where
   deriving Inhabited
 
 /-- The closure `clos s x b ρ` satisfies the summary `S`, when `S.rest` is empty. -/
-def Sat [NumDomain A] (S : Summary A) (s : Option String) (x : String) (b : Expr)
+def Sat [NumDomain A] (S : Summary A) (s : Option Var) (x : Var) (b : Expr)
     (ρ : Env) : Prop :=
   ∀ v w μ μ', S.pre.mem v → Eval (callEnv s x b ρ v) μ b (.ok w) μ' → S.res.mem w
 
@@ -597,7 +597,7 @@ def tailsI (a : AVal A) : AVal A :=
 instance [ToString A] : ToString (AVal A) where
   toString a :=
     let parts :=
-      (if toString a.toFlat == "⊥" then [] else [toString a.toFlat]) ++
+      (if a.toFlat.leq Flat.bot then [] else [toString a.toFlat]) ++
       (match a.sum with
         | none => []
         | some S => [s!"fun {" -> ".intercalate ((S.pre :: S.rest).map toString)} -> {S.res}"]) ++

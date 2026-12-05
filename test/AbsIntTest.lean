@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.AbsInt.ItvDomain
 import Diva.AbsInt.Aeval
 import Diva.AbsInt.Infer
@@ -8,10 +8,18 @@ open Diva Diva.AbsInt
 
 private def itv (lo hi : Int) : Itv := .range (.fin lo) (.fin hi)
 
+/-- The free name `x` of the program `e`, if `e` uses it, with the values `[0, 10]`. -/
+private def σx (e : Expr) : AEnv Itv :=
+  (freeNames [] e).filterMap fun y =>
+    if y.name == "x" then some (y, AVal.ofInt (itv 0 10)) else none
+
+/-- The hints `H` of the program `e`. Each key is given by its text (`HintKey.text`). -/
+private def keyed (e : Expr) (H : List (String × Itv)) : Hints Itv :=
+  H.filterMap fun (k, i) => ((hintKeys e).find? (·.text == k)).map (·, Flat.ofInt i)
+
 /-- Analyse `s` with `x ∈ [0, 10]`. -/
 private def analyse (s : String) : Option String :=
-  (Diva.parse s).toOption.map fun e =>
-    toString (aeval [] ([("x", AVal.ofInt (itv 0 10))] : AEnv Itv) e)
+  (Diva.parse s).toOption.map fun e => toString (aeval [] (σx e) e)
 
 #guard analyse "x + 1"                         = some "[1, 11]"
 #guard analyse "2 * x - 3"                     = some "[-3, 17]"
@@ -65,66 +73,63 @@ private def analyse (s : String) : Option String :=
 /-- Analyse `s` with `x ∈ [0, 10]` and the hints `H`. -/
 private def analyseH (H : List (String × Itv)) (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e =>
-    toString (aeval (H.map fun (k, i) => (k, Flat.ofInt i))
-      ([("x", AVal.ofInt (itv 0 10))] : AEnv Itv) e)
+    toString (aeval (keyed e H) (σx e) e)
 
 -- functions: a summary from the parameter's precondition
-#guard analyseH [("y#0", itv 0 10)] "fun y -> y + 1"           = some "fun [0, 10] -> [1, 11]"
-#guard analyseH [("y#0", itv 0 10)] "(fun y -> y + 1) x"       = some "[1, 11]"
-#guard analyseH [("y#0", itv 0 10)] "let f = fun y -> y + 1 in f (f x)" = some "⊤"  -- `f x` ∉ [0, 10]
-#guard analyseH [("y#0", itv 0 10)] "let f = fun y -> y + 1 in f 20"    = some "⊤"  -- 20 ∉ [0, 10]
-#guard analyseH [("y#0", itv 0 20)] "let f = fun y -> y / 2 in f (f x)" = some "[0, 10]"
+#guard analyseH [("y#6", itv 0 10)] "fun y -> y + 1"           = some "fun [0, 10] -> [1, 11]"
+#guard analyseH [("y#6", itv 0 10)] "(fun y -> y + 1) x"       = some "[1, 11]"
+#guard analyseH [("y#6", itv 0 10)] "let f = fun y -> y + 1 in f (f x)" = some "⊤"  -- `f x` ∉ [0, 10]
+#guard analyseH [("y#6", itv 0 10)] "let f = fun y -> y + 1 in f 20"    = some "⊤"  -- 20 ∉ [0, 10]
+#guard analyseH [("y#6", itv 0 20)] "let f = fun y -> y / 2 in f (f x)" = some "[0, 10]"
 
 -- recursive functions: the claimed result (`$f`) is checked against the body
 private def countdown := "let rec f y = if y <= 0 then 0 else f (y - 1) in f x"
-#guard analyseH [("y#1", itv 0 10), ("$f#0", itv 0 0)] countdown  = some "0"
-#guard analyseH [("y#1", itv 0 10), ("$f#0", itv 5 5)] countdown  = some "⊤"  -- wrong claim: dropped
-#guard analyseH [("y#1", itv 0 10)] countdown                    = some "⊤"  -- no claim
+#guard analyseH [("y#7", itv 0 10), ("$f#6", itv 0 0)] countdown  = some "0"
+#guard analyseH [("y#7", itv 0 10), ("$f#6", itv 5 5)] countdown  = some "⊤"  -- wrong claim: dropped
+#guard analyseH [("y#7", itv 0 10)] countdown                    = some "⊤"  -- no claim
 
 /-! ## Inferred hints -/
-
-private def σx : AEnv Itv := [("x", AVal.ofInt (itv 0 10))]
 
 /-- The hints inferred for `s`, with `x ∈ [0, 10]`. -/
 private def hintsOf (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e =>
-    toString ((inferHints σx e).map fun (k, a) => s!"{k}: {a}")
+    toString ((inferHints (σx e) e).map fun (k, a) => s!"{k}: {a}")
 
 /-- Analyse `s` with the hints inferred for it. -/
 private def analyseI (s : String) : Option String :=
-  (Diva.parse s).toOption.map fun e => toString (aeval (inferHints σx e) σx e)
+  (Diva.parse s).toOption.map fun e => toString (aeval (inferHints (σx e) e) (σx e) e)
 
 -- preconditions: the join of the arguments
-#guard hintsOf "let f = fun y -> y + 1 in f x"          = some "[y#0: [0, 10]]"
+#guard hintsOf "let f = fun y -> y + 1 in f x"          = some "[y#6: [0, 10]]"
 #guard analyseI "let f = fun y -> y + 1 in f x"         = some "[1, 11]"
-#guard hintsOf "let f = fun y -> y / 2 in f (f x)"      = some "[y#0: [0, 10]]"
+#guard hintsOf "let f = fun y -> y / 2 in f (f x)"      = some "[y#6: [0, 10]]"
 #guard analyseI "let f = fun y -> y / 2 in f (f x)"     = some "[0, 5]"
 -- `y` must cover `y + 1`: widened to `+∞`
-#guard hintsOf "let f = fun y -> y + 1 in f (f x)"      = some "[y#0: [0, +∞]]"
+#guard hintsOf "let f = fun y -> y + 1 in f (f x)"      = some "[y#6: [0, +∞]]"
 #guard analyseI "let f = fun y -> y + 1 in f (f x)"     = some "[1, +∞]"
 -- a function reached through another variable
 #guard analyseI "let g = fun y -> y in let h = g in h 3" = some "3"
 -- a parameter that no call reaches: no value (the body never runs)
-#guard hintsOf "fun y -> y"                             = some "[y#0: ⊥]"
+#guard hintsOf "fun y -> y"                             = some "[y#6: ⊥]"
 
 -- recursive functions: the precondition covers the recursive calls too
-#guard hintsOf countdown                                = some "[y#1: [0, 10], $f#0: 0]"
+#guard hintsOf countdown                                = some "[y#7: [0, 10], $f#6: 0]"
 #guard analyseI countdown                               = some "0"
 private def count := "let rec f y = if y <= 0 then 0 else 1 + f (y - 1) in f x"
-#guard hintsOf count                                    = some "[y#1: [0, 10], $f#0: [0, +∞]]"
+#guard hintsOf count                                    = some "[y#7: [0, 10], $f#6: [0, +∞]]"
 #guard analyseI count                                   = some "[0, +∞]"
 -- never returns
 #guard analyseI "let rec f y = f y in f x"              = some "⊥"
 -- two parameters named `y` get a hint each
 private def twoY := "let f = fun y -> y + 1 in let g = fun y -> if y then 1 else 2 in f 3 + g true"
-#guard hintsOf twoY  = some "[y#0: 3, y#1: true]"
+#guard hintsOf twoY  = some "[y#6: 3, y#8: true]"
 #guard analyseI twoY = some "5"
 
 /-! ## Possible errors -/
 
 /-- Whether `s` may fail, with `x ∈ [0, 10]`. -/
 private def mayFailS (s : String) : Option Bool :=
-  (Diva.parse s).toOption.map fun e => mayFail ([] : Hints Itv) σx e
+  (Diva.parse s).toOption.map fun e => mayFail ([] : Hints Itv) (σx e) e
 
 #guard mayFailS "x + 1"                           = some false
 #guard mayFailS "10 / x"                          = some true   -- `x` may be `0`
@@ -151,28 +156,28 @@ private def mayFailS (s : String) : Option Bool :=
 
 /-- Whether `s` may fail, with `x ∈ [0, 10]` and the hints `H`. -/
 private def mayFailH (H : List (String × Itv)) (s : String) : Option Bool :=
-  (Diva.parse s).toOption.map fun e => mayFail (H.map fun (k, i) => (k, Flat.ofInt i)) σx e
+  (Diva.parse s).toOption.map fun e => mayFail (keyed e H) (σx e) e
 
 /-- Whether `s` may fail, with `x ∈ [0, 10]` and the hints inferred for it. -/
 private def mayFailI (s : String) : Option Bool :=
-  (Diva.parse s).toOption.map fun e => mayFail (inferHints σx e) σx e
+  (Diva.parse s).toOption.map fun e => mayFail (inferHints (σx e) e) (σx e) e
 
 -- calls: they fail only if the body may, for an argument in the precondition
-#guard mayFailH [("y#0", itv 1 11)] "(fun y -> 10 / y) (x + 1)"           = some false
-#guard mayFailH [("y#0", itv 1 10)] "(fun y -> 10 / y) x"                 = some true  -- `x` ∉ [1, 10]
-#guard mayFailH [("y#0", itv 0 10)] "(fun y -> 10 / y) (x + 1)"           = some true  -- the body may fail
-#guard mayFailH [("y#0", itv 1 10)] "let f = fun y -> 10 / y in f 3 + f 5" = some false
+#guard mayFailH [("y#6", itv 1 11)] "(fun y -> 10 / y) (x + 1)"           = some false
+#guard mayFailH [("y#6", itv 1 10)] "(fun y -> 10 / y) x"                 = some true  -- `x` ∉ [1, 10]
+#guard mayFailH [("y#6", itv 0 10)] "(fun y -> 10 / y) (x + 1)"           = some true  -- the body may fail
+#guard mayFailH [("y#6", itv 1 10)] "let f = fun y -> 10 / y in f 3 + f 5" = some false
 #guard mayFailS "1 2"                                                     = some true  -- not a function
 -- recursive functions: the body is checked assuming the recursive calls don't fail
-#guard mayFailH [("y#1", itv 0 10), ("$f#0", itv 0 0)] countdown = some false
+#guard mayFailH [("y#7", itv 0 10), ("$f#6", itv 0 0)] countdown = some false
 
 private def divRec :=
   "let rec f y = if y <= 0 then 0 else (let z = 10 / y in f (y - 1)) in f x"
-#guard mayFailH [("y#1", itv 0 10), ("$f#0", itv 0 0)] divRec    = some false
+#guard mayFailH [("y#7", itv 0 10), ("$f#6", itv 0 0)] divRec    = some false
 
 private def divDown :=
   "let rec f y = if y < 0 then 0 else (let z = 10 / y in f (y - 1)) in f x"
-#guard mayFailH [("y#1", itv 0 10), ("$f#0", itv 0 0)] divDown   = some true
+#guard mayFailH [("y#7", itv 0 10), ("$f#6", itv 0 0)] divDown   = some true
 -- `y` may be `0` with inferred hints
 
 #guard mayFailI countdown                                       = some false
@@ -181,7 +186,7 @@ private def divDown :=
 
 /-! ## Curried functions -/
 
-private def ab : List (String × Itv) := [("a#0", itv 0 10), ("b#1", itv 0 5)]
+private def ab : List (String × Itv) := [("a#6", itv 0 10), ("b#7", itv 0 5)]
 
 -- `fun a b -> e` gets one summary, with a precondition per parameter
 #guard analyseH ab "fun a b -> a + b"                         = some "fun [0, 10] -> [0, 5] -> [0, 15]"
@@ -189,19 +194,19 @@ private def ab : List (String × Itv) := [("a#0", itv 0 10), ("b#1", itv 0 5)]
 
 -- `f 1` gives the summary of the other parameter
 #guard analyseH ab "let f a b = a + b in let g = f 1 in g 2"  = some "[0, 15]"
-#guard mayFailH [("a#0", itv 0 10), ("b#1", itv 1 5)] "let f a b = a / b in f x 2" = some false
+#guard mayFailH [("a#6", itv 0 10), ("b#7", itv 1 5)] "let f a b = a / b in f x 2" = some false
 #guard mayFailH ab "let f a b = a / b in f x 2"               = some true   -- `b` may be `0`
 #guard mayFailH ab "let f a b = a / b in f x"                 = some false  -- only builds a closure
 
 -- with inferred hints: each argument is a claim on its own parameter
-#guard hintsOf "let f a b = a + b in f x 2"                   = some "[a#0: [0, 10], b#1: 2]"
+#guard hintsOf "let f a b = a + b in f x 2"                   = some "[a#6: [0, 10], b#7: 2]"
 #guard analyseI "let f a b = a + b in f x 2"                  = some "[2, 12]"
 #guard analyseI "let f a b c = a + b + c in f 1 2 3"          = some "6"
 #guard mayFailI "let f a b c = a / (b + c) in f 1 2 3"        = some false
 
 -- a recursive function of two parameters
 private def countAcc := "let rec f n acc = if n <= 0 then acc else f (n - 1) (acc + 1) in f x 0"
-#guard hintsOf countAcc  = some "[n#1: [0, 10], $f#0: [0, +∞], acc#2: [0, +∞]]"
+#guard hintsOf countAcc  = some "[n#7: [0, 10], $f#6: [0, +∞], acc#8: [0, +∞]]"
 #guard analyseI countAcc = some "[0, +∞]"
 #guard mayFailI countAcc = some false
 -- lists: described by their elements

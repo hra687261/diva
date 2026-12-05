@@ -11,9 +11,9 @@ $ diva ocaml opt overflow.ml
 [exit 0]
 
 $ diva ocaml hints overflow.ml
-n#1 : [0, 10]
-$sum#0 : [0, 4611686018427387903]
-x#2 : 2147483647
+n#7 : [0, 10]
+$sum#6 : [0, 4611686018427387903]
+x#11 : 2147483647
 [exit 0]
 
 $ diva ocaml cert --check overflow.ml

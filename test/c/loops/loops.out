@@ -7,37 +7,37 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva c opt loops.c
-(let %join%3 = (fun i -> (fun s -> (let %join%2 = (fun k -> (fun t -> (let %join = (fun d -> (fun n -> (let %r = ((let %r = ((let %r = (s * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (t * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop%4 d = (fun n -> (if (n >= 10) then (let n = (let %r = (n / 10) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let d = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop%4 d) n))) else ((%join d) n))) in ((%loop%4 1) 12345))))) in (let rec %loop%5 k = (fun t -> (if (k < 10) then (let t = (let %r = (t + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop%5 k) t))) else ((%join%2 k) t))) in ((%loop%5 0) 0))))) in (let rec %loop%6 i = (fun s -> (let s = (let %r = (s + (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (i < 5) then ((%loop%6 i) s) else ((%join%3 i) s))))) in ((%loop%6 0) 0)))
+(let %join = (fun i -> (fun s -> (let %join = (fun k -> (fun t -> (let %join = (fun d -> (fun n -> (let %r = ((let %r = ((let %r = (s * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (t * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop d = (fun n -> (if (n >= 10) then (let n = (let %r = (n / 10) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let d = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop d) n))) else ((%join d) n))) in ((%loop 1) 12345))))) in (let rec %loop k = (fun t -> (if (k < 10) then (let t = (let %r = (t + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop k) t))) else ((%join k) t))) in ((%loop 0) 0))))) in (let rec %loop i = (fun s -> (let s = (let %r = (s + (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (i < 5) then ((%loop i) s) else ((%join i) s))))) in ((%loop 0) 0)))
 [exit 0]
 
 $ diva c hints loops.c
-n#0 : ⊥
-i#1 : ⊥
-s#2 : ⊥
-i#4 : 1
-$%loop#3 : ⊥
-s#5 : 0
 n#6 : ⊥
-d#7 : ⊥
-n#8 : ⊥
-d#10 : 1
-$%loop%2#9 : ⊥
-n#11 : ⊥
-i#12 : 5
-s#13 : [0, 2147483647]
-k#14 : 10
-t#15 : [0, 2147483647]
-d#16 : [1, 2147483647]
-n#17 : [1, 9]
-d#19 : [1, 2147483647]
-$%loop%4#18 : [1, 2147483647]
-n#20 : [1, 12345]
-k#22 : [0, 10]
-$%loop%5#21 : [1, 2147483647]
-t#23 : [0, 2147483647]
-i#25 : [0, 4]
-$%loop%6#24 : [1, 2147483647]
-s#26 : [0, 2147483647]
+i#9 : ⊥
+s#10 : ⊥
+i#13 : 1
+$%loop#12 : ⊥
+s#14 : 0
+n#20 : ⊥
+d#22 : ⊥
+n#23 : ⊥
+d#26 : 1
+$%loop#25 : ⊥
+n#27 : ⊥
+i#35 : 5
+s#36 : [0, 2147483647]
+k#39 : 10
+t#40 : [0, 2147483647]
+d#43 : [1, 2147483647]
+n#44 : [1, 9]
+d#51 : [1, 2147483647]
+$%loop#50 : [1, 2147483647]
+n#52 : [1, 12345]
+k#59 : [0, 10]
+$%loop#58 : [1, 2147483647]
+t#60 : [0, 2147483647]
+i#67 : [0, 4]
+$%loop#66 : [1, 2147483647]
+s#68 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check loops.c

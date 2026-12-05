@@ -11,8 +11,8 @@ $ diva opt abs.ml
 [exit 0]
 
 $ diva hints abs.ml
-x#0 : -7
-a#1 : 3
+x#6 : -7
+a#9 : 3
 [exit 0]
 
 $ diva cert --check abs.ml

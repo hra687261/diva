@@ -11,7 +11,7 @@ $ diva c opt macros.c
 [exit 0]
 
 $ diva c hints macros.c
-z#0 : 0
+z#6 : 0
 [exit 0]
 
 $ diva c cert --check macros.c

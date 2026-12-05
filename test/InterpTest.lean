@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.Core.Interp
 
 /-- Parse and run `s`, and return its outcome, a value, an error, or none if out

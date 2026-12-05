@@ -37,7 +37,7 @@ the bytes `START` to `STOP` of the OCaml file. Names are strings.
 OP ::= add | sub | mul | div | mod | eq | ne | lt | le | gt | ge
 ```
 
-`alloc` and `ref` have no allocation site: `resolve` numbers them.
+`alloc` and `ref` have no allocation site: `Resolve` numbers them.
 
 `(overflow START STOP BITS E)` says that `E` computes an integer of `BITS` bits. It is `E`,
 followed by the check that its value fits (`Overflow.wrap`), if it may not: an operation
@@ -131,12 +131,12 @@ def binOp : Sexp → Except String BinOp
   | x => .error s!"`{x.text}` is not an operator"
 
 /-- The expression of `x`, with its positions. -/
-partial def expr (x : Sexp) : Except String LExpr := do
+partial def expr (x : Sexp) : Except String Src.LExpr := do
   let .list (.atom k :: start :: stop :: args) := x
     | .error s!"`{x.text}` is not an expression"
   let span : Span := ⟨← nat start, ← nat stop⟩
   -- the expression `e`, whose sub-expressions have the positions `ls`
-  let node (e : Expr) (ls : List LExpr) : LExpr := ⟨e, .node span (ls.map (·.loc))⟩
+  let node (e : Src.Expr) (ls : List Src.LExpr) : Src.LExpr := ⟨e, .node span (ls.map (·.loc))⟩
   match k, args with
   | "int", [n] => return node (.int (← int n)) []
   | "bool", [.atom "true"] => return node (.bool true) []
@@ -234,14 +234,14 @@ partial def expr (x : Sexp) : Except String LExpr := do
   | _, _ => .error s!"`{x.text}` is not an expression"
 
 /-- The contract of a declaration, if it has one. -/
-def spec : List Sexp → Except String (Option Spec)
+def spec : List Sexp → Except String (Option Src.Spec)
   | [] => .ok none
   -- the spans of the `ensures` are in the text of the contract, not in the file
   | [.str s] => (parseSpec s).map fun sp => some { sp with ensuresSpans := [] }
   | xs => .error s!"`{(Sexp.list xs).text}` is not a contract"
 
 /-- A top-level item, with the positions of its expression. -/
-def item (x : Sexp) : Except String (Item × Loc) := do
+def item (x : Sexp) : Except String (Src.Item × Loc) := do
   match x with
   | .list (.atom "let" :: f :: e :: sp) =>
     let e ← expr e
@@ -288,7 +288,7 @@ def types (s : String) : Except String (List TypeHint) := do
   | x => .error s!"`{x.text}` is not a program"
 
 /-- The top-level items of the program `s`. The item `(types ...)` isn't one. -/
-def items (s : String) : Except String (List (Item × Loc)) := do
+def items (s : String) : Except String (List (Src.Item × Loc)) := do
   match ← parse s with
   | .list (.atom "program" :: xs) =>
     (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item

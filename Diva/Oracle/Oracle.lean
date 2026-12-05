@@ -31,19 +31,19 @@ open AbsInt Lean
 variable {A : Type} [NumDomain A] [ToString A]
 
 /-- One fact `{"about": key, "holds": formula}`, as a hint. `keys` are the hint keys of
-    the program. -/
-def parseFact (keys : List String) (j : Json) : Except String (String × Flat A) := do
+    the program. `about` names one of them by its text (`HintKey.text`), such as `x#3`. -/
+def parseFact (keys : List HintKey) (j : Json) : Except String (HintKey × Flat A) := do
   let k ← (j.getObjValAs? String "about").mapError fun _ => "a fact has no string `about`"
   let h ← (j.getObjValAs? String "holds").mapError fun _ => "a fact has no string `holds`"
-  unless keys.contains k do
-    throw s!"`{k}` is not a parameter or a function result (`$f`) of the program"
+  let some key := keys.find? (·.text == k)
+    | throw s!"`{k}` is not a parameter or a function result (`$f`) of the program"
   let t ← (parseTerm h).mapError fun _ => s!"`{h}` is not a formula"
   let a ← (ofFact t).mapError fun msg => s!"`{h}`: {msg}"
-  return (k, a)
+  return (key, a)
 
 /-- The hints in an answer `{"facts": [...]}`. Any other answer is an error. `keys`
     are the hint keys of the program. -/
-def parseFacts (keys : List String) (answer : String) : Except String (Hints A) := do
+def parseFacts (keys : List HintKey) (answer : String) : Except String (Hints A) := do
   let j ← Answer.json answer
   let fs ← (j.getObjValAs? (Array Json) "facts").mapError fun _ => "the answer has no list `facts`"
   let H ← fs.toList.mapM (parseFact keys)
@@ -67,10 +67,11 @@ private def indent (s : String) : String :=
 /-- The question to the oracle about the program `e`. `fixed` are the hints of the
     previous answer, and `rejected` says why it was rejected (`none` in the first
     round). With `src`, the question also shows the source, and the places where the
-    program may fail have their positions in it. `depth` and `fuel` are those of
+    program may fail have their positions in it. `depth`, `fuel` and `joins` are those of
     `Report.report`. -/
 def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
-    (src : Option Source := none) (depth : Nat := 5) (fuel : Option Nat := none) : String :=
+    (src : Option Source := none) (depth : Nat := 5) (fuel : Option Nat := none)
+    (joins : List Var := []) : String :=
   let rejected := match rejected with
     | none => ""
     | some why => s!"\nYour previous answer was rejected: {why}\n"
@@ -91,14 +92,14 @@ def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
   s!"DIVA, a verifier for a small ML-like language, can't prove that this program never
 fails (division by zero, failed `assert`, type error).
 
-{source}The program as DIVA reads it (each parameter and each recursive function has a
-unique name):
+{source}The program as DIVA reads it (each name is followed by `#` and a number that makes it
+unique):
 
-  {ppExpr e}
+  {@ppExpr Var ⟨Var.text⟩ e}
 
 Where it may fail{positions}:
 
-{"\n".intercalate ((Report.report σ e fixed loc place code (depth := depth) (fuel := fuel)).map ("  " ++ ·))}
+{"\n".intercalate ((Report.report σ e fixed loc place code (depth := depth) (fuel := fuel) (joins := joins)).map ("  " ++ ·))}
 
 What DIVA knows about the values (`x` is the parameter `x`, `$f` is the result of the
 function `f`):
@@ -124,18 +125,18 @@ structure Round (A : Type) where
 
 /-- Ask `oracle` for hints, at most `rounds` times, until the program `e` is safe with
     them. `σ` describes the free variables of `e`. `src` is the source of `e`, for the
-    positions in the questions. `depth` is that of `inferHints`, and `fuel` that of
+    positions in the questions. `depth` is that of `inferHints`, and `fuel` and `joins` those of
     `Report.report`. Returns the rounds.
     If `e` is safe without hints, the oracle isn't asked. -/
 def consult [Monad m] (oracle : String → m String) (σ : AEnv A) (e : Expr)
     (rounds : Nat := 3) (src : Option Source := none) (depth : Nat := 5)
-    (fuel : Option Nat := none) : m (List (Round A)) :=
+    (fuel : Option Nat := none) (joins : List Var := []) : m (List (Round A)) :=
   if verifies σ e [] depth then return [] else go rounds [] none
 where
   go : Nat → Hints A → Option String → m (List (Round A))
     | 0, _, _ => return []
     | k + 1, fixed, rejected => do
-      let answer ← oracle (prompt σ e fixed rejected src depth fuel)
+      let answer ← oracle (prompt σ e fixed rejected src depth fuel joins)
       match parseFacts (hintKeys e).eraseDups answer with
       | .error msg =>
         return { hints := [], error := some msg, accepted := false } ::

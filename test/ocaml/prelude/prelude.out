@@ -20,37 +20,37 @@ $ diva ocaml opt prelude.ml
 [exit 0]
 
 $ diva ocaml hints prelude.ml
-%p1#0 : (1, 2)
-%p4#1 : (3, 4)
-x#2 : -5
-a#3 : 1
-b#4 : 2
-a#5 : 3
-b#6 : 4
-%p7#7 : list of [-∞, 4]
-l#9 : list of [2, 6]
-$Stdlib.List.nth_aux#8 : [2, 6]
-n#10 : 0
-l#11 : list of [2, 6]
-n#12 : 0
-l1#14 : list of [1, 3] (length [0, 3])
-$Stdlib.List.append#13 : list of [-∞, 4] (length [1, +∞])
-l2#15 : [4]
-l1#17 : list of [-∞, 4]
-$Stdlib.List.rev_append#16 : list of [-∞, 4]
-l2#18 : list of [-∞, 4]
-l#19 : list of [-∞, 4] (length [1, +∞])
-l1#20 : [3; 1; 2]
-l2#21 : [4]
-%p23#22 : Some 1
-%t1#23 : [0, 4611686018427387903]
-%t2#24 : [1, 3]
-accu#26 : [0, 4611686018427387903]
-$fold_left#25 : [0, +∞]
-l#27 : list of [1, 3] (length [0, 3])
-x#28 : [1, 3]
-%p10#30 : list of [1, 3] (length [0, 3])
-$map#29 : list of [2, 6]
+%p1#6 : (1, 2)
+%p4#13 : (3, 4)
+x#20 : -5
+a#23 : 1
+b#24 : 2
+a#26 : 3
+b#27 : 4
+%p7#29 : list of [-∞, 4]
+l#34 : list of [2, 6]
+$Stdlib.List.nth_aux#33 : [2, 6]
+n#35 : 0
+l#39 : list of [2, 6]
+n#40 : 0
+l1#43 : list of [1, 3] (length [0, 3])
+$Stdlib.List.append#42 : list of [-∞, 4] (length [1, +∞])
+l2#44 : [4]
+l1#48 : list of [-∞, 4]
+$Stdlib.List.rev_append#47 : list of [-∞, 4]
+l2#49 : list of [-∞, 4]
+l#52 : list of [-∞, 4] (length [1, +∞])
+l1#54 : [3; 1; 2]
+l2#55 : [4]
+%p23#57 : Some 1
+%t1#64 : [0, 4611686018427387903]
+%t2#65 : [1, 3]
+accu#72 : [0, 4611686018427387903]
+$fold_left#71 : [0, +∞]
+l#73 : list of [1, 3] (length [0, 3])
+x#79 : [1, 3]
+%p10#85 : list of [1, 3] (length [0, 3])
+$map#84 : list of [2, 6]
 [exit 0]
 
 $ diva ocaml cert --check prelude.ml

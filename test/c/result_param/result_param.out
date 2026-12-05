@@ -11,7 +11,7 @@ $ diva c opt result_param.c
 [exit 0]
 
 $ diva c hints result_param.c
-result#0 : 3
+result#6 : 3
 [exit 0]
 
 $ diva c cert --check result_param.c

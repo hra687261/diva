@@ -6,7 +6,7 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letin "%c" (.binop .mod (.binop .add (.binop .mod (.letin "%r" (.binop .sub (.int 0) (.int 2147483648)) (.letin "_" (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var "%r")) (.binop .le (.var "%r") (.int 9223372036854775807)) (.bool false))) (.var "%r"))) (.int 4294967296)) (.int 4294967296)) (.int 4294967296)) (.ite (.binop .le (.var "%c") (.int 2147483647)) (.var "%c") (.binop .sub (.var "%c") (.int 4294967296))))
+  (.letin ⟨7, "%c"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.int 2147483648)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 4294967296)) (.int 4294967296)) (.int 4294967296)) (.ite (.binop .le (.var ⟨7, "%c"⟩) (.int 2147483647)) (.var ⟨7, "%c"⟩) (.binop .sub (.var ⟨7, "%c"⟩) (.int 4294967296))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := []

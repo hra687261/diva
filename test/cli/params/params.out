@@ -11,16 +11,16 @@ $ diva opt params.ml
 [exit 0]
 
 $ diva hints params.ml
-a#1 : [1, 5]
-$mul#0 : [0, +∞]
-b#2 : [0, 3]
-a#3 : [1, 5]
-b#4 : [0, 5]
-a#5 : 1
-b#6 : 5
-c#7 : 2
-w#8 : [1, 5]
-h#9 : 3
+a#7 : [1, 5]
+$mul#6 : [0, +∞]
+b#8 : [0, 3]
+a#10 : [1, 5]
+b#11 : [0, 5]
+a#14 : 1
+b#15 : 5
+c#16 : 2
+w#19 : [1, 5]
+h#20 : 3
 [exit 0]
 
 $ diva cert --check params.ml

@@ -11,9 +11,9 @@ $ diva c opt contracts.c
 [exit 0]
 
 $ diva c hints contracts.c
-x#0 : 3
-a#1 : 1
-b#2 : 2
+x#6 : 3
+a#10 : 1
+b#11 : 2
 [exit 0]
 
 $ diva c cert --check contracts.c

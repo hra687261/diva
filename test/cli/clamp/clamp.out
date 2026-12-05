@@ -11,7 +11,7 @@ $ diva opt clamp.ml
 [exit 0]
 
 $ diva hints clamp.ml
-x#0 : 150
+x#6 : 150
 [exit 0]
 
 $ diva cert --check clamp.ml

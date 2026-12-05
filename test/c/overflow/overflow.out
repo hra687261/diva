@@ -11,15 +11,15 @@ $ diva c opt overflow.c
 [exit 0]
 
 $ diva c hints overflow.c
-x#0 : ⊥
-y#1 : ⊥
-x#2 : ⊥
-x#3 : ⊥
-x#4 : ⊥
-y#5 : ⊥
 x#6 : ⊥
 y#7 : ⊥
-x#8 : ⊥
+x#11 : ⊥
+x#14 : ⊥
+x#17 : ⊥
+y#18 : ⊥
+x#22 : ⊥
+y#23 : ⊥
+x#28 : ⊥
 [exit 0]
 
 $ diva c cert --check overflow.c

@@ -12,12 +12,12 @@ $ diva ocaml opt verify.ml
 [exit 0]
 
 $ diva ocaml hints verify.ml
-x#0 : ⊥
-a#1 : ⊥
-b#2 : ⊥
-a#3 : 3
-b#4 : 5
-d#5 : 2
+x#6 : ⊥
+a#9 : ⊥
+b#10 : ⊥
+a#14 : 3
+b#15 : 5
+d#16 : 2
 [exit 0]
 
 $ diva ocaml cert --check verify.ml
@@ -29,41 +29,41 @@ $ diva ocaml prove --check -o prove.lean verify.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `abs` may fail, or break a `requires` or a loop invariant
-`dist` may not meet `ensures ((r ≥ 0) ∧ ((r = (a - b)) ∨ (r = (b - a))))`
+`dist` may not meet `ensures r >= 0 && (r = (a - b) || r = (b - a))`
 `close` may fail, or break a `requires` or a loop invariant
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -4611686018427387904
 where
- a := x
+ a := x₆
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  e ≤ -1
-  -1000 ≤ d ≤ 1000
-  -1000 ≤ c ≤ 1000
-  c - d ≥ -4611686018427387904
+  c ≤ -1
+  -1000 ≤ b ≤ 1000
+  -1000 ≤ a ≤ 1000
+  a - b ≥ -4611686018427387904
 where
- c := a
- d := b
- e := a✝¹
+ a := a₉
+ b := b₁₀
+ c := a✝¹
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -1000 ≤ d ≤ 1000
-  -1000 ≤ c ≤ 1000
-  c - d ≥ -4611686018427387904
-  c - d - e ≥ 1
-  c - d + e ≤ -1
+  -1000 ≤ b ≤ 1000
+  -1000 ≤ a ≤ 1000
+  a - b ≥ -4611686018427387904
+  a - b - c ≥ 1
+  a - b + c ≤ -1
 where
- c := a
- d := b
- e := a✝¹
+ a := a₉
+ b := b₁₀
+ c := a✝¹
 prove.lean:86:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -1000 ≤ e ≤ 1000
-  -1000 ≤ c ≤ 1000
+  -1000 ≤ b ≤ 1000
+  -1000 ≤ a ≤ 1000
 where
- c := a
- e := b
+ a := a₁₄
+ b := b₁₅
 [exit 1]
 
 $ diva ocaml verify --oracle ./llm.sh --lean verify.lean -o verify.new verify.ml

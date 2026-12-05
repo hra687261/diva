@@ -11,7 +11,7 @@ $ diva c opt bad_call.c
 [exit 0]
 
 $ diva c hints bad_call.c
-x#0 : 2000
+x#6 : 2000
 [exit 0]
 
 $ diva c cert --check bad_call.c

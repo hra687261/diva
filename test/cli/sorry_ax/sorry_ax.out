@@ -11,7 +11,7 @@ $ diva opt sorry_ax.ml
 [exit 0]
 
 $ diva hints sorry_ax.ml
-x#0 : 3
+x#6 : 3
 [exit 0]
 
 $ diva cert --check sorry_ax.ml
@@ -29,20 +29,20 @@ prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1
 where
- a := x * x
+ a := x₆ * x₆
 [exit 1]
 
 $ diva prove --oracle ./llm.sh --rounds 1 -o prove.lean sorry_ax.ml
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 1)
 [diva] running Lean on prove.lean
-round 1: the oracle proposes a proof of `square_body`
+round 1: the oracle proposes a proof of `square₇_body`
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]
   exact sorryAx _ false
-prove.lean:25:0: error: `square_body` uses the axioms [sorryAx], so it isn't proved
-prove.lean:33:0: error: `square_correct` uses the axioms [sorryAx], so it isn't proved
+prove.lean:25:0: error: `square₇_body` uses the axioms [sorryAx], so it isn't proved
+prove.lean:33:0: error: `square₇_correct` uses the axioms [sorryAx], so it isn't proved
 prove.lean:44:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
 
 [exit 1]

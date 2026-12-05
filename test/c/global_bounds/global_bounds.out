@@ -13,7 +13,7 @@ $ diva c opt global_bounds.c
 $ diva c hints global_bounds.c
 !0 : [0, 2]
 !0.length : 2
-i#0 : 2
+i#10 : 2
 [exit 0]
 
 $ diva c cert --check global_bounds.c

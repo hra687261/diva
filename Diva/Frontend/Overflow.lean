@@ -28,18 +28,18 @@ def mayOverflow : BinOp → Bool
   | .add | .sub | .mul | .div => true
   | _ => false
 
-/-- The name of the result in a check. A name that starts with `%` can't be written in
-    a program, so it hides no name of the program. -/
-def res : String := "%r"
+/-- The name of the result in a check, in the frontend (`Var.overflow` after it). A name
+    that starts with `%` can't be written in a program, so it hides no name of the program. -/
+def res : String := Var.overflow.name
 
 /-- `t.min <= %r && %r <= t.max` -/
-def inRange (t : IntType) : Expr :=
+def inRange (t : IntType) : Src.Expr :=
   .ite (.binop .le (.int t.min) (.var res)) (.binop .le (.var res) (.int t.max)) (.bool false)
 
 /-- `e`, followed by the check that its value fits in `t`:
     `let %r = e in assert (t.min <= %r && %r <= t.max); %r`. The code of the check has
     the span `sp`. -/
-def wrap (t : IntType) (e : LExpr) (sp : Span) : LExpr :=
+def wrap (t : IntType) (e : Src.LExpr) (sp : Span) : Src.LExpr :=
   let g := Loc.leaf sp
   ⟨.letin res e.expr (.letin "_" (.assert (inRange t)) (.var res)),
    .node sp [e.loc, .node sp [.node sp [g], g]]⟩
@@ -48,14 +48,14 @@ def wrap (t : IntType) (e : LExpr) (sp : Span) : LExpr :=
     of `e`. The code of a check has the positions of its operation. An integer literal
     that doesn't fit in `t` is an error, with its position. `-n`, which the parser reads
     as `0 - n`, may be `t.min`: `n` may be `t.max + 1`. -/
-def check (t : IntType) : Expr → Loc → Except (Int × Span) LExpr
+def check (t : IntType) : Src.Expr → Loc → Except (Int × Span) Src.LExpr
   | .int n, l => if t.min ≤ n && n ≤ t.max then pure ⟨.int n, l⟩ else throw (n, l.span)
   | .binop op a b, l => do
     let a ← check t a (l.kid 0)
     let b ← match op, a.expr, b with
       | .sub, .int 0, .int n => if n == t.max + 1 then pure ⟨.int n, l.kid 1⟩ else check t b (l.kid 1)
       | _, _, _ => check t b (l.kid 1)
-    let e : LExpr := ⟨.binop op a.expr b.expr, .node l.span [a.loc, b.loc]⟩
+    let e : Src.LExpr := ⟨.binop op a.expr b.expr, .node l.span [a.loc, b.loc]⟩
     return if mayOverflow op then wrap t e l.span else e
   | .app f a, l => do
     let f ← check t f (l.kid 0)
@@ -136,7 +136,7 @@ def check (t : IntType) : Expr → Loc → Except (Int × Span) LExpr
   | e@(.bool _), l | e@.unit, l | e@(.var _), l | e@.nil, l => pure ⟨e, l⟩
 
 /-- A top-level item, with a check after each operation that may overflow `t`. -/
-def item (t : IntType) : Item × Loc → Except (Int × Span) (Item × Loc)
+def item (t : IntType) : Src.Item × Loc → Except (Int × Span) (Src.Item × Loc)
   | (.decl (.val f e) sp invs, l) => do
     let e ← check t e l
     return (.decl (.val f e.expr) sp invs, e.loc)
@@ -150,8 +150,8 @@ def item (t : IntType) : Item × Loc → Except (Int × Span) (Item × Loc)
 /-- The items `is` of the program `src`, with the checks for the integer type `intTy`
     (none without one). An integer literal that doesn't fit is an error, with its line
     and column in `src`. -/
-def items (intTy : Option IntType) (src : String) (is : List (Item × Loc)) :
-    Except String (List (Item × Loc)) :=
+def items (intTy : Option IntType) (src : String) (is : List (Src.Item × Loc)) :
+    Except String (List (Src.Item × Loc)) :=
   match intTy with
   | none => .ok is
   | some t =>
@@ -163,17 +163,17 @@ def items (intTy : Option IntType) (src : String) (is : List (Item × Loc)) :
 
 /-- The name of the `let` of the check that the C frontend adds to `a % b`:
     `let %rem = assert (if a = INT_MIN then b <> -1 else true) in a mod b`. In C, `a % b` is
-    undefined when `a / b` doesn't fit, which is only `INT_MIN % -1`. `check` recognises the
-    check by this name (`Report.diagnose`). -/
-def remMark : String := "%rem"
+    undefined when `a / b` doesn't fit, which is only `INT_MIN % -1`. `Report.diagnose`
+    recognises the check by its name after the frontend, `Var.rem`. -/
+def remMark : String := Var.rem.name
 
 /-- The number of bits of the integer type, if `e` is a check that `wrap` gives:
     `let %r = e1 in assert (min <= %r && %r <= max); %r`. -/
 def bits? : Expr → Option Nat
   | .letin r _
-      (.letin "_" (.assert (.ite (.binop .le (.int lo) (.var r1)) (.binop .le (.var r2) (.int hi))
+      (.letin _ (.assert (.ite (.binop .le (.int lo) (.var r1)) (.binop .le (.var r2) (.int hi))
         (.bool false))) (.var r3)) =>
-    if r == res && r1 == res && r2 == res && r3 == res && 0 ≤ hi && lo == -(hi + 1) then
+    if r == Var.overflow && r1 == r && r2 == r && r3 == r && 0 ≤ hi && lo == -(hi + 1) then
       some ((hi + 1).toNat.log2 + 1)
     else none
   | _ => none

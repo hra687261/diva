@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.Core.Interp
 import Diva.AbsInt.ItvDomain
 import Diva.Verify.Opt
@@ -6,10 +6,10 @@ import Diva.Cli.Report
 
 open Diva Diva.AbsInt
 
-/-- `s` optimised, printed without the `#n` suffixes of names. -/
+/-- `s` optimised. -/
 private def optimized (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e =>
-    Report.clean (toString (Opt.optimize ([] : AEnv Itv) e))
+    toString (Opt.optimize ([] : AEnv Itv) e)
 
 /-- `s` and its optimised version give the same result (closures aside). -/
 private def sameResult (s : String) : Bool :=

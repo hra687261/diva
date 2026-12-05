@@ -11,10 +11,10 @@ $ diva ocaml opt order.ml
 [exit 0]
 
 $ diva ocaml hints order.ml
-_#0 : ()
-_#1 : ()
-a#2 : ⊥
-b#3 : ⊥
+_#6 : ()
+_#8 : ()
+a#10 : ⊥
+b#11 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check order.ml

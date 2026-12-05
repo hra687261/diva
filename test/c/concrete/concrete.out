@@ -11,14 +11,14 @@ $ diva c opt concrete.c
 [exit 0]
 
 $ diva c hints concrete.c
-n#1 : [-2147483648, 10]
-$sum#0 : [-2147483648, 2147483647]
-n#2 : ⊥
-i#3 : ⊥
-s#4 : ⊥
-i#6 : 0
-$%loop#5 : ⊥
-s#7 : 0
+n#7 : [-2147483648, 10]
+$sum#6 : [-2147483648, 2147483647]
+n#10 : ⊥
+i#13 : ⊥
+s#14 : ⊥
+i#17 : 0
+$%loop#16 : ⊥
+s#18 : 0
 [exit 0]
 
 $ diva c cert --check concrete.c

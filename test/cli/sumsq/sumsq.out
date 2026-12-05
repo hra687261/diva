@@ -11,9 +11,9 @@ $ diva opt sumsq.ml
 [exit 0]
 
 $ diva hints sumsq.ml
-n#1 : [-∞, 10]
-$sumsq#0 : [0, +∞]
-acc#2 : [0, +∞]
+n#7 : [-∞, 10]
+$sumsq#6 : [0, +∞]
+acc#8 : [0, +∞]
 [exit 0]
 
 $ diva cert --check sumsq.ml

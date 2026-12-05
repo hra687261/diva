@@ -11,12 +11,12 @@ $ diva opt kinds.ml
 [exit 0]
 
 $ diva hints kinds.ml
-b#0 : true
-x#1 : 1
-y#2 : 2
-b#3 : false
-l#4 : []
-l#5 : [3; 4]
+b#6 : true
+x#7 : 1
+y#8 : 2
+b#11 : false
+l#14 : []
+l#19 : [3; 4]
 [exit 0]
 
 $ diva cert --check kinds.ml

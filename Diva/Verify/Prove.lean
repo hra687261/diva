@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.Verify.Cert
 import Diva.Cli.Inline
 import Diva.Cli.TypeHints
@@ -32,13 +32,18 @@ the loops. A caller can prove these `requires`: each value of type `int` comes f
 literal, a parameter, a call or an operation that checks for overflow.
 
 A loop of C is a function `%loop` defined by `let rec` inside its function. If there is a
-loop, the file starts with `loopContracts`, the contracts of the loops, by name
-(`loopSpec`). A loop without a `loop invariant` gets the invariant `True`, with the
-types of its parameters. The proof obligations `f_body` then use `loopContracts` instead
-of `.none`.
+loop, the file starts with `loopContracts`, the contracts of the loops, by the id of their
+function (`loopSpec`). A loop without a `loop invariant` gets the invariant `True`, with
+the types of its parameters. The proof obligations `f_body` then use `loopContracts`
+instead of `.none`.
 A function without a contract whose loops have invariants gets the empty contract, so
 that its loops are proved. A top-level expression whose loops have invariants (the body
 of `main` in C) gets `topi_wp` even if no function has a contract.
+
+A name of the program is a Lean name: its name in the source followed by its id, in
+subscript digits (`leanName`). So two names of the program are two Lean names. The names
+that the file adds, such as `arg0`, `res` or `μ`, don't end with a subscript digit, so they
+are other Lean names.
 
 Nothing here is trusted. Reading `f_fn` and the theorem `f_correct` in the file is
 enough to know what is proved.
@@ -51,10 +56,16 @@ def binOp : BinOp → String
   | .add => "+" | .sub => "-" | .mul => "*" | .div => "/" | .mod => "%"
   | .eq => "=" | .ne => "≠" | .lt => "<" | .le => "≤" | .gt => ">" | .ge => "≥"
 
-/-- The name `x` as a Lean name. A local of C may be named `x%2` (`C.fresh`): it is
-    written `«x%2»`. -/
-def leanName (x : String) : String :=
-  if x.all fun c => c.isAlphanum || c == '_' || c == '\'' then x else "«" ++ x ++ "»"
+/-- `i` with subscript digits: `12` gives `₁₂`. -/
+def subscript (i : Nat) : String :=
+  String.map (fun c => Char.ofNat (c.toNat - '0'.toNat + '₀'.toNat)) (toString i)
+
+/-- The name `x` as a Lean name: its name in the source, then its id in subscript digits,
+    such as `n₇`. A name with other characters than letters, digits, `_` and `'` is
+    written in `«»`. -/
+def leanName (x : Var) : String :=
+  let s := x.name ++ subscript x.id
+  if x.name.all fun c => c.isAlphanum || c == '_' || c == '\'' then s else "«" ++ s ++ "»"
 
 /-- The Lean predicate (`Wp.lean`) that says that an integer is in the type `t`:
     `isSInt32`, `isUInt8`, ... for 8, 16, 32 and 64 bits, else `isSInt n` or `isUInt n`. -/
@@ -67,7 +78,7 @@ def intPred (t : IntType) : String :=
 mutual
 
 /-- `t` as a Lean `Int`. `kinds` gives the kind of each name. -/
-partial def intTerm (kinds : String → Kind) : Term → String
+partial def intTerm (kinds : Var → Kind) : Term → String
   | .int n => Cert.int n
   | .var x => leanName x
   | .length a => s!"(Diva.Value.length {intTerm kinds a})"
@@ -77,7 +88,7 @@ partial def intTerm (kinds : String → Kind) : Term → String
   | t => propTerm kinds t
 
 /-- `t` as a Lean `Prop`: a boolean `b` is `b = true`, and `=` on booleans is `↔`. -/
-partial def propTerm (kinds : String → Kind) : Term → String
+partial def propTerm (kinds : Var → Kind) : Term → String
   | .bool b => if b then "True" else "False"
   | .var x => s!"({leanName x} = true)"
   | .and a b => s!"({propTerm kinds a} ∧ {propTerm kinds b})"
@@ -97,22 +108,17 @@ partial def propTerm (kinds : String → Kind) : Term → String
 end
 
 /-- The clauses `ts` joined by `∧`, or `True` if there are none. -/
-def conj (kinds : String → Kind) (ts : List Term) : String :=
+def conj (kinds : Var → Kind) (ts : List Term) : String :=
   match ts with
   | [] => "True"
   | _ => " ∧ ".intercalate (ts.map (propTerm kinds))
 
-/-- `i` with subscript digits: `12` gives `₁₂`. -/
-def subscript (i : Nat) : String :=
-  String.map (fun c => Char.ofNat (c.toNat - '0'.toNat + '₀'.toNat)) (toString i)
-
-/-- The names `arg₀`, `arg₁`, ... of the arguments, one for each name of `xs`.
-    (We use subcrtipts because to avoid name clashes) -/
-def argNames (xs : List String) : List String :=
-  (List.range xs.length).map (s!"arg{subscript ·}")
+/-- The names `arg0`, `arg1`, ... of the arguments, one for each name of `xs`. -/
+def argNames (xs : List Var) : List String :=
+  (List.range xs.length).map (s!"arg{·}")
 
 /-- The name `f` of the function in the call `f a₁ ... aₙ`, after its first argument. -/
-def calledName : Expr → Option String
+def calledName : Expr → Option Var
   | .var f => some f
   | .app g _ => calledName g
   | _ => none
@@ -120,7 +126,7 @@ def calledName : Expr → Option String
 /-- The body `e` of a function gives `()` at each of its ends, as a `void` function of C.
     `loops` are the functions defined by `let rec` around `e`: a call of one of them gives
     `()` if each end of its body does, and the other ends are checked. -/
-partial def givesUnit (e : Expr) (loops : List String := []) : Bool :=
+partial def givesUnit (e : Expr) (loops : List Var := []) : Bool :=
   match e with
   | .unit | .assign .. => true
   | .letin _ _ b => givesUnit b loops
@@ -130,10 +136,10 @@ partial def givesUnit (e : Expr) (loops : List String := []) : Bool :=
   | .app g _ => (calledName g).any loops.contains
   | _ => false
 
-/-- A global variable: a top-level `let x = ref v`. It is the ref at the address `loc`, which
-    holds an integer. `ty` is the type of that integer, if known. -/
+/-- A global variable: a top-level `let x = ref v`, whose name is `var`. It is the ref at the
+    address `loc`, which holds an integer. `ty` is the type of that integer, if known. -/
 structure Global where
-  name : String
+  var : Var
   loc : Nat
   ty : Option Ty
 
@@ -148,14 +154,14 @@ structure Scan where
   value : Option Value := none
   /-- The names defined before the item, with the global variables that they may write
       (`writes`). -/
-  fnWrites : List (String × List String) := []
+  fnWrites : List (Var × List Var) := []
 
 /-- The number of nodes of `e`. It is enough fuel for the interpreter, without calls. -/
 partial def size (e : Expr) : Nat := 1 + (e.kids.map size).sum
 
 /-- The names `x` of the writes `x := e` in `e`, and what the functions of `fns` that `e`
-    names write. A local ref with the name of a global variable counts too. -/
-partial def writes (fns : List (String × List String)) (e : Expr) : List String :=
+    names write. -/
+partial def writes (fns : List (Var × List Var)) (e : Expr) : List Var :=
   let here := match e with
     | .assign (.var x) _ => [x]
     | .var f => (fns.lookup f).getD []
@@ -178,7 +184,7 @@ def scan (items : List Item) : List Scan := Id.run do
   -- the values of the names so far that the interpreter computed
   let mut vals : Env := []
   -- what the names so far write
-  let mut fns : List (String × List String) := []
+  let mut fns : List (Var × List Var) := []
   for i in items do
     let r : Option (Value × Store) := match i, cur.store with
       | .decl (.val _ e) _ _, some μ =>
@@ -189,8 +195,7 @@ def scan (items : List Item) : List Scan := Id.run do
       | _, _ => none
     out := out.push { cur with value := r.map (·.1), fnWrites := fns }
     if let .decl b _ _ := i then
-      let e := match b with | .val _ e => e | .recFn _ _ e => e
-      fns := (b.name, writes fns e) :: fns
+      fns := (b.name, writes fns b.expr) :: fns
     match i, r with
     | .decl b _ info, some (v, μ') =>
       vals := (b.name, v) :: vals
@@ -208,74 +213,59 @@ def scan (items : List Item) : List Scan := Id.run do
 /-- The terms that say that the value of `x` has the type `ty`: `x` is in the machine
     integer type, such as `int` of C, or between `lo` and `hi` for the integers from `lo`
     to `hi`. None for the other types. -/
-def typeTerms (x : String) : Ty → List Term
+def typeTerms (x : Var) : Ty → List Term
   | .machine t => [.inRange t (.var x)]
   | .range lo hi => [.binop .le (.int lo) (.var x), .binop .le (.var x) (.int hi)]
   | _ => []
 
-/-- What a contract says about the global variables `gs`, for the store `μ`.
-    Gives three lists:
-    - `names`: the Lean name of each global's value. It is the global's name, or `g` followed
-      by the global's location (`g₀`, `g₁`, ...) if this name is in `avoid`. `funSpec` passes
-      the names of the parameters and of the result as `avoid`.
-    - `cells`: for each global at location `l` with value `x`, `μ[l]? = some [.int x]`.
-    - `types`: for each global with a known type, the terms that say that `x` has this type. -/
-def globalCells (gs : List Global) (avoid : List String) (μ : String) :
-    List String × List String × List Term :=
-  let names := gs.map fun g => if avoid.contains g.name then s!"g{subscript g.loc}" else g.name
-  let cells := (gs.zip names).map fun (g, x) => s!"{μ}[{g.loc}]? = some [.int {leanName x}]"
-  let types := (gs.zip names).flatMap fun (g, x) => (g.ty.map (typeTerms x)).getD []
-  (names, cells, types)
+/-- What a contract says about the global variables `gs`, for the store `μ`: for each global
+    at the location `l`, `μ[l]? = some [.int x]`, where `x` is the Lean name of the global.
+    Also gives the terms that say that the values of the globals have their types, for the
+    globals whose type is known. -/
+def globalCells (gs : List Global) (μ : String) : List String × List Term :=
+  let cells := gs.map fun g => s!"{μ}[{g.loc}]? = some [.int {leanName g.var}]"
+  let types := gs.flatMap fun g => (g.ty.map (typeTerms g.var)).getD []
+  (cells, types)
 
 /-- The globals of `gs` that aren't in `writes` keep their values: `μ'[l]? = μ[l]?` for the
     store `μ` before a call and `μ'` after it. -/
-def frame (gs : List Global) (writes : List String) : List String :=
-  (gs.filter (!writes.contains ·.name)).map fun g => s!"μ'[{g.loc}]? = μ[{g.loc}]?"
+def frame (gs : List Global) (writes : List Var) : List String :=
+  (gs.filter (!writes.contains ·.var)).map fun g => s!"μ'[{g.loc}]? = μ[{g.loc}]?"
 
-/-- The contract `sp` as a Lean term of type `FunSpec`. `xs` are the names of the
-    parameters in `sp`. Every name of `sp` must be one of `xs`, a global variable of `gs`,
-    or the result in `ensures`. The arguments and the result are `arg₀`, `arg₁`, ... and
-    `res₀`: a name of the program can't be one of them, because the parser doesn't accept
-    `₀`. `unitResult` says that the function gives `()` (`givesUnit`).
+/-- The contract `sp` of the function `f` as a Lean term of type `FunSpec`. `xs` are the
+    parameters of `f`. Every name of `sp` must be one of `xs`, a global variable of `gs`,
+    or the result in `ensures`. The arguments and the result are `arg0`, `arg1`, ... and
+    `res`. `unitResult` says that the function gives `()` (`givesUnit`).
 
     With global variables, `pre` and `post` also say that the store holds them, with values
     of their types. In `requires`, a global is its value before the call. In `ensures`, it is
     its value after the call. `post` also says that the globals that `f` doesn't write (they
     aren't in `writes`) keep their values (`frame`). -/
-def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := false)
-    (gs : List Global := []) (writes : List String := []) : Except String String := do
-  if xs.eraseDups.length != xs.length then
-    throw s!"the contract of `{f}` uses the same name for two parameters"
-  if xs.contains sp.result then
-    throw s!"the contract of `{f}` uses `{sp.result}` for a parameter and for the result"
-  let (gnames, cellsPre, gtypes) := globalCells gs (sp.result :: xs) "μ"
-  let (_, cellsPost, _) := globalCells gs (sp.result :: xs) "μ'"
-  let known := xs ++ gnames
-  let params := ", ".intercalate (xs.map (s!"`{·}`"))
-  for t in sp.requires do
-    for y in t.vars do
-      if !known.contains y then
-        throw s!"the contract of `{f}` uses `{y}` in `requires`, which isn't a parameter ({params})"
-  for t in sp.ensures do
-    for y in t.vars do
-      if !known.contains y && y != sp.result then
-        throw s!"the contract of `{f}` uses `{y}`, which isn't a parameter ({params}) or the result `{sp.result}`"
+def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
+    (gs : List Global := []) (writes : List Var := []) : Except String String := do
+  let gvars := gs.map (·.var)
+  -- a global variable that `scan` doesn't know, such as one that holds a list
+  for y in (sp.requires ++ sp.ensures).flatMap TermOf.vars do
+    if !xs.contains y && !gvars.contains y && y != sp.result then
+      throw s!"the contract of `{f}` uses `{y}`, which isn't a parameter or a global variable that holds an integer"
+  let (cellsPre, gtypes) := globalCells gs "μ"
+  let (cellsPost, _) := globalCells gs "μ'"
   let args := argNames xs
   let pattern := "[" ++ ", ".intercalate args ++ "]"
   -- the kind of each name: an `Int`, a `Bool`, or a list, which is the `Value` itself
   let kinds := kindOf (sp.requires ++ sp.ensures)
-  let binder (x : String) : String := match kinds x with
+  let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
-  let isValue (a x : String) : String := match kinds x with
+  let isValue (a : String) (x : Var) : String := match kinds x with
     | .int => s!"{a} = .int {leanName x}" | .bool => s!"{a} = .bool {leanName x}"
     | .list => s!"{a} = {leanName x} ∧ {leanName x}.isProperList = true"
   -- a function without parameters (`f(void)` in C) has the parameter `_`, and gets `()`
   let isArg := " ∧ ".intercalate ((args.zip xs).map fun (a, x) =>
-    if x == "_" then s!"{a} = .unit" else isValue a x)
-  let xs' := xs.filter (· != "_")
+    if x.anonymous then s!"{a} = .unit" else isValue a x)
+  let xs' := xs.filter (!·.anonymous)
   -- `∃ ys, parts`, without `∃` if there is no name
-  let exists_ (ys parts : List String) : String :=
+  let exists_ (ys : List Var) (parts : List String) : String :=
     let body := " ∧ ".intercalate (parts.filter (!·.isEmpty))
     if ys.isEmpty then body else s!"∃ {" ".intercalate (ys.map binder)}, {body}"
   -- the stores are named only if they are read
@@ -284,15 +274,15 @@ def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := fa
   let μpost := if fr.isEmpty then "_" else "μ"
   -- a function that gives `()` (a `void` function of C), and whose `ensures` don't name the
   -- result: the post says nothing about it. Otherwise the result has the kind of its name.
-  let post := if !unitResult || (sp.ensures.flatMap Term.vars).contains sp.result then
-      s!"| {pattern}, {μpost}, res₀, {μ'} => {exists_ (xs' ++ [sp.result] ++ gnames)
-        (cellsPost ++ fr ++ [isArg, isValue "res₀" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
+  let post := if !unitResult || (sp.ensures.flatMap TermOf.vars).contains sp.result then
+      s!"| {pattern}, {μpost}, res, {μ'} => {exists_ (xs' ++ [sp.result] ++ gvars)
+        (cellsPost ++ fr ++ [isArg, isValue "res" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
     else
-      s!"| {pattern}, {μpost}, _, {μ'} => {exists_ (xs' ++ gnames)
+      s!"| {pattern}, {μpost}, _, {μ'} => {exists_ (xs' ++ gvars)
         (cellsPost ++ fr ++ [isArg, conj kinds (gtypes ++ sp.ensures)])}"
   return s!"\{
     pre := fun
-      | {pattern}, {μ} => {exists_ (xs' ++ gnames)
+      | {pattern}, {μ} => {exists_ (xs' ++ gvars)
         (cellsPre ++ [isArg, conj kinds (gtypes ++ sp.requires)])}
       | _, _ => False
     post := fun
@@ -303,7 +293,7 @@ def funSpec (f : String) (xs : List String) (sp : Spec) (unitResult : Bool := fa
     the `requires` also say that each parameter has its type in `params`, and the
     `ensures` that the result has the type `result`. Every value of a C `int` is in the
     range of `int`, so a caller can prove these `requires`. -/
-def typedSpec (sp : Spec) (xs : List String) (params : List Ty) (result : Option Ty) : Spec :=
+def typedSpec (sp : Spec) (xs : List Var) (params : List Ty) (result : Option Ty) : Spec :=
   let paramTerms := (xs.zip params).flatMap fun (x, ty) => typeTerms x ty
   let resultTerms := match result with
     | some ty => typeTerms sp.result ty
@@ -319,52 +309,54 @@ def typedSpec (sp : Spec) (xs : List String) (params : List Ty) (result : Option
     - `post`: the `ensures` of `sp`. The code after the loop is in the body of `%loop`,
       so the result of `%loop` is the result of the function.
 
-    `unitResult` says that the function gives `()` (`givesUnit`). `xs` are the parameters of
-    the function. With the global variables `gs`, `pre` and `post` also say that the store
-    holds them (`globalCells`). The loop may change them, so `pre` drops the `requires` that
-    name them. `post` also says that the globals that the loop doesn't write (they aren't in
-    `writes`) keep their values (`frame`). -/
-def loopSpec (lps : List String) (sp : Spec) (inv : List Term) (unitResult : Bool)
-    (xs : List String := []) (gs : List Global := []) (writes : List String := []) : String :=
+    `unitResult` says that the function gives `()` (`givesUnit`). With the global variables
+    `gs`, `pre` and `post` also say that the store holds them (`globalCells`). The loop may
+    change them, so `pre` drops the `requires` that name them. `post` also says that the
+    globals that the loop doesn't write (they aren't in `writes`) keep their values
+    (`frame`). -/
+def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
+    (gs : List Global := []) (writes : List Var := []) : String :=
   let kinds := kindOf (sp.requires ++ sp.ensures ++ inv)
-  let (gnames, cellsPre, gtypes) := globalCells gs (sp.result :: xs ++ lps) "μ"
-  let (_, cellsPost, _) := globalCells gs (sp.result :: xs ++ lps) "μ'"
-  let requires := sp.requires.filter fun t => !t.vars.any (lps ++ gnames).contains
-  let binder (x : String) : String := match kinds x with
+  let gvars := gs.map (·.var)
+  let (cellsPre, gtypes) := globalCells gs "μ"
+  let (cellsPost, _) := globalCells gs "μ'"
+  let requires := sp.requires.filter fun t => !t.vars.any (lps ++ gvars).contains
+  let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
   -- `a` is the value of the name `x`
-  let isValue (a x : String) : String := match kinds x with
+  let isValue (a : String) (x : Var) : String := match kinds x with
     | .int => s!"{a} = .int {leanName x}" | .bool => s!"{a} = .bool {leanName x}"
     | .list => s!"{a} = {leanName x} ∧ {leanName x}.isProperList = true"
   -- the value of the name `x` in `ρ`
-  let inEnv (x : String) : String := match kinds x with
-    | .int => s!"ρ.lookup {Cert.str x} = some (.int {leanName x})"
-    | .bool => s!"ρ.lookup {Cert.str x} = some (.bool {leanName x})"
-    | .list => s!"ρ.lookup {Cert.str x} = some {leanName x} ∧ {leanName x}.isProperList = true"
+  let inEnv (x : Var) : String := match kinds x with
+    | .int => s!"ρ.lookup {Cert.var x} = some (.int {leanName x})"
+    | .bool => s!"ρ.lookup {Cert.var x} = some (.bool {leanName x})"
+    | .list => s!"ρ.lookup {Cert.var x} = some {leanName x} ∧ {leanName x}.isProperList = true"
   -- `∃ xs, parts`, without `∃` if there is no name
-  let exists_ (xs parts : List String) : String :=
+  let exists_ (xs : List Var) (parts : List String) : String :=
     let body := " ∧ ".intercalate parts
     if xs.isEmpty then body else s!"∃ {" ".intercalate (xs.map binder)}, {body}"
   -- `pre`: a loop that changes no local has the parameter `_`, and gets `()`
   let args := argNames lps
-  let isArg := (args.zip lps).map fun (a, x) => if x == "_" then s!"{a} = .unit" else isValue a x
-  let outerPre := ((requires ++ inv).flatMap Term.vars).eraseDups.filter
-    fun y => !lps.contains y && !gnames.contains y
-  let pre := exists_ (lps.filter (· != "_") ++ outerPre ++ gnames)
+  let isArg := (args.zip lps).map fun (a, x) =>
+    if x.anonymous then s!"{a} = .unit" else isValue a x
+  let outerPre := ((requires ++ inv).flatMap TermOf.vars).eraseDups.filter
+    fun y => !lps.contains y && !gvars.contains y
+  let pre := exists_ (lps.filter (!·.anonymous) ++ outerPre ++ gvars)
     (cellsPre ++ isArg ++ outerPre.map inEnv ++ [conj kinds (requires ++ inv ++ gtypes)])
   -- `post`: as in `funSpec`, the result is named only if `ensures` names it
-  let named := !unitResult || (sp.ensures.flatMap Term.vars).contains sp.result
-  let outerPost := (sp.ensures.flatMap Term.vars).eraseDups.filter
-    fun y => y != sp.result && !gnames.contains y
+  let named := !unitResult || (sp.ensures.flatMap TermOf.vars).contains sp.result
+  let outerPost := (sp.ensures.flatMap TermOf.vars).eraseDups.filter
+    fun y => y != sp.result && !gvars.contains y
   -- the stores are named only if they are read
   let fr := frame gs writes
   let (μ, μ') := if gs.isEmpty then ("_", "_") else ("μ", "μ'")
   let μpost := if fr.isEmpty then "_" else "μ"
   let post := if named then
-      s!"fun _ {μpost} res₀ {μ'} => {exists_ (outerPost ++ [sp.result] ++ gnames)
-        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res₀" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
-    else s!"fun _ {μpost} _ {μ'} => {exists_ (outerPost ++ gnames)
+      s!"fun _ {μpost} res {μ'} => {exists_ (outerPost ++ [sp.result] ++ gvars)
+        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
+    else s!"fun _ {μpost} _ {μ'} => {exists_ (outerPost ++ gvars)
       (cellsPost ++ fr ++ outerPost.map inEnv ++ [conj kinds (gtypes ++ sp.ensures)])}"
   -- `ρ` is named only if it is read
   let env := if outerPre.isEmpty && outerPost.isEmpty then "_" else "ρ"
@@ -374,32 +366,35 @@ def loopSpec (lps : List String) (sp : Spec) (inv : List Term) (unitResult : Boo
         | _, _ => False
       post := {post} }"
 
-/-- The loops of C in `e`: each function `%loop` defined by `let rec`, with its first
+/-- The loops of C in `e`: each function of `loops` defined by `let rec`, with its first
     parameter and its body. -/
-partial def cLoops : Expr → List (String × String × Expr)
+partial def cLoops (loops : List Var) : Expr → List (Var × Var × Expr)
   | .letrec g x b r =>
-    (if g.startsWith "%loop" then [(g, x, b)] else []) ++ cLoops b ++ cLoops r
-  | e => e.kids.flatMap cLoops
+    (if loops.contains g then [(g, x, b)] else []) ++ cLoops loops b ++ cLoops loops r
+  | e => e.kids.flatMap (cLoops loops)
+
+/-- The functions `%loop` of the loops of C in the item `i` (`ItemInfo.loops`). -/
+def loopFns (i : Item) : List Var := i.info.loops.map (·.1)
 
 /-- The Lean definition `loopContracts` of the contracts of the loops of `items`, by the
-    name of their function `%loop` (`loopSpec`), or `none` if there is no loop. A loop
+    id of their function `%loop` (`loopSpec`), or `none` if there is no loop. A loop
     without a `loop invariant` gets the invariant `True`. A loop in a function without a
     contract, or in a top-level expression, uses the empty contract: no `requires` and no
     `ensures`. `name` is the name of the Lean definition. `gss` gives the global variables
     before each item, and `fnss` the names before each item with what they write. -/
 def loopContractsDef (items : List Item) (name : String := "loopContracts")
-    (gss : List (List Global) := []) (fnss : List (List (String × List String)) := []) :
+    (gss : List (List Global) := []) (fnss : List (List (Var × List Var)) := []) :
     Option String :=
   let loops := items.zipIdx.flatMap fun (i, k) =>
     -- the code of the item, its contract, and its body after its parameters
-    let (e, sp, xs, inner) : Expr × Spec × List String × Expr := match i with
+    let (e, sp, xs, inner) : Expr × Spec × List Var × Expr := match i with
       | .decl (.val _ e) sp _ => (e, sp.getD {}, (splitLams e).1, (splitLams e).2)
       | .decl (.recFn _ x body) sp _ =>
         (body, sp.getD {}, x :: (splitLams body).1, (splitLams body).2)
       | .expr e _ => (e, {}, [], e)
     -- the contract, with the types of the parameters and of the result
     let sp := typedSpec sp xs i.info.params i.info.result
-    (cLoops e).map fun (ln, x, lb) =>
+    (cLoops (loopFns i) e).map fun (ln, x, lb) =>
       let lps := x :: (splitLams lb).1
       -- the invariant, and the types of the parameters of the loop
       let tys := (i.info.loops.lookup ln).getD []
@@ -407,19 +402,44 @@ def loopContractsDef (items : List Item) (name : String := "loopContracts")
         (i.invariants.lookup ln).getD []
       let gs := gss[k]?.getD []
       let ws := writes (fnss[k]?.getD []) lb
-      s!"  | {Cert.str ln} => some <| {loopSpec lps sp inv (givesUnit inner) xs gs ws}\n"
+      s!"  | {ln.id} => some <| {loopSpec lps sp inv (givesUnit inner) gs ws}\n"
   if loops.isEmpty then none
-  else some s!"/-- The contracts of the loops, by the name of their function `%loop`: the
+  else some s!"/-- The contracts of the loops, by the id of their function `%loop`: the
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
-def {name} : Contracts := fun
+def {name} : Contracts := fun f => match f.id with
 {String.join loops}  | _ => none
 "
 
+/-- A theorem of the file of `diva prove`. `Thm.text` gives its name in the file. -/
+inductive Thm where
+  /-- `f_body`: the proof obligation of the function `f`. -/
+  | body (f : Var)
+  /-- `f_correct`: `f` meets its contract. -/
+  | correct (f : Var)
+  /-- `f_safe` (`clauseChecks`): the body of `f` checked with no `ensures`. -/
+  | safe (f : Var)
+  /-- `f_ensuresi` (`clauseChecks`): the body of `f` checked with only its `i`-th `ensures`. -/
+  | ensures (f : Var) (i : Nat)
+  /-- `topi_wp`: the proof obligation of the `i`-th top-level expression. -/
+  | topWp (i : Nat)
+  /-- `topi_safe`: the `i`-th top-level expression runs without error. -/
+  | topSafe (i : Nat)
+  deriving DecidableEq, Repr
+
+/-- The name of the theorem in the Lean file. -/
+def Thm.text : Thm → String
+  | .body f => s!"{leanName f}_body"
+  | .correct f => s!"{leanName f}_correct"
+  | .safe f => s!"{leanName f}_safe"
+  | .ensures f i => s!"{leanName f}_ensures{i}"
+  | .topWp i => s!"top{i}_wp"
+  | .topSafe i => s!"top{i}_safe"
+
 /-- A theorem `thm` of `clauseChecks`, about the function `fn`. -/
 structure Check where
-  thm : String
-  fn : String
+  thm : Thm
+  fn : Var
   /-- The `ensures` checked, and its span if known. `none`: the body with no `ensures`. -/
   clause : Option (Term × Option Span)
 
@@ -429,13 +449,11 @@ structure State where
   out : Array String := #[]
   /-- The names defined so far, innermost first, with their value as a Lean term.
       `none` if the value isn't known (it isn't a function). -/
-  env : List (String × Option String) := []
-  /-- The Lean names of the functions with a contract so far, innermost first. -/
-  fns : List String := []
+  env : List (Var × Option String) := []
+  /-- The functions with a contract so far, innermost first. -/
+  fns : List Var := []
   /-- The Lean defs so far (`f_fn` and `f_val`), for `simp`. -/
   defs : List String := []
-  /-- The Lean names used so far for functions. -/
-  used : List String := []
   /-- How many top-level expressions `;; e` there were so far. -/
   exprs : Nat := 0
   /-- The contracts of the loops, as a Lean term of type `Contracts`:
@@ -443,33 +461,31 @@ structure State where
   contracts : String := ".none"
   /-- The Lean defs for `simp`, to unfold the contracts of the loops. -/
   loopSimps : List String := []
+  /-- The theorems of the file so far. -/
+  thms : Array Thm := #[]
   /-- The theorems of `clauseChecks` so far. -/
   checks : Array Check := #[]
   /-- The global variables before the current item (`scan`). -/
   globals : List Global := []
   /-- The names before the current item, with what they write (`scan`). -/
-  fnWrites : List (String × List String) := []
-
-/-- A Lean name for the function `f` that isn't used yet: `f`, `f'`, `f''`, ... -/
-partial def fresh (used : List String) (f : String) : String :=
-  if used.contains f then fresh used (f ++ "'") else f
+  fnWrites : List (Var × List Var) := []
 
 /-- The environment `env` as a Lean term, or the first name whose value isn't known. -/
-def envTerm (env : List (String × Option String)) : Except String String := do
+def envTerm (env : List (Var × Option String)) : Except Var String := do
   let entries ← env.mapM fun (y, v) => match v with
-    | some v => pure s!"({Cert.str y}, {v})"
+    | some v => pure s!"({Cert.var y}, {v})"
     | none => throw y
   return "[" ++ ", ".intercalate entries ++ "]"
 
-/-- The proof of `Verified S Γ` for the functions `Γ` (their Lean names, innermost
-    first), from their proof obligations `f_body`. -/
-def verified : List String → String
+/-- The proof of `Verified S Γ` for the functions `Γ` (innermost first), from their proof
+    obligations `f_body`. -/
+def verified : List Var → String
   | [] => "trivial"
-  | g :: Γ => s!"⟨{verified Γ}, {g}_body⟩"
+  | g :: Γ => s!"⟨{verified Γ}, {(Thm.body g).text}⟩"
 
-/-- The Lean list of the functions `Γ` (their Lean names, innermost first). -/
-def gamma (Γ : List String) : String :=
-  "[" ++ ", ".intercalate (Γ.map (· ++ "_fn")) ++ "]"
+/-- The Lean list of the functions `Γ` (innermost first). -/
+def gamma (Γ : List Var) : String :=
+  "[" ++ ", ".intercalate (Γ.map (leanName · ++ "_fn")) ++ "]"
 
 /-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`. -/
 def simpsOf (defs loopSimps : List String) : String :=
@@ -479,24 +495,22 @@ def simpsOf (defs loopSimps : List String) : String :=
      "lenV", "derefV", "assignV"] ++ loopSimps)
 
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
-    then `omega`. `xs` are the names of the parameters in the contract. `loops` says that
-    the function has loops (`split_subst_omega`). `gnames` are the Lean names of the values of
-    the global variables in the contract (`globalCells`): their equations `hg₀`, `hg₁`, ...
-    go to `simp`. -/
-def defaultProof (xs : List String) (simps : String) (kinds : String → Kind := fun _ => .int)
-    (loops : Bool := false) (gnames : List String := []) :
+    then `omega`. `xs` are the parameters. `loops` says that the function has loops
+    (`split_subst_omega`). `gvars` are the global variables in the contract (`globalCells`):
+    their equations `hg0`, `hg1`, ... go to `simp`. -/
+def defaultProof (xs : List Var) (simps : String) (kinds : Var → Kind := fun _ => .int)
+    (loops : Bool := false) (gvars : List Var := []) :
     String :=
-  let hgs := (List.range gnames.length).map (s!"hg{subscript ·}")
+  let hgs := (List.range gvars.length).map (s!"hg{·}")
   let simps := ", ".intercalate (simps :: hgs)
   let (vs, hs) := match xs with
     | [_] => (["va"], ["hva"])
-    | _ => ((argNames xs).map fun (a : String) => a.replace "arg" "va",
-      (argNames xs).map fun (a : String) => a.replace "arg" "hva")
+    | _ => ((List.range xs.length).map (s!"va{·}"), (List.range xs.length).map (s!"hva{·}"))
   -- a boolean or a list parameter: one case for each of its values
   -- (after `subst`, a list has the name of the argument: `va`)
   let cases := (xs.zip vs).filterMap fun (x, v) => match kinds x with
     | .int => none
-    | .bool => some s!"\n  cases {x}"
+    | .bool => some s!"\n  cases {leanName x}"
     | .list => some s!"\n  cases {v}"
   -- `simp` also simplifies `hpre`, so that `omega` sees the bounds of the types, such as
   -- `isSInt32 a`. With cases, each case also puts a value in `hpre`.
@@ -505,7 +519,7 @@ def defaultProof (xs : List String) (simps : String) (kinds : String → Kind :=
   -- a list parameter: the goals are about its tail too (`split_lists`)
   let last := if xs.any (kinds · == .list) then "split_lists"
     else if loops then "split_subst_omega" else "split_omega"
-  s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate ((xs.filter (· != "_")).map leanName ++ gnames.map leanName ++ hgs ++ hs)}, hpre⟩
+  s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate ((xs.filter (!·.anonymous)).map leanName ++ gvars.map leanName ++ hgs ++ hs)}, hpre⟩
   subst {" ".intercalate hs}{String.join cases}
   {simp}
   all_goals {last}"
@@ -515,41 +529,34 @@ def defaultProof (xs : List String) (simps : String) (kinds : String → Kind :=
     program, and `sp` is the empty contract. `inferred` says that the analysis
     inferred `sp`. `x` is its first parameter, and `body` is what
     comes after it. `proofs` gives the proofs of some proof obligations (`f_body`), as
-    tactics. The others get `defaultProof`. `loops` says that `f` has loops. Without
-    `theorems`, only `f_fn`. -/
-def withContract (proofs : List (String × String)) (st : State) (n f : String)
-    (s : Option String) (x : String) (body : Expr) (env : String) (sp : Spec)
+    tactics, by function. The others get `defaultProof`. `loops` says that `f` has loops.
+    Without `theorems`, only `f_fn`. -/
+def withContract (proofs : List (Var × String)) (st : State) (n : String) (f : Var)
+    (s : Option Var) (x : Var) (body : Expr) (env : String) (sp : Spec)
     (empty : Bool := false) (inferred : Bool := false) (loops : Bool := false)
     (info : ItemInfo := {}) (theorems : Bool := true) : Except String String := do
-  if let some g := sp.name then
-    if g != f then throw s!"the contract after `{f}` is about `{g}`"
   let (rest, inner) := splitLams body
-  let code := x :: rest
-  -- the names of the parameters in the contract: the ones of its header, if it has one
-  let xs := if sp.params.isEmpty then code else sp.params
-  if xs.length != code.length then
-    throw s!"the contract of `{f}` has {xs.length} parameters, but `{f}` has {code.length}"
+  let xs := x :: rest
   -- the contract, with the types of the parameters and of the result
   let sp := typedSpec sp xs info.params info.result
   let spec ← funSpec f xs sp (unitResult := givesUnit inner) (gs := st.globals)
     (writes := writes st.fnWrites body)
   let simps := simpsOf ((n ++ "_fn") :: st.defs) st.loopSimps
   let kw := if s.isSome then "let rec" else "let"
-  let gnames := (globalCells st.globals (sp.result :: xs) "μ").1
-  let proof := (proofs.lookup (n ++ "_body")).getD
-    (defaultProof xs simps (kindOf (sp.requires ++ sp.ensures)) loops gnames)
+  let proof := (proofs.lookup f).getD
+    (defaultProof xs simps (kindOf (sp.requires ++ sp.ensures)) loops (st.globals.map (·.var)))
   let restField := if rest.isEmpty then ""
-    else s!"\n  rest := [{", ".intercalate (rest.map Cert.str)}]"
+    else s!"\n  rest := [{", ".intercalate (rest.map Cert.var)}]"
   let what :=
     if empty then s!"without a contract: it gets the empty contract. Its proof
     says that `{f}` doesn't fail on integers"
     else if inferred then "with the contract that the analysis infers (`diva hints`)"
     else "with its contract"
-  let fnDef := s!"/-- `{kw} {f} {" ".intercalate code} = ...`, {what}. -/
+  let fnDef := s!"/-- `{kw} {f} {" ".intercalate (xs.map (·.name))} = ...`, {what}. -/
 def {n}_fn : RecFun where
-  name := {Cert.str f}
-  f := {match s with | some s => s!"some {Cert.str s}" | none => "none"}
-  x := {Cert.str x}{restField}
+  name := {Cert.var f}
+  f := {match s with | some s => s!"some {Cert.var s}" | none => "none"}
+  x := {Cert.var x}{restField}
   body := {Cert.expr inner}
   ρ := {env}
   spec := {spec}
@@ -557,22 +564,22 @@ def {n}_fn : RecFun where
   if !theorems then return fnDef
   return fnDef ++ s!"
 /-- The proof obligation of `{f}`. If the proof fails, write one by hand. -/
-theorem {n}_body : {n}_fn.BodyOk {st.contracts} {gamma st.fns} := by
+theorem {(Thm.body f).text} : {n}_fn.BodyOk {st.contracts} {gamma st.fns} := by
 {proof}
 
 /-- `{f}` meets its contract: every call of `{f}` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem {n}_correct : {n}_fn.Meets :=
-  RecFun.meets_of_verified (S := {st.contracts}) (Γ := {gamma st.fns}) ⟨{verified st.fns}, {n}_body⟩
+theorem {(Thm.correct f).text} : {n}_fn.Meets :=
+  RecFun.meets_of_verified (S := {st.contracts}) (Γ := {gamma st.fns}) ⟨{verified st.fns}, {(Thm.body f).text}⟩
 "
 
 /-- When Lean can't prove `{n}_body`: theorems that check the contract `sp` of `f` part by
     part, with `RecFun.BodyOkPost`. `{n}_safe` checks the body with no `ensures`, and
     `{n}_ensures{i}` with only the `i`-th `ensures`. -/
-def clauseChecks (st : State) (n f : String) (s : Option String) (x : String) (body : Expr)
+def clauseChecks (st : State) (n : String) (f : Var) (s : Option Var) (x : Var) (body : Expr)
     (sp : Spec) (info : ItemInfo) : Except String (String × List Check) := do
   let (rest, inner) := splitLams body
-  let xs := if sp.params.isEmpty then x :: rest else sp.params
+  let xs := x :: rest
   let typed := typedSpec sp xs info.params info.result
   -- the types of the result come first in `ensures`, and have no span
   let nTypes := typed.ensures.length - sp.ensures.length
@@ -580,24 +587,22 @@ def clauseChecks (st : State) (n f : String) (s : Option String) (x : String) (b
     (t, if i < nTypes then none else sp.ensuresSpans[i - nTypes]?)
   let b : Binding := if s.isSome then .recFn f x body else .val f (.lam x body)
   let kinds := kindOf (typed.requires ++ typed.ensures)
-  let gnames := (globalCells st.globals (sp.result :: xs) "μ").1
-  let parts := (none, "safe") :: clauses.zipIdx.map fun (c, i) => (some c, s!"ensures{i + 1}")
+  let parts := (none, Thm.safe f) :: clauses.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
   let mut checks : Array Check := #[]
-  for (c, suffix) in parts do
-    let thm := s!"{n}_{suffix}"
+  for (c, thm) in parts do
     let sp' := { sp with ensures := (c.map (·.1)).toList }
     let spec ← funSpec f xs (typedSpec sp' xs info.params none) (unitResult := givesUnit inner)
       (gs := st.globals) (writes := writes st.fnWrites body)
     -- the loops of `f` check its `ensures`, so they get contracts with only `sp'.ensures`
-    let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm ++ "_loops")
+    let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm.text ++ "_loops")
       [st.globals] [st.fnWrites]
     let (contracts, loopSimps) := match loops with
-      | some _ => (thm ++ "_loops", [thm ++ "_loops", "wpFun", "Expr.isLam", "splitLams"])
+      | some _ => (thm.text ++ "_loops", [thm.text ++ "_loops", "wpFun", "ExprOf.isLam", "splitLams"])
       | none => (st.contracts, st.loopSimps)
     texts := texts ++ loops.toArray
-    texts := texts.push s!"theorem {thm} : {n}_fn.BodyOkPost {contracts} {gamma st.fns} ({spec} : FunSpec).post := by
-{defaultProof xs (simpsOf ((n ++ "_fn") :: st.defs) loopSimps) kinds loops.isSome gnames}
+    texts := texts.push s!"theorem {thm.text} : {n}_fn.BodyOkPost {contracts} {gamma st.fns} ({spec} : FunSpec).post := by
+{defaultProof xs (simpsOf ((n ++ "_fn") :: st.defs) loopSimps) kinds loops.isSome (st.globals.map (·.var))}
 "
     checks := checks.push { thm, fn := f, clause := c }
   return ("\n".intercalate texts.toList, checks.toList)
@@ -619,6 +624,8 @@ def storeTerm (μ : Store) : Option String := do
     `e` assumes it, and must keep it. -/
 def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
     (start : Option Store := none) : String :=
+  let wpName := (Thm.topWp i).text
+  let safeName := (Thm.topSafe i).text
   let simps := simpsOf st.defs st.loopSimps
   let last := if loops then "split_subst_omega" else "split_omega"
   let doc (more : String) := s!"/-- The proof obligation of the top-level expression `{ppExpr e}`. Each call in it must
@@ -627,64 +634,65 @@ def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
   match st.globals.isEmpty, start.bind storeTerm with
   | true, _ =>
     s!"{doc ""}
-theorem top{i}_wp (μ : Store) :
+theorem {wpName} (μ : Store) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} μ := by
   simp [{simps}]
   all_goals {last}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
-theorem top{i}_safe (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ :=
-  Holds.of_wp {verified} (top{i}_wp μ)
+theorem {safeName} (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ :=
+  Holds.of_wp {verified} ({wpName} μ)
 "
   | false, some μ₀ =>
     s!"{doc " It runs from the store
     that the global variables make."}
-theorem top{i}_wp :
+theorem {wpName} :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} {μ₀} := by
   simp [{simps}]
   all_goals {last}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
-theorem top{i}_safe : Holds {Cert.expr e} (fun _ _ => True) {env} {μ₀} :=
-  Holds.of_wp {verified} top{i}_wp
+theorem {safeName} : Holds {Cert.expr e} (fun _ _ => True) {env} {μ₀} :=
+  Holds.of_wp {verified} {wpName}
 "
   | false, none =>
-    let (gnames, cells, gtypes) := globalCells st.globals [] "μ"
-    let hgs := (List.range gnames.length).map (s!"hg{subscript ·}")
-    let binders := " ".intercalate (gnames.map (s!"({leanName ·} : Int)"))
+    let gvars := st.globals.map (·.var)
+    let (cells, gtypes) := globalCells st.globals "μ"
+    let hgs := (List.range gvars.length).map (s!"hg{·}")
+    let binders := " ".intercalate (gvars.map (s!"({leanName ·} : Int)"))
     let globals := s!"top{i}_globals"
     s!"/-- The global variables hold integers of their types in the store `μ`. -/
 def {globals} (μ : Store) : Prop :=
   ∃ {binders}, {" ∧ ".intercalate (cells ++ [conj (fun _ => .int) gtypes])}
 
 {doc ""}
-theorem top{i}_wp (μ : Store) (hμ : {globals} μ) :
+theorem {wpName} (μ : Store) (hμ : {globals} μ) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ μ' => {globals} μ') {env} μ := by
-  obtain ⟨{", ".intercalate (gnames.map leanName ++ hgs)}, hpre⟩ := hμ
+  obtain ⟨{", ".intercalate (gvars.map leanName ++ hgs)}, hpre⟩ := hμ
   simp [{", ".intercalate (simps :: globals :: hgs)}] at hpre ⊢
   all_goals {last}
 
 /-- The top-level expression `{ppExpr e}` runs without error, and keeps the global
     variables. -/
-theorem top{i}_safe (μ : Store) (hμ : {globals} μ) :
+theorem {safeName} (μ : Store) (hμ : {globals} μ) :
     Holds {Cert.expr e} (fun _ μ' => {globals} μ') {env} μ :=
-  Holds.of_wp {verified} (top{i}_wp μ hμ)
+  Holds.of_wp {verified} ({wpName} μ hμ)
 "
 
 /-- The free names of the top-level declaration `b`. In `let rec f x = e`, `f` and `x`
     are bound in `e`. -/
-def declFreeNames : Binding → List String
+def declFreeNames : Binding → List Var
   | .val _ e => freeNames [] e
   | .recFn f x e => freeNames [f, x] e
 
 /-- The functions of `items` without a contract that are called by a function with a
     contract or with loop invariants, or by a function of this list. -/
-def calledWithoutContract (items : List Item) : List String :=
+def calledWithoutContract (items : List Item) : List Var :=
   let decls := items.filterMap fun
     | .decl b sp info => some (b, sp.isSome || !info.invariants.isEmpty)
     | .expr _ _ => none
   -- `called`: the functions found so far. Each step adds the ones that they call.
-  let step (called : List String) : List String :=
+  let step (called : List Var) : List Var :=
     called ++ (decls.flatMap fun (b, has) =>
       if has || called.contains b.name then
         (declFreeNames b).filter fun y =>
@@ -692,14 +700,15 @@ def calledWithoutContract (items : List Item) : List String :=
       else []).eraseDups
   (decls.foldl (fun called _ => step called) []).eraseDups
 
-/-- `st` with `text`, and with the `clauseChecks` of `f` if `diagnose` has `n`. -/
-def withChecks (diagnose : List String) (st : State) (n f : String) (s : Option String)
-    (x : String) (body : Expr) (sp : Spec) (info : ItemInfo) (text : String) :
+/-- `st` with `text`, and with the `clauseChecks` of `f` if `diagnose` has `f`. -/
+def withChecks (diagnose : List Var) (st : State) (n : String) (f : Var) (s : Option Var)
+    (x : Var) (body : Expr) (sp : Spec) (info : ItemInfo) (text : String) :
     Except String State := do
   let st' := { st with out := st.out.push text }
-  if !diagnose.contains n then return st'
+  if !diagnose.contains f then return st'
   let (checksText, cs) ← clauseChecks st n f s x body sp info
-  return { st' with out := st'.out.push checksText, checks := st'.checks ++ cs.toArray }
+  let thms := st'.thms ++ (cs.map (·.thm)).toArray
+  return { st' with out := st'.out.push checksText, checks := st'.checks ++ cs.toArray, thms }
 
 /-- `prove` on one top-level item. `called` are the functions without a contract that
     a function with a contract calls. `file` computes them with `calledWithoutContract`.
@@ -709,70 +718,80 @@ def withChecks (diagnose : List String) (st : State) (n f : String) (s : Option 
     the functions whose contract the analysis inferred (`SpecOfHints`). `diagnose`: see
     `fileWithChecks`. `sc` is what `scan` knows before the item: its global variables, and
     the value of a name that isn't a function. -/
-def item (proofs : List (String × String)) (called inferred diagnose : List String)
+def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose : List Var)
     (st : State) : Item × Scan → Except String State
   | (.expr e info, sc) =>
     let st := { st with globals := sc.globals, fnWrites := sc.fnWrites }
     let i := st.exprs + 1
-    let st' := { st with env := ("_", none) :: st.env, exprs := i }
+    let st' := { st with env := (Var.wild, none) :: st.env, exprs := i }
     -- an expression without loop invariants before the functions with a contract, or
     -- an expression after a name that isn't a function, gets no proof obligation. Nor does
     -- an expression in a file of `clauseChecks`.
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
-      return { st' with out := st'.out.push (topExpr st i e env (!(cLoops e).isEmpty) sc.store) }
+      let text := topExpr st i e env (!(cLoops info.loops.unzip.1 e).isEmpty) sc.store
+      return { st' with out := st'.out.push text, thms := st'.thms ++ #[.topWp i, .topSafe i] }
     | _, _ => return st'
   | (.decl b sp info, sc) => do
     let st := { st with globals := sc.globals, fnWrites := sc.fnWrites }
     let f := b.name
+    -- the theorems of a function with a contract, except in a file of `clauseChecks`
+    let theorems (f : Var) : Array Thm := if diagnose.isEmpty then #[.body f, .correct f] else #[]
     -- the function: its name if it can call itself, its parameter, and its body
-    let fn : Option (Option String × String × Expr) := match b with
+    let fn : Option (Option Var × Var × Expr) := match b with
       | .recFn f x body => some (some f, x, body)
       | .val _ (.lam x body) => some (none, x, body)
       | .val _ _ => none
+    let loops (body : Expr) : Bool := !(cLoops info.loops.unzip.1 body).isEmpty
     match fn, sp with
     | none, some _ => throw s!"`{f}` has a contract but isn't a function"
     | none, none => return { st with env := (f, sc.value.bind valueTerm) :: st.env }
     | some (s, x, body), sp =>
-      let n := fresh st.used f
-      let st := { st with used := n :: st.used }
+      let n := leanName f
       match envTerm st.env, sp with
       | .error y, some _ =>
-        let before := if y == "_" then "an expression `;; ...` comes before it"
+        let before := if y.anonymous then "an expression `;; ...` comes before it"
           else s!"`{y}`, defined before it, isn't a function"
         throw s!"`{f}` has a contract, but {before}: not supported yet"
       | .error _, none => return { st with env := (f, none) :: st.env }
       | .ok env, some sp =>
         let text ← withContract proofs st n f s x body env sp (inferred := inferred.contains f)
-          (loops := !(cLoops body).isEmpty) (info := info) (theorems := diagnose.isEmpty)
+          (loops := loops body) (info := info) (theorems := diagnose.isEmpty)
         let st ← withChecks diagnose st n f s x body sp info text
         return { st with env := (f, some s!"{n}_fn.clos") :: st.env,
-                         fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
+                         fns := f :: st.fns, defs := (n ++ "_fn") :: st.defs,
+                         thms := st.thms ++ theorems f }
       | .ok env, none =>
         if called.contains f || !info.invariants.isEmpty then
           let text ← withContract proofs st n f s x body env {} (empty := true)
-            (loops := !(cLoops body).isEmpty) (info := info)
-            (theorems := diagnose.isEmpty)
+            (loops := loops body) (info := info) (theorems := diagnose.isEmpty)
           let st ← withChecks diagnose st n f s x body {} info text
           return { st with env := (f, some s!"{n}_fn.clos") :: st.env,
-                           fns := n :: st.fns, defs := (n ++ "_fn") :: st.defs }
-        let sStr := match s with | some s => s!"(some {Cert.str s})" | none => "none"
+                           fns := f :: st.fns, defs := (n ++ "_fn") :: st.defs,
+                           thms := st.thms ++ theorems f }
+        let sStr := match s with | some s => s!"(some {Cert.var s})" | none => "none"
         let text := s!"/-- `{f}`, which has no contract. -/
-def {n}_val : Value := .clos {sStr} {Cert.str x} {Cert.expr body} {env}
+def {n}_val : Value := .clos {sStr} {Cert.var x} {Cert.expr body} {env}
 "
         return { st with out := st.out.push text, env := (f, some s!"{n}_val") :: st.env,
                          defs := (n ++ "_val") :: st.defs }
 
+/-- The Lean file that `diva prove` writes: its text, its theorems, and the theorems of
+    `clauseChecks` in it. -/
+structure Output where
+  text : String
+  thms : List Thm
+  checks : List Check
+
 /-- The Lean file for the program whose top-level items are `items`, or why there is
-    none. `proofs` gives the proofs of some proof obligations, as tactics. `inferred` are
-    the functions whose contract the analysis inferred. With `diagnose`, the Lean names of
-    some functions, the file has instead the `clauseChecks` of these functions, and no
-    other theorem. -/
-def fileWithChecks (items : List Item) (proofs : List (String × String) := [])
-    (inferred : List String := []) (diagnose : List String := []) :
-    Except String (String × List Check) := do
+    none. `proofs` gives the proofs of the proof obligations of some functions, as tactics.
+    `inferred` are the functions whose contract the analysis inferred. With `diagnose`, some
+    functions, the file has instead the `clauseChecks` of these functions, and no other
+    theorem. -/
+def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
+    (inferred : List Var := []) (diagnose : List Var := []) : Except String Output := do
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
-  let copy (e : Expr) : Expr := (Inline.expand true [] none [] e default).expr
+  let copy (e : Expr) : Expr := (Inline.expand [] [] none [] e default).expr
   let items := items.map fun
     | .decl (.val f e) sp info => .decl (.val f (copy e)) sp info
     | .decl (.recFn f x e) sp info => .decl (.recFn f x (copy e)) sp info
@@ -783,13 +802,13 @@ def fileWithChecks (items : List Item) (proofs : List (String × String) := [])
     (fnss := scans.map (·.fnWrites))
   let init : State := match loopDef with
     | some d => { out := #[d], contracts := "loopContracts",
-                  loopSimps := ["loopContracts", "wpFun", "Expr.isLam", "splitLams"] }
+                  loopSimps := ["loopContracts", "wpFun", "ExprOf.isLam", "splitLams"] }
     | none => {}
   let st ← (items.zip scans).foldlM (item proofs (calledWithoutContract items) inferred diagnose)
     init
   if st.fns.isEmpty && items.all (·.invariants.isEmpty) then
     throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
-  return (s!"import Diva.Verify.Wp
+  let text := s!"import Diva.Verify.Wp
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -797,11 +816,17 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-" ++ "\n".intercalate st.out.toList, st.checks.toList)
+" ++ "\n".intercalate st.out.toList
+  return { text, thms := st.thms.toList, checks := st.checks.toList }
 
 /-- `fileWithChecks` without checks. -/
-def file (items : List Item) (proofs : List (String × String) := [])
-    (inferred : List String := []) : Except String String :=
-  (fileWithChecks items proofs inferred).map (·.1)
+def file (items : List Item) (proofs : List (Var × String) := [])
+    (inferred : List Var := []) : Except String Output :=
+  fileWithChecks items proofs inferred
+
+/-- The theorems of the file `o` whose names are in `names`, such as the names that Lean's
+    errors give. Lean gives text: this reads the names back into theorems (`Thm.text`). -/
+def Output.named (o : Output) (names : List String) : List Thm :=
+  o.thms.filter fun t => names.contains t.text
 
 end Diva.Prove

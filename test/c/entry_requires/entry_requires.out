@@ -11,7 +11,7 @@ $ diva c opt entry_requires.c
 [exit 0]
 
 $ diva c hints entry_requires.c
-x#0 : ⊥
+x#6 : ⊥
 [exit 0]
 
 $ diva c cert --check entry_requires.c

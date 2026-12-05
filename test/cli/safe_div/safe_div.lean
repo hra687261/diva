@@ -6,14 +6,14 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letrec "g#0" "n#1" (.lam "x#2" (.ite (.binop .le (.var "n#1") (.int 0)) (.var "x#2") (.app (.app (.var "g#0") (.binop .sub (.var "n#1") (.int 1))) (.binop .add (.binop .mul (.var "x#2") (.var "x#2")) (.int 1))))) (.letin "d" (.app (.app (.var "g#0") (.int 3)) (.int 1)) (.letin "q" (.binop .div (.int 100) (.var "d")) (.letin "pos" (.lam "x#3" (.ite (.binop .gt (.var "x#3") (.int 0)) (.var "x#3") (.int 1))) (.letin "r" (.binop .div (.int 60) (.app (.var "pos") (.binop .sub (.int 0) (.int 5)))) (.binop .add (.var "q") (.var "r")))))))
+  (.letrec ⟨6, "g"⟩ ⟨7, "n"⟩ (.lam ⟨8, "x"⟩ (.ite (.binop .le (.var ⟨7, "n"⟩) (.int 0)) (.var ⟨8, "x"⟩) (.app (.app (.var ⟨6, "g"⟩) (.binop .sub (.var ⟨7, "n"⟩) (.int 1))) (.binop .add (.binop .mul (.var ⟨8, "x"⟩) (.var ⟨8, "x"⟩)) (.int 1))))) (.letin ⟨9, "d"⟩ (.app (.app (.var ⟨6, "g"⟩) (.int 3)) (.int 1)) (.letin ⟨10, "q"⟩ (.binop .div (.int 100) (.var ⟨9, "d"⟩)) (.letin ⟨12, "pos"⟩ (.lam ⟨11, "x"⟩ (.ite (.binop .gt (.var ⟨11, "x"⟩) (.int 0)) (.var ⟨11, "x"⟩) (.int 1))) (.letin ⟨13, "r"⟩ (.binop .div (.int 60) (.app (.var ⟨12, "pos"⟩) (.binop .sub (.int 0) (.int 5)))) (.binop .add (.var ⟨10, "q"⟩) (.var ⟨13, "r"⟩)))))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := [
-  ("n#1", { int := (.range (.fin 0) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("$g#0", { int := (.range (.fin 1) .posInf), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("x#2", { int := (.range (.fin 1) .posInf), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("x#3", { int := (.range (.fin (-5)) (.fin (-5))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
+  (.param ⟨7, "n"⟩, { int := (.range (.fin 0) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.result ⟨6, "g"⟩, { int := (.range (.fin 1) .posInf), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.param ⟨8, "x"⟩, { int := (.range (.fin 1) .posInf), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.param ⟨11, "x"⟩, { int := (.range (.fin (-5)) (.fin (-5))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

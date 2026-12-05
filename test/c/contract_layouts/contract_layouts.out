@@ -16,9 +16,9 @@ $ diva c opt contract_layouts.c
 [exit 0]
 
 $ diva c hints contract_layouts.c
-y#0 : 0
-z#1 : 0
-x#2 : 0
+y#6 : 0
+z#10 : 0
+x#14 : 0
 [exit 0]
 
 $ diva c cert --check contract_layouts.c
@@ -39,27 +39,27 @@ a possible counterexample may satisfy the constraints
   b - c ≤ -1
   1 ≤ a ≤ 2147483647
 where
- a := y
- b := Int.tdiv 10 y
- c := 10 / y
+ a := y₆
+ b := Int.tdiv 10 y₆
+ c := 10 / y₆
 prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -2147483649
   0 ≤ b ≤ 10
   1 ≤ a ≤ 2147483647
 where
- a := y
- b := Int.tdiv 10 y
- c := 10 / y
+ a := y₆
+ b := Int.tdiv 10 y₆
+ c := 10 / y₆
 prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 2147483648
   0 ≤ b ≤ 10
   1 ≤ a ≤ 2147483647
 where
- a := y
- b := Int.tdiv 10 y
- c := 10 / y
+ a := y₆
+ b := Int.tdiv 10 y₆
+ c := 10 / y₆
 prove.lean:95:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

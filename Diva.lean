@@ -2,6 +2,7 @@ import Diva.Core.Ast
 import Diva.Frontend.Desugar
 import Diva.Frontend.Overflow
 import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.Frontend.Sexp
 import Diva.Frontend.Lang
 import Diva.Core.Semantics

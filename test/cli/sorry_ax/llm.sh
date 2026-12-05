@@ -6,6 +6,6 @@ cat <<'JSON'
 {"proof": [
   "intro va μ ⟨x, hva, hpre⟩",
   "subst hva",
-  "simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]",
+  "simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]",
   "exact sorryAx _ false"]}
 JSON

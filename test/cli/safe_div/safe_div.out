@@ -11,10 +11,10 @@ $ diva opt safe_div.ml
 [exit 0]
 
 $ diva hints safe_div.ml
-n#1 : [0, 3]
-$g#0 : [1, +∞]
-x#2 : [1, +∞]
-x#3 : -5
+n#7 : [0, 3]
+$g#6 : [1, +∞]
+x#8 : [1, +∞]
+x#11 : -5
 [exit 0]
 
 $ diva cert --check safe_div.ml

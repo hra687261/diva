@@ -12,8 +12,8 @@ $ diva opt global_ref.ml
 
 $ diva hints global_ref.ml
 !0 : [0, +∞]
-x#0 : [1, 5]
-x#1 : 3
+x#7 : [1, 5]
+x#11 : 3
 [exit 0]
 
 $ diva cert --check global_ref.ml

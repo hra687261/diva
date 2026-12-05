@@ -67,7 +67,7 @@ def run (src : String) (file : Option String := none)
     (read : Reader := parseItemsLoc) (fuel : Nat) : Result :=
   withParse file src (read := read) fun e =>
     match eval fuel [] [] e with
-    | .ok v _ => { out := [Report.clean (toString v)] }
+    | .ok v _ => { out := [toString v] }
     | .err k _ => { err := [s!"runtime error: {ppErr k}"], code := 1 }
     | .outOfFuel => { err := ["out of fuel"], code := 1 }
 
@@ -86,16 +86,22 @@ def place (src : String) (file : Option String) : Span → String :=
 def print (src : String) (file : Option String := none)
     (read : Reader := parseItemsLoc) : Result :=
   withParse file src (read := read) fun e =>
-    { out := [Report.clean (toString e)] }
+    { out := [toString e] }
 
 /-- The program that `read` reads in `src`, with a call of each entry point of `entries`,
     and the values of the arguments of these calls (`withEntries`). The values come from
-    the types of the parameters, `types` (from the OCaml frontend). -/
+    the types of the parameters, `types` (from the OCaml frontend). Also gives the join
+    points of C (`Program.joins`). -/
 def readEntries (read : Reader) (src : String) (file : Option String)
-    (types : List TypeHint) (entries : List String) : Except Result (LExpr × AEnv Itv) :=
-  match read.lexpr src with
+    (types : List TypeHint) (entries : List String) :
+    Except Result (LExpr × AEnv Itv × List Var) :=
+  match read.program src types with
   | .error msg => .error (parseError file msg)
-  | .ok ⟨e, l⟩ => (withEntries entries types e l).mapError fun msg => { err := [msg], code := 1 }
+  | .ok p =>
+    let ⟨e, l⟩ := p.lexpr
+    match withEntries entries p.types p.next e l with
+    | .ok (le, σ) => .ok (le, σ, p.joins)
+    | .error msg => .error { err := [msg], code := 1 }
 
 /-- `diva check`: parse the program `src`, and print the places where the analysis
     says it may fail, with their positions in `file` (see `Report.report`). Exit with
@@ -109,19 +115,17 @@ def check (src : String) (file : Option String := none)
     (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   match readEntries read src file types entries with
   | .error r => r
-  | .ok (⟨e, l⟩, σ) =>
+  | .ok (⟨e, l⟩, σ, joins) =>
     let H := inferHints σ e (depth := depth)
     let msgs := Report.report σ e (l := l) (place := place src file) (code := Span.text src)
-      (depth := depth) (fuel := fuel)
-    let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel)
+      (depth := depth) (fuel := fuel) (joins := joins)
+    let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel) (joins := joins)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
-/-- `e` contains a `let rec` whose name isn't in `invs`. The C frontend turns each C loop
-    into a `let rec`, and `invs` lists the loops that have a `loop invariant`. -/
-partial def hasLoop (invs : List String) (e : Expr) : Bool :=
-  match e with
-  | .letrec f _ a b => !invs.contains f || hasLoop invs a || hasLoop invs b
-  | e => e.kids.any (hasLoop invs)
+/-- The item has a loop of C without a `loop invariant`: a function of `info.loops` that
+    has no entry in `info.invariants`. -/
+def hasLoop (info : ItemInfo) : Bool :=
+  info.loops.any fun (f, _) => (info.invariants.lookup f).isNone
 
 /-- A line for each item of `src` that `prove` checks and that has a loop without an
     invariant: `prove` uses the invariant `True`, which is often not enough. `prove`
@@ -133,12 +137,12 @@ def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun
-    | .decl (.val f e) sp info | .decl (.recFn f _ e) sp info =>
-      if (sp.isSome || !info.invariants.isEmpty) && hasLoop (info.invariants.map (·.1)) e then
-        some (note s!"`{Report.clean f}`")
+    | .decl b sp info =>
+      if (sp.isSome || !info.invariants.isEmpty) && hasLoop info then
+        some (note s!"`{b.name}`")
       else none
-    | .expr e info =>
-      if !info.invariants.isEmpty && hasLoop (info.invariants.map (·.1)) e then
+    | .expr _ info =>
+      if !info.invariants.isEmpty && hasLoop info then
         some (note "the program")
       else none
 
@@ -151,9 +155,9 @@ def brokenRequires (src : String) (file : Option String := none)
     (fuel : Option Nat := none) : List String :=
   match readEntries read src file types [] with
   | .error _ => []
-  | .ok (⟨e, l⟩, σ) =>
+  | .ok (⟨e, l⟩, σ, joins) =>
     Report.brokenRequires σ e (l := l) (place := place src file) (code := Span.text src)
-      (depth := depth) (fuel := fuel)
+      (depth := depth) (fuel := fuel) (joins := joins)
 
 /-- `diva check --oracle`: parse the program `src`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
@@ -164,8 +168,8 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : S
     (fuel : Option Nat := none) : m Result :=
   match readEntries read src file types entries with
   | .error r => return r
-  | .ok (⟨e, l⟩, σ) => do
-    let rs ← Oracle.consult oracle σ e rounds (file.map fun f => ⟨f, src, l⟩) depth fuel
+  | .ok (⟨e, l⟩, σ, joins) => do
+    let rs ← Oracle.consult oracle σ e rounds (file.map fun f => ⟨f, src, l⟩) depth fuel joins
     let shown := rs.zipIdx.flatMap fun (r, i) =>
       [s!"round {i + 1}: the oracle proposes"] ++
         (match r.error with
@@ -175,8 +179,8 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : S
         [if r.accepted then "accepted" else "rejected"]
     let fixed := (rs.getLast?.map (·.hints)).getD []
     let H := inferHints σ e fixed (depth := depth)
-    let msgs := Report.report σ e fixed l (place src file) (Span.text src) depth fuel
-    let fails := Report.mayFailUnproved σ e fixed depth fuel
+    let msgs := Report.report σ e fixed l (place src file) (Span.text src) depth fuel joins
+    let fails := Report.mayFailUnproved σ e fixed depth fuel joins
     return { out := shown ++ msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
 /-- `diva opt`: parse the program `src`, optimise it using what the analysis knows
@@ -192,9 +196,9 @@ def opt (src : String) (infer : Bool := false) (file : Option String := none)
   | .error msg => parseError file msg
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items depth).1 else items
-    let e := (resolve [] (Item.toExpr items)).run' {}
+    let e := Item.toExpr items
     let H := inferHints ([] : AEnv Itv) e (depth := depth)
-    { out := [Report.clean (toString (Opt.opt H (!mayFail H [] e) [] e))] }
+    { out := [toString (Opt.opt H (!mayFail H [] e) [] e)] }
 
 /-- `diva opt --cert`: like `opt`, but print the certificate of the optimisation
     (`Cert.optCertificate`): a Lean file stating that the program and its optimised
@@ -205,20 +209,20 @@ def optCert (src : String) (infer : Bool := false) (file : Option String := none
   | .error msg => parseError file msg
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items depth).1 else items
-    let e := (resolve [] (Item.toExpr items)).run' {}
+    let e := Item.toExpr items
     { out := [Cert.optCertificate (inferHints ([] : AEnv Itv) e (depth := depth)) e] }
 
 /-- `diva hints`: parse the program `src`, infer its hints, and print them, one per
     line, as `name : values`. A hint gives the values that a function parameter can
     take, or that a function can return: `$f` is the result of the function `f`.
-    Names keep their `#n` suffix: it makes them unique, and hints are keyed by name.
+    Each name is followed by `#` and its id, which makes it unique (`HintKey.text`).
     With `entries`, as for `check`. -/
 def hints (src : String) (file : Option String := none)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (depth : Nat := 5) : Result :=
   match readEntries read src file types entries with
   | .error r => r
-  | .ok (⟨e, _⟩, σ) =>
+  | .ok (⟨e, _⟩, σ, _) =>
     let H := inferHints σ e (ext := true) (depth := depth)
     { out := H.map fun (x, a) => s!"{x} : {a}" }
 
@@ -241,10 +245,11 @@ def cert (src : String) (file : Option String := none)
 /-- The items of `src` for `prove`, and the functions whose contract the analysis inferred
     (`SpecOfHints`, with `infer`). -/
 def proveItems (src : String) (infer : Bool) (read : Reader) (depth : Nat) :
-    Except String (List Item × List String) := do
-  let items ← read.items src
+    Except String (List Item × List Var) := do
+  let p ← read.program src
+  let items := p.items.map (·.1)
   let (items, inferred) := if infer then SpecOfHints.inferContracts items depth else (items, [])
-  let items := if infer then SpecOfHints.inferInvariants items depth else items
+  let items := if infer then SpecOfHints.inferInvariants items p.next depth else items
   return (items, inferred)
 
 /-- `diva prove`: parse the program `src`, and print the Lean file (`Prove.file`) that
@@ -260,32 +265,33 @@ def prove (src : String) (infer : Bool := false) (file : Option String := none)
   | .error msg => parseError file msg
   | .ok (items, inferred) =>
     match Prove.file items (inferred := inferred) with
-    | .ok f => { out := [f] }
+    | .ok o => { out := [o.text] }
     | .error msg => { err := [msg], code := 1 }
 
-/-- When Lean rejects the file `leanFile` of `prove` with `errors`: the file of the
-    `Prove.clauseChecks` of the functions whose proof fails, and these checks. -/
-def clauseFile (src leanFile errors : String) (infer : Bool := false)
-    (read : Reader := parseItemsLoc) (depth : Nat := 5) : Option (String × List Prove.Check) :=
-  let failing := (ProveOracle.failing leanFile errors).map (·.dropEnd 5 |>.toString)
-  if failing.isEmpty then none else
+/-- When Lean rejects the file of `prove` with `errors`: the file of the
+    `Prove.clauseChecks` of the functions whose proof fails. -/
+def clauseFile (src errors : String) (infer : Bool := false)
+    (read : Reader := parseItemsLoc) (depth : Nat := 5) : Option Prove.Output :=
   match proveItems src infer read depth with
   | .error _ => none
-  | .ok (items, inferred) =>
+  | .ok (items, inferred) => do
+    let o ← (Prove.file items (inferred := inferred)).toOption
+    let failing := ProveOracle.failing o errors
+    if failing.isEmpty then none
     (Prove.fileWithChecks items (inferred := inferred) (diagnose := failing)).toOption
 
 /-- The parts of the contracts that Lean can't prove, from its `errors` on the file
-    `checkFile` of `clauseFile`. -/
-def clauseMessages (src file checkFile errors : String) (checks : List Prove.Check) :
-    List String :=
-  let thms := ProveOracle.withErrors checkFile errors
+    `o` of `clauseFile`. -/
+def clauseMessages (src file : String) (o : Prove.Output) (errors : String) : List String :=
+  let checks := o.checks
+  let thms := ProveOracle.withErrors o errors
   let failed := checks.filter (thms.contains ·.thm)
   (checks.map (·.fn)).eraseDups.flatMap fun f =>
     let mine := failed.filter (·.fn == f)
     if mine.any (·.clause.isNone) then [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
     else mine.filterMap fun c => c.clause.map fun
       | (_, some sp) => s!"{place src (some file) sp}: `{f}` may not meet `{Span.text src sp}`"
-      | (t, none) => s!"`{f}` may not meet `ensures {Prove.propTerm (fun _ => .int) t}`"
+      | (t, none) => s!"`{f}` may not meet `ensures {condText (t.toExpr)}`"
 
 /-- `diva prove --oracle`: build the Lean file of `src` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with
@@ -315,17 +321,20 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : String → m (Except String (List Item)) := fun s => pure (parseItems s))
+    (reread : String → m (Except String (List Src.Item × List Item)) :=
+      fun s => pure (parseItemsLoc.both s))
     (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
   | .error msg => return parseError file msg
   | .ok located =>
-    let items := located.map (·.1)
+    let items ← match programOf src located with
+      | .ok p => pure (p.items.map (·.1))
+      | .error msg => return parseError file msg
     if ContractOracle.toSpecify items |>.isEmpty then
       let msg := if ContractOracle.noContract items then "the program has no function"
         else "the functions called by the functions with a contract have one: use `diva prove`"
       return { err := [msg], code := 1 }
-    let r ← ContractOracle.consult lang oracle lean reread src located rounds
+    let r ← ContractOracle.consult lang oracle lean reread src located items rounds
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then
@@ -342,7 +351,8 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     (rounds : Nat) (src : String)
     (file : Option String := none) (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : String → m (Except String (List Item)) := fun s => pure (parseItems s))
+    (reread : String → m (Except String (List Src.Item × List Item)) :=
+      fun s => pure (parseItemsLoc.both s))
     (save : String → m (List String) := fun prog => pure ["", prog]) : m Result := do
   match read src with
   | .error msg => return parseError file msg

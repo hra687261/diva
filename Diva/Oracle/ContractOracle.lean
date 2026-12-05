@@ -31,30 +31,30 @@ namespace Diva.ContractOracle
 
 export Prove (calledWithoutContract)
 
-/-- The item `i` without its contract. -/
-def code : Item → Item
+/-- The item `i` of the source without its contract. -/
+def code : Src.Item → Src.Item
   | .decl b _ invs => .decl b none invs
   | i => i
 
 /-- The functions of `items`: the declarations `let rec f x = ...` and `let f x = ...`. -/
-def functions (items : List Item) : List String :=
+def functions (items : List (ItemOf α S)) : List α :=
   items.filterMap fun
     | .decl (.recFn f _ _) _ _ | .decl (.val f (.lam ..)) _ _ => some f
     | _ => none
 
 /-- No item of `items` has a contract. -/
-def noContract (items : List Item) : Bool :=
+def noContract (items : List (ItemOf α S)) : Bool :=
   items.all fun | .decl _ sp _ => sp.isNone | .expr _ _ => true
 
 /-- The functions of `items` that need a contract: `calledWithoutContract`, or all the functions if no
     function has a contract. -/
-def toSpecify (items : List Item) : List String :=
+def toSpecify (items : List Item) : List Var :=
   if noContract items then functions items else calledWithoutContract items
 
 /-- `cs` maps function names to new contracts. The edits insert each contract before
     its function in C, after it otherwise. Error if a name of `cs` isn't a function
     without a contract. -/
-def contractEdits (l : Lang) (src : String) (items : List (Item × Loc))
+def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
     (cs : List (String × String)) : Except String (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
     -- `i == code i`: the item `i` has no contract
@@ -153,7 +153,7 @@ structure Outcome where
 
 /-- Why `items'` is rejected before Lean runs: it changes the code or a contract of
     `items`. This can still happen: a contract can close its comment and add code. -/
-def changes (items items' : List Item) : Option String :=
+def changes (items items' : List Src.Item) : Option String :=
   if items.map code != items'.map code then some "it changes the code"
   else (items.zip items').findSome? fun
     | (.decl b (some sp) _, .decl _ sp' _) =>
@@ -166,28 +166,29 @@ def describe (texts : List (String × String)) : List String :=
 
 /-- What Lean can't prove in the file of `diva prove`, one line per theorem with an error
     (`ProveOracle.withErrors`). `f_body` is the proof that `f` meets its contract, and
-    `topi_wp` the proof that a top-level expression doesn't fail. -/
-def unproved (file errors : String) : List String :=
-  (ProveOracle.withErrors file errors).map fun name =>
-    if name.endsWith "_body" then
-      s!"`{name.dropEnd 5}` may not meet its contract"
-    else if name.startsWith "top" then
-      "a top-level expression: a call may break a `requires`"
-    else s!"`{name}`"
+    `topi_wp` the proof that a top-level expression doesn't fail. `o` is the file. -/
+def unproved (o : Prove.Output) (errors : String) : List String :=
+  (ProveOracle.withErrors o errors).map fun
+    | .body f => s!"`{f}` may not meet its contract"
+    | .topWp _ | .topSafe _ => "a top-level expression: a call may break a `requires`"
+    | t => s!"`{t.text}`"
 
 /-- Ask `oracle` until Lean accepts the program, at most `rounds` times.
-    - `read`: reads a program, in the language of the file.
+    - `read`: reads a program, in the language of the file: its items as in the source,
+      and after the frontend (`Reader.both`).
     - `ask`: the question, given the previous answer and why it was rejected.
     - `edit`: the texts of an answer, by function, and the program with them.
-    - `changes`: why a program is rejected before Lean runs.
+    - `changes`: why a program is rejected before Lean runs, from its items in the source.
     - `lean`: Lean's errors on a file, or `none`.
-    - `blocks`: whether an error in this theorem rejects the answer. By default, every
-      error does. An error outside every theorem always does. -/
+    - `blocks`: whether an error in this theorem rejects the answer, given the items after
+      the frontend. By default, every error does. An error outside every theorem always
+      does. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (read : String → m (Except String (List Item))) (ask : Option (String × String) → String)
+    (read : String → m (Except String (List Src.Item × List Item)))
+    (ask : Option (String × String) → String)
     (edit : String → Except String (List (String × String) × String))
-    (changes : List Item → Option String) (rounds : Nat)
-    (blocks : String → Bool := fun _ => true) : m Outcome :=
+    (changes : List Src.Item → Option String) (rounds : Nat)
+    (blocks : List Item → Prove.Thm → Bool := fun _ _ => true) : m Outcome :=
   go rounds 1 none []
 where
   go : Nat → Nat → Option (String × String) → List String → m Outcome
@@ -203,33 +204,37 @@ where
         let reject (why line : String) := go k (i + 1) (some (answer, why)) (log ++ [line])
         match ← read prog with
         | .error msg => reject s!"DIVA can't read the program: {msg}" "rejected: DIVA can't read the program"
-        | .ok items' =>
-          if let some why := changes items' then reject why s!"rejected: {why}"
+        | .ok (src', items') =>
+          if let some why := changes src' then reject why s!"rejected: {why}"
           else match Prove.file items' with
             | .error msg => reject msg s!"rejected: {msg}"
-            | .ok file =>
-              match ← lean file with
+            | .ok out =>
+              match ← lean out.text with
               | none => return ⟨log ++ ["accepted"], some prog, ""⟩
               | some errors =>
-                let names := ProveOracle.withErrors file errors
-                if !names.isEmpty && !names.any blocks then
+                let thms := ProveOracle.withErrors out errors
+                if !thms.isEmpty && !thms.any (blocks items') then
                   return ⟨log ++ ["accepted"], some prog, ""⟩
                 -- what Lean can't prove, then Lean's errors
-                let what := unproved file errors
+                let what := unproved out errors
                 let why := "\n".intercalate (what ++ ["Lean's errors:", errors])
                 reject why ("\n".intercalate ("rejected by Lean" :: what.map ("  " ++ ·)))
 
 /-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), until Lean accepts
-    them. `src` is in the language `l`. `items` are the items of `src`, with their
-    positions. `read` is as in `consultWith`. -/
+    them. `src` is in the language `l`. `located` are the items of `src` in the source,
+    with their positions, and `items` the items after the frontend. `read` is as in
+    `consultWith`. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
-    (lean : String → m (Option String)) (read : String → m (Except String (List Item)))
-    (src : String) (items : List (Item × Loc)) (rounds : Nat) : m Outcome :=
-  let plain := items.map (·.1)
+    (lean : String → m (Option String))
+    (read : String → m (Except String (List Src.Item × List Item)))
+    (src : String) (located : List (Src.Item × Loc)) (items : List Item) (rounds : Nat) :
+    m Outcome :=
+  let plain := located.map (·.1)
   let edit (answer : String) := do
     let cs ← Answer.texts "contracts" answer
-    return (cs, Splice.apply src (← contractEdits l src items cs))
-  consultWith oracle lean read (prompt l src (toSpecify plain) (noContract plain)) edit
+    return (cs, Splice.apply src (← contractEdits l src located cs))
+  consultWith oracle lean read
+    (prompt l src ((toSpecify items).map (·.name)) (noContract items)) edit
     (changes plain) rounds
 
 end Diva.ContractOracle

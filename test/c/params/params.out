@@ -11,10 +11,10 @@ $ diva c opt params.c
 [exit 0]
 
 $ diva c hints params.c
-x#0 : ⊥
-y#1 : ⊥
-x#2 : ⊥
-x#3 : ⊥
+x#6 : ⊥
+y#7 : ⊥
+x#11 : ⊥
+x#16 : ⊥
 [exit 0]
 
 $ diva c cert --check params.c
@@ -39,9 +39,9 @@ params.c:6:25-29: `1 / x`: may overflow 32-bit integers (result: [-∞, +∞])
 [exit 1]
 
 $ diva c hints --entry avg,safe,inv params.c
-x#0 : [-2147483648, 2147483647]
-y#1 : [-2147483648, 2147483647]
-x#2 : [-2147483648, 2147483647]
-x#3 : [-2147483648, 2147483647]
+x#6 : [-2147483648, 2147483647]
+y#7 : [-2147483648, 2147483647]
+x#11 : [-2147483648, 2147483647]
+x#16 : [-2147483648, 2147483647]
 [exit 0]
 

@@ -7,66 +7,66 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let abs x = ...`, with its contract. -/
-def abs_fn : RecFun where
-  name := "abs"
+def abs₇_fn : RecFun where
+  name := ⟨7, "abs"⟩
   f := none
-  x := "x"
-  body := (.ite (.binop .lt (.var "x") (.int 0)) (.binop .sub (.int 0) (.var "x")) (.var "x"))
+  x := ⟨6, "x"⟩
+  body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨6, "x"⟩)) (.var ⟨6, "x"⟩))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ True
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r ≥ x) ∧ (r ≥ (0 - x))))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₈ : Int), arg0 = .int x₆ ∧ res = .int r₈ ∧ ((r₈ ≥ 0) ∧ ((r₈ ≥ x₆) ∧ (r₈ ≥ (0 - x₆))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
-theorem abs_body : abs_fn.BodyOk .none [] := by
-  intro va μ ⟨x, hva, hpre⟩
+theorem abs₇_body : abs₇_fn.BodyOk .none [] := by
+  intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem abs_correct : abs_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, abs_body⟩
+theorem abs₇_correct : abs₇_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, abs₇_body⟩
 
 /-- `let dist a = ...`, with its contract. -/
-def dist_fn : RecFun where
-  name := "dist"
+def dist₁₀_fn : RecFun where
+  name := ⟨10, "dist"⟩
   f := none
-  x := "a"
-  body := (.app (.var "abs") (.binop .sub (.var "a") (.int 10)))
-  ρ := [("abs", abs_fn.clos)]
+  x := ⟨9, "a"⟩
+  body := (.app (.var ⟨7, "abs"⟩) (.binop .sub (.var ⟨9, "a"⟩) (.int 10)))
+  ρ := [(⟨7, "abs"⟩, abs₇_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ True
+      | [arg0], _ => ∃ (a₉ : Int), arg0 = .int a₉ ∧ True
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (result ≥ 0)
+      | [arg0], _, res, _ => ∃ (a₉ : Int) (result₁₁ : Int), arg0 = .int a₉ ∧ res = .int result₁₁ ∧ (result₁₁ ≥ 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
-theorem dist_body : dist_fn.BodyOk .none [abs_fn] := by
-  intro va μ ⟨a, hva, hpre⟩
+theorem dist₁₀_body : dist₁₀_fn.BodyOk .none [abs₇_fn] := by
+  intro va μ ⟨a₉, hva, hpre⟩
   subst hva
-  simp [dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem dist_correct : dist_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [abs_fn]) ⟨⟨trivial, abs_body⟩, dist_body⟩
+theorem dist₁₀_correct : dist₁₀_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [abs₇_fn]) ⟨⟨trivial, abs₇_body⟩, dist₁₀_body⟩
 
 /-- The proof obligation of the top-level expression `(dist 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [dist_fn, abs_fn] (.app (.var "dist") (.int 3)) (fun _ _ => True) [("dist", dist_fn.clos), ("abs", abs_fn.clos)] μ := by
-  simp [dist_fn, abs_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [dist₁₀_fn, abs₇_fn] (.app (.var ⟨10, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨10, "dist"⟩, dist₁₀_fn.clos), (⟨7, "abs"⟩, abs₇_fn.clos)] μ := by
+  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(dist 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var "dist") (.int 3)) (fun _ _ => True) [("dist", dist_fn.clos), ("abs", abs_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [dist_fn, abs_fn]) ⟨⟨trivial, abs_body⟩, dist_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨10, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨10, "dist"⟩, dist₁₀_fn.clos), (⟨7, "abs"⟩, abs₇_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [dist₁₀_fn, abs₇_fn]) ⟨⟨trivial, abs₇_body⟩, dist₁₀_body⟩ (top1_wp μ)

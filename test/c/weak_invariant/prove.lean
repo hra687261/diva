@@ -6,51 +6,51 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- The contracts of the loops, by the name of their function `%loop`: the
+/-- The contracts of the loops, by the id of their function `%loop`: the
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
-def loopContracts : Contracts := fun
-  | "%loop" => some <| fun ρ => {
+def loopContracts : Contracts := fun f => match f.id with
+  | 12 => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁], _ => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ (i ≤ n))
+        | [arg0, arg1], _ => ∃ (i₁₃ : Int) (s₁₄ : Int) (n₆ : Int), arg0 = .int i₁₃ ∧ arg1 = .int s₁₄ ∧ ρ.lookup ⟨6, "n"⟩ = some (.int n₆) ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 1000)) ∧ (isSInt32 i₁₃) ∧ (isSInt32 s₁₄) ∧ ((0 ≤ i₁₃) ∧ (i₁₃ ≤ n₆))
         | _, _ => False
-      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n)) }
+      post := fun _ _ res _ => ∃ (n₆ : Int) (result₂₀ : Int), ρ.lookup ⟨6, "n"⟩ = some (.int n₆) ∧ res = .int result₂₀ ∧ (isSInt32 result₂₀) ∧ (result₂₀ = (2 * n₆)) }
   | _ => none
 
 /-- `let twice n = ...`, with its contract. -/
-def twice_fn : RecFun where
-  name := "twice"
+def twice₁₉_fn : RecFun where
+  name := ⟨19, "twice"⟩
   f := none
-  x := "n"
-  body := (.letin "s" (.int 0) (.letin "i" (.int 0) (.letrec "%loop" "i" (.lam "s" (.ite (.binop .lt (.var "i") (.var "n")) (.letin "s" (.letin "%r" (.binop .add (.var "s") (.int 2)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.letin "i" (.letin "%r" (.binop .add (.var "i") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.app (.var "%loop") (.var "i")) (.var "s")))) (.letin "%call" .unit (.letin "i" (.var "i") (.letin "s" (.var "s") (.var "s")))))) (.app (.app (.var "%loop") (.var "i")) (.var "s")))))
+  x := ⟨6, "n"⟩
+  body := (.letin ⟨7, "s"⟩ (.int 0) (.letin ⟨8, "i"⟩ (.int 0) (.letrec ⟨12, "%loop"⟩ ⟨13, "i"⟩ (.lam ⟨14, "s"⟩ (.ite (.binop .lt (.var ⟨13, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨16, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "s"⟩) (.int 2)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨18, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "i"⟩) (.int 1)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨18, "i"⟩)) (.var ⟨16, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "i"⟩ (.var ⟨13, "i"⟩) (.letin ⟨10, "s"⟩ (.var ⟨14, "s"⟩) (.var ⟨10, "s"⟩)))))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨8, "i"⟩)) (.var ⟨7, "s"⟩)))))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | [arg0], _ => ∃ (n₆ : Int), arg0 = .int n₆ ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n))
+      | [arg0], _, res, _ => ∃ (n₆ : Int) (result₂₀ : Int), arg0 = .int n₆ ∧ res = .int result₂₀ ∧ (isSInt32 result₂₀) ∧ (result₂₀ = (2 * n₆))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice_body : twice_fn.BodyOk loopContracts [] := by
-  intro va μ ⟨n, hva, hpre⟩
+theorem twice₁₉_body : twice₁₉_fn.BodyOk loopContracts [] := by
+  intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [twice₁₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice_correct : twice_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, twice_body⟩
+theorem twice₁₉_correct : twice₁₉_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, twice₁₉_body⟩
 
 /-- The proof obligation of the top-level expression `(twice 5)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [twice_fn] (.app (.var "twice") (.int 5)) (fun _ _ => True) [("twice", twice_fn.clos)] μ := by
-  simp [twice_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [twice₁₉_fn] (.app (.var ⟨19, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨19, "twice"⟩, twice₁₉_fn.clos)] μ := by
+  simp [twice₁₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var "twice") (.int 5)) (fun _ _ => True) [("twice", twice_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [twice_fn]) ⟨trivial, twice_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨19, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨19, "twice"⟩, twice₁₉_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [twice₁₉_fn]) ⟨trivial, twice₁₉_body⟩ (top1_wp μ)

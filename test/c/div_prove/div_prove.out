@@ -11,7 +11,7 @@ $ diva c opt div_prove.c
 [exit 0]
 
 $ diva c hints div_prove.c
-a#0 : 3
+a#6 : 3
 [exit 0]
 
 $ diva c cert --check div_prove.c

@@ -15,7 +15,7 @@ proved yet: `check` says so when only this analysis shows that a program can't f
 #guard (check "let a = Array.make 10 0 in for i = 0 to 9 do a.(i) <- i done; a.(5)").out ==
   [Report.unprovedSafe]
 #guard (hints "let a = Array.make 10 0 in for i = 0 to 9 do a.(i) <- i done; a.(5)").out ==
-  ["!0 : [0, 9]", "!0.length : 10", "i#1 : [0, 10]", "$%for#0 : ()"]
+  ["!0 : [0, 9]", "!0.length : 10", "i#10 : [0, 10]", "$%for#9 : ()"]
 #guard (check "Array.make (0 - 1) 0").out == ["`Array.make (0 - 1) 0`: the length may be negative (-1)"]
 
 -- what is read is what was written: here `true` too

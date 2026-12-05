@@ -6,7 +6,7 @@ import Diva.AbsInt.Infer
 `opt H E σ e` rewrites `e` using the facts of the analysis, in an abstract environment
 `σ` describing the values of the free variables of `e`.
 
-Constant folding: an expression that is pure (`Expr.pure`: it terminates and
+Constant folding: an expression that is pure (`ExprOf.pure`: it terminates and
 doesn't change the store), that can't fail (`mayFail`), and whose value the
 analysis knows exactly, becomes that value.
 
@@ -20,7 +20,7 @@ Unused names: `let x = e1 in e2` becomes `e2` when `e1` is pure, can't fail, and
 optimised `e2` doesn't use `x`. For example, `assert c; e2` becomes `e2` when `c` is
 certainly `true`.
 
-Erased checks: with `E`, when `c` is a check (`Expr.isCheck`), `assert c` becomes `()`,
+Erased checks: with `E`, when `c` is a check (`ExprOf.isCheck`), `assert c` becomes `()`,
 and `assert c; e2` becomes `e2`. This is correct only for a program that never fails:
 then `c` gives `true` whenever it is run.
 
@@ -91,7 +91,7 @@ def leftIdentity (H : Hints A) (σ : AEnv A) (op : BinOp) (a b : Expr) : Bool :=
 
 /-- The abstract environment of the body of `fun x -> b`, or of `let rec f x = b`
     (`s = some f`): `x` at `⊤`, and `f` as `aeval` gives it. -/
-def bodyEnv (H : Hints A) (σ : AEnv A) (s : Option String) (x : String) (b : Expr) :
+def bodyEnv (H : Hints A) (σ : AEnv A) (s : Option Var) (x : Var) (b : Expr) :
     AEnv A :=
   match s with
   | none => (x, AVal.top) :: σ
@@ -99,14 +99,14 @@ def bodyEnv (H : Hints A) (σ : AEnv A) (s : Option String) (x : String) (b : Ex
 
 /-- `e` is a check: made of literals, names, operators and `if`. A check finishes,
     doesn't change the store, and its errors are not exceptions. -/
-def _root_.Diva.Expr.isCheck : Expr → Bool
+def _root_.Diva.ExprOf.isCheck : Expr → Bool
   | .int _ | .bool _ | .unit | .var _ | .nil => true
   | .binop _ a b => a.isCheck && b.isCheck
   | .ite c t e => c.isCheck && t.isCheck && e.isCheck
   | _ => false
 
 /-- The errors of `e` are fatal: `e` is a check, or `assert c` where `c` is a check. -/
-def _root_.Diva.Expr.onlyFatal : Expr → Bool
+def _root_.Diva.ExprOf.onlyFatal : Expr → Bool
   | .assert c => c.isCheck
   | e => e.isCheck
 
@@ -119,7 +119,7 @@ def afterAssert (σ : AEnv A) : Expr → AEnv A
 
 /-- `e` optimised. The environments are those of `aeval`, except for function
     bodies (`bodyEnv`). With `E` (erase), every `assert c` where `c` is a check
-    (`Expr.isCheck`) becomes `()`. This is correct only for a program that never fails
+    (`ExprOf.isCheck`) becomes `()`. This is correct only for a program that never fails
     (`opt_erase_correct`). -/
 def opt (H : Hints A) (E : Bool) (σ : AEnv A) (e : Expr) : Expr :=
   match constOf H σ e with

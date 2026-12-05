@@ -11,11 +11,11 @@ $ diva ocaml opt contracts.ml
 [exit 0]
 
 $ diva ocaml hints contracts.ml
-a#0 : true
-b#1 : true
-l#3 : list of [1, 2] (length [0, 2])
-$length#2 : [0, 4611686018427387903]
-l#4 : [3; 4]
+a#6 : true
+b#7 : true
+l#11 : list of [1, 2] (length [0, 2])
+$length#10 : [0, 4611686018427387903]
+l#16 : [3; 4]
 [exit 0]
 
 $ diva ocaml cert --check contracts.ml

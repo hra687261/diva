@@ -23,6 +23,9 @@ open AbsInt
 /-- `s` as a Lean string literal. -/
 def str (s : String) : String := s.quote
 
+/-- `v` as a Lean term of type `Var`: `⟨3, "x"⟩`. -/
+def var (v : Var) : String := s!"⟨{v.id}, {str v.name}⟩"
+
 /-- `n` as a Lean term of type `Int`, in parentheses if it is negative. -/
 def int (n : Int) : String := if n < 0 then s!"({n})" else toString n
 
@@ -35,16 +38,16 @@ def expr : Expr → String
   | .int n => s!"(.int {int n})"
   | .bool b => s!"(.bool {b})"
   | .unit => ".unit"
-  | .var x => s!"(.var {str x})"
+  | .var x => s!"(.var {var x})"
   | .app f a => s!"(.app {expr f} {expr a})"
-  | .lam x b => s!"(.lam {str x} {expr b})"
-  | .letin x a b => s!"(.letin {str x} {expr a} {expr b})"
-  | .letrec f x a b => s!"(.letrec {str f} {str x} {expr a} {expr b})"
+  | .lam x b => s!"(.lam {var x} {expr b})"
+  | .letin x a b => s!"(.letin {var x} {expr a} {expr b})"
+  | .letrec f x a b => s!"(.letrec {var f} {var x} {expr a} {expr b})"
   | .ite c t e => s!"(.ite {expr c} {expr t} {expr e})"
   | .binop op a b => s!"(.binop {binOp op} {expr a} {expr b})"
   | .nil => ".nil"
   | .cons a b => s!"(.cons {expr a} {expr b})"
-  | .matchList s n x xs c => s!"(.matchList {expr s} {expr n} {str x} {str xs} {expr c})"
+  | .matchList s n x xs c => s!"(.matchList {expr s} {expr n} {var x} {var xs} {expr c})"
   | .assert c => s!"(.assert {expr c})"
   | .alloc site n v => s!"(.alloc {site} {expr n} {expr v})"
   | .get a i => s!"(.get {expr a} {expr i})"
@@ -56,8 +59,8 @@ def expr : Expr → String
   | .assign r v => s!"(.assign {expr r} {expr v})"
   | .ctor t v => s!"(.ctor {str t} {expr v})"
   | .raise v => s!"(.raise {expr v})"
-  | .tryw a k h => s!"(.tryw {expr a} {str k} {expr h})"
-  | .ctorCase s t x h m => s!"(.ctorCase {expr s} {str t} {str x} {expr h} {expr m})"
+  | .tryw a k h => s!"(.tryw {expr a} {var k} {expr h})"
+  | .ctorCase s t x h m => s!"(.ctorCase {expr s} {str t} {var x} {expr h} {expr m})"
 
 def bound : Bound → String
   | .negInf => ".negInf"
@@ -77,11 +80,18 @@ def flat (a : Flat Itv) : String :=
   s!"list := {a.list}, fn := {a.fn}, loc := {a.loc}, ctor := {a.ctor}{sites}, " ++
   s!"len := {itv a.len} }"
 
+/-- `k` as a Lean term of type `HintKey`. -/
+def hintKey : HintKey → String
+  | .param x => s!".param {var x}"
+  | .result f => s!".result {var f}"
+  | .cell s => s!".cell {s}"
+  | .len s => s!".len {s}"
+
 /-- `H` as a Lean term of type `Hints Itv`, one hint per line. -/
 def hints (H : Hints Itv) : String :=
   match H with
   | [] => "[]"
-  | _ => "[\n" ++ ",\n".intercalate (H.map fun (x, a) => s!"  ({str x}, {flat a})") ++ "]"
+  | _ => "[\n" ++ ",\n".intercalate (H.map fun (k, a) => s!"  ({hintKey k}, {flat a})") ++ "]"
 
 /-- The certificate of `e`, with the hints `H`: a Lean file stating that `e` never
     fails. `none` if `mayFail` says `e` may fail with `H`. -/

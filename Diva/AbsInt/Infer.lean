@@ -21,8 +21,8 @@ and `opt` use them. The claims are:
 `down` then shrinks them back to their claims, as long as they still cover them,
 which recovers some of what widening lost.
 
-Hints are keyed by name. The parser gives every parameter and recursive function a
-name of its own (`resolve`), so each gets its own hint.
+Hints are keyed by `Var`. The frontend gives every name its own `Var` (`Resolve`), so
+each parameter and each recursive function gets its own hint.
 
 For a call `f a`, `a` becomes a claim on the parameter of the function called, when
 the code shows that function (`callee`). In `g b a`, `b` is a claim on `g`'s first
@@ -38,18 +38,18 @@ variable {A : Type} [NumDomain A]
 
 /-- The parameters of the nested `fun`s at the start of `b`.
     For `fun y -> fun z -> e` it gives `[y, z]`. If `b` is not a `fun`, it gives `[]`. -/
-def lamParams : Expr → List String
+def lamParams : Expr → List Var
   | .lam y b => y :: lamParams b
   | _ => []
 
 /-- Each variable bound to a function known from the code, with its parameters
-    (`[]`: a variable bound to anything else, which hides an outer one). -/
-abbrev Callees := List (String × List String)
+    (`[]`: a variable bound to anything else). -/
+abbrev Callees := List (Var × List Var)
 
 /-- The parameters `f` has not received yet: for `let rec g x y = ...`, `g` gives
     `[x, y]` and `g b` gives `[y]`. `[]` if the code doesn't show which function `f`
     is (e.g. `f` is a parameter). -/
-def callee (C : Callees) : Expr → List String
+def callee (C : Callees) : Expr → List Var
   | .lam x b => x :: lamParams b
   | .var f => (C.lookup f).getD []
   -- A call `f b`. The argument `b` goes to the first parameter in `callee C f`.
@@ -64,7 +64,7 @@ def lastResOpt (ext : Bool) (H : Hints A) (σ : AEnv A) (b : Expr) : Flat A :=
 
 /-- What each hint must cover, in one pass over `e`. It goes where the optimistic
     analysis goes, with the same environments. -/
-def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → List (String × Flat A)
+def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → List (HintKey × Flat A)
   | .binop _ a b | .cons a b => claims ext H C σ a ++ claims ext H C σ b
   | .matchList s n x xs c =>
     let vs := aevalM true ext H σ s
@@ -79,7 +79,7 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
   | .lam x b => claims ext H ((x, []) :: C) ((x, AVal.ofFlat (H.param x)) :: σ) b
   | .app f a =>
     let arg := match callee C f with
-      | x :: _ => [(x, (aevalM true ext H σ a).flat)]
+      | x :: _ => [(.param x, (aevalM true ext H σ a).flat)]
       | [] => []
     arg ++ claims ext H C σ f ++ claims ext H C σ a
   | .letrec f x b e2 =>
@@ -88,7 +88,7 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
       ⟨H.param x, restPres H b, H.result f, false, Flat.ctorV⟩
     let σb := (x, AVal.ofFlat S.pre) :: (f, AVal.summary S) :: σ
     let Cb := (x, []) :: (f, x :: lamParams b) :: C
-    ("$" ++ f, lastResOpt ext H σb b) :: claims ext H Cb σb b ++
+    (.result f, lastResOpt ext H σb b) :: claims ext H Cb σb b ++
       claims ext H ((f, x :: lamParams b) :: C) ((f, AVal.summary S) :: σ) e2
   | .ite c t e =>
     let ac := aevalM true ext H σ c
@@ -96,17 +96,17 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
       (if ac.tt then ((σ.assume c true).map (claims ext H C · t)).getD [] else []) ++
       (if ac.ff then ((σ.assume c false).map (claims ext H C · e)).getD [] else [])
   -- a value written to the store: a claim on the contents of each site written to
-  | .ref site v => (s!"!{site}", (aevalM true ext H σ v).flat) :: claims ext H C σ v
+  | .ref site v => (.cell site, (aevalM true ext H σ v).flat) :: claims ext H C σ v
   | .alloc site n v =>
-    (s!"!{site}", (aevalM true ext H σ v).flat) ::
-      (s!"!{site}.length", (aevalM true ext H σ n).flat) ::
+    (.cell site, (aevalM true ext H σ v).flat) ::
+      (.len site, (aevalM true ext H σ n).flat) ::
         claims ext H C σ n ++ claims ext H C σ v
   | .assign r v =>
     let av := (aevalM true ext H σ v).flat
-    ((aevalM true ext H σ r).refs.map (s!"!{·}", av)) ++ claims ext H C σ r ++ claims ext H C σ v
+    ((aevalM true ext H σ r).refs.map (.cell ·, av)) ++ claims ext H C σ r ++ claims ext H C σ v
   | .set a i v =>
     let av := (aevalM true ext H σ v).flat
-    ((aevalM true ext H σ a).arrs.map (s!"!{·}", av)) ++ claims ext H C σ a ++
+    ((aevalM true ext H σ a).arrs.map (.cell ·, av)) ++ claims ext H C σ a ++
       claims ext H C σ i ++ claims ext H C σ v
   | .deref a | .len a | .listLen a | .assert a | .raise a => claims ext H C σ a
   | .get a i => claims ext H C σ a ++ claims ext H C σ i
@@ -123,15 +123,15 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
       (if vs.mayBeOtherCtor c then claims ext H C (σ.bind s (vs.withoutCtor c)) m else [])
   | .int _ | .bool _ | .unit | .var _ | .nil => []
 
-/-- The hint keys of `e`: its parameters, `$f` for each recursive function `f`, for
-    each allocation site `s`, `!s` (the contents) and, for an array, `!s.length`. -/
-def hintKeys : Expr → List String
-  | .lam x b => x :: hintKeys b
-  | .letrec f x b e2 => x :: ("$" ++ f) :: hintKeys b ++ hintKeys e2
+/-- The hint keys of `e`: its parameters, the result of each recursive function, and for
+    each allocation site, its contents and, for an array, its lengths. -/
+def hintKeys : Expr → List HintKey
+  | .lam x b => .param x :: hintKeys b
+  | .letrec f x b e2 => .param x :: .result f :: hintKeys b ++ hintKeys e2
   | .app a b | .letin _ a b | .binop _ a b | .cons a b => hintKeys a ++ hintKeys b
   | .ite c t e | .matchList c t _ _ e => hintKeys c ++ hintKeys t ++ hintKeys e
-  | .ref site v => s!"!{site}" :: hintKeys v
-  | .alloc site n v => s!"!{site}" :: s!"!{site}.length" :: hintKeys n ++ hintKeys v
+  | .ref site v => .cell site :: hintKeys v
+  | .alloc site n v => .cell site :: .len site :: hintKeys n ++ hintKeys v
   | .assign a b | .get a b => hintKeys a ++ hintKeys b
   | .set a i v => hintKeys a ++ hintKeys i ++ hintKeys v
   | .deref a | .len a | .listLen a | .assert a | .raise a => hintKeys a

@@ -8,16 +8,16 @@ unsigned.c:13:3-15:3: `for (int k = 0; k < 10; k++) { total = hash(total, k); }`
 [exit 1]
 
 $ diva c opt unsigned.c
-(let total = (ref (4294967296 mod 4294967296)) in (let hash = (fun h -> (fun c -> ((((((h * 31) + 4294967296) mod 4294967296) + ((c + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296))) in (let u = (4294967296 mod 4294967296) in (let u = (((u - 1) + 4294967296) mod 4294967296) in (let v = (4294967295 mod 4294967296) in (let %join = (fun k -> (let u = (((u + (4294967299 mod 4294967296)) + 4294967296) mod 4294967296) in (let back = (let %c = v in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let back%if = (if ((((4294967295 mod 4294967296) + 4294967296) mod 4294967296) > 5) then (let back = (let %r = (back * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in back) else back) in (let back = back%if in (let %c = (((((((((let %c = (!total mod 100) in %c) + 4294967296) mod 4294967296) + u) + 4294967296) mod 4294967296) + ((back + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))))) in (let rec %loop k = (if (k < 10) then (let _ = (total := ((hash !total) k)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop k))) else (%join k)) in (%loop 0))))))))
+(let total = (ref (4294967296 mod 4294967296)) in (let hash = (fun h -> (fun c -> ((((((h * 31) + 4294967296) mod 4294967296) + ((c + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296))) in (let u = (4294967296 mod 4294967296) in (let u = (((u - 1) + 4294967296) mod 4294967296) in (let v = (4294967295 mod 4294967296) in (let %join = (fun k -> (let u = (((u + (4294967299 mod 4294967296)) + 4294967296) mod 4294967296) in (let back = (let %c = v in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let back = (if ((((4294967295 mod 4294967296) + 4294967296) mod 4294967296) > 5) then (let back = (let %r = (back * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in back) else back) in (let back = back in (let %c = (((((((((let %c = (!total mod 100) in %c) + 4294967296) mod 4294967296) + u) + 4294967296) mod 4294967296) + ((back + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))))) in (let rec %loop k = (if (k < 10) then (let _ = (total := ((hash !total) k)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop k))) else (%join k)) in (%loop 0))))))))
 [exit 0]
 
 $ diva c hints unsigned.c
 !0 : [0, 4294967295]
-h#0 : [0, 4294967295]
-c#1 : [0, 9]
-k#2 : 10
-k#4 : [0, 10]
-$%loop#3 : [-2147483648, 2147483647]
+h#7 : [0, 4294967295]
+c#8 : [0, 9]
+k#16 : 10
+k#28 : [0, 10]
+$%loop#27 : [-2147483648, 2147483647]
 [exit 0]
 
 $ diva c cert --check unsigned.c

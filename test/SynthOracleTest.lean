@@ -2,8 +2,8 @@ import Diva.Cli.Commands
 
 open Diva SynthOracle Lean
 
-/-- The items of `src`. -/
-def items (src : String) : List Item := (parseItems src).toOption.getD []
+/-- The items of `src`, as in the source. -/
+def items (src : String) : List Src.Item := (parseItemsLoc.srcItems src).toOption.getD []
 
 /-- An answer with the bodies `bs`, by function. -/
 def answer (bs : List (String × String)) : String :=

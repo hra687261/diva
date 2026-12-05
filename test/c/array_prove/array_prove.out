@@ -11,13 +11,13 @@ $ diva c opt array_prove.c
 [exit 0]
 
 $ diva c hints array_prove.c
-x#0 : 1
+x#6 : 1
 !0 : [0, 3]
 !0.length : 3
-i#1 : 2
+i#16 : 2
 !1 : [0, 7]
 !1.length : 3
-i#2 : 0
+i#22 : 0
 !2 : 0
 !2.length : 3
 [exit 0]
@@ -35,6 +35,6 @@ prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 3
 where
- a := i
+ a := i₂₂
 [exit 1]
 

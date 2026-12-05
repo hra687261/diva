@@ -7,28 +7,28 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let add x = ...`, with its contract. -/
-def add_fn : RecFun where
-  name := "add"
+def add₉_fn : RecFun where
+  name := ⟨9, "add"⟩
   f := none
-  x := "x"
-  body := (.letin "r" (.ref 0 (.int 1)) (.letin "_" (.assign (.var "r") (.binop .add (.deref (.var "r")) (.var "x"))) (.deref (.var "r"))))
+  x := ⟨6, "x"⟩
+  body := (.letin ⟨7, "r"⟩ (.ref 0 (.int 1)) (.letin ⟨8, "_"⟩ (.assign (.var ⟨7, "r"⟩) (.binop .add (.deref (.var ⟨7, "r"⟩)) (.var ⟨6, "x"⟩))) (.deref (.var ⟨7, "r"⟩))))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x < 100))
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((0 ≤ x₆) ∧ (x₆ < 100))
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (result = (x + 1))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (result₁₀ : Int), arg0 = .int x₆ ∧ res = .int result₁₀ ∧ (result₁₀ = (x₆ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
-theorem add_body : add_fn.BodyOk .none [] := by
-  intro va μ ⟨x, hva, hpre⟩
+theorem add₉_body : add₉_fn.BodyOk .none [] := by
+  intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [add_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem add_correct : add_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, add_body⟩
+theorem add₉_correct : add₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, add₉_body⟩

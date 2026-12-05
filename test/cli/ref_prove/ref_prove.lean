@@ -6,12 +6,12 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letin "add" (.lam "x#0" (.letin "%requires" (.assert (.ite (.binop .le (.int 0) (.var "x#0")) (.binop .lt (.var "x#0") (.int 100)) (.bool false))) (.letin "r" (.ref 0 (.int 1)) (.letin "_" (.assign (.var "r") (.binop .add (.deref (.var "r")) (.var "x#0"))) (.deref (.var "r")))))) (.var "add"))
+  (.letin ⟨9, "add"⟩ (.lam ⟨6, "x"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.ite (.binop .le (.int 0) (.var ⟨6, "x"⟩)) (.binop .lt (.var ⟨6, "x"⟩) (.int 100)) (.bool false))) (.letin ⟨7, "r"⟩ (.ref 0 (.int 1)) (.letin ⟨8, "_"⟩ (.assign (.var ⟨7, "r"⟩) (.binop .add (.deref (.var ⟨7, "r"⟩)) (.var ⟨6, "x"⟩))) (.deref (.var ⟨7, "r"⟩)))))) (.var ⟨9, "add"⟩))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := [
-  ("x#0", { int := .bot, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
-  ("!0", { int := (.range (.fin 1) (.fin 1)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
+  (.param ⟨6, "x"⟩, { int := .bot, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot }),
+  (.cell 0, { int := (.range (.fin 1) (.fin 1)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

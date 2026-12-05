@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.AbsInt.ItvDomain
 import Diva.Cli.Report
 

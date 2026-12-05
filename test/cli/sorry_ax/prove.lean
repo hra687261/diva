@@ -7,39 +7,39 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let square x = ...`, with its contract. -/
-def square_fn : RecFun where
-  name := "square"
+def square₇_fn : RecFun where
+  name := ⟨7, "square"⟩
   f := none
-  x := "x"
-  body := (.binop .mul (.var "x") (.var "x"))
+  x := ⟨6, "x"⟩
+  body := (.binop .mul (.var ⟨6, "x"⟩) (.var ⟨6, "x"⟩))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ True
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ (r ≥ 0)
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₈ : Int), arg0 = .int x₆ ∧ res = .int r₈ ∧ (r₈ ≥ 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `square`. If the proof fails, write one by hand. -/
-theorem square_body : square_fn.BodyOk .none [] := by
+theorem square₇_body : square₇_fn.BodyOk .none [] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]
   exact sorryAx _ false
 
 /-- `square` meets its contract: every call of `square` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem square_correct : square_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, square_body⟩
+theorem square₇_correct : square₇_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, square₇_body⟩
 
 /-- The proof obligation of the top-level expression `(square 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [square_fn] (.app (.var "square") (.int 3)) (fun _ _ => True) [("square", square_fn.clos)] μ := by
-  simp [square_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [square₇_fn] (.app (.var ⟨7, "square"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "square"⟩, square₇_fn.clos)] μ := by
+  simp [square₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(square 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var "square") (.int 3)) (fun _ _ => True) [("square", square_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [square_fn]) ⟨trivial, square_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "square"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "square"⟩, square₇_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [square₇_fn]) ⟨trivial, square₇_body⟩ (top1_wp μ)

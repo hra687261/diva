@@ -11,8 +11,8 @@ $ diva c opt weak_recursion.c
 [exit 0]
 
 $ diva c hints weak_recursion.c
-n#1 : [-1, 10]
-$sum#0 : [0, 2147483647]
+n#7 : [-1, 10]
+$sum#6 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_recursion.c
@@ -30,7 +30,7 @@ a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 100
   a + b ≥ 2147483648
 where
- a := n
+ a := n₇
  b := m✝
 prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
@@ -38,7 +38,7 @@ a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 100
   a + b ≥ 2147483648
 where
- a := n
+ a := n₇
  b := m✝
 [exit 1]
 

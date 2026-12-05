@@ -20,7 +20,7 @@ open AbsDomain NumDomain
 variable {A : Type} [NumDomain A]
 
 /-- The integer that `t` is, if `t` has no names: `3`, `-5`, `2 * 4`. -/
-def Term.const? : Term → Option Int
+def Term.const? : Src.Term → Option Int
   | .int n => some n
   | .binop .add a b => return (← Term.const? a) + (← Term.const? b)
   | .binop .sub a b => return (← Term.const? a) - (← Term.const? b)
@@ -52,7 +52,7 @@ def flip : BinOp → BinOp
     integer, a boolean (`v`, `not v`, `v = true`), or a comparison of `length v` with an
     integer, joined by `&&`. Any other formula is an error. For a list, the fact gives
     the lengths. -/
-def ofFact : Term → Except String (Flat A)
+def ofFact : Src.Term → Except String (Flat A)
   | .and a b => return Flat.meet (← ofFact a) (← ofFact b)
   | .var "v" => .ok (Flat.bools true false)
   | .not (.var "v") => .ok (Flat.bools false true)

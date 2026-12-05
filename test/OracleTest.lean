@@ -5,7 +5,7 @@ open Diva Oracle AbsInt Lean
 /-- The hints in `answer`, as `diva hints` prints them, or the line `error: ...` that
     says why `answer` is rejected. The program has the hint keys `n#1` and `$f#0`. -/
 def hintsIn (answer : String) : List String :=
-  match parseFacts (A := Itv) ["n#1", "$f#0"] answer with
+  match parseFacts (A := Itv) [.param ⟨1, "n"⟩, .result ⟨0, "f"⟩] answer with
   | .ok H => H.map fun (x, a) => s!"{x} : {a}"
   | .error msg => [s!"error: {msg}"]
 

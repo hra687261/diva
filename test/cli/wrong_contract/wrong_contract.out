@@ -11,8 +11,8 @@ $ diva opt wrong_contract.ml
 [exit 0]
 
 $ diva hints wrong_contract.ml
-n#1 : [0, 10]
-$sum#0 : [0, +∞]
+n#7 : [0, 10]
+$sum#6 : [0, +∞]
 [exit 0]
 
 $ diva cert --check wrong_contract.ml

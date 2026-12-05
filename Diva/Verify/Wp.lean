@@ -65,7 +65,7 @@ structure FunSpec where
 /-- The contracts of the functions defined by `let rec`, by function name. A contract
     may read the environment where its function is defined. A loop of C is a function
     defined by `let rec`: its invariant can name the locals around the loop. -/
-abbrev Contracts := String → Option (Env → FunSpec)
+abbrev Contracts := Var → Option (Env → FunSpec)
 
 /-- No function has a contract. -/
 def Contracts.none : Contracts := fun _ => Option.none
@@ -75,10 +75,10 @@ def Contracts.none : Contracts := fun _ => Option.none
     `let rec name x ... = body`, and `none` for `let name x ... = body` (a function
     that can't call itself). `let f x y = body` is `let f x = fun y -> body`. -/
 structure RecFun where
-  name : String
-  f : Option String
-  x : String
-  rest : List String := []
+  name : Var
+  f : Option Var
+  x : Var
+  rest : List Var := []
   body : Expr
   ρ : Env
   spec : FunSpec
@@ -96,7 +96,7 @@ inductive Callee where
   | start : RecFun → Callee
   /-- The function `g` after the arguments `vs`. Its closure waits for the parameter
       `p`, in the environment `E`. `ps` are the parameters after `p`. -/
-  | after : RecFun → List Value → Env → String → List String → Callee
+  | after : RecFun → List Value → Env → Var → List Var → Callee
   /-- Any value. -/
   | val : Value → Callee
 
@@ -116,7 +116,7 @@ abbrev CPost := Callee → Store → Prop
       precondition, and the postcondition must give `K`.
     - Otherwise, the call gives the closure that waits for the next argument. -/
 @[simp] def RecFun.stepResult (g : RecFun) (vs : List Value) (E : Env) (K : CPost)
-    (μ : Store) : List String → Prop
+    (μ : Store) : List Var → Prop
   | [] => g.spec.pre vs μ ∧ ∀ v μ', g.spec.post vs μ v μ' → K (.val v) μ'
   | p :: ps => K (.after g vs E p ps) μ
 
@@ -231,7 +231,7 @@ def wpBody (S : Contracts) (Γ : List RecFun) (sp : FunSpec) (vs : List Value) (
     postcondition of `g`. Calls in the body assume the contracts of `g` and of `Γ`, the
     functions defined before `g`. -/
 def RecFun.BodyFrom (g : RecFun) (S : Contracts) (Γ : List RecFun) :
-    List Value → Env → List String → Prop
+    List Value → Env → List Var → Prop
   | vs, E, [] => ∀ μ, g.spec.pre vs μ →
     wp S (g :: Γ) g.body (fun c μ' => g.spec.post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFrom S Γ (vs ++ [v]) ((p, v) :: E) ps
@@ -243,7 +243,7 @@ def RecFun.BodyOk (g : RecFun) (S : Contracts) (Γ : List RecFun) : Prop :=
 /-- `BodyFrom`, where the body must meet `post`. Calls still assume `g.spec`. -/
 def RecFun.BodyFromPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
     (post : List Value → Store → Value → Store → Prop) :
-    List Value → Env → List String → Prop
+    List Value → Env → List Var → Prop
   | vs, E, [] => ∀ μ, g.spec.pre vs μ →
     wp S (g :: Γ) g.body (fun c μ' => post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFromPost S Γ post (vs ++ [v]) ((p, v) :: E) ps
@@ -284,14 +284,14 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
     exact ih hv hbody
   | _ =>
     intro vs E h hbody
-    simp only [wpBody, Expr.isLam] at h
+    simp only [wpBody, ExprOf.isLam] at h
     simp only [splitLams] at hbody ⊢
     intro μ hpre
     rw [← hbody]
     exact h μ hpre
 
 /-- The proof obligation of `let rec f x = body` in `wp` gives `BodyOk` for `f`, as a `RecFun`. -/
-theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : String} {body : Expr}
+theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : Var} {body : Expr}
     {ρ : Env} {sp : FunSpec}
     (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ :: Γ) sp
       [va] (callEnv (some f) x body ρ va) body) :
@@ -316,7 +316,7 @@ def Callee.Valid (S : Contracts) : Callee → Prop
     - Otherwise, `b` is a `fun`, and its run gives a closure. -/
 theorem RecFun.stepResult_sound {S : Contracts} {g : RecFun} {Γ : List RecFun}
     {K : CPost} {vs : List Value} {E : Env} {μ μ' : Store} {b : Expr} {r : Outcome} :
-    ∀ {ps : List String}, b = lams ps g.body → Eval E μ b r μ' →
+    ∀ {ps : List Var}, b = lams ps g.body → Eval E μ b r μ' →
     (∀ Γ K, Verified S Γ → wp S Γ b K E μ →
       ∃ c : Callee, r = .ok c.value ∧ c.Valid S ∧ K c μ') →
     Verified S (g :: Γ) → g.BodyFrom S Γ vs E ps → g.stepResult vs E K μ ps →
@@ -839,7 +839,7 @@ theorem Holds.of_wp {S : Contracts} {Γ : List RecFun} {e : Expr} {Q : Post} {ρ
     the parameters that have no argument yet. For all their arguments, if all the
     arguments satisfy the precondition of `g`, the run of the body of `g` gives a value
     that satisfies the postcondition of `g`. -/
-def RecFun.MeetsFrom (g : RecFun) : List Value → Env → List String → Prop
+def RecFun.MeetsFrom (g : RecFun) : List Value → Env → List Var → Prop
   | vs, E, [] => ∀ μ, g.spec.pre vs μ → Holds g.body (fun v μ' => g.spec.post vs μ v μ') E μ
   | vs, E, p :: ps => ∀ v, g.MeetsFrom (vs ++ [v]) ((p, v) :: E) ps
 
@@ -853,7 +853,7 @@ def RecFun.Meets (g : RecFun) : Prop :=
 /-- The proof obligation of `g` after the arguments `vs` (`BodyFrom`) gives `MeetsFrom`. -/
 theorem RecFun.meetsFrom_of_bodyFrom {S : Contracts} {g : RecFun} {Γ : List RecFun}
     (h : Verified S (g :: Γ)) :
-    ∀ {ps : List String} {vs : List Value} {E : Env},
+    ∀ {ps : List Var} {vs : List Value} {E : Env},
     g.BodyFrom S Γ vs E ps → g.MeetsFrom vs E ps
   | [], _, _, hfrom => by
     intro μ hpre r μ' he

@@ -11,15 +11,11 @@ private def err (s : String) : String :=
   | .error (_, msg) => msg
 
 #guard err "/*@ requires x > 0; ensures \\result >= y; */" == ""
--- a name that isn't a parameter
-#guard err "/*@ requires z > 0; */" == "`z` isn't a parameter of `f`"
-#guard err "/*@ ensures \\result == z; */" == "`z` isn't a parameter of `f`, or `\\result`"
--- `\result` is only in `ensures`
-#guard err "/*@ requires \\result > 0; */" ==
-  "`\\result` can't be in a `requires`: the function hasn't run yet"
+-- the names are checked by the frontend (`Resolve`), not here
+#guard err "/*@ requires z > 0; */" == ""
 
 /-- The `requires` of the contract `s` of `f x y`, as DIVA reads them. -/
-private def reqs (s : String) : List Term :=
+private def reqs (s : String) : List Src.Term :=
   match Acsl.parse "f" ["x", "y"] s with
   | .ok sp => sp.requires
   | .error _ => []
@@ -40,8 +36,8 @@ private def reqs (s : String) : List Term :=
   [.or (.not (.binop .gt (.var "x") (.int 0))) (.binop .gt (.var "y") (.int 0))]
 -- `a <==> b` is `(a && b) || (!a && !b)`
 #guard reqs "/*@ requires x > 0 <==> y > 0; */" ==
-  let a : Term := .binop .gt (.var "x") (.int 0)
-  let b : Term := .binop .gt (.var "y") (.int 0)
+  let a : Src.Term := .binop .gt (.var "x") (.int 0)
+  let b : Src.Term := .binop .gt (.var "y") (.int 0)
   [.or (.and a b) (.and (.not a) (.not b))]
 -- chained comparisons: `0 <= x < y` is `0 <= x && x < y`
 #guard reqs "/*@ requires 0 <= x < y; */" ==
@@ -62,10 +58,10 @@ private def errAt (s : String) : Nat :=
 -- a parse error is where the term fails (`>>`), not at the start of its clause
 #guard errAt "/*@ requires x > 0;\n    ensures \\result >> 0; */" == 40
 
--- a parameter named `result`: `\result` is `result'`
+-- a parameter named `result` and `\result` are two names
 #guard (match Acsl.parse "f" ["result"] "/*@ ensures \\result > result; */" with
-  | .ok sp => sp.result == "result'" &&
-      sp.ensures == [.binop .gt (.var "result'") (.var "result")]
+  | .ok sp => sp.result == "\\result" &&
+      sp.ensures == [.binop .gt (.var "\\result") (.var "result")]
   | .error _ => false)
 
 -- the clauses `loop invariant` of an annotation before a loop, read as conditions

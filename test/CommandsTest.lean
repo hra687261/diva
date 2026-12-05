@@ -45,10 +45,10 @@ open Diva Commands
 #guard opt "let f x = x + 1\n(*@ r = f x\n    requires x >= 0 *)\n;; f (0 - 1)" ==
   { out := ["(let f = (fun x -> (let %requires = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
 
--- `hints`: one line per hint, names with their `#n` suffix, `$f` for results
-#guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#0 : [3, 7]"] }
+-- `hints`: one line per hint, each name with its id after `#`, `$f` for results
+#guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#6 : [3, 7]"] }
 #guard hints "let rec g n = if n <= 0 then 0 else g (n - 1) in g 5" ==
-  { out := ["n#1 : [0, 5]", "$g#0 : 0"] }
+  { out := ["n#7 : [0, 5]", "$g#6 : 0"] }
 
 -- `cert`: a Lean file stating that the program can't fail, or nothing if it may fail
 #guard ((cert "10 / 2").out.head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"
@@ -56,9 +56,10 @@ open Diva Commands
   err := ["the program may fail, so there is no certificate (see `diva check`)"], code := 1 }
 
 -- programs and hints as Lean terms
-#guard Cert.expr (.letin "x" (.int (-5)) (.var "x")) = "(.letin \"x\" (.int (-5)) (.var \"x\"))"
-#guard Cert.hints [("y#0", AbsInt.Flat.ofInt (.range (.fin 3) .posInf))] =
-  "[\n  (\"y#0\", { int := (.range (.fin 3) .posInf), tt := false, ff := false, unit := false, \
+#guard Cert.expr (.letin ⟨6, "x"⟩ (.int (-5)) (.var ⟨6, "x"⟩)) =
+  "(.letin ⟨6, \"x\"⟩ (.int (-5)) (.var ⟨6, \"x\"⟩))"
+#guard Cert.hints [(.param ⟨6, "y"⟩, AbsInt.Flat.ofInt (.range (.fin 3) .posInf))] =
+  "[\n  (.param ⟨6, \"y\"⟩, { int := (.range (.fin 3) .posInf), tt := false, ff := false, unit := false, \
 list := false, fn := false, loc := false, ctor := false, len := .bot })]"
 
 -- `prove`: a function with a contract can't come after a value that `prove` can't write in
@@ -70,10 +71,9 @@ list := false, fn := false, loc := false, ctor := false, len := .bot })]"
 
 -- `prove --infer`: a function without a contract gets the contract of its hints
 #guard (SpecOfHints.inferContracts ((parseItems
-  "let rec count n = if n <= 0 then 0 else 1 + count (n - 1)\n;; count 5").toOption.getD [])).2 ==
+  "let rec count n = if n <= 0 then 0 else 1 + count (n - 1)\n;; count 5").toOption.getD [])).2.map (·.name) ==
   ["count"]
-#guard (SpecOfHints.inferContracts ((parseItems "let f x = x\n;; f true").toOption.getD [])).2 ==
-  []
+#guard (SpecOfHints.inferContracts ((parseItems "let f x = x\n;; f true").toOption.getD [])).2.isEmpty
 
 -- `requires` is checked when the function is called: a call that breaks it fails. The
 -- header `r = f y` names the parameter `y`, which is `x` in the code.

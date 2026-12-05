@@ -15,11 +15,11 @@ $ diva c opt array_bounds.c
 $ diva c hints array_bounds.c
 !0 : [0, 5]
 !0.length : 5
-i#0 : 6
-s#1 : [0, 2147483647]
-i#3 : [0, 6]
-$%loop#2 : [0, +∞]
-s#4 : [0, 2147483647]
+i#14 : 6
+s#15 : [0, 2147483647]
+i#18 : [0, 6]
+$%loop#17 : [0, +∞]
+s#19 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check array_bounds.c

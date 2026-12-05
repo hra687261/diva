@@ -12,8 +12,8 @@ $ diva c opt int_conditions.c
 [exit 0]
 
 $ diva c hints int_conditions.c
-d#0 : 0
-z#1 : 0
+d#6 : 0
+z#10 : 0
 [exit 0]
 
 $ diva c cert --check int_conditions.c

@@ -15,7 +15,7 @@ def bitsReader (bits : Nat) : Reader := parseItemsLoc.withIntTy (some { bits })
 /-- The program `s` as DIVA reads it, with integers of `bits` bits. -/
 def checked (bits : Nat) (s : String) : String :=
   match (bitsReader bits).expr s with
-  | .ok e => Report.clean (toString e)
+  | .ok e => toString e
   | .error m => m
 
 -- `+`, `-`, `*` and `/` are checked, `mod` and the comparisons aren't

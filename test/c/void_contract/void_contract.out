@@ -11,7 +11,7 @@ $ diva c opt void_contract.c
 [exit 0]
 
 $ diva c hints void_contract.c
-a#0 : 3
+a#6 : 3
 [exit 0]
 
 $ diva c cert --check void_contract.c

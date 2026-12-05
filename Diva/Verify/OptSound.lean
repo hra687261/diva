@@ -329,8 +329,8 @@ inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
   -- names `N`. The free names of the optimised body are in `N`, or are its parameter
   -- `x`, or the name `f` of the function in `let rec f x = ...`. `σ` describes the
   -- source closure's environment.
-  | clos {s : Option String} {x : String} {b b' : Expr} {ρ ρ' : Env} (σ : AEnv A)
-      (N : List String) :
+  | clos {s : Option Var} {x : Var} {b b' : Expr} {ρ ρ' : Env} (σ : AEnv A)
+      (N : List Var) :
       (∀ y ∈ N, ∀ w w', ρ.lookup y = some w → ρ'.lookup y = some w' → VR H E w w') →
       (∀ y ∈ N, (ρ.lookup y).isSome = (ρ'.lookup y).isSome) →
       (∀ y ∈ freeNames [] b', y ∈ x :: (s.toList ++ N)) →
@@ -341,7 +341,7 @@ inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
 /-- Environments related on the names `N`: each name of `N` is bound in both or in
     neither, to related values. The other names don't matter. After `letDrop`, the
     source environment binds `x` and the optimised one doesn't, so `x` isn't in `N`. -/
-def EnvRel (H : Hints A) (E : Bool) (N : List String) (ρ ρ' : Env) : Prop :=
+def EnvRel (H : Hints A) (E : Bool) (N : List Var) (ρ ρ' : Env) : Prop :=
   (∀ y ∈ N, ∀ w w', ρ.lookup y = some w → ρ'.lookup y = some w' → VR H E w w') ∧
   (∀ y ∈ N, (ρ.lookup y).isSome = (ρ'.lookup y).isSome)
 
@@ -410,7 +410,7 @@ theorem ErrRel.isExn {H : Hints A} {k k' : Err} (h : ErrRel H E k k') : k'.isExn
 
 namespace EnvRel
 
-variable {H : Hints A} {N : List String} {ρ ρ' : Env}
+variable {H : Hints A} {N : List Var} {ρ ρ' : Env}
 
 theorem nil : EnvRel H E N [] [] := by
   constructor
@@ -420,7 +420,7 @@ theorem nil : EnvRel H E N [] [] := by
     rfl
 
 /-- On fewer names. -/
-theorem mono {N' : List String} (hρ : EnvRel H E N ρ ρ') (h : ∀ y ∈ N', y ∈ N) :
+theorem mono {N' : List Var} (hρ : EnvRel H E N ρ ρ') (h : ∀ y ∈ N', y ∈ N) :
     EnvRel H E N' ρ ρ' := by
   constructor
   · intro y hy
@@ -429,14 +429,14 @@ theorem mono {N' : List String} (hρ : EnvRel H E N ρ ρ') (h : ∀ y ∈ N', y
     exact hρ.2 y (h y hy)
 
 /-- `y` is not `x`, if `y` is in `N` and `x` isn't. -/
-theorem beq_false {x y : String} (hx : x ∉ N) (hy : y ∈ N) : (y == x) = false := by
+theorem beq_false {x y : Var} (hx : x ∉ N) (hy : y ∈ N) : (y == x) = false := by
   simp only [beq_eq_false_iff_ne]
   intro h
   subst h
   exact hx hy
 
 /-- A name bound in the source environment only, and not in `N`. -/
-theorem drop {x : String} {v : Value} (hρ : EnvRel H E N ρ ρ') (hx : x ∉ N) :
+theorem drop {x : Var} {v : Value} (hρ : EnvRel H E N ρ ρ') (hx : x ∉ N) :
     EnvRel H E N ((x, v) :: ρ) ρ' := by
   constructor
   · intro y hy
@@ -447,12 +447,12 @@ theorem drop {x : String} {v : Value} (hρ : EnvRel H E N ρ ρ') (hx : x ∉ N)
     exact hρ.2 y hy
 
 /-- `y` is in `N`, if it is in `x :: N` and is not `x`. -/
-theorem mem_of_ne {x y : String} (hy : y ∈ x :: N) (hxy : ¬y = x) : y ∈ N := by
+theorem mem_of_ne {x y : Var} (hy : y ∈ x :: N) (hxy : ¬y = x) : y ∈ N := by
   cases hy with
   | head => exact absurd rfl hxy
   | tail _ h => exact h
 
-theorem cons {x : String} {v v' : Value} (hρ : EnvRel H E N ρ ρ') (hv : VR H E v v') :
+theorem cons {x : Var} {v v' : Value} (hρ : EnvRel H E N ρ ρ') (hv : VR H E v v') :
     EnvRel H E (x :: N) ((x, v) :: ρ) ((x, v') :: ρ') := by
   constructor
   · intro y hy w w' hw hw'
@@ -475,7 +475,7 @@ theorem cons {x : String} {v v' : Value} (hρ : EnvRel H E N ρ ρ') (hv : VR H 
 
 /-- A name of `N` bound in the source environment is bound in the optimised one, to a
     related value. -/
-theorem lookup_some {y : String} {w : Value} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
+theorem lookup_some {y : Var} {w : Value} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
     (hw : ρ.lookup y = some w) : ∃ w', ρ'.lookup y = some w' ∧ VR H E w w' := by
   cases hw' : ρ'.lookup y
   case none =>
@@ -485,7 +485,7 @@ theorem lookup_some {y : String} {w : Value} (hρ : EnvRel H E N ρ ρ') (hy : y
 
 /-- A name of `N` bound in the optimised environment is bound in the source one, to a
     related value. -/
-theorem lookup_some' {y : String} {w' : Value} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
+theorem lookup_some' {y : Var} {w' : Value} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
     (hw' : ρ'.lookup y = some w') : ∃ w, ρ.lookup y = some w ∧ VR H E w w' := by
   cases hw : ρ.lookup y
   case none =>
@@ -493,7 +493,7 @@ theorem lookup_some' {y : String} {w' : Value} (hρ : EnvRel H E N ρ ρ') (hy :
     simp [hw, hw'] at hs
   case some w => exact ⟨w, rfl, hρ.1 y hy w w' hw hw'⟩
 
-theorem lookup_none {y : String} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
+theorem lookup_none {y : Var} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
     (h : ρ.lookup y = none) : ρ'.lookup y = none := by
   have hs := hρ.2 y hy
   rw [h] at hs
@@ -501,7 +501,7 @@ theorem lookup_none {y : String} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
   case none => rfl
   case some w' => simp [hw'] at hs
 
-theorem lookup_none' {y : String} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
+theorem lookup_none' {y : Var} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
     (h : ρ'.lookup y = none) : ρ.lookup y = none := by
   have hs := hρ.2 y hy
   rw [h] at hs
@@ -511,7 +511,7 @@ theorem lookup_none' {y : String} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
 
 /-- Related closures called on related arguments run their bodies in environments
     related on the parameter `x`, the name of the function (for `let rec`), and `N`. -/
-theorem call {s : Option String} {x : String} {b b' : Expr} {σ : AEnv A} {va va' : Value}
+theorem call {s : Option Var} {x : Var} {b b' : Expr} {σ : AEnv A} {va va' : Value}
     (hρ : EnvRel H E N ρ ρ') (hNb : ∀ y ∈ freeNames [] b', y ∈ x :: (s.toList ++ N))
     (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
     (hb : Optimizes H E (bodyEnv H σ s x b) b b') (hv : VR H E va va') :
@@ -524,15 +524,15 @@ end EnvRel
 
 /-- The abstract environment of a closure's body, in `opt`, describes the
     environment of a call to the closure. -/
-theorem describes_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option String}
-    {x : String} {b : Expr} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
+theorem describes_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option Var}
+    {x : Var} {b : Expr} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
     (bodyEnv H σ s x b).Describes (callEnv s x b ρ va) := by
   cases s
   case none => exact hσ.cons (AVal.mem_top va)
   case some f => exact (hσ.cons (letrecVal_mem hσ hB)).cons (AVal.mem_top va)
 
-theorem bound_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option String}
-    {x : String} {b : Expr} {va : Value} (hB : σ.Bound ρ) :
+theorem bound_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option Var}
+    {x : Var} {b : Expr} {va : Value} (hB : σ.Bound ρ) :
     (bodyEnv H σ s x b).Bound (callEnv s x b ρ va) := by
   cases s
   case none => exact hB.cons
@@ -826,45 +826,45 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
   | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV
   | set | setErrA | setErrI | setErrV | ref | refErr | assign | assignErrR | assignErrV =>
     intro hi
-    simp [Expr.pure] at hi
+    simp [ExprOf.pure] at hi
   | letin _ _ ih1 ih2 =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [ih2 hi.2, ih1 hi.1]
   | letinErr _ ih =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     exact ih hi.1
   | ifT _ _ ihc iht =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [iht hi.1.2, ihc hi.1.1]
   | ifF _ _ ihc ihe =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [ihe hi.2, ihc hi.1.1]
   | ifNotBool _ _ ihc | ifErr _ ihc | matchNotList _ _ ihc | matchErr _ ihc
   | ctorCaseNotCtor _ _ ihc | ctorCaseErr _ ihc =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     exact ihc hi.1.1
   | binop _ _ iha ihb | binopErrR _ _ iha ihb | cons _ _ _ iha ihb
   | consNotList _ _ _ iha ihb | consErrR _ _ iha ihb | get _ _ iha ihb
   | getErrI _ _ iha ihb | tryCatch _ _ iha ihb =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [ihb hi.2, iha hi.1]
   | binopErrL _ iha | consErrL _ iha | getErrA _ iha | tryOk _ iha | tryErr _ _ iha =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     exact iha hi.1
   | matchNil _ _ ihs ihn | ctorHit _ _ ihs ihn =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [ihn hi.1.2, ihs hi.1.1]
   | matchCons _ _ ihs ihc | ctorMiss _ _ _ ihs ihc =>
     intro hi
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     rw [ihc hi.2, ihs hi.1.1]
   | assert _ ih | assertF _ ih | assertNotBool _ _ ih | assertErr _ ih | len _ ih
   | lenErr _ ih | listLen _ _ ih | listLenNotList _ _ ih | listLenErr _ ih | deref _ ih | derefErr _ ih | ctor _ ih | ctorErr _ ih | raise _ _ ih
@@ -887,14 +887,14 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
     case some v => exact ⟨_, _, .var hx⟩
   | app | alloc | set | ref | assign =>
     intro hi
-    simp [Expr.pure] at hi
+    simp [ExprOf.pure] at hi
   | letrec f x b e2 _ ih =>
     intro hi ρ μ
     obtain ⟨r, μ₁, h⟩ := ih hi _ μ
     exact ⟨_, _, .letrec h⟩
   | letin x e1 e2 ih1 ih2 =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨r1, μ₁, h1⟩ := ih1 hi.1 ρ μ
     cases r1 with
     | err k => exact ⟨_, _, .letinErr h1⟩
@@ -903,7 +903,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       exact ⟨_, _, .letin h1 h2⟩
   | ite c t e ihc iht ihe =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨rc, μ₁, hc⟩ := ihc hi.1.1 ρ μ
     cases rc with
     | err k => exact ⟨_, _, .ifErr hc⟩
@@ -921,7 +921,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
           exact ⟨_, _, .ifF hc he⟩
   | binop op a b iha ihb =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .binopErrL ha⟩
@@ -932,7 +932,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       | ok vb => exact ⟨_, _, .binop ha hb⟩
   | cons a b iha ihb =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .consErrL ha⟩
@@ -946,7 +946,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         case false => exact ⟨_, _, .consNotList ha hb hl⟩
   | matchList s n x xs c ihs ihn ihc =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨rs, μ₁, hs⟩ := ihs hi.1.1 ρ μ
     cases rs with
     | err k => exact ⟨_, _, .matchErr hs⟩
@@ -974,7 +974,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         case false => exact ⟨_, _, .assertF hc⟩
   | get a i iha ihi =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .getErrA ha⟩
@@ -1021,7 +1021,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       case false => exact ⟨_, _, .raiseNotCtor hv hx⟩
   | tryw a k h iha ihh =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | ok v => exact ⟨_, _, .tryOk ha⟩
@@ -1034,7 +1034,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         exact ⟨_, _, .tryCatch ha hh⟩
   | ctorCase s t x h m ihs ihh ihm =>
     intro hi ρ μ
-    simp only [Expr.pure, Bool.and_eq_true] at hi
+    simp only [ExprOf.pure, Bool.and_eq_true] at hi
     obtain ⟨rs, μ₁, hs⟩ := ihs hi.1.1 ρ μ
     cases rs with
     | err k => exact ⟨_, _, .ctorCaseErr hs⟩
@@ -1285,13 +1285,13 @@ theorem denote_err_not_exn {op : BinOp} {va vb : Value} {k : Err}
 theorem isCheck_pure {e : Expr} (h : e.isCheck = true) : e.pure = true := by
   induction e with
   | binop op a b iha ihb =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at h
-    simp [Expr.pure, iha h.1, ihb h.2]
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at h
+    simp [ExprOf.pure, iha h.1, ihb h.2]
   | ite c t e ihc iht ihe =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at h
-    simp [Expr.pure, ihc h.1.1, iht h.1.2, ihe h.2]
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at h
+    simp [ExprOf.pure, ihc h.1.1, iht h.1.2, ihe h.2]
   | int | bool | unit | var | nil => rfl
-  | _ => simp [Expr.isCheck] at h
+  | _ => simp [ExprOf.isCheck] at h
 
 /-- A check fails only with errors that are not exceptions. -/
 theorem isCheck_err {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
@@ -1302,22 +1302,22 @@ theorem isCheck_err {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     have := denote_err_not_exn hv
     simp [Err.isExn] at this
   | binopErrL _ ih =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at hc
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1
   | binopErrR _ _ _ ih =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at hc
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
     exact ih hc.2
   | ifT _ _ _ ih =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at hc
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1.2
   | ifF _ _ _ ih =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at hc
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
     exact ih hc.2
   | ifErr _ ih =>
-    simp only [Expr.isCheck, Bool.and_eq_true] at hc
+    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1.1
   -- the other expressions are not checks
-  | _ => simp_all [Expr.isCheck]
+  | _ => simp_all [ExprOf.isCheck]
 
 /-- An error of a check is fatal. -/
 theorem isCheck_fatal {ρ : Env} {μ μ₁ : Store} {e : Expr} {k : Err}
@@ -1392,7 +1392,7 @@ macro "safe_sub" : tactic => `(tactic| first
     outcome related to `r`. -/
 def FwdSim (H : Hints A) (E : Bool) (R : AEnv A → Expr → Expr → Prop) (ρ : Env) (μ : Store)
     (e : Expr) (r : Outcome) (μ₁ : Store) : Prop :=
-  ∀ {σ : AEnv A} {e' : Expr} {ρ' : Env} {μ' : Store} {N : List String},
+  ∀ {σ : AEnv A} {e' : Expr} {ρ' : Env} {μ' : Store} {N : List Var},
     σ.Describes ρ → σ.Bound ρ → R σ e e' → EnvRel H E N ρ ρ' → StoreRel H E μ μ' →
     (hN : ∀ y ∈ freeNames [] e', y ∈ N := by fv_sub) →
     (hF : E = true → ¬ r.fatal := by fatal_sub) →
@@ -1468,7 +1468,7 @@ theorem lift_fwd {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Out
 /-- `sim_fwd`, when `e` keeps its shape. -/
 theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ₁) {σ : AEnv A} {e' : Expr} {ρ' : Env} {μ' : Store}
-    {N : List String} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ho : FwdStep H E σ e e')
+    {N : List Var} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ho : FwdStep H E σ e e')
     (hρ : EnvRel H E N ρ ρ') (hμ : StoreRel H E μ μ') (hN : ∀ y ∈ freeNames [] e', y ∈ N)
     (hF : E = true → ¬ r.fatal) :
     ∃ r' μ₁', Eval ρ' μ' e' r' μ₁' ∧ OutRel H E r r' ∧ StoreRel H E μ₁ μ₁' := by
@@ -2111,7 +2111,7 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
     outcome related to `r'`. -/
 def BwdSim (H : Hints A) (E : Bool) (R : AEnv A → Expr → Expr → Prop) (ρ' : Env) (μ' : Store)
     (e' : Expr) (r' : Outcome) (μ₁' : Store) : Prop :=
-  ∀ {σ : AEnv A} {e : Expr} {ρ : Env} {μ : Store} {N : List String},
+  ∀ {σ : AEnv A} {e : Expr} {ρ : Env} {μ : Store} {N : List Var},
     σ.Describes ρ → σ.Bound ρ → R σ e e' → EnvRel H E N ρ ρ' → StoreRel H E μ μ' →
     (hN : ∀ y ∈ freeNames [] e', y ∈ N := by fv_sub) →
     (hS : E = true → ∀ r μ₁, Eval ρ μ e r μ₁ → ¬ r.fatal := by safe_sub) →
@@ -2122,7 +2122,7 @@ def BwdSim (H : Hints A) (E : Bool) (R : AEnv A → Expr → Expr → Prop) (ρ'
     can itself be replaced. -/
 theorem lift_bwd {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} {r' : Outcome}
     (h : Eval ρ' μ' e' r' μ₁') (ih : BwdSim H E (OptStep H E) ρ' μ' e' r' μ₁')
-    {σ : AEnv A} {e : Expr} {ρ : Env} {μ : Store} {N : List String}
+    {σ : AEnv A} {e : Expr} {ρ : Env} {μ : Store} {N : List Var}
     (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ho : Optimizes H E σ e e')
     (hρ : EnvRel H E N ρ ρ') (hμ : StoreRel H E μ μ')
     (hN : ∀ y ∈ freeNames [] e', y ∈ N := by fv_sub)
@@ -2242,7 +2242,7 @@ termination_by sizeOf e
 /-- `sim_bwd`, when `e` keeps its shape. -/
 theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} {r' : Outcome}
     (h : Eval ρ' μ' e' r' μ₁') {σ : AEnv A} {e : Expr} {ρ : Env} {μ : Store}
-    {N : List String} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ho : OptStep H E σ e e')
+    {N : List Var} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ho : OptStep H E σ e e')
     (hρ : EnvRel H E N ρ ρ') (hμ : StoreRel H E μ μ') (hN : ∀ y ∈ freeNames [] e', y ∈ N)
     (hS : E = true → ∀ r μ₁, Eval ρ μ e r μ₁ → ¬ r.fatal) :
     ∃ r μ₁, Eval ρ μ e r μ₁ ∧ OutRel H E r r' ∧ StoreRel H E μ₁ μ₁' := by

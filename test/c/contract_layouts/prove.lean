@@ -7,93 +7,93 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let line_comments y = ...`, with its contract. -/
-def line_comments_fn : RecFun where
-  name := "line_comments"
+def line_comments₈_fn : RecFun where
+  name := ⟨8, "line_comments"⟩
   f := none
-  x := "y"
-  body := (.letin "%r" (.binop .div (.int 10) (.var "y")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))
+  x := ⟨6, "y"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨6, "y"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (y : Int), arg₀ = .int y ∧ (isSInt32 y) ∧ (y > 0)
+      | [arg0], _ => ∃ (y₆ : Int), arg0 = .int y₆ ∧ (isSInt32 y₆) ∧ (y₆ > 0)
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (y : Int) (result : Int), arg₀ = .int y ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 / y))
+      | [arg0], _, res, _ => ∃ (y₆ : Int) (result₉ : Int), arg0 = .int y₆ ∧ res = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = (10 / y₆))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `line_comments`. If the proof fails, write one by hand. -/
-theorem line_comments_body : line_comments_fn.BodyOk .none [] := by
-  intro va μ ⟨y, hva, hpre⟩
+theorem line_comments₈_body : line_comments₈_fn.BodyOk .none [] := by
+  intro va μ ⟨y₆, hva, hpre⟩
   subst hva
-  simp [line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `line_comments` meets its contract: every call of `line_comments` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem line_comments_correct : line_comments_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, line_comments_body⟩
+theorem line_comments₈_correct : line_comments₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, line_comments₈_body⟩
 
 /-- `let comment_after z = ...`, with its contract. -/
-def comment_after_fn : RecFun where
-  name := "comment_after"
+def comment_after₁₂_fn : RecFun where
+  name := ⟨12, "comment_after"⟩
   f := none
-  x := "z"
-  body := (.letin "%r" (.binop .div (.int 10) (.var "z")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))
-  ρ := [("line_comments", line_comments_fn.clos)]
+  x := ⟨10, "z"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨10, "z"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  ρ := [(⟨8, "line_comments"⟩, line_comments₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (z : Int), arg₀ = .int z ∧ (isSInt32 z) ∧ (z > 0)
+      | [arg0], _ => ∃ (z₁₀ : Int), arg0 = .int z₁₀ ∧ (isSInt32 z₁₀) ∧ (z₁₀ > 0)
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧ (isSInt32 result)
+      | [arg0], _, res, _ => ∃ (z₁₀ : Int) (result₁₃ : Int), arg0 = .int z₁₀ ∧ res = .int result₁₃ ∧ (isSInt32 result₁₃)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `comment_after`. If the proof fails, write one by hand. -/
-theorem comment_after_body : comment_after_fn.BodyOk .none [line_comments_fn] := by
-  intro va μ ⟨z, hva, hpre⟩
+theorem comment_after₁₂_body : comment_after₁₂_fn.BodyOk .none [line_comments₈_fn] := by
+  intro va μ ⟨z₁₀, hva, hpre⟩
   subst hva
-  simp [comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `comment_after` meets its contract: every call of `comment_after` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem comment_after_correct : comment_after_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [line_comments_fn]) ⟨⟨trivial, line_comments_body⟩, comment_after_body⟩
+theorem comment_after₁₂_correct : comment_after₁₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [line_comments₈_fn]) ⟨⟨trivial, line_comments₈_body⟩, comment_after₁₂_body⟩
 
 /-- `let on_prototype x = ...`, with its contract. -/
-def on_prototype_fn : RecFun where
-  name := "on_prototype"
+def on_prototype₁₆_fn : RecFun where
+  name := ⟨16, "on_prototype"⟩
   f := none
-  x := "x"
-  body := (.letin "%r" (.binop .div (.int 10) (.var "x")) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))
-  ρ := [("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)]
+  x := ⟨14, "x"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨14, "x"⟩)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  ρ := [(⟨12, "comment_after"⟩, comment_after₁₂_fn.clos), (⟨8, "line_comments"⟩, line_comments₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ (x > 0)
+      | [arg0], _ => ∃ (x₁₄ : Int), arg0 = .int x₁₄ ∧ (isSInt32 x₁₄) ∧ (x₁₄ > 0)
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result)
+      | [arg0], _, res, _ => ∃ (x₁₄ : Int) (result₁₇ : Int), arg0 = .int x₁₄ ∧ res = .int result₁₇ ∧ (isSInt32 result₁₇)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `on_prototype`. If the proof fails, write one by hand. -/
-theorem on_prototype_body : on_prototype_fn.BodyOk .none [comment_after_fn, line_comments_fn] := by
-  intro va μ ⟨x, hva, hpre⟩
+theorem on_prototype₁₆_body : on_prototype₁₆_fn.BodyOk .none [comment_after₁₂_fn, line_comments₈_fn] := by
+  intro va μ ⟨x₁₄, hva, hpre⟩
   subst hva
-  simp [on_prototype_fn, comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `on_prototype` meets its contract: every call of `on_prototype` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem on_prototype_correct : on_prototype_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [comment_after_fn, line_comments_fn]) ⟨⟨⟨trivial, line_comments_body⟩, comment_after_body⟩, on_prototype_body⟩
+theorem on_prototype₁₆_correct : on_prototype₁₆_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [comment_after₁₂_fn, line_comments₈_fn]) ⟨⟨⟨trivial, line_comments₈_body⟩, comment_after₁₂_body⟩, on_prototype₁₆_body⟩
 
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [on_prototype_fn, comment_after_fn, line_comments_fn] (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "on_prototype") (.int 0)) (.app (.var "line_comments") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "comment_after") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("on_prototype", on_prototype_fn.clos), ("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)] μ := by
-  simp [on_prototype_fn, comment_after_fn, line_comments_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn] (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨16, "on_prototype"⟩) (.int 0)) (.app (.var ⟨8, "line_comments"⟩) (.int 0))) (.letin ⟨18, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨12, "comment_after"⟩) (.int 0))) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨16, "on_prototype"⟩, on_prototype₁₆_fn.clos), (⟨12, "comment_after"⟩, comment_after₁₂_fn.clos), (⟨8, "line_comments"⟩, line_comments₈_fn.clos)] μ := by
+  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin "%r" (.binop .add (.letin "%r" (.binop .add (.app (.var "on_prototype") (.int 0)) (.app (.var "line_comments") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (.app (.var "comment_after") (.int 0))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r"))) (fun _ _ => True) [("on_prototype", on_prototype_fn.clos), ("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [on_prototype_fn, comment_after_fn, line_comments_fn]) ⟨⟨⟨trivial, line_comments_body⟩, comment_after_body⟩, on_prototype_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨16, "on_prototype"⟩) (.int 0)) (.app (.var ⟨8, "line_comments"⟩) (.int 0))) (.letin ⟨18, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨12, "comment_after"⟩) (.int 0))) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨16, "on_prototype"⟩, on_prototype₁₆_fn.clos), (⟨12, "comment_after"⟩, comment_after₁₂_fn.clos), (⟨8, "line_comments"⟩, line_comments₈_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn]) ⟨⟨⟨trivial, line_comments₈_body⟩, comment_after₁₂_body⟩, on_prototype₁₆_body⟩ (top1_wp μ)

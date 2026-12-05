@@ -15,11 +15,8 @@ The C frontend finds the comment in the text of the file (`contractBefore` in
 
 The terms: integers, `\true`, `\false`, the parameters, `\result`, `+`, `-`, `*`, `/`, `%`,
 the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, chained as in `0 <= x < n`, and `&&`, `||`,
-`!`, `==>`, `<==>`. In DIVA, `\result` becomes the name `result`. If a parameter is
-already named `result`, it becomes `result'` instead, then `result''`, and so on
-(`resultName`). The clauses are `requires`, `ensures`,
-and `assigns \nothing`, which always holds: the functions that DIVA reads change only their
-locals.
+`!`, `==>`, `<==>`. The clauses are `requires`, `ensures`, and `assigns \nothing`, which
+always holds: the functions that DIVA reads change only their locals.
 
 Just before a loop, an annotation `/*@ loop invariant t; ... */` gives the invariants of
 the loop (`parseInvariants`). They may name the locals in scope at the loop.
@@ -29,17 +26,13 @@ namespace Diva.Acsl
 
 open ParseIt ParseIt.Char
 
-/-- The name of `\result` in the terms, while the contract is read: no name of C has a `\`.
-    `parse` then gives it a name of DIVA (`resultName`). -/
+/-- The name of `\result` in the terms. No name of C has a `\`, so a parameter named
+    `result` is another name. -/
 def result : String := "\\result"
 
-/-- The name of `\result` for a function of parameters `params`: `result`, or `result'`, ...
-    if a parameter has that name. -/
-partial def resultName (params : List String) (r : String := "result") : String :=
-  if params.contains r then resultName params (r ++ "'") else r
-
-/-- `t`, with the name `a` renamed `b`. -/
-def rename (a b : String) : Term → Term
+/-- `t`, with the name `a` renamed `b`. The C frontend uses it for the names of the locals
+    in a loop invariant (`C.invariantsOf`). -/
+def rename (a b : String) : Src.Term → Src.Term
   | .var x => .var (if x == a then b else x)
   | .binop op x y => .binop op (rename a b x) (rename a b y)
   | .and x y => .and (rename a b x) (rename a b y)
@@ -58,22 +51,22 @@ def ident : P String := lexeme do
 mutual
 
 /-- `a <==> b`, or `a ==> b`: `(a && b) || (!a && !b)`. -/
-partial def term : P Term := do
+partial def term : P Src.Term := do
   let a ← implTerm
   (do symbol "<==>"; let b ← term; return .or (.and a b) (.and (.not a) (.not b))) <|> pure a
 
 /-- `a ==> b`, or `a || b`: `!a || b`. `==>` groups to the right. -/
-partial def implTerm : P Term := do
+partial def implTerm : P Src.Term := do
   let a ← orTerm
   (do symbol "==>"; let b ← implTerm; return .or (.not a) b) <|> pure a
 
 /-- `a || b`, or `a && b`. -/
-partial def orTerm : P Term := do
+partial def orTerm : P Src.Term := do
   let a ← andTerm
   (do symbol "||"; let b ← orTerm; return .or a b) <|> pure a
 
 /-- `a && b`, or a comparison. -/
-partial def andTerm : P Term := do
+partial def andTerm : P Src.Term := do
   let a ← cmpTerm
   (do symbol "&&"; let b ← andTerm; return .and a b) <|> pure a
 
@@ -87,43 +80,43 @@ partial def cmpOp : P BinOp := do
 
 /-- `a op b` for a comparison `op`, or `a`. Comparisons may be chained, as in ACSL:
     `a < b <= c` is `a < b && b <= c`. -/
-partial def cmpTerm : P Term := do
+partial def cmpTerm : P Src.Term := do
   let a ← sumTerm
   let rest := (← takeMany (do let op ← cmpOp; return (op, ← sumTerm))).toList
   -- each comparison, from the previous term
-  let (_, cs) := rest.foldl (init := (a, ([] : List Term))) fun (l, cs) (op, r) =>
+  let (_, cs) := rest.foldl (init := (a, ([] : List Src.Term))) fun (l, cs) (op, r) =>
     (r, cs ++ [.binop op l r])
   match cs with
   | [] => return a
   | c :: cs => return cs.foldl .and c
 
 /-- `a + b - c ...`, left-associative. -/
-partial def sumTerm : P Term := do
+partial def sumTerm : P Src.Term := do
   sumRest (← mulTerm)
 
-partial def sumRest (a : Term) : P Term :=
+partial def sumRest (a : Src.Term) : P Src.Term :=
   (do symbol "+"; let b ← mulTerm; sumRest (.binop .add a b)) <|>
   (do symbol "-"; let b ← mulTerm; sumRest (.binop .sub a b)) <|>
   pure a
 
 /-- `a * b / c ...`, left-associative. -/
-partial def mulTerm : P Term := do
+partial def mulTerm : P Src.Term := do
   mulRest (← atomTerm)
 
 /-- The `*` of the `*/` that ends the contract isn't a product. -/
-partial def mulRest (a : Term) : P Term :=
+partial def mulRest (a : Src.Term) : P Src.Term :=
   (do notFollowedBy (symbol "*/"); symbol "*"; let b ← atomTerm; mulRest (.binop .mul a b))
   <|> (do symbol "/"; let b ← atomTerm; mulRest (.binop .div a b))
   <|> (do symbol "%"; let b ← atomTerm; mulRest (.binop .mod a b))
   <|> pure a
 
 /-- An integer, `\true`, `\false`, `\result`, `!t`, a name, `( t )`, or `-t`. -/
-partial def atomTerm : P Term :=
-  (Term.int <$> intTok) <|>
-  (symbol "\\true" *> pure (Term.bool true)) <|> (symbol "\\false" *> pure (Term.bool false)) <|>
-  (symbol "\\result" *> pure (Term.var result)) <|>
+partial def atomTerm : P Src.Term :=
+  (TermOf.int <$> intTok) <|>
+  (symbol "\\true" *> pure (TermOf.bool true)) <|> (symbol "\\false" *> pure (TermOf.bool false)) <|>
+  (symbol "\\result" *> pure (TermOf.var result)) <|>
   (do symbol "!"; return .not (← atomTerm)) <|>
-  (Term.var <$> ident) <|>
+  (TermOf.var <$> ident) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
   (do symbol "-"; let t ← atomTerm; return .binop .sub (.int 0) t)
 
@@ -131,7 +124,7 @@ end
 
 /-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with the span of the clause
     in the text of the contract. `assigns \nothing;` gives `none`: it always holds. -/
-def clause : P (Option (Bool × Term × Span)) := do
+def clause : P (Option (Bool × Src.Term × Span)) := do
   let s ← pos
   (do keyword "requires"; let t ← term; let sp ← spanFrom s; symbol ";"; return (true, t, sp)) <|>
   (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp)) <|>
@@ -139,12 +132,12 @@ def clause : P (Option (Bool × Term × Span)) := do
 
 /-- The clauses of a contract, up to its `*/`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Option (Bool × Term × Span))) :=
+partial def clauses : P (List (Option (Bool × Src.Term × Span))) :=
   (do symbol "*/"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
 /-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
     clauses are in the text of the contract. -/
-def contract (f : String) (params : List String) : P Spec := do
+def contract (f : String) (params : List String) : P Src.Spec := do
   symbol "/*@"
   let clauses := (← clauses).filterMap id
   return { result, name := some f, params,
@@ -159,7 +152,7 @@ def isCmp : BinOp → Bool
   | _ => false
 
 /-- `t` is a condition: a comparison, `&&`, `||`, `!`, `\true` or `\false`. -/
-def isCond : Term → Bool
+def isCond : Src.Term → Bool
   | .binop op _ _ => isCmp op
   | .and .. | .or .. | .not _ | .bool _ => true
   | _ => false
@@ -168,7 +161,7 @@ mutual
 
 /-- The term `t`, used as a condition, as DIVA reads conditions: an integer `t` is `t != 0`,
     as in C. So `!x` on an integer `x` is `x == 0`. -/
-partial def asCond : Term → Except String Term
+partial def asCond : Src.Term → Except String Src.Term
   | .and a b => return .and (← asCond a) (← asCond b)
   | .or a b => return .or (← asCond a) (← asCond b)
   | .not a => return .not (← asCond a)
@@ -178,7 +171,7 @@ partial def asCond : Term → Except String Term
   | t => return .binop .ne (← asInt t) (.int 0)
 
 /-- The term `t`, used as a number. A condition can't be one, as in ACSL. -/
-partial def asInt : Term → Except String Term
+partial def asInt : Src.Term → Except String Src.Term
   | .binop op a b =>
     if isCmp op then .error "a comparison can't be used as a number"
     else return .binop op (← asInt a) (← asInt b)
@@ -186,50 +179,32 @@ partial def asInt : Term → Except String Term
   | t => pure t
 
 /-- The comparison `a op b`. `==` and `!=` may compare two conditions. -/
-partial def compare (op : BinOp) (a b : Term) : Except String Term :=
+partial def compare (op : BinOp) (a b : Src.Term) : Except String Src.Term :=
   if (op == .eq || op == .ne) && isCond a && isCond b then
     return .binop op (← asCond a) (← asCond b)
   else return .binop op (← asInt a) (← asInt b)
 
 end
 
-/-- Why the names of the contract `sp` are wrong, if they are: a `requires` may name only
-    the parameters and the global variables `globals`, and an `ensures` also `\result`. -/
-def badName (sp : Spec) (globals : List String := []) : Option String :=
-  let wrong (ok : List String) (ts : List Term) := (ts.flatMap Term.vars).find? (!ok.contains ·)
-  match wrong (sp.params ++ globals) sp.requires,
-    wrong (sp.result :: sp.params ++ globals) sp.ensures with
-  | some x, _ =>
-    if x == sp.result then some "`\\result` can't be in a `requires`: the function hasn't run yet"
-    else some s!"`{x}` isn't a parameter of `{sp.name.getD ""}`"
-  | none, some x => some s!"`{x}` isn't a parameter of `{sp.name.getD ""}`, or `\\result`"
-  | none, none => none
-
 /-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
-    byte `start` of the file, so `start` is added to the spans of the clauses. Names that
-    the function doesn't have are errors (`badName`). The clauses are conditions, read as
-    in C (`asCond`). An error gives its byte in the file, and why. The contract may also name
-    the global variables `globals`. -/
-def parse (f : String) (params : List String) (s : String) (start : Nat := 0)
-    (globals : List String := []) : Except (Nat × String) Spec :=
+    byte `start` of the file, so `start` is added to the spans of the clauses. The clauses are
+    conditions, read as in C (`asCond`). An error gives its byte in the file, and why. The
+    names are checked after the frontend (`Resolve`). -/
+def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
+    Except (Nat × String) Src.Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
-  | .ok sp =>
-    -- an error about the names or the kinds of the terms is at the start of the contract
+  | .ok sp => do
+    -- an error about the kinds of the terms is at the start of the contract
     let atStart {α} : Except String α → Except (Nat × String) α := (·.mapError (start, ·))
-    match badName sp globals with
-    | some why => .error (start, why)
-    | none => do
-      let requires ← atStart (sp.requires.mapM asCond)
-      let ensures ← atStart (sp.ensures.mapM asCond)
-      let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-      let ensuresSpans := sp.ensuresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-      let res := resultName (params ++ globals)
-      .ok { sp with result := res, ensures := ensures.map (rename result res), requires,
-                    requiresSpans, ensuresSpans }
+    let requires ← atStart (sp.requires.mapM asCond)
+    let ensures ← atStart (sp.ensures.mapM asCond)
+    let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
+    let ensuresSpans := sp.ensuresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
+    .ok { sp with requires, ensures, requiresSpans, ensuresSpans }
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 /-- The clauses `loop invariant t;` of an annotation before a loop, up to its `*/`. -/
-partial def invariantClauses : P (List Term) :=
+partial def invariantClauses : P (List Src.Term) :=
   (do symbol "*/"; return []) <|>
   (do keyword "loop"; keyword "invariant"; let t ← term; symbol ";"
       return t :: (← invariantClauses))
@@ -237,7 +212,7 @@ partial def invariantClauses : P (List Term) :=
 /-- Parse the annotation `s` before a loop: `/*@ loop invariant t; ... */`. `s` starts at
     the byte `start` of the file. The invariants are conditions, read as in C (`asCond`).
     Their names aren't checked here: they are the locals around the loop. -/
-def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Term) :=
+def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Src.Term) :=
   match (whitespace *> symbol "/*@" *> invariantClauses <* endOfInput).parseString s with
   | .ok ts => (ts.mapM asCond).mapError (start, ·)
   | .error err => .error (start + err.pos.byteIdx, "parse error")

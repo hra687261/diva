@@ -49,14 +49,14 @@ def eqMeet [NumDomain A] (a b : AVal A) : AVal A :=
     unit := a.unit && b.unit }
 
 /-- Abstract environment: what is known about each variable. -/
-abbrev AEnv (A : Type) := List (String × AVal A)
+abbrev AEnv (A : Type) := List (Var × AVal A)
 
 namespace AEnv
 
 variable [NumDomain A]
 
 /-- What `σ` knows about `x` (`top` if nothing). -/
-def get (σ : AEnv A) (x : String) : AVal A := (σ.lookup x).getD AVal.top
+def get (σ : AEnv A) (x : Var) : AVal A := (σ.lookup x).getD AVal.top
 
 /-- What `σ` knows about a variable or a constant (`top` for anything else). -/
 def atom (σ : AEnv A) : Expr → AVal A
@@ -153,25 +153,48 @@ def joinOpt [NumDomain A] : Option (AVal A) → Option (AVal A) → AVal A
   | none, some b => b
   | none, none => AVal.bot
 
+/-- What a hint is about. -/
+inductive HintKey where
+  /-- The precondition of the parameter `x`. -/
+  | param (x : Var)
+  /-- The result of the recursive function `f`. -/
+  | result (f : Var)
+  /-- The values stored at the allocation site `s`: the contents of the refs, or of the
+      arrays, that `ref` or `Array.make` creates there. -/
+  | cell (s : Nat)
+  /-- The lengths of the arrays created at the allocation site `s`. -/
+  | len (s : Nat)
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The key as `diva hints` prints it: `x#3` for the parameter `x` of id 3, `$f#2` for
+    the result of `f`, `!s` for the site `s`, and `!s.length` for its lengths. -/
+def HintKey.text : HintKey → String
+  | .param x => x.text
+  | .result f => "$" ++ f.text
+  | .cell s => s!"!{s}"
+  | .len s => s!"!{s}.length"
+
+instance : ToString HintKey := ⟨HintKey.text⟩
+
 /-- Claims the analysis checks rather than finds: the precondition of each
-    parameter `x` (key `x`), and the result of each recursive function `f`
-    (key `$f`). Missing claims are `top`. -/
-abbrev Hints (A : Type) := List (String × Flat A)
+    parameter `x`, the result of each recursive function `f`, and the values at each
+    allocation site (`HintKey`). Missing claims are `top`. -/
+abbrev Hints (A : Type) := List (HintKey × Flat A)
 
-def Hints.param [NumDomain A] (H : Hints A) (x : String) : Flat A :=
-  (H.lookup x).getD Flat.top
+def Hints.param [NumDomain A] (H : Hints A) (x : Var) : Flat A :=
+  (H.lookup (.param x)).getD Flat.top
 
-def Hints.result [NumDomain A] (H : Hints A) (f : String) : Flat A :=
-  (H.lookup ("$" ++ f)).getD Flat.top
+def Hints.result [NumDomain A] (H : Hints A) (f : Var) : Flat A :=
+  (H.lookup (.result f)).getD Flat.top
 
-/-- The values stored at the allocation site `s` (key `!s`): the contents of the refs,
-    or of the arrays, that `ref` or `Array.make` creates there. -/
+/-- The values stored at the allocation site `s`: the contents of the refs, or of the
+    arrays, that `ref` or `Array.make` creates there. -/
 def Hints.cell [NumDomain A] (H : Hints A) (s : Nat) : Flat A :=
-  (H.lookup s!"!{s}").getD Flat.top
+  (H.lookup (.cell s)).getD Flat.top
 
-/-- The lengths of the arrays created at the allocation site `s` (key `!s.length`). -/
+/-- The lengths of the arrays created at the allocation site `s`. -/
 def Hints.len [NumDomain A] (H : Hints A) (s : Nat) : Flat A :=
-  (H.lookup s!"!{s}.length").getD Flat.top
+  (H.lookup (.len s)).getD Flat.top
 
 /-- The join of `get s` for the sites `ss`. -/
 def Hints.joinAt [NumDomain A] (get : Nat → Flat A) (ss : List Nat) : Flat A :=
@@ -311,7 +334,7 @@ def callRaises [NumDomain A] (opt : Bool) (af aa : AVal A) : Flat A :=
 /-- The environment of the branch `C x -> h` of `match s with C x -> h | _ -> m`, where
     `vs` describes `s`: `x` is the argument of `C`, and `s`, if it is a name, is a
     value `C v`. -/
-def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c x : String) :
+def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c : String) (x : Var) :
     AEnv A :=
   (x, ctorArg vs c) ::
     σ.bind s (AVal.ofFlat { Flat.bot with ctors := [c], args := vs.args.filter (·.1 == c) })
@@ -650,7 +673,7 @@ def AEnv.Bound (σ : AEnv A) (ρ : Env) : Prop :=
 
 /-- The abstract environment a closure's body is checked in, against the summary
     `S`: `x` in the precondition and, for a recursive function, `f` with `S`. -/
-def bodyEnv [NumDomain A] (s : Option String) (x : String) (S : Summary A) (σ : AEnv A) :
+def bodyEnv [NumDomain A] (s : Option Var) (x : Var) (S : Summary A) (σ : AEnv A) :
     AEnv A :=
   match s with
   | none => (x, AVal.ofFlat S.pre) :: σ
@@ -679,7 +702,7 @@ inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
   -- a value described by the flags and the integers of `a`
   | flat {a : AVal A} {v : Value} : a.toFlat.mem v → AVal.mem a v
   -- a closure described by the summary `a.sum`
-  | sum {a : AVal A} {S S₀ : Summary A} {s : Option String} {x : String} {b : Expr}
+  | sum {a : AVal A} {S S₀ : Summary A} {s : Option Var} {x : Var} {b : Expr}
       {ρ : Env} (H : Hints A) (σ : AEnv A) :
       a.sum = some S →
       -- `S₀` promises at least as much as `S`: it accepts at least the same
@@ -947,7 +970,7 @@ variable [NumDomain A] {σ : AEnv A} {ρ : Env}
 
 /-- If `σ` describes `ρ`, adding `x ↦ a` to `σ` and `x ↦ v` to `ρ` keeps it so,
     provided `a` describes `v`. -/
-theorem Describes.cons {x : String} {a : AVal A} {v : Value} (hσ : σ.Describes ρ)
+theorem Describes.cons {x : Var} {a : AVal A} {v : Value} (hσ : σ.Describes ρ)
     (hv : a.mem v) : AEnv.Describes ((x, a) :: σ) ((x, v) :: ρ) := by
   unfold AEnv.Describes
   intro y w hy
@@ -961,7 +984,7 @@ theorem Describes.cons {x : String} {a : AVal A} {v : Value} (hσ : σ.Describes
     simpa [get, List.lookup, hyx] using hσ y w hy
 
 omit [NumDomain A] in
-theorem Bound.cons {x : String} {a : AVal A} {v : Value} (hb : σ.Bound ρ) :
+theorem Bound.cons {x : Var} {a : AVal A} {v : Value} (hb : σ.Bound ρ) :
     AEnv.Bound ((x, a) :: σ) ((x, v) :: ρ) := by
   intro y hy
   by_cases hxy : y = x
@@ -973,7 +996,7 @@ theorem Bound.cons {x : String} {a : AVal A} {v : Value} (hb : σ.Bound ρ) :
 
 omit [NumDomain A] in
 /-- A variable that isn't bound is unknown to `σ`. -/
-theorem Bound.none {x : String} (hb : σ.Bound ρ) (hx : ρ.lookup x = none) :
+theorem Bound.none {x : Var} (hb : σ.Bound ρ) (hx : ρ.lookup x = none) :
     (σ.lookup x).isNone = true := by
   cases hs : σ.lookup x
   · rfl
@@ -982,7 +1005,7 @@ theorem Bound.none {x : String} (hb : σ.Bound ρ) (hx : ρ.lookup x = none) :
 
 /-- A closure's body is checked in an abstract environment that knows only
     variables bound in its call environment. -/
-theorem Bound.body {s : Option String} {x : String} {b : Expr} {S : Summary A}
+theorem Bound.body {s : Option Var} {x : Var} {b : Expr} {S : Summary A}
     {va : Value} (hb : σ.Bound ρ) : (bodyEnv s x S σ).Bound (callEnv s x b ρ va) := by
   cases s
   case none => exact hb.cons
@@ -990,7 +1013,7 @@ theorem Bound.body {s : Option String} {x : String} {b : Expr} {S : Summary A}
 
 /-- A closure's body is checked in an abstract environment that describes its call
     environment, if the argument meets the precondition. -/
-theorem Describes.body {H : Hints A} {s : Option String} {x : String} {b : Expr}
+theorem Describes.body {H : Hints A} {s : Option Var} {x : Var} {b : Expr}
     {S : Summary A} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
     (hchk : Checked H (bodyEnv s x S σ) b S.rest S.res S.fails) (hv : S.pre.mem va) :
     (bodyEnv s x S σ).Describes (callEnv s x b ρ va) := by
@@ -1408,7 +1431,7 @@ theorem Checked.mono [NumDomain A] {H : Hints A} {R R' : Flat A} {F F' : Bool}
 /-- What `aeval` does on `fun x -> fun y -> b`. It analyses `fun y -> b` with `x` in
     its precondition. Then it puts the precondition of `x` in front of the
     preconditions of the summary of `fun y -> b`. -/
-theorem aeval_lam_lam [NumDomain A] {H : Hints A} {σ : AEnv A} {x y : String}
+theorem aeval_lam_lam [NumDomain A] {H : Hints A} {σ : AEnv A} {x y : Var}
     {b : Expr} :
     aeval H σ (.lam x (.lam y b)) =
       match (aeval H ((x, AVal.ofFlat (H.param x)) :: σ) (.lam y b)).sum with
@@ -1418,7 +1441,7 @@ theorem aeval_lam_lam [NumDomain A] {H : Hints A} {σ : AEnv A} {x y : String}
 /-- `fun x -> b` gets a summary `S` whose preconditions are the hints for `x` and for
     the parameters of the `fun`s `b` starts with. `b` passes `Checked` against `S`. -/
 theorem lam_checked [NumDomain A] {H : Hints A} :
-    ∀ (b : Expr) {σ : AEnv A} {x : String}, ∃ S, (aeval H σ (.lam x b)).sum = some S ∧
+    ∀ (b : Expr) {σ : AEnv A} {x : Var}, ∃ S, (aeval H σ (.lam x b)).sum = some S ∧
       S.pre = H.param x ∧ S.rest = restPres H b ∧
       Checked H (bodyEnv none x S σ) b S.rest S.res S.fails := by
   intro b
@@ -1453,17 +1476,17 @@ theorem checked_last [NumDomain A] {H : Hints A} {σ : AEnv A} {b : Expr} :
   cases b
   case lam y b' =>
     obtain ⟨T, hT, hpre, hrest, hchk⟩ := lam_checked (H := H) b' (σ := σ) (x := y)
-    simp only [lastRes, lastFails, lastResOf, lastFailsOf, Expr.isLam, hT, Option.map_some, Option.getD_some,
+    simp only [lastRes, lastFails, lastResOf, lastFailsOf, ExprOf.isLam, hT, Option.map_some, Option.getD_some,
       ↓reduceIte, restPres]
     rw [← hpre, ← hrest]
     exact hchk
   all_goals
-    simp only [lastRes, lastFails, lastResOf, lastFailsOf, Expr.isLam, restPres, Bool.false_eq_true, ↓reduceIte]
+    simp only [lastRes, lastFails, lastResOf, lastFailsOf, ExprOf.isLam, restPres, Bool.false_eq_true, ↓reduceIte]
     exact ⟨Flat.sub_refl _, id⟩
 
 /-- `apply` describes the value of a call whose body evaluates to `v` (`hev`).
     `hb` says `aeval` describes `v` (induction hypothesis). -/
-theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Option String} {x : String}
+theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Option Var} {x : Var}
     {b : Expr} {ρ' : Env} {va v : Value} {μ μ' : Store}
     (hf : af.mem (.clos s x b ρ')) (ha : aa.mem va)
     (hev : Eval (callEnv s x b ρ' va) μ b (.ok v) μ')
@@ -1523,7 +1546,7 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Option String} {x : Stri
   next => exact AVal.mem_top _
 
 /-- The value `aeval` gives `f` in `let rec f x = b in ...` (see `aevalM`). -/
-def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : String) (b : Expr) :
+def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : Var) (b : Expr) :
     AVal A :=
   let P := H.param x
   let Ps := restPres H b
@@ -1534,7 +1557,7 @@ def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : String) (b : Expr
   if false || (lastRes H (env fails) b).leq R then AVal.summary S else AVal.fnV
 
 /-- The value of `f` in `let rec f x = b in ...` describes its closure. -/
-theorem letrecVal_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : String}
+theorem letrecVal_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b : Expr} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
     (letrecVal H σ f x b).mem (.clos (some f) x b ρ) := by
   dsimp only [letrecVal]
@@ -1638,7 +1661,7 @@ theorem aeval_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ'
 
 /-- A recursive closure of one parameter whose summary was checked against its body
     satisfies it. -/
-theorem letrec_sat [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : String}
+theorem letrec_sat [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b : Expr} {S : Summary A} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hrest : S.rest = [])
     (hchk : Checked H (bodyEnv (some f) x S σ) b S.rest S.res S.fails) :
     Sat S (some f) x b ρ := by

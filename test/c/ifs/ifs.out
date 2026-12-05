@@ -11,9 +11,9 @@ $ diva c opt ifs.c
 [exit 0]
 
 $ diva c hints ifs.c
-x#0 : ⊥
-lo#1 : ⊥
-hi#2 : ⊥
+x#6 : ⊥
+lo#7 : ⊥
+hi#8 : ⊥
 [exit 0]
 
 $ diva c cert --check ifs.c

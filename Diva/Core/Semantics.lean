@@ -14,7 +14,7 @@ inductive Value where
   | int  : Int → Value
   | bool : Bool → Value
   | unit : Value
-  | clos : Option String → String → Expr → List (String × Value) → Value
+  | clos : Option Var → Var → Expr → List (Var × Value) → Value
   -- `fun x -> body` with its captured env. The first field is `some f` for the
   -- recursive function `f` (from `let rec f x = body`), `none` otherwise.
   | nil  : Value
@@ -25,7 +25,7 @@ inductive Value where
   deriving Repr, Inhabited
 
 /-- Variable environment. -/
-abbrev Env := List (String × Value)
+abbrev Env := List (Var × Value)
 
 /-- The store: the contents of the arrays and refs, by address (a ref holds one
 value). An array's length never changes. -/
@@ -124,7 +124,7 @@ def assignV (μ : Store) : Value → Value → Outcome × Store
 the env `ρ` with `x := va`.
 If the function is recursive (`s = some f`), it also rebinds `f` to the closure
 itself, so the body can call `f` again. -/
-def callEnv (s : Option String) (x : String) (body : Expr) (ρ : Env) (va : Value) : Env :=
+def callEnv (s : Option Var) (x : Var) (body : Expr) (ρ : Env) (va : Value) : Env :=
   match s with
   | none   => (x, va) :: ρ
   | some f => (x, va) :: (f, .clos (some f) x body ρ) :: ρ

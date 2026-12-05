@@ -9,7 +9,7 @@ if grep -q "  grind" <<<"$question"; then
 {"proof": [
   "intro va μ ⟨x, hva, hpre⟩",
   "subst hva",
-  "simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]",
+  "simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]",
   "rcases Int.le_total 0 x with h | h",
   "· exact Int.mul_nonneg h h",
   "· exact Int.mul_nonneg_of_nonpos_of_nonpos h h"]}
@@ -19,7 +19,7 @@ elif grep -q "not only JSON" <<<"$question"; then
 {"proof": [
   "intro va μ ⟨x, hva, hpre⟩",
   "subst hva",
-  "simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]",
+  "simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]",
   "grind"]}
 JSON
 else

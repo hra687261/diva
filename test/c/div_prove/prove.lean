@@ -7,39 +7,39 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let share a = ...`, with its contract. -/
-def share_fn : RecFun where
-  name := "share"
+def share₉_fn : RecFun where
+  name := ⟨9, "share"⟩
   f := none
-  x := "a"
-  body := (.letin "%r" (.binop .div (.int 100) (.letin "%r" (.binop .add (.var "a") (.int 1)) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))) (.letin "_" (.assert (.ite (.binop .le (.int (-2147483648)) (.var "%r")) (.binop .le (.var "%r") (.int 2147483647)) (.bool false))) (.var "%r")))
+  x := ⟨6, "a"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 100) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨6, "a"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
+      | [arg0], _ => ∃ (a₆ : Int), arg0 = .int a₆ ∧ (isSInt32 a₆) ∧ ((0 ≤ a₆) ∧ (a₆ ≤ 100))
       | _, _ => False
     post := fun
-      | [arg₀], _, res₀, _ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
+      | [arg0], _, res, _ => ∃ (a₆ : Int) (result₁₀ : Int), arg0 = .int a₆ ∧ res = .int result₁₀ ∧ (isSInt32 result₁₀) ∧ ((0 ≤ result₁₀) ∧ (result₁₀ ≤ 100))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `share`. If the proof fails, write one by hand. -/
-theorem share_body : share_fn.BodyOk .none [] := by
-  intro va μ ⟨a, hva, hpre⟩
+theorem share₉_body : share₉_fn.BodyOk .none [] := by
+  intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem share_correct : share_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, share_body⟩
+theorem share₉_correct : share₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, share₉_body⟩
 
 /-- The proof obligation of the top-level expression `(share 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [share_fn] (.app (.var "share") (.int 3)) (fun _ _ => True) [("share", share_fn.clos)] μ := by
-  simp [share_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [share₉_fn] (.app (.var ⟨9, "share"⟩) (.int 3)) (fun _ _ => True) [(⟨9, "share"⟩, share₉_fn.clos)] μ := by
+  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(share 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var "share") (.int 3)) (fun _ _ => True) [("share", share_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [share_fn]) ⟨trivial, share_body⟩ (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨9, "share"⟩) (.int 3)) (fun _ _ => True) [(⟨9, "share"⟩, share₉_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [share₉_fn]) ⟨trivial, share₉_body⟩ (top1_wp μ)

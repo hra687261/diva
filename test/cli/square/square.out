@@ -11,7 +11,7 @@ $ diva opt square.ml
 [exit 0]
 
 $ diva hints square.ml
-x#0 : 3
+x#6 : 3
 [exit 0]
 
 $ diva cert --check square.ml
@@ -29,7 +29,7 @@ prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1
 where
- a := x * x
+ a := x₆ * x₆
 [exit 1]
 
 $ diva prove --oracle ./llm.sh -o prove.lean square.ml
@@ -41,15 +41,15 @@ $ diva prove --oracle ./llm.sh -o prove.lean square.ml
 [diva] asking the oracle `./llm.sh` (question 3)
 [diva] running Lean on prove.lean
 round 1: the answer of the oracle isn't in the format: the answer is not only JSON
-round 2: the oracle proposes a proof of `square_body`
+round 2: the oracle proposes a proof of `square₇_body`
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]
   grind
-round 3: the oracle proposes a proof of `square_body`
+round 3: the oracle proposes a proof of `square₇_body`
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]
   rcases Int.le_total 0 x with h | h
   · exact Int.mul_nonneg h h
   · exact Int.mul_nonneg_of_nonpos_of_nonpos h h

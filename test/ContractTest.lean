@@ -1,4 +1,4 @@
-import Diva.Frontend.Parser
+import Diva.Frontend.Resolve
 import Diva.AbsInt.ItvDomain
 import Diva.AbsInt.Fact
 import Diva.Verify.Prove
@@ -44,11 +44,37 @@ private def fact (s : String) : String :=
 /-- The Lean proposition that `diva prove` writes for the term `s`, where `b` is a
     boolean, `l` a list, and the other names integers. -/
 private def lean (s : String) : String :=
-  let kinds (x : String) : Kind := if x == "b" then .bool else if x == "l" then .list else .int
+  let kinds (x : Var) : Kind := if x.name == "b" then .bool else if x.name == "l" then .list else .int
   match parseTerm s with
-  | .ok t => Prove.propTerm kinds t
+  -- each name gets the id 0: the names here are only printed
+  | .ok t => Prove.propTerm kinds (t.mapM (m := Id) fun x => ⟨0, x⟩)
   | .error e => e
 
-#guard lean "b || x = y" == "((b = true) ∨ (x = y))"
-#guard lean "r = not b" == "((r = true) ↔ (¬ (b = true)))"
-#guard lean "length l >= 2" == "((Diva.Value.length l) ≥ 2)"
+#guard lean "b || x = y" == "((b₀ = true) ∨ (x₀ = y₀))"
+#guard lean "r = not b" == "((r₀ = true) ↔ (¬ (b₀ = true)))"
+#guard lean "length l >= 2" == "((Diva.Value.length l₀) ≥ 2)"
+
+/-! The frontend checks the names of a contract (`Resolve.contract`). -/
+
+/-- The error of the program `s`, or `""` if it is read. -/
+private def err (s : String) : String :=
+  match parse s with
+  | .ok _ => ""
+  | .error msg => msg
+
+#guard err "let f x y = x\n(*@ r = f x y\n    ensures r = x *)" == ""
+-- a name that isn't a parameter, or the result
+#guard err "let f x y = x\n(*@ requires z > 0 *)" == "2:5: `z` isn't a parameter of `f`"
+#guard err "let f x y = x\n(*@ ensures result = z *)" ==
+  "2:5: `z` isn't a parameter of `f`, or `result`"
+-- a name defined after `f` isn't known in its contract
+#guard err "let f x = x\n(*@ requires y > 0 *)\nlet y = 3" == "2:5: `y` isn't a parameter of `f`"
+-- the result is only in `ensures`
+#guard err "let f x y = x\n(*@ r = f x y\n    requires r > 0 *)" ==
+  "3:5: `r` can't be in a `requires`: the function hasn't run yet"
+-- the header of the contract must match the function
+#guard err "let f x y = x\n(*@ r = g x y *)" == "1:1: the contract after `f` is about `g`"
+#guard err "let f x y = x\n(*@ r = f x x *)" ==
+  "1:1: the contract of `f` uses the same name for two parameters"
+#guard err "let f x y = x\n(*@ x = f x y *)" ==
+  "1:1: the contract of `f` uses `x` for a parameter and for the result"
