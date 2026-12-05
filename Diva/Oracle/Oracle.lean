@@ -77,16 +77,13 @@ def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
     | some why => s!"\nYour previous answer was rejected: {why}\n"
   let source := match src with
     | none => ""
-    | some s => s!"The source, in `{s.file.names}`:\n\n{indent s.text}\n\n"
-  -- the lines of the source are indexed once, for all the spans
-  let place : Span → String := match src with
-    | none => fun _ => ""
-    | some s =>
-      let fm := Lean.FileMap.ofString s.text
-      fun sp => sp.format s.text fm s.file
+    | some s => s!"The source, in `{s.sm.names}`:\n\n{indent s.sm.text}\n\n"
+  let place (sp : Span) : String := match src with
+    | none => ""
+    | some s => s.sm.format sp
   let code (sp : Span) : String := match src with
     | none => ""
-    | some s => sp.text s.text
+    | some s => s.sm.code sp
   let loc := (src.map (·.loc)).getD default
   let positions := if src.isSome then " (`file:line:col-col`, lines and columns from 1)" else ""
   s!"DIVA, a verifier for a small ML-like language, can't prove that this program never

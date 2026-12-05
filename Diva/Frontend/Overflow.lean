@@ -147,19 +147,17 @@ def item (t : IntType) : Src.Item × Loc → Except (Int × Span) (Src.Item × L
     let e ← check t e l
     return (.expr e.expr invs, e.loc)
 
-/-- The items `is` of the program `src`, with the checks for the integer type `intTy`
-    (none without one). An integer literal that doesn't fit is an error, with its line
-    and column in `src`. -/
-def items (intTy : Option IntType) (src : String) (is : List (Src.Item × Loc)) :
-    Except String (List (Src.Item × Loc)) :=
+/-- The items `is` of a program, with the checks for the integer type `intTy` (none
+    without one). An integer literal that doesn't fit is an error, at the literal. -/
+def items (intTy : Option IntType) (is : List (Src.Item × Loc)) :
+    Except SrcError (List (Src.Item × Loc)) :=
   match intTy with
   | none => .ok is
   | some t =>
     match is.mapM (item t) with
     | .ok is => .ok is
     | .error (n, sp) =>
-      let (l, c) := lineCol src sp.start
-      .error s!"{l}:{c}: the integer {n} doesn't fit in {t.bits}-bit integers"
+      .error { pos := some sp.start, msg := s!"the integer {n} doesn't fit in {t.bits}-bit integers" }
 
 /-- The name of the `let` of the check that the C frontend adds to `a % b`:
     `let %rem = assert (if a = INT_MIN then b <> -1 else true) in a mod b`. In C, `a % b` is

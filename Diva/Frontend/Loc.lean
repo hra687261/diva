@@ -44,33 +44,6 @@ abbrev LExpr := LExprOf Var
 
 /-- An expression of a frontend, with its positions. -/
 abbrev Src.LExpr := LExprOf String
-
-/-- The files of a program. A program of several files is read as one text: the files
-    one after the other, each one ending with a newline. Each part is the name of a file,
-    and the byte of the text where the file starts. -/
-structure Files where
-  parts : List (String × Nat)
-  deriving Inhabited
-
-/-- A program of one file. -/
-instance : Coe String Files where
-  coe f := ⟨[(f, 0)]⟩
-
-/-- The names of the files, as `a.c, b.c`. -/
-def Files.names (fs : Files) : String := ", ".intercalate (fs.parts.map (·.1))
-
-/-- The name of the file of the byte `off` of the text, and the byte where that file
-    starts. -/
-def Files.find (fs : Files) (off : Nat) : String × Nat :=
-  (fs.parts.reverse.find? (·.2 ≤ off)).getD (fs.parts.headD ("", 0))
-
-/-- A user-provided program: its files, its text, and the positions of its
-    expression. -/
-structure Source where
-  file : Files
-  text : String
-  loc : Loc
-
 /-- The line and the column of the byte `off` of the file whose lines are indexed by `fm`
     (`Lean.FileMap.ofString`). Both start at 1, as in clang and editors. The column counts
     characters. -/
@@ -131,24 +104,84 @@ def Span.text (src : String) (s : Span) : String :=
     else ((if space && !acc.isEmpty then acc.push ' ' else acc).push c, false)
   out
 
-/-- The file of the byte `off` of `src`, and the line and the column of `off` in that
-    file (from 1). `fm` indexes the lines of `src`. -/
-def Files.lineCol (fs : Files) (fm : Lean.FileMap) (off : Nat) : String × Nat × Nat :=
-  let (file, base) := fs.find off
-  -- each file starts a line of `src`: the lines before it are subtracted
-  let (l, c) := FileMap.lineCol fm off
-  (file, l - ((FileMap.lineCol fm base).1 - 1), c)
 
-/-- `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several lines, as
-    clang does: lines and columns from 1, from the first character of `s` to its last one.
-    An empty span gives its column twice. Code of the prelude is `prelude`. `fm` indexes
-    the lines of `src`, and `files` says which file each byte of `src` is in. -/
-def Span.format (src : String) (fm : Lean.FileMap) (files : Files) (s : Span) : String :=
+/-- An error of a frontend: its message, and its byte in the program's text, if known. -/
+structure SrcError where
+  pos : Option Nat := none
+  msg : String
+  deriving Inhabited, Repr
+
+/-- The files of a program, read as one text. It gives the file, the line and the column
+    of each byte, as rustc's `SourceMap` does. Build it with `SourceMap.make`. -/
+structure SourceMap where
+  /-- The files, one after the other, each one ending with a newline. -/
+  text : String
+  /-- Each file: its name, and the byte of `text` where it starts. -/
+  files : List (String × Nat)
+  /-- The lines of `text`, indexed once. -/
+  lines : Lean.FileMap
+
+/-- The source map of the text `text` of the files `files` (see `SourceMap.files`). -/
+def SourceMap.make (text : String) (files : List (String × Nat)) : SourceMap :=
+  ⟨text, files, Lean.FileMap.ofString text⟩
+
+/-- A program without a file, such as the text of a test. -/
+def SourceMap.ofText (text : String) : SourceMap := .make text []
+
+/-- A program of one file, named `name`. -/
+def SourceMap.ofFile (name text : String) : SourceMap := .make text [(name, 0)]
+
+instance : Inhabited SourceMap := ⟨.ofText ""⟩
+
+/-- A string is the text of a program without a file (`SourceMap.ofText`). -/
+instance : Coe String SourceMap := ⟨.ofText⟩
+
+namespace SourceMap
+
+/-- The names of the files, as `a.c, b.c`. -/
+def names (sm : SourceMap) : String := ", ".intercalate (sm.files.map (·.1))
+
+/-- The file of the byte `off`, and the line and the column of `off` in that file. Lines
+    and columns start at 1, as in clang and editors. The column counts characters. -/
+def position (sm : SourceMap) (off : Nat) : String × Nat × Nat :=
+  let (file, base) := (sm.files.reverse.find? (·.2 ≤ off)).getD (sm.files.headD ("", 0))
+  -- each file starts a line of `text`: the lines of the files before it are subtracted
+  let (l, c) := FileMap.lineCol sm.lines off
+  (file, l - ((FileMap.lineCol sm.lines base).1 - 1), c)
+
+/-- The span `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several
+    lines, as clang does: from the first character of `s` to its last one. An empty span
+    gives its column twice. Code of the prelude is `prelude`. Without a file, `""`. -/
+def format (sm : SourceMap) (s : Span) : String :=
+  if sm.files.isEmpty then "" else
   if s.inPrelude then "prelude" else
-  let (file, l1, c1) := files.lineCol fm s.start
+  let (file, l1, c1) := sm.position s.start
   -- the column after the last character, minus 1: the column of the last character
-  let (_, l2, c2) := files.lineCol fm (trimEnd src s.start s.stop)
+  let (_, l2, c2) := sm.position (trimEnd sm.text s.start s.stop)
   let c2 := if l1 == l2 then max c1 (c2 - 1) else c2 - 1
   if l1 == l2 then s!"{file}:{l1}:{c1}-{c2}" else s!"{file}:{l1}:{c1}-{l2}:{c2}"
+
+/-- The code of the span `s`, on one line (`Span.text`). -/
+def code (sm : SourceMap) (s : Span) : String := s.text sm.text
+
+/-- The error `e` as a message: `file:line:col: msg`. Without a file, `line:col: msg`.
+    Without a position, `file: msg`, or `msg`. -/
+def error (sm : SourceMap) (e : SrcError) : String :=
+  match e.pos, sm.files.isEmpty with
+  | some off, false =>
+    let (file, l, c) := sm.position off
+    s!"{file}:{l}:{c}: {e.msg}"
+  | some off, true =>
+    let (l, c) := FileMap.lineCol sm.lines off
+    s!"{l}:{c}: {e.msg}"
+  | none, false => s!"{sm.names}: {e.msg}"
+  | none, true => e.msg
+
+end SourceMap
+
+/-- A user-provided program, and the positions of its expression. -/
+structure Source where
+  sm : SourceMap
+  loc : Loc
 
 end Diva

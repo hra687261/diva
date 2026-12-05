@@ -16,7 +16,7 @@ def bitsReader (bits : Nat) : Reader := parseItemsLoc.withIntTy (some { bits })
 def checked (bits : Nat) (s : String) : String :=
   match (bitsReader bits).expr s with
   | .ok e => toString e
-  | .error m => m
+  | .error e => (SourceMap.ofText s).error e
 
 -- `+`, `-`, `*` and `/` are checked, `mod` and the comparisons aren't
 #guard checked 4 "1 + 2" ==

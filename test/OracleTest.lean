@@ -55,7 +55,7 @@ def always (answer : String) : String → Id String := fun _ => answer
   let src := "let rec f n = if n >= 100 then n - 105 else f (n + 2)\n;; 10 / f 0"
   match parseLoc src with
   | .ok ⟨e, l⟩ =>
-    let lines := (prompt ([] : AEnv Itv) e [] none (some ⟨"f.ml", src, l⟩)).splitOn "\n"
+    let lines := (prompt ([] : AEnv Itv) e [] none (some ⟨.ofFile "f.ml" src, l⟩)).splitOn "\n"
     lines.contains "  ;; 10 / f 0" &&
       lines.contains "  f.ml:2:4-11: `10 / f 0`: possible division by zero (divisor: [-5, +∞])"
   | .error _ => false

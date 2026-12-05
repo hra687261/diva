@@ -592,27 +592,27 @@ def errorAt (s : String) (off : Nat) : String :=
   let (l, c) := lineCol s off
   s!"{l}:{c}: parse error"
 
-/-- How a command gets the program from the text of a file: its top-level items with
-    their positions, or an error. The names are those of the source: `Resolve` then gives
+/-- How a command gets the program from its text: its top-level items with their
+    positions, or an error, at a byte of the text if it is known. The names are those of the source: `Resolve` then gives
     each symbol its `Var` (`Reader.program`). DIVA's parser is one reader
     (`parseItemsLoc`). The OCaml frontend is another (`Sexp.items`). -/
-abbrev Reader := String → Except String (List (Src.Item × Loc))
+abbrev Reader := String → Except SrcError (List (Src.Item × Loc))
 
 /-- Parse a complete program into its top-level items, with their positions. -/
 def parseItemsLoc : Reader := fun s =>
   match (whitespace *> itemsLoc <* endOfInput).parseString s with
   | .ok is => .ok is
-  | .error err => .error (errorAt s err.pos.byteIdx)
+  | .error err => .error { pos := some err.pos.byteIdx, msg := "parse error" }
 
 /-- The reader `r`, where each operation that may overflow the integer type `intTy` is
     checked (`Overflow.items`). Without `intTy`, `r` itself. An integer literal that
     doesn't fit in `intTy` is an error. -/
 def Reader.withIntTy (intTy : Option IntType) (r : Reader) : Reader := fun s =>
-  (r s).bind (Overflow.items intTy s)
+  (r s).bind (Overflow.items intTy)
 
 /-- The top-level items read by `r`, with their contracts, and with the names of the
     source. -/
-def Reader.srcItems (r : Reader) (s : String) : Except String (List Src.Item) :=
+def Reader.srcItems (r : Reader) (s : String) : Except SrcError (List Src.Item) :=
   (r s).map (·.map (·.1))
 
 /-- Parse a formula of the contract language, such as `0 <= v && v < 10`. -/

@@ -306,49 +306,47 @@ def program (types : List TypeHint) (is : List (Src.Item × Loc)) :
 
 end Resolve
 
-/-- The program of the items `is` that a reader reads in `s`, after the frontend
-    (`Resolve`). `types` are the types of the parameters that the frontend gives. An error
-    gives its line and column in `s`, if it has a position. -/
-def programOf (s : String) (is : List (Src.Item × Loc)) (types : List TypeHint := []) :
-    Except String Program :=
-  match Resolve.program types is with
-  | .ok p => .ok p
-  | .error (some sp, msg) =>
-    let (l, c) := lineCol s sp.start
-    .error s!"{l}:{c}: {msg}"
-  | .error (none, msg) => .error msg
+/-- The program of the items `is` that a reader reads, after the frontend (`Resolve`).
+    `types` are the types of the parameters that the frontend gives. -/
+def programOf (is : List (Src.Item × Loc)) (types : List TypeHint := []) :
+    Except SrcError Program :=
+  (Resolve.program types is).mapError fun (sp, msg) => { pos := sp.map (·.start), msg }
 
 /-- The program that `r` reads in `s`, after the frontend (`programOf`). -/
 def Reader.program (r : Reader) (s : String) (types : List TypeHint := []) :
-    Except String Program := do
-  programOf s (← r s) types
+    Except SrcError Program := do
+  programOf (← r s) types
 
 /-- The top-level items that `r` reads in `s`: as in the source, and after the frontend.
     The oracles compare the items of the source, and prove the items after the frontend. -/
-def Reader.both (r : Reader) (s : String) : Except String (List Src.Item × List Item) := do
+def Reader.both (r : Reader) (s : String) : Except SrcError (List Src.Item × List Item) := do
   let is ← r s
-  let p ← programOf s is
+  let p ← programOf is
   return (is.map (·.1), p.items.map (·.1))
 
 /-- The program read by `r`, as one expression, with its positions. -/
-def Reader.lexpr (r : Reader) (s : String) : Except String LExpr :=
+def Reader.lexpr (r : Reader) (s : String) : Except SrcError LExpr :=
   (r.program s).map (·.lexpr)
 
 /-- The program read by `r`, as one expression (see `Reader.lexpr`). -/
-def Reader.expr (r : Reader) (s : String) : Except String Expr :=
+def Reader.expr (r : Reader) (s : String) : Except SrcError Expr :=
   (r.lexpr s).map (·.expr)
 
 /-- The top-level items read by `r`, after the frontend. -/
-def Reader.items (r : Reader) (s : String) : Except String (List Item) :=
+def Reader.items (r : Reader) (s : String) : Except SrcError (List Item) :=
   (r.program s).map (·.items.map (·.1))
 
+/-- `x`, with an error as a message: `line:col: msg` in `s`, a text without a file. -/
+private def inText (s : String) (x : Except SrcError α) : Except String α :=
+  x.mapError (SourceMap.ofText s).error
+
 /-- Parse a complete program, with its positions. -/
-def parseLoc (s : String) : Except String LExpr := parseItemsLoc.lexpr s
+def parseLoc (s : String) : Except String LExpr := inText s (parseItemsLoc.lexpr s)
 
 /-- Parse a complete program. -/
-def parse (s : String) : Except String Expr := parseItemsLoc.expr s
+def parse (s : String) : Except String Expr := inText s (parseItemsLoc.expr s)
 
 /-- Parse a complete program into its top-level items, with their contracts. -/
-def parseItems : String → Except String (List Item) := parseItemsLoc.items
+def parseItems (s : String) : Except String (List Item) := inText s (parseItemsLoc.items s)
 
 end Diva

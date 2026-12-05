@@ -18,7 +18,7 @@ open Diva Commands
   code := 1 }
 -- with a file name, each message starts with its position: `file:line:col-col`, with
 -- lines and columns from 1, as in clang
-#guard check (file := some "f.ml") "let f y =\n  10 / y\n;; f 0" == {
+#guard check (.ofFile "f.ml" "let f y =\n  10 / y\n;; f 0") == {
   out := ["f.ml:2:3-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 
@@ -26,11 +26,11 @@ open Diva Commands
 #guard (check "let f y = (10\n  / y) in f 0").out.head? ==
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters
-#guard (check (file := some "f.ml") "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0").out ==
+#guard (check (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
   ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)",
    "f.ml:1:11-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
 -- a comment after an expression isn't in its span
-#guard check (file := some "f.ml") "let f y = 10 / y (* y = 0 *)\n;; f 0" == {
+#guard check (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0") == {
   out := ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 

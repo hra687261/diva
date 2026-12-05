@@ -287,12 +287,15 @@ def types (s : String) : Except String (List TypeHint) := do
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten
   | x => .error s!"`{x.text}` is not a program"
 
-/-- The top-level items of the program `s`. The item `(types ...)` isn't one. -/
-def items (s : String) : Except String (List (Src.Item × Loc)) := do
-  match ← parse s with
-  | .list (.atom "program" :: xs) =>
-    (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item
-  | x => .error s!"`{x.text}` is not a program"
+/-- The top-level items of the program `s`. The item `(types ...)` isn't one. An error has
+    no position: the S-expressions are those of the OCaml frontend, not of the source. -/
+def items (s : String) : Except SrcError (List (Src.Item × Loc)) :=
+  let go : Except String (List (Src.Item × Loc)) := do
+    match ← parse s with
+    | .list (.atom "program" :: xs) =>
+      (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item
+    | x => .error s!"`{x.text}` is not a program"
+  go.mapError fun msg => { msg }
 
 end Sexp
 

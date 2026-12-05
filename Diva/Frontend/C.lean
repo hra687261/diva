@@ -1065,11 +1065,4 @@ def translate (tus : List (String × Nat × Json)) (src : String) :
     | none => []
   return (vars.toList.map (·.2) ++ (← order items.toList) ++ program, types.toList)
 
-/-- `msg` at the start of `sp` in the text `src` of the program: `line:col: msg`, with
-    lines and columns from 1, as DIVA's own parser writes it. With several files, it is
-    `file:line:col: msg`. -/
-def locate (src : String) (files : Files) (sp : Span) (msg : String) : String :=
-  let (file, l, c) := files.lineCol (Lean.FileMap.ofString src) sp.start
-  if files.parts.length > 1 then s!"{file}:{l}:{c}: {msg}" else s!"{l}:{c}: {msg}"
-
 end Diva.C

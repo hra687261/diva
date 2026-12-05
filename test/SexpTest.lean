@@ -20,7 +20,7 @@ private def read (s : String) : Reader := fun _ => Sexp.items s
 -- the commands work on the program read, with the positions in `src`
 #guard run (fuel := 1000) src (read := read sexp) ==
   { err := ["runtime error: division by zero"], code := 1 }
-#guard check src (file := some "f.ml") (read := read sexp) ==
+#guard check (.ofFile "f.ml" src) (read := read sexp) ==
   { out := ["f.ml:1:11-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"],
     code := 1 }
 
@@ -35,7 +35,7 @@ private def read (s : String) : Reader := fun _ => Sexp.items s
 private def err (s : String) : String :=
   match Sexp.items s with
   | .ok _ => "ok"
-  | .error m => m
+  | .error e => e.msg
 
 #guard err "(program (let f (int 0 1 2)))" == "`f` is not a name in quotes"
 #guard err "(program (expr (int 0 1 2))" == "a list has no `)`"
