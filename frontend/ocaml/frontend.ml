@@ -1565,10 +1565,12 @@ let program prelude several (files : file list) =
 let with_newline t =
   if String.equal t "" || Char.equal t.[String.length t - 1] '\n' then t else t ^ "\n"
 
-(* A parsed file: its name, its text, its comments and its code. *)
+(* A parsed file: its name, its text, where it starts in the text of the program, its
+   comments and its code. *)
 type parsed = {
   pname : string;
   psrc : string;
+  pstart : int;
   pcomments : (string * Location.t) list;
   ast : Parsetree.structure;
 }
@@ -1577,18 +1579,50 @@ type parsed = {
 let module_name file =
   String.capitalize_ascii (Filename.remove_extension (Filename.basename file))
 
+(* The modules that the file [p] uses. *)
+let uses p =
+  Depend.free_structure_names := Misc.Stdlib.String.Set.empty;
+  Depend.add_implementation Misc.Stdlib.String.Map.empty p.ast;
+  !Depend.free_structure_names
+
+(* The files [ps], each one after the files it uses. Otherwise, the files stay in the
+   order given. *)
+let sort_files ps =
+  let ps = List.mapi (fun i p -> (i, p, uses p)) ps in
+  let rec go placed rest =
+    if List.is_empty rest then List.rev placed
+    else
+      (* [p] uses no file left to place, other than itself *)
+      let ready (i, _, us) =
+        List.for_all
+          (fun (j, q, _) -> Int.equal i j || not (Misc.Stdlib.String.Set.mem (module_name q.pname) us))
+          rest
+      in
+      match List.find_opt ready rest with
+      | Some (i, p, _) ->
+          go (p :: placed) (List.filter (fun (j, _, _) -> not (Int.equal i j)) rest)
+      | None -> List.rev_append placed (List.map (fun (_, q, _) -> q) rest)
+  in
+  go [] ps
+
 (* The files [names], type-checked in [env]. They are checked as one program: each file
    but the last is a module [module A = struct ... end], then come the items of the last
-   file. So each file can use the modules of the files before it. *)
+   file. The files are first sorted, so that each file comes after the files it uses. *)
 let check_files env names =
   let parse name =
     Location.input_name := name;
     let ast = Pparse.parse_implementation ~tool_name:"ocaml-frontend" name in
     let pcomments = Lexer.comments () in
     let psrc = In_channel.with_open_bin name In_channel.input_all in
-    { pname = name; psrc; pcomments; ast }
+    { pname = name; psrc; pstart = 0; pcomments; ast }
   in
-  let parsed = List.map parse names in
+  (* each file starts where the files before it on the command line end *)
+  let parsed =
+    List.fold_left_map
+      (fun start p -> (start + String.length (with_newline p.psrc), { p with pstart = start }))
+      0 (List.map parse names)
+    |> snd |> sort_files
+  in
   let rec code = function
     | [] -> []
     | [ last ] -> last.ast
@@ -1602,24 +1636,24 @@ let check_files env names =
   in
   let str, _, _, _, _ = Typemod.type_structure env (code parsed) in
   (* the typed items of each file, from the items of the program *)
-  let rec split start ps (items : structure_item list) =
+  let rec split ps (items : structure_item list) =
     match (ps, items) with
     | [], _ -> []
     | [ p ], _ ->
         [ { name = p.pname; src = p.psrc; comments = p.pcomments;
-            str = { str with str_items = items }; start; modl = None } ]
+            str = { str with str_items = items }; start = p.pstart; modl = None } ]
     | ( p :: rest,
         { str_desc =
             Tstr_module
               { mb_id = Some id; mb_expr = { mod_desc = Tmod_structure s; _ }; _ };
           _ }
         :: items ) ->
-        { name = p.pname; src = p.psrc; comments = p.pcomments; str = s; start;
+        { name = p.pname; src = p.psrc; comments = p.pcomments; str = s; start = p.pstart;
           modl = Some (id, module_name p.pname) }
-        :: split (start + String.length (with_newline p.psrc)) rest items
+        :: split rest items
     | _ :: _, _ -> failwith "the module of a file is missing"
   in
-  split 0 parsed str.str_items
+  split parsed str.str_items
 
 let () =
   let names = List.tl (Array.to_list Sys.argv) in

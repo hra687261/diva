@@ -12,7 +12,7 @@
 # the folder are more files of the program: each command gets them after `<name>.c`. The
 # headers `*.h` of the folder are copied too. In `test/ocaml/`, the other `.ml` files of
 # the folder are modules of the program: each command gets them before `<name>.ml`, in
-# alphabetical order, as the OCaml compiler needs.
+# alphabetical order. DIVA sorts them so that each file comes after the files it uses.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every

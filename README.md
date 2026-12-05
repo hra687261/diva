@@ -15,8 +15,8 @@ subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400}}}%%
 flowchart TD
-  ml["<center>OCaml file</center>"] -- "OCaml frontend" --> core
-  c["<center>C file</center>"] -- "clang, <code>C.lean</code>" --> core
+  ml["<center>OCaml files</center>"] -- "OCaml frontend" --> core
+  c["<center>C files</center>"] -- "clang, <code>C.lean</code>" --> core
   d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
   core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
   core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
@@ -113,8 +113,14 @@ the function. In the loop, `prove` also knows the `requires` about the locals th
 loop doesn't change.
 
 A call that breaks a `requires` is reported at the call, with the clause it may break and
-the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c), where `main`
-calls `twice(2000)`:
+the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c):
+```c
+/*@ requires 0 <= x && x <= 1000;
+    ensures \result == 2 * x; */
+int twice(int x) { return x * 2; }
+
+int main(void) { return twice(2000); }
+```
 ```
 $ .lake/build/bin/diva c check test/c/bad_call/bad_call.c
 test/c/bad_call/bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:5:5-32 (x: 2000)
@@ -123,7 +129,15 @@ When Lean rejects the proofs of `prove`, these messages are printed before Lean'
 
 When Lean can't prove that a function meets its contract, `prove` checks each `ensures`
 alone, and names the ones that Lean can't prove. As in
-[wrong_contract.ml](test/cli/wrong_contract/wrong_contract.ml):
+[wrong_contract.ml](test/cli/wrong_contract/wrong_contract.ml), where `sum 0` is `0`:
+```ocaml
+let rec sum n = if n <= 0 then 0 else n + sum (n - 1)
+(*@ r = sum n
+    requires n >= 0
+    ensures r > 0 *)
+
+;; sum 10
+```
 ```
 wrong_contract.ml:5:5-17: `sum` may not meet `ensures r > 0`
 ```
@@ -133,9 +147,9 @@ If the body may fail, or break a `requires` or a loop invariant, `prove` says so
 
 `spec` and `synth` ask an oracle for the missing parts of a program (contracts or the
 code/body of functions). The oracle is provided through the command `--oracle CMD`
-(such as an LLM's command-line tool). DIVA puts them in the file, and Lean checks that every
-contract holds. DIVA then writes the file in place, or to `-o FILE`. The rest of the file
-stays as it was. The examples below use the oracles of the tests, scripts that give fixed
+(such as an LLM's command-line tool). DIVA puts them in the program, and Lean checks that every
+contract holds. DIVA then writes the changed files in place, or to `-o FILE`. The rest of
+the program stays as it was. The examples below use the oracles of the tests, scripts that give fixed
 answers.
 
 `synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C,
@@ -311,7 +325,7 @@ let close a b d = dist a b <= d
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
-| `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files. Give each file after the files it uses. |
+| `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files: clang reads each one, and `extern` names a global variable of another file |
 
 Options of `check`:

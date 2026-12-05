@@ -512,7 +512,7 @@ def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
 
 def moreDoc :=
-  "With `diva c` and `diva ocaml`: the other files of the program. For OCaml, give each file after the files it uses."
+  "With `diva c` and `diva ocaml`: the other files of the program."
 
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
