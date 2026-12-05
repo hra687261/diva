@@ -13,7 +13,8 @@
 # headers `*.h` of the folder are copied too. If the folder has a `compile_commands.json`,
 # each command gets it instead of the files. In `test/ocaml/`, the other `.ml` files of the
 # folder are modules of the program: each command gets them before `<name>.ml`, in
-# alphabetical order. DIVA sorts them so that each file comes after the files it uses.
+# alphabetical order. DIVA sorts them so that each file comes after the files it uses. If
+# the folder has a `dune` file, each command gets it instead of the files.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
@@ -60,8 +61,9 @@ outputs() {
   for f in "$(dirname "$1")"/*.c; do
     if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
   done
-  # a compilation database gives the files of the program
+  # a compilation database, or the `dune` file of an executable, gives the files
   if [ -f "$(dirname "$1")/compile_commands.json" ]; then files=(compile_commands.json); fi
+  if [ -f "$(dirname "$1")/dune" ]; then files=(dune); fi
   for command in "${all[@]}"; do
     command="$2$command"
     echo "\$ diva $command ${files[*]}"
@@ -94,9 +96,11 @@ one() {
   work=$(mktemp -d)
   cp "$test" "$work"
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
-  if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$work"; fi
+  if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
+  # the build folder that `dune describe` creates
+  rm -rf "$work/_build"
   if [ "$2" = "--update" ] || [ ! -f "${test%.*}.out" ]; then
     rm -f "$dir"/*.lean
     cp "$work"/* "$dir"

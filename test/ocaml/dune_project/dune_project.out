@@ -1,0 +1,28 @@
+$ diva ocaml run dune
+()
+[exit 0]
+
+$ diva ocaml check dune
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt dune
+(let Util.next = (fun x -> (let %r = (x + 1) in %r)) in (let _ = (Util.next 3) in ()))
+[exit 0]
+
+$ diva ocaml hints dune
+x#6 : 3
+[exit 0]
+
+$ diva ocaml cert --check dune
+[diva] running Lean on cert.lean
+wrote cert.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean dune
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

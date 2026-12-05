@@ -311,6 +311,29 @@ let close a b d = dist a b <= d
     ensures r = (a - b <= d && b - a <= d) *)
 ```
 
+## Projects
+
+A C or OCaml program may have several files. List them, in any order:
+```bash
+diva c check main.c lib.c
+diva ocaml check main.ml lib.ml
+```
+
+Or give the folder of the project's build description, and DIVA finds the files:
+
+- C: the folder of the compilation database, `compile_commands.json`. It lists the
+  `.c` files and the flags of each one (`-I`, `-D`, ...). CMake writes it, and
+  [Bear](https://github.com/rizsotto/Bear) writes it for any build, such as `make`:
+  ```bash
+  cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # or: bear -- make
+  diva c check build
+  ```
+- OCaml: the folder of the `dune` file of an executable. dune gives its modules. The
+  executable can't use libraries yet.
+  ```bash
+  diva ocaml check bin
+  ```
+
 ## Commands
 
 | command | does |
@@ -325,8 +348,8 @@ let close a b d = dist a b <= d
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
-| `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files |
-| `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files: clang reads each one, and `extern` names a global variable of another file. `FILE` may be a `compile_commands.json` (as CMake writes it). |
+| `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
+| `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
@@ -417,6 +440,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, `.mli` files.
+- OCaml: nested modules, and the libraries of a dune project (`Mylib.Calc`).
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

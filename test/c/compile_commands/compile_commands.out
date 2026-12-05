@@ -15,8 +15,8 @@ x#6 : 10
 [exit 0]
 
 $ diva c cert --check compile_commands.json
-[diva] running Lean on compile_commands.lean
-wrote compile_commands.lean
+[diva] running Lean on cert.lean
+wrote cert.lean
 certificate checked by Lean: the program never fails
 [exit 0]
 
