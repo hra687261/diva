@@ -73,6 +73,22 @@ def span (t : Json) : Span :=
   let last := (nat (pos "end") "offset").getD start
   ⟨start, last + (nat (pos "end") "tokLen").getD 0⟩
 
+/-- The id `id` of the `n`-th file of a program of several files (see `relocate`). -/
+def relocateId (n id : Nat) : Nat := id + n * 2 ^ 64
+
+/-- The tree `t` of the `n`-th file of a program of several files, where the file starts
+    at the byte `base` of the program's text. Each position moves by `base` bytes.
+    clang reads each file separately, so two files may use the same id for two
+    declarations. Each id moves by `n * 2^64` to tell them apart (`relocateId`). -/
+partial def relocate (n base : Nat) : Json → Json
+  | .obj kvs => Json.mkObj (kvs.toList.map fun (k, v) => (k,
+    match k, v.getNat?.toOption, v.getStr?.toOption.bind hexNat? with
+    | "offset", some off, _ => .num (off + base)
+    | "id", _, some id => .str ("0x" ++ String.ofList (Nat.toDigits 16 (relocateId n id)))
+    | _, _, _ => relocate n base v))
+  | .arr ts => .arr (ts.map (relocate n base))
+  | t => t
+
 /-! ## The translation -/
 
 /-- The translation, which may stop on C that isn't supported: at the span of the code,
@@ -948,21 +964,24 @@ where
           | [] => default
         throw (sp, s!"DIVA doesn't support functions that call each other: {names}")
 
-/-- The items of the program in the clang tree `tu` of the file `path`, with their
-    positions, and the types of the parameters (for `--entry`). The global arrays, the
-    functions, then the body of `main` if there is one. `main` is the program, not a function, so
-    that `prove` proves that its body doesn't fail. `src` is the text of the file, for the
-    contracts. -/
-def translate (tu : Json) (path src : String) : M (List (Src.Item × Loc) × List TypeHint) := do
+/-- The items of the program, with their positions, and the types of the parameters (for
+    `--entry`). The global variables, the functions, then the body of `main` if there is
+    one. `main` is the program, not a function, so that `prove` proves that its body
+    doesn't fail. Each file of the program is given by its name, the byte of `src` where it
+    starts, and its clang tree. `src` is the text of the program, for the contracts. -/
+def translate (tus : List (String × Nat × Json)) (src : String) :
+    M (List (Src.Item × Loc) × List TypeHint) := do
   let mut items := #[]
   -- the global variables, as items, and as names in scope
   let mut vars := #[]
   let mut globals : Env := {}
   let mut types := #[]
   let mut main : Option (Src.LExpr × Src.ItemInfo) := none
-  let decls := ofFile path (inner tu)
-  -- the functions of the file (but `main`, the program): each one may call the others
-  let fns := decls.filterMap fun d =>
+  -- the declarations of each file, with the byte where the file starts
+  let decls := tus.zipIdx.flatMap fun ((path, base, tu), n) =>
+    (ofFile path (inner tu)).map fun d => (base, relocate n base d)
+  -- the functions of the program (but `main`): each one may call the others
+  let fns := decls.filterMap fun (_, d) =>
     if kind d == "FunctionDecl" && (inner d).any (kind · == "CompoundStmt") then
       (str d "name").filter (· != "main")
     else none
@@ -972,7 +991,23 @@ def translate (tu : Json) (path src : String) : M (List (Src.Item × Loc) × Lis
   let mut loops : List String := []
   -- the contracts written on prototypes, by function
   let mut protos : List (String × (Nat × String)) := []
-  for d in decls do
+  -- the global variables that the files define, not only declare with `extern`
+  let defined := decls.filterMap fun (_, d) =>
+    if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name" else none
+  -- each `extern` declaration of a defined variable, in a file or in a header, names it
+  for ((_, _, tu), n) in tus.zipIdx do
+    for d in inner tu do
+      let some x := str d "name" | continue
+      let some id := declId? d | continue
+      if kind d != "VarDecl" || str d "storageClass" != some "extern" || !defined.contains x then
+        continue
+      if (arrayLength (qualType d)).isSome then
+        globals := { globals with locals := (relocateId n id, ⟨x, none⟩) :: globals.locals }
+      else if (intType? (qualType d)).isSome then
+        globals := { globals with refs := (relocateId n id, x) :: globals.refs }
+  for (base, d) in decls do
+    -- a contract is in the file of its declaration
+    prevEnd := max prevEnd base
     match kind d with
     | "FunctionDecl" =>
       let contract ← contractBefore src prevEnd (span d).start
@@ -992,6 +1027,8 @@ def translate (tu : Json) (path src : String) : M (List (Src.Item × Loc) × Lis
         | none, none => pure none
       let (f, i, l, ts, b, loops') ← function src contract fns globals loops d
       loops := loops'
+      if items.any (·.1 == f) || (f == "main" && main.isSome) then
+        throw (span d, s!"`{f}` is defined twice")
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some (b, { i.info with params := [] })
       else
@@ -1000,13 +1037,18 @@ def translate (tu : Json) (path src : String) : M (List (Src.Item × Loc) × Lis
     -- a global variable. Without a value, it is `0`, as in C.
     | "VarDecl" =>
       prevEnd := (span d).stop
-      if str d "storageClass" == some "extern" then unsupported d "`extern`"
       let some id := declId? d | unsupported d "a declaration without an id"
       let some x := str d "name" | unsupported d "a declaration without a name"
+      -- declared here, defined in a file (the names of an `extern` are set above)
+      if str d "storageClass" == some "extern" then
+        unless defined.contains x do
+          throw (span d, s!"`{x}` is declared `extern`, but no file of the program defines it")
+        continue
+      if vars.any (·.1 == x) then throw (span d, s!"`{x}` is defined twice")
       -- an array: zeros, then the values of its list
       if let some n := arrayLength (qualType d) then
         let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
-        vars := vars.push (ItemOf.decl (.val x e.expr) none {}, e.loc)
+        vars := vars.push (x, ItemOf.decl (.val x e.expr) none {}, e.loc)
         globals := { globals with locals := (id, ⟨x, none⟩) :: globals.locals }
       -- an integer: a ref
       else if let some ty := intType? (qualType d) then
@@ -1014,19 +1056,20 @@ def translate (tu : Json) (path src : String) : M (List (Src.Item × Loc) × Lis
           | [e] => expr {} e
           | _ => pure (int d 0)
         let e := node d (.ref 0 v.expr) [v]
-        vars := vars.push (ItemOf.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
+        vars := vars.push (x, ItemOf.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
       else unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
     | _ => unsupported d "this declaration (only functions and global variables)"
   let program := match main with
     | some (b, info) => [(ItemOf.expr b.expr info, b.loc)]
     | none => []
-  return (vars.toList ++ (← order items.toList) ++ program, types.toList)
+  return (vars.toList.map (·.2) ++ (← order items.toList) ++ program, types.toList)
 
-/-- `msg` at the start of `sp` in the text `src` of the file: `line:col: msg`, with lines
-    and columns from 1, as DIVA's own parser writes it. -/
-def locate (src : String) (sp : Span) (msg : String) : String :=
-  let (l, c) := lineCol src sp.start
-  s!"{l}:{c}: {msg}"
+/-- `msg` at the start of `sp` in the text `src` of the program: `line:col: msg`, with
+    lines and columns from 1, as DIVA's own parser writes it. With several files, it is
+    `file:line:col: msg`. -/
+def locate (src : String) (files : Files) (sp : Span) (msg : String) : String :=
+  let (file, l, c) := files.lineCol (Lean.FileMap.ofString src) sp.start
+  if files.parts.length > 1 then s!"{file}:{l}:{c}: {msg}" else s!"{l}:{c}: {msg}"
 
 end Diva.C

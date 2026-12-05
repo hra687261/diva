@@ -45,10 +45,29 @@ abbrev LExpr := LExprOf Var
 /-- An expression of a frontend, with its positions. -/
 abbrev Src.LExpr := LExprOf String
 
-/-- A user-provided program: the name of its file, its text, and the positions of
-    its expression. -/
+/-- The files of a program. A program of several files is read as one text: the files
+    one after the other, each one ending with a newline. Each part is the name of a file,
+    and the byte of the text where the file starts. -/
+structure Files where
+  parts : List (String × Nat)
+  deriving Inhabited
+
+/-- A program of one file. -/
+instance : Coe String Files where
+  coe f := ⟨[(f, 0)]⟩
+
+/-- The names of the files, as `a.c, b.c`. -/
+def Files.names (fs : Files) : String := ", ".intercalate (fs.parts.map (·.1))
+
+/-- The name of the file of the byte `off` of the text, and the byte where that file
+    starts. -/
+def Files.find (fs : Files) (off : Nat) : String × Nat :=
+  (fs.parts.reverse.find? (·.2 ≤ off)).getD (fs.parts.headD ("", 0))
+
+/-- A user-provided program: its files, its text, and the positions of its
+    expression. -/
 structure Source where
-  file : String
+  file : Files
   text : String
   loc : Loc
 
@@ -112,15 +131,23 @@ def Span.text (src : String) (s : Span) : String :=
     else ((if space && !acc.isEmpty then acc.push ' ' else acc).push c, false)
   out
 
+/-- The file of the byte `off` of `src`, and the line and the column of `off` in that
+    file (from 1). `fm` indexes the lines of `src`. -/
+def Files.lineCol (fs : Files) (fm : Lean.FileMap) (off : Nat) : String × Nat × Nat :=
+  let (file, base) := fs.find off
+  -- each file starts a line of `src`: the lines before it are subtracted
+  let (l, c) := FileMap.lineCol fm off
+  (file, l - ((FileMap.lineCol fm base).1 - 1), c)
+
 /-- `s` as `file:line:col-col`, or `file:line:col-line:col` if it spans several lines, as
     clang does: lines and columns from 1, from the first character of `s` to its last one.
     An empty span gives its column twice. Code of the prelude is `prelude`. `fm` indexes
-    the lines of `src`. -/
-def Span.format (src : String) (fm : Lean.FileMap) (file : String) (s : Span) : String :=
+    the lines of `src`, and `files` says which file each byte of `src` is in. -/
+def Span.format (src : String) (fm : Lean.FileMap) (files : Files) (s : Span) : String :=
   if s.inPrelude then "prelude" else
-  let (l1, c1) := FileMap.lineCol fm s.start
+  let (file, l1, c1) := files.lineCol fm s.start
   -- the column after the last character, minus 1: the column of the last character
-  let (l2, c2) := FileMap.lineCol fm (trimEnd src s.start s.stop)
+  let (_, l2, c2) := files.lineCol fm (trimEnd src s.start s.stop)
   let c2 := if l1 == l2 then max c1 (c2 - 1) else c2 - 1
   if l1 == l2 then s!"{file}:{l1}:{c1}-{c2}" else s!"{file}:{l1}:{c1}-{l2}:{c2}"
 

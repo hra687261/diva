@@ -77,7 +77,7 @@ def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
     | some why => s!"\nYour previous answer was rejected: {why}\n"
   let source := match src with
     | none => ""
-    | some s => s!"The source, in `{s.file}`:\n\n{indent s.text}\n\n"
+    | some s => s!"The source, in `{s.file.names}`:\n\n{indent s.text}\n\n"
   -- the lines of the source are indexed once, for all the spans
   let place : Span → String := match src with
     | none => fun _ => ""

@@ -49,12 +49,13 @@ structure Result where
   code : UInt32 := 0
   deriving Inhabited, BEq, Repr
 
-/-- A parse error of the program in `file` (`msg` gives the line and the column). -/
-def parseError (file : Option String) (msg : String) : Result :=
-  { err := [match file with | some f => s!"{f}:{msg}" | none => msg], code := 1 }
+/-- A parse error of the program in `file`. `msg` gives the line and the column. With
+    several files, `msg` also gives the file. -/
+def parseError (file : Option Files) (msg : String) : Result :=
+  { err := [match file with | some ⟨[(f, _)]⟩ => s!"{f}:{msg}" | _ => msg], code := 1 }
 
 /-- The result of `cmd` on the program `src` parses to, or a parse error. -/
-def withParse (file : Option String) (src : String) (cmd : Expr → Result)
+def withParse (file : Option Files) (src : String) (cmd : Expr → Result)
     (read : Reader := parseItemsLoc) : Result :=
   match read.expr src with
   | .ok e => cmd e
@@ -63,7 +64,7 @@ def withParse (file : Option String) (src : String) (cmd : Expr → Result)
 /-- `diva run`: parse the program `src`, run it, and print the value it returns. If
     the run fails, or goes deeper than `fuel` (option `--fuel`), print why and exit with
     code 1. -/
-def run (src : String) (file : Option String := none)
+def run (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (fuel : Nat) : Result :=
   withParse file src (read := read) fun e =>
     match eval fuel [] [] e with
@@ -74,7 +75,7 @@ def run (src : String) (file : Option String := none)
 /-- How the reports print a span of `src`: `file:line:col-col`, or nothing without
     `file`. The lines of `src` are indexed once, when `place src file` is computed, and
     each span uses the index. -/
-def place (src : String) (file : Option String) : Span → String :=
+def place (src : String) (file : Option Files) : Span → String :=
   match file with
   | none => fun _ => ""
   | some file =>
@@ -83,7 +84,7 @@ def place (src : String) (file : Option String) : Span → String :=
 
 /-- `diva print`: parse the program `src`, and print it as DIVA reads it: one expression,
     where the `requires` of the contracts are `assert`s. -/
-def print (src : String) (file : Option String := none)
+def print (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) : Result :=
   withParse file src (read := read) fun e =>
     { out := [toString e] }
@@ -92,7 +93,7 @@ def print (src : String) (file : Option String := none)
     and the values of the arguments of these calls (`withEntries`). The values come from
     the types of the parameters, `types` (from the OCaml frontend). Also gives the join
     points of C (`Program.joins`). -/
-def readEntries (read : Reader) (src : String) (file : Option String)
+def readEntries (read : Reader) (src : String) (file : Option Files)
     (types : List TypeHint) (entries : List String) :
     Except Result (LExpr × AEnv Itv × List Var) :=
   match read.program src types with
@@ -110,7 +111,7 @@ def readEntries (read : Reader) (src : String) (file : Option String)
     proved yet. The message then says so. The functions of `entries` are checked for all
     the arguments of their types (`readEntries`). With a fuel, the calls on literals are
     run (`Inline.expand`). -/
-def check (src : String) (file : Option String := none)
+def check (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   match readEntries read src file types entries with
@@ -150,7 +151,7 @@ def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
     `requires` (`Report.brokenRequires`), without the other messages of `check`.
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
     of the top-level expressions fail. `src` is the text of the whole file. -/
-def brokenRequires (src : String) (file : Option String := none)
+def brokenRequires (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (depth : Nat := 5)
     (fuel : Option Nat := none) : List String :=
   match readEntries read src file types [] with
@@ -163,7 +164,7 @@ def brokenRequires (src : String) (file : Option String := none)
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
     round, then what `check` prints with the last hints, with the positions in `file`. -/
 def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc)
+    (file : Option Files := none) (read : Reader := parseItemsLoc)
     (types : List TypeHint := []) (entries : List String := []) (depth : Nat := 5)
     (fuel : Option Nat := none) : m Result :=
   match readEntries read src file types entries with
@@ -190,7 +191,7 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (src : S
     function, as for the contracts in the source. In the body, after that check, the
     optimiser knows the precondition. If the analysis proves that the program never
     fails, the checks (`assert`) are erased: they always hold. -/
-def opt (src : String) (infer : Bool := false) (file : Option String := none)
+def opt (src : String) (infer : Bool := false) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
   match read.items src with
   | .error msg => parseError file msg
@@ -203,7 +204,7 @@ def opt (src : String) (infer : Bool := false) (file : Option String := none)
 /-- `diva opt --cert`: like `opt`, but print the certificate of the optimisation
     (`Cert.optCertificate`): a Lean file stating that the program and its optimised
     version are equivalent. -/
-def optCert (src : String) (infer : Bool := false) (file : Option String := none)
+def optCert (src : String) (infer : Bool := false) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
   match read.items src with
   | .error msg => parseError file msg
@@ -217,7 +218,7 @@ def optCert (src : String) (infer : Bool := false) (file : Option String := none
     take, or that a function can return: `$f` is the result of the function `f`.
     Each name is followed by `#` and its id, which makes it unique (`HintKey.text`).
     With `entries`, as for `check`. -/
-def hints (src : String) (file : Option String := none)
+def hints (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (depth : Nat := 5) : Result :=
   match readEntries read src file types entries with
@@ -230,7 +231,7 @@ def hints (src : String) (file : Option String := none)
     (`Cert.certificate`): a Lean file stating that the program never fails, with the
     hints inferred for it. If the analysis says that the program may fail, there is
     no certificate: print why and exit with code 1. -/
-def cert (src : String) (file : Option String := none)
+def cert (src : String) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   withParse file src (read := read) fun e =>
     let H := inferHints ([] : AEnv Itv) e (depth := depth)
@@ -259,7 +260,7 @@ def proveItems (src : String) (infer : Bool) (read : Reader) (depth : Nat) :
     the analysis infers (`SpecOfHints.inferContracts`), and each loop without a
     `loop invariant` gets the intervals that the analysis infers for its locals
     (`SpecOfHints.inferInvariants`). -/
-def prove (src : String) (infer : Bool := false) (file : Option String := none)
+def prove (src : String) (infer : Bool := false) (file : Option Files := none)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
   match proveItems src infer read depth with
   | .error msg => parseError file msg
@@ -282,7 +283,8 @@ def clauseFile (src errors : String) (infer : Bool := false)
 
 /-- The parts of the contracts that Lean can't prove, from its `errors` on the file
     `o` of `clauseFile`. -/
-def clauseMessages (src file : String) (o : Prove.Output) (errors : String) : List String :=
+def clauseMessages (src : String) (file : Files) (o : Prove.Output) (errors : String) :
+    List String :=
   let checks := o.checks
   let thms := ProveOracle.withErrors o errors
   let failed := checks.filter (thms.contains ·.thm)
@@ -300,7 +302,7 @@ def clauseMessages (src file : String) (o : Prove.Output) (errors : String) : Li
     Exit with code 1 if Lean doesn't accept the last file. -/
 def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (check : String → Option String) (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc) : m Result := do
+    (file : Option Files := none) (read : Reader := parseItemsLoc) : m Result := do
   match read.items src with
   | .error msg => return parseError file msg
   | .ok items =>
@@ -319,7 +321,7 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     Exit code 1 if no answer is accepted. -/
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc)
+    (file : Option Files := none) (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
     (reread : String → m (Except String (List Src.Item × List Item)) :=
       fun s => pure (parseItemsLoc.both s))
@@ -349,7 +351,7 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     is accepted. -/
 def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (src : String)
-    (file : Option String := none) (read : Reader := parseItemsLoc)
+    (file : Option Files := none) (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
     (reread : String → m (Except String (List Src.Item × List Item)) :=
       fun s => pure (parseItemsLoc.both s))

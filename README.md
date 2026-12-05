@@ -312,7 +312,7 @@ let close a b d = dist a b <= d
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml` | the same commands on an OCaml file, read by the OCaml frontend |
-| `diva c CMD FILE.c` | the same commands on a C file, read by clang and the C frontend |
+| `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files: clang reads each one, and `extern` names a global variable of another file. `spec` and `synth` take one file |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
@@ -398,6 +398,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `prove`: divisions by a variable, `void` functions with a contract.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
+- C: contracts on the prototypes of a header (`.h`), which are left out now.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural

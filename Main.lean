@@ -16,11 +16,36 @@ def readSource (path : String) : IO String :=
 def log (p : Parsed) (msg : String) : IO Unit :=
   unless p.hasFlag "quiet" do IO.eprintln s!"[diva] {msg}"
 
-/-- The name of the program in messages: the file given as argument, or `<stdin>` for
-    `-`. -/
-def fileName (p : Parsed) : String :=
-  let path := p.positionalArg! "file" |>.as! String
-  if path == "-" then "<stdin>" else path
+/-- The files of the program: the file given as argument, then the other files given
+    after it (`diva c` only). -/
+def paths (p : Parsed) : List String :=
+  (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
+
+/-- The files `paths` read as one text, and where each file starts in it (`Files`). Each
+    file ends with a newline, so that each file starts a line of the text. -/
+def readFiles (paths : List String) : IO (String × Files) := do
+  if paths.contains "-" then
+    throw (IO.userError "a program of several files can't be read from the standard input (`-`)")
+  let mut text := ""
+  let mut parts := #[]
+  for path in paths do
+    parts := parts.push (path, text.utf8ByteSize)
+    let t ← IO.FS.readFile path
+    text := text ++ (if t.isEmpty || t.endsWith "\n" then t else t ++ "\n")
+  return (text, ⟨parts.toList⟩)
+
+/-- The text of the program, and its files. A program of one file `-` is read from the
+    standard input, and its file is `<stdin>`. -/
+def readProgram (p : Parsed) : IO (String × Files) :=
+  match paths p with
+  | [path] => return (← readSource path, if path == "-" then "<stdin>" else path)
+  | ps => readFiles ps
+
+/-- The files of the program in messages. The standard input is `<stdin>`. -/
+def fileName (p : Parsed) : IO Files :=
+  match paths p with
+  | [path] => return if path == "-" then "<stdin>" else path
+  | ps => return (← readFiles ps).2
 
 /-- The OCaml frontend: `ocaml-frontend`, next to the `diva` executable, where
     `frontend/ocaml/build.sh` puts it. -/
@@ -31,24 +56,28 @@ def frontendPath : IO String := do
     throw (IO.userError "the OCaml frontend isn't built: run frontend/ocaml/build.sh")
   return p.toString
 
-/-- The C program `path`, read by clang, then translated by DIVA's C frontend
-    (`C.translate`). `extra` are more arguments for clang (`--clang-args`). A translation
-    error is given as a reader that fails, so that it has the position of the code in the
-    file. -/
-def cReader (path : String) (extra : List String := []) : IO (Reader × List TypeHint) := do
-  if path == "-" then throw (IO.userError "`diva c` needs a file, not `-`")
-  let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
-    "-Wno-unused-command-line-argument"] ++ extra.toArray ++ #[path]
+/-- The C program of the files `paths`, read by clang, then translated by DIVA's C
+    frontend (`C.translate`). clang reads each file separately. `extra` are more arguments
+    for clang (`--clang-args`). A translation error is given as a reader that fails, so
+    that it has the position of the code in the file. -/
+def cReader (paths : List String) (extra : List String := []) : IO (Reader × List TypeHint) := do
+  if paths.contains "-" then throw (IO.userError "`diva c` needs a file, not `-`")
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
-  let out ← try IO.Process.output { cmd := "clang", args } catch _ => throw noClang
-  -- without clang, the process that would run it fails with this message
-  if out.stderr.startsWith "could not execute external process" then throw noClang
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
-  let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
-  match C.translate tu path (← IO.FS.readFile path) with
+  let (text, files) ← readFiles paths
+  let mut tus := #[]
+  for (path, base) in files.parts do
+    let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
+      "-Wno-unused-command-line-argument"] ++ extra.toArray ++ #[path]
+    let out ← try IO.Process.output { cmd := "clang", args } catch _ => throw noClang
+    -- without clang, the process that would run it fails with this message
+    if out.stderr.startsWith "could not execute external process" then throw noClang
+    if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+    let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
+    tus := tus.push (path, base, tu)
+  match C.translate tus.toList text with
   | .ok (items, types) => return (fun _ => .ok items, types)
-  | .error (sp, msg) => return (fun src => .error (C.locate src sp msg), [])
+  | .error (sp, msg) => return (fun src => .error (C.locate src files sp msg), [])
 
 /-- The OCaml program `path`, translated by the OCaml frontend: the commands read its
     S-expressions (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
@@ -59,19 +88,20 @@ def ocamlReader (path : String) : IO (Reader × List TypeHint) := do
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
 
-/-- The reader of the file `path` in the language `l`, and the types of its parameters.
-    DIVA's parser gives no types. -/
-def readerAt (l : Lang) (p : Parsed) (path : String) : IO (Reader × List TypeHint) := do
-  match l with
-  | .diva => return (parseItemsLoc, [])
-  | .ocaml => ocamlReader path
-  | .c =>
+/-- The reader of the files `paths` in the language `l`, and the types of its parameters.
+    DIVA's parser gives no types. Only C programs may have several files. -/
+def readerAt (l : Lang) (p : Parsed) (paths : List String) : IO (Reader × List TypeHint) := do
+  match l, paths with
+  | .diva, [_] => return (parseItemsLoc, [])
+  | .ocaml, [path] => ocamlReader path
+  | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
-    cReader path ((extra.splitOn " ").filter (!·.isEmpty))
+    cReader paths ((extra.splitOn " ").filter (!·.isEmpty))
+  | _, _ => throw (IO.userError "only `diva c` reads a program of several files")
 
-/-- How the commands read the file given as argument (`readerAt`). -/
+/-- How the commands read the files given as arguments (`readerAt`). -/
 def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) :=
-  readerAt l p (p.positionalArg! "file" |>.as! String)
+  readerAt l p (paths p)
 
 /-- The items of the program `text` in the language `l`, in the source and after the
     frontend (`Reader.both`), or the reader's error. For OCaml and C, `text` is read from
@@ -82,7 +112,7 @@ def readText (l : Lang) (p : Parsed) (text : String) :
   let name := (System.FilePath.mk (p.positionalArg! "file" |>.as! String)).fileName.getD "program"
   let path := (← IO.FS.createTempDir) / name
   IO.FS.writeFile path text
-  try return ((← readerAt l p path.toString).1.both text)
+  try return ((← readerAt l p [path.toString]).1.both text)
   catch e => return .error e.toString
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
@@ -92,8 +122,8 @@ def reader (l : Lang) (p : Parsed) : IO Reader := return (← fileReader l p).1
 /-- Runs `cmd`, which may do IO, on the file given as argument, and prints its
     result. -/
 def runWith' (cmd : String → IO Commands.Result) (p : Parsed) : IO UInt32 := do
-  let path := p.positionalArg! "file" |>.as! String
-  let r ← cmd (← readSource path)
+  let (src, _) ← readProgram p
+  let r ← cmd src
   for l in r.out do IO.println l
   (← IO.getStdout).flush
   for l in r.err do IO.eprintln l
@@ -109,7 +139,7 @@ def runWith (cmd : String → Commands.Result) : Parsed → IO UInt32 :=
   runWith' fun src => pure (cmd src)
 
 def runRun (l : Lang) (p : Parsed) : IO UInt32 := do
-  runWith (Commands.run (fuel := fuel p) (file := some (fileName p)) (read := ← reader l p)) p
+  runWith (Commands.run (fuel := fuel p) (file := some (← fileName p)) (read := ← reader l p)) p
 
 /-- The result of `reader`, or `none` if `seconds` seconds pass first (no limit if
     `seconds` is `none`). A second task, `timer`, sleeps for `seconds` seconds.
@@ -169,17 +199,17 @@ def runCheck (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    runWith (Commands.check (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p))
+    runWith (Commands.check (depth := depth p) (fuel := some (fuel p)) (file := some (← fileName p))
       (read := read) (types := types) (entries := entries p)) p
   | some cmd => do
     let (read, types) ← fileReader l p
     runWith' (Commands.checkOracle (← oracleOf p (cmd.as! String)) (rounds p)
-      (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p)) (read := read)
+      (depth := depth p) (fuel := some (fuel p)) (file := some (← fileName p)) (read := read)
       (types := types) (entries := entries p)) p
 
 def runHints (l : Lang) (p : Parsed) : IO UInt32 := do
   let (read, types) ← fileReader l p
-  runWith (Commands.hints (depth := depth p) (file := some (fileName p))
+  runWith (Commands.hints (depth := depth p) (file := some (← fileName p))
     (read := read) (types := types) (entries := entries p)) p
 
 /-- The folder of Diva's compiled modules (`.olean` files): `../lib/lean`, starting from
@@ -226,7 +256,7 @@ def proofEnv : IO Lean.Environment := do
 
 /-- The parts of the contracts that Lean can't prove, when it rejects the file of `prove`
     with `errors` (`Commands.clauseFile`, checked without writing it). -/
-def clauseNotes (p : Parsed) (read : Reader) (file src errors : String) :
+def clauseNotes (p : Parsed) (read : Reader) (file : Files) (src errors : String) :
     IO (List String) := do
   let some o := Commands.clauseFile src errors
     (infer := p.hasFlag "infer") (read := read) (depth := depth p) | return []
@@ -247,7 +277,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
     IO UInt32 := do
   let path := p.positionalArg! "file" |>.as! String
   let output := outFile p path stdin
-  let src ← readSource path
+  let (src, _) ← readProgram p
   let r := cmd src
   for l in r.err do IO.eprintln l
   if r.code != 0 then return r.code
@@ -267,7 +297,7 @@ def writeAndCheck (cmd : String → Commands.Result) (stdin ok : String) (p : Pa
 /-- `diva cert`: write the certificate, a Lean file stating that the program never
     fails. -/
 def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
-  writeAndCheck (Commands.cert (depth := depth p) (fuel := some (fuel p)) (file := some (fileName p)) (read := ← reader l p)) "cert.lean"
+  writeAndCheck (Commands.cert (depth := depth p) (fuel := some (fuel p)) (file := some (← fileName p)) (read := ← reader l p)) "cert.lean"
     "certificate checked by Lean: the program never fails" p
 
 /-- `diva opt`: print the optimised program. With `--cert`, write the certificate of the
@@ -275,9 +305,9 @@ def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
 def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
   let infer := p.hasFlag "infer"
   if p.hasFlag "cert" then
-    writeAndCheck (Commands.optCert (infer := infer) (depth := depth p) (file := some (fileName p)) (read := ← reader l p)) "opt.lean"
+    writeAndCheck (Commands.optCert (infer := infer) (depth := depth p) (file := some (← fileName p)) (read := ← reader l p)) "opt.lean"
       "certificate checked by Lean: the optimised program is equivalent to the program" p
-  else runWith (Commands.opt (infer := infer) (depth := depth p) (file := some (fileName p)) (read := ← reader l p)) p
+  else runWith (Commands.opt (infer := infer) (depth := depth p) (file := some (← fileName p)) (read := ← reader l p)) p
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
     With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept.
@@ -287,14 +317,15 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some (fileName p)) (read := read))
+    let files ← fileName p
+    writeAndCheck (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (file := some files) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
       (explain := fun src =>
         Commands.brokenRequires (depth := depth p) (fuel := some (fuel p))
-          (file := some (fileName p)) (read := read) (types := types) src ++
+          (file := some files) (read := read) (types := types) src ++
         Commands.loopNotes src (read := read))
-      (diagnose := clauseNotes p read (fileName p))
+      (diagnose := clauseNotes p read files)
   | some cmd => do
     let path := p.positionalArg! "file" |>.as! String
     let output := outFile p path "prove.lean"
@@ -303,7 +334,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
       runLean p output
     let check := ParseProof.check (← proofEnv)
     runWith' (Commands.proveOracle (← oracleOf p (cmd.as! String)) lean check (rounds p)
-      (file := some (fileName p)) (read := ← reader l p)) p
+      (file := some (← fileName p)) (read := ← reader l p)) p
 
 /-- For `spec` and `synth`: write the file of `diva prove` to `--lean`, or to a
     temporary folder, and run Lean on it. -/
@@ -334,14 +365,14 @@ def saveProgram (p : Parsed) (prog : String) : IO (List String) := do
 def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
   runWith' (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
+    (file := some (← fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
 /-- `diva synth --oracle CMD`: `CMD` writes the bodies of the stubs. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSynth (l : Lang) (p : Parsed) : IO UInt32 := do
   let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
   runWith' (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
-    (file := some (fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
+    (file := some (← fileName p)) (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram p)) p
 
 /-- Print the result `r` of a command. -/
 def printResult (r : Commands.Result) : IO Unit := do
@@ -360,6 +391,8 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   let mut file := path
   let mut summary : Array String := #[]
   if let some cmd := p.flag? "oracle" then
+    if (paths p).length > 1 then
+      throw (IO.userError "`diva verify --oracle` writes the program: give it one file")
     let target := ((p.flag? "output").map (·.as! String)).getD path
     if target == "-" then
       throw (IO.userError "`diva verify --oracle` writes the program: give a file, or `-o FILE`")
@@ -367,7 +400,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     let lean ← leanChecker p
     -- 1. `synth`, if there are stubs
     let src ← readSource file
-    let read := (← readerAt l p file).1
+    let read := (← readerAt l p [file]).1
     let stubs := (SynthOracle.stubs ((read.srcItems src).toOption.getD [])).map (·.1)
     if !stubs.isEmpty then
       let r ← Commands.synthOracle oracle lean (rounds p) src (file := some file) (read := read)
@@ -378,7 +411,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       file := target
     -- 1. `spec`, if a function with a contract calls a function without one
     let src ← readSource file
-    let read := (← readerAt l p file).1
+    let read := (← readerAt l p [file]).1
     let items := (read.items src).toOption.getD []
     let need := (ContractOracle.toSpecify items).map (·.name)
     if !ContractOracle.noContract items && !need.isEmpty then
@@ -388,10 +421,11 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       if r.code != 0 then return r.code
       summary := summary.push s!"the oracle wrote the contracts of {names need}, and Lean proved them"
       file := target
-  -- 2. `check`
-  let src ← readSource file
-  let (read, types) ← readerAt l p file
-  let r := Commands.check src (file := some file) (read := read) (types := types)
+  -- 2. `check`, on the files of the program, or on the file that the oracle wrote
+  let ps := if file == path then paths p else [file]
+  let (src, files) ← if file == path then readProgram p else do pure (← readSource file, (file : Files))
+  let (read, types) ← readerAt l p ps
+  let r := Commands.check src (file := some files) (read := read) (types := types)
     (entries := entries p) (depth := depth p) (fuel := some (fuel p))
   printResult r
   let mut ok := r.code == 0
@@ -401,7 +435,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     else "no runtime error found, but not proved: see the message of `check` above")
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items src).toOption.getD []) then
-    let r := Commands.prove src (file := some file) (read := read) (depth := depth p)
+    let r := Commands.prove src (file := some files) (read := read) (depth := depth p)
       (infer := p.hasFlag "infer")
     if r.code != 0 then
       printResult r
@@ -409,10 +443,10 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     match ← (← leanChecker p) ("\n".intercalate r.out) with
     | none => summary := summary.push "Lean proved that the functions meet their contracts"
     | some errors =>
-      for l in Commands.brokenRequires src (file := some file) (read := read) (types := types)
+      for l in Commands.brokenRequires src (file := some files) (read := read) (types := types)
           (depth := depth p) (fuel := some (fuel p)) ++ Commands.loopNotes src (read := read) do
         IO.println l
-      for l in ← clauseNotes p read file src errors do IO.println l
+      for l in ← clauseNotes p read files src errors do IO.println l
       IO.print errors
       ok := false
       summary := summary.push "Lean can't prove some contracts: see Lean's errors above"
@@ -437,6 +471,9 @@ def quietDoc := "Don't print the lines `[diva] ...` that say what diva is doing.
 def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
 
+def moreDoc :=
+  "With `diva c`: the other files of the program. clang reads each file separately, as a compiler does."
+
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
 def depthDoc :=
@@ -452,7 +489,7 @@ def timeoutDoc :=
   "How many seconds to wait for each answer of the oracle (no limit by default). If the time is up, the oracle is stopped, and `diva` stops with an error."
 
 def runPrint (l : Lang) (p : Parsed) : IO UInt32 := do
-  runWith (Commands.print (file := some (fileName p)) (read := ← reader l p)) p
+  runWith (Commands.print (file := some (← fileName p)) (read := ← reader l p)) p
 
 /-- `print`, for a file in the language `l`. -/
 def printCmd (l : Lang) : Cmd :=
@@ -465,6 +502,7 @@ def printCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 /-- `run`, for a file in the language `l`. -/
@@ -479,6 +517,7 @@ def runCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 def checkOracleDoc := oracleDoc ++ " It proposes hints, which are checked."
@@ -500,6 +539,7 @@ def checkCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 /-- `opt`, for a file in the language `l`. -/
@@ -518,6 +558,7 @@ def optCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 /-- `hints`, for a file in the language `l`. -/
@@ -533,6 +574,7 @@ def hintsCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 /-- `cert`, for a file in the language `l`. -/
@@ -551,6 +593,7 @@ def certCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 def proveOracleDoc :=
@@ -576,6 +619,7 @@ def proveCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input)."
+    ...more : String; moreDoc
 ]
 
 def specOracleDoc := oracleDoc ++ " It writes the new contracts. Required."
@@ -649,6 +693,7 @@ def verifyCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
   ARGS:
     file : String; "The program (`-` reads the standard input, without `--oracle`)."
+    ...more : String; moreDoc
 ]
 
 def ocamlCmd : Cmd :=

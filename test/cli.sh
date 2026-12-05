@@ -8,7 +8,9 @@
 # `<name>.out` is created. `--update` rewrites all of them.
 #
 # A test's folder may also have a file `commands`, with more commands to run, one per
-# line, and scripts `*.sh` that these commands use.
+# line, and scripts `*.sh` that these commands use. In `test/c/`, the other `.c` files of
+# the folder are more files of the program: each command gets them after `<name>.c`. The
+# headers `*.h` of the folder are copied too.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
@@ -46,11 +48,16 @@ outputs() {
   if [ -f "$(dirname "$1")/commands" ]; then
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi
+  # the other files of the program
+  local files=("$(basename "$1")") f
+  for f in "$(dirname "$1")"/*.c; do
+    if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
+  done
   for command in "${all[@]}"; do
     command="$2$command"
-    echo "\$ diva $command $(basename "$1")"
+    echo "\$ diva $command ${files[*]}"
     # `$command` unquoted: `cert --check` is two arguments
-    (cd "$(dirname "$1")" && "$diva" $command "$(basename "$1")" 2>&1)
+    (cd "$(dirname "$1")" && "$diva" $command "${files[@]}" 2>&1)
     echo "[exit $?]"
     echo
   done
@@ -77,6 +84,7 @@ one() {
   fi
   work=$(mktemp -d)
   cp "$test" "$work"
+  if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
   if [ "$2" = "--update" ] || [ ! -f "${test%.*}.out" ]; then
@@ -97,7 +105,9 @@ one() {
 # Each one writes its result to a file of `results`. They are printed in order at the end.
 results=$(mktemp -d)
 i=0
+# each test is the file named after its folder
 for test in $(find test/cli test/ocaml test/c -name "*.ml" -o -name "*.c" | sort); do
+  [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.*}")" ] || continue
   while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
   one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1 &
   i=$((i + 1))

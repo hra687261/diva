@@ -1,0 +1,30 @@
+$ diva c run multi_file.c counter.c
+12
+[exit 0]
+
+$ diva c check multi_file.c counter.c
+multi_file.c:12:3-8: `tick()`: may break `requires 0 <= count && count < 100` at counter.c:6:5-38 (count: ref !0)
+counter.c:9:11-19: `count + 1`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
+multi_file.c:13:10-20: `next(count)`: may break `requires 0 <= x && x < 1000` at multi_file.c:5:5-31 (x: [10, 2147483647])
+[exit 1]
+
+$ diva c opt multi_file.c counter.c
+(let count = (ref 10) in (let next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 1000) else false)) in (let %r = (x + 1) in %r))) in (let tick = (fun _ -> (let %requires = (assert (if (0 <= !count) then (!count < 100) else false)) in (let _ = (count := (let %r = (!count + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in ()))) in (let _ = (tick ()) in (next !count)))))
+[exit 0]
+
+$ diva c hints multi_file.c counter.c
+!0 : [10, 2147483647]
+x#7 : [10, 2147483647]
+_#11 : ()
+[exit 0]
+
+$ diva c cert --check multi_file.c counter.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean multi_file.c counter.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
