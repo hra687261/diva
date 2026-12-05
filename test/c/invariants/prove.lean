@@ -12,39 +12,39 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun ρ => {
       pre := fun
-        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ n))
-        | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n) }
+        | [arg₀], _ => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ n))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n) }
   | "%loop%2" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ (i ≤ n)) ∧ (s = (2 * i))
-        | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n)) }
+        | [arg₀, arg₁], _ => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ (i ≤ n)) ∧ (s = (2 * i))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n)) }
   | "%loop%4" => some <| fun _ => {
       pre := fun
-        | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0) }
+        | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0) }
   | "%loop%8" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ ((i ≤ n) ∧ (s = (10 * i))))
-        | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n)) }
+        | [arg₀, arg₁], _ => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ ((i ≤ n) ∧ (s = (10 * i))))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n)) }
   | "%loop%9" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (j : Int) (s : Int) (n : Int) (i : Int), arg₀ = .int j ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ρ.lookup "i" = some (.int i) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ (isSInt32 j) ∧ (isSInt32 s) ∧ ((0 ≤ j) ∧ ((j ≤ 10) ∧ ((0 ≤ i) ∧ ((i < n) ∧ (s = ((10 * i) + j))))))
-        | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n)) }
+        | [arg₀, arg₁], _ => ∃ (j : Int) (s : Int) (n : Int) (i : Int), arg₀ = .int j ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ ρ.lookup "i" = some (.int i) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100)) ∧ (isSInt32 j) ∧ (isSInt32 s) ∧ ((0 ≤ j) ∧ ((j ≤ 10) ∧ ((0 ≤ i) ∧ ((i < n) ∧ (s = ((10 * i) + j))))))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n)) }
   | "%loop%17" => some <| fun ρ => {
       pre := fun
-        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ 100))
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) }
+        | [arg₀], _ => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ 100))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) }
   | "%loop%34" => some <| fun _ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (k : Int) (s : Int), arg₀ = .int k ∧ arg₁ = .int s ∧ (isSInt32 k) ∧ (isSInt32 s) ∧ ((0 ≤ k) ∧ ((k ≤ 5) ∧ (s = (3 * k))))
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) }
+        | [arg₀, arg₁], _ => ∃ (k : Int) (s : Int), arg₀ = .int k ∧ arg₁ = .int s ∧ (isSInt32 k) ∧ (isSInt32 s) ∧ ((0 ≤ k) ∧ ((k ≤ 5) ∧ (s = (3 * k))))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
@@ -56,11 +56,11 @@ def count_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
 theorem count_body : count_fn.BodyOk loopContracts [] := by
@@ -83,11 +83,11 @@ def twice_fn : RecFun where
   ρ := [("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice_body : twice_fn.BodyOk loopContracts [count_fn] := by
@@ -110,11 +110,11 @@ def down_fn : RecFun where
   ρ := [("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `down`. If the proof fails, write one by hand. -/
 theorem down_body : down_fn.BodyOk loopContracts [twice_fn, count_fn] := by
@@ -137,11 +137,11 @@ def tens_fn : RecFun where
   ρ := [("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 * n))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `tens`. If the proof fails, write one by hand. -/
 theorem tens_body : tens_fn.BodyOk loopContracts [down_fn, twice_fn, count_fn] := by
@@ -165,11 +165,11 @@ def steps_fn : RecFun where
   ρ := [("tens", tens_fn.clos), ("down", down_fn.clos), ("twice", twice_fn.clos), ("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n)
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `steps`. If the proof fails, write one by hand. -/
 theorem steps_body : steps_fn.BodyOk loopContracts [tens_fn, down_fn, twice_fn, count_fn] := by

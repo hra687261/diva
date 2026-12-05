@@ -15,11 +15,11 @@ def line_comments_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (y : Int), arg₀ = .int y ∧ (isSInt32 y) ∧ (y > 0)
-      | _ => False
+      | [arg₀], _ => ∃ (y : Int), arg₀ = .int y ∧ (isSInt32 y) ∧ (y > 0)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (y : Int) (result : Int), arg₀ = .int y ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 / y))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (y : Int) (result : Int), arg₀ = .int y ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (10 / y))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `line_comments`. If the proof fails, write one by hand. -/
 theorem line_comments_body : line_comments_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def comment_after_fn : RecFun where
   ρ := [("line_comments", line_comments_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (z : Int), arg₀ = .int z ∧ (isSInt32 z) ∧ (z > 0)
-      | _ => False
+      | [arg₀], _ => ∃ (z : Int), arg₀ = .int z ∧ (isSInt32 z) ∧ (z > 0)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧ (isSInt32 result)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (z : Int) (result : Int), arg₀ = .int z ∧ res₀ = .int result ∧ (isSInt32 result)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `comment_after`. If the proof fails, write one by hand. -/
 theorem comment_after_body : comment_after_fn.BodyOk .none [line_comments_fn] := by
@@ -69,11 +69,11 @@ def on_prototype_fn : RecFun where
   ρ := [("comment_after", comment_after_fn.clos), ("line_comments", line_comments_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ (x > 0)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ (x > 0)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `on_prototype`. If the proof fails, write one by hand. -/
 theorem on_prototype_body : on_prototype_fn.BodyOk .none [comment_after_fn, line_comments_fn] := by

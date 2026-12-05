@@ -315,7 +315,8 @@ structure ItemInfo where
   invariants : Invariants := []
   /-- The types of the parameters of the function, in order. Empty if they aren't known. -/
   params : List Ty := []
-  /-- The type of the result of the function, or of the top-level expression, if known. -/
+  /-- The type of the result of the function, of the top-level expression, or of the value
+      of a global variable, if known. -/
   result : Option Ty := none
   /-- The types of the parameters of each loop, in order, by the name of its function
       `%loop`. -/

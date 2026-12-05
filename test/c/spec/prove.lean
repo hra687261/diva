@@ -15,11 +15,11 @@ def count_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = n)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
 theorem count_body : count_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def sum2_fn : RecFun where
   ρ := [("count", count_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≥ 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `sum2`. If the proof fails, write one by hand. -/
 theorem sum2_body : sum2_fn.BodyOk .none [count_fn] := by

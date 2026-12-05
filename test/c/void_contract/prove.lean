@@ -15,11 +15,11 @@ def check_range_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
-      | _ => False
+      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
+      | _, _ => False
     post := fun
-      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ True
-      | _, _ => False }
+      | [arg₀], _, _, _ => ∃ (a : Int), arg₀ = .int a ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `check_range`. If the proof fails, write one by hand. -/
 theorem check_range_body : check_range_fn.BodyOk .none [] := by

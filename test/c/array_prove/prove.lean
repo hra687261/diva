@@ -15,11 +15,11 @@ def f_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x < 100))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x < 100))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (1 + x))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (1 + x))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f_body : f_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def g_fn : RecFun where
   ρ := [("f", f_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (i : Int), arg₀ = .int i ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i < 3))
-      | _ => False
+      | [arg₀], _ => ∃ (i : Int), arg₀ = .int i ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i < 3))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (i : Int) (result : Int), arg₀ = .int i ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 7)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (i : Int) (result : Int), arg₀ = .int i ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 7)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `g`. If the proof fails, write one by hand. -/
 theorem g_body : g_fn.BodyOk .none [f_fn] := by
@@ -69,11 +69,11 @@ def h_fn : RecFun where
   ρ := [("g", g_fn.clos), ("f", f_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (i : Int), arg₀ = .int i ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ 3))
-      | _ => False
+      | [arg₀], _ => ∃ (i : Int), arg₀ = .int i ∧ (isSInt32 i) ∧ ((0 ≤ i) ∧ (i ≤ 3))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (i : Int) (result : Int), arg₀ = .int i ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (i : Int) (result : Int), arg₀ = .int i ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `h`. If the proof fails, write one by hand. -/
 theorem h_body : h_fn.BodyOk .none [g_fn, f_fn] := by

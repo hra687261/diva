@@ -15,11 +15,11 @@ def twice_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x) ∧ ((0 ≤ x) ∧ (x ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * x))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * x))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice_body : twice_fn.BodyOk .none [] := by
@@ -43,11 +43,11 @@ def max_fn : RecFun where
   ρ := [("twice", twice_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (isSInt32 a) ∧ (isSInt32 b) ∧ ((0 ≤ a) ∧ ((a ≤ 100) ∧ ((0 ≤ b) ∧ (b ≤ 100))))
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (isSInt32 a) ∧ (isSInt32 b) ∧ ((0 ≤ a) ∧ ((a ≤ 100) ∧ ((0 ≤ b) ∧ (b ≤ 100))))
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (result : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≥ a) ∧ ((result ≥ b) ∧ (result ≤ 100)))
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Int) (b : Int) (result : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≥ a) ∧ ((result ≥ b) ∧ (result ≤ 100)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max_body : max_fn.BodyOk .none [twice_fn] := by

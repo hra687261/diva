@@ -194,10 +194,11 @@ partial def compare (op : BinOp) (a b : Term) : Except String Term :=
 end
 
 /-- Why the names of the contract `sp` are wrong, if they are: a `requires` may name only
-    the parameters, and an `ensures` also `\result`. -/
-def badName (sp : Spec) : Option String :=
+    the parameters and the global variables `globals`, and an `ensures` also `\result`. -/
+def badName (sp : Spec) (globals : List String := []) : Option String :=
   let wrong (ok : List String) (ts : List Term) := (ts.flatMap Term.vars).find? (!ok.contains ·)
-  match wrong sp.params sp.requires, wrong (sp.result :: sp.params) sp.ensures with
+  match wrong (sp.params ++ globals) sp.requires,
+    wrong (sp.result :: sp.params ++ globals) sp.ensures with
   | some x, _ =>
     if x == sp.result then some "`\\result` can't be in a `requires`: the function hasn't run yet"
     else some s!"`{x}` isn't a parameter of `{sp.name.getD ""}`"
@@ -207,21 +208,22 @@ def badName (sp : Spec) : Option String :=
 /-- Parse the contract `s` of the function `f` of parameters `params`. `s` starts at the
     byte `start` of the file, so `start` is added to the spans of the clauses. Names that
     the function doesn't have are errors (`badName`). The clauses are conditions, read as
-    in C (`asCond`). An error gives its byte in the file, and why. -/
-def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
-    Except (Nat × String) Spec :=
+    in C (`asCond`). An error gives its byte in the file, and why. The contract may also name
+    the global variables `globals`. -/
+def parse (f : String) (params : List String) (s : String) (start : Nat := 0)
+    (globals : List String := []) : Except (Nat × String) Spec :=
   match (whitespace *> contract f params <* endOfInput).parseString s with
   | .ok sp =>
     -- an error about the names or the kinds of the terms is at the start of the contract
     let atStart {α} : Except String α → Except (Nat × String) α := (·.mapError (start, ·))
-    match badName sp with
+    match badName sp globals with
     | some why => .error (start, why)
     | none => do
       let requires ← atStart (sp.requires.mapM asCond)
       let ensures ← atStart (sp.ensures.mapM asCond)
       let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
       let ensuresSpans := sp.ensuresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-      let res := resultName params
+      let res := resultName (params ++ globals)
       .ok { sp with result := res, ensures := ensures.map (rename result res), requires,
                     requiresSpans, ensuresSpans }
   | .error err => .error (start + err.pos.byteIdx, "parse error")

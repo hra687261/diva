@@ -15,11 +15,11 @@ def abs_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r ≥ x) ∧ (r ≥ (0 - x))))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r ≥ x) ∧ (r ≥ (0 - x))))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
 theorem abs_body : abs_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def dist_fn : RecFun where
   ρ := [("abs", abs_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (result ≥ 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (result ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
 theorem dist_body : dist_fn.BodyOk .none [abs_fn] := by

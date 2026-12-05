@@ -102,8 +102,8 @@ def sumX : Expr :=
 /-- The contract of `sum`: on an integer, it gives an integer `≥ 0`. -/
 def sumContracts : Contracts := fun f =>
   if f = "sum" then some fun _ =>
-    { pre := fun | [va] => ∃ n, va = .int n | _ => False
-      post := fun _ v => ∃ m, v = .int m ∧ m ≥ 0 }
+    { pre := fun | [va], _ => ∃ n, va = .int n | _, _ => False
+      post := fun _ _ v _ => ∃ m, v = .int m ∧ m ≥ 0 }
   else none
 
 /-- `sum x ≥ 0`, for every integer `x`. -/

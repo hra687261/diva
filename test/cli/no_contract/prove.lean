@@ -16,11 +16,11 @@ def half_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ True
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `half`. If the proof fails, write one by hand. -/
 theorem half_body : half_fn.BodyOk .none [] := by
@@ -44,11 +44,11 @@ def inv_fn : RecFun where
   ρ := [("half", half_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ True
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
 theorem inv_body : inv_fn.BodyOk .none [half_fn] := by
@@ -74,11 +74,11 @@ def f_fn : RecFun where
   ρ := [("unused", unused_val), ("inv", inv_fn.clos), ("half", half_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ True
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f_body : f_fn.BodyOk .none [inv_fn, half_fn] := by

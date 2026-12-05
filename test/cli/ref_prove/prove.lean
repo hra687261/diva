@@ -15,11 +15,11 @@ def add_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x < 100))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x < 100))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (result = (x + 1))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (result = (x + 1))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
 theorem add_body : add_fn.BodyOk .none [] := by

@@ -20,6 +20,11 @@ the inlining of function calls, the calls on literals that are run, and the anal
 [exit 1]
 
 $ diva c prove --check -o prove.lean int_types.c
-`low` has a contract, but `big`, defined before it, isn't a function: not supported yet
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:41:2: error: Tactic `simp` failed with a nested error:
+maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
 [exit 1]
 

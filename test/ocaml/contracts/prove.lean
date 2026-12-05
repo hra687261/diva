@@ -16,11 +16,11 @@ def both_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Bool) (b : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ True
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Bool) (b : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Bool) (b : Bool) (r : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ res₀ = .bool r ∧ ((r = true) ↔ ((a = true) ∧ (b = true)))
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Bool) (b : Bool) (r : Bool), arg₀ = .bool a ∧ arg₁ = .bool b ∧ res₀ = .bool r ∧ ((r = true) ↔ ((a = true) ∧ (b = true)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `both`. If the proof fails, write one by hand. -/
 theorem both_body : both_fn.BodyOk .none [] := by
@@ -45,11 +45,11 @@ def length_fn : RecFun where
   ρ := [("both", both_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ ((Diva.Value.length l) ≤ 100)
-      | _ => False
+      | [arg₀], _ => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ ((Diva.Value.length l) ≤ 100)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧ (r = (Diva.Value.length l))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧ (r = (Diva.Value.length l))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `length`. If the proof fails, write one by hand. -/
 theorem length_body : length_fn.BodyOk .none [both_fn] := by
@@ -73,11 +73,11 @@ def has_two_fn : RecFun where
   ρ := [("length", length_fn.clos), ("both", both_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧ ((r = true) ↔ ((Diva.Value.length l) ≥ 2))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧ ((r = true) ↔ ((Diva.Value.length l) ≥ 2))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `has_two`. If the proof fails, write one by hand. -/
 theorem has_two_body : has_two_fn.BodyOk .none [length_fn, both_fn] := by

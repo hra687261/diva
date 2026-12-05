@@ -15,11 +15,11 @@ def sum_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 100))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≥ 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum_body : sum_fn.BodyOk .none [] := by

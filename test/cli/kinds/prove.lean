@@ -16,11 +16,11 @@ def pick_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁, arg₂] => ∃ (b : Bool) (x : Int) (y : Int), arg₀ = .bool b ∧ arg₁ = .int x ∧ arg₂ = .int y ∧ ((b = true) ∨ (x = y))
-      | _ => False
+      | [arg₀, arg₁, arg₂], _ => ∃ (b : Bool) (x : Int) (y : Int), arg₀ = .bool b ∧ arg₁ = .int x ∧ arg₂ = .int y ∧ ((b = true) ∨ (x = y))
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁, arg₂], res₀ => ∃ (b : Bool) (x : Int) (y : Int) (r : Int), arg₀ = .bool b ∧ arg₁ = .int x ∧ arg₂ = .int y ∧ res₀ = .int r ∧ (r = x)
-      | _, _ => False }
+      | [arg₀, arg₁, arg₂], _, res₀, _ => ∃ (b : Bool) (x : Int) (y : Int) (r : Int), arg₀ = .bool b ∧ arg₁ = .int x ∧ arg₂ = .int y ∧ res₀ = .int r ∧ (r = x)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `pick`. If the proof fails, write one by hand. -/
 theorem pick_body : pick_fn.BodyOk .none [] := by
@@ -44,11 +44,11 @@ def negate_fn : RecFun where
   ρ := [("pick", pick_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (b : Bool), arg₀ = .bool b ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (b : Bool), arg₀ = .bool b ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (b : Bool) (r : Bool), arg₀ = .bool b ∧ res₀ = .bool r ∧ ((r = true) ↔ (¬ (b = true)))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (b : Bool) (r : Bool), arg₀ = .bool b ∧ res₀ = .bool r ∧ ((r = true) ↔ (¬ (b = true)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `negate`. If the proof fails, write one by hand. -/
 theorem negate_body : negate_fn.BodyOk .none [pick_fn] := by
@@ -72,11 +72,11 @@ def is_empty_fn : RecFun where
   ρ := [("negate", negate_fn.clos), ("pick", pick_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧ ((r = true) ↔ ((Diva.Value.length l) = 0))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (l : Diva.Value) (r : Bool), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .bool r ∧ ((r = true) ↔ ((Diva.Value.length l) = 0))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `is_empty`. If the proof fails, write one by hand. -/
 theorem is_empty_body : is_empty_fn.BodyOk .none [negate_fn, pick_fn] := by
@@ -100,11 +100,11 @@ def at_least_two_fn : RecFun where
   ρ := [("is_empty", is_empty_fn.clos), ("negate", negate_fn.clos), ("pick", pick_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ ((Diva.Value.length l) ≥ 2)
-      | _ => False
+      | [arg₀], _ => ∃ (l : Diva.Value), arg₀ = l ∧ l.isProperList = true ∧ ((Diva.Value.length l) ≥ 2)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧ (r = 2)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (l : Diva.Value) (r : Int), arg₀ = l ∧ l.isProperList = true ∧ res₀ = .int r ∧ (r = 2)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `at_least_two`. If the proof fails, write one by hand. -/
 theorem at_least_two_body : at_least_two_fn.BodyOk .none [is_empty_fn, negate_fn, pick_fn] := by

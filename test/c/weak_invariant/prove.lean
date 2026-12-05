@@ -12,9 +12,9 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun ρ => {
       pre := fun
-        | [arg₀, arg₁] => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ (i ≤ n))
-        | _ => False
-      post := fun _ res₀ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n)) }
+        | [arg₀, arg₁], _ => ∃ (i : Int) (s : Int) (n : Int), arg₀ = .int i ∧ arg₁ = .int s ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (isSInt32 s) ∧ ((0 ≤ i) ∧ (i ≤ n))
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (n : Int) (result : Int), ρ.lookup "n" = some (.int n) ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n)) }
   | _ => none
 
 /-- `let twice n = ...`, with its contract. -/
@@ -26,11 +26,11 @@ def twice_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result = (2 * n))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice_body : twice_fn.BodyOk loopContracts [] := by

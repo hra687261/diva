@@ -15,11 +15,11 @@ def inv_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (x ≠ 0)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (x ≠ 0)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ True
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
 theorem inv_body : inv_fn.BodyOk .none [] := by

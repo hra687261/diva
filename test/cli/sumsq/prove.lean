@@ -16,11 +16,11 @@ def sumsq_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (n : Int) (acc : Int), arg₀ = .int n ∧ arg₁ = .int acc ∧ (n ≤ 10) ∧ (acc ≥ 0)
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (n : Int) (acc : Int), arg₀ = .int n ∧ arg₁ = .int acc ∧ (n ≤ 10) ∧ (acc ≥ 0)
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (n : Int) (acc : Int) (result : Int), arg₀ = .int n ∧ arg₁ = .int acc ∧ res₀ = .int result ∧ (result ≥ 0)
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (n : Int) (acc : Int) (result : Int), arg₀ = .int n ∧ arg₁ = .int acc ∧ res₀ = .int result ∧ (result ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `sumsq`. If the proof fails, write one by hand. -/
 theorem sumsq_body : sumsq_fn.BodyOk .none [] := by

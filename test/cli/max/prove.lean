@@ -16,11 +16,11 @@ def max_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ True
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ a) ∧ (r ≥ b))
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ a) ∧ (r ≥ b))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max_body : max_fn.BodyOk .none [] := by

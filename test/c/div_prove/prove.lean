@@ -15,11 +15,11 @@ def share_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
-      | _ => False
+      | [arg₀], _ => ∃ (a : Int), arg₀ = .int a ∧ (isSInt32 a) ∧ ((0 ≤ a) ∧ (a ≤ 100))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (a : Int) (result : Int), arg₀ = .int a ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 100))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `share`. If the proof fails, write one by hand. -/
 theorem share_body : share_fn.BodyOk .none [] := by

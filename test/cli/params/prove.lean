@@ -16,11 +16,11 @@ def mul_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (a ≥ 0)
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (a ≥ 0)
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ (r ≥ 0)
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ (r ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `mul`. If the proof fails, write one by hand. -/
 theorem mul_body : mul_fn.BodyOk .none [] := by
@@ -44,11 +44,11 @@ def max_fn : RecFun where
   ρ := [("mul", mul_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ True
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ a) ∧ (r ≥ b))
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ a) ∧ (r ≥ b))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max_body : max_fn.BodyOk .none [mul_fn] := by
@@ -72,11 +72,11 @@ def max3_fn : RecFun where
   ρ := [("max", max_fn.clos), ("mul", mul_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁, arg₂] => ∃ (a : Int) (b : Int) (c : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int c ∧ True
-      | _ => False
+      | [arg₀, arg₁, arg₂], _ => ∃ (a : Int) (b : Int) (c : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int c ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁, arg₂], res₀ => ∃ (a : Int) (b : Int) (c : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int c ∧ res₀ = .int r ∧ ((r ≥ a) ∧ ((r ≥ b) ∧ (r ≥ c)))
-      | _, _ => False }
+      | [arg₀, arg₁, arg₂], _, res₀, _ => ∃ (a : Int) (b : Int) (c : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int c ∧ res₀ = .int r ∧ ((r ≥ a) ∧ ((r ≥ b) ∧ (r ≥ c)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `max3`. If the proof fails, write one by hand. -/
 theorem max3_body : max3_fn.BodyOk .none [max_fn, mul_fn] := by
@@ -100,11 +100,11 @@ def area_fn : RecFun where
   ρ := [("max3", max3_fn.clos), ("max", max_fn.clos), ("mul", mul_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (w : Int) (h : Int), arg₀ = .int w ∧ arg₁ = .int h ∧ True
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (w : Int) (h : Int), arg₀ = .int w ∧ arg₁ = .int h ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (w : Int) (h : Int) (r : Int), arg₀ = .int w ∧ arg₁ = .int h ∧ res₀ = .int r ∧ (r ≥ 0)
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (w : Int) (h : Int) (r : Int), arg₀ = .int w ∧ arg₁ = .int h ∧ res₀ = .int r ∧ (r ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `area`. If the proof fails, write one by hand. -/
 theorem area_body : area_fn.BodyOk .none [max3_fn, max_fn, mul_fn] := by

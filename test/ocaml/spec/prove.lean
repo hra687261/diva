@@ -15,11 +15,11 @@ def double_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x ≤ 2000))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x ≤ 2000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ (r = (x + x))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ (r = (x + x))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
 theorem double_body : double_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def quad_fn : RecFun where
   ρ := [("double", double_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ ((0 ≤ x) ∧ (x ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ (r ≥ 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ (r ≥ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
 theorem quad_body : quad_fn.BodyOk .none [double_fn] := by

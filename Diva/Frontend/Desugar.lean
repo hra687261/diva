@@ -16,18 +16,20 @@ def notExpr (e : Expr) : Expr := .ite e (.bool false) (.bool true)
 /-- The term `t` of a contract as an expression. `ren` renames the names of the
     contract's header to the parameters of the code. `a && b` is `if a then b else false`,
     as the parser reads `&&`, and `a || b` is `if a then true else b`. `length l` is the
-    primitive `List.length l`. -/
-def Term.toExpr (ren : List (String × String)) : Term → Expr
+    primitive `List.length l`. A global variable `x` of `refs` is `!x`. -/
+def Term.toExpr (ren : List (String × String)) (refs : List String := []) : Term → Expr
   | .int n => .int n
   | .bool b => .bool b
-  | .var x => .var ((ren.lookup x).getD x)
-  | .binop op a b => .binop op (a.toExpr ren) (b.toExpr ren)
-  | .and a b => .ite (a.toExpr ren) (b.toExpr ren) (.bool false)
-  | .or a b => .ite (a.toExpr ren) (.bool true) (b.toExpr ren)
-  | .not a => notExpr (a.toExpr ren)
-  | .length a => .listLen (a.toExpr ren)
+  | .var x => match ren.lookup x with
+    | some y => .var y
+    | none => if refs.contains x then .deref (.var x) else .var x
+  | .binop op a b => .binop op (a.toExpr ren refs) (b.toExpr ren refs)
+  | .and a b => .ite (a.toExpr ren refs) (b.toExpr ren refs) (.bool false)
+  | .or a b => .ite (a.toExpr ren refs) (.bool true) (b.toExpr ren refs)
+  | .not a => notExpr (a.toExpr ren refs)
+  | .length a => .listLen (a.toExpr ren refs)
   | .inRange t a =>
-    let e := a.toExpr ren
+    let e := a.toExpr ren refs
     .ite (.binop .le (.int t.min) e) (.binop .le e (.int t.max)) (.bool false)
 
 /-- The name of the `let` that checks a `requires` at the start of a function's body:
@@ -77,25 +79,33 @@ def lamParams : Expr → List String
     start of its body, once all its parameters are given: `requires t` becomes
     `let %requires = assert t in` (`requiresMark`). So in the body, after the checks, the
     precondition holds. A call that breaks the precondition fails, as in Eiffel or SPARK.
-    `ensures` isn't checked. -/
-def Binding.withRequires (b : Binding) : Option Spec → Binding
+    `ensures` isn't checked. `refs` are the global variables (`Item.toExpr`). -/
+def Binding.withRequires (b : Binding) (spec : Option Spec) (refs : List String := []) :
+    Binding :=
+  match spec with
   | none => b
   | some sp =>
     let check (params : List String) (body : Expr) : Expr :=
       let ren := sp.params.zip params
-      sp.requires.foldr (fun t e => .letin requiresMark (.assert (t.toExpr ren)) e) body
+      sp.requires.foldr (fun t e => .letin requiresMark (.assert (t.toExpr ren refs)) e) body
     match b with
     | .val f e => .val f (insideLams (check (lamParams e)) e)
     | .recFn f x e => .recFn f x (insideLams (check (x :: lamParams e)) e)
 
 /-- A program is nested `let`s ending in the value of its last item. The `requires` of
-    the contracts are checked at run time (`Binding.withRequires`). -/
-def Item.toExpr : List Item → Expr
+    the contracts are checked at run time (`Binding.withRequires`). `refs` are the global
+    variables so far: the names defined by a top-level `let x = ref v`. -/
+def Item.toExpr (items : List Item) (refs : List String := []) : Expr :=
+  match items with
   | [] => .unit
   | [.expr e _] => e
-  | .expr e _ :: r => .letin "_" e (Item.toExpr r)
-  | [.decl b sp _] => (b.withRequires sp).bind (.var b.name)
-  | .decl b sp _ :: r => (b.withRequires sp).bind (Item.toExpr r)
+  | .expr e _ :: r => .letin "_" e (Item.toExpr r refs)
+  | [.decl b sp _] => (b.withRequires sp refs).bind (.var b.name)
+  | .decl b sp _ :: r =>
+    let refs := match b with
+      | .val x (.ref ..) => x :: refs
+      | _ => refs.erase b.name
+    (b.withRequires sp refs).bind (Item.toExpr r refs)
 
 /-- The positions of `insideLams k e`, from the positions `l` of `e`. `kl` gives the
     positions of `k b` from those of `b`. -/

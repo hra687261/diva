@@ -30,8 +30,8 @@ integer programs, `simp [wp]` then `omega` usually does it.
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists (`[]`, `::`
 and `match`), arrays and refs, calls of the functions of `Γ` with all their arguments, and
-`let rec` with a contract in `S`. On any other construct, `wp` is `False`. A call forgets
-the store: a contract doesn't say anything about it yet.
+`let rec` with a contract in `S`. On any other construct, `wp` is `False`. A contract
+reads the store before and after the call.
 -/
 
 namespace Diva
@@ -56,11 +56,11 @@ predicates, so that `omega` sees the bounds. -/
 @[simp] def isUInt32 (x : Int) : Prop := isUInt 32 x
 @[simp] def isUInt64 (x : Int) : Prop := isUInt 64 x
 
-/-- The contract of a function: `pre` on the arguments, and `post` on the arguments
-    and the result. -/
+/-- The contract of a function: `pre` on the arguments and the store before the call.
+    `post` on the arguments, the store before the call, the result, and the store after. -/
 structure FunSpec where
-  pre : List Value → Prop
-  post : List Value → Value → Prop
+  pre : List Value → Store → Prop
+  post : List Value → Store → Value → Store → Prop
 
 /-- The contracts of the functions defined by `let rec`, by function name. A contract
     may read the environment where its function is defined. A loop of C is a function
@@ -117,7 +117,7 @@ abbrev CPost := Callee → Store → Prop
     - Otherwise, the call gives the closure that waits for the next argument. -/
 @[simp] def RecFun.stepResult (g : RecFun) (vs : List Value) (E : Env) (K : CPost)
     (μ : Store) : List String → Prop
-  | [] => g.spec.pre vs ∧ ∀ v μ', g.spec.post vs v → K (.val v) μ'
+  | [] => g.spec.pre vs μ ∧ ∀ v μ', g.spec.post vs μ v μ' → K (.val v) μ'
   | p :: ps => K (.after g vs E p ps) μ
 
 /-- What the call of `c` on the argument `va` needs, so that `K` holds after it.
@@ -195,8 +195,9 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
     ∃ c, S f = some c ∧
       let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩
       (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv (some f) x body ρ va) body
-        else ∀ μ₁, (c ρ).pre [va] →
-          wp S (g :: Γ) body (fun c' _ => (c ρ).post [va] c'.value) (callEnv (some f) x body ρ va) μ₁) ∧
+        else ∀ μ₁, (c ρ).pre [va] μ₁ →
+          wp S (g :: Γ) body (fun c' μ₂ => (c ρ).post [va] μ₁ c'.value μ₂)
+            (callEnv (some f) x body ρ va) μ₁) ∧
       wp S (g :: Γ) e₂ K ((f, .clos (some f) x body ρ) :: ρ) μ
   -- the call of what `fn` gives, on what `a` gives (`Callee.step`)
   | Γ, .app fn a, K, ρ, μ =>
@@ -210,8 +211,8 @@ def wpFun (S : Contracts) (Γ : List RecFun) (sp : FunSpec) :
     List Value → Env → Expr → Prop
   | vs, E, .lam y b => ∀ v,
     if b.isLam then wpFun S Γ sp (vs ++ [v]) ((y, v) :: E) b
-    else ∀ μ, sp.pre (vs ++ [v]) →
-      wp S Γ b (fun c _ => sp.post (vs ++ [v]) c.value) ((y, v) :: E) μ
+    else ∀ μ, sp.pre (vs ++ [v]) μ →
+      wp S Γ b (fun c μ' => sp.post (vs ++ [v]) μ c.value μ') ((y, v) :: E) μ
   | _, _, _ => True
 
 end
@@ -222,7 +223,7 @@ end
 def wpBody (S : Contracts) (Γ : List RecFun) (sp : FunSpec) (vs : List Value) (E : Env)
     (b : Expr) : Prop :=
   if b.isLam then wpFun S Γ sp vs E b
-  else ∀ μ, sp.pre vs → wp S Γ b (fun c _ => sp.post vs c.value) E μ
+  else ∀ μ, sp.pre vs μ → wp S Γ b (fun c μ' => sp.post vs μ c.value μ') E μ
 
 /-- The proof obligation of `g`, after the arguments `vs`, in the environment `E`. `ps`
     are the parameters that have no argument yet. For all their arguments, if all the
@@ -231,8 +232,8 @@ def wpBody (S : Contracts) (Γ : List RecFun) (sp : FunSpec) (vs : List Value) (
     functions defined before `g`. -/
 def RecFun.BodyFrom (g : RecFun) (S : Contracts) (Γ : List RecFun) :
     List Value → Env → List String → Prop
-  | vs, E, [] => ∀ μ, g.spec.pre vs →
-    wp S (g :: Γ) g.body (fun c _ => g.spec.post vs c.value) E μ
+  | vs, E, [] => ∀ μ, g.spec.pre vs μ →
+    wp S (g :: Γ) g.body (fun c μ' => g.spec.post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFrom S Γ (vs ++ [v]) ((p, v) :: E) ps
 
 /-- The proof obligation of `g`: `BodyFrom` for every first argument `v`. -/
@@ -241,14 +242,16 @@ def RecFun.BodyOk (g : RecFun) (S : Contracts) (Γ : List RecFun) : Prop :=
 
 /-- `BodyFrom`, where the body must meet `post`. Calls still assume `g.spec`. -/
 def RecFun.BodyFromPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
-    (post : List Value → Value → Prop) : List Value → Env → List String → Prop
-  | vs, E, [] => ∀ μ, g.spec.pre vs → wp S (g :: Γ) g.body (fun c _ => post vs c.value) E μ
+    (post : List Value → Store → Value → Store → Prop) :
+    List Value → Env → List String → Prop
+  | vs, E, [] => ∀ μ, g.spec.pre vs μ →
+    wp S (g :: Γ) g.body (fun c μ' => post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFromPost S Γ post (vs ++ [v]) ((p, v) :: E) ps
 
 /-- `BodyOk`, where the body must meet `post`. `diva prove` uses it to name the `ensures`
     that Lean can't prove. -/
 def RecFun.BodyOkPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
-    (post : List Value → Value → Prop) : Prop :=
+    (post : List Value → Store → Value → Store → Prop) : Prop :=
   ∀ v, g.BodyFromPost S Γ post [v] (g.env₁ v) g.rest
 
 /-- Every function `g` of `Γ` meets its contract: its body satisfies `wp` for its
@@ -693,6 +696,20 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     intro h v m hv
     rw [hv]
     exact h m
+/-- The element `j` of `l.set i a`, without a condition on the length of `l`. After a write
+    `x := v` to the global variable at the address `i`, `simp` reads the new store with it:
+    a hypothesis `μ[i]? = some _` then gives `some a`. -/
+@[simp] theorem getElem?_set_of {α : Type} {l : List α} {i j : Nat} {a : α} :
+    (l.set i a)[j]? = if i = j then (fun _ => a) <$> l[j]? else l[j]? := by
+  by_cases h : i = j
+  case pos =>
+    subst h
+    simp only [ite_true]
+    exact List.getElem?_set_self'
+  case neg =>
+    simp only [h, ite_false]
+    exact List.getElem?_set_ne h
+
 /-- `|a / b| ≤ |a|`, and `a / b` has the sign of `a` when `0 ≤ b`, for the truncating
     division, as facts that `omega` can use: `omega` treats `Int.tdiv a b` as an unknown when
     `b` isn't a constant. -/
@@ -748,23 +765,38 @@ elab "div_facts" : tactic => withMainContext do
 
 /-- `omega` with `div_facts`. If it fails, `simp` first, with the hypotheses as rewrite
     rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds.
-    If both fail, `omega` again, for its error message. -/
+    Then `simp_all`, which also rewrites the hypotheses with each other: `μ'[0]? = μ[0]?` and
+    `μ[0]? = some [.int x]` give what `μ'` holds. If all fail, `omega` again, for its error
+    message. -/
 macro "omega_store" : tactic =>
   `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega) |
-    (div_facts; omega))
+    (simp_all <;> div_facts <;> omega) | (div_facts; omega))
+
+open Lean Meta Elab Tactic in
+/-- Introduce a hypothesis `μ[l]? = c`, which says what the store `μ` holds at the address
+    `l`, and simplify the goal with it. Fails on any other hypothesis. The contracts of
+    functions with global variables give such hypotheses. -/
+elab "intro_store" : tactic => withMainContext do
+  let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
+  let ty ← instantiateMVars ty
+  unless ty.isAppOfArity ``Eq 3 && ty.appFn!.appArg!.isAppOf ``GetElem?.getElem? do
+    throwError "not a fact about the store"
+  evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
     `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then
     run `omega` on each part. `repeat'` splits every goal, not only the first one. Each
-    division and remainder gets facts from `div_facts`. -/
+    division and remainder gets facts from `div_facts`. A fact about the store simplifies the
+    goal (`intro_store`). -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro) | (apply And.intro))) <;> omega_store)
+  `(tactic| (repeat' (first | intro_store | (intro) | (apply And.intro))) <;> omega_store)
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the
     arguments of the loop, such as `va`, before its `pre` gives `va = .int i`. -/
 macro "split_subst_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro h; subst h; try simp) | (intro) | (apply And.intro))) <;>
+  `(tactic| (repeat' (first | (intro h; subst h; try simp) | intro_store | (intro) |
+    (apply And.intro))) <;>
     omega_store)
 
 /-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
@@ -808,7 +840,7 @@ theorem Holds.of_wp {S : Contracts} {Γ : List RecFun} {e : Expr} {Q : Post} {ρ
     arguments satisfy the precondition of `g`, the run of the body of `g` gives a value
     that satisfies the postcondition of `g`. -/
 def RecFun.MeetsFrom (g : RecFun) : List Value → Env → List String → Prop
-  | vs, E, [] => ∀ μ, g.spec.pre vs → Holds g.body (fun v _ => g.spec.post vs v) E μ
+  | vs, E, [] => ∀ μ, g.spec.pre vs μ → Holds g.body (fun v μ' => g.spec.post vs μ v μ') E μ
   | vs, E, p :: ps => ∀ v, g.MeetsFrom (vs ++ [v]) ((p, v) :: E) ps
 
 /-- The function `g` meets its contract: a call of `g` on arguments that satisfy its

@@ -27,11 +27,11 @@ def fact_fn : RecFun where
   ρ := [("sum_to", sum_to_val), ("safe_head", safe_head_val), ("head", head_val), ("length", length_val)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (n ≥ 0)
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (n ≥ 0)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ True
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ True
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `fact`. If the proof fails, write one by hand. -/
 theorem fact_body : fact_fn.BodyOk .none [] := by

@@ -15,11 +15,11 @@ def abs_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (x > (0 - 10000))
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (x > (0 - 10000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r = x) ∨ (r = (0 - x))))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r = x) ∨ (r = (0 - x))))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
 theorem abs_body : abs_fn.BodyOk .none [] := by
@@ -43,11 +43,11 @@ def dist_fn : RecFun where
   ρ := [("abs", abs_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁] => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (((0 - 1000) ≤ a) ∧ ((a ≤ 1000) ∧ (((0 - 1000) ≤ b) ∧ (b ≤ 1000))))
-      | _ => False
+      | [arg₀, arg₁], _ => ∃ (a : Int) (b : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ (((0 - 1000) ≤ a) ∧ ((a ≤ 1000) ∧ (((0 - 1000) ≤ b) ∧ (b ≤ 1000))))
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁], res₀ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r = (a - b)) ∨ (r = (b - a))))
-      | _, _ => False }
+      | [arg₀, arg₁], _, res₀, _ => ∃ (a : Int) (b : Int) (r : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ ((r = (a - b)) ∨ (r = (b - a))))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
 theorem dist_body : dist_fn.BodyOk .none [abs_fn] := by
@@ -71,11 +71,11 @@ def close_fn : RecFun where
   ρ := [("dist", dist_fn.clos), ("abs", abs_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀, arg₁, arg₂] => ∃ (a : Int) (b : Int) (d : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int d ∧ (((0 - 1000) ≤ a) ∧ ((a ≤ 1000) ∧ (((0 - 1000) ≤ b) ∧ (b ≤ 1000))))
-      | _ => False
+      | [arg₀, arg₁, arg₂], _ => ∃ (a : Int) (b : Int) (d : Int), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int d ∧ (((0 - 1000) ≤ a) ∧ ((a ≤ 1000) ∧ (((0 - 1000) ≤ b) ∧ (b ≤ 1000))))
+      | _, _ => False
     post := fun
-      | [arg₀, arg₁, arg₂], res₀ => ∃ (a : Int) (b : Int) (d : Int) (r : Bool), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int d ∧ res₀ = .bool r ∧ ((r = true) ↔ (((a - b) ≤ d) ∧ ((b - a) ≤ d)))
-      | _, _ => False }
+      | [arg₀, arg₁, arg₂], _, res₀, _ => ∃ (a : Int) (b : Int) (d : Int) (r : Bool), arg₀ = .int a ∧ arg₁ = .int b ∧ arg₂ = .int d ∧ res₀ = .bool r ∧ ((r = true) ↔ (((a - b) ≤ d) ∧ ((b - a) ≤ d)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `close`. If the proof fails, write one by hand. -/
 theorem close_body : close_fn.BodyOk .none [dist_fn, abs_fn] := by

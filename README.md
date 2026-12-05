@@ -396,8 +396,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - C: calls to functions defined later and mutual recursion.
 - C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
 - `prove`: divisions by a variable, `void` functions with a contract.
-- `prove`: global variables, and arrays across calls and loops. Contracts can't read the
-  store (`a[i]`, `assigns`).
+- `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
+  (`a[i]`), and have no `\old` or `assigns`.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural

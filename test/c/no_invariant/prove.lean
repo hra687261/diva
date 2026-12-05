@@ -12,14 +12,14 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun _ => {
       pre := fun
-        | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ (result ≤ 0) }
+        | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ (result ≤ 0) }
   | "%loop%2" => some <| fun _ => {
       pre := fun
-        | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000)) }
+        | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000)) }
   | _ => none
 
 /-- `let halve x = ...`, with its contract. -/
@@ -31,11 +31,11 @@ def halve_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≤ 0)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ (result ≤ 0)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `halve`. If the proof fails, write one by hand. -/
 theorem halve_body : halve_fn.BodyOk loopContracts [] := by
@@ -58,11 +58,11 @@ def grow_fn : RecFun where
   ρ := [("halve", halve_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isSInt32 x)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((result ≤ 0) ∨ (result ≥ 1000))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `grow`. If the proof fails, write one by hand. -/
 theorem grow_body : grow_fn.BodyOk loopContracts [halve_fn] := by

@@ -15,11 +15,11 @@ def digit_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isUInt32 x)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isUInt32 x)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isUInt32 result) ∧ (result < 10)
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isUInt32 result) ∧ (result < 10)
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `digit`. If the proof fails, write one by hand. -/
 theorem digit_body : digit_fn.BodyOk .none [] := by
@@ -42,11 +42,11 @@ def dec_fn : RecFun where
   ρ := [("digit", digit_fn.clos)]
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ (isUInt32 x)
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ (isUInt32 x)
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isUInt32 result) ∧ ((¬ (x > 0)) ∨ (result = (x - 1)))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (result : Int), arg₀ = .int x ∧ res₀ = .int result ∧ (isUInt32 result) ∧ ((¬ (x > 0)) ∨ (result = (x - 1)))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
 theorem dec_body : dec_fn.BodyOk .none [digit_fn] := by

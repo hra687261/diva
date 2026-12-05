@@ -15,11 +15,11 @@ def clamp_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (x : Int), arg₀ = .int x ∧ True
-      | _ => False
+      | [arg₀], _ => ∃ (x : Int), arg₀ = .int x ∧ True
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ (r ≤ 100))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (x : Int) (r : Int), arg₀ = .int x ∧ res₀ = .int r ∧ ((r ≥ 0) ∧ (r ≤ 100))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
 theorem clamp_body : clamp_fn.BodyOk .none [] := by

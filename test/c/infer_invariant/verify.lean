@@ -12,9 +12,9 @@ open Diva
 def loopContracts : Contracts := fun
   | "%loop" => some <| fun ρ => {
       pre := fun
-        | [arg₀] => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (i ≥ 0) ∧ (i ≤ 1000)
-        | _ => False
-      post := fun _ res₀ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 1000)) }
+        | [arg₀], _ => ∃ (i : Int) (n : Int), arg₀ = .int i ∧ ρ.lookup "n" = some (.int n) ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000)) ∧ (isSInt32 i) ∧ (i ≥ 0) ∧ (i ≤ 1000)
+        | _, _ => False
+      post := fun _ _ res₀ _ => ∃ (result : Int), res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 1000)) }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
@@ -26,11 +26,11 @@ def count_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg₀] => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
-      | _ => False
+      | [arg₀], _ => ∃ (n : Int), arg₀ = .int n ∧ (isSInt32 n) ∧ ((0 ≤ n) ∧ (n ≤ 1000))
+      | _, _ => False
     post := fun
-      | [arg₀], res₀ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 1000))
-      | _, _ => False }
+      | [arg₀], _, res₀, _ => ∃ (n : Int) (result : Int), arg₀ = .int n ∧ res₀ = .int result ∧ (isSInt32 result) ∧ ((0 ≤ result) ∧ (result ≤ 1000))
+      | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
 theorem count_body : count_fn.BodyOk loopContracts [] := by

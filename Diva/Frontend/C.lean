@@ -115,6 +115,7 @@ structure Env where
   fns : List String := []
   /-- The annotations in the body of the function (`loopAnnots`). -/
   annots : List Annot := []
+-- TODO: list should probably be replaced by maps/patricia-trees
 
 /-- The operator of the C operator `op`, on `int`s. -/
 def arith : String → Option BinOp
@@ -386,7 +387,7 @@ def cName (y : String) : String :=
 
 /-- The invariants of the annotation just before the loop `s`, if there is one, recorded
     for the function `ln` of the loop. Their names of C become the names of the locals in
-    the core language. -/
+    the core language. They may also name the global variables. -/
 def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
   let some a := env.annots.find? (·.next == (span s).start) | return
   let off := a.start
@@ -395,7 +396,10 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
   for x in (ts.flatMap Term.vars).eraseDups do
     match env.locals.find? (cName ·.2.name == x) with
     | some (_, y) => ts := ts.map (Acsl.rename x y.name)
-    | none => throw (⟨off, off⟩, s!"the loop invariant uses `{x}`, which isn't a local here")
+    | none =>
+      -- a global variable keeps its name
+      if env.refs.any (·.2 == x) then continue
+      throw (⟨off, off⟩, s!"the loop invariant uses `{x}`, which isn't a local here")
   modify fun st => { st with invariants := st.invariants ++ [(ln, ts)],
                              annotsUsed := off :: st.annotsUsed }
 
@@ -863,7 +867,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     | none => pure none
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
-      match Acsl.parse f names text off with
+      match Acsl.parse f names text off (globals.refs.map (·.2)) with
       | .ok sp =>
         -- a `void` function gives no result
         if resultType == "void" && (sp.ensures.flatMap Term.vars).contains sp.result then
@@ -999,12 +1003,12 @@ def translate (tu : Json) (path src : String) : M (List (Item × Loc) × List Ty
         vars := vars.push (Item.decl (.val x e.expr) none {}, e.loc)
         globals := { globals with locals := (id, ⟨x, none⟩) :: globals.locals }
       -- an integer: a ref
-      else if (intType? (qualType d)).isSome then
+      else if let some ty := intType? (qualType d) then
         let v ← match inner d with
           | [e] => expr {} e
           | _ => pure (int d 0)
         let e := node d (.ref 0 v.expr) [v]
-        vars := vars.push (Item.decl (.val x e.expr) none {}, e.loc)
+        vars := vars.push (Item.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
       else unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
     | _ => unsupported d "this declaration (only functions and global variables)"
