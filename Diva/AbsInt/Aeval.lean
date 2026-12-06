@@ -1972,6 +1972,21 @@ theorem aeval_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ'
     (h : Eval ρ μ e (.ok v) μ') : (aeval H σ e).mem v :=
   aeval_sound_aux h hσ hB rfl
 
+/-- If the analysis says that `c` is never `true`, then `assert c` always fails: every run
+    of `assert c` from an environment that `σ` describes ends in an error. For a later
+    "`assert` always fails" message of `check`. -/
+theorem assert_always_fails [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env}
+    {μ μ' : Store} {c : Expr} {r : Outcome} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (htt : (aeval H σ c).tt = false) (h : Eval ρ μ (.assert c) r μ') : ∃ k, r = .err k := by
+  cases h
+  case assert hc =>
+    have hmem := AVal.mem_tt (aeval_sound (H := H) hσ hB hc)
+    rw [htt] at hmem
+    contradiction
+  case assertF => exact ⟨_, rfl⟩
+  case assertNotBool => exact ⟨_, rfl⟩
+  case assertErr => exact ⟨_, rfl⟩
+
 /-- A recursive closure of one parameter whose summary was checked against its body
     satisfies it. -/
 theorem letrec_sat [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}

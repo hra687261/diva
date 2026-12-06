@@ -468,6 +468,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   `if` (its size doubles with each `if`).
 - `check`: unions of intervals, to keep `x ≠ y` after an `if` (the analysis now splits
   the branch into `x < y` and `y < x`).
+- `check`: say that an `assert` always fails, instead of may fail, once the analysis
+  behind its messages is proved.
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
