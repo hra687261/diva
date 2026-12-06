@@ -156,6 +156,10 @@ type library_fn =
   | Array_set
   | Prelude of prelude_fn
 
+module SSet = Misc.Stdlib.String.Set
+module SMap = Misc.Stdlib.String.Map
+module ISet = Set.Make (Int)
+
 (**** State ****)
 
 (* The mutable values of the translation. *)
@@ -206,6 +210,14 @@ let base = ref 0
 
 (* The program has several files. *)
 let several_files = ref false
+
+(* The contracts in the [.mli] file of the current file, by the name of their [val], with
+   where each one is. *)
+let intf_specs : (contract * Location.t) SMap.t ref = ref SMap.empty
+
+(* The text of each file of the program, by its name: an error shows the lines of its
+   file ([fail]). *)
+let file_texts : string SMap.t ref = ref SMap.empty
 
 (* The path of the type [ref] of the library. Its values are DIVA's refs, not records:
    [{ contents = v }] is [ref v], and [r.contents] is [!r]. *)
@@ -1327,13 +1339,16 @@ let comment_text src (loc : Location.t) =
 (* The text [s] of a comment is the text of a contract [(*@ ... *)]. *)
 let is_contract s = String.starts_with ~prefix:"@" s
 
-(* Each item of [items], with the byte where the next item starts. For the last item,
-   this byte is [max_int]. *)
-let rec with_next (items : structure_item list) =
+(* Each item of [items], with the byte where the next item starts. [loc] gives the part of
+   the file of an item. For the last item, this byte is [max_int]. *)
+let rec with_next (loc : 'a -> Location.t) items =
   match items with
   | [] -> []
   | [ si ] -> [ (si, max_int) ]
-  | si :: (n :: _ as rest) -> (si, n.str_loc.loc_start.pos_cnum) :: with_next rest
+  | si :: (n :: _ as rest) -> (si, (loc n).loc_start.pos_cnum) :: with_next loc rest
+
+(* The part of the file of the structure item [si]. *)
+let str_loc (si : structure_item) = si.str_loc
 
 (* The contract of the item that ends at [stop]: the first comment [(*@ ... *)]
    between [stop] and [next]. *)
@@ -1350,9 +1365,19 @@ let spec src comments stop next =
       Some (comment_text src l, if !several_files then Some !base else None)
   | None -> None
 
-(* The top-level items for [si], whose contract is before [next]. *)
+(* The top-level items for [si], whose contract is before [next]. A function without a
+   contract gets the contract of its [val] in the [.mli] file. *)
 let item src comments next (si : structure_item) =
-  let spec () = spec src comments si.str_loc.loc_end.pos_cnum next in
+  (* the contract of the function [x] *)
+  let spec x =
+    let here = spec src comments si.str_loc.loc_end.pos_cnum next in
+    let intf = Option.bind x (fun x -> SMap.find_opt x !intf_specs) in
+    match (here, intf) with
+    | Some c, None | None, Some (c, _) -> Some c
+    | None, None -> None
+    | Some _, Some (_, l) ->
+        raise (Bad_contract (l, "this function also has a contract in the .ml file"))
+  in
   (* the top-level names of a file before the last one are [A.f] *)
   let top x = !unit_prefix ^ x in
   (match si.str_desc with
@@ -1370,7 +1395,7 @@ let item src comments next (si : structure_item) =
       match simple_name vb.vb_pat with
       (* [let _ = e] and [let () = e] define no name: they are the expression [e] *)
       | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
-      | Some x -> [ Let_item (top x, expr vb.vb_expr, spec ()) ]
+      | Some x -> [ Let_item (top x, expr vb.vb_expr, spec (Some x)) ]
       | None ->
           (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test
              of [p] on [v] *)
@@ -1388,7 +1413,7 @@ let item src comments next (si : structure_item) =
                 ids))
   | Tstr_value (Recursive, [ vb ]) ->
       let f, x, b = rec_fun vb in
-      [ Letrec_item (f, x, b, spec ()) ]
+      [ Letrec_item (f, x, b, spec (simple_name vb.vb_pat)) ]
   | Tstr_value _ -> unsupported si.str_loc "`let ... and ...`"
   (* a constructor of a type is rejected where it is used *)
   | Tstr_exception _ | Tstr_type _ | Tstr_attribute _ -> []
@@ -1478,7 +1503,7 @@ let check_contracts comments (items : structure_item list) =
     List.filter_map
       (fun (si, next) ->
         if has_name si then Some (si.str_loc.loc_end.pos_cnum, next) else None)
-      (with_next items)
+      (with_next str_loc items)
   in
   let seen = Hashtbl.create 8 in
   List.iter
@@ -1493,13 +1518,54 @@ let check_contracts comments (items : structure_item list) =
             Hashtbl.add seen stop ())
     comments
 
-module SSet = Misc.Stdlib.String.Set
-module SMap = Misc.Stdlib.String.Map
-module ISet = Set.Make (Int)
+(* The contracts of the [.mli] file [sg], by the name of their [val], with where each one
+   is. [src] is the text of the file, and [start] is where it starts in the text of the
+   program. Each contract [(*@ ... *)] comes just after a [val], and a [val] has at most
+   one. *)
+let intf_contracts src start comments (sg : Parsetree.signature) =
+  let contracts = List.filter (fun (s, _) -> is_contract s) comments in
+  let misplaced l = raise (Bad_contract (l, "a contract must come just after its `val`")) in
+  (* a contract before the first item *)
+  (match (contracts, sg) with
+  | (_, l) :: _, [] -> misplaced l
+  | (_, (l : Location.t)) :: _, si :: _
+    when l.loc_start.pos_cnum < si.psig_loc.loc_start.pos_cnum ->
+      misplaced l
+  | _ -> ());
+  let of_item ((si : Parsetree.signature_item), next) =
+    let stop = si.psig_loc.loc_end.pos_cnum in
+    let after (_, (l : Location.t)) =
+      l.loc_start.pos_cnum >= stop && l.loc_start.pos_cnum < next
+    in
+    match (si.psig_desc, List.filter after contracts) with
+    | _, [] -> []
+    | Psig_value vd, [ (_, l) ] -> [ (vd.pval_name.txt, ((comment_text src l, Some start), l)) ]
+    | Psig_value _, _ :: (_, l) :: _ -> raise (Bad_contract (l, "a `val` has only one contract"))
+    | _, (_, l) :: _ -> misplaced l
+  in
+  let sig_loc (si : Parsetree.signature_item) = si.psig_loc in
+  SMap.of_list (List.concat_map of_item (with_next sig_loc sg))
+
+(* Each contract of the [.mli] file, in [specs], is about a function of [items]. *)
+let check_intf_contracts specs (items : structure_item list) =
+  let defined =
+    List.fold_left
+      (fun s si ->
+        match si.str_desc with
+        | Tstr_value (_, [ vb ]) -> (
+            match simple_name vb.vb_pat with Some x -> SSet.add x s | None -> s)
+        | _ -> s)
+      SSet.empty items
+  in
+  SMap.iter
+    (fun x (_, l) ->
+      if not (SSet.mem x defined) then
+        raise (Bad_contract (l, Printf.sprintf "the .ml file defines no `%s`" x)))
+    specs
 
 (* A parsed file: its name, its library if it is in one (dune), its text, where it starts
-   in the text of the program (see [base]), its comments, its code, and the modules that
-   it uses ([qualified_uses]). *)
+   in the text of the program (see [base]), its comments, its code, the modules that it
+   uses ([qualified_uses]), and the contracts of its [.mli] file ([intf_contracts]). *)
 type parsed = {
   pname : string;
   plib : string option;
@@ -1508,6 +1574,7 @@ type parsed = {
   pcomments : (string * Location.t) list;
   ast : Parsetree.structure;
   puses : SSet.t;
+  pintf : (contract * Location.t) SMap.t;
 }
 
 (* A file of the program, type-checked: the parsed file, its typed code, and, for a file
@@ -1523,12 +1590,14 @@ let program prelude several (files : file list) =
     base := p.pstart;
     several_files := several;
     unit_prefix := (match f.modl with Some (_, m) -> m ^ "." | None -> "");
+    intf_specs := p.pintf;
     check_contracts p.pcomments f.str.str_items;
+    check_intf_contracts p.pintf f.str.str_items;
     (* printed now: their positions move by the start of this file *)
     let items =
       List.concat_map
         (fun (si, next) -> item p.psrc p.pcomments next si)
-        (with_next f.str.str_items)
+        (with_next str_loc f.str.str_items)
       |> List.map item_to_sexp
     in
     (* the types of this file, with their positions in the text of the program *)
@@ -1721,25 +1790,50 @@ let split_arg arg =
    the last is a module [module A = struct ... end], then come the items of the last file.
    The parts are first sorted, so that each part comes after the parts it uses, and so
    are the files of each library. With a file [main], only the parts that it needs are
-   kept. *)
+   kept. A [.mli] file gives the contracts of its [.ml] file. *)
 let check_files env ?main args =
   let args = List.map split_arg args in
-  let libs_map = library_map args in
-  (* the file [name], read once and parsed from its text. It starts at [start]: where the
-     files before it on the command line end. *)
-  let parse start (plib, name) =
-    let psrc = In_channel.with_open_bin name In_channel.input_all in
-    let lexbuf = Lexing.from_string psrc in
+  let is_intf name = Filename.check_suffix name ".mli" in
+  let libs_map = library_map (List.filter (fun (_, name) -> not (is_intf name)) args) in
+  (* the text of each file, read once, and where it starts: where the files before it on
+     the command line end *)
+  let read start (plib, name) =
+    let src = In_channel.with_open_bin name In_channel.input_all in
+    (start + length_with_newline src, (plib, name, src, start))
+  in
+  let sources = snd (List.fold_left_map read 0 args) in
+  file_texts :=
+    List.fold_left (fun m (_, name, src, _) -> SMap.add name src m) SMap.empty sources;
+  (* the lexer of the text [src] of the file [name] *)
+  let lexer name src =
+    let lexbuf = Lexing.from_string src in
     Location.init lexbuf name;
-    Location.input_name := name;
-    Location.input_lexbuf := Some lexbuf;
-    let ast = Parse.implementation lexbuf in
+    lexbuf
+  in
+  (* the contracts of each [.mli] file, by its module ([file_key]) *)
+  let intfs =
+    List.fold_left
+      (fun m (plib, name, src, start) ->
+        if not (is_intf name) then m
+        else
+          let sg = Parse.interface (lexer name src) in
+          SMap.add (file_key plib name) (intf_contracts src start (Lexer.comments ()) sg) m)
+      SMap.empty sources
+  in
+  let parse (plib, pname, psrc, pstart) =
+    let ast = Parse.implementation (lexer pname psrc) in
     let pcomments = Lexer.comments () in
     let puses = qualified_uses libs_map plib ast in
-    ( start + length_with_newline psrc,
-      { pname = name; plib; psrc; pstart = start; pcomments; ast; puses } )
+    let pintf =
+      Option.value (SMap.find_opt (file_key plib pname) intfs) ~default:SMap.empty
+    in
+    { pname; plib; psrc; pstart; pcomments; ast; puses; pintf }
   in
-  let files = snd (List.fold_left_map parse 0 args) in
+  let files =
+    List.filter_map
+      (fun ((_, name, _, _) as s) -> if is_intf name then None else Some (parse s))
+      sources
+  in
   (* the libraries, in the order of their first file *)
   let libs =
     List.fold_left
@@ -1793,6 +1887,19 @@ let check_files env ?main args =
   in
   split parts str.str_items
 
+(* Print the error [r] with the lines of its file, and stop with the exit code [code].
+   OCaml's printer shows lines only for the file [Location.input_name], and takes them from
+   [Location.input_lexbuf]: both are set to the file of [r]. *)
+let fail code (r : Location.report) =
+  let name = r.main.loc.loc_start.pos_fname in
+  (match SMap.find_opt name !file_texts with
+  | Some src ->
+      Location.input_name := name;
+      Location.input_lexbuf := Some (Lexing.from_string src)
+  | None -> ());
+  Location.print_report Format.err_formatter r;
+  exit code
+
 let () =
   let main = ref None in
   let names = ref [] in
@@ -1823,16 +1930,16 @@ let () =
     prelude_fns_of env str
   in
   match check_files env ?main:!main names with
-  | exception e ->
-      Location.report_exception Format.err_formatter e;
-      exit 2
+  | exception Bad_contract (loc, msg) -> fail 1 (Location.errorf ~loc "%s" msg)
+  | exception e -> (
+      match Location.error_of_exn e with
+      | Some (`Ok r) -> fail 2 r
+      | _ ->
+          Location.report_exception Format.err_formatter e;
+          exit 2)
   | files -> (
       match program prelude (List.length names > 1) files with
       | out -> print_string out
       | exception Unsupported (loc, msg) ->
-          Location.print_report Format.err_formatter
-            (Location.errorf ~loc "DIVA doesn't support %s" msg);
-          exit 1
-      | exception Bad_contract (loc, msg) ->
-          Location.print_report Format.err_formatter (Location.errorf ~loc "%s" msg);
-          exit 1)
+          fail 1 (Location.errorf ~loc "DIVA doesn't support %s" msg)
+      | exception Bad_contract (loc, msg) -> fail 1 (Location.errorf ~loc "%s" msg))

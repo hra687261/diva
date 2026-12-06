@@ -171,15 +171,35 @@ def duneProject (p : Parsed) : IO (Option (List OCamlFile)) := do
   let some dune ← projectFile .ocaml p | return none
   return some (← duneModules dune.toString)
 
+/-- The files given as arguments: the file, then the other files after it. -/
+def argPaths (p : Parsed) : List String :=
+  (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
+
+/-- The OCaml files of the program: those of the dune project (`duneProject`), or the
+    files given as arguments. Each `.ml` file is followed by its `.mli` file, if there is
+    one: the contracts of its `val`s are those of the functions. -/
+def ocamlFiles (p : Parsed) : IO (List OCamlFile) := do
+  let fs ← match ← duneProject p with
+    | some fs => pure fs
+    | none => pure ((argPaths p).map fun path => ({ path } : OCamlFile))
+  let given := fs.map (·.path)
+  let withIntf ← fs.mapM fun f => do
+    let intf := f.path ++ "i"
+    if f.path.endsWith ".ml" && !given.contains intf && (← System.FilePath.pathExists intf) then
+      return [f, { f with path := intf }]
+    return [f]
+  return withIntf.flatten
+
 /-- The files of the program: the file given as argument, then the other files given
     after it. In C and OCaml, the file given may describe a project (`projectFile`),
-    which gives the files. -/
+    which gives the files. In OCaml, each `.ml` file comes with its `.mli` file
+    (`ocamlFiles`). -/
 def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
   | .c => if let some fs ← compileCommands p then return fs.map (·.path)
-  | .ocaml => if let some fs ← duneProject p then return fs.map (·.path)
+  | .ocaml => return (← ocamlFiles p).map (·.path)
   | .diva => pure ()
-  return (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
+  return argPaths p
 
 /-- `t`, with a newline at its end if it has none and isn't empty. -/
 def withNewline (t : String) : String :=
@@ -287,11 +307,9 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   | .diva, [_] => return (parseItemsLoc, [])
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
-    -- needed. The files of a library keep its module, in the same order.
-    match ← duneProject p with
-    | some fs =>
-      ocamlReader (paths.zipWith (fun path f => { f with path }) fs) paths.head?
-    | none => ocamlReader (paths.map fun path => { path }) none
+    -- needed. The files keep their library, in the same order (`ocamlFiles`).
+    let main := if (← projectFile .ocaml p).isSome then paths.head? else none
+    ocamlReader (paths.zipWith (fun path f => { f with path }) (← ocamlFiles p)) main
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]

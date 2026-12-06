@@ -13,7 +13,8 @@
 # headers `*.h` of the folder are copied too. If the folder has a `compile_commands.json`,
 # each command gets it instead of the files. In `test/ocaml/`, the other `.ml` files of the
 # folder are modules of the program: each command gets them before `<name>.ml`, in
-# alphabetical order. DIVA sorts them so that each file comes after the files it uses. If
+# alphabetical order. DIVA sorts them so that each file comes after the files it uses. The
+# `.mli` files are copied too: DIVA reads the `.mli` file of each `.ml` file. If
 # the folder has a `dune` file, each command gets it instead of the files. Its subfolders are
 # copied too: they may have libraries.
 #
@@ -97,7 +98,7 @@ one() {
   work=$(mktemp -d)
   cp "$test" "$work"
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
-  if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
+  if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/*.mli "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
   # the subfolders: the libraries of a dune project
   for d in "$dir"/*/; do if [ -d "$d" ]; then cp -r "$d" "$work"; fi; done

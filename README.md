@@ -343,6 +343,16 @@ Or give the folder of the project's build description, and DIVA finds the files:
   diva ocaml check bin
   ```
 
+In OCaml, the contract of a function can also be in the `.mli` file, just after its `val`.
+DIVA reads the `.mli` file of each `.ml` file. It doesn't check the `.ml` file against the
+`.mli` file yet.
+```ocaml
+val inc : int -> int
+(*@ r = inc x
+    requires 0 <= x && x < 100
+    ensures r = x + 1 *)
+```
+
 ## Commands
 
 | command | does |
@@ -448,7 +458,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
-  equality, strings, `.mli` files.
+  equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP

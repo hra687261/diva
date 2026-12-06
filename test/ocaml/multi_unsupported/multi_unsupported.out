@@ -1,0 +1,42 @@
+$ diva ocaml run lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+
+$ diva ocaml check lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+
+$ diva ocaml opt lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+
+$ diva ocaml hints lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+
+$ diva ocaml cert --check lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean lib.ml multi_unsupported.ml
+error: File "lib.ml", line 4, characters 6-8:
+4 | let f ~x = x
+          ^^
+Error: DIVA doesn't support labelled and optional parameters
+[exit 1]
+

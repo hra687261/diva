@@ -1,0 +1,42 @@
+$ diva ocaml run mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
+$ diva ocaml check mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
+$ diva ocaml opt mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
+$ diva ocaml hints mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
+$ diva ocaml cert --check mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean mli_error.ml
+error: File "mli_error.mli", line 5, characters 0-34:
+5 | (*@ r = dec x ensures r = x - 1 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the .ml file defines no `dec`
+[exit 1]
+
