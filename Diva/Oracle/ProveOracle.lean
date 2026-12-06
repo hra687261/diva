@@ -36,6 +36,23 @@ def errorLines (errors : String) : List Nat :=
       | _ :: n :: _ => n.toNat?
       | _ => none
 
+/-- The line of the file where the message of Lean that starts with the line `l` is, if
+    `l` starts a message: `file:line:col: ...`. -/
+def messageLine (l : String) : Option Nat :=
+  match l.splitOn ":" with
+  | _ :: n :: c :: _ => if c.toNat?.isSome then n.toNat? else none
+  | _ => none
+
+/-- The messages of `errors` at the lines of the file up to `last`. A message is its first
+    line `file:line:col: ...`, and the lines after it, up to the next message. -/
+def errorsUpTo (errors : String) (last : Nat) : String :=
+  let step (acc : Bool × List String) (l : String) : Bool × List String :=
+    let (keep, kept) := acc
+    match messageLine l with
+    | some n => if n ≤ last then (true, kept ++ [l]) else (false, kept)
+    | none => if keep then (true, kept ++ [l]) else (false, kept)
+  "\n".intercalate ((errors.splitOn "\n").foldl step (true, [])).2
+
 /-- The names of the theorems of the text `file` that contain an error of `errors`. An error
     belongs to the last line `theorem ...` before it. -/
 def namesWithErrors (file errors : String) : List String :=

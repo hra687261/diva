@@ -26,8 +26,15 @@ def src := "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)
 #guard changes (source src) (source "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x") ==
   none
 
+/-- A mock Lean, without IO. It proves every theorem, except the theorems `never...`, which
+    say that no value meets a `requires`. -/
+def lean (file : String) : Id (Option String) :=
+  let nevers := (file.splitOn "\n").zipIdx.filter fun (l, _) => l.startsWith "theorem never"
+  if nevers.isEmpty then none
+  else some (String.join (nevers.map fun (_, n) => s!"never.lean:{n + 2}:2: error: omega failed\n"))
+
 /-- A mock Lean, without IO, that proves every theorem. -/
-def lean (_ : String) : Id (Option String) := none
+def proveAll (_ : String) : Id (Option String) := none
 
 -- one question for all the functions. Each contract goes after its function.
 #guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)"),
@@ -55,6 +62,13 @@ def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
    "No contract was accepted for `b`.", "Lean proves the whole program.", "",
    "let a x = x\n(*@ requires x >= 0 *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
 #guard (Commands.specOracle onlyA lean 1 src).code == 1
+-- here Lean proves that no value meets the `requires` of `a`: its contract is rejected.
+-- `b` calls `a`, so the contract of `b` relies on it, and is rejected too.
+#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ requires x >= 0 *)"),
+    ("b", "(*@ ensures result = x *)")] : Id String)) proveAll 1 src).out.take 5 ==
+  ["round 1: the oracle proposes", "  a: (*@ requires x >= 0 *)", "  b: (*@ ensures result = x *)",
+   "rejected `a`: no value meets its `requires`: Lean proves it",
+   "rejected `b`: it relies on the contract of `a`, which isn't proved"]
 -- no contract: the oracle writes the contracts of all the functions, with a warning
 #guard (toSpecify (items "let f x = x\nlet g x = f x\n;; g 1")).map (·.name) == ["f", "g"]
 #guard (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
@@ -114,3 +128,8 @@ def twoFiles : SourceMap := .make "int a = 1;\n\nint b = 2;\n" [("a.c", 0), ("b.
   [("a.c", "/*@ ensures 1; */\nint a = 1;\n\n"), ("b.c", "int b = 2;\n")]
 #guard (Splice.applyTo twoFiles [Splice.before 12 "/*@ ensures 2; */"]).split ==
   [("a.c", "int a = 1;\n\n"), ("b.c", "/*@ ensures 2; */\nint b = 2;\n")]
+
+-- the theorem that no value meets a `requires`
+#guard (Prove.neverHolds "never0" { requires := [.binop .lt (.var ⟨1, "x"⟩) (.int 0), .binop .lt (.int 0) (.var ⟨1, "x"⟩)] }).map
+    (has · "theorem never0 : ∀ (x₁ : Int), ¬ ((x₁ < 0) ∧ (0 < x₁)) := by") == some true
+#guard Prove.neverHolds "never0" {} == none

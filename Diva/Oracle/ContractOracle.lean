@@ -18,7 +18,8 @@ contracts of the functions that `f` calls. Here an oracle (an LLM) writes them.
   why the previous answer was rejected.
 - `consult` asks for all the missing contracts, adds them to the source
   (`contractEdits`), and checks each one with Lean (`checkContracts`). It keeps each
-  contract that Lean proves, and asks again for the others, at most `rounds` times.
+  contract that Lean proves, and asks again for the others, at most `rounds` times. It
+  rejects a `requires` that no value meets, when Lean proves it (`Prove.neverHolds`).
 
 `changes` rejects an answer that changes the code or the user's contracts. So Lean
 still proves the user's contracts. The new contracts only help.
@@ -235,18 +236,25 @@ def callees (items : List Item) (f : Var) : List Var :=
 def functionItems (items : List (ItemOf α S)) : List (ItemOf α S) :=
   items.filter fun i => !(functions [i]).isEmpty
 
+/-- The contract of the function `f` in `items`, if it has one. -/
+def specOf (items : List Item) (f : Var) : Option Spec :=
+  items.findSome? fun
+    | .decl b sp _ => if b.name == f then sp else none
+    | .expr _ _ => none
+
 /-- The contract of `i` says nothing about the result: it has no `ensures`, or only
     `ensures true`. -/
 def saysNothing : Src.Item → Bool
   | .decl _ (some sp) _ => sp.ensures.all (· == .bool true)
   | _ => false
 
-/-- Check the new contracts of the functions `proposed` in the program `prog`. `items` are
-    the items of the program before, after the frontend: `prog` has the same code. Gives
-    each function of `proposed` whose contract is rejected, with why, and Lean's errors on
-    the program. A contract is rejected if Lean can't prove that its function meets it.
-    An error that rejects the whole answer, such as a change of the code, is an
-    `.error`. `read`, `lean` and `changes` are as in `consultWith`. -/
+/-- The number of line ends in `s`. -/
+def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 else n) 0
+-- TODO: avoid having to do this
+
+/-- Check the new contracts of `proposed` in `prog`, in one Lean run. Gives the rejected
+    contracts with why, and Lean's errors. A contract is rejected if Lean can't prove its
+    function, or proves that no value meets its `requires` (`Prove.neverHolds`). -/
 def checkContracts [Monad m] (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
     (changes : List Src.Item → Option String) (items : List Item) (prog : SourceMap)
@@ -257,8 +265,26 @@ def checkContracts [Monad m] (lean : String → m (Option String))
   -- the same, but its `Var` is new
   let again (f : Var) : Var := (functions items')[(functions items).idxOf f]?.getD f
   let .ok out := Prove.file items' | return .error "DIVA can't write the Lean file"
+  -- the theorems that no value meets a `requires` (`never0`, `never1`, ...), after the
+  -- file of `diva prove`. Each one comes with its function, and its first and last lines,
+  -- counted from 1.
+  let proofText := out.text ++ "\n\n"
+  let lastProofLine := lineEnds proofText
+  let mut text := proofText
+  -- the number of lines of `text`
+  let mut lines := lastProofLine
+  let mut nevers : List (Var × Nat × Nat) := []
+  for (f, i) in proposed.zipIdx do
+    if let some sp := specOf items' (again f) then
+      if let some thm := Prove.neverHolds s!"never{i}" sp then
+        let n := lineEnds thm
+        nevers := nevers ++ [(f, lines + 1, lines + n)]
+        text := text ++ thm ++ "\n"
+        lines := lines + n + 1
+  let allErrors := (← lean text).getD ""
+  -- the errors in the file of `diva prove`
+  let errors := ProveOracle.errorsUpTo allErrors lastProofLine
   let mut rejected : List (Var × String) := []
-  let errors := (← lean out.text).getD ""
   if !errors.isEmpty then
     let thms := ProveOracle.withErrors out errors
     -- an error outside every theorem
@@ -266,6 +292,12 @@ def checkContracts [Monad m] (lean : String → m (Option String))
     for f in proposed do
       if thms.contains (.body (again f)) then
         rejected := rejected ++ [(f, "Lean can't prove that the function meets it")]
+  -- Lean proves the theorem `never...` of `f` if no error is in its lines
+  let errorLines := ProveOracle.errorLines allErrors
+  for (f, first, last) in nevers do
+    let proved := !errorLines.any fun n => first ≤ n && n ≤ last
+    if proved && !(rejected.map (·.1)).contains f then
+      rejected := rejected ++ [(f, "no value meets its `requires`: Lean proves it")]
   return .ok (rejected, errors)
 
 /-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), at most `rounds` times.

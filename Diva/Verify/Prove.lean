@@ -296,6 +296,22 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
       {post}
       | _, _, _, _ => False }"
 
+/-- The theorem `name`, which says that no value meets the `requires` of `sp`:
+    `∀ x, ¬ requires`. If Lean proves it, no call can meet the `requires`, and the
+    contract proves nothing. `none` if `sp` has no `requires`. -/
+def neverHolds (name : String) (sp : Spec) : Option String := do
+  if sp.requires.isEmpty then none
+  let kinds := kindOf sp.requires
+  let binder (x : Var) : String := match kinds x with
+    | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
+    | .list => s!"({leanName x} : Diva.Value)"
+  let xs := (sp.requires.flatMap TermOf.vars).eraseDups
+  let forall_ := if xs.isEmpty then "" else s!"∀ {" ".intercalate (xs.map binder)}, "
+  return s!"theorem {name} : {forall_}¬ ({conj kinds sp.requires}) := by
+  intros
+  omega
+"
+
 /-- The contract `sp` of a function whose parameters are `xs`, with what their types say:
     the `requires` also say that each parameter has its type in `params`, and the
     `ensures` that the result has the type `result`. Every value of a C `int` is in the

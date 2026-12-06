@@ -1,7 +1,8 @@
 (* `quad` has a contract, and calls `inc` and `double`, which have none. `diva ocaml spec
    --oracle ./llm.sh` asks the mock LLM `llm.sh` for their contracts.
-   Lean proves the contract of `inc`, which DIVA keeps. Lean doesn't prove the contract
-   of `double`, so `double` gets none, and Lean can't prove `quad`. *)
+   The first contract of `inc` is rejected: no `x` meets its `requires`. Lean proves the
+   second one, which DIVA keeps. Lean doesn't prove the contract of `double`, so `double`
+   gets none, and Lean can't prove `quad`. *)
 let inc x = x + 1
 (*@ r = inc x requires 0 <= x && x <= 1000 ensures r = x + 1 *)
 

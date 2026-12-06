@@ -61,12 +61,17 @@ $ diva ocaml spec --oracle ./llm.sh --rounds 2 --lean prove.lean -o spec_each.ne
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
+  double: (*@ r = double x ensures r = x + x *)
+  inc: (*@ r = inc x requires x > 0 && x < 0 ensures r = 0 *)
+rejected `double`: Lean can't prove that the function meets it
+rejected `inc`: no value meets its `requires`: Lean proves it
+round 2: the oracle proposes
   double: (*@ r = double x ensures r = x + x *)
   inc: (*@ r = inc x requires 0 <= x && x <= 1000 ensures r = x + 1 *)
 rejected `double`: Lean can't prove that the function meets it
 accepted: `inc`
-round 2: the answer of the oracle is wrong: `inc` isn't one of the functions asked for
 
 1 of 2 functions have a proved contract: `inc`.
 No contract was accepted for `double`.
