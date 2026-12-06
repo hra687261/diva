@@ -469,6 +469,10 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run
+- Weak contracts (mutation testing): if Lean still proves a contract after a small change
+  of the code (`+` to `-`), the contract says too little.
+- `diva repair`: when Lean can't prove a contract because the code is wrong, the oracle
+  proposes a fix of the code. DIVA keeps it only if Lean then proves the contract.
 - Use `lean-fmt` (and/or other tools) to format source code
 
 ## License
