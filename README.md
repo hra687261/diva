@@ -116,17 +116,24 @@ the function. In the loop, `prove` also knows the `requires` about the locals th
 loop doesn't change.
 
 A call that breaks a `requires` is reported at the call, with the clause it may break and
-the values of the parameters, as in [bad_call.c](test/c/bad_call/bad_call.c):
-```c
-/*@ requires 0 <= x && x <= 1000;
-    ensures \result == 2 * x; */
-int twice(int x) { return x * 2; }
+the values of the parameters. In Rust, contracts are attributes, as in
+[bad_call.rs](test/rust/bad_call/bad_call.rs):
+```rust
+use diva_contracts::{ensures, requires};
 
-int main(void) { return twice(2000); }
+#[requires(0 <= x && x <= 1000)]
+#[ensures(|r| r == 2 * x)]
+fn twice(x: i32) -> i32 {
+    x * 2
+}
+
+fn main() {
+    twice(2000);
+}
 ```
 ```
-$ .lake/build/bin/diva c check test/c/bad_call/bad_call.c
-test/c/bad_call/bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at test/c/bad_call/bad_call.c:5:5-32 (x: 2000)
+$ .lake/build/bin/diva rust check test/rust/bad_call/bad_call.rs
+test/rust/bad_call/bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at test/rust/bad_call/bad_call.rs:7:12-30 (x: 2000)
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 
@@ -464,10 +471,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
-- `check`: narrow the values after a `requires`, and avoid copying the code after each
-  `if` (its size doubles with each `if`).
-- `check`: unions of intervals, to keep `x ≠ y` after an `if` (the analysis now splits
-  the branch into `x < y` and `y < x`).
+- `check`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and
+  relations between variables (`a != b ==> a - b != 0`).
 - `check`: say that an `assert` always fails, instead of may fail, once the analysis
   behind its messages is proved.
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural

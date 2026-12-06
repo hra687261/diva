@@ -11,5 +11,5 @@ fn twice(x: i32) -> i32 {
 }
 
 fn main() {
-    std::process::exit(twice(2000));
+    twice(2000);
 }
