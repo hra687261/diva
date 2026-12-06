@@ -25,6 +25,8 @@ instance : NumDomain Itv where
   cmpEq := Itv.cmpEq
   assumeLt := Itv.assumeLt
   assumeLe := Itv.assumeLe
+  -- an interval has no holes: `x ≠ y` narrows nothing
+  assumeNe := fun a b => (a, b)
   top_sound := Itv.mem_top
   bot_sound := Itv.mem_bot
   leq_sound := Itv.mem_leq
@@ -45,5 +47,6 @@ instance : NumDomain Itv where
   cmpEq_sound := Itv.cmpEq_sound
   assumeLt_sound := Itv.mem_assumeLt
   assumeLe_sound := Itv.mem_assumeLe
+  assumeNe_sound := fun h1 h2 _ => ⟨h1, h2⟩
 
 end Diva.AbsInt
