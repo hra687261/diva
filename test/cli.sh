@@ -10,13 +10,13 @@
 # A test's folder may also have a file `commands`, with more commands to run, one per
 # line, and scripts `*.sh` that these commands use. In `test/c/`, the other `.c` files of
 # the folder are more files of the program: each command gets them after `<name>.c`. The
-# headers `*.h` of the folder are copied too. If the folder has a `compile_commands.json`,
-# each command gets it instead of the files. In `test/ocaml/`, the other `.ml` files of the
-# folder are modules of the program: each command gets them before `<name>.ml`, in
-# alphabetical order. DIVA sorts them so that each file comes after the files it uses. The
-# `.mli` files are copied too: DIVA reads the `.mli` file of each `.ml` file. If
-# the folder has a `dune` file, each command gets it instead of the files. Its subfolders are
-# copied too: they may have libraries.
+# headers `*.h` of the folder are copied too. DIVA reads the header `x.h` of each file
+# `x.c`. If the folder has a `compile_commands.json`, each command gets it instead of the
+# files. In `test/ocaml/`, the other `.ml` files of the folder are modules of the program:
+# each command gets them before `<name>.ml`, in alphabetical order. DIVA sorts them so
+# that each file comes after the files it uses. The `.mli` files are copied too: DIVA
+# reads the `.mli` file of each `.ml` file. If the folder has a `dune` file, each command
+# gets it instead of the files. Its subfolders are copied too: they may have libraries.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every

@@ -950,12 +950,21 @@ def definedNames (ds : List Json) : List String :=
     else if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name"
     else none
 
-/-- The files that the program needs, by their index in `tus`: the files `starts`, and the
-    files that define a function or a global variable that a needed file uses. Each file
-    is given by its name and its clang tree. -/
+/-- The names of the functions that the declarations `ds` declare without a body: their
+    prototypes. -/
+def declaredNames (ds : List Json) : List String :=
+  ds.filterMap fun d =>
+    if kind d == "FunctionDecl" && !(inner d).any (kind · == "CompoundStmt") then str d "name"
+    else none
+
+/-- The files that the program needs, by their index in `tus`: the files `starts`, the
+    files that define a function or a global variable that a needed file uses, and the
+    headers (`.h`) that declare a function that a needed file uses. A header may have the
+    contracts of the functions. Each file is given by its name and its clang tree. -/
 def neededFiles (tus : List (String × Json)) (starts : List Nat) : List Nat := Id.run do
   let decls := tus.map fun (path, tu) => ofFile path (inner tu)
-  let defs := decls.map definedNames
+  let defs := (tus.zip decls).map fun ((path, _), ds) =>
+    if path.endsWith ".h" then declaredNames ds else definedNames ds
   let uses := decls.map fun ds => (ds.flatMap usedNames).eraseDups
   let mut needed := starts
   let mut todo := starts

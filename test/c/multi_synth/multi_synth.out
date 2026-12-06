@@ -53,6 +53,13 @@ accepted
 int main(void) { return twice(4); }
 ```
 
+`lib.h`:
+
+```
+/* The function of `lib.c`. */
+int twice(int x);
+```
+
 `lib.c`:
 
 ```

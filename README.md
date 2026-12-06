@@ -352,6 +352,13 @@ val inc : int -> int
     requires 0 <= x && x < 100
     ensures r = x + 1 *)
 ```
+In C, the contract of a function can also be in a header, just before its prototype. DIVA
+reads the header `x.h` of each file `x.c`.
+```c
+/*@ requires 0 <= x && x < 100;
+    ensures \result == x + 1; */
+int inc(int x);
+```
 
 ## Commands
 
@@ -454,7 +461,6 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `prove`: divisions by a variable, `void` functions with a contract.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
-- C: contracts on the prototypes of a header (`.h`), which are left out now.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural

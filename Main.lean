@@ -190,13 +190,29 @@ def ocamlFiles (p : Parsed) : IO (List OCamlFile) := do
     return [f]
   return withIntf.flatten
 
+/-- The C files of the program: those of the compilation database (`compileCommands`), or
+    the files given as arguments. The header `x.h` of each file `x.c` comes just before it,
+    if there is one: the contracts of its prototypes are those of the functions. The header
+    gets the folder and the flags of `x.c`. -/
+def cFiles (p : Parsed) : IO (List CFile) := do
+  let fs ← match ← compileCommands p with
+    | some fs => pure fs
+    | none => pure ((argPaths p).map fun path => ({ path } : CFile))
+  let given := fs.map (·.path)
+  let withHeaders ← fs.mapM fun f => do
+    let header := ((System.FilePath.mk f.path).withExtension "h").toString
+    if f.path.endsWith ".c" && !given.contains header && (← System.FilePath.pathExists header) then
+      return [{ f with path := header }, f]
+    return [f]
+  return withHeaders.flatten
+
 /-- The files of the program: the file given as argument, then the other files given
     after it. In C and OCaml, the file given may describe a project (`projectFile`),
     which gives the files. In OCaml, each `.ml` file comes with its `.mli` file
-    (`ocamlFiles`). -/
+    (`ocamlFiles`). In C, each `.c` file comes with its header (`cFiles`). -/
 def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
-  | .c => if let some fs ← compileCommands p then return fs.map (·.path)
+  | .c => return (← cFiles p).map (·.path)
   | .ocaml => return (← ocamlFiles p).map (·.path)
   | .diva => pure ()
   return argPaths p
@@ -313,10 +329,10 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]
-    -- the files of a compilation database keep their flags, in the same order
-    let (files, chosen) ← match ← compileCommands p with
-      | some fs => pure (paths.zipWith (fun path f => { f with path }) fs, ← chosenFiles p fs)
-      | none => pure (paths.map fun path => { path }, [])
+    -- the files keep their folder and their flags, in the same order (`cFiles`)
+    let fs ← cFiles p
+    let files := paths.zipWith (fun path f => { f with path }) fs
+    let chosen ← if (← projectFile .c p).isSome then chosenFiles p fs else pure []
     cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (entries p) chosen
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 

@@ -1,0 +1,28 @@
+$ diva c run header.c lib.c
+42
+[exit 0]
+
+$ diva c check header.c lib.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt header.c lib.c
+(let inc = (fun x -> (let %r = (x + 1) in %r)) in (inc 41))
+[exit 0]
+
+$ diva c hints header.c lib.c
+x#6 : 41
+[exit 0]
+
+$ diva c cert --check header.c lib.c
+[diva] running Lean on header.lean
+wrote header.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean header.c lib.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
