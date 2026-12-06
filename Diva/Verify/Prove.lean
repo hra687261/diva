@@ -70,10 +70,11 @@ def leanName (x : Var) : String :=
 
 /-- The name of the function `f` at the start of the Lean names of its declarations, such
     as `f₇` in `f₇_fn`. A function `g` of the OCaml module `Lib` stays dotted: `Lib.g₇_fn`
-    is `g₇_fn` in the namespace `Lib`. -/
+    is `g₇_fn` in the namespace `Lib`. The Rust function `a::g` is `a.g₇_fn`. -/
 def declName (f : Var) : String :=
   let plain (s : String) := !s.isEmpty && s.all fun c => c.isAlphanum || c == '_' || c == '\''
-  if (f.name.splitOn ".").all plain then f.name ++ subscript f.id else leanName f
+  let name := f.name.replace "::" "."
+  if (name.splitOn ".").all plain then name ++ subscript f.id else leanName f
 
 /-- The Lean predicate (`Wp.lean`) that says that an integer is in the type `t`:
     `isSInt32`, `isUInt8`, ... for 8, 16, 32 and 64 bits, else `isSInt n` or `isUInt n`. -/

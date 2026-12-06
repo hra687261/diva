@@ -11,7 +11,7 @@ no runtime error found, but not proved: the inlining of function calls, the call
 [exit 0]
 
 $ diva rust prove --check -o prove.lean jumps.rs
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, in a `/*@ ... */` comment before a C function, or in `#[requires(...)]` and `#[ensures(...)]` attributes of a Rust function
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]
 
 $ diva rust check --entry smallest_divisor jumps.rs

@@ -11,6 +11,6 @@ no runtime error is possible
 [exit 0]
 
 $ diva rust prove --check -o prove.lean mutable.rs
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, in a `/*@ ... */` comment before a C function, or in `#[requires(...)]` and `#[ensures(...)]` attributes of a Rust function
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]
 

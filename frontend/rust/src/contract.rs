@@ -1,17 +1,16 @@
 //! The contracts of the functions: the attributes `#[requires(e)]` and `#[ensures(|r| e)]`
 //! of the crate `diva-contracts` (`frontend/rust/diva-contracts`).
 //!
-//! A file names them with `use diva_contracts::...;`, or with their full path, such as
+//! A module names them with `use diva_contracts::...;`, or with their full path, such as
 //! `#[diva_contracts::requires(e)]`.
 
-use std::collections::HashMap;
-
-use proc_macro2::{Ident, Span};
+use proc_macro2::Ident;
 use syn::spanned::Spanned;
-use syn::{Lit, UnOp, UseTree};
+use syn::{Lit, UnOp};
 
 use crate::ir::{Arith, Clause, Contract, Local, Result, Term, error, unsupported};
 use crate::lower::{Op, binary_op};
+use crate::modules::{Crate, ModId};
 
 /// The attributes and macros of `diva-contracts`.
 #[derive(Clone, Copy)]
@@ -22,84 +21,29 @@ pub enum ContractItem {
 }
 
 impl ContractItem {
-    const ALL: [(&'static str, ContractItem); 3] = [
+    pub const ALL: [(&'static str, ContractItem); 3] = [
         ("requires", ContractItem::Requires),
         ("ensures", ContractItem::Ensures),
         ("invariant", ContractItem::Invariant),
     ];
 
     /// The item of `diva-contracts` named `x`.
-    fn named(x: &Ident) -> Option<ContractItem> {
+    pub fn named(x: &Ident) -> Option<ContractItem> {
         ContractItem::ALL.iter().find(|(name, _)| x == name).map(|(_, c)| *c)
     }
 }
 
-/// The names that the `use` items of the file give to the items of `diva-contracts`.
-#[derive(Default)]
-pub struct Imports(HashMap<Ident, ContractItem>);
-
-impl Imports {
-    /// Adds the names of `use diva_contracts::...;`. The other `use` items are unsupported.
-    pub fn add(&mut self, u: &syn::ItemUse) -> Result<()> {
-        match &u.tree {
-            UseTree::Path(p) if u.leading_colon.is_none() && p.ident == "diva_contracts" => {
-                self.tree(&p.tree)
-            }
-            _ => unsupported(u.span(), "this `use` (only `use diva_contracts::...`, for now)"),
-        }
-    }
-
-    fn tree(&mut self, t: &UseTree) -> Result<()> {
-        match t {
-            UseTree::Name(n) => self.insert(&n.ident, &n.ident),
-            UseTree::Rename(r) => self.insert(&r.ident, &r.rename),
-            UseTree::Glob(_) => {
-                for (name, c) in ContractItem::ALL {
-                    self.0.insert(Ident::new(name, Span::call_site()), c);
-                }
-                Ok(())
-            }
-            UseTree::Group(g) => g.items.iter().try_for_each(|t| self.tree(t)),
-            UseTree::Path(p) => unsupported(p.span(), "this path in `diva_contracts`"),
-        }
-    }
-
-    /// `name` names the item `item` of `diva-contracts`.
-    fn insert(&mut self, item: &Ident, name: &Ident) -> Result<()> {
-        match ContractItem::named(item) {
-            Some(c) => {
-                self.0.insert(name.clone(), c);
-                Ok(())
-            }
-            None => unsupported(item.span(), "this item of `diva_contracts`"),
-        }
-    }
-
-    /// The item of `diva-contracts` that `path` names.
-    pub fn resolve(&self, path: &syn::Path) -> Option<ContractItem> {
-        if let Some(x) = path.get_ident() {
-            return self.0.get(x).copied();
-        }
-        match (path.leading_colon, path.segments.len()) {
-            (None, 2) if path.segments[0].ident == "diva_contracts" => {
-                ContractItem::named(&path.segments[1].ident)
-            }
-            _ => None,
-        }
-    }
-}
-
-/// The contract that the attributes `attrs` of the function `f` give, if one does. `params` are
-/// the parameters of `f`. Doc comments are skipped. The other attributes are
-/// unsupported.
-pub fn contract(attrs: &[syn::Attribute], imports: &Imports, f: &Ident, params: &[Local]) -> Result<Option<Contract>> {
+/// The contract that the attributes `attrs` of the function `f` of the module `m` give, if
+/// one does. `params` are the parameters of `f`. Doc comments are skipped. The other
+/// attributes are unsupported.
+pub fn contract(attrs: &[syn::Attribute], krate: &Crate, m: ModId, f: &Ident, params: &[Local]) -> Result<Option<Contract>> {
     let param = |x: &Ident| params.iter().position(|p| *x == p.name).map(Term::Local);
     let mut c = Contract { requires: Vec::new(), ensures: Vec::new() };
     for a in attrs {
         if a.path().is_ident("doc") {
             continue;
         }
-        match imports.resolve(a.path()) {
+        match krate.contract_item(m, a.path()) {
             Some(ContractItem::Requires) => {
                 let e = argument(a)?;
                 let term = term(&e, &param, &format!("a parameter of `{f}`"))?;

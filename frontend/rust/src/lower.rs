@@ -1,18 +1,19 @@
 //! The first pass: from the syntax tree of `syn` to the program of `ir`. It resolves each
 //! name to a local or a function, and finds the types as rustc does.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use proc_macro2::Span;
 use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
-use crate::contract::{ContractItem, Imports, contract, term};
+use crate::contract::{ContractItem, contract, term};
 use crate::ir::{
-    Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt, Term,
-    unsupported,
+    Arith, Block, Cmp, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt,
+    Term, unsupported,
 };
+use crate::modules::{Crate, Def, ModId};
 use crate::types::{IntTy, Ty, Types};
 
 const TYPES: &str = "this type (only integers, `bool` and `()`)";
@@ -175,8 +176,9 @@ fn signature(f: &syn::ItemFn) -> Result<Signature> {
 
 /// The lowering of one function.
 struct Lower<'a> {
-    /// The functions of the file, by name.
-    functions: &'a HashMap<&'a Ident, FnId>,
+    krate: &'a Crate<'a>,
+    /// The module of the function: names are resolved there.
+    module: ModId,
     signatures: &'a [Signature],
     /// The type of the result of the function.
     result: Ty,
@@ -187,7 +189,6 @@ struct Lower<'a> {
     calls: BTreeSet<FnId>,
     /// The function `main`, which the program runs: no function may call it.
     main: Option<FnId>,
-    imports: &'a Imports,
 }
 
 impl Lower<'_> {
@@ -248,16 +249,13 @@ impl Lower<'_> {
                 _ => return unsupported(at, "this literal (only integers and booleans)"),
             },
             syn::Expr::Tuple(t) if t.elems.is_empty() => (Kind::Unit, Ty::Unit),
-            syn::Expr::Path(p) => {
-                let Some(x) = single_name(p) else { return unsupported(at, "this path") };
-                match self.local(x) {
-                    Some(l) => (Kind::Local(l), self.locals[l].ty),
-                    None if self.functions.contains_key(x) => {
-                        return unsupported(at, "a function used as a value (for now)");
-                    }
+            syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
+                Some(l) => (Kind::Local(l), self.locals[l].ty),
+                None => match self.function(p) {
+                    Some(_) => return unsupported(at, "a function used as a value (for now)"),
                     None => return unsupported(at, "this name"),
-                }
-            }
+                },
+            },
             syn::Expr::Unary(u) => {
                 let (a, t) = self.expr(&u.expr)?;
                 match u.op {
@@ -401,7 +399,7 @@ impl Lower<'_> {
         let mut invariants = Vec::new();
         let mut rest = b.stmts.as_slice();
         while let Some((syn::Stmt::Macro(m), more)) = rest.split_first() {
-            if !matches!(self.imports.resolve(&m.mac.path), Some(ContractItem::Invariant)) {
+            if !matches!(self.krate.contract_item(self.module, &m.mac.path), Some(ContractItem::Invariant)) {
                 break;
             }
             let e: syn::Expr = m
@@ -421,7 +419,7 @@ impl Lower<'_> {
     /// loop (`loop_body`).
     fn macro_call(&mut self, m: &syn::Macro) -> Result<(Kind, Ty)> {
         let at = m.span();
-        if matches!(self.imports.resolve(&m.path), Some(ContractItem::Invariant)) {
+        if matches!(self.krate.contract_item(self.module, &m.path), Some(ContractItem::Invariant)) {
             return unsupported(at, "`invariant!` here (only at the start of the body of a loop)");
         }
         let Some(mac) = StdMacro::of(&m.path) else {
@@ -446,14 +444,25 @@ impl Lower<'_> {
         })
     }
 
-    /// A call of a function of the file.
+    /// The function of the crate that `p` names, if it names one.
+    fn function(&self, p: &syn::ExprPath) -> Option<FnId> {
+        if p.qself.is_some() {
+            return None;
+        }
+        match self.krate.path(self.module, &p.path)? {
+            Def::Fn(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    /// A call of a function of the crate.
     fn call(&mut self, c: &syn::ExprCall) -> Result<(Kind, Ty)> {
         let f = match &*c.func {
-            syn::Expr::Path(p) => single_name(p).and_then(|x| self.functions.get(x)).copied(),
+            syn::Expr::Path(p) => self.function(p),
             _ => None,
         };
         let Some(f) = f else {
-            return unsupported(c.func.span(), "this function (only the functions of the file)");
+            return unsupported(c.func.span(), "this function (only the functions of the crate)");
         };
         if Some(f) == self.main {
             return unsupported(c.span(), "a call of `main`");
@@ -524,51 +533,48 @@ impl Lower<'_> {
 }
 
 
-/// The functions of the file `file`.
-pub fn file(file: &syn::File) -> Result<File> {
-    if let Some(a) = file.attrs.first() {
-        return unsupported(a.span(), "attributes on a file");
-    }
-    let mut fns = Vec::new();
-    let mut imports = Imports::default();
-    for item in &file.items {
-        match item {
-            syn::Item::Fn(f) => fns.push(f),
-            syn::Item::Use(u) => imports.add(u)?,
-            _ => return unsupported(item.span(), "this item (for now, only functions)"),
-        }
-    }
-    let functions: HashMap<&Ident, FnId> =
-        fns.iter().enumerate().map(|(i, f)| (&f.sig.ident, i)).collect();
-    let signatures = fns.iter().map(|f| signature(f)).collect::<Result<Vec<_>>>()?;
-    let main = fns.iter().position(|f| f.sig.ident == "main");
+/// The functions of the crate `c`. The function `main` of the root is the program.
+pub fn krate(c: &Crate) -> std::result::Result<File, FileError> {
+    let in_file = |f: usize| move |error| FileError { file: c.modules[c.functions[f].module].file, error };
+    let signatures = (0..c.functions.len())
+        .map(|f| signature(c.functions[f].item).map_err(in_file(f)))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let main = c.functions.iter().position(|f| f.module == 0 && f.item.sig.ident == "main");
     let mut lowered = Vec::new();
-    for (f, sig) in fns.iter().zip(&signatures) {
-        let mut l = Lower {
-            functions: &functions,
-            signatures: &signatures,
-            result: sig.result,
-            types: Types::default(),
-            locals: sig.params.clone(),
-            scope: (0..sig.params.len()).collect(),
-            calls: BTreeSet::new(),
-            main,
-            imports: &imports,
-        };
-        let (body, t) = l.block(&f.block)?;
-        l.unify(f.block.span(), t, sig.result)?;
-        lowered.push(Function {
-            name: f.sig.ident.to_string(),
-            span: f.span(),
-            name_span: f.sig.ident.span(),
-            params: sig.params.len(),
-            locals: l.locals,
-            body,
-            types: l.types,
-            contract: contract(&f.attrs, &imports, &f.sig.ident, &sig.params)?,
-            result: sig.result,
-            calls: l.calls.into_iter().collect(),
-        });
+    for (id, sig) in signatures.iter().enumerate() {
+        lowered.push(function(c, id, sig, main, &signatures).map_err(in_file(id))?);
     }
-    Ok(File { functions: lowered, main })
+    Ok(File { functions: lowered, main, bases: c.sources.iter().map(|s| s.base).collect() })
+}
+
+/// The function `id` of the crate `c`, whose signature is `sig`.
+fn function(c: &Crate, id: FnId, sig: &Signature, main: Option<FnId>, signatures: &[Signature]) -> Result<Function> {
+    let def = &c.functions[id];
+    let f = def.item;
+    let mut l = Lower {
+        krate: c,
+        module: def.module,
+        signatures,
+        result: sig.result,
+        types: Types::default(),
+        locals: sig.params.clone(),
+        scope: (0..sig.params.len()).collect(),
+        calls: BTreeSet::new(),
+        main,
+    };
+    let (body, t) = l.block(&f.block)?;
+    l.unify(f.block.span(), t, sig.result)?;
+    Ok(Function {
+        name: def.name.clone(),
+        file: c.modules[def.module].file,
+        span: f.span(),
+        name_span: f.sig.ident.span(),
+        params: sig.params.len(),
+        locals: l.locals,
+        body,
+        types: l.types,
+        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params)?,
+        result: sig.result,
+        calls: l.calls.into_iter().collect(),
+    })
 }

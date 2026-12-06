@@ -64,13 +64,14 @@ def readCompileCommands (db : String) : IO (List CFile) := do
   files.mapM fun f => return { f with path := ← relativePath f.path }
 
 /-- The file that describes the project given as argument, if one is given: in C, a
-    `compile_commands.json`, and in OCaml, the `dune` file of an executable. A folder
-    stands for this file in it. -/
+    `compile_commands.json`, in OCaml, the `dune` file of an executable, and in Rust, a
+    `Cargo.toml`. A folder stands for this file in it. -/
 def projectFile (l : Lang) (p : Parsed) : IO (Option System.FilePath) := do
   let some name := (match l with
     | .c => some "compile_commands.json"
     | .ocaml => some "dune"
-    | .diva | .rust => none) | return none
+    | .rust => some "Cargo.toml"
+    | .diva => none) | return none
   let path : System.FilePath := p.positionalArg! "file" |>.as! String
   let file := if ← path.isDir then path / name else path
   if file.fileName != some name then return none
@@ -206,15 +207,85 @@ def cFiles (p : Parsed) : IO (List CFile) := do
     return [f]
   return withHeaders.flatten
 
+/-- The frontend of the language `lang` (`ocaml` or `rust`): the executable
+    `{lang}-frontend`, next to the `diva` executable, where `frontend/{lang}/build.sh`
+    puts it. `name` is the name of the language in the error. -/
+def frontendPath (lang name : String) : IO String := do
+  let app ← IO.appPath
+  let p := (app.parent.getD ".") / s!"{lang}-frontend"
+  unless ← p.pathExists do
+    throw (IO.userError s!"the {name} frontend isn't built: run frontend/{lang}/build.sh")
+  return p.toString
+
+/-- The root file of the crate described by the file `Cargo.toml` `manifest`, from
+    `cargo metadata`, and whether the crate is a library. The crate is its binary if it has
+    one, else its library. Its only dependency may be `diva-contracts`. -/
+def cargoRoot (manifest : String) : IO (String × Bool) := do
+  let fail {α : Type} (msg : String) : IO α := throw (IO.userError s!"{manifest}: {msg}")
+  let args := #["metadata", "--format-version", "1", "--no-deps", "--offline", "--manifest-path", manifest]
+  let out ← try IO.Process.output { cmd := "cargo", args }
+    catch _ => throw (IO.userError "reading a Cargo project needs cargo, which isn't in the PATH")
+  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  let info ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
+  let .ok [pkg] := info.getObjValAs? (List Lean.Json) "packages"
+    | fail "a workspace of several crates isn't supported yet"
+  for d in (pkg.getObjValAs? (List Lean.Json) "dependencies").toOption.getD [] do
+    let name := (d.getObjValAs? String "name").toOption.getD ""
+    if name != "diva-contracts" then
+      fail s!"the dependency `{name}` isn't supported: DIVA reads only the crate and `diva-contracts`"
+  let targets := (pkg.getObjValAs? (List Lean.Json) "targets").toOption.getD []
+  let ofKind (k : String) := targets.filter fun t =>
+    ((t.getObjValAs? (List String) "kind").toOption.getD []).contains k
+  let root (t : Lean.Json) : IO String :=
+    match t.getObjValAs? String "src_path" with
+    | .ok path => relativePath path
+    | .error _ => fail "`cargo metadata` gives a target without a file"
+  match ofKind "bin", ofKind "lib" with
+  | [b], _ => return (← root b, false)
+  | [], [l] => return (← root l, true)
+  | [], _ => fail "the crate has no binary and no library"
+  | _, _ => fail "the crate has several binaries: this isn't supported yet"
+
+/-- A Rust crate: its files, the root first, and the functions that another crate may
+    call (the `pub` functions whose modules are `pub`). -/
+structure RustCrate where
+  files : List String
+  entries : List String
+  /-- The crate is the library of a `Cargo.toml`. -/
+  library : Bool
+
+/-- The crate given as argument: a `Cargo.toml` (`projectFile`), or its root file. The
+    Rust frontend gives the files of its modules, from the `mod` items. -/
+def rustCrate (p : Parsed) : IO RustCrate := do
+  let (root, library) ← match ← projectFile .rust p with
+    | some manifest => cargoRoot manifest.toString
+    | none => match argPaths p with
+      | [path] => pure (path, false)
+      | _ => throw (IO.userError "a Rust program is given by its root file or its `Cargo.toml`: the files of its modules come from its `mod` items")
+  if root == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
+  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #["--crate", root] }
+  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  let info ← IO.ofExcept ((Sexp.parse out.stdout).mapError IO.userError)
+  -- the strings of the field `(kind "a" ...)` of `(crate FIELD ...)`
+  let strings (kind : String) : List String := match info with
+    | .list xs => (xs.findSome? fun
+        | .list (.atom k :: ys) => if k == kind then some (ys.filterMap Sexp.name?) else none
+        | _ => none).getD []
+    | _ => []
+  let files ← (strings "files").mapM relativePath
+  return { files, entries := strings "entries", library }
+
 /-- The files of the program: the file given as argument, then the other files given
-    after it. In C and OCaml, the file given may describe a project (`projectFile`),
-    which gives the files. In OCaml, each `.ml` file comes with its `.mli` file
-    (`ocamlFiles`). In C, each `.c` file comes with its header (`cFiles`). -/
+    after it. The file given may describe a project (`projectFile`), which gives the
+    files. In OCaml, each `.ml` file comes with its `.mli` file (`ocamlFiles`). In C, each
+    `.c` file comes with its header (`cFiles`). In Rust, the files are those of the crate
+    (`rustCrate`). -/
 def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
   | .c => return (← cFiles p).map (·.path)
   | .ocaml => return (← ocamlFiles p).map (·.path)
-  | .diva | .rust => pure ()
+  | .rust => return (← rustCrate p).files
+  | .diva => pure ()
   return argPaths p
 
 /-- `t`, with a newline at its end if it has none and isn't empty. -/
@@ -240,20 +311,15 @@ def readProgram (l : Lang) (p : Parsed) : IO SourceMap := do
   | [path] => return .ofFile (if path == "-" then "<stdin>" else path) (← readSource path)
   | ps => readFiles ps
 
-/-- The frontend of the language `lang` (`ocaml` or `rust`): the executable
-    `{lang}-frontend`, next to the `diva` executable, where `frontend/{lang}/build.sh`
-    puts it. `name` is the name of the language in the error. -/
-def frontendPath (lang name : String) : IO String := do
-  let app ← IO.appPath
-  let p := (app.parent.getD ".") / s!"{lang}-frontend"
-  unless ← p.pathExists do
-    throw (IO.userError s!"the {name} frontend isn't built: run frontend/{lang}/build.sh")
-  return p.toString
-
-/-- The value of the flag `--entry f,g`: the functions that other code may call (none by
-    default, see `withEntries`). -/
-def entries (p : Parsed) : List String :=
-  ((p.flag? "entry").map (·.as! (Array String))).getD #[] |>.toList
+/-- The functions that other code may call (see `withEntries`): those of the flag
+    `--entry f,g`. Without it, those of a Rust library (`rustCrate`), and none in the other
+    programs. -/
+def entries (l : Lang) (p : Parsed) : IO (List String) := do
+  if let some e := p.flag? "entry" then return (e.as! (Array String)).toList
+  if let .rust := l then
+    let c ← rustCrate p
+    if c.library then return c.entries
+  return []
 
 /-- The C program of the files `files`, read by clang, then translated by DIVA's C
     frontend (`C.translate`). clang reads each file separately, with its flags. `extra` are
@@ -315,11 +381,10 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) :
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
 
-/-- The Rust program of the file `path`, translated by the Rust frontend
-    (`frontend/rust`). -/
-def rustReader (path : String) : IO (Reader × List TypeHint) := do
-  if path == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
-  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #[path] }
+/-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
+    translated by the Rust frontend (`frontend/rust`). -/
+def rustReader (paths : List String) : IO (Reader × List TypeHint) := do
+  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := paths.toArray }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
@@ -331,7 +396,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     IO (Reader × List TypeHint) := do
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
-  | .rust, [path] => rustReader path
+  | .rust, _ => rustReader paths
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
@@ -344,7 +409,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     let fs ← cFiles p
     let files := paths.zipWith (fun path f => { f with path }) fs
     let chosen ← if (← projectFile .c p).isSome then chosenFiles p fs else pure []
-    cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (entries p) chosen
+    cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (← entries .c p) chosen
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
 /-- How the commands read the files given as arguments (`readerAt`). -/
@@ -402,6 +467,9 @@ def runWith (l : Lang) (cmd : SourceMap → Commands.Result) : Parsed → IO UIn
   runWith' l fun sm => pure (cmd sm)
 
 def runRun (l : Lang) (p : Parsed) : IO UInt32 := do
+  if let .rust := l then
+    if (← rustCrate p).library then
+      throw (IO.userError "the crate is a library: it has no `main` to run")
   runWith l (Commands.run (fuel := fuel p) (read := ← reader l p)) p
 
 /-- The result of `reader`, or `none` if `seconds` seconds pass first (no limit if
@@ -458,17 +526,17 @@ def runCheck (l : Lang) (p : Parsed) : IO UInt32 :=
   | none => do
     let (read, types) ← fileReader l p
     runWith l (Commands.check (depth := depth p) (fuel := some (fuel p))
-      (read := read) (types := types) (entries := entries p)) p
+      (read := read) (types := types) (entries := ← entries l p)) p
   | some cmd => do
     let (read, types) ← fileReader l p
     runWith' l (Commands.checkOracle (← oracleOf p (cmd.as! String)) (rounds p)
       (depth := depth p) (fuel := some (fuel p)) (read := read)
-      (types := types) (entries := entries p)) p
+      (types := types) (entries := ← entries l p)) p
 
 def runHints (l : Lang) (p : Parsed) : IO UInt32 := do
   let (read, types) ← fileReader l p
   runWith l (Commands.hints (depth := depth p)
-    (read := read) (types := types) (entries := entries p)) p
+    (read := read) (types := types) (entries := ← entries l p)) p
 
 /-- The folder of Diva's compiled modules (`.olean` files): `../lib/lean`, starting from
     the folder of the `diva` executable. `lake build` puts them there, in `.lake/build`.
@@ -708,7 +776,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   -- 2. `check`
   let (sm, read, types) ← program l p file
   let r := Commands.check sm (read := read) (types := types)
-    (entries := entries p) (depth := depth p) (fuel := some (fuel p))
+    (entries := ← entries l p) (depth := depth p) (fuel := some (fuel p))
   printResult r
   let mut ok := r.code == 0
   -- `check` says whether the absence of runtime errors is proved
@@ -766,14 +834,14 @@ def fileDoc : Lang → String
   | .diva => "The program (`-` reads the standard input)."
   | .ocaml => "The program: a `.ml` file, the `dune` file of an executable, or its folder."
   | .c => "The program: a `.c` file, a `compile_commands.json`, or its folder."
-  | .rust => "The program: a `.rs` file."
+  | .rust => "The program: the root file of a crate (such as `main.rs`), a `Cargo.toml`, or its folder."
 
 /-- The help of the other files given as arguments, in the language `l`. -/
 def moreDoc : Lang → String
   | .diva => "Not used: a program in DIVA's syntax has one file."
   | .ocaml => "The other `.ml` files of the program, in any order."
   | .c => "The other `.c` files of the program."
-  | .rust => "Not used: a Rust program has one file, for now."
+  | .rust => "Not used: the files of the modules come from the `mod` items."
 
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 

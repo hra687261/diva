@@ -25,6 +25,12 @@ pub fn error<T>(span: Span, msg: String) -> Result<T> {
     Err(Error { span, msg })
 }
 
+/// An error in the file `file` of the crate: its index in `modules::load`.
+pub struct FileError {
+    pub file: usize,
+    pub error: Error,
+}
+
 /// A local of a function: its index in `Function::locals`.
 pub type LocalId = usize;
 
@@ -202,7 +208,10 @@ pub struct Local {
 }
 
 pub struct Function {
+    /// Its path from the root of the crate, such as `a::f`.
     pub name: String,
+    /// The file where it is written.
+    pub file: usize,
     /// The span of the whole function.
     pub span: Span,
     /// The span of its name.
@@ -223,6 +232,8 @@ pub struct Function {
 pub struct File {
     pub functions: Vec<Function>,
     pub main: Option<FnId>,
+    /// The byte where each file starts, in the text of all the files (`modules::Source`).
+    pub bases: Vec<usize>,
 }
 
 /// A term of a contract or of a loop invariant. Its arithmetic is on integers without

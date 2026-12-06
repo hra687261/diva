@@ -17,6 +17,8 @@
 # that each file comes after the files it uses. The `.mli` files are copied too: DIVA
 # reads the `.mli` file of each `.ml` file. If the folder has a `dune` file, each command
 # gets it instead of the files. Its subfolders are copied too: they may have libraries.
+# In `test/rust/`, the other `.rs` files of the folder and its subfolders are the modules
+# of the crate. If the folder has a `Cargo.toml`, each command gets it instead of the file.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
@@ -73,6 +75,7 @@ outputs() {
   # a compilation database, or the `dune` file of an executable, gives the files
   if [ -f "$(dirname "$1")/compile_commands.json" ]; then files=(compile_commands.json); fi
   if [ -f "$(dirname "$1")/dune" ]; then files=(dune); fi
+  if [ -f "$(dirname "$1")/Cargo.toml" ]; then files=(Cargo.toml); fi
   for command in "${all[@]}"; do
     command="$2$command"
     echo "\$ diva $command ${files[*]}"
@@ -113,8 +116,9 @@ one() {
   cp "$test" "$work"
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
   if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/*.mli "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
+  if [ "$prefix" = "rust " ]; then cp "$dir"/*.rs "$dir"/Cargo.toml "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
-  # the subfolders: the libraries of a dune project
+  # the subfolders: the libraries of a dune project, or the modules of a crate
   for d in "$dir"/*/; do if [ -d "$d" ]; then cp -r "$d" "$work"; fi; done
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
   # the build folder that `dune describe` creates

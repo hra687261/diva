@@ -1,0 +1,28 @@
+$ diva rust run use_std.rs
+error: File "use_std.rs", line 3, characters 14-17:
+3 | use std::cmp::max;
+  |               ^^^
+Error: DIVA doesn't support this `use` (only the modules of the crate and `diva_contracts`)
+[exit 1]
+
+$ diva rust print use_std.rs
+error: File "use_std.rs", line 3, characters 14-17:
+3 | use std::cmp::max;
+  |               ^^^
+Error: DIVA doesn't support this `use` (only the modules of the crate and `diva_contracts`)
+[exit 1]
+
+$ diva rust check use_std.rs
+error: File "use_std.rs", line 3, characters 14-17:
+3 | use std::cmp::max;
+  |               ^^^
+Error: DIVA doesn't support this `use` (only the modules of the crate and `diva_contracts`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean use_std.rs
+error: File "use_std.rs", line 3, characters 14-17:
+3 | use std::cmp::max;
+  |               ^^^
+Error: DIVA doesn't support this `use` (only the modules of the crate and `diva_contracts`)
+[exit 1]
+

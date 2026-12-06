@@ -13,12 +13,13 @@ use std::collections::HashMap;
 use proc_macro2::Span;
 
 use crate::ir::{
-    Arith, Block, Clause, Cmp, Contract, Expr, File, FnId, Function, Kind, LocalId, Loop, Result,
+    Arith, Block, Clause, Cmp, Contract, Expr, File, FileError, FnId, Function, Kind, LocalId, Loop, Result,
     Stmt, Term, unsupported,
 };
 use crate::sexp::{At, Sexp};
 use crate::types::Ty;
 
+/// The bytes of `span` in its file.
 fn bytes(span: Span) -> At {
     let r = span.byte_range();
     (r.start, r.end)
@@ -202,6 +203,8 @@ struct Emit<'a> {
     f: &'a Function,
     /// `f` is `main`, where `std::process::exit` may be.
     main: bool,
+    /// The byte where the file of `f` starts, in the text of all the files.
+    base: usize,
     /// The name of each local in the code (`fresh`).
     names: Vec<String>,
     /// How many times `fresh` gave each name.
@@ -222,6 +225,7 @@ impl<'a> Emit<'a> {
             file,
             f,
             main,
+            base: file.bases[f.file],
             names: Vec::new(),
             used: HashMap::new(),
             jumps: Vec::new(),
@@ -235,6 +239,12 @@ impl<'a> Emit<'a> {
             e.names.push(x);
         }
         e
+    }
+
+    /// The bytes of `span` in the text of all the files.
+    fn at(&self, span: Span) -> At {
+        let (start, stop) = bytes(span);
+        (self.base + start, self.base + stop)
     }
 
     /// The name `x` the first time, then `x%2`, `x%3`, ...: `Resolve.display` shows each
@@ -285,7 +295,7 @@ impl<'a> Emit<'a> {
         if e.effects {
             return unsupported(e.span, "an assignment, a jump or a loop inside this expression (for now)");
         }
-        let at = bytes(e.span);
+        let at = self.at(e.span);
         Ok(match &e.kind {
             Kind::Int(n) => node("int", at, vec![Sexp::atom(n)]),
             Kind::Bool(b) => bool_(at, *b),
@@ -324,14 +334,14 @@ impl<'a> Emit<'a> {
     fn direct_block(&mut self, b: &Block) -> Result<Sexp> {
         let mut code = match &b.value {
             Some(v) => self.direct(v)?,
-            None => unit(bytes(b.span)),
+            None => unit(self.at(b.span)),
         };
         for s in b.stmts.iter().rev() {
             code = match s {
                 Stmt::Let { span, local, value } => {
-                    letin(bytes(*span), &self.name(*local), self.direct(value)?, code)
+                    letin(self.at(*span), &self.name(*local), self.direct(value)?, code)
                 }
-                Stmt::Expr(e) => seq(bytes(e.span), self.direct(e)?, code),
+                Stmt::Expr(e) => seq(self.at(e.span), self.direct(e)?, code),
             };
         }
         Ok(code)
@@ -339,7 +349,7 @@ impl<'a> Emit<'a> {
 
     /// The code of `e`, then `next` with its value.
     fn exec(&mut self, e: &Expr, next: Next) -> Result<Sexp> {
-        let at = bytes(e.span);
+        let at = self.at(e.span);
         if !e.effects {
             let v = self.direct(e)?;
             return Ok(next.give(at, v));
@@ -420,7 +430,7 @@ impl<'a> Emit<'a> {
         if once(e) {
             return self.exec(e, Next::Let(x.to_string(), rest));
         }
-        let at = bytes(e.span);
+        let at = self.at(e.span);
         let k = self.fresh("%join");
         self.joins.push(k.clone());
         let mut xs = self.names(e.assigned.iter().copied());
@@ -440,7 +450,7 @@ impl<'a> Emit<'a> {
         let Some(s) = b.stmts.get(i) else {
             return match &b.value {
                 Some(v) => self.exec(v, next),
-                None => Ok(next.code(bytes(b.span))),
+                None => Ok(next.code(self.at(b.span))),
             };
         };
         match s {
@@ -449,11 +459,11 @@ impl<'a> Emit<'a> {
                 if value.effects {
                     return self.bind(value, &self.name(*local), rest);
                 }
-                Ok(letin(bytes(*span), &self.name(*local), self.direct(value)?, rest))
+                Ok(letin(self.at(*span), &self.name(*local), self.direct(value)?, rest))
             }
             // the last statement: its value is dropped, and the block gives `()`
             Stmt::Expr(e) if i + 1 == b.stmts.len() && b.value.is_none() => {
-                self.exec(e, Next::Then(next.code(bytes(b.span))))
+                self.exec(e, Next::Then(next.code(self.at(b.span))))
             }
             Stmt::Expr(e) => {
                 // the code after a jump is translated too, so that what DIVA doesn't
@@ -464,7 +474,7 @@ impl<'a> Emit<'a> {
                     return self.exec(e, Next::Then(rest));
                 }
                 // `rest` is the join point, a function of the locals that `e` changes
-                let at = bytes(e.span);
+                let at = self.at(e.span);
                 let k = self.fresh("%join");
                 self.joins.push(k.clone());
                 let xs = self.names(e.assigned.iter().copied());
@@ -495,7 +505,7 @@ impl<'a> Emit<'a> {
     /// and `y` are the locals that the loop `e` changes, and `exit` is `next`. Without `c`,
     /// the condition holds.
     fn while_loop(&mut self, e: &Expr, c: Option<&Expr>, l: &Loop, next: Next) -> Result<Sexp> {
-        let at = bytes(e.span);
+        let at = self.at(e.span);
         let params: Vec<LocalId> = e.assigned.iter().copied().collect();
         let xs = self.names(params.iter().copied());
         let ln = self.fresh("%loop");
@@ -516,7 +526,7 @@ impl<'a> Emit<'a> {
     /// else exit in %loop a x`, where `x` are the locals that the loop changes. `a..=b` stops
     /// after `i = b`, so `i + 1` never overflows.
     fn for_loop(&mut self, e: &Expr, i: LocalId, r: Range, l: &Loop, next: Next) -> Result<Sexp> {
-        let at = bytes(e.span);
+        let at = self.at(e.span);
         let (a, b) = (self.direct(r.start)?, self.direct(r.end)?);
         let (s, t) = (self.fresh("%start"), self.fresh("%end"));
         let mut params = vec![i];
@@ -558,7 +568,7 @@ impl<'a> Emit<'a> {
     /// `(contract "%result" (requires START STOP TERM) ... (ensures START STOP TERM) ...)`
     fn contract(&self, c: &Contract) -> Sexp {
         let clause = |kind: &str, c: &Clause| {
-            let at = bytes(c.span);
+            let at = self.at(c.span);
             list(kind, [Sexp::atom(at.0), Sexp::atom(at.1), self.term(&c.term)])
         };
         let requires = c.requires.iter().map(|c| clause("requires", c));
@@ -608,7 +618,7 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
     let mut emit = Emit::new(file, f, false);
     let mut code = emit.block(&f.body, Next::Return)?;
-    let at = bytes(f.span);
+    let at = emit.at(f.span);
     let names = emit.names(0..f.params);
     let hint = |at: At, i: usize| {
         let ty = type_sexp(f.locals[i].ty);
@@ -634,22 +644,19 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     Ok((Sexp::List(item), hints))
 }
 
-/// The functions of `file`, each one after the functions that it calls. Functions that
-/// call each other are rejected.
-fn callees_first(file: &File) -> Result<Vec<FnId>> {
+/// The functions of `file`, each one after the functions that it calls. If functions call
+/// each other, gives one of them.
+fn callees_first(file: &File) -> std::result::Result<Vec<FnId>, FnId> {
     #[derive(Clone, Copy)]
     enum Mark {
         New,
         Visiting,
         Done,
     }
-    fn visit(file: &File, f: FnId, marks: &mut [Mark], order: &mut Vec<FnId>) -> Result<()> {
+    fn visit(file: &File, f: FnId, marks: &mut [Mark], order: &mut Vec<FnId>) -> std::result::Result<(), FnId> {
         match marks[f] {
             Mark::Done => return Ok(()),
-            Mark::Visiting => {
-                let span = file.functions[f].name_span;
-                return unsupported(span, "functions that call each other (for now)");
-            }
+            Mark::Visiting => return Err(f),
             Mark::New => {}
         }
         marks[f] = Mark::Visiting;
@@ -669,23 +676,33 @@ fn callees_first(file: &File) -> Result<Vec<FnId>> {
 }
 
 /// The program of `file`: `(program ITEM ...)`.
-pub fn program(file: &File) -> Result<Sexp> {
+pub fn program(file: &File) -> std::result::Result<Sexp, FileError> {
+    let in_file = |f: FnId| move |error| FileError { file: file.functions[f].file, error };
+    let order = callees_first(file).or_else(|f| {
+        let span = file.functions[f].name_span;
+        unsupported(span, "functions that call each other (for now)").map_err(in_file(f))
+    })?;
     let mut items = vec![Sexp::atom("program")];
     let mut hints = Vec::new();
-    for f in callees_first(file)?.into_iter().filter(|f| Some(*f) != file.main) {
-        let (item, h) = function(file, f)?;
+    for f in order.into_iter().filter(|f| Some(*f) != file.main) {
+        let (item, h) = function(file, f).map_err(in_file(f))?;
         items.push(item);
         hints.extend(h);
     }
     items.push(list("types", hints));
     if let Some(m) = file.main {
-        let f = &file.functions[m];
-        if f.contract.is_some() {
-            return unsupported(f.name_span, "a contract on `main`");
-        }
-        let mut emit = Emit::new(file, f, true);
-        let body = emit.block(&f.body, Next::Return)?;
-        items.push(list("expr", [body, emit.info(false)]));
+        items.push(main(file, m).map_err(in_file(m))?);
     }
     Ok(Sexp::List(items))
+}
+
+/// The item `(expr BODY INFO)` of the function `main`, whose body is the program.
+fn main(file: &File, m: FnId) -> Result<Sexp> {
+    let f = &file.functions[m];
+    if f.contract.is_some() {
+        return unsupported(f.name_span, "a contract on `main`");
+    }
+    let mut emit = Emit::new(file, f, true);
+    let body = emit.block(&f.body, Next::Return)?;
+    Ok(list("expr", [body, emit.info(false)]))
 }
