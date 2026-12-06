@@ -40,6 +40,8 @@ e ::= n                              -- an integer: run, check, prove
     | fun x ... -> e                 -- run, check
     | let f x ... = e in e           -- run, check
     | let rec f x ... = e in e       -- run, check
+    | let rec f x ... = e and g y ... = e in e
+                                     -- functions that call each other: run
     | [] | e :: e | [e; ...]         -- lists: run, check
     | match e with [] -> e | x :: xs -> e
                                      -- run, check

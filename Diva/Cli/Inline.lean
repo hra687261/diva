@@ -137,6 +137,10 @@ partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat)
     let sc' := sc ++ [BindingOf.recFn f x b]
     two (.letrec f x) (expand skip D fuel sc' b (l.kid 0))
       (expand skip D fuel sc' e (l.kid 1)) l
+  -- a group of functions that call each other: not in the scope, so their calls aren't
+  -- run
+  | .letand f x b r, l =>
+    two (.letand f x) (expand skip D fuel sc b (l.kid 0)) (expand skip D fuel sc r (l.kid 1)) l
   | .ite c t e, l =>
     three .ite (expand skip D fuel sc c (l.kid 0)) (expand skip D fuel sc t (l.kid 1))
       (expand skip D fuel sc e (l.kid 2)) l

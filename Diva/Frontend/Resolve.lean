@@ -143,6 +143,12 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
     let sc' := (f, fv) :: sc
     let b ← recBody ctx sc' f fv x b (l.kid 0)
     return .letrec fv b.1 b.2 (← expr ctx sc' e (l.kid 1))
+  | e@(.letand ..), l => do
+    -- each function of the group is in the scope of every body, and of the code after
+    -- the group
+    let names := e.group.1.map (·.1)
+    let vs ← names.mapM bind
+    group ctx (names.zip vs ++ sc) vs e l
   | .matchList s n x xs c, l => do
     let s ← expr ctx sc s (l.kid 0)
     let n ← expr ctx sc n (l.kid 1)
@@ -183,6 +189,19 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
   | .assign r v, l => return .assign (← expr ctx sc r (l.kid 0)) (← expr ctx sc v (l.kid 1))
   | .ctor c v, l => return .ctor c (← expr ctx sc v (l.kid 0))
   | .raise v, l => return .raise (← expr ctx sc v (l.kid 0))
+
+/-- The chain `e` of a group of functions, in the scope `sc` that has them all. `vs` are
+    the `Var`s of the functions of the chain, in order. `l` has the positions of `e`. -/
+partial def group (ctx : Ctx) (sc : Scope) (vs : List Var) : Src.Expr → Loc → M Expr
+  | .letand f x b r, l => do
+    let fv :: vs := vs | throw (some l.span, s!"internal error: no name for `{f}`")
+    let b ← recBody ctx sc f fv x b (l.kid 0)
+    return .letand fv b.1 b.2 (← group ctx sc vs r (l.kid 1))
+  | .letrec f x b e, l => do
+    let fv :: _ := vs | throw (some l.span, s!"internal error: no name for `{f}`")
+    let b ← recBody ctx sc f fv x b (l.kid 0)
+    return .letrec fv b.1 b.2 (← expr ctx sc e (l.kid 1))
+  | e, l => expr ctx sc e l
 
 /-- The parameter `x` and the body `b` of the function `f` defined by `let rec f x = b`,
     whose `Var` is `fv`, in the scope `sc` (where `f` is). `l` has the positions of `b`.

@@ -438,8 +438,8 @@ structure Summary (A : Type) where
   raises : Flat A
   deriving Inhabited
 
-/-- The closure `clos s x b ρ` satisfies the summary `S`, when `S.rest` is empty. -/
-def Sat [NumDomain A] (S : Summary A) (s : Option Var) (x : Var) (b : Expr)
+/-- The closure `clos fs x b ρ` satisfies the summary `S`, when `S.rest` is empty. -/
+def Sat [NumDomain A] (S : Summary A) (s : Group) (x : Var) (b : Expr)
     (ρ : Env) : Prop :=
   ∀ v w μ μ', S.pre.mem v → Eval (callEnv s x b ρ v) μ b (.ok w) μ' → S.res.mem w
 

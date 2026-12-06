@@ -94,6 +94,8 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
       Optimizes H E (bodyEnv H σ (some f) x b) b b' →
       Optimizes H E ((f, letrecVal H σ f x b) :: σ) e e' →
       OptStep H E σ (.letrec f x b e) (.letrec f x b' e')
+  -- `opt` keeps a group of functions that call each other as it is
+  | letand {σ f x b r} : OptStep H E σ (.letand f x b r) (.letand f x b r)
   | app {σ f f' a a'} :
       Optimizes H E σ f f' → Optimizes H E σ a a' → OptStep H E σ (.app f a) (.app f' a')
   | letin {σ x e1 e1' e2 e2'} :
@@ -193,6 +195,9 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
   | letrec f x b e ihb ihe =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .letrec (ihb _) (ihe _)
+  | letand f x b r =>
+    intro σ
+    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .letand
   | app f a ihf iha =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .app (ihf _) (iha _)
@@ -306,6 +311,39 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
       rw [opt.eq_def, hc]
       exact .ctorCase (ihs _) (ihh _) (ihm _)
 
+/-- `e` is an optimised version of itself: each sub-expression keeps its shape (`step`). -/
+theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e := by
+  induction e with
+  | int n => intro σ; exact .step .int
+  | bool b => intro σ; exact .step .bool
+  | unit => intro σ; exact .step .unit
+  | nil => intro σ; exact .step .nil
+  | var x => intro σ; exact .step .var
+  | lam x b ih => intro σ; exact .step (.lam (ih _))
+  | letrec f x b e ihb ihe => intro σ; exact .step (.letrec (ihb _) (ihe _))
+  | letand f x b r => intro σ; exact .step .letand
+  | app f a ihf iha => intro σ; exact .step (.app (ihf _) (iha _))
+  | letin x e1 e2 ih1 ih2 => intro σ; exact .step (.letin (ih1 _) (ih2 _))
+  | ite c t e ihc iht ihe => intro σ; exact .step (.ite (ihc _) (iht _) (ihe _))
+  | binop op a b iha ihb => intro σ; exact .step (.binop (iha _) (ihb _))
+  | cons a b iha ihb => intro σ; exact .step (.cons (iha _) (ihb _))
+  | matchList s n x xs c ihs ihn ihc =>
+    intro σ
+    exact .step (.matchList (ihs _) (ihn _) (ihc _))
+  | assert c ih => intro σ; exact .step (.assert (ih _))
+  | alloc site n v ihn ihv => intro σ; exact .step (.alloc (ihn _) (ihv _))
+  | get a i iha ihi => intro σ; exact .step (.get (iha _) (ihi _))
+  | set a i v iha ihi ihv => intro σ; exact .step (.set (iha _) (ihi _) (ihv _))
+  | len a ih => intro σ; exact .step (.len (ih _))
+  | listLen a ih => intro σ; exact .step (.listLen (ih _))
+  | ref site v ih => intro σ; exact .step (.ref (ih _))
+  | deref r ih => intro σ; exact .step (.deref (ih _))
+  | assign r v ihr ihv => intro σ; exact .step (.assign (ihr _) (ihv _))
+  | ctor t v ih => intro σ; exact .step (.ctor (ih _))
+  | raise v ih => intro σ; exact .step (.raise (ih _))
+  | tryw a k h iha ihh => intro σ; exact .step (.tryw (iha _) (ihh _))
+  | ctorCase s t x h m ihs ihh ihm => intro σ; exact .step (.ctorCase (ihs _) (ihh _) (ihm _))
+
 /-! ## Related values, outcomes and stores
 
 "Related" means equal, except for closures. A closure of the optimised program holds
@@ -314,6 +352,21 @@ related when the second body is an optimised version of the first, and their
 environments are related. Environments, errors, outcomes and stores are related
 when the values they hold are related.
 -/
+
+/-- How the group `s'` of an optimised closure `fun x -> b'` comes from the group `s` of the
+    source closure `fun x -> b`. `σ` describes the environment of the source closure, and
+    `N` are the names on which the two environments are related. -/
+inductive GroupOpt (H : Hints A) (E : Bool) (σ : AEnv A) (N : List Var) :
+    Group → Group → Var → Expr → Expr → Prop where
+  /-- A `fun`: no group, and the body is optimised. -/
+  | lam {x b b'} : Optimizes H E (bodyEnv H σ none x b) b b' → GroupOpt H E σ N [] [] x b b'
+  /-- `let rec f x = b`: the group is `f` alone, with its optimised body. -/
+  | recFn {f x b b'} : Optimizes H E (bodyEnv H σ (some f) x b) b b' →
+      GroupOpt H E σ N [(f, x, b)] [(f, x, b')] x b b'
+  /-- A group that `opt` keeps as it is. The free names of each body are its parameter, the
+      functions of the group, or names of `N`. -/
+  | same {s x b} : (∀ m ∈ s, ∀ z ∈ freeNames [] m.2.2, z ∈ m.2.1 :: (s.map (·.1) ++ N)) →
+      GroupOpt H E σ N s s x b b
 
 /-- A source value and an optimised value that agree. -/
 inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
@@ -325,18 +378,18 @@ inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
   | arr {l : Nat} : VR H E (.arr l) (.arr l)
   | ref {l : Nat} : VR H E (.ref l) (.ref l)
   | ctor {t : String} {a a' : Value} : VR H E a a' → VR H E (.ctor t a) (.ctor t a')
-  -- the optimised closure has an optimised body, and an environment related on the
-  -- names `N`. The free names of the optimised body are in `N`, or are its parameter
-  -- `x`, or the name `f` of the function in `let rec f x = ...`. `σ` describes the
-  -- source closure's environment.
-  | clos {s : Option Var} {x : Var} {b b' : Expr} {ρ ρ' : Env} (σ : AEnv A)
+  -- the optimised closure comes from the source closure by `GroupOpt`, and has an
+  -- environment related on the names `N`. The free names of the optimised body are in
+  -- `N`, or are its parameter `x`, or a function of its group. `σ` describes the source
+  -- closure's environment.
+  | clos {s s' : Group} {x : Var} {b b' : Expr} {ρ ρ' : Env} (σ : AEnv A)
       (N : List Var) :
       (∀ y ∈ N, ∀ w w', ρ.lookup y = some w → ρ'.lookup y = some w' → VR H E w w') →
       (∀ y ∈ N, (ρ.lookup y).isSome = (ρ'.lookup y).isSome) →
-      (∀ y ∈ freeNames [] b', y ∈ x :: (s.toList ++ N)) →
+      (∀ y ∈ freeNames [] b', y ∈ x :: (s.map (·.1) ++ N)) →
       σ.Describes ρ → σ.Bound ρ →
-      Optimizes H E (bodyEnv H σ s x b) b b' →
-      VR H E (.clos s x b ρ) (.clos s x b' ρ')
+      GroupOpt H E σ N s s' x b b' →
+      VR H E (.clos s x b ρ) (.clos s' x b' ρ')
 
 /-- Environments related on the names `N`: each name of `N` is bound in both or in
     neither, to related values. The other names don't matter. After `letDrop`, the
@@ -509,34 +562,63 @@ theorem lookup_none' {y : Var} (hρ : EnvRel H E N ρ ρ') (hy : y ∈ N)
   case none => rfl
   case some w => simp [hw] at hs
 
+/-- The functions `ms` of a group `s` that `opt` keeps as it is (`GroupOpt.same`), bound to
+    their closures in related environments, keep the environments related. -/
+theorem group {s : Group} {σ : AEnv A} (hρ : EnvRel H E N ρ ρ') (hσ : σ.Describes ρ)
+    (hB : σ.Bound ρ)
+    (hs : ∀ m ∈ s, ∀ z ∈ freeNames [] m.2.2, z ∈ m.2.1 :: (s.map (·.1) ++ N)) :
+    ∀ ms : Group, (∀ m ∈ ms, m ∈ s) →
+      EnvRel H E (ms.map (·.1) ++ N) (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
+        (ms.map (fun (g, y, c) => (g, .clos s y c ρ')) ++ ρ')
+  | [], _ => hρ
+  | (_, _, _) :: ms, hms =>
+    (group hρ hσ hB hs ms fun m hm => hms m (.tail _ hm)).cons
+      (.clos σ N hρ.1 hρ.2 (hs _ (hms _ (.head _))) hσ hB (.same hs))
+
 /-- Related closures called on related arguments run their bodies in environments
-    related on the parameter `x`, the name of the function (for `let rec`), and `N`. -/
-theorem call {s : Option Var} {x : Var} {b b' : Expr} {σ : AEnv A} {va va' : Value}
-    (hρ : EnvRel H E N ρ ρ') (hNb : ∀ y ∈ freeNames [] b', y ∈ x :: (s.toList ++ N))
-    (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
-    (hb : Optimizes H E (bodyEnv H σ s x b) b b') (hv : VR H E va va') :
-    EnvRel H E (x :: (s.toList ++ N)) (callEnv s x b ρ va) (callEnv s x b' ρ' va') := by
-  cases s
-  case none => exact hρ.cons hv
-  case some f => exact (hρ.cons (.clos σ N hρ.1 hρ.2 hNb hσ hB hb)).cons hv
+    related on the parameter `x`, the functions of the group, and `N`. -/
+theorem call {s s' : Group} {x : Var} {b b' : Expr} {σ : AEnv A} {va va' : Value}
+    (hρ : EnvRel H E N ρ ρ') (hNb : ∀ y ∈ freeNames [] b', y ∈ x :: (s.map (·.1) ++ N))
+    (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hg : GroupOpt H E σ N s s' x b b')
+    (hv : VR H E va va') :
+    EnvRel H E (x :: (s.map (·.1) ++ N)) (callEnv s x b ρ va) (callEnv s' x b' ρ' va') := by
+  cases hg with
+  | lam _ => exact hρ.cons hv
+  | recFn hob => exact (hρ.cons (.clos σ N hρ.1 hρ.2 hNb hσ hB (.recFn hob))).cons hv
+  | same hs => exact (group hρ hσ hB hs s fun _ h => h).cons hv
 
 end EnvRel
 
-/-- The abstract environment of a closure's body, in `opt`, describes the
-    environment of a call to the closure. -/
-theorem describes_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option Var}
-    {x : Var} {b : Expr} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
-    (bodyEnv H σ s x b).Describes (callEnv s x b ρ va) := by
-  cases s
-  case none => exact hσ.cons (AVal.mem_top va)
-  case some f => exact (hσ.cons (letrecVal_mem hσ hB)).cons (AVal.mem_top va)
+/-- The functions `ms` of a group, each bound to any closure (`fnV`), keep `σ` describing
+    `ρ`. -/
+theorem describes_fns {σ : AEnv A} {ρ : Env} {s : Group} (hσ : σ.Describes ρ) :
+    ∀ ms : Group, AEnv.Describes (ms.map (fun m => (m.1, AVal.fnV)) ++ σ)
+      (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
+  | [] => hσ
+  | (_, _, _) :: ms => (describes_fns hσ ms).cons (.flat rfl)
 
-theorem bound_bodyEnv {H : Hints A} {σ : AEnv A} {ρ : Env} {s : Option Var}
-    {x : Var} {b : Expr} {va : Value} (hB : σ.Bound ρ) :
-    (bodyEnv H σ s x b).Bound (callEnv s x b ρ va) := by
-  cases s
-  case none => exact hB.cons
-  case some f => exact hB.cons.cons
+theorem bound_fns {σ : AEnv A} {ρ : Env} {s : Group} (hB : σ.Bound ρ) :
+    ∀ ms : Group, AEnv.Bound (ms.map (fun m => (m.1, (AVal.fnV : AVal A))) ++ σ)
+      (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
+  | [] => hB
+  | (_, _, _) :: ms => (bound_fns hB ms).cons
+
+/-- The body of a closure related by `GroupOpt` is optimised in an abstract environment
+    that describes each call of the source closure. -/
+theorem GroupOpt.body {H : Hints A} {σ : AEnv A} {N : List Var} {ρ : Env} {s s' : Group}
+    {x : Var} {b b' : Expr} (hg : GroupOpt H E σ N s s' x b b') (hσ : σ.Describes ρ)
+    (hB : σ.Bound ρ) :
+    ∃ σb, Optimizes H E σb b b' ∧
+      ∀ va, σb.Describes (callEnv s x b ρ va) ∧ σb.Bound (callEnv s x b ρ va) := by
+  cases hg with
+  | lam hob => exact ⟨_, hob, fun va => ⟨hσ.cons (AVal.mem_top va), hB.cons⟩⟩
+  | recFn hob =>
+    exact ⟨_, hob, fun va =>
+      ⟨(hσ.cons (letrecVal_mem hσ hB)).cons (AVal.mem_top va), hB.cons.cons⟩⟩
+  | same _ =>
+    -- `x` at `⊤`, and the functions of the group as any closure
+    exact ⟨(x, AVal.top) :: (s.map (fun m => (m.1, AVal.fnV)) ++ σ), Optimizes.refl H b _,
+      fun va => ⟨(describes_fns hσ s).cons (AVal.mem_top va), (bound_fns hB s).cons⟩⟩
 
 /-! ## Related stores -/
 
@@ -823,7 +905,7 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
   induction h with
   | int | bool | unit | nil | var | varErr | lam => intro _; rfl
   | letrec _ ih => intro hi; exact ih hi
-  | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV
+  | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV | letand
   | set | setErrA | setErrI | setErrV | ref | refErr | assign | assignErrR | assignErrV =>
     intro hi
     simp [ExprOf.pure] at hi
@@ -885,7 +967,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
     cases hx : ρ.lookup x
     case none => exact ⟨_, _, .varErr hx⟩
     case some v => exact ⟨_, _, .var hx⟩
-  | app | alloc | set | ref | assign =>
+  | app | alloc | set | ref | assign | letand =>
     intro hi
     simp [ExprOf.pure] at hi
   | letrec f x b e2 _ ih =>
@@ -1337,6 +1419,24 @@ theorem onlyFatal_fatal {ρ : Env} {μ μ₁ : Store} {e : Expr} {k : Err}
     | assertErr hce => exact isCheck_fatal hce hc
   all_goals exact isCheck_fatal h hc
 
+/-- If the free names of `e` are in `N`, the free names of each body of the group of `e`
+    are its parameter, a function of the group, or in `N`. The free names of the code after
+    the group are functions of the group, or in `N`. -/
+theorem group_names {N : List Var} {e : Expr} (hN : ∀ y ∈ freeNames [] e, y ∈ N) :
+    (∀ m ∈ e.group.1, ∀ z ∈ freeNames [] m.2.2, z ∈ m.2.1 :: (e.group.1.map (·.1) ++ N)) ∧
+      ∀ z ∈ freeNames [] e.group.2, z ∈ e.group.1.map (·.1) ++ N := by
+  constructor
+  · intro m hm z hz
+    rcases freeNames_group_body e m hm z hz with h | h
+    · rcases List.mem_cons.mp h with h | h
+      · exact List.mem_cons.mpr (.inl h)
+      · exact List.mem_cons.mpr (.inr (List.mem_append_left _ h))
+    · exact List.mem_cons.mpr (.inr (List.mem_append_right _ (hN z h)))
+  · intro z hz
+    rcases freeNames_group_rest e z hz with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (hN z h)
+
 /-! ## Forward: what the source program does, the optimised one does too -/
 
 /-! The simulations have three hypotheses that each call would have to prove: `hN`
@@ -1356,7 +1456,8 @@ macro "fv_sub" : tactic => `(tactic| first
   | (intro y hy
      have hy' := hN y
      simp only [freeNames, List.mem_append, mem_freeNames_cons, List.mem_cons,
-       Option.toList, List.nil_append, List.cons_append, List.not_mem_nil] at hy hy' ⊢
+       Option.toList, List.map_cons, List.map_nil, List.nil_append, List.cons_append,
+       List.not_mem_nil] at hy hy' ⊢
      grind))
 
 set_option hygiene false in
@@ -1378,7 +1479,7 @@ macro "safe_sub" : tactic => `(tactic| first
      | ok v₀ => simp [Outcome.fatal] at hf₀
      | err k₀ =>
        simp only [Outcome.fatal] at hf₀
-       exact hS hE (.err k₀) _ (by solve_by_elim (maxDepth := 4) [Eval.letrec, Eval.app,
+       exact hS hE (.err k₀) _ (by solve_by_elim (maxDepth := 4) [Eval.letrec, Eval.letand, Eval.app,
          Eval.appErrF, Eval.appErrA, Eval.letin, Eval.letinErr, Eval.ifT, Eval.ifF,
          Eval.ifErr, Eval.binopErrL, Eval.binopErrR, Eval.consErrL, Eval.consErrR,
          Eval.matchNil, Eval.matchCons, Eval.matchErr, Eval.assertErr, Eval.allocErrN,
@@ -1502,16 +1603,27 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
   | lam =>
     cases ho with | step ho =>
     cases ho with
-    | lam hob => exact ⟨_, _, .lam, .ok (.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB hob), hμ⟩
+    | lam hob => exact ⟨_, _, .lam, .ok (.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB (.lam hob)), hμ⟩
   | letrec h2 ih2 =>
     cases ho with | step ho =>
     cases ho with
     | letrec hob ho2 =>
       -- `f` is bound to related closures
-      have hf := VR.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB hob
+      have hf := VR.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB (.recFn hob)
       obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
         lift_fwd h2 ih2 (hσ.cons (letrecVal_mem hσ hB)) hB.cons ho2 (hρ.cons hf) hμ
       exact ⟨_, _, .letrec h2', hr, hμ₁⟩
+  | @letand f x b rest _ _ _ _ h2 ih2 =>
+    cases ho with | step ho =>
+    cases ho with
+    | letand =>
+      -- `opt` keeps the group: its functions are bound to related closures
+      obtain ⟨hs, hN2⟩ := group_names hN
+      let g := (ExprOf.letand f x b rest).group.1
+      obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
+        lift_fwd h2 ih2 (describes_fns hσ g) (bound_fns hB g) (Optimizes.refl H _ _)
+          (EnvRel.group hρ hσ hB hs g fun _ h => h) hμ hN2
+      exact ⟨_, _, .letand h2', hr, hμ₁⟩
   | app hf ha hb ihf iha ihb =>
     cases ho with | step ho =>
     cases ho with
@@ -1521,13 +1633,14 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
       | ok hvf =>
         -- the optimised function is a closure with an optimised body
         cases hvf with
-        | clos σc Nc hc1 hc2 hNc hσc hBc hob =>
+        | clos σc Nc hc1 hc2 hNc hσc hBc hg =>
+          obtain ⟨σb, hob, hcall⟩ := hg.body hσc hBc
           obtain ⟨ra', μ₂', ha', hra, hμ₂⟩ := lift_fwd ha iha hσ hB hoa hρ hμ₁
           cases hra with
           | ok hva =>
             obtain ⟨r', μ₃', hb', hr, hμ₃⟩ :=
-              lift_fwd hb ihb (describes_bodyEnv hσc hBc) (bound_bodyEnv hBc) hob
-                (EnvRel.call ⟨hc1, hc2⟩ hNc hσc hBc hob hva) hμ₂
+              lift_fwd hb ihb (hcall _).1 (hcall _).2 hob
+                (EnvRel.call ⟨hc1, hc2⟩ hNc hσc hBc hg hva) hμ₂
             exact ⟨_, _, .app hf' ha' hb', hr, hμ₃⟩
   | appNotFn hf hnc ha ihf iha =>
     cases ho with | step ho =>
@@ -2269,15 +2382,25 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
     | var => exact ⟨_, _, .varErr (hρ.lookup_none' (hN _ (by simp [freeNames])) hx), .err (.same rfl), hμ⟩
   | lam =>
     cases ho with
-    | lam hob => exact ⟨_, _, .lam, .ok (.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB hob), hμ⟩
+    | lam hob => exact ⟨_, _, .lam, .ok (.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB (.lam hob)), hμ⟩
   | letrec h2 ih2 =>
     cases ho with
     | letrec hob ho2 =>
       -- `f` is bound to related closures
-      have hf := VR.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB hob
+      have hf := VR.clos σ N hρ.1 hρ.2 (by fv_sub) hσ hB (.recFn hob)
       obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
         lift_bwd h2 ih2 (hσ.cons (letrecVal_mem hσ hB)) hB.cons ho2 (hρ.cons hf) hμ
       exact ⟨_, _, .letrec h2', hr, hμ₁⟩
+  | @letand f x b rest _ _ _ _ h2 ih2 =>
+    cases ho with
+    | letand =>
+      -- `opt` keeps the group: its functions are bound to related closures
+      obtain ⟨hs, hN2⟩ := group_names hN
+      let g := (ExprOf.letand f x b rest).group.1
+      obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
+        lift_bwd h2 ih2 (describes_fns hσ g) (bound_fns hB g) (Optimizes.refl H _ _)
+          (EnvRel.group hρ hσ hB hs g fun _ h => h) hμ hN2
+      exact ⟨_, _, .letand h2', hr, hμ₁⟩
   | app hf ha hb ihf iha ihb =>
     cases ho with
     | app hof hoa =>
@@ -2286,13 +2409,14 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
       | ok hvf =>
         -- the optimised function is a closure with an optimised body
         cases hvf with
-        | clos σc Nc hc1 hc2 hNc hσc hBc hob =>
+        | clos σc Nc hc1 hc2 hNc hσc hBc hg =>
+          obtain ⟨σb, hob, hcall⟩ := hg.body hσc hBc
           obtain ⟨ra', μ₂', ha', hra, hμ₂⟩ := lift_bwd ha iha hσ hB hoa hρ hμ₁
           cases hra with
           | ok hva =>
             obtain ⟨r', μ₃', hb', hr, hμ₃⟩ :=
-              lift_bwd hb ihb (describes_bodyEnv hσc hBc) (bound_bodyEnv hBc) hob
-                (EnvRel.call ⟨hc1, hc2⟩ hNc hσc hBc hob hva) hμ₂ (hS := fun hE r μ₁ h hf =>
+              lift_bwd hb ihb (hcall _).1 (hcall _).2 hob
+                (EnvRel.call ⟨hc1, hc2⟩ hNc hσc hBc hg hva) hμ₂ (hS := fun hE r μ₁ h hf =>
                   hS hE r μ₁ (.app hf' ha' h) hf)
             exact ⟨_, _, .app hf' ha' hb', hr, hμ₃⟩
   | appNotFn hf hnc ha ihf iha =>

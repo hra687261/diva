@@ -794,7 +794,10 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
           return { st with env := (f, some s!"{n}_fn.clos") :: st.env,
                            fns := f :: st.fns, defs := (n ++ "_fn") :: st.defs,
                            thms := st.thms ++ theorems f }
-        let sStr := match s with | some s => s!"(some {Cert.var s})" | none => "none"
+        -- the group of the closure: the function itself if it is recursive
+        let sStr := match s with
+          | some s => s!"[({Cert.var s}, {Cert.var x}, {Cert.expr body})]"
+          | none => "[]"
         let text := s!"/-- `{f}`, which has no contract. -/
 def {n}_val : Value := .clos {sStr} {Cert.var x} {Cert.expr body} {env}
 "

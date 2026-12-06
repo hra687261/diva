@@ -106,7 +106,7 @@ theorem callMayFail_notFn {af aa : AVal A} {vf : Value} (hf : af.mem vf)
 
 /-- If the body `b` of a call fails (`hev`), `callMayFail` says the call may fail.
     `hb` says `mayFail` reports `b` may fail (induction hypothesis). -/
-theorem callMayFail_sound {af aa : AVal A} {s : Option Var} {x : Var} {b : Expr}
+theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
     {ρ' : Env} {va : Value} {μ μ' : Store} {k : Err} (hf : af.mem (.clos s x b ρ'))
     (ha : aa.mem va) (hev : Eval (callEnv s x b ρ' va) μ b (.err k) μ')
     (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x b ρ' va) →

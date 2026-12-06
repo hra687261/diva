@@ -83,12 +83,16 @@ structure RecFun where
   ρ : Env
   spec : FunSpec
 
+/-- The group of the closure of `g`: `[]`, or `g` alone if it is recursive. -/
+@[simp] def RecFun.group (g : RecFun) : Group :=
+  g.f.toList.map fun f => (f, g.x, lams g.rest g.body)
+
 /-- The value of the function `g`: its closure. -/
-def RecFun.clos (g : RecFun) : Value := .clos g.f g.x (lams g.rest g.body) g.ρ
+def RecFun.clos (g : RecFun) : Value := .clos g.group g.x (lams g.rest g.body) g.ρ
 
 /-- The environment in which a call of `g` on its first argument `v` runs. -/
 @[simp] def RecFun.env₁ (g : RecFun) (v : Value) : Env :=
-  callEnv g.f g.x (lams g.rest g.body) g.ρ v
+  callEnv g.group g.x (lams g.rest g.body) g.ρ v
 
 /-- What `wp` knows about a function value at a call. -/
 inductive Callee where
@@ -103,7 +107,7 @@ inductive Callee where
 /-- The value of `c`. -/
 @[simp] def Callee.value : Callee → Value
   | .start g => g.clos
-  | .after g _ E p ps => .clos none p (lams ps g.body) E
+  | .after g _ E p ps => .clos [] p (lams ps g.body) E
   | .val v => v
 
 /-- A postcondition on a `Callee`. -/
@@ -194,11 +198,11 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   | Γ, .letrec f x body e₂, K, ρ, μ =>
     ∃ c, S f = some c ∧
       let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩
-      (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv (some f) x body ρ va) body
+      (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv [(f, x, body)] x body ρ va) body
         else ∀ μ₁, (c ρ).pre [va] μ₁ →
           wp S (g :: Γ) body (fun c' μ₂ => (c ρ).post [va] μ₁ c'.value μ₂)
-            (callEnv (some f) x body ρ va) μ₁) ∧
-      wp S (g :: Γ) e₂ K ((f, .clos (some f) x body ρ) :: ρ) μ
+            (callEnv [(f, x, body)] x body ρ va) μ₁) ∧
+      wp S (g :: Γ) e₂ K ((f, .clos [(f, x, body)] x body ρ) :: ρ) μ
   -- the call of what `fn` gives, on what `a` gives (`Callee.step`)
   | Γ, .app fn a, K, ρ, μ =>
     wp S Γ fn (fun cf μ₁ => wp S Γ a (fun ca μ₂ => cf.step ca.value K μ₂) ρ μ₁) ρ μ
@@ -294,11 +298,11 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
 theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : Var} {body : Expr}
     {ρ : Env} {sp : FunSpec}
     (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ :: Γ) sp
-      [va] (callEnv (some f) x body ρ va) body) :
+      [va] (callEnv [(f, x, body)] x body ρ va) body) :
     RecFun.BodyOk ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ S Γ := by
   intro v
   have hv := RecFun.bodyFrom_of_wpBody body (h v) rfl
-  simp only [RecFun.env₁, lams_splitLams]
+  simp only [RecFun.env₁, RecFun.group, Option.toList, List.map, lams_splitLams]
   exact hv
 
 /-- What `wp_sound` knows about a `Callee` that a run gives. For a function `g` after

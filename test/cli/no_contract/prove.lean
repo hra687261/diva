@@ -63,7 +63,7 @@ theorem inv₉_correct : inv₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [half₇_fn]) ⟨⟨trivial, half₇_body⟩, inv₉_body⟩
 
 /-- `unused`, which has no contract. -/
-def unused₁₁_val : Value := .clos none ⟨10, "x"⟩ (.binop .div (.int 1) (.int 0)) [(⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)]
+def unused₁₁_val : Value := .clos [] ⟨10, "x"⟩ (.binop .div (.int 1) (.int 0)) [(⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)]
 
 /-- `let f x = ...`, with its contract. -/
 def f₁₃_fn : RecFun where

@@ -32,9 +32,12 @@ def eval : Nat → Env → Store → Expr → Result
       match ρ.lookup x with
       | some v => .ok v μ
       | none   => .err .unbound μ
-    | .lam x b => .ok (.clos none x b ρ) μ
+    | .lam x b => .ok (.clos [] x b ρ) μ
     | .letrec f x e1 e2 =>
-      eval fuel ((f, .clos (some f) x e1 ρ) :: ρ) μ e2
+      eval fuel ((f, .clos [(f, x, e1)] x e1 ρ) :: ρ) μ e2
+    | .letand f x e1 r =>
+      let g := (ExprOf.letand f x e1 r).group
+      eval fuel (groupEnv g.1 ρ) μ g.2
     | .app f a =>
       match eval fuel ρ μ f with
       | .ok vf μ₁ =>
@@ -219,6 +222,8 @@ theorem eval_sound :
         | err k => exact .letinErr (ih h)
     case letrec =>
       exact .letrec (ih h)
+    case letand =>
+      exact .letand (ih h)
     case ite =>
       split at h
       case h_1 μ₁ hc => exact .ifT (ih hc) (ih h)

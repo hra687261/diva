@@ -147,3 +147,25 @@ private def run (s : String) : Option String := do
 -- the store is kept when an exception is caught: exiting a loop early
 #guard run "let r = ref 0 in try for i = 1 to 10 do (if i = 4 then raise Stop); incr r done with Stop -> !r" =
   some "3"
+
+-- functions that call each other (`let rec ... and ...`)
+private def evenOdd (call : String) : String :=
+  "let rec even n = if n = 0 then true else odd (n - 1) \
+   and odd n = if n = 0 then false else even (n - 1) in " ++ call
+#guard run (evenOdd "even 10")                   = some "true"
+#guard run (evenOdd "odd 7")                     = some "true"
+#guard run (evenOdd "even 7")                    = some "false"
+-- a group of three functions
+#guard run "let rec a n = if n = 0 then 0 else b (n - 1) and b n = c n + 1 \
+  and c n = a n * 2 in a 3" = some "7"
+
+namespace Diva
+
+/-- `letand f x b e`, where `e` is neither `letand` nor `letrec`: the group of `f`
+    alone, then `e`. -/
+private def lone : Expr := .letand ⟨0, "f"⟩ ⟨1, "x"⟩ (.var ⟨1, "x"⟩) (.app (.var ⟨0, "f"⟩) (.int 3))
+
+#guard lone.group == ([(⟨0, "f"⟩, ⟨1, "x"⟩, .var ⟨1, "x"⟩)], .app (.var ⟨0, "f"⟩) (.int 3))
+#guard (eval 100 [] [] lone).map (toString ·.1) == some "3"
+
+end Diva

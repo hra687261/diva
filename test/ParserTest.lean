@@ -42,6 +42,13 @@ private def resolved (s : String) : Option String :=
 #guard parseStr "let rec f x = f x in f" = some "(let rec f x = (f x) in f)"
 #guard parseStr "let rec f = fun x -> x in f" = some "(let rec f x = x in f)"
 #guard parseStr "let rec f = 1 in f"  = none
+-- `let rec ... and ...`: functions that call each other
+#guard parseStr "let rec f x = g x and g y = f y in f 1" =
+  some "(let rec f x = (g x) and g y = (f y) in (f 1))"
+#guard parseStr "let rec f x = g x and g = fun y -> f y and h z = z in h" =
+  some "(let rec f x = (g x) and g y = (f y) and h z = z in h)"
+-- `and` comes only after `let rec`
+#guard parseStr "let f x = 1 and g y = 2 in f" = none
 
 -- sugar
 #guard parseStr "fun x y -> x"        = some "(fun x -> (fun y -> x))"
@@ -133,3 +140,7 @@ private def resolved (s : String) : Option String :=
 #guard parseStr "(* a *) 1 + (* b * c *) 2 (* end *)" = some "(1 + 2)"
 #guard parseStr "let x = 1 (* one *)\n;; x"            = some "(let x = 1 in x)"
 #guard parseStr "1 (* unterminated"                     = none
+
+-- in `let rec ... and ...`, each body sees every function of the group
+#guard resolved "let rec f x = g x and g y = f y in g 0" =
+  some "(let rec f#6 x#8 = (g#7 x#8) and g#7 y#9 = (f#6 y#9) in (g#7 0))"

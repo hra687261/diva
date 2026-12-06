@@ -109,6 +109,7 @@ e ::= n                                      -- natural number literal
     | fun x -> e                             -- lambda
     | let x = e in e                         -- let binding
     | let [rec] f x = e in e                 -- [recursive] function
+    | let rec f x = e and g y = e in e       -- functions that call each other
     | if e then e else e                     -- conditional
     | e op e                                 -- binary operator
     | [] | e :: e                            -- lists
@@ -133,7 +134,11 @@ inductive ExprOf (α : Type) where
   | lam   : α → ExprOf α → ExprOf α
   | letin : α → ExprOf α → ExprOf α → ExprOf α
   | letrec : α → α → ExprOf α → ExprOf α → ExprOf α
-    -- `let rec f x = e1 in e2`
+    -- `let rec f x = e1 in e2`. At the end of a chain of `letand`, the last function of
+    -- the group.
+  | letand : α → α → ExprOf α → ExprOf α → ExprOf α
+    -- `let rec f x = e1 and REST`: the first function of a group of functions that
+    -- call each other. `ExprOf.group` gives the group and the code after it.
   | ite   : ExprOf α → ExprOf α → ExprOf α → ExprOf α
   | binop : BinOp → ExprOf α → ExprOf α → ExprOf α
   | nil   : ExprOf α
@@ -162,6 +167,28 @@ inductive ExprOf (α : Type) where
 /-- An expression after the frontend: each name is a `Var`. -/
 abbrev Expr := ExprOf Var
 
+/-- A group of functions that call each other: the name, the parameter and the body of
+    each one. -/
+abbrev GroupOf (α : Type) := List (α × α × ExprOf α)
+
+/-- A group after the frontend. -/
+abbrev Group := GroupOf Var
+
+/-- The group of functions that `e` starts, and the code after the group.
+    - `letand f x b r` is `f`, then the group of `r`. Its code after the group is that
+      of `r`.
+    - `letrec f x b e` is the group `[(f, x, b)]`, and `e` comes after it.
+    - Any other expression `e` is the empty group, and `e` comes after it.
+
+    So `letand f x b e`, where `e` is neither `letand` nor `letrec`, is the group
+    `[(f, x, b)]`, and `e` comes after it. -/
+def ExprOf.group : ExprOf α → GroupOf α × ExprOf α
+  | .letand f x b r =>
+    let (gs, e) := r.group
+    ((f, x, b) :: gs, e)
+  | .letrec f x b e => ([(f, x, b)], e)
+  | e => ([], e)
+
 /-- Whether `e` is a `fun`. -/
 def ExprOf.isLam : ExprOf α → Bool
   | .lam _ _ => true
@@ -174,8 +201,11 @@ def ExprOf.isLam : ExprOf α → Bool
 def ExprOf.pure : ExprOf α → Bool
   | .int _ | .bool _ | .unit | .var _ | .nil | .lam _ _ => true
   | .app _ _ | .alloc .. | .set .. | .ref .. | .assign .. => false
+  -- a group of functions: counted as not pure for now, which keeps the proofs simple
+  | .letand .. => false
   | .letin _ a b | .binop _ a b | .cons a b | .get a b | .tryw a _ b => a.pure && b.pure
-  | .letrec _ _ _ b | .assert b | .len b | .listLen b | .deref b | .ctor _ b | .raise b => b.pure
+  | .letrec _ _ _ b | .assert b | .len b | .listLen b | .deref b | .ctor _ b
+  | .raise b => b.pure
   | .ite c t e | .matchList c t _ _ e | .ctorCase c _ _ t e => c.pure && t.pure && e.pure
 
 /-- The sub-expressions of `e`, in the order of the positions of `Loc`. -/
@@ -183,8 +213,8 @@ def ExprOf.kids : ExprOf α → List (ExprOf α)
   | .int _ | .bool _ | .unit | .var _ | .nil => []
   | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b =>
     [b]
-  | .app a b | .letin _ a b | .letrec _ _ a b | .binop _ a b | .cons a b | .get a b
-  | .assign a b | .alloc _ a b | .tryw a _ b => [a, b]
+  | .app a b | .letin _ a b | .letrec _ _ a b | .letand _ _ a b | .binop _ a b | .cons a b
+  | .get a b | .assign a b | .alloc _ a b | .tryw a _ b => [a, b]
   | .ite a b c | .matchList a b _ _ c | .set a b c | .ctorCase a _ _ b c => [a, b, c]
 
 /-- `e` as text. A name is written by `ToString`: a `Var` by its name in the source. -/
@@ -198,6 +228,7 @@ def ppExpr [ToString α] : ExprOf α → String
   | .lam x body    => s!"(fun {x} -> {ppExpr body})"
   | .letin x e1 e2 => s!"(let {x} = {ppExpr e1} in {ppExpr e2})"
   | .letrec f x e1 e2 => s!"(let rec {f} {x} = {ppExpr e1} in {ppExpr e2})"
+  | .letand f x e1 r => s!"(let rec {f} {x} = {ppExpr e1}{ppAnd r}"
   | .ite c t e     => s!"(if {ppExpr c} then {ppExpr t} else {ppExpr e})"
   | .nil           => "[]"
   | .cons a b      => s!"({ppExpr a} :: {ppExpr b})"
@@ -218,6 +249,12 @@ def ppExpr [ToString α] : ExprOf α → String
   | .tryw e k h     => s!"(try {ppExpr e} with {k} -> {ppExpr h})"
   | .ctorCase s c x h m =>
     s!"(match {ppExpr s} with {c} {x} -> {ppExpr h} | _ -> {ppExpr m})"
+where
+  /-- The rest `r` of a group `let rec f x = e and r`: ` and g y = e2 ... in e3)`. -/
+  ppAnd : ExprOf α → String
+    | .letand g y e r => s!" and {g} {y} = {ppExpr e}{ppAnd r}"
+    | .letrec g y e e2 => s!" and {g} {y} = {ppExpr e} in {ppExpr e2})"
+    | e => s!" in {ppExpr e})"
 
 instance [ToString α] : Repr (ExprOf α) := ⟨fun e _ => Std.Format.text (ppExpr e)⟩
 
@@ -473,6 +510,11 @@ def freeNames [BEq α] (bound : List α) : ExprOf α → List α
   | .lam x b => freeNames (x :: bound) b
   | .letin x a b => freeNames bound a ++ freeNames (x :: bound) b
   | .letrec f x a b => freeNames (f :: x :: bound) a ++ freeNames (f :: bound) b
+  -- the body `a` sees all the functions of the group. In `r`, each later function of the
+  -- group is bound where it is defined.
+  | .letand f x a r =>
+    freeNames (x :: ((ExprOf.letand f x a r).group.1.map (·.1)) ++ bound) a ++
+      freeNames (f :: bound) r
   | .matchList s n x xs c =>
     freeNames bound s ++ freeNames bound n ++ freeNames (x :: xs :: bound) c
   | .tryw a k h => freeNames bound a ++ freeNames (k :: bound) h
@@ -493,11 +535,108 @@ theorem mem_freeNames_cons [BEq α] [LawfulBEq α] {y x : α} (e : ExprOf α) :
     intro bound
     simp only [freeNames, List.contains_cons]
     grind
+  | letand g z a r iha ihr =>
+    -- `x` after other names `P`: the names of the group
+    have hmid : ∀ P B, y ∈ freeNames (P ++ x :: B) a ↔ y ≠ x ∧ y ∈ freeNames (P ++ B) a := by
+      intro P
+      induction P with
+      | nil => intro B; exact iha B
+      | cons p P ihP =>
+        intro B
+        simp only [List.cons_append, iha, ihP]
+        grind
+    intro bound
+    simp only [freeNames, List.mem_append, hmid, ihr]
+    grind
   | _ =>
     intro bound
     simp only [freeNames, List.mem_append]
     -- `simp` already proves the cases with a single sub-expression
     try grind
+
+/-- The names `P` bound above `e` are not free in `e`. -/
+theorem mem_freeNames_append [BEq α] [LawfulBEq α] {y : α} (e : ExprOf α) :
+    ∀ P B : List α, y ∈ freeNames (P ++ B) e ↔ y ∉ P ∧ y ∈ freeNames B e
+  | [], B => by simp
+  | p :: P, B => by
+    rw [List.cons_append, mem_freeNames_cons, mem_freeNames_append e P B]
+    simp only [List.mem_cons, not_or]
+    grind
+
+/-- A free name of the body of a function `(g, y, c)` of the group of `e` is its parameter
+    `y`, a function of the group, or a free name of `e`. -/
+theorem freeNames_group_body [BEq α] [LawfulBEq α] (e : ExprOf α) :
+    ∀ m ∈ e.group.1, ∀ z ∈ freeNames [] m.2.2,
+      z ∈ m.2.1 :: e.group.1.map (·.1) ∨ z ∈ freeNames [] e := by
+  induction e with
+  | letand f x a r _ ihr =>
+    intro m hm z hz
+    simp only [ExprOf.group, List.mem_cons] at hm
+    rcases hm with rfl | hm
+    · -- the body `a` of `f`
+      by_cases hin : z ∈ x :: (ExprOf.letand f x a r).group.1.map (·.1)
+      · exact .inl hin
+      · right
+        simp only [freeNames, List.mem_append]
+        left
+        rw [← List.append_nil (x :: _), List.cons_append, mem_freeNames_append]
+        exact ⟨by simpa using hin, hz⟩
+    · -- a body of a later function: free in `r`, or `f`
+      rcases ihr m hm z hz with h | h
+      · left
+        simp only [ExprOf.group, List.map_cons, List.mem_cons] at h ⊢
+        grind
+      · by_cases hzf : z = f
+        · left
+          simp [ExprOf.group, hzf]
+        · right
+          simp only [freeNames, List.mem_append, mem_freeNames_cons]
+          exact .inr ⟨hzf, h⟩
+  | letrec g y c e2 =>
+    intro m hm z hz
+    simp only [ExprOf.group, List.mem_singleton] at hm
+    subst hm
+    by_cases hin : z = y ∨ z = g
+    · left
+      simp only [ExprOf.group, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil]
+      grind
+    · right
+      simp only [freeNames, List.mem_append, mem_freeNames_cons]
+      grind
+  | _ =>
+    intro m hm
+    simp [ExprOf.group] at hm
+
+/-- A free name of the code after the group of `e` is a function of the group, or a free
+    name of `e`. -/
+theorem freeNames_group_rest [BEq α] [LawfulBEq α] (e : ExprOf α) :
+    ∀ z ∈ freeNames [] e.group.2, z ∈ e.group.1.map (·.1) ∨ z ∈ freeNames [] e := by
+  induction e with
+  | letand f x a r _ ihr =>
+    intro z hz
+    simp only [ExprOf.group] at hz
+    rcases ihr z hz with h | h
+    · left
+      simp only [ExprOf.group, List.map_cons, List.mem_cons]
+      exact .inr h
+    · by_cases hzf : z = f
+      · left
+        simp [ExprOf.group, hzf]
+      · right
+        simp only [freeNames, List.mem_append, mem_freeNames_cons]
+        exact .inr ⟨hzf, h⟩
+  | letrec g y c e2 =>
+    intro z hz
+    simp only [ExprOf.group] at hz
+    by_cases hzg : z = g
+    · left
+      simp [ExprOf.group, hzg]
+    · right
+      simp only [freeNames, List.mem_append, mem_freeNames_cons]
+      exact .inr ⟨hzg, hz⟩
+  | _ =>
+    intro z hz
+    exact .inr hz
 
 /-! ## The names of the frontends
 

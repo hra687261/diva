@@ -39,7 +39,7 @@ def rawIdent : P String := do
 
 /-- Reserved words that may not be used as identifiers. -/
 def keywords : List String :=
-  ["let", "in", "fun", "if", "then", "else", "true", "false", "rec",
+  ["let", "in", "fun", "if", "then", "else", "true", "false", "rec", "and",
    "match", "with", "mod", "not", "assert", "_",
    "for", "to", "do", "done", "while", "raise", "try"]
 
@@ -113,6 +113,16 @@ def lamsLoc (sp : Span) : List String → Loc → Loc
   | [], bl => bl
   | _ :: xs, bl => .node sp [lamsLoc sp xs bl]
 
+/-- `let rec ... and ... in e2` as a chain: `letand` for each function, `letrec` for the
+    last one. `sp` is the span of the whole expression. -/
+def groupChain (sp : Span) (e2 : Src.LExpr) :
+    List (String × String × Src.Expr × Loc) → Src.LExpr
+  | [] => e2
+  | [(g, y, c, cl)] => ⟨.letrec g y c e2.expr, .node sp [cl, e2.loc]⟩
+  | (g, y, c, cl) :: rest =>
+    let r := groupChain sp e2 rest
+    ⟨.letand g y c r.expr, .node sp [cl, r.loc]⟩
+
 /-- The current position, in bytes from the start of the source. -/
 def pos : P Nat := do return (← getPos).byteIdx
 
@@ -157,13 +167,35 @@ partial def binding : P (Src.Binding × Loc) := do
   | true, [], .lam x rhs' => return (.recFn f x rhs', rhs.loc.kid 0)
   | true, [], _ => throwUnexpected -- `let rec` must define a function
 
-/-- `let x = e1 in e2` -/
+/-- `and g y z = e`, a function after the first one in `let rec ... and ...`: its name, its
+    first parameter, and its body after that parameter, with the positions of the body. -/
+partial def andFn : P (String × String × Src.Expr × Loc) := do
+  let s ← pos
+  keyword "and"
+  let f ← binderTok
+  let ps := (← takeMany binderTok).toList
+  symbol "="
+  let rhs ← seqExpr
+  let sp ← spanFrom s
+  match ps, rhs.expr with
+  | x :: ps, _ => return (f, x, lams ps rhs.expr, lamsLoc sp ps rhs.loc)
+  | [], .lam x rhs' => return (f, x, rhs', rhs.loc.kid 0)
+  | [], _ => throwUnexpected -- the function must have a parameter
+
+/-- `let x = e1 in e2`, or `let rec f x = e1 and g y = e2 ... in e3`. The functions of a
+    `let rec ... and ...` call each other: they make a chain of `letand` that ends with a
+    `letrec` (`ExprOf.group`). -/
 partial def letinxpr : P Src.LExpr := do
   let s ← pos
   let (b, bl) ← binding
+  let more ← if b matches .recFn .. then do pure (← takeMany andFn).toList else pure []
   keyword "in"
   let e2 ← seqExpr
-  return ⟨b.bind e2.expr, .node (← spanFrom s) [bl, e2.loc]⟩
+  let sp ← spanFrom s
+  match b with
+  | .recFn f x a =>
+    return groupChain sp e2 ((f, x, a, bl) :: more)
+  | _ => return ⟨b.bind e2.expr, .node sp [bl, e2.loc]⟩
 
 /-- `fun x y -> e` -/
 partial def funExpr : P Src.LExpr := do

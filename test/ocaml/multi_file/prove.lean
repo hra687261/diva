@@ -34,7 +34,7 @@ theorem Lib.next₉_correct : Lib.next₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Lib.next₉_body⟩
 
 /-- `Lib.add`, which has no contract. -/
-def Lib.add₁₆_val : Value := .clos none ⟨11, "x"⟩ (.letin ⟨15, "_"⟩ (.assign (.var ⟨6, "Lib.total"⟩) (.letin ⟨12, "%t2"⟩ (.app (.var ⟨9, "Lib.next"⟩) (.var ⟨11, "x"⟩)) (.letin ⟨13, "%t1"⟩ (.deref (.var ⟨6, "Lib.total"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "%t1"⟩) (.var ⟨12, "%t2"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (.deref (.var ⟨6, "Lib.total"⟩))) [(⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))]
+def Lib.add₁₆_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨15, "_"⟩ (.assign (.var ⟨6, "Lib.total"⟩) (.letin ⟨12, "%t2"⟩ (.app (.var ⟨9, "Lib.next"⟩) (.var ⟨11, "x"⟩)) (.letin ⟨13, "%t1"⟩ (.deref (.var ⟨6, "Lib.total"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "%t1"⟩) (.var ⟨12, "%t2"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (.deref (.var ⟨6, "Lib.total"⟩))) [(⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))]
 
 /-- `let twice x = ...`, with its contract. -/
 def twice₁₈_fn : RecFun where

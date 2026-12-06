@@ -34,7 +34,7 @@ theorem sum₆_correct : sum₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sum₆_body⟩
 
 /-- `next32`, which has no contract. -/
-def next32₁₃_val : Value := .clos none ⟨11, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "x"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) [(⟨6, "sum"⟩, sum₆_fn.clos)]
+def next32₁₃_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "x"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) [(⟨6, "sum"⟩, sum₆_fn.clos)]
 
 /-- The proof obligation of the top-level expression `(let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/

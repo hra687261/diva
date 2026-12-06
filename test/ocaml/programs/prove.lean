@@ -7,16 +7,16 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `length`, which has no contract. -/
-def length₆_val : Value := .clos (some ⟨6, "length"⟩) ⟨7, "%t1"⟩ (.matchList (.var ⟨7, "%t1"⟩) (.int 0) ⟨8, "_"⟩ ⟨9, "t"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨6, "length"⟩) (.var ⟨9, "t"⟩))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) []
+def length₆_val : Value := .clos [(⟨6, "length"⟩, ⟨7, "%t1"⟩, (.matchList (.var ⟨7, "%t1"⟩) (.int 0) ⟨8, "_"⟩ ⟨9, "t"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨6, "length"⟩) (.var ⟨9, "t"⟩))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))] ⟨7, "%t1"⟩ (.matchList (.var ⟨7, "%t1"⟩) (.int 0) ⟨8, "_"⟩ ⟨9, "t"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨6, "length"⟩) (.var ⟨9, "t"⟩))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) []
 
 /-- `head`, which has no contract. -/
-def head₁₄_val : Value := .clos none ⟨11, "l"⟩ (.matchList (.var ⟨11, "l"⟩) (.raise (.ctor "Empty" .unit)) ⟨12, "x"⟩ ⟨13, "_"⟩ (.var ⟨12, "x"⟩)) [(⟨6, "length"⟩, length₆_val)]
+def head₁₄_val : Value := .clos [] ⟨11, "l"⟩ (.matchList (.var ⟨11, "l"⟩) (.raise (.ctor "Empty" .unit)) ⟨12, "x"⟩ ⟨13, "_"⟩ (.var ⟨12, "x"⟩)) [(⟨6, "length"⟩, length₆_val)]
 
 /-- `safe_head`, which has no contract. -/
-def safe_head₁₈_val : Value := .clos none ⟨15, "l"⟩ (.tryw (.app (.var ⟨14, "head"⟩) (.var ⟨15, "l"⟩)) ⟨16, "%exn"⟩ (.ctorCase (.var ⟨16, "%exn"⟩) "Empty" ⟨17, "_"⟩ (.int 0) (.raise (.var ⟨16, "%exn"⟩)))) [(⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
+def safe_head₁₈_val : Value := .clos [] ⟨15, "l"⟩ (.tryw (.app (.var ⟨14, "head"⟩) (.var ⟨15, "l"⟩)) ⟨16, "%exn"⟩ (.ctorCase (.var ⟨16, "%exn"⟩) "Empty" ⟨17, "_"⟩ (.int 0) (.raise (.var ⟨16, "%exn"⟩)))) [(⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
 
 /-- `sum_to`, which has no contract. -/
-def sum_to₂₈_val : Value := .clos none ⟨19, "n"⟩ (.letin ⟨20, "s"⟩ (.ref 0 (.int 0)) (.letin ⟨27, "_"⟩ (.letin ⟨21, "%lo"⟩ (.int 1) (.letin ⟨22, "%hi"⟩ (.var ⟨19, "n"⟩) (.letrec ⟨23, "%for"⟩ ⟨24, "i"⟩ (.ite (.binop .le (.var ⟨24, "i"⟩) (.var ⟨22, "%hi"⟩)) (.letin ⟨26, "_"⟩ (.assign (.var ⟨20, "s"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨20, "s"⟩)) (.var ⟨24, "i"⟩)) (.letin ⟨25, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨23, "%for"⟩) (.binop .add (.var ⟨24, "i"⟩) (.int 1)))) .unit) (.app (.var ⟨23, "%for"⟩) (.var ⟨21, "%lo"⟩))))) (.deref (.var ⟨20, "s"⟩)))) [(⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
+def sum_to₂₈_val : Value := .clos [] ⟨19, "n"⟩ (.letin ⟨20, "s"⟩ (.ref 0 (.int 0)) (.letin ⟨27, "_"⟩ (.letin ⟨21, "%lo"⟩ (.int 1) (.letin ⟨22, "%hi"⟩ (.var ⟨19, "n"⟩) (.letrec ⟨23, "%for"⟩ ⟨24, "i"⟩ (.ite (.binop .le (.var ⟨24, "i"⟩) (.var ⟨22, "%hi"⟩)) (.letin ⟨26, "_"⟩ (.assign (.var ⟨20, "s"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨20, "s"⟩)) (.var ⟨24, "i"⟩)) (.letin ⟨25, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨23, "%for"⟩) (.binop .add (.var ⟨24, "i"⟩) (.int 1)))) .unit) (.app (.var ⟨23, "%for"⟩) (.var ⟨21, "%lo"⟩))))) (.deref (.var ⟨20, "s"⟩)))) [(⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
 
 /-- `let rec fact n = ...`, with its contract. -/
 def fact₂₉_fn : RecFun where

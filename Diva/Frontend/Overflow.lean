@@ -72,6 +72,10 @@ def check (t : IntType) : Src.Expr → Loc → Except (Int × Span) Src.LExpr
     let b ← check t b (l.kid 0)
     let e2 ← check t e2 (l.kid 1)
     return ⟨.letrec f x b.expr e2.expr, .node l.span [b.loc, e2.loc]⟩
+  | .letand f x b r, l => do
+    let b ← check t b (l.kid 0)
+    let r ← check t r (l.kid 1)
+    return ⟨.letand f x b.expr r.expr, .node l.span [b.loc, r.loc]⟩
   | .ite c a b, l => do
     let c ← check t c (l.kid 0)
     let a ← check t a (l.kid 1)

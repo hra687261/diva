@@ -14,9 +14,10 @@ inductive Value where
   | int  : Int → Value
   | bool : Bool → Value
   | unit : Value
-  | clos : Option Var → Var → Expr → List (Var × Value) → Value
-  -- `fun x -> body` with its captured env. The first field is `some f` for the
-  -- recursive function `f` (from `let rec f x = body`), `none` otherwise.
+  | clos : Group → Var → Expr → List (Var × Value) → Value
+  -- `fun x -> body` with its captured env. The first field is the group of functions
+  -- that the body may call by name: `[]` for a `fun`, `[(f, x, body)]` for `let rec f x =
+  -- body`, and all the functions of `let rec ... and ...`.
   | nil  : Value
   | cons : Value → Value → Value
   | arr  : Nat → Value  -- the address of an array in the store
@@ -120,14 +121,15 @@ def assignV (μ : Store) : Value → Value → Outcome × Store
     | none => (.err .outOfBounds, μ)
   | _, _ => (.err .typeError, μ)
 
-/-- The call environment of a function. Calling `clos s x body ρ` on `va` extends
-the env `ρ` with `x := va`.
-If the function is recursive (`s = some f`), it also rebinds `f` to the closure
-itself, so the body can call `f` again. -/
-def callEnv (s : Option Var) (x : Var) (body : Expr) (ρ : Env) (va : Value) : Env :=
-  match s with
-  | none   => (x, va) :: ρ
-  | some f => (x, va) :: (f, .clos (some f) x body ρ) :: ρ
+/-- The environment `ρ`, with each function of the group `fs` bound to its closure. -/
+@[simp] def groupEnv (fs : Group) (ρ : Env) : Env :=
+  fs.map (fun (g, y, c) => (g, .clos fs y c ρ)) ++ ρ
+
+/-- The call environment of a function. Calling `clos fs x body ρ` on `va` extends
+the env `ρ` with `x := va`, and with the functions of the group `fs`, so that the body
+can call them. -/
+def callEnv (fs : Group) (x : Var) (body : Expr) (ρ : Env) (va : Value) : Env :=
+  (x, va) :: groupEnv fs ρ
 
 def Value.isClos : Value → Bool
   | .clos .. => true
@@ -167,7 +169,10 @@ def Err.isExn : Err → Bool
   | _ => false
 
 /-- Big-step semantics: `Eval ρ μ e r μ'` means `e`, run in `ρ` from store `μ`,
-gives `r` and store `μ'`. Evaluation is left to right; errors propagate. -/
+gives `r` and store `μ'`. Evaluation is left to right. Errors propagate.
+
+A group `let rec ... and ...` is a chain of `letand` ending with a `letrec`. The rule
+`letand` evaluates the whole chain at once, so the final `letrec` is never evaluated alone. -/
 inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
   | int  : Eval ρ μ (.int n) (.ok (.int n)) μ
   | bool : Eval ρ μ (.bool b) (.ok (.bool b)) μ
@@ -175,9 +180,14 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
   | nil  : Eval ρ μ .nil (.ok .nil) μ
   | var  : ρ.lookup x = some v → Eval ρ μ (.var x) (.ok v) μ
   | varErr : ρ.lookup x = none → Eval ρ μ (.var x) (.err .unbound) μ
-  | lam  : Eval ρ μ (.lam x body) (.ok (.clos none x body ρ)) μ
+  | lam  : Eval ρ μ (.lam x body) (.ok (.clos [] x body ρ)) μ
   | letrec {f x e1 ρ μ e2 r μ'} :
-    Eval ((f, .clos (some f) x e1 ρ) :: ρ) μ e2 r μ' → Eval ρ μ (.letrec f x e1 e2) r μ'
+    Eval ((f, .clos [(f, x, e1)] x e1 ρ) :: ρ) μ e2 r μ' → Eval ρ μ (.letrec f x e1 e2) r μ'
+  -- the whole group that the chain starts, then the code after it (`ExprOf.group`)
+  | letand {f x e1 rest ρ μ r μ'} :
+    Eval (groupEnv (ExprOf.letand f x e1 rest).group.1 ρ) μ (ExprOf.letand f x e1 rest).group.2
+      r μ' →
+    Eval ρ μ (.letand f x e1 rest) r μ'
   | app  :
     Eval ρ μ f (.ok (.clos s x body ρ')) μ₁ → Eval ρ μ₁ a (.ok va) μ₂ →
     Eval (callEnv s x body ρ' va) μ₂ body r μ₃ →
@@ -323,6 +333,9 @@ theorem Eval.deterministic {ρ : Env} {μ : Store} {e : Expr} {r₁ r₂ : Outco
   case letrec h₂ =>
     cases h₂ with
     | letrec h2 => exact h₂ h2
+  case letand ih =>
+    cases h₂ with
+    | letand h2 => exact ih h2
   case app ihf iha ihb =>
     cases h₂ with
     | app hf ha hb => cases ihf hf; cases iha ha; exact ihb hb

@@ -34,7 +34,7 @@ theorem Lib.twice₈_correct : Lib.twice₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Lib.twice₈_body⟩
 
 /-- `Lib.ratio`, which has no contract. -/
-def Lib.ratio₁₃_val : Value := .clos none ⟨10, "n"⟩ (.lam ⟨11, "d"⟩ (.letin ⟨4, "%r"⟩ (.binop .div (.var ⟨10, "n"⟩) (.var ⟨11, "d"⟩)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) [(⟨8, "Lib.twice"⟩, Lib.twice₈_fn.clos)]
+def Lib.ratio₁₃_val : Value := .clos [] ⟨10, "n"⟩ (.lam ⟨11, "d"⟩ (.letin ⟨4, "%r"⟩ (.binop .div (.var ⟨10, "n"⟩) (.var ⟨11, "d"⟩)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) [(⟨8, "Lib.twice"⟩, Lib.twice₈_fn.clos)]
 
 /-- The proof obligation of the top-level expression `(let a = (Lib.twice 12) in (let _ = ((Lib.ratio a) (let %r = (a - 24) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in ()))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/

@@ -43,6 +43,7 @@ def expr : Expr → String
   | .lam x b => s!"(.lam {var x} {expr b})"
   | .letin x a b => s!"(.letin {var x} {expr a} {expr b})"
   | .letrec f x a b => s!"(.letrec {var f} {var x} {expr a} {expr b})"
+  | .letand f x a b => s!"(.letand {var f} {var x} {expr a} {expr b})"
   | .ite c t e => s!"(.ite {expr c} {expr t} {expr e})"
   | .binop op a b => s!"(.binop {binOp op} {expr a} {expr b})"
   | .nil => ".nil"
