@@ -112,7 +112,7 @@ fn boolean(at: Span, b: bool) -> Expr {
 
 /// The macros of the standard library that the frontend knows.
 enum StdMacro {
-    /// `panic!` and `unreachable!`
+    /// `panic!`, `unreachable!`, `todo!` and `unimplemented!`
     Panic,
     Assert,
 }
@@ -120,7 +120,7 @@ enum StdMacro {
 impl StdMacro {
     fn of(path: &syn::Path) -> Option<StdMacro> {
         let name = path.get_ident()?;
-        if name == "panic" || name == "unreachable" {
+        if name == "panic" || name == "unreachable" || name == "todo" || name == "unimplemented" {
             Some(StdMacro::Panic)
         } else if name == "assert" {
             Some(StdMacro::Assert)
@@ -415,15 +415,15 @@ impl Lower<'_> {
         Ok(Loop { invariants, body })
     }
 
-    /// A call of `panic!`, `unreachable!` or `assert!`. `invariant!` is only at the start of a
-    /// loop (`loop_body`).
+    /// A call of `panic!`, `unreachable!`, `todo!`, `unimplemented!` or `assert!`.
+    /// `invariant!` is only at the start of a loop (`loop_body`).
     fn macro_call(&mut self, m: &syn::Macro) -> Result<(Kind, Ty)> {
         let at = m.span();
         if matches!(self.krate.contract_item(self.module, &m.path), Some(ContractItem::Invariant)) {
             return unsupported(at, "`invariant!` here (only at the start of the body of a loop)");
         }
         let Some(mac) = StdMacro::of(&m.path) else {
-            return unsupported(at, "this macro (only `panic!`, `unreachable!` and `assert!`, for now)");
+            return unsupported(at, "this macro (only `panic!`, `unreachable!`, `todo!`, `unimplemented!` and `assert!`, for now)");
         };
         let args: Vec<syn::Expr> = match m.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated) {
             Ok(args) => args.into_iter().collect(),

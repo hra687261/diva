@@ -1135,15 +1135,18 @@ def cCmd : Cmd :=
 
 def rustCmd : Cmd :=
   let (run, print, check, prove) := (runCmd .rust, printCmd .rust, checkCmd .rust, proveCmd .rust)
+  let (spec, synth) := (specCmd .rust, synthCmd .rust)
   `[Cli|
   rust VIA runDiva;
-  "Run a command on a Rust file that rustc accepts: DIVA's Rust frontend translates it \
+  "Run a command on a Rust crate that rustc accepts: DIVA's Rust frontend translates it \
    (see `frontend/rust`). Only a small part of Rust is supported. (WIP)"
   SUBCOMMANDS:
     run;
     print;
     check;
-    prove
+    prove;
+    spec;
+    synth
 ]
 
 def divaCmd : Cmd :=

@@ -1,0 +1,46 @@
+$ diva rust run synth.rs
+runtime error: assertion failed
+[exit 1]
+
+$ diva rust print synth.rs
+(let max = (fun a -> (fun b -> (assert false))) in ((max 3) 4))
+[exit 0]
+
+$ diva rust check synth.rs
+synth.rs:9:5-11: `todo!()` may fail (in the call `max(3, 4)`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean synth.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`max` may fail, or break a `requires` or a loop invariant
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := a₆
+ b := b₇
+[exit 1]
+
+$ diva rust synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.rs
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  max: if a > b a else b
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: a
+rejected by Lean
+  `max` may not meet its contract
+round 3: the oracle proposes
+  max: if a > b { a } else { b }
+accepted
+
+wrote synth.new
+[exit 0]
+

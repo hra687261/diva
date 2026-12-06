@@ -1,0 +1,78 @@
+$ diva rust run Cargo.toml
+4
+[exit 0]
+
+$ diva rust print Cargo.toml
+(let lib::inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (lib::inc x))) in (next 3)))
+[exit 0]
+
+$ diva rust check Cargo.toml
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean Cargo.toml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`lib::inc` may fail, or break a `requires` or a loop invariant
+multi_spec.rs:9:15-24: `next` may not meet `r == x + 1`
+prove.lean:30:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:30:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 99
+  a - b ≥ 0
+where
+ a := x₉
+ b := m✝
+[exit 1]
+
+$ diva rust spec --oracle ./llm.sh --lean prove.lean -o - Cargo.toml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  lib::inc: #[diva_contracts::requires(0 <= x && x < 100)]
+#[diva_contracts::ensures(|r| r == x + 1)]
+accepted: `lib::inc`
+
+1 of 1 functions have a proved contract: `lib::inc`.
+Lean proves the whole program.
+
+`multi_spec.rs`:
+
+```
+// `spec` on a crate of two files: `next` calls `inc` of the module `lib`, in `lib.rs`,
+// which has no contract. The mock LLM `llm.sh` writes it, and DIVA puts it in `lib.rs`.
+
+mod lib;
+
+use diva_contracts::{ensures, requires};
+
+#[requires(0 <= x && x < 100)]
+#[ensures(|r| r == x + 1)]
+fn next(x: i32) -> i32 {
+    lib::inc(x)
+}
+
+fn main() {
+    std::process::exit(next(3));
+}
+```
+
+`lib.rs`:
+
+```
+// The module `lib` of `multi_spec.rs`.
+
+#[diva_contracts::requires(0 <= x && x < 100)]
+#[diva_contracts::ensures(|r| r == x + 1)]
+pub fn inc(x: i32) -> i32 {
+    x + 1
+}
+```
+[exit 0]
+

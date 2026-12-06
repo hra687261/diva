@@ -155,8 +155,8 @@ contract holds. DIVA then writes the changed files in place, or to `-o FILE`. Th
 the program stays as it was. The examples below use the oracles of the tests, scripts that give fixed
 answers.
 
-`synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C,
-as `max` in [synth.c](test/c/synth/synth.c):
+`synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C
+and `todo!()` in Rust, as `max` in [synth.c](test/c/synth/synth.c):
 ```c
 /*@ ensures \result >= a && \result >= b && (\result == a || \result == b); */
 int max(int a, int b) { assert(0); }
@@ -379,7 +379,7 @@ int inc(int x);
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file |
-| `diva rust CMD FILE.rs` | `run`, `print`, `check` and `prove` on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts) |
+| `diva rust CMD FILE.rs` | `run`, `print`, `check`, `prove`, `spec` and `synth` on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts) |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions

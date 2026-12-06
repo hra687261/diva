@@ -17,9 +17,9 @@ contracts of the functions that `f` calls. Here an oracle (an LLM) writes them.
 - `prompt` is the question: the program, the functions that need a contract, and
   why the previous answer was rejected.
 - `consult` asks for all the missing contracts, adds them to the source
-  (`contractEdits`), and checks each one with Lean (`checkContracts`). In C, it also asks for
-  the invariants of the loops that Lean needs (`invariantEdits`). It keeps each
-  contract that Lean proves, and asks again for the others, at most `rounds` times. It
+  (`contractEdits`), and checks each one with Lean (`checkContracts`). In C and Rust, it
+  also asks for the invariants of the loops that Lean needs (`invariantEdits`). It keeps
+  each contract that Lean proves, and asks again for the others, at most `rounds` times. It
   rejects a `requires` that no value meets, when Lean proves it (`Prove.neverHolds`).
 
 `changes` rejects an answer that changes the code or the user's contracts. So Lean
@@ -68,14 +68,14 @@ def toSpecify (items : List Item) : List Var :=
   if noContract items then functions items else calledWithoutContract items
 
 /-- `cs` maps function names to new contracts. The edits insert each contract before
-    its function in C, after it otherwise. Error if a name of `cs` isn't a function
+    its function in C and Rust, after it otherwise. Error if a name of `cs` isn't a function
     without a contract. -/
 def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
     (cs : List (String × String)) : Except String (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
     match items.find? fun (i, _) => !hasContract i && functions [i] == [f] with
     | some (_, loc) => match l with
-      | .c => pure (Splice.before loc.span.start text)
+      | .c | .rust => pure (Splice.before loc.span.start text)
       | _ => pure (Splice.after src loc.span.stop text)
     | none => throw s!"`{f}` isn't a function without a contract"
 
@@ -85,7 +85,8 @@ def loopsWithoutInvariant (i : Src.Item) : List Nat :=
   i.info.bareLoops.mergeSort
 
 /-- `invs` maps function names to the invariants of their loops without invariant, one per
-    loop, in the order of the file. The edits insert each one just before its loop. -/
+    loop, in the order of the file. The edits insert each one at its place: the byte of
+    `ItemInfo.bareLoops`. -/
 def invariantEdits (src : String) (items : List (Src.Item × Loc))
     (invs : List (String × List String)) : Except String (List Splice.Edit) := do
   let edits ← invs.mapM fun (f, texts) => do
@@ -120,26 +121,41 @@ or structs. A contract is an ACSL comment just before its function:
       ensures \\result >= 0 && (\\result == x || \\result == -x); */
   int abs(int x) { if (x < 0) return -x; return x; }"
   | .rust => "DIVA proves that Rust functions meet their contracts. It supports a small
-part of Rust: functions on integers and booleans, with `if`, calls and recursion."
+part of Rust: functions on integers and booleans, with `if`, loops, calls and recursion.
+A contract is a list of attributes of the crate `diva_contracts` just before its
+function. `requires` names the parameters, and `ensures` names the result in a closure:
 
-/-- Where a contract goes in the language `l`: before its function in C, after it
+  #[diva_contracts::requires(x > -1000)]
+  #[diva_contracts::ensures(|r| r >= 0 && (r == x || r == -x))]
+  fn abs(x: i32) -> i32 { if x < 0 { -x } else { x } }"
+
+/-- Where a contract goes in the language `l`: before its function in C and Rust, after it
     otherwise. -/
 def place : Lang → String
-  | .c => "before"
+  | .c | .rust => "before"
   | _ => "after"
 
 /-- An example contract of `f x` in the language `l`. -/
 def contractExample : Lang → String
   | .c => "/*@ ensures \\result > x; */"
+  | .rust => "#[diva_contracts::ensures(|r| r > x)]"
   | _ => "(*@ r = f x ensures r > x *)"
 
 /-- An example answer: `texts` under the key `key`, as JSON. -/
 def example_ (key : String) (texts : List (String × String)) : String :=
   (Lean.Json.mkObj [(key, Lean.Json.mkObj (texts.map fun (f, t) => (f, Lean.Json.str t)))]).compress
 
-/-- An example of a loop invariant in the language `l`. Only C has loop invariants. -/
+/-- An example of a loop invariant in the language `l`. Only C and Rust have loop
+    invariants. -/
 def invariantExample : Lang → String
+  | .rust => "diva_contracts::invariant!(0 <= i && i <= n);"
   | _ => "/*@ loop invariant 0 <= i && i <= n; */"
+
+/-- Where a loop invariant goes in the language `l`: in Rust, at the start of the body of
+    its loop (`ItemInfo.bareLoops`), and in C, just before its loop. -/
+def invariantPlace : Lang → String
+  | .rust => "at the start of the body of its loop"
+  | _ => "just before its loop"
 
 /-- The question about `src`, in the language `l`. `need`: the functions that need a
     contract. `loops`: the functions whose loops need an invariant, with the number of
@@ -164,7 +180,7 @@ DIVA puts each contract {place l} its function.
       s!"
 Lean can't prove these functions without loop invariants: {counts} without one. A loop
 invariant holds before each iteration of its loop. Write one for each of these loops, in
-the order of the file. DIVA puts each one just before its loop.
+the order of the file. DIVA puts each one {invariantPlace l}.
 "
   -- the example answer: a contract, and invariants if loops need them
   let example_ := Lean.Json.mkObj (

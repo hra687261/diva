@@ -1,0 +1,11 @@
+[package]
+name = "multi_spec"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "multi_spec"
+path = "multi_spec.rs"
+
+[dependencies]
+diva-contracts = { path = "../../../frontend/rust/diva-contracts" }

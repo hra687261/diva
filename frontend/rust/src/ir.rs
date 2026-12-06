@@ -184,6 +184,13 @@ pub enum Stmt {
 }
 
 impl Stmt {
+    pub fn span(&self) -> Span {
+        match self {
+            Stmt::Let { span, .. } => *span,
+            Stmt::Expr(e) => e.span,
+        }
+    }
+
     /// The expression of the statement.
     pub fn expr(&self) -> &Expr {
         match self {

@@ -215,7 +215,7 @@ struct Emit<'a> {
     /// The name of each function `%loop`, with the types of its parameters.
     loops: Vec<(String, Vec<Ty>)>,
     invariants: Vec<(String, Vec<Sexp>)>,
-    /// The start of each loop without `invariant!`.
+    /// Where the code of the body of each loop without `invariant!` starts.
     bare_loops: Vec<usize>,
 }
 
@@ -484,9 +484,19 @@ impl<'a> Emit<'a> {
         }
     }
 
-    /// Records the loop `%loop` named `ln`, at `at`, whose parameters are the locals
-    /// `params`: the types of its parameters, and its invariants or its start.
-    fn record_loop(&mut self, ln: &str, at: At, l: &Loop, params: &[LocalId]) {
+    /// The byte where the code of the body `b` of a loop starts: its first statement, or its
+    /// value, or its `}` if it is empty. `spec` puts the invariants there.
+    fn body_start(&self, b: &Block) -> usize {
+        let first = b.stmts.first().map(Stmt::span).or(b.value.as_ref().map(|v| v.span));
+        match first {
+            Some(span) => self.at(span).0,
+            None => self.at(b.span).1 - 1,
+        }
+    }
+
+    /// Records the loop `%loop` named `ln`, whose parameters are the locals `params`: the
+    /// types of its parameters, and its invariants, or where `spec` puts them.
+    fn record_loop(&mut self, ln: &str, l: &Loop, params: &[LocalId]) {
         let tys = if params.is_empty() {
             vec![Ty::Unit]
         } else {
@@ -494,7 +504,7 @@ impl<'a> Emit<'a> {
         };
         self.loops.push((ln.to_string(), tys));
         if l.invariants.is_empty() {
-            self.bare_loops.push(at.0);
+            self.bare_loops.push(self.body_start(&l.body));
         } else {
             let ts = l.invariants.iter().map(|t| self.term(t)).collect();
             self.invariants.push((ln.to_string(), ts));
@@ -509,7 +519,7 @@ impl<'a> Emit<'a> {
         let params: Vec<LocalId> = e.assigned.iter().copied().collect();
         let xs = self.names(params.iter().copied());
         let ln = self.fresh("%loop");
-        self.record_loop(&ln, at, l, &params);
+        self.record_loop(&ln, l, &params);
         let again = call(at, &ln, &xs);
         let exit = next.code(at);
         let c = match c {
@@ -533,7 +543,7 @@ impl<'a> Emit<'a> {
         params.extend(e.assigned.iter().copied());
         let xs = self.names(params.iter().copied());
         let ln = self.fresh("%loop");
-        self.record_loop(&ln, at, l, &params);
+        self.record_loop(&ln, l, &params);
         let exit = next.code(at);
         let x = &xs[0];
         let others = || xs[1..].iter().map(|y| var(at, y));
@@ -631,12 +641,15 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     }
     // a function without parameters takes `()`
     let first = names.first().map_or("_", |x| x.as_str());
+    hints.extend((f.params > 0).then(|| hint(at, 0)));
     let mut item = if f.calls.contains(&id) {
-        let Sexp::Node { at: body, .. } = code else { unreachable!("the code of a body is a node") };
-        hints.extend((f.params > 0).then(|| hint(body, 0)));
+        // the code gets the bytes of the whole function, as in C: `spec` puts a contract
+        // before them, and the type of the first parameter is keyed by them
+        if let Sexp::Node { at: body, .. } = &mut code {
+            *body = at;
+        }
         vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code]
     } else {
-        hints.extend((f.params > 0).then(|| hint(at, 0)));
         vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)]
     };
     item.extend(f.contract.as_ref().map(|c| emit.contract(c)));

@@ -1,0 +1,48 @@
+$ diva rust run spec_loop.rs
+5
+[exit 0]
+
+$ diva rust print spec_loop.rs
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let i = 0 in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i)) else (%join i)) in (%loop i)))))) in (count 5))
+[exit 0]
+
+$ diva rust check spec_loop.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean spec_loop.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`count` has a loop without an invariant: `prove` uses the invariant `True`
+spec_loop.rs:8:15-20: `count` may not meet `r == n`
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  a - b ≤ -1
+where
+ a := n₆
+ b := m✝
+[exit 1]
+
+$ diva rust spec --oracle ./llm.sh --lean prove.lean -o spec_loop.new spec_loop.rs
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  count, loop 1: diva_contracts::invariant!(0 <= i);
+rejected `count`: Lean can't prove that the function meets its contract
+round 2: the oracle proposes
+  count, loop 1: diva_contracts::invariant!(0 <= i && i <= n);
+accepted: `count`
+
+1 of 1 functions have proved loop invariants: `count`.
+Lean proves the whole program.
+
+wrote spec_loop.new
+[exit 0]
+

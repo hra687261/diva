@@ -424,14 +424,15 @@ structure ItemInfoOf (α : Type) where
   /-- The type of the result of the function, of the top-level expression, or of the value
       of a global variable, if known. -/
   result : Option Ty := none
-  /-- The loops of C in the item: the name of the function `%loop` of each loop, with the
-      types of its parameters, in order. -/
+  /-- The loops of C and Rust in the item: the name of the function `%loop` of each loop,
+      with the types of its parameters, in order. -/
   loops : List (α × List Ty) := []
-  /-- The join points of C in the item: the functions `%join` that end the branches of an
-      `if` (`C.join`). -/
+  /-- The join points of C and Rust in the item: the functions `%join` that end the
+      branches of an `if` (`C.join`). -/
   joins : List α := []
-  /-- The loops of C in the item that have no `loop invariant`: the byte where each one
-      starts. `spec` asks the oracle for their invariants. -/
+  /-- The loops of C and Rust in the item that have no invariant: the byte where `spec`
+      puts the invariant of each one. In C, the loop starts there. In Rust, the code of the
+      body of the loop starts there. `spec` asks the oracle for their invariants. -/
   bareLoops : List Nat := []
   deriving Inhabited, BEq
 

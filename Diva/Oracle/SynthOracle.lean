@@ -72,11 +72,13 @@ def changes (us ls : List Src.Item) : Option String :=
 /-- The body of a stub in the language `l`. -/
 def stubBody : Lang → String
   | .c => "{ assert(0); }"
+  | .rust => "todo!()"
   | _ => "assert false"
 
 /-- An example body of `f x` in the language `l`. -/
 def bodyExample : Lang → String
   | .c => "{ if (x < 0) return -x; return x; }"
+  | .rust => "if x < 0 { -x } else { x }"
   | _ => "if x < 0 then 0 - x else x"
 
 /-- The question about `src`, in the language `l`. `fs`: its stubs. `previous`: the
