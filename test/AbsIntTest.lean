@@ -40,7 +40,13 @@ private def analyse (s : String) : Option String :=
 #guard analyse "if x >= 7 then 0 else x"         = some "[0, 6]"
 #guard analyse "if x < 20 then x else 100"       = some "[0, 10]"  -- else is dead
 #guard analyse "if x > 10 then 1 else 2"         = some "2"        -- then is dead
-#guard analyse "if x + 1 < 5 then x else 0"      = some "[0, 10]"  -- only atoms narrow
+-- a constant added to a side moves to the other side: `x + 1 < 5` is `x < 4`
+#guard analyse "if x + 1 < 5 then x else 0"      = some "[0, 3]"
+#guard analyse "if 1 + x < 5 then x else 0"      = some "[0, 3]"
+#guard analyse "if x - 1 <= 5 then x else 0"     = some "[0, 6]"
+#guard analyse "if 8 < x + 2 then x else 7"     = some "[7, 10]"
+#guard analyse "if x < 0 - 5 + 9 then x else 0"  = some "[0, 3]"  -- `0 - 5 + 9` is `4`
+#guard analyse "if x + x < 5 then x else 0"      = some "[0, 10]" -- `x` isn't a constant
 #guard analyse "let y = x in if y < x then y else 0" = some "[0, 9]"
 
 -- other kinds of values

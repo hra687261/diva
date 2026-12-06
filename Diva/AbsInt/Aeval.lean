@@ -12,8 +12,8 @@ compares in each branch, and a branch that can't be taken is skipped. `l = r`
 narrows only in the branch where it holds, and `l <> r` only in the branch where
 it doesn't: there, both sides keep only the values they share. A branch where
 `l ≠ r` on integers is analysed twice: with `l < r`, then with `r < l`. Only
-variables and constants are looked at in the comparison: `x < 5` narrows `x`,
-`x + 1 < 5` doesn't.
+variables and constants narrow, but a constant added to a side moves to the other
+side: `x + 1 < 5` narrows `x` as `x < 4` does. `x + y < 5` doesn't narrow.
 
 Functions are not iterated. The hints `H` claim each parameter's range `P` and each
 recursive function's result `R`. `aeval` only checks these claims.
@@ -49,6 +49,46 @@ def eqMeet [NumDomain A] (a b : AVal A) : AVal A :=
     int := meet a.int b.int, tt := a.tt && b.tt, ff := a.ff && b.ff,
     unit := a.unit && b.unit }
 
+/-- The value of `e` if `e` is made of integer constants, `+` and `-`, such as `0 - 8`. -/
+def intConst : Expr → Option Int
+  | .int k => some k
+  | .binop .add a b =>
+    match intConst a, intConst b with
+    | some x, some y => some (x + y)
+    | _, _ => none
+  | .binop .sub a b =>
+    match intConst a, intConst b with
+    | some x, some y => some (x - y)
+    | _, _ => none
+  | _ => none
+
+/-- `e` as `x + k`: a constant expression gives `(.int k, 0)`, `x + k` and `k + x` give
+    `(x, k)`, `x - k` gives `(x, -k)`, and any other `e` gives `(e, 0)`. -/
+def withOffset (e : Expr) : Expr × Int :=
+  match intConst e, e with
+  | some k, _ => (.int k, 0)
+  | none, .binop .add a b =>
+    match intConst b, intConst a with
+    | some k, _ => (a, k)
+    | none, some k => (b, k)
+    | none, none => (e, 0)
+  | none, .binop .sub a b =>
+    match intConst b with
+    | some k => (a, -k)
+    | none => (e, 0)
+  | none, _ => (e, 0)
+
+/-- The sides of the comparison of `l` and `r`, with the constants moved to one side, so
+    that `x - 1 ≤ 1000` narrows `x`: it gives `x ≤ 1001`. The difference of the two sides
+    stays the same. -/
+def cmpSides (l r : Expr) : Expr × Expr :=
+  let x := withOffset l
+  let y := withOffset r
+  match x.1, y.1 with
+  | .int n, _ => (.int (n + x.2 - y.2), y.1)
+  | _, .int m => (x.1, .int (m + y.2 - x.2))
+  | _, _ => (l, r)
+
 /-- Abstract environment: what is known about each variable. -/
 abbrev AEnv (A : Type) := List (Var × AVal A)
 
@@ -71,19 +111,29 @@ def bind (σ : AEnv A) : Expr → AVal A → AEnv A
   | .var x, a => if (σ.lookup x).isSome then (x, a) :: σ else σ
   | _, _ => σ
 
-/-- `σ` narrowed by `l < r`, or `none` if `l < r` can't hold. -/
-def refineLt (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
+/-- `σ` narrowed by `l < r`, where `l` and `r` are variables or constants, or `none` if
+    `l < r` can't hold. -/
+def narrowLt (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
   if (cmpLt (σ.atom l).int (σ.atom r).int).1 then
     let p := assumeLt (σ.atom l).int (σ.atom r).int
     some ((σ.bind r (AVal.ofInt p.2)).bind l (AVal.ofInt p.1))
   else none
 
-/-- `σ` narrowed by `l ≤ r`, or `none` if `l ≤ r` can't hold. -/
-def refineLe (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
+/-- `σ` narrowed by `l < r`, or `none` if `l < r` can't hold (see `cmpSides`). -/
+def refineLt (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
+  σ.narrowLt (cmpSides l r).1 (cmpSides l r).2
+
+/-- `σ` narrowed by `l ≤ r`, where `l` and `r` are variables or constants, or `none` if
+    `l ≤ r` can't hold. -/
+def narrowLe (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
   if (cmpLe (σ.atom l).int (σ.atom r).int).1 then
     let p := assumeLe (σ.atom l).int (σ.atom r).int
     some ((σ.bind r (AVal.ofInt p.2)).bind l (AVal.ofInt p.1))
   else none
+
+/-- `σ` narrowed by `l ≤ r`, or `none` if `l ≤ r` can't hold (see `cmpSides`). -/
+def refineLe (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
+  σ.narrowLe (cmpSides l r).1 (cmpSides l r).2
 
 /-- `σ` narrowed by `l = r`: both sides get the values they share. -/
 def refineEq (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
@@ -1065,21 +1115,29 @@ theorem bind_bound {e : Expr} {a : AVal A} (hb : σ.Bound ρ) : (σ.bind e a).Bo
       exact hb
   all_goals exact hb
 
+theorem narrowLt_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
+    (h : σ.narrowLt l r = some σ') : σ'.Bound ρ := by
+  unfold narrowLt at h
+  split at h
+  · cases h
+    exact bind_bound (bind_bound hb)
+  · cases h
+
 theorem refineLt_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
-    (h : σ.refineLt l r = some σ') : σ'.Bound ρ := by
-  unfold refineLt at h
+    (h : σ.refineLt l r = some σ') : σ'.Bound ρ :=
+  narrowLt_bound hb h
+
+theorem narrowLe_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
+    (h : σ.narrowLe l r = some σ') : σ'.Bound ρ := by
+  unfold narrowLe at h
   split at h
   · cases h
     exact bind_bound (bind_bound hb)
   · cases h
 
 theorem refineLe_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
-    (h : σ.refineLe l r = some σ') : σ'.Bound ρ := by
-  unfold refineLe at h
-  split at h
-  · cases h
-    exact bind_bound (bind_bound hb)
-  · cases h
+    (h : σ.refineLe l r = some σ') : σ'.Bound ρ :=
+  narrowLe_bound hb h
 
 theorem refineEq_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
     (h : σ.refineEq l r = some σ') : σ'.Bound ρ := by
@@ -1200,33 +1258,156 @@ theorem refineEq_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {va vb : V
   obtain ⟨rfl, hm⟩ := eqMeet_sound (atom_sound hσ hl) (atom_sound hσ hr) h
   exact ⟨_, rfl, bind_sound (bind_sound hσ hr hm) hl hm⟩
 
-theorem refineLt_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
+theorem narrowLt_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
     (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂)
     (hr : Eval ρ μ₃ r (.ok (.int m)) μ₄) (h : n < m) :
-    ∃ σ', σ.refineLt l r = some σ' ∧ σ'.Describes ρ := by
+    ∃ σ', σ.narrowLt l r = some σ' ∧ σ'.Describes ρ := by
   have ha : γ (σ.atom l).int n := AVal.mem_int (atom_sound hσ hl)
   have hb : γ (σ.atom r).int m := AVal.mem_int (atom_sound hσ hr)
-  -- `l < r` is possible, so `refineLt` narrows instead of giving `none`
+  -- `l < r` is possible, so `narrowLt` narrows instead of giving `none`
   have hmay := (cmpLt_sound ha hb).1 h
-  unfold refineLt
+  unfold narrowLt
   rw [ite_eq_left hmay]
   -- the narrowed values still describe `l` and `r`
   have hp := assumeLt_sound ha hb h
   exact ⟨_, rfl, bind_sound (bind_sound hσ hr (.flat hp.2)) hl (.flat hp.1)⟩
 
-theorem refineLe_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
+theorem narrowLe_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
     (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂)
     (hr : Eval ρ μ₃ r (.ok (.int m)) μ₄) (h : n ≤ m) :
-    ∃ σ', σ.refineLe l r = some σ' ∧ σ'.Describes ρ := by
+    ∃ σ', σ.narrowLe l r = some σ' ∧ σ'.Describes ρ := by
   have ha : γ (σ.atom l).int n := AVal.mem_int (atom_sound hσ hl)
   have hb : γ (σ.atom r).int m := AVal.mem_int (atom_sound hσ hr)
-  -- `l ≤ r` is possible, so `refineLe` narrows instead of giving `none`
+  -- `l ≤ r` is possible, so `narrowLe` narrows instead of giving `none`
   have hmay := (cmpLe_sound ha hb).1 h
-  unfold refineLe
+  unfold narrowLe
   rw [ite_eq_left hmay]
   -- the narrowed values still describe `l` and `r`
   have hp := assumeLe_sound ha hb h
   exact ⟨_, rfl, bind_sound (bind_sound hσ hr (.flat hp.2)) hl (.flat hp.1)⟩
+
+omit [NumDomain A] in
+/-- The parts of a `binop` that gives a value: its two operands and their values. -/
+theorem binop_ok {op : BinOp} {a b : Expr} {μ μ' : Store} {v : Value}
+    (h : Eval ρ μ (.binop op a b) (.ok v) μ') :
+    ∃ va vb μ₁ μ₂ μ₃, Eval ρ μ a (.ok va) μ₁ ∧ Eval ρ μ₂ b (.ok vb) μ₃ ∧
+      op.denote va vb = .ok v := by
+  generalize hres : Outcome.ok v = res at h
+  cases h with
+  | binop ha hb => exact ⟨_, _, _, _, _, ha, hb, rfl⟩
+  | _ => cases hres
+
+omit [NumDomain A] in
+/-- A constant expression evaluates to the value that `intConst` gives. -/
+theorem intConst_eval {e : Expr} {k : Int} {μ μ' : Store} {v : Value}
+    (hk : intConst e = some k) (h : Eval ρ μ e (.ok v) μ') : v = .int k := by
+  induction e generalizing k v μ μ'
+  case int n =>
+    cases h
+    simp only [intConst, Option.some.injEq] at hk
+    rw [hk]
+  case binop op a b iha ihb =>
+    obtain ⟨va, vb, _, _, _, ha, hb, hd⟩ := binop_ok h
+    cases op
+    case add =>
+      simp only [intConst] at hk
+      split at hk
+      next x y hx hy =>
+        cases hk
+        cases iha hx ha
+        cases ihb hy hb
+        simp only [BinOp.denote, Outcome.ok.injEq] at hd
+        exact hd.symm
+      next => cases hk
+    case sub =>
+      simp only [intConst] at hk
+      split at hk
+      next x y hx hy =>
+        cases hk
+        cases iha hx ha
+        cases ihb hy hb
+        simp only [BinOp.denote, Outcome.ok.injEq] at hd
+        exact hd.symm
+      next => cases hk
+    all_goals simp [intConst] at hk
+  all_goals simp [intConst] at hk
+
+omit [NumDomain A] in
+/-- If `e` gives `n`, the expression of `withOffset e` gives `n` minus the offset. -/
+theorem withOffset_eval {e : Expr} {n : Int} {μ μ' : Store}
+    (h : Eval ρ μ e (.ok (.int n)) μ') :
+    ∃ μ₁ μ₂, Eval ρ μ₁ (withOffset e).1 (.ok (.int (n - (withOffset e).2))) μ₂ := by
+  unfold withOffset
+  split
+  next k hk =>
+    cases intConst_eval hk h
+    exact ⟨μ, μ, by simpa using Eval.int⟩
+  next a b _ =>
+    obtain ⟨va, vb, _, _, _, ha, hb, hd⟩ := binop_ok h
+    split
+    next k hk =>
+      cases intConst_eval hk hb
+      cases va <;> simp [BinOp.denote] at hd
+      case int x =>
+        have hx : n - k = x := by omega
+        rw [hx]
+        exact ⟨_, _, ha⟩
+    next k _ hk =>
+      cases intConst_eval hk ha
+      cases vb <;> simp [BinOp.denote] at hd
+      case int y =>
+        have hy : n - k = y := by omega
+        rw [hy]
+        exact ⟨_, _, hb⟩
+    next => exact ⟨_, _, by simpa using h⟩
+  next a b _ =>
+    obtain ⟨va, vb, _, _, _, ha, hb, hd⟩ := binop_ok h
+    split
+    next k hk =>
+      cases intConst_eval hk hb
+      cases va <;> simp [BinOp.denote] at hd
+      case int x =>
+        have hx : n - -k = x := by omega
+        rw [hx]
+        exact ⟨_, _, ha⟩
+    next => exact ⟨_, _, by simpa using h⟩
+  next => exact ⟨_, _, by simpa using h⟩
+
+omit [NumDomain A] in
+/-- The sides of `cmpSides l r` give values whose difference is the difference of the values
+    of `l` and `r`. -/
+theorem cmpSides_eval {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
+    (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂) (hr : Eval ρ μ₃ r (.ok (.int m)) μ₄) :
+    ∃ n' m' μa μb μc μd, Eval ρ μa (cmpSides l r).1 (.ok (.int n')) μb ∧
+      Eval ρ μc (cmpSides l r).2 (.ok (.int m')) μd ∧ n' - m' = n - m := by
+  obtain ⟨_, _, hx⟩ := withOffset_eval hl
+  obtain ⟨_, _, hy⟩ := withOffset_eval hr
+  unfold cmpSides
+  dsimp only
+  split
+  next k hk =>
+    rw [hk] at hx
+    cases hx
+    exact ⟨_, _, μ₁, μ₁, _, _, Eval.int, hy, by omega⟩
+  next k hk _ =>
+    rw [hk] at hy
+    cases hy
+    exact ⟨_, _, _, _, μ₁, μ₁, hx, Eval.int, by omega⟩
+  next => exact ⟨_, _, _, _, _, _, hl, hr, rfl⟩
+
+theorem refineLt_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
+    (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂)
+    (hr : Eval ρ μ₃ r (.ok (.int m)) μ₄) (h : n < m) :
+    ∃ σ', σ.refineLt l r = some σ' ∧ σ'.Describes ρ := by
+  obtain ⟨_, _, _, _, _, _, hl', hr', hd⟩ := cmpSides_eval hl hr
+  exact narrowLt_sound hσ hl' hr' (by omega)
+
+theorem refineLe_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
+    (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂)
+    (hr : Eval ρ μ₃ r (.ok (.int m)) μ₄) (h : n ≤ m) :
+    ∃ σ', σ.refineLe l r = some σ' ∧ σ'.Describes ρ := by
+  obtain ⟨_, _, _, _, _, _, hl', hr', hd⟩ := cmpSides_eval hl hr
+  exact narrowLe_sound hσ hl' hr' (by omega)
 
 end AEnv
 

@@ -1,0 +1,33 @@
+$ diva c run narrow_sides.c
+0
+[exit 0]
+
+$ diva c check narrow_sides.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt narrow_sides.c
+(let next = (fun x -> (let %r = (x + 1) in %r)) in (let ratio = (fun d -> (let %r = (100 / d) in %r)) in (let _ = (next 3) in (let _ = (ratio -3) in 0))))
+[exit 0]
+
+$ diva c hints narrow_sides.c
+x#6 : 3
+d#10 : -3
+[exit 0]
+
+$ diva c cert --check narrow_sides.c
+[diva] running Lean on narrow_sides.lean
+wrote narrow_sides.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean narrow_sides.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
+$ diva c check --entry next,ratio narrow_sides.c
+no runtime error is possible
+[exit 0]
+
