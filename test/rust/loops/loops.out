@@ -15,9 +15,9 @@ no function has a contract: write one in the attributes `#[requires(...)]` and `
 [exit 1]
 
 $ diva rust check --entry sum,digits loops.rs
-loops.rs:10:9-14: `s += i`: may overflow 32-bit integers (result: [1, 4294967294])
-loops.rs:9:5-11:5: `for i in 1..=n { s += i; }`: the function called may fail
 loops.rs:19:9-14: `d += 1`: may overflow 32-bit integers (result: [2, 2147483648])
 loops.rs:17:5-20:5: `while n >= 10 { n = n / 10; d += 1; }`: the function called may fail
+loops.rs:10:9-14: `s += i`: may overflow 32-bit integers (result: [1, 4294967294])
+loops.rs:9:5-11:5: `for i in 1..=n { s += i; }`: the function called may fail
 [exit 1]
 

@@ -15,7 +15,7 @@ no function has a contract: write one in the attributes `#[requires(...)]` and `
 [exit 1]
 
 $ diva rust check --entry add overflow.rs
-overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`)
 overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: [0, 510])
+overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`)
 [exit 1]
 

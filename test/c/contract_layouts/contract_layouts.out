@@ -4,11 +4,8 @@ runtime error: assertion failed
 
 $ diva c check contract_layouts.c
 contract_layouts.c:19:25-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:5-18 (x: 0)
-contract_layouts.c:17:34-39: `10 / x`: possible division by zero (divisor: 0) (in the call `on_prototype(0)`)
 contract_layouts.c:19:43-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:5-18 (y: 0)
-contract_layouts.c:10:35-40: `10 / y`: possible division by zero (divisor: 0) (in the call `line_comments(0)`)
 contract_layouts.c:19:62-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:5-18 (z: 0)
-contract_layouts.c:15:35-40: `10 / z`: possible division by zero (divisor: 0) (in the call `comment_after(0)`)
 [exit 1]
 
 $ diva c opt contract_layouts.c

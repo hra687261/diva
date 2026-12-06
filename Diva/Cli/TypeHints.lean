@@ -91,15 +91,24 @@ def topFns : Expr → Loc → List (Var × List Var × Span × List Expr)
       topFns r (l.kid 1)
   | _, _ => []
 
-/-- `e` with `let _ = c in` before its last expression, after its top-level code. `lc`
-    has the positions of `c`, and `l` those of `e`. -/
+/-- `e` defines a function at its top level: by `let rec`, or by `let` as a function. -/
+def definesFn : Expr → Bool
+  | .letrec .. => true
+  | .letin _ a r => !(lamParams a).isEmpty || definesFn r
+  | _ => false
+
+/-- `e` with `let _ = c in` right after its last top-level function. The code after that
+    function may always fail, and then `c` would never run. `lc` has the positions of `c`,
+    and `l` those of `e`. -/
 def atEnd (c : Expr) (lc : Loc) : Expr → Loc → LExpr
   | .letrec f x b r, l =>
     let r' := atEnd c lc r (l.kid 1)
     ⟨.letrec f x b r'.expr, .node l.span [l.kid 0, r'.loc]⟩
   | .letin x a r, l =>
-    let r' := atEnd c lc r (l.kid 1)
-    ⟨.letin x a r'.expr, .node l.span [l.kid 0, r'.loc]⟩
+    if definesFn (.letin x a r) then
+      let r' := atEnd c lc r (l.kid 1)
+      ⟨.letin x a r'.expr, .node l.span [l.kid 0, r'.loc]⟩
+    else ⟨.letin Var.wild c (.letin x a r), .node l.span [lc, l]⟩
   | r, l => ⟨.letin Var.wild c r, .node l.span [lc, l]⟩
 
 /-- The argument for a parameter of type `t`: the free name `a`, with the values of `t`.

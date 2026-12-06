@@ -8,7 +8,6 @@ $ diva rust print unsigned_contract.rs
 
 $ diva rust check unsigned_contract.rs
 unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
-unsigned_contract.rs:14:5-9: `x - 1`: may overflow 32-bit unsigned integers (result: -1) (in the call `dec(0)`) (in the call `digit(dec(0))`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsigned_contract.rs

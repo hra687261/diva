@@ -1,0 +1,29 @@
+$ diva c run assert_unreachable.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c check assert_unreachable.c
+assert_unreachable.c:5:3-8: `assert` may fail (in the call `f(0)`)
+[exit 1]
+
+$ diva c opt assert_unreachable.c
+(let f = (fun x -> (let _ = (assert (x > 0)) in (let %r = (10 / x) in %r))) in (f 0))
+[exit 0]
+
+$ diva c hints assert_unreachable.c
+x#6 : 0
+[exit 0]
+
+$ diva c cert --check assert_unreachable.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean assert_unreachable.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c check --entry f assert_unreachable.c
+assert_unreachable.c:5:3-8: `assert` may fail
+assert_unreachable.c:5:3-8: `assert` may fail (in the call `f(0)`)
+[exit 1]
+

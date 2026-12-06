@@ -132,17 +132,22 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
            -- `prove` doesn't print it.
            | none => msg l s!"a call may break {req} ({values})"]
         else []
+      -- after an `assert` whose condition can't hold, `afterAssert` is `none`: the code
+      -- after it never runs, and gets no messages
       diagnose H joins place code call σ c (l.kid 0 |>.kid 0) ++ broken ++
-        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+        ((σ.afterAssert e1).map fun σ' =>
+          diagnose H joins place code call ((x, v1) :: σ') e2 (l.kid 1)).getD []
     -- the check of `a % b` in C (`Var.rem`): its message says which case fails
     else if x == Var.rem && (aevalExt H σ c).ff then
       diagnose H joins place code call σ c (l.kid 0 |>.kid 0) ++
         [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't fit in \
           an `int` (undefined in C)"] ++
-        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+        ((σ.afterAssert e1).map fun σ' =>
+          diagnose H joins place code call ((x, v1) :: σ') e2 (l.kid 1)).getD []
     else
       diagnose H joins place code call σ e1 (l.kid 0) ++
-        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+        ((σ.afterAssert e1).map fun σ' =>
+          diagnose H joins place code call ((x, v1) :: σ') e2 (l.kid 1)).getD []
   | σ, e@(.letin x e1 e2), l =>
     let v1 := aevalExt H σ e1
     -- a copy of a function at a call (`Inline.copy`): its messages name the call
@@ -151,19 +156,21 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
       let suffix := match code l.span with
         | "" => ""
         | s => s!" (in the call `{s}`)"
-      (diagnose H joins place code (some l.span) ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)).map fun m =>
+      (((σ.afterAssert e1).map fun σ' =>
+        diagnose H joins place code (some l.span) ((x, v1) :: σ') e2 (l.kid 1)).getD []).map fun m =>
         if m.span == l.span then m else { m with text := m.text ++ suffix }
     else
     match Overflow.intType? e with
     -- a check that `Overflow.check` adds: its message is about the operation `e1`
     | some t =>
       diagnose H joins place code call σ e1 (l.kid 0) ++
-        (if mayFailExt H ((x, v1) :: σ.afterAssert e1) e2 then
+        (if ((σ.afterAssert e1).map fun σ' => mayFailExt H ((x, v1) :: σ') e2).getD false then
            [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {t.describe} (result: {v1})"]
          else [])
     | none =>
       diagnose H joins place code call σ e1 (l.kid 0) ++
-        diagnose H joins place code call ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)
+        ((σ.afterAssert e1).map fun σ' =>
+          diagnose H joins place code call ((x, v1) :: σ') e2 (l.kid 1)).getD []
   -- a body that no call reaches (its parameter has no value) can't fail
   | σ, .lam x b, l =>
     if (H.param x).leq Flat.bot then []

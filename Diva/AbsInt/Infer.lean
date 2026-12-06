@@ -75,7 +75,8 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
          ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
   | .letin x e1 e2 =>
     claims ext H C σ e1 ++
-      claims ext H ((x, callee C e1) :: C) ((x, aevalM true ext H σ e1) :: σ.afterAssert e1) e2
+      ((σ.afterAssert e1).map fun σ' =>
+        claims ext H ((x, callee C e1) :: C) ((x, aevalM true ext H σ e1) :: σ') e2).getD []
   | .lam x b => claims ext H ((x, []) :: C) ((x, AVal.ofFlat (H.param x)) :: σ) b
   | .app f a =>
     let arg := match callee C f with

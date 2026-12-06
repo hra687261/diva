@@ -45,10 +45,10 @@ records.ml:28:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 46
 records.ml:30:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 4611686018427387904])
 records.ml:31:70-77: `(10 * n)`: may overflow 63-bit integers (result: [0, 46116860184273879030])
 records.ml:31:70-81: `(10 * n) + m`: may overflow 63-bit integers (result: [0, 9223372036854775806])
-records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts` may fail
 prelude: `(0 - x)`: may overflow 63-bit integers (result: [1, 4611686018427387904]) (in the call `abs y`)
 prelude: `(0 - x)`: may overflow 63-bit integers (result: [1, 4611686018427387904]) (in the call `abs x`)
 records.ml:16:26-38: `abs x + abs y`: may overflow 63-bit integers (result: [0, 9223372036854775806])
+records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts`: may overflow 63-bit integers (result: [800, 4611686018427388703])
 [exit 1]
 
 $ diva ocaml check --entry bump records.ml
@@ -56,8 +56,8 @@ records.ml:28:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 46
 records.ml:30:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 4611686018427387904])
 records.ml:31:70-77: `(10 * n)`: may overflow 63-bit integers (result: [0, 46116860184273879030])
 records.ml:31:70-81: `(10 * n) + m`: may overflow 63-bit integers (result: [0, 9223372036854775806])
-records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts` may fail
 records.ml:35:31-36: `!r + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
+records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts`: may overflow 63-bit integers (result: [800, 4611686018427388703])
 [exit 1]
 
 $ diva ocaml hints --entry bump records.ml

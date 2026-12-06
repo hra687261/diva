@@ -4,17 +4,16 @@ runtime error: assertion failed
 
 $ diva ocaml check lib.ml multi_errors.ml
 multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
-lib.ml:8:17-21: `n / d`: possible division by zero (divisor: 0) (in the call `(Lib.ratio a (a - 24))`)
 [exit 1]
 
 $ diva ocaml opt lib.ml multi_errors.ml
-(let Lib.twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 10) else false)) in (let %r = (x + x) in %r))) in (let Lib.ratio = (fun n -> (fun d -> (let %r = (n / d) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let a = (Lib.twice 12) in (let _ = ((Lib.ratio 24) 0) in ()))))
+(let Lib.twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 10) else false)) in (let %r = (x + x) in %r))) in (let Lib.ratio = (fun n -> (fun d -> (let %r = (n / d) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let a = (Lib.twice 12) in (let _ = ((Lib.ratio a) (let %r = (a - 24) in %r)) in ()))))
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_errors.ml
 x#6 : 12
-n#10 : 24
-d#11 : 0
+n#10 : ⊥
+d#11 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_errors.ml

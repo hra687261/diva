@@ -4,19 +4,17 @@ runtime error: assertion failed
 
 $ diva c check multi_errors.c lib.c
 multi_errors.c:8:11-19: `twice(12)`: may break `requires 0 <= x && x < 10` at lib.c:5:5-29 (x: 12)
-lib.c:14:11-19: `total + n`: may overflow 32-bit integers (result: [24, 2147483671]) (in the call `ratio(a, a - 3)`)
-multi_errors.c:11:10-22: `a + b + total`: may overflow 32-bit integers (result: [25, 2147483672])
 [exit 1]
 
 $ diva c opt multi_errors.c lib.c
-(let total = (ref 0) in (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 10) else false)) in (let %r = (x + x) in %r))) in (let ratio = (fun n -> (fun d -> (let %requires = (assert (d <> 0)) in (let _ = (total := (let %r = (!total + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %r = (n / d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let a = (twice 12) in (let b = ((ratio 24) 21) in (let %r = (25 + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))
+(let total = (ref 0) in (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 10) else false)) in (let %r = (x + x) in %r))) in (let ratio = (fun n -> (fun d -> (let %requires = (assert (d <> 0)) in (let _ = (total := (let %r = (!total + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %r = (n / d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let a = (twice 12) in (let b = ((ratio a) (let %r = (a - 3) in %r)) in (let %r = ((let %r = (a + b) in %r) + !total) in %r))))))
 [exit 0]
 
 $ diva c hints multi_errors.c lib.c
-!0 : [0, 2147483647]
+!0 : 0
 x#7 : 12
-n#11 : 24
-d#12 : 21
+n#11 : ⊥
+d#12 : ⊥
 [exit 0]
 
 $ diva c cert --check multi_errors.c lib.c

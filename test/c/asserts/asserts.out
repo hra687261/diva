@@ -26,9 +26,9 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 [exit 1]
 
 $ diva c check --entry pos,nonzero asserts.c
-asserts.c:7:3-8: `assert` may fail
 asserts.c:12:3-8: `assert` may fail
 asserts.c:13:10-15: `10 / x`: possible division by zero (divisor: [-2147483648, 2147483647])
 asserts.c:13:10-15: `10 / x`: may overflow 32-bit integers (result: [-∞, +∞])
+asserts.c:7:3-8: `assert` may fail
 [exit 1]
 

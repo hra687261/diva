@@ -161,10 +161,10 @@ def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | _, _ => some σ
 
 /-- `σ` for the code after `e1`: after `assert c`, `c` holds, so `σ` is narrowed by it, as
-    in the branch of an `if`. -/
-def afterAssert (σ : AEnv A) : Expr → AEnv A
-  | .assert c => (σ.assume c true).getD σ
-  | _ => σ
+    in the branch of an `if`. `none` if `c` can't hold: the code after `e1` never runs. -/
+def afterAssert (σ : AEnv A) : Expr → Option (AEnv A)
+  | .assert c => σ.assume c true
+  | _ => some σ
 
 end AEnv
 
@@ -438,8 +438,11 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     else (aevalM opt ext H σ a).cons (aevalM opt ext H σ b)
   | .var x => σ.get x
   | .binop op a b => abinopE op a b (aevalM opt ext H σ a) (aevalM opt ext H σ b)
-  -- after `assert c`, `c` holds (`afterAssert`)
-  | .letin x e1 e2 => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2
+  -- after `assert c`, `c` holds (`afterAssert`). If `c` can't hold, `e2` never runs.
+  | .letin x e1 e2 =>
+    match σ.afterAssert e1 with
+    | some σ' => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ') e2
+    | none => AVal.bot
   | .lam x b =>
     -- the body, analysed with `x` in its precondition
     let P := H.param x
@@ -546,7 +549,10 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .cons a b =>
     mayFailM opt ext H σ a || mayFailM opt ext H σ b || !(aevalM opt ext H σ b).within Flat.listV
   | .letin x e1 e2 =>
-    mayFailM opt ext H σ e1 || mayFailM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2
+    mayFailM opt ext H σ e1 ||
+      match σ.afterAssert e1 with
+      | some σ' => mayFailM opt ext H ((x, aevalM opt ext H σ e1) :: σ') e2
+      | none => false
   | .app f a =>
     mayFailM opt ext H σ f || mayFailM opt ext H σ a ||
       callMayFail (aevalM opt ext H σ f) (aevalM opt ext H σ a)
@@ -663,7 +669,9 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
       (callRaises opt (aevalM opt ext H σ f) (aevalM opt ext H σ a))
   | .letin x e1 e2 =>
     (raisesM opt ext H σ e1).join
-      (raisesM opt ext H ((x, aevalM opt ext H σ e1) :: σ.afterAssert e1) e2)
+      (match σ.afterAssert e1 with
+       | some σ' => raisesM opt ext H ((x, aevalM opt ext H σ e1) :: σ') e2
+       | none => Flat.bot)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
     let P := H.param x
@@ -1669,19 +1677,18 @@ theorem AEnv.cases_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store}
     next => exact one
   next => exact one
 
-/-- After `e1` gives a value, `σ.afterAssert e1` still describes the run, and has no other
-    variables: after `assert c`, `c` gave `true`. -/
+/-- After `e1` gives a value, `σ.afterAssert e1` is some `σ'` that still describes the run,
+    and has no other variables: after `assert c`, `c` gave `true`. -/
 theorem AEnv.afterAssert_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e1 : Expr}
     {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e1 (.ok v) μ') :
-    (σ.afterAssert e1).Describes ρ ∧ (σ.afterAssert e1).Bound ρ := by
+    ∃ σ', σ.afterAssert e1 = some σ' ∧ σ'.Describes ρ ∧ σ'.Bound ρ := by
   cases e1
   case assert c =>
     cases h with
     | assert hc =>
       obtain ⟨σ', hs, hd⟩ := σ.assume_sound hσ hc
-      simp only [AEnv.afterAssert, hs, Option.getD_some]
-      exact ⟨hd, AEnv.assume_bound hB hs⟩
-  all_goals exact ⟨hσ, hB⟩
+      exact ⟨σ', hs, hd, AEnv.assume_bound hB hs⟩
+  all_goals exact ⟨σ, rfl, hσ, hB⟩
 
 theorem joinOpt_sound_l [NumDomain A] {a : AVal A} {o : Option (AVal A)} {v : Value}
     (h : a.mem v) : (joinOpt (some a) o).mem v := by
@@ -1922,8 +1929,10 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     exact abinopE_sound hea heb (iha hσ hB rfl) (ihb hσ hB rfl) hr
   | letin h1 _ ih1 ih2 =>
     intro H σ v hσ hB hr
-    obtain ⟨hd, hb⟩ := σ.afterAssert_sound hσ hB h1
-    exact ih2 (hd.cons (ih1 hσ hB rfl)) hb.cons hr
+    obtain ⟨σ', ha, hd, hb⟩ := σ.afterAssert_sound hσ hB h1
+    have hv := ih2 (H := H) (hd.cons (ih1 (H := H) hσ hB rfl)) hb.cons hr
+    simp only [aeval, aevalM, ha]
+    exact hv
   | letrec _ ih2 =>
     intro H σ v hσ hB hr
     exact ih2 (hσ.cons (letrecVal_mem hσ hB)) hB.cons hr

@@ -35,9 +35,9 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 [exit 1]
 
 $ diva ocaml check --entry negate,area,first,code types.ml
-types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
-types.ml:9:58-62: `w * h`: may overflow 63-bit integers (result: [-21267647932558653961849226946058125312, 21267647932558653966460912964485513216])
 types.ml:10:38-42: `x + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
+types.ml:9:58-62: `w * h`: may overflow 63-bit integers (result: [-21267647932558653961849226946058125312, 21267647932558653966460912964485513216])
+types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml hints --entry negate,area,first,code types.ml
@@ -58,16 +58,16 @@ r#44 : ⊥
 
 $ diva ocaml check --entry quad,half types.ml
 types.ml:14:39-54: `1 + div2 (n - 2)`: may overflow 63-bit integers (result: [1, 4611686018427387904])
-types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+types.ml:16:14-19: `div2 n`: the function called may fail
 types.ml:15:14-19: `div2 n`: the function called may fail
 types.ml:15:14-23: `div2 n * 4`: may overflow 63-bit integers (result: [0, 18446744073709551612])
-types.ml:16:14-19: `div2 n`: the function called may fail
+types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml check --entry inv types.ml
-types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 types.ml:21:13-18: `x / !r`: possible division by zero (divisor: [0, 1])
 types.ml:21:13-18: `x / !r`: may overflow 63-bit integers (result: [-∞, +∞])
+types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml check --entry nope types.ml
@@ -75,8 +75,8 @@ no top-level function `nope`
 [exit 1]
 
 $ diva ocaml check --entry bump2 types.ml
-types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 types.ml:25:37-45: `!(!r) + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
+types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml hints --entry bump2,reset types.ml
@@ -93,9 +93,9 @@ x#36 : ⊥
 r#39 : ref !2
 r#44 : ref !4
 !1 : 0
-!2 : ref !3
-!3 : [-4611686018427387904, 4611686018427387903]
 !4 : ref !1 | ref !5
 !5 : [-4611686018427387904, 4611686018427387903]
+!2 : ref !3
+!3 : [-4611686018427387904, 4611686018427387903]
 [exit 0]
 
