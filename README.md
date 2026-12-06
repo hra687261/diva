@@ -31,6 +31,9 @@ flowchart TD
   absint --> lean
   opt --> lean
   lean --> kernel["<center>Lean kernel</center>"]
+  %% invisible links to make the figure prettier: WP under the core program, and the Lean file between WP and the optimiser
+  run ~~~ wp
+  run ~~~ lean
 ```
 
 ## Build
