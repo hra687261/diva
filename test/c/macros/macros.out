@@ -7,7 +7,7 @@ macros.c:6:23-29: `TEN / z`: possible division by zero (divisor: 0) (in the call
 [exit 1]
 
 $ diva c opt macros.c
-(let f = (fun z -> (let %r = ((let %r = (10 / z) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (z / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (f 0))
+(let f = (fun z -> (let %r = ((let %r = (10 / z) in %r) + (let %r = (z / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (f 0))
 [exit 0]
 
 $ diva c hints macros.c

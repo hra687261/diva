@@ -4,7 +4,6 @@ runtime error: assertion failed
 
 $ diva check bad_call.ml
 bad_call.ml:7:4-8: `inv 0`: may break `requires x <> 0` at bad_call.ml:5:5-19 (x: 0)
-bad_call.ml:3:13-19: `100 / x`: possible division by zero (divisor: 0) (in the call `inv 0`)
 [exit 1]
 
 $ diva opt bad_call.ml

@@ -11,7 +11,7 @@ $ diva c opt calls.c
 [exit 0]
 
 $ diva c hints calls.c
-a#7 : [-∞, +∞]
+a#7 : [-∞, -1] ∪ [1, +∞]
 $gcd#6 : [-∞, +∞]
 b#8 : [-∞, +∞]
 n#12 : [1, 5]

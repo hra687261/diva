@@ -1,4 +1,4 @@
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.IUnion
 import Diva.AbsInt.MayFail
 import Diva.Verify.Opt
 
@@ -71,14 +71,22 @@ def itv : Itv → String
   | .bot => ".bot"
   | .range lo hi => s!"(.range {bound lo} {bound hi})"
 
-/-- `a` as a Lean term of type `Flat Itv`. The sites (`refs`, `arrs`) are printed only
+/-- `u` as a Lean term of type `IUnion`. Without gaps, the term is `.ofItv` of its hull. -/
+def iunion (u : IUnion) : String :=
+  match u.gaps with
+  | [] => s!"(.ofItv {itv u.hull})"
+  | gs =>
+    let gaps := ", ".intercalate (gs.map fun (a, b) => s!"({int a}, {int b})")
+    s!"⟨{itv u.hull}, [{gaps}]⟩"
+
+/-- `a` as a Lean term of type `Flat IUnion`. The sites (`refs`, `arrs`) are printed only
     if there are some. -/
-def flat (a : Flat Itv) : String :=
+def flat (a : Flat IUnion) : String :=
   let sites := (if a.refs.isEmpty then "" else s!", refs := {a.refs}") ++
     (if a.arrs.isEmpty then "" else s!", arrs := {a.arrs}")
-  s!"\{ int := {itv a.int}, tt := {a.tt}, ff := {a.ff}, unit := {a.unit}, " ++
+  s!"\{ int := {iunion a.int}, tt := {a.tt}, ff := {a.ff}, unit := {a.unit}, " ++
   s!"list := {a.list}, fn := {a.fn}, loc := {a.loc}, ctor := {a.ctor}{sites}, " ++
-  s!"len := {itv a.len} }"
+  s!"len := {iunion a.len} }"
 
 /-- `k` as a Lean term of type `HintKey`. -/
 def hintKey : HintKey → String
@@ -87,17 +95,17 @@ def hintKey : HintKey → String
   | .cell s => s!".cell {s}"
   | .len s => s!".len {s}"
 
-/-- `H` as a Lean term of type `Hints Itv`, one hint per line. -/
-def hints (H : Hints Itv) : String :=
+/-- `H` as a Lean term of type `Hints IUnion`, one hint per line. -/
+def hints (H : Hints IUnion) : String :=
   match H with
   | [] => "[]"
   | _ => "[\n" ++ ",\n".intercalate (H.map fun (k, a) => s!"  ({hintKey k}, {flat a})") ++ "]"
 
 /-- The certificate of `e`, with the hints `H`: a Lean file stating that `e` never
     fails. `none` if `mayFail` says `e` may fail with `H`. -/
-def certificate (H : Hints Itv) (e : Expr) : Option String :=
+def certificate (H : Hints IUnion) (e : Expr) : Option String :=
   if mayFail H [] e then none
-  else some s!"import Diva.AbsInt.ItvDomain
+  else some s!"import Diva.AbsInt.IUnion
 import Diva.AbsInt.MayFail
 
 /-! Certificate written by `diva cert`. The theorem `program_safe` states that the
@@ -108,7 +116,7 @@ def program : Diva.Expr :=
   {expr e}
 
 /-- The hints of the analysis. The kernel checks them again. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := {hints H}
+def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := {hints H}
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe \{μ μ' : Diva.Store} \{k : Diva.Err} :
@@ -121,11 +129,11 @@ theorem program_safe \{μ μ' : Diva.Store} \{k : Diva.Err} :
     check that the printed program is that version. It doesn't run the inference that
     gave `H`. If `mayFail` says that `e` never fails, `opt` also erases the checks
     (`E`), and the kernel runs `mayFail` too. -/
-def optCertificate (H : Hints Itv) (e : Expr) : String :=
+def optCertificate (H : Hints IUnion) (e : Expr) : String :=
   let E := !mayFail H [] e
   let correct := if E then
       "/-- The analysis proves that `source` never fails: the kernel runs `mayFail`. -/
-theorem source_safe : Diva.AbsInt.mayFail hints ([] : Diva.AbsInt.AEnv Diva.AbsInt.Itv) source = false := by
+theorem source_safe : Diva.AbsInt.mayFail hints ([] : Diva.AbsInt.AEnv Diva.AbsInt.IUnion) source = false := by
   decide +kernel
 
 /-- `optimized` is equivalent to `source`: if one of them gives an outcome, the other
@@ -139,7 +147,7 @@ theorem optimized_correct : Diva.Opt.Equiv hints true source optimized :=
     closures, whose bodies may be optimised. -/
 theorem optimized_correct : Diva.Opt.Equiv hints false source optimized :=
   opt_source ▸ Diva.Opt.opt_correct hints source"
-  s!"import Diva.AbsInt.ItvDomain
+  s!"import Diva.AbsInt.IUnion
 import Diva.Verify.OptSound
 
 /-! Certificate written by `diva opt --cert`. The theorem `optimized_correct` states
@@ -150,14 +158,14 @@ def source : Diva.Expr :=
   {expr e}
 
 /-- The hints of the analysis. `opt` uses them to choose what to rewrite. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := {hints H}
+def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := {hints H}
 
 /-- The optimised program. -/
 def optimized : Diva.Expr :=
-  {expr (Opt.opt H E ([] : AEnv Itv) e)}
+  {expr (Opt.opt H E ([] : AEnv IUnion) e)}
 
 /-- `opt`, run by the kernel with the hints, gives `optimized`. -/
-theorem opt_source : Diva.Opt.opt hints {E} ([] : Diva.AbsInt.AEnv Diva.AbsInt.Itv) source = optimized := by
+theorem opt_source : Diva.Opt.opt hints {E} ([] : Diva.AbsInt.AEnv Diva.AbsInt.IUnion) source = optimized := by
   decide +kernel
 
 {correct}

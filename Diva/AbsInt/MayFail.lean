@@ -238,20 +238,15 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     intro H σ k hσ hB hr
     -- the `then` branch can be taken, and it fails
     have htt : (aevalM false false H σ _).tt = true := AVal.mem_tt (aeval_sound hσ hB hc)
-    obtain ⟨σt, hst, hdt⟩ := σ.cases_sound hσ hc
-    have hft := iht (H := H) hdt (AEnv.cases_bound hB hst) hr
-    -- the case `σt` fails, so one of the cases does
-    have hany : (σ.cases _ true).any (mayFailM false false H · _) = true :=
-      List.any_eq_true.mpr ⟨σt, hst, hft⟩
-    simp [mayFail, mayFailM, htt, hany]
+    obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
+    have hft := iht (H := H) hdt (AEnv.assume_bound hB hst) hr
+    simp [mayFail, mayFailM, htt, hst, hft]
   | ifF hc _ _ ihe =>
     intro H σ k hσ hB hr
     have hff : (aevalM false false H σ _).ff = true := AVal.mem_ff (aeval_sound hσ hB hc)
-    obtain ⟨σe, hse, hde⟩ := σ.cases_sound hσ hc
-    have hfe := ihe (H := H) hde (AEnv.cases_bound hB hse) hr
-    have hany : (σ.cases _ false).any (mayFailM false false H · _) = true :=
-      List.any_eq_true.mpr ⟨σe, hse, hfe⟩
-    simp [mayFail, mayFailM, hff, hany]
+    obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
+    have hfe := ihe (H := H) hde (AEnv.assume_bound hB hse) hr
+    simp [mayFail, mayFailM, hff, hse, hfe]
   | ifNotBool hc hv =>
     intro H σ k hσ hB hr
     simp [mayFail, mayFailM, not_within_bool (aeval_sound hσ hB hc) hv]

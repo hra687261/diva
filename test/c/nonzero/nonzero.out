@@ -26,6 +26,6 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 [exit 1]
 
 $ diva c check --entry safe_div nonzero.c
-nonzero.c:5:10-14: `a / b`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
+nonzero.c:5:10-14: `a / b`: may overflow 32-bit integers (result: [-2147483648, 2147483648])
 [exit 1]
 

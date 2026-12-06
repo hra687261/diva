@@ -1,4 +1,4 @@
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.IUnion
 import Diva.AbsInt.MayFail
 
 /-! Certificate written by `diva cert`. The theorem `program_safe` states that the
@@ -9,7 +9,7 @@ def program : Diva.Expr :=
   (.letin ⟨7, "%c"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.int 2147483648)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 4294967296)) (.int 4294967296)) (.int 4294967296)) (.ite (.binop .le (.var ⟨7, "%c"⟩) (.int 2147483647)) (.var ⟨7, "%c"⟩) (.binop .sub (.var ⟨7, "%c"⟩) (.int 4294967296))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := []
+def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := []
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

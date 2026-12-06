@@ -1,6 +1,6 @@
 import Diva.Verify.Prove
 import Diva.AbsInt.Infer
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.IUnion
 
 /-!
 # Inferring contracts from the analysis (untrusted)
@@ -30,13 +30,13 @@ def boundTerms (x : Var) : Itv → Option (List Term)
 
 /-- The terms that say that `x` is in `a`, if `a` contains only integers. `none` if
     `a` may also be another kind of value (a boolean, a list, ...), or nothing. -/
-def intTerms (x : Var) (a : Flat Itv) : Option (List Term) :=
+def intTerms (x : Var) (a : Flat IUnion) : Option (List Term) :=
   if a.tt || a.ff || a.unit || a.list || a.fn || a.loc || a.ctor then none
-  else boundTerms x a.int
+  else boundTerms x a.int.hull
 
 /-- The contract that the hints `H` give to the declaration `b`. `none` if `b` isn't a
     function, or if a parameter may be something other than an integer. -/
-def contractOf (H : Hints Itv) (b : Binding) : Option Spec := do
+def contractOf (H : Hints IUnion) (b : Binding) : Option Spec := do
   let (f, x, rest) ← match b with
     | .recFn f x e => some (some f, x, (splitLams e).1)
     | .val _ (.lam x e) => some (none, x, (splitLams e).1)
@@ -52,7 +52,7 @@ def contractOf (H : Hints Itv) (b : Binding) : Option Spec := do
     the intervals that `inferHints` (`diva hints`) infers for the parameters and the
     result become `requires` and `ensures`. `depth` is that of `inferHints`. -/
 def inferContracts (items : List Item) (depth : Nat := 5) : List Item × List Var :=
-  let H := inferHints ([] : AEnv Itv) (Item.toExpr items) (depth := depth)
+  let H := inferHints ([] : AEnv IUnion) (Item.toExpr items) (depth := depth)
   let pairs := items.map fun i =>
     match i with
     | .decl b none info =>
@@ -67,7 +67,7 @@ def inferContracts (items : List Item) (depth : Nat := 5) : List Item × List Va
     `%f.0`, `%f.1`, ..., with the ids from `next` on, and their values are those of the
     types (`Ty.flat`). Also gives the next free id. `none` if the types of the
     parameters aren't known. -/
-def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv Itv × Nat) :=
+def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv IUnion × Nat) :=
   match i with
   | .decl b _ info =>
     if info.params.isEmpty then none
@@ -76,7 +76,7 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv Itv × Nat) :=
         let a : Var := ⟨next + k, s!"%{b.name.name}.{k}"⟩
         match ty with
         | .unit => (ExprOf.unit, [])
-        | ty => (ExprOf.var a, [(a, AVal.ofFlat (ty.flat : Flat Itv))])
+        | ty => (ExprOf.var a, [(a, AVal.ofFlat (ty.flat : Flat IUnion))])
       some (args.foldl (fun f (a, _) => .app f a) (.var b.name), args.flatMap (·.2),
         next + info.params.length)
   | .expr .. => none
@@ -88,7 +88,7 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv Itv × Nat) :=
 def inferInvariants (items : List Item) (next : Nat) (depth : Nat := 5) : List Item :=
   let (entries, _) := items.foldl (fun (acc, n) i => match entryCall n i with
     | some (c, σ, n') => (acc ++ [(c, σ)], n')
-    | none => (acc, n)) (([] : List (Expr × AEnv Itv)), next)
+    | none => (acc, n)) (([] : List (Expr × AEnv IUnion)), next)
   let program := items ++ entries.map fun (c, _) => ItemOf.expr c {}
   let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program) (depth := depth)
   items.map fun i =>

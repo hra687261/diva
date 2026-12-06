@@ -89,7 +89,13 @@ def widen (a b : IUnion) : IUnion := ⟨a.hull.widen b.hull, a.gaps.filter (outs
 def add (a b : IUnion) : IUnion := ofItv (a.hull.add b.hull)
 def sub (a b : IUnion) : IUnion := ofItv (a.hull.sub b.hull)
 def mul (a b : IUnion) : IUnion := ofItv (a.hull.mul b.hull)
-def div (a b : IUnion) : IUnion := ofItv (a.hull.div b.hull)
+/-- The divisor is not `0` when the division gives a value. So `a` is divided by the
+    negative part of `b` and by its positive part, apart: `b` in `[-∞, -1] ∪ [1, +∞]`
+    gives a bounded result. -/
+def div (a b : IUnion) : IUnion :=
+  let neg := a.hull.div (b.hull.meet (.range negInf (fin (-1))))
+  let pos := a.hull.div (b.hull.meet (.range (fin 1) posInf))
+  ofItv (neg.join pos)
 def mod (a b : IUnion) : IUnion := ofItv (a.hull.mod b.hull)
 
 def cmpLt (a b : IUnion) : Bool × Bool := a.hull.cmpLt b.hull
@@ -267,6 +273,23 @@ theorem mem_widen_l {a b : IUnion} {n : Int} (h : a.mem n) : (a.widen b).mem n :
   refine ⟨Itv.mem_widen_l h.1, ?_⟩
   intro g hg
   exact h.2 g (List.mem_filter.mp hg).1
+theorem mem_div {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (hm : m ≠ 0) :
+    (a.div b).mem (n.tdiv m) := by
+  apply mem_ofItv
+  cases Int.lt_or_gt_of_ne hm
+  case inl hlt =>
+    -- `m < 0`: `m` is in the negative part of `b`
+    have hneg : (Itv.range negInf (fin (-1))).mem m := by
+      simp only [Itv.mem, Bound.negInf_le, Bound.fin_le_fin, true_and]
+      omega
+    exact Itv.mem_join_l (Itv.mem_div ha.1 (Itv.mem_meet hb.1 hneg) hm)
+  case inr hgt =>
+    -- `m > 0`: `m` is in the positive part of `b`
+    have hpos : (Itv.range (fin 1) posInf).mem m := by
+      simp only [Itv.mem, Bound.le_posInf, Bound.fin_le_fin, and_true]
+      omega
+    exact Itv.mem_join_r (Itv.mem_div ha.1 (Itv.mem_meet hb.1 hpos) hm)
+
 
 theorem mem_widen_r {a b : IUnion} {n : Int} (h : b.mem n) : (a.widen b).mem n := by
   refine ⟨Itv.mem_widen_r h.1, ?_⟩
@@ -372,7 +395,7 @@ instance : NumDomain IUnion where
   add_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_add h1.1 h2.1)
   sub_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_sub h1.1 h2.1)
   mul_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_mul h1.1 h2.1)
-  div_sound := fun h1 h2 hm => IUnion.mem_ofItv (Itv.mem_div h1.1 h2.1 hm)
+  div_sound := IUnion.mem_div
   mod_sound := fun h1 h2 hm => IUnion.mem_ofItv (Itv.mem_mod h1.1 h2.1 hm)
   cmpLt_sound := fun h1 h2 => Itv.cmpLt_sound h1.1 h2.1
   cmpLe_sound := fun h1 h2 => Itv.cmpLe_sound h1.1 h2.1

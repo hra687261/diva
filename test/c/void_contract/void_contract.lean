@@ -1,4 +1,4 @@
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.IUnion
 import Diva.AbsInt.MayFail
 
 /-! Certificate written by `diva cert`. The theorem `program_safe` states that the
@@ -9,8 +9,8 @@ def program : Diva.Expr :=
   (.letin ⟨9, "check_range"⟩ (.lam ⟨6, "a"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.ite (.binop .le (.int 0) (.var ⟨6, "a"⟩)) (.binop .le (.var ⟨6, "a"⟩) (.int 100)) (.bool false))) (.letin ⟨8, "b"⟩ (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨6, "a"⟩) (.int 1000)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) .unit))) (.letin ⟨11, "_"⟩ (.app (.var ⟨9, "check_range"⟩) (.int 3)) (.int 0)))
 
 /-- The hints of the analysis. The kernel checks them again. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.Itv := [
-  (.param ⟨6, "a"⟩, { int := (.range (.fin 3) (.fin 3)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := .bot })]
+def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := [
+  (.param ⟨6, "a"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

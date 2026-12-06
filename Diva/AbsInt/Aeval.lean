@@ -10,8 +10,9 @@ kind; what isn't analysed yet (the store, catching exceptions) gives `top`.
 A comparison `l < r` (or `≤`, `>`, `≥`) in an `if` narrows the variables it
 compares in each branch, and a branch that can't be taken is skipped. `l = r`
 narrows only in the branch where it holds, and `l <> r` only in the branch where
-it doesn't: there, both sides keep only the values they share. A branch where
-`l ≠ r` on integers is analysed twice: with `l < r`, then with `r < l`. Only
+it doesn't: there, both sides keep only the values they share. In the branch where
+`l ≠ r` on integers, a side that is a constant is taken out of the other side's values
+(`assumeNe`). Only
 variables and constants narrow, but a constant added to a side moves to the other
 side: `x + 1 < 5` narrows `x` as `x < 4` does. `x + y < 5` doesn't narrow.
 
@@ -89,6 +90,15 @@ def cmpSides (l r : Expr) : Expr × Expr :=
   | _, .int m => (x.1, .int (m + y.2 - x.2))
   | _, _ => (l, r)
 
+/-- Any integer, and nothing else. -/
+def Flat.ints [NumDomain A] : Flat A := Flat.ofInt AbsDomain.top
+
+/-- Any boolean, and nothing else. -/
+def Flat.anyBool [NumDomain A] : Flat A := Flat.bools true true
+
+/-- `a` describes only values that `k` describes. -/
+def AVal.within [NumDomain A] (a : AVal A) (k : Flat A) : Bool := a.flat.leq k
+
 /-- Abstract environment: what is known about each variable. -/
 abbrev AEnv (A : Type) := List (Var × AVal A)
 
@@ -140,10 +150,23 @@ def refineEq (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
   let m := eqMeet (σ.atom l) (σ.atom r)
   some ((σ.bind r m).bind l m)
 
+/-- `σ` narrowed by `l ≠ r`, where `l` and `r` are variables or constants, or `none` if
+    `l ≠ r` can't hold. Only integers are narrowed: `assumeNe` takes a constant out of
+    the values of the other side. -/
+def narrowNe (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
+  if (σ.atom l).within Flat.ints && (σ.atom r).within Flat.ints then
+    if (cmpEq (σ.atom l).int (σ.atom r).int).2 then
+      let p := assumeNe (σ.atom l).int (σ.atom r).int
+      some ((σ.bind r (AVal.ofInt p.2)).bind l (AVal.ofInt p.1))
+    else none
+  else some σ
+
 /-- `σ` narrowed by `c` evaluating to `b`, or `none` if it can't. -/
 def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | .binop .eq l r, true  => σ.refineEq l r
   | .binop .ne l r, false => σ.refineEq l r
+  | .binop .eq l r, false => σ.narrowNe l r
+  | .binop .ne l r, true  => σ.narrowNe l r
   | .binop .lt l r, true  => σ.refineLt l r
   | .binop .lt l r, false => σ.refineLe r l
   | .binop .le l r, true  => σ.refineLe l r
@@ -287,36 +310,6 @@ def lastFailsOf [NumDomain A] (b : Expr) (v : AVal A) (bodyFails : Bool) : Bool 
   if b.isLam then (v.sum.map Summary.fails).getD true else bodyFails
 
 /-! ## Kinds of values, for errors -/
-
-/-- Any integer, and nothing else. -/
-def Flat.ints [NumDomain A] : Flat A := Flat.ofInt AbsDomain.top
-
-/-- Any boolean, and nothing else. -/
-def Flat.anyBool [NumDomain A] : Flat A := Flat.bools true true
-
-/-- `a` describes only values that `k` describes. -/
-def AVal.within [NumDomain A] (a : AVal A) (k : Flat A) : Bool := a.flat.leq k
-
-/-- The sides of `c` if `c` gives `b` only when they differ. -/
-def neSides : Expr → Bool → Option (Expr × Expr)
-  | .binop .eq l r, false => some (l, r)
-  | .binop .ne l r, true => some (l, r)
-  | _, _ => none
-
-/-- The environments of the branch where `c` gives `b`: `l ≠ r` on integers splits into
-    `l < r` and `r < l`.
-    TODO: use unions of intervals: they keep `≠` after the branch, without the split. -/
-def AEnv.cases [NumDomain A] (σ : AEnv A) (c : Expr) (b : Bool) : List (AEnv A) :=
-  match neSides c b with
-  | some (l, r) =>
-    if (σ.atom l).within Flat.ints && (σ.atom r).within Flat.ints then
-      (σ.refineLt l r).toList ++ (σ.refineLt r l).toList
-    else (σ.assume c b).toList
-  | none => (σ.assume c b).toList
-
-/-- The join of `as`, or `none` if `as` is empty. -/
-def joinAll [NumDomain A] (as : List (AVal A)) : Option (AVal A) :=
-  as.foldr (fun a o => some (joinOpt (some a) o)) none
 
 /-- `op` may fail on values that `a` and `b` describe. -/
 def opMayFail [NumDomain A] : BinOp → AVal A → AVal A → Bool
@@ -484,8 +477,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
     joinOpt
-      (if (aevalM opt ext H σ c).tt then joinAll ((σ.cases c true).map (aevalM opt ext H · t)) else none)
-      (if (aevalM opt ext H σ c).ff then joinAll ((σ.cases c false).map (aevalM opt ext H · e)) else none)
+      (if (aevalM opt ext H σ c).tt then (σ.assume c true).map (aevalM opt ext H · t) else none)
+      (if (aevalM opt ext H σ c).ff then (σ.assume c false).map (aevalM opt ext H · e) else none)
   | .assert _ => AVal.unitV
   | .ctor c v =>
     if ext then AVal.ofFlat { Flat.bot with ctors := [c], args := [(c, (aevalM opt ext H σ v).flat)] }
@@ -584,8 +577,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     -- a branch counts only if it can be taken
     let ac := aevalM opt ext H σ c
     mayFailM opt ext H σ c || !ac.within Flat.anyBool ||
-      (ac.tt && (σ.cases c true).any (mayFailM opt ext H · t)) ||
-      (ac.ff && (σ.cases c false).any (mayFailM opt ext H · e))
+      (ac.tt && ((σ.assume c true).map (mayFailM opt ext H · t)).getD false) ||
+      (ac.ff && ((σ.assume c false).map (mayFailM opt ext H · e)).getD false)
   | .assert c =>
     let ac := aevalM opt ext H σ c
     mayFailM opt ext H σ c || !ac.within Flat.anyBool || ac.ff
@@ -694,9 +687,9 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .ite c t e =>
     let ac := aevalM opt ext H σ c
     ((raisesM opt ext H σ c).join
-      (if ac.tt then ((σ.cases c true).map (raisesM opt ext H · t)).foldr Flat.join Flat.bot
+      (if ac.tt then ((σ.assume c true).map (raisesM opt ext H · t)).getD Flat.bot
        else Flat.bot)).join
-      (if ac.ff then ((σ.cases c false).map (raisesM opt ext H · e)).foldr Flat.join Flat.bot
+      (if ac.ff then ((σ.assume c false).map (raisesM opt ext H · e)).getD Flat.bot
        else Flat.bot)
   | .matchList s n x xs c =>
     let vs := aevalM opt ext H σ s
@@ -1044,6 +1037,18 @@ end AVal
 def AEnv.Describes [NumDomain A] (σ : AEnv A) (ρ : Env) : Prop :=
   ∀ x v, ρ.lookup x = some v → (σ.get x).mem v
 
+theorem within_mem [NumDomain A] {a : AVal A} {k : Flat A} {v : Value}
+    (hw : a.within k = true) (h : a.mem v) : k.mem v :=
+  Flat.mem_leq (AVal.mem_flat h) hw
+
+theorem int_of_within [NumDomain A] {a : AVal A} {v : Value} (hw : a.within Flat.ints = true)
+    (h : a.mem v) : ∃ n, v = .int n := by
+  have hm := within_mem hw h
+  cases v
+  case int n => exact ⟨n, rfl⟩
+  case bool b => cases b <;> simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
+  all_goals simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
+
 namespace AEnv
 
 variable [NumDomain A] {σ : AEnv A} {ρ : Env}
@@ -1153,6 +1158,20 @@ theorem refineEq_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
   cases h
   exact bind_bound (bind_bound hb)
 
+theorem narrowNe_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
+    (h : σ.narrowNe l r = some σ') : σ'.Bound ρ := by
+  unfold narrowNe at h
+  split at h
+  next =>
+    split at h
+    next =>
+      cases h
+      exact bind_bound (bind_bound hb)
+    next => cases h
+  next =>
+    cases h
+    exact hb
+
 /-- Narrowing doesn't add variables. -/
 theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     (h : σ.assume c b = some σ') : σ'.Bound ρ := by
@@ -1169,6 +1188,8 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     case ge.false => exact refineLt_bound hb h
     case eq.true  => exact refineEq_bound hb h
     case ne.false => exact refineEq_bound hb h
+    case eq.false => exact narrowNe_bound hb h
+    case ne.true  => exact narrowNe_bound hb h
     -- the other conditions don't narrow
     all_goals
       cases h
@@ -1196,20 +1217,6 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     simp only [assume] at h
     cases h
     exact hb
-
-/-- The cases of a branch don't add variables. -/
-theorem cases_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
-    (h : σ' ∈ σ.cases c b) : σ'.Bound ρ := by
-  unfold AEnv.cases at h
-  split at h
-  next =>
-    split at h
-    next =>
-      cases List.mem_append.mp h
-      case inl h1 => exact refineLt_bound hb (Option.mem_toList.mp h1)
-      case inr h2 => exact refineLt_bound hb (Option.mem_toList.mp h2)
-    next => exact assume_bound hb (Option.mem_toList.mp h)
-  next => exact assume_bound hb (Option.mem_toList.mp h)
 
 theorem atom_sound {e : Expr} {μ μ' : Store} {v : Value} (hσ : σ.Describes ρ)
     (h : Eval ρ μ e (.ok v) μ') : (σ.atom e).mem v := by
@@ -1279,6 +1286,28 @@ theorem narrowLt_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int
   -- the narrowed values still describe `l` and `r`
   have hp := assumeLt_sound ha hb h
   exact ⟨_, rfl, bind_sound (bind_sound hσ hr (.flat hp.2)) hl (.flat hp.1)⟩
+
+theorem narrowNe_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {va vb : Value}
+    (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok va) μ₂) (hr : Eval ρ μ₃ r (.ok vb) μ₄)
+    (h : BinOp.eq.denote va vb = .ok (.bool false)) :
+    ∃ σ', σ.narrowNe l r = some σ' ∧ σ'.Describes ρ := by
+  unfold narrowNe
+  split
+  next hw =>
+    simp only [Bool.and_eq_true] at hw
+    -- both sides are integers, and they differ
+    obtain ⟨n, rfl⟩ := int_of_within hw.1 (atom_sound hσ hl)
+    obtain ⟨m, rfl⟩ := int_of_within hw.2 (atom_sound hσ hr)
+    have hne : n ≠ m := by simpa [BinOp.denote] using h
+    have ha : γ (σ.atom l).int n := AVal.mem_int (atom_sound hσ hl)
+    have hb : γ (σ.atom r).int m := AVal.mem_int (atom_sound hσ hr)
+    -- `l ≠ r` is possible, so `narrowNe` narrows instead of giving `none`
+    have hmay := (cmpEq_sound ha hb).2 hne
+    rw [ite_eq_left hmay]
+    -- the narrowed values still describe `l` and `r`
+    have hp := assumeNe_sound ha hb hne
+    exact ⟨_, rfl, bind_sound (bind_sound hσ hr (.flat hp.2)) hl (.flat hp.1)⟩
+  next => exact ⟨σ, rfl, hσ⟩
 
 theorem narrowLe_sound {l r : Expr} {μ₁ μ₂ μ₃ μ₄ : Store} {n m : Int}
     (hσ : σ.Describes ρ) (hl : Eval ρ μ₁ l (.ok (.int n)) μ₂)
@@ -1561,17 +1590,17 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
       cases op
       -- arithmetic doesn't narrow
       case add | sub | mul | div | mod => exact ⟨σ, by cases b <;> rfl, hσ⟩
-      -- `=` narrows when it is `true`, `<>` when it is `false`
+      -- `=` and `<>` narrow both when they are `true` and when they are `false`
       case eq =>
         cases b
-        · exact ⟨σ, rfl, hσ⟩
+        · exact narrowNe_sound hσ hl hr hres.symm
         · exact refineEq_sound hσ hl hr hres.symm
       case ne =>
+        obtain ⟨r, hr, he⟩ := denote_ne hres.symm
+        cases hr
         cases b
-        · obtain ⟨r, hr, he⟩ := denote_ne hres.symm
-          cases hr
-          exact refineEq_sound hσ hl hr he
-        · exact ⟨σ, rfl, hσ⟩
+        · exact refineEq_sound hσ hl hr he
+        · exact narrowNe_sound hσ hl hr he
       -- comparisons: both sides are integers, and `hd` says how they compare
       all_goals
         obtain ⟨x, y, rfl, rfl⟩ := denote_ints (by simp) hres.symm
@@ -1612,71 +1641,6 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
   -- any other condition doesn't narrow
   all_goals exact ⟨σ, by cases b <;> rfl, hσ⟩
 
-theorem within_mem [NumDomain A] {a : AVal A} {k : Flat A} {v : Value}
-    (hw : a.within k = true) (h : a.mem v) : k.mem v :=
-  Flat.mem_leq (AVal.mem_flat h) hw
-
-theorem int_of_within [NumDomain A] {a : AVal A} {v : Value} (hw : a.within Flat.ints = true)
-    (h : a.mem v) : ∃ n, v = .int n := by
-  have hm := within_mem hw h
-  cases v
-  case int n => exact ⟨n, rfl⟩
-  case bool b => cases b <;> simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
-  all_goals simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
-
-/-- The sides of `neSides c b` give different values. -/
-theorem neSides_eval {ρ : Env} {μ μ' : Store} {c l r : Expr} {b : Bool}
-    (hs : neSides c b = some (l, r)) (h : Eval ρ μ c (.ok (.bool b)) μ') :
-    ∃ va vb μ₁ μ₂, Eval ρ μ l (.ok va) μ₁ ∧ Eval ρ μ₁ r (.ok vb) μ₂ ∧
-      BinOp.eq.denote va vb = .ok (.bool false) := by
-  cases c
-  case binop op a d =>
-    generalize hres : Outcome.ok (.bool b) = res at h
-    cases h with
-    | binop hl hr =>
-      cases op <;> cases b <;> simp [neSides] at hs
-      case eq.false =>
-        obtain ⟨rfl, rfl⟩ := hs
-        exact ⟨_, _, _, _, hl, hr, hres.symm⟩
-      case ne.true =>
-        obtain ⟨rfl, rfl⟩ := hs
-        obtain ⟨r', hr', he⟩ := denote_ne hres.symm
-        cases hr'
-        exact ⟨_, _, _, _, hl, hr, he⟩
-    | _ => cases hres
-  all_goals simp [neSides] at hs
-
-/-- If `c` evaluates to `b`, a case of `σ.cases c b` still describes `ρ`. -/
-theorem AEnv.cases_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {c : Expr}
-    {b : Bool} (hσ : σ.Describes ρ) (h : Eval ρ μ c (.ok (.bool b)) μ') :
-    ∃ σ' ∈ σ.cases c b, σ'.Describes ρ := by
-  -- the case of `assume`
-  have one : ∃ σ' ∈ (σ.assume c b).toList, σ'.Describes ρ := by
-    obtain ⟨σ', hs, hd⟩ := σ.assume_sound hσ h
-    exact ⟨σ', by simp [hs], hd⟩
-  unfold AEnv.cases
-  split
-  next l r hne =>
-    split
-    next hw =>
-      -- `l` and `r` are different integers: `l < r` or `r < l`
-      simp only [Bool.and_eq_true] at hw
-      obtain ⟨va, vb, μ₁, μ₂, hl, hr, heq⟩ := neSides_eval hne h
-      obtain ⟨n, rfl⟩ := int_of_within hw.1 (atom_sound hσ hl)
-      obtain ⟨m, rfl⟩ := int_of_within hw.2 (atom_sound hσ hr)
-      have hnm : n ≠ m := by
-        simp [BinOp.denote] at heq
-        exact heq
-      cases Int.lt_or_gt_of_ne hnm
-      case inl hlt =>
-        obtain ⟨σ', hs, hd⟩ := AEnv.refineLt_sound hσ hl hr hlt
-        exact ⟨σ', by simp [hs], hd⟩
-      case inr hgt =>
-        obtain ⟨σ', hs, hd⟩ := AEnv.refineLt_sound hσ hr hl hgt
-        exact ⟨σ', by simp [hs], hd⟩
-    next => exact one
-  next => exact one
-
 /-- After `e1` gives a value, `σ.afterAssert e1` is some `σ'` that still describes the run,
     and has no other variables: after `assert c`, `c` gave `true`. -/
 theorem AEnv.afterAssert_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e1 : Expr}
@@ -1701,23 +1665,6 @@ theorem joinOpt_sound_r [NumDomain A] {a : AVal A} {o : Option (AVal A)} {v : Va
   cases o
   · exact h
   · exact AVal.mem_join_r h
-
-/-- A value of one of `as` is in their join. -/
-theorem joinAll_sound [NumDomain A] {as : List (AVal A)} {a : AVal A} {v : Value}
-    (ha : a ∈ as) (h : a.mem v) : ∃ x, joinAll as = some x ∧ x.mem v := by
-  induction as with
-  | nil => cases ha
-  | cons b bs ih =>
-    refine ⟨_, rfl, ?_⟩
-    cases List.mem_cons.mp ha
-    case inl hab =>
-      subst hab
-      exact joinOpt_sound_l h
-    case inr hm =>
-      obtain ⟨x, hx, hxm⟩ := ih hm
-      unfold joinAll at hx
-      rw [hx]
-      exact joinOpt_sound_r hxm
 
 /-- A check against `R` and `F` still holds against an `R'` containing `R` and an
     `F'` that is `false` only if `F` is. -/
@@ -1939,20 +1886,15 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | ifT hc _ ihc iht =>
     intro H σ v hσ hB hr
     have htt : (aevalM false false H σ _).tt = true := AVal.mem_tt (ihc hσ hB rfl)
-    obtain ⟨σt, hst, hdt⟩ := σ.cases_sound hσ hc
-    -- the result of the case `σt` is in the join of the cases
-    have hv := iht (H := H) hdt (AEnv.cases_bound hB hst) hr
-    obtain ⟨x, hx, hxm⟩ := joinAll_sound (List.mem_map_of_mem (f := (aevalM false false H · _)) hst) hv
-    simp only [aeval, aevalM, htt, ↓reduceIte, hx]
-    exact joinOpt_sound_l hxm
+    obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
+    simp only [aeval, aevalM, htt, hst, Option.map_some, ↓reduceIte]
+    exact joinOpt_sound_l (iht hdt (AEnv.assume_bound hB hst) hr)
   | ifF hc _ ihc ihe =>
     intro H σ v hσ hB hr
     have hff : (aevalM false false H σ _).ff = true := AVal.mem_ff (ihc hσ hB rfl)
-    obtain ⟨σe, hse, hde⟩ := σ.cases_sound hσ hc
-    have hv := ihe (H := H) hde (AEnv.cases_bound hB hse) hr
-    obtain ⟨x, hx, hxm⟩ := joinAll_sound (List.mem_map_of_mem (f := (aevalM false false H · _)) hse) hv
-    simp only [aeval, aevalM, hff, ↓reduceIte, hx]
-    exact joinOpt_sound_r hxm
+    obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
+    simp only [aeval, aevalM, hff, hse, Option.map_some, ↓reduceIte]
+    exact joinOpt_sound_r (ihe hde (AEnv.assume_bound hB hse) hr)
   | assert | ctor => intro H σ v hσ hB hr; cases hr; exact .flat rfl
   | listLen _ _ => intro H σ v hσ hB hr; cases hr; exact .flat (top_sound _)
   -- the rules giving an error: no value

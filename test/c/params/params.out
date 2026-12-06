@@ -35,7 +35,6 @@ params.c:4:33-37: `x + y`: may overflow 32-bit integers (result: [-4294967296, 4
 
 $ diva c check --entry inv params.c
 params.c:6:25-29: `1 / x`: possible division by zero (divisor: [-2147483648, 2147483647])
-params.c:6:25-29: `1 / x`: may overflow 32-bit integers (result: [-∞, +∞])
 [exit 1]
 
 $ diva c hints --entry avg,safe,inv params.c

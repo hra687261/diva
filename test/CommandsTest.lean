@@ -25,10 +25,10 @@ open Diva Commands
 -- a message shows the source text, on one line
 #guard (check "let f y = (10\n  / y) in f 0").out.head? ==
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
--- a call that breaks a `requires` is reported at the call, with the values of the parameters
+-- a call that breaks a `requires` is reported at the call, with the values of the parameters.
+-- `f 0` always breaks it, so `100 / x` after it gets no message.
 #guard (check (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
-  ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)",
-   "f.ml:1:11-17: `100 / x`: possible division by zero (divisor: 0) (in the call `f 0`)"]
+  ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)"]
 -- a comment after an expression isn't in its span
 #guard check (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0") == {
   out := ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
@@ -58,9 +58,9 @@ open Diva Commands
 -- programs and hints as Lean terms
 #guard Cert.expr (.letin ⟨6, "x"⟩ (.int (-5)) (.var ⟨6, "x"⟩)) =
   "(.letin ⟨6, \"x\"⟩ (.int (-5)) (.var ⟨6, \"x\"⟩))"
-#guard Cert.hints [(.param ⟨6, "y"⟩, AbsInt.Flat.ofInt (.range (.fin 3) .posInf))] =
-  "[\n  (.param ⟨6, \"y\"⟩, { int := (.range (.fin 3) .posInf), tt := false, ff := false, unit := false, \
-list := false, fn := false, loc := false, ctor := false, len := .bot })]"
+#guard Cert.hints [(.param ⟨6, "y"⟩, AbsInt.Flat.ofInt (.ofItv (.range (.fin 3) .posInf)))] =
+  "[\n  (.param ⟨6, \"y\"⟩, { int := (.ofItv (.range (.fin 3) .posInf)), tt := false, ff := false, unit := false, \
+list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]"
 
 -- `prove`: a function with a contract can't come after a value that `prove` can't write in
 -- Lean (here a list), or after an expression

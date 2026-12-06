@@ -1,6 +1,6 @@
 import Diva.Frontend.Parser
 import Diva.Core.Interp
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.IUnion
 import Diva.Cli.Report
 import Diva.Verify.Opt
 import Diva.Verify.Cert
@@ -84,7 +84,7 @@ def print (sm : SourceMap)
     points of C (`Program.joins`). -/
 def readEntries (read : Reader) (sm : SourceMap)
     (types : List TypeHint) (entries : List String) :
-    Except Result (LExpr × AEnv Itv × List Var) :=
+    Except Result (LExpr × AEnv IUnion × List Var) :=
   match read.program sm.text types with
   | .error e => .error (parseError sm e)
   | .ok p =>
@@ -187,7 +187,7 @@ def opt (sm : SourceMap) (infer : Bool := false)
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items depth).1 else items
     let e := Item.toExpr items
-    let H := inferHints ([] : AEnv Itv) e (depth := depth)
+    let H := inferHints ([] : AEnv IUnion) e (depth := depth)
     { out := [toString (Opt.opt H (!mayFail H [] e) [] e)] }
 
 /-- `diva opt --cert`: like `opt`, but print the certificate of the optimisation
@@ -200,7 +200,7 @@ def optCert (sm : SourceMap) (infer : Bool := false)
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items depth).1 else items
     let e := Item.toExpr items
-    { out := [Cert.optCertificate (inferHints ([] : AEnv Itv) e (depth := depth)) e] }
+    { out := [Cert.optCertificate (inferHints ([] : AEnv IUnion) e (depth := depth)) e] }
 
 /-- `diva hints`: parse the program `sm`, infer its hints, and print them, one per
     line, as `name : values`. A hint gives the values that a function parameter can
@@ -223,11 +223,11 @@ def hints (sm : SourceMap)
 def cert (sm : SourceMap)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) (fuel : Option Nat := none) : Result :=
   withParse sm (read := read) fun e =>
-    let H := inferHints ([] : AEnv Itv) e (depth := depth)
+    let H := inferHints ([] : AEnv IUnion) e (depth := depth)
     match Cert.certificate H e with
     | some c => { out := [c] }
     | none =>
-      let fails := Report.mayFailUnproved ([] : AEnv Itv) e (depth := depth) (fuel := fuel)
+      let fails := Report.mayFailUnproved ([] : AEnv IUnion) e (depth := depth) (fuel := fuel)
       let why := if fails then "the program may fail"
         else Report.unprovedParts
       { err := [s!"{why}, so there is no certificate (see `diva check`)"], code := 1 }

@@ -56,3 +56,6 @@ private def notZero : IUnion := (IUnion.assumeNe IUnion.top (.const 0)).1
 #guard IUnion.leq notZero (iu (-100) 100)                        = false
 #guard IUnion.leq ((iu 1 5)) notZero                             = true
 #guard IUnion.leq (iu 0 5) notZero                               = false
+-- division by a value without `0`: by its negative part and by its positive part, apart
+#guard toString ((IUnion.const 10).div notZero)                   = "[-10, 10]"
+#guard toString ((IUnion.const 10).div (iu (-1) 1))              = "[-10, 10]"
