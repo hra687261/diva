@@ -10,7 +10,7 @@ use proc_macro2::{Ident, Span};
 use syn::spanned::Spanned;
 use syn::{Lit, UnOp, UseTree};
 
-use crate::ir::{Arith, Clause, Contract, Result, Term, unsupported};
+use crate::ir::{Arith, Clause, Contract, Local, Result, Term, error, unsupported};
 use crate::lower::{Op, binary_op};
 
 /// The attributes and macros of `diva-contracts`.
@@ -89,28 +89,36 @@ impl Imports {
     }
 }
 
-/// The contract that the attributes `attrs` of a function give, if one does. Doc comments
-/// are skipped. The other attributes are unsupported.
-pub fn contract(attrs: &[syn::Attribute], imports: &Imports) -> Result<Option<Contract>> {
+/// The contract that the attributes `attrs` of the function `f` give, if one does. `params` are
+/// the parameters of `f`. Doc comments are skipped. The other attributes are
+/// unsupported.
+pub fn contract(attrs: &[syn::Attribute], imports: &Imports, f: &Ident, params: &[Local]) -> Result<Option<Contract>> {
+    let param = |x: &Ident| params.iter().position(|p| *x == p.name).map(Term::Local);
     let mut c = Contract { requires: Vec::new(), ensures: Vec::new() };
     for a in attrs {
         if a.path().is_ident("doc") {
             continue;
         }
         match imports.resolve(a.path()) {
-            Some(ContractItem::Requires) => c.requires.push(clause(&argument(a)?, None)?),
+            Some(ContractItem::Requires) => {
+                let e = argument(a)?;
+                let term = term(&e, &param, &format!("a parameter of `{f}`"))?;
+                c.requires.push(Clause { span: e.span(), term });
+            }
             Some(ContractItem::Ensures) => {
                 let e = argument(a)?;
                 // `|r| e`, where `r` is the result
-                let syn::Expr::Closure(f) = &e else {
+                let syn::Expr::Closure(closure) = &e else {
                     return unsupported(e.span(), "this `ensures` (only `ensures(|r| e)`)");
                 };
-                let result = match f.inputs.iter().collect::<Vec<_>>().as_slice() {
+                let result = match closure.inputs.iter().collect::<Vec<_>>().as_slice() {
                     [syn::Pat::Ident(r)] => Some(&r.ident),
                     [syn::Pat::Wild(_)] => None,
-                    _ => return unsupported(f.inputs.span(), "these parameters (only `|r|` or `|_|`)"),
+                    _ => return unsupported(closure.inputs.span(), "these parameters (only `|r|` or `|_|`)"),
                 };
-                c.ensures.push(clause(&f.body, result)?);
+                let names = |x: &Ident| if Some(x) == result { Some(Term::Result) } else { param(x) };
+                let term = term(&closure.body, &names, &format!("a parameter of `{f}`, or its result"))?;
+                c.ensures.push(Clause { span: closure.body.span(), term });
             }
             _ => return unsupported(a.span(), "this attribute (for now)"),
         }
@@ -124,25 +132,26 @@ fn argument(a: &syn::Attribute) -> Result<syn::Expr> {
     a.parse_args().or_else(|_| unsupported(a.span(), "this argument (only an expression)"))
 }
 
-/// The clause `e`. `result` names the result of the function in `e`.
-fn clause(e: &syn::Expr, result: Option<&Ident>) -> Result<Clause> {
-    Ok(Clause { span: e.span(), term: term(e, result)? })
-}
+/// The terms of the names in scope.
+pub type Names<'a> = dyn Fn(&Ident) -> Option<Term> + 'a;
 
-/// The term of `e`. Its arithmetic is on integers without bounds.
-fn term(e: &syn::Expr, result: Option<&Ident>) -> Result<Term> {
-    let sub = |e: &syn::Expr| term(e, result).map(Box::new);
+/// The term of `e`, whose names are those of `names`. `scope` says what a name may be, for
+/// the error on another name.
+pub fn term(e: &syn::Expr, names: &Names, scope: &str) -> Result<Term> {
+    let sub = |e: &syn::Expr| term(e, names, scope).map(Box::new);
     Ok(match e {
-        syn::Expr::Paren(p) => return term(&p.expr, result),
-        syn::Expr::Group(g) => return term(&g.expr, result),
+        syn::Expr::Paren(p) => return term(&p.expr, names, scope),
+        syn::Expr::Group(g) => return term(&g.expr, names, scope),
         syn::Expr::Lit(l) => match &l.lit {
             Lit::Int(i) => Term::Int(i.base10_digits().to_string()),
             Lit::Bool(b) => Term::Bool(b.value),
             _ => return unsupported(e.span(), "this literal (only integers and booleans)"),
         },
         syn::Expr::Path(p) => match p.path.get_ident() {
-            Some(x) if p.qself.is_none() && Some(x) == result => Term::Result,
-            Some(x) if p.qself.is_none() => Term::Var(x.to_string()),
+            Some(x) if p.qself.is_none() => match names(x) {
+                Some(t) => t,
+                None => return error(e.span(), format!("`{x}` isn't {scope}")),
+            },
             _ => return unsupported(e.span(), "this path in a contract"),
         },
         syn::Expr::Unary(u) => match u.op {

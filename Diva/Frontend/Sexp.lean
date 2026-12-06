@@ -22,6 +22,9 @@ TERM    ::= (int N) | (bool true|false) | (var "x") | (binop OP TERM TERM)
 INFO    ::= (info FIELD ...)                what the frontend knows about the item
 FIELD   ::= (params TYPE ...) | (result TYPE)  the types of the parameters and the result
           | (joins "k" ...)              the join points: functions that end the branches of an `if`
+          | (loops ("l" TYPE ...) ...)   the functions of the loops, with the types of their parameters
+          | (invariants ("l" TERM ...) ...)  the invariants of the loop `l`
+          | (bareLoops START ...)        the loops without invariant: the byte where each one starts
 ```
 
 A `SPEC` given as terms comes with an `INFO`.
@@ -320,12 +323,25 @@ def contract (r : Sexp) (clauses : List Sexp) : Except String Src.Spec := do
         ensures := sp.ensures ++ [← term t], ensuresSpans := sp.ensuresSpans ++ [⟨← nat a, ← nat b⟩] }
     | x => .error s!"`{x.text}` is not a clause of a contract"
 
+/-- `("l" TYPE ...)`: the function `l` of a loop, with the types of its parameters. -/
+def loop : Sexp → Except String (String × List Ty)
+  | .list (l :: ts) => return (← name l, ← ts.mapM ty)
+  | x => .error s!"`{x.text}` is not a loop"
+
+/-- `("l" TERM ...)`: the invariants of the loop `l`. -/
+def invariants : Sexp → Except String (String × List Src.Term)
+  | .list (l :: ts) => return (← name l, ← ts.mapM term)
+  | x => .error s!"`{x.text}` is not the invariants of a loop"
+
 /-- `(info FIELD ...)`: what the frontend knows about an item (`INFO`). -/
 def info : Sexp → Except String Src.ItemInfo
   | .list (.atom "info" :: fields) => fields.foldlM (init := {}) fun i f => match f with
     | .list (.atom "params" :: ts) => return { i with params := ← ts.mapM ty }
     | .list [.atom "result", r] => return { i with result := some (← ty r) }
     | .list (.atom "joins" :: ks) => return { i with joins := ← ks.mapM name }
+    | .list (.atom "loops" :: ls) => return { i with loops := ← ls.mapM loop }
+    | .list (.atom "invariants" :: ls) => return { i with invariants := ← ls.mapM invariants }
+    | .list (.atom "bareLoops" :: ns) => return { i with bareLoops := ← ns.mapM nat }
     | x => .error s!"`{x.text}` is not a field of `info`"
   | x => .error s!"`{x.text}` is not the information about an item"
 

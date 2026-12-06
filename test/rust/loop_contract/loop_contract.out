@@ -1,0 +1,63 @@
+$ diva rust run loop_contract.rs
+45
+[exit 0]
+
+$ diva rust print loop_contract.rs
+(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let s = 0 in (let %join = (fun s -> s) in (let %start = 0 in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop %start) s)))))))) in (sum 10))
+[exit 0]
+
+$ diva rust check loop_contract.rs
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust prove --check -o prove.lean loop_contract.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`sum` has a loop without an invariant: `prove` uses the invariant `True`
+`sum` may fail, or break a `requires` or a loop invariant
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≤ -2147483649
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ -1
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 100
+  a - b ≤ 0
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+[exit 1]
+

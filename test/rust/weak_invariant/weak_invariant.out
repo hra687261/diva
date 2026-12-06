@@ -1,0 +1,47 @@
+$ diva rust run weak_invariant.rs
+10
+[exit 0]
+
+$ diva rust print weak_invariant.rs
+(let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let s = 0 in (let %join = (fun s -> s) in (let %start = 0 in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop %start) s)))))))) in (twice 5))
+[exit 0]
+
+$ diva rust check weak_invariant.rs
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust prove --check -o prove.lean weak_invariant.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`twice` may fail, or break a `requires` or a loop invariant
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  2147483646 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  a - b ≥ 1
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  2147483646 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  a - b ≥ 1
+where
+ a := n₆
+ b := x✝¹
+ c := x✝
+prove.lean:40:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 1000
+  2*a - b ≥ 1
+where
+ a := x✝¹
+ b := x✝
+[exit 1]
+

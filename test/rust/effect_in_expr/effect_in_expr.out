@@ -1,0 +1,16 @@
+$ diva rust run effect_in_expr.rs
+29
+[exit 0]
+
+$ diva rust print effect_in_expr.rs
+(let x = 1 in (let %join = (fun x -> (fun y -> (let i = 0 in (let %join = (fun i -> (fun z -> (let %join = (fun x -> (fun w -> (let %r = ((let %r = ((let %r = (y + z) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + w) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %v = x in (let %join = (fun x -> (fun %v -> (let w = (let %r = (%v + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join x) w)))) in (let x = 10 in (let %v = x in ((%join x) %v)))))))) in (let %v = x in (let %join = (fun i -> (fun %v -> (let z = (let %r = (%v + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join i) z)))) in (let %join = (fun i -> (let %v = i in ((%join i) %v))) in (let rec %loop i = (if (i < 3) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i)) else (%join i)) in (%loop i))))))))) in (if (x > 0) then (let x = (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let y = x in ((%join x) y))) else ())))
+[exit 0]
+
+$ diva rust check effect_in_expr.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean effect_in_expr.rs
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, in a `/*@ ... */` comment before a C function, or in `#[requires(...)]` and `#[ensures(...)]` attributes of a Rust function
+[exit 1]
+

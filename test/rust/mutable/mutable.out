@@ -3,15 +3,14 @@ $ diva rust run mutable.rs
 [exit 0]
 
 $ diva rust print mutable.rs
-(let sum_to = (fun n -> (let n = (ref n) in (let s = (ref 0) in (let _ = (if (!n > 3) then (let _ = (let %t3 = 100 in (s := (let %r = (!s + %t3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()) else ()) in (let _ = (let %t2 = !n in (s := (let %r = (!s + %t2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 1 in (n := (let %r = (!n - %t1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (s := (let %r = (!s + !n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in !s))))))) in (let x = (ref 10) in (let _ = (let %t4 = 3 in (x := (let %r = (!x * %t4) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 7 in (x := (let %a2 = !x in (let %b3 = %t1 in (let _ = (let %r = (%a2 / %b3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a2 mod %b3)))))) in (let %r = ((sum_to 5) + !x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))
+(let sum_to = (fun n -> (let s = 0 in (let %join = (fun s -> (let s = (let %r = (s + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let n = (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let s = (let %r = (s + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in s)))) in (if (n > 3) then (let s = (let %r = (s + 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join s)) else (%join s))))) in (let x = 10 in (let x = (let %r = (x * 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let x = (let %a = x in (let %b = 7 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) in (let %r = ((sum_to 5) + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))
 [exit 0]
 
 $ diva rust check mutable.rs
-mutable.rs:16:5-10: `x *= 3`: may overflow 32-bit integers (result: [0, 6442450941])
-mutable.rs:18:24-36: `sum_to(5) + x`: may overflow 32-bit integers (result: [109, 2147483756])
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva rust prove --check -o prove.lean mutable.rs
-no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, in a `/*@ ... */` comment before a C function, or in `#[requires(...)]` and `#[ensures(...)]` attributes of a Rust function
 [exit 1]
 

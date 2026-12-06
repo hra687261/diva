@@ -8,9 +8,10 @@ use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
-use crate::contract::{Imports, contract};
+use crate::contract::{ContractItem, Imports, contract, term};
 use crate::ir::{
-    Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Result, Stmt, unsupported,
+    Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt, Term,
+    unsupported,
 };
 use crate::types::{IntTy, Ty, Types};
 
@@ -186,6 +187,7 @@ struct Lower<'a> {
     calls: BTreeSet<FnId>,
     /// The function `main`, which the program runs: no function may call it.
     main: Option<FnId>,
+    imports: &'a Imports,
 }
 
 impl Lower<'_> {
@@ -319,6 +321,20 @@ impl Lower<'_> {
                 self.unify(at, t, self.result)?;
                 (Kind::Return(v), self.types.fresh())
             }
+            syn::Expr::While(w) if w.label.is_none() => {
+                let (c, tc) = self.expr(&w.cond)?;
+                self.unify(w.cond.span(), tc, Ty::Bool)?;
+                (Kind::While(Some(Box::new(c)), self.loop_body(&w.body)?), Ty::Unit)
+            }
+            // a `loop` ends only with `break` (its value is `()`), `return` or a panic
+            syn::Expr::Loop(l) if l.label.is_none() => (Kind::While(None, self.loop_body(&l.body)?), self.types.fresh()),
+            syn::Expr::ForLoop(f) if f.label.is_none() => self.for_loop(f)?,
+            syn::Expr::Break(b) if b.label.is_none() && b.expr.is_none() => (Kind::Break, self.types.fresh()),
+            syn::Expr::Continue(c) if c.label.is_none() => (Kind::Continue, self.types.fresh()),
+            syn::Expr::While(_) | syn::Expr::Loop(_) | syn::Expr::ForLoop(_) | syn::Expr::Continue(_) => {
+                return unsupported(at, "labels on loops (for now)");
+            }
+            syn::Expr::Break(_) => return unsupported(at, "`break` with a label or a value (for now)"),
             syn::Expr::Cast(_) => return unsupported(at, "casts with `as` (for now)"),
             syn::Expr::Macro(m) => self.macro_call(&m.mac)?,
             _ => return unsupported(at, "this expression (for now)"),
@@ -355,9 +371,59 @@ impl Lower<'_> {
         })
     }
 
-    /// A call of `panic!`, `unreachable!` or `assert!`.
+    /// `for x in a..b { ... }` or `for x in a..=b { ... }`.
+    fn for_loop(&mut self, f: &syn::ExprForLoop) -> Result<(Kind, Ty)> {
+        let syn::Expr::Range(r) = &*f.expr else {
+            return unsupported(f.expr.span(), "this `for` (only on a range `a..b` or `a..=b`, for now)");
+        };
+        let (Some(a), Some(b)) = (&r.start, &r.end) else {
+            return unsupported(r.span(), "a range without a start or an end");
+        };
+        let (start, ta) = self.expr(a)?;
+        let (end, tb) = self.expr(b)?;
+        self.unify(r.span(), ta, tb)?;
+        self.integer(r.span(), ta)?;
+        let (name, mutable) = pattern(&f.pat)?;
+        if mutable {
+            return unsupported(f.pat.span(), "`for mut` (for now)");
+        }
+        let scope = self.scope.len();
+        let var = self.define(Local { name, mutable, ty: ta });
+        let body = self.loop_body(&f.body)?;
+        self.scope.truncate(scope);
+        let inclusive = matches!(r.limits, syn::RangeLimits::Closed(_));
+        let kind = Kind::For { var, start: Box::new(start), end: Box::new(end), inclusive, body };
+        Ok((kind, Ty::Unit))
+    }
+
+    /// The body `b` of a loop, whose first statements may be `invariant!(e);`.
+    fn loop_body(&mut self, b: &syn::Block) -> Result<Loop> {
+        let mut invariants = Vec::new();
+        let mut rest = b.stmts.as_slice();
+        while let Some((syn::Stmt::Macro(m), more)) = rest.split_first() {
+            if !matches!(self.imports.resolve(&m.mac.path), Some(ContractItem::Invariant)) {
+                break;
+            }
+            let e: syn::Expr = m
+                .mac
+                .parse_body()
+                .or_else(|_| unsupported(m.mac.span(), "this argument (only an expression)"))?;
+            let names = |x: &Ident| self.local(x).map(Term::Local);
+            invariants.push(term(&e, &names, "a local here")?);
+            rest = more;
+        }
+        let (body, t) = self.stmts(b.span(), rest)?;
+        self.unify(b.span(), t, Ty::Unit)?;
+        Ok(Loop { invariants, body })
+    }
+
+    /// A call of `panic!`, `unreachable!` or `assert!`. `invariant!` is only at the start of a
+    /// loop (`loop_body`).
     fn macro_call(&mut self, m: &syn::Macro) -> Result<(Kind, Ty)> {
         let at = m.span();
+        if matches!(self.imports.resolve(&m.path), Some(ContractItem::Invariant)) {
+            return unsupported(at, "`invariant!` here (only at the start of the body of a loop)");
+        }
         let Some(mac) = StdMacro::of(&m.path) else {
             return unsupported(at, "this macro (only `panic!`, `unreachable!` and `assert!`, for now)");
         };
@@ -404,17 +470,22 @@ impl Lower<'_> {
         Ok((Kind::Call(f, args), sig.result))
     }
 
-    /// `b` and its type. A block without a value may end with a `return`, so its type is
-    /// not known: it is a new variable.
+    /// `b` and its type.
     fn block(&mut self, b: &syn::Block) -> Result<(Block, Ty)> {
+        self.stmts(b.span(), &b.stmts)
+    }
+
+    /// The block of the statements `ss`, at `span`, and its type. A block without a value may
+    /// end with a `return`, so its type is not known: it is a new variable.
+    fn stmts(&mut self, span: Span, ss: &[syn::Stmt]) -> Result<(Block, Ty)> {
         let scope = self.scope.len();
         let mut stmts = Vec::new();
         let mut value = None;
         let mut ty = self.types.fresh();
-        for (i, s) in b.stmts.iter().enumerate() {
+        for (i, s) in ss.iter().enumerate() {
             match s {
                 syn::Stmt::Local(l) => stmts.push(self.let_(l)?),
-                syn::Stmt::Expr(e, None) if i + 1 == b.stmts.len() => {
+                syn::Stmt::Expr(e, None) if i + 1 == ss.len() => {
                     let (v, t) = self.expr(e)?;
                     value = Some(Box::new(v));
                     ty = t;
@@ -428,7 +499,7 @@ impl Lower<'_> {
             }
         }
         self.scope.truncate(scope);
-        Ok((Block::new(b.span(), stmts, value), ty))
+        Ok((Block::new(span, stmts, value), ty))
     }
 
     fn let_(&mut self, l: &syn::Local) -> Result<Stmt> {
@@ -482,6 +553,7 @@ pub fn file(file: &syn::File) -> Result<File> {
             scope: (0..sig.params.len()).collect(),
             calls: BTreeSet::new(),
             main,
+            imports: &imports,
         };
         let (body, t) = l.block(&f.block)?;
         l.unify(f.block.span(), t, sig.result)?;
@@ -493,7 +565,7 @@ pub fn file(file: &syn::File) -> Result<File> {
             locals: l.locals,
             body,
             types: l.types,
-            contract: contract(&f.attrs, &imports)?,
+            contract: contract(&f.attrs, &imports, &f.sig.ident, &sig.params)?,
             result: sig.result,
             calls: l.calls.into_iter().collect(),
         });

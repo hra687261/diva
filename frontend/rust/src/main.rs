@@ -66,8 +66,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(e) => {
-            let msg = format!("DIVA doesn't support {}", e.what);
-            eprintln!("{}", error_message(path, &src, e.span, &msg));
+            eprintln!("{}", error_message(path, &src, e.span, &e.msg));
             ExitCode::from(2)
         }
     }

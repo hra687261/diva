@@ -379,7 +379,7 @@ int inc(int x);
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file |
-| `diva rust CMD FILE.rs` | `run`, `print`, `check` and `prove` on a Rust program, read by the Rust frontend. Runtime errors are those of a debug build. Contracts are the attributes `#[requires(e)]` and `#[ensures(\|r\| e)]` of [diva-contracts](frontend/rust/diva-contracts) |
+| `diva rust CMD FILE.rs` | `run`, `print`, `check` and `prove` on a Rust program, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts) |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions

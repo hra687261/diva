@@ -27,7 +27,7 @@ $ diva c prove --check -o prove.lean spec_loop.c
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause
 wrote prove.lean
-`count` has a loop without a `loop invariant`: `prove` uses the invariant `True`
+`count` has a loop without an invariant: `prove` uses the invariant `True`
 spec_loop.c:5:5-24: `count` may not meet `ensures \result == n`
 prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

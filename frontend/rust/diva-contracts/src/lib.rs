@@ -31,8 +31,8 @@ pub fn ensures(_condition: TokenStream, function: TokenStream) -> TokenStream {
     function
 }
 
-/// `invariant!(e);`: the first statement of the body of a loop. `e` holds before each
-/// run of the body. Gives nothing.
+/// `invariant!(e);`: at the start of the body of a loop. `e` holds each time the loop tests
+/// its condition: before the first run of the body, and after each run. Gives nothing.
 #[proc_macro]
 pub fn invariant(_condition: TokenStream) -> TokenStream {
     TokenStream::new()

@@ -1,22 +1,19 @@
-//! The second pass: from the program of `ir` to the S-expressions that
-//! `Diva/Frontend/Sexp.lean` reads.
+//! The second pass: from `ir` to the S-expressions that `Diva/Frontend/Sexp.lean` reads,
+//! written as the C frontend writes them:
 //!
-//! - A `mut` local is a ref: reading it is `deref`, and `x = e` is `assign`.
-//! - An integer operation is followed by the check that its result fits (`overflow`), so
-//!   an overflow is a runtime error, as in a debug build.
-//! - `return e` is supported where its value is the result of the function. The code after
-//!   a statement that may return is a function `%kN`, called where the statement ends
-//!   without returning.
-//! - The body of `main` is the program, after the functions, as for C. So `prove` proves
-//!   that it doesn't fail. `std::process::exit(e)` may be where it ends `main`: the value of
-//!   the program is then `e`.
-//! - The functions come after the functions that they call. A function that calls itself
-//!   is a `letrec`.
+//! - `x = e` is `let x = e in ...`.
+//! - The code after a statement that changes locals or jumps is a join point `%join`.
+//! - A loop is a `let rec %loop`. `break` calls the code after it, `continue` calls `%loop`.
+//! - Each integer operation is followed by its `overflow` check.
+//! - The body of `main` is the program, after the functions. Each function comes after
+//!   the functions that it calls.
+
+use std::collections::HashMap;
 
 use proc_macro2::Span;
 
 use crate::ir::{
-    Arith, Block, Clause, Cmp, Contract, Expr, File, FnId, Function, Kind, Local, LocalId, Result,
+    Arith, Block, Clause, Cmp, Contract, Expr, File, FnId, Function, Kind, LocalId, Loop, Result,
     Stmt, Term, unsupported,
 };
 use crate::sexp::{At, Sexp};
@@ -32,6 +29,11 @@ fn node(kind: &'static str, at: At, args: Vec<Sexp>) -> Sexp {
     Sexp::Node { kind, at, args }
 }
 
+/// `(KIND args...)`
+fn list(kind: &str, args: impl IntoIterator<Item = Sexp>) -> Sexp {
+    Sexp::List(std::iter::once(Sexp::atom(kind)).chain(args).collect())
+}
+
 fn var(at: At, x: &str) -> Sexp {
     node("var", at, vec![Sexp::str(x)])
 }
@@ -42,6 +44,10 @@ fn unit(at: At) -> Sexp {
 
 fn bool_(at: At, b: bool) -> Sexp {
     node("bool", at, vec![Sexp::atom(b)])
+}
+
+fn int(at: At, n: i32) -> Sexp {
+    node("int", at, vec![Sexp::atom(n)])
 }
 
 fn letin(at: At, x: &str, a: Sexp, b: Sexp) -> Sexp {
@@ -63,6 +69,37 @@ fn ite(at: At, c: Sexp, t: Sexp, e: Sexp) -> Sexp {
 
 fn app(at: At, f: Sexp, a: Sexp) -> Sexp {
     node("app", at, vec![f, a])
+}
+
+/// `f a b` for the arguments `args`.
+fn apps(at: At, f: Sexp, args: impl IntoIterator<Item = Sexp>) -> Sexp {
+    args.into_iter().fold(f, |f, a| app(at, f, a))
+}
+
+/// `f x y` for the names `xs`, or `f ()` without names.
+fn call(at: At, f: &str, xs: &[String]) -> Sexp {
+    if xs.is_empty() {
+        return app(at, var(at, f), unit(at));
+    }
+    apps(at, var(at, f), xs.iter().map(|x| var(at, x)))
+}
+
+/// `fun x -> fun y -> b` for the names `xs`, or `fun _ -> b` without names.
+fn lams(at: At, xs: &[String], b: Sexp) -> Sexp {
+    if xs.is_empty() {
+        return lam(at, "_", b);
+    }
+    xs.iter().rev().fold(b, |b, x| lam(at, x, b))
+}
+
+/// `let rec f x y = b in e` for the names `xs`, or `let rec f _ = b in e` without names.
+fn letrec(at: At, f: &str, xs: &[String], b: Sexp, e: Sexp) -> Sexp {
+    let (x, ys) = match xs.split_first() {
+        Some((x, ys)) => (x.as_str(), ys),
+        None => ("_", &[][..]),
+    };
+    let b = ys.iter().rev().fold(b, |b, y| lam(at, y, b));
+    node("letrec", at, vec![Sexp::str(f), Sexp::str(x), b, e])
 }
 
 fn binop(at: At, op: &'static str, a: Sexp, b: Sexp) -> Sexp {
@@ -90,32 +127,136 @@ fn cmp_name(op: Cmp) -> &'static str {
     }
 }
 
-/// The code of one function.
+/// The name of the result in a contract. It can't be a name of the program.
+const RESULT: &str = "%result";
+
+/// The type `t`, for `prove`: an integer type is a machine type.
+fn machine_type(t: Ty) -> Sexp {
+    match t {
+        Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
+        Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
+        Ty::Bool => Sexp::atom("bool"),
+        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+    }
+}
+
+/// The type `t` of a parameter, for its type hint.
+fn type_sexp(t: Ty) -> Sexp {
+    match t {
+        Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
+        Ty::Bool => Sexp::atom("bool"),
+        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+    }
+}
+
+/// What comes after the code of an expression. Its code is small, so it may be copied in
+/// each branch.
+#[derive(Clone)]
+enum Next {
+    /// The value of the expression is the result of the function.
+    Return,
+    /// The value is dropped, then this code runs: `()`, or a call of a join point or a loop.
+    Then(Sexp),
+    /// The value is named `x`, then this code runs.
+    Let(String, Sexp),
+}
+
+impl Next {
+    /// The code after an expression whose value is `()`.
+    fn code(self, at: At) -> Sexp {
+        match self {
+            Next::Return => unit(at),
+            Next::Then(c) => c,
+            Next::Let(x, c) => letin(at, &x, unit(at), c),
+        }
+    }
+
+    /// The code after an expression whose value is `v`.
+    fn give(self, at: At, v: Sexp) -> Sexp {
+        match self {
+            Next::Return => v,
+            Next::Then(c) => seq(at, v, c),
+            Next::Let(x, c) => letin(at, &x, v, c),
+        }
+    }
+}
+
+/// The code after `e` is used at most once in the code of `e`: `e` doesn't branch.
+fn once(e: &Expr) -> bool {
+    match &e.kind {
+        _ if !e.effects || e.kind.jumps() => true,
+        Kind::Assign(_, v) | Kind::Update(_, _, v, _) => !v.effects,
+        _ => false,
+    }
+}
+
+/// Where `break` and `continue` go in the innermost loop.
+struct Jumps {
+    brk: Sexp,
+    cont: Sexp,
+}
+
+/// The code of one function, and what it records for `info`.
 struct Emit<'a> {
     file: &'a File,
     f: &'a Function,
-    /// The number of new names `%...` used so far.
-    fresh: usize,
     /// `f` is `main`, where `std::process::exit` may be.
     main: bool,
-    /// The join points `%k` used so far.
+    /// The name of each local in the code (`fresh`).
+    names: Vec<String>,
+    /// How many times `fresh` gave each name.
+    used: HashMap<String, usize>,
+    /// The `break` and `continue` of the loops around the code.
+    jumps: Vec<Jumps>,
     joins: Vec<String>,
+    /// The name of each function `%loop`, with the types of its parameters.
+    loops: Vec<(String, Vec<Ty>)>,
+    invariants: Vec<(String, Vec<Sexp>)>,
+    /// The start of each loop without `invariant!`.
+    bare_loops: Vec<usize>,
 }
 
 impl<'a> Emit<'a> {
-    fn new_name(&mut self, prefix: char) -> String {
-        self.fresh += 1;
-        format!("%{prefix}{}", self.fresh)
+    fn new(file: &'a File, f: &'a Function, main: bool) -> Emit<'a> {
+        let mut e = Emit {
+            file,
+            f,
+            main,
+            names: Vec::new(),
+            used: HashMap::new(),
+            jumps: Vec::new(),
+            joins: Vec::new(),
+            loops: Vec::new(),
+            invariants: Vec::new(),
+            bare_loops: Vec::new(),
+        };
+        for l in &f.locals {
+            let x = if l.name == "_" { "_".to_string() } else { e.fresh(&l.name) };
+            e.names.push(x);
+        }
+        e
     }
 
-    fn name(&self, x: LocalId) -> &'a str {
-        &self.f.locals[x].name
+    /// The name `x` the first time, then `x%2`, `x%3`, ...: `Resolve.display` shows each
+    /// one as `x`.
+    fn fresh(&mut self, x: &str) -> String {
+        let n = self.used.entry(x.to_string()).or_insert(0);
+        *n += 1;
+        if *n == 1 { x.to_string() } else { format!("{x}%{n}") }
     }
 
-    /// The value of the local `x`.
-    fn read(&self, at: At, x: LocalId) -> Sexp {
-        let v = var(at, self.name(x));
-        if self.f.locals[x].mutable { node("deref", at, vec![v]) } else { v }
+    fn name(&self, x: LocalId) -> String {
+        self.names[x].clone()
+    }
+
+    fn names(&self, xs: impl IntoIterator<Item = LocalId>) -> Vec<String> {
+        xs.into_iter().map(|x| self.name(x)).collect()
+    }
+
+    /// `t` with its variables replaced: an integer literal that nothing else gives a type is
+    /// an `i32`.
+    fn resolved(&self, t: Ty) -> Ty {
+        self.f.types.int(t).map_or_else(|| self.f.types.resolve(t), Ty::Int)
     }
 
     /// `a op b`, then the check that its result fits in the integer type `t`.
@@ -133,215 +274,331 @@ impl<'a> Emit<'a> {
             return overflow(binop(at, arith_name(op), a, b));
         }
         // `a % b` fails when `a / b` does: for `MIN % -1`, as in Rust
-        let (x, y) = (self.new_name('a'), self.new_name('b'));
+        let (x, y) = (self.fresh("%a"), self.fresh("%b"));
         let check = overflow(binop(at, "div", var(at, &x), var(at, &y)));
         let rem = binop(at, "mod", var(at, &x), var(at, &y));
         letin(at, &x, a, letin(at, &y, b, seq(at, check, rem)))
     }
 
-    /// The code of `e`. With `tail`, the value of `e` is the result of the function, so
-    /// `return` may be in it.
-    fn expr(&mut self, e: &Expr, tail: bool) -> Result<Sexp> {
+    /// The code of `e`, which has no assignment, no jump and no loop: its value.
+    fn direct(&mut self, e: &Expr) -> Result<Sexp> {
+        if e.effects {
+            return unsupported(e.span, "an assignment, a jump or a loop inside this expression (for now)");
+        }
         let at = bytes(e.span);
         Ok(match &e.kind {
             Kind::Int(n) => node("int", at, vec![Sexp::atom(n)]),
             Kind::Bool(b) => bool_(at, *b),
             Kind::Unit => unit(at),
-            Kind::Local(x) => self.read(at, *x),
+            Kind::Local(x) => var(at, &self.name(*x)),
             Kind::Arith(op, a, b, t) => {
-                let a = self.expr(a, false)?;
-                let b = self.expr(b, false)?;
+                let (a, b) = (self.direct(a)?, self.direct(b)?);
                 self.arith(at, *op, *t, a, b)
             }
-            Kind::Cmp(op, a, b) => binop(at, cmp_name(*op), self.expr(a, false)?, self.expr(b, false)?),
-            Kind::Assign(x, v) => node("assign", at, vec![var(at, self.name(*x)), self.expr(v, false)?]),
-            Kind::Update(op, x, v, t) => {
-                // `x += v`: `v` first, then `x := !x + v`
-                let v = self.expr(v, false)?;
-                let tmp = self.new_name('t');
-                let new = self.arith(at, *op, *t, self.read(at, *x), var(at, &tmp));
-                letin(at, &tmp, v, node("assign", at, vec![var(at, self.name(*x)), new]))
-            }
+            Kind::Cmp(op, a, b) => binop(at, cmp_name(*op), self.direct(a)?, self.direct(b)?),
             Kind::Call(f, args) => {
-                let mut code = var(at, &self.file.functions[*f].name);
+                let f = var(at, &self.file.functions[*f].name);
                 if args.is_empty() {
-                    code = app(at, code, unit(at));
+                    app(at, f, unit(at))
+                } else {
+                    let args = args.iter().map(|a| self.direct(a)).collect::<Result<Vec<_>>>()?;
+                    apps(at, f, args)
                 }
-                for a in args {
-                    code = app(at, code, self.expr(a, false)?);
-                }
-                code
             }
-            Kind::Assert(c) => node("assert", at, vec![self.expr(c, false)?]),
-            // the value of the program, as `return n` in the `main` of C
-            Kind::Exit(v) if tail && self.main => self.expr(v, false)?,
-            Kind::Exit(_) => {
-                return unsupported(e.span, "`std::process::exit` here (only where it ends `main`)");
-            }
+            Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
-                let c = self.expr(c, false)?;
-                let t = self.block(t, tail, None)?;
+                let c = self.direct(c)?;
+                let t = self.direct_block(t)?;
                 let f = match f {
-                    Some(f) => self.expr(f, tail)?,
+                    Some(f) => self.direct(f)?,
                     None => unit(at),
                 };
                 ite(at, c, t, f)
             }
-            Kind::Block(b) => self.block(b, tail, None)?,
-            Kind::Return(v) => {
-                if !tail {
-                    return unsupported(
-                        e.span,
-                        "`return` here (only where its value is the result of the function)",
-                    );
-                }
-                match v {
-                    Some(v) => self.expr(v, false)?,
-                    None => unit(at),
-                }
-            }
+            Kind::Block(b) => self.direct_block(b)?,
+            _ => unreachable!("an expression without effects"),
         })
     }
 
-    /// The code of `b`. With `then`, the value of `b` is dropped, then comes `then`.
-    fn block(&mut self, b: &Block, tail: bool, then: Option<Sexp>) -> Result<Sexp> {
-        self.stmts(b, 0, tail, then)
+    /// The code of the block `b`, which has no assignment, no jump and no loop.
+    fn direct_block(&mut self, b: &Block) -> Result<Sexp> {
+        let mut code = match &b.value {
+            Some(v) => self.direct(v)?,
+            None => unit(bytes(b.span)),
+        };
+        for s in b.stmts.iter().rev() {
+            code = match s {
+                Stmt::Let { span, local, value } => {
+                    letin(bytes(*span), &self.name(*local), self.direct(value)?, code)
+                }
+                Stmt::Expr(e) => seq(bytes(e.span), self.direct(e)?, code),
+            };
+        }
+        Ok(code)
+    }
+
+    /// The code of `e`, then `next` with its value.
+    fn exec(&mut self, e: &Expr, next: Next) -> Result<Sexp> {
+        let at = bytes(e.span);
+        if !e.effects {
+            let v = self.direct(e)?;
+            return Ok(next.give(at, v));
+        }
+        Ok(match &e.kind {
+            Kind::Assign(x, v) => {
+                let x = self.name(*x);
+                self.operands(at, &[v], |_, v| Ok(letin(at, &x, v[0].clone(), next.code(at))))?
+            }
+            Kind::Update(op, x, v, t) => {
+                // `x += v`: `x` is read after `v`, as in Rust
+                let x = self.name(*x);
+                self.operands(at, &[v], |s, v| {
+                    let new = s.arith(at, *op, *t, var(at, &x), v[0].clone());
+                    Ok(letin(at, &x, new, next.code(at)))
+                })?
+            }
+            Kind::Arith(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
+                let r = s.arith(at, *op, *t, v[0].clone(), v[1].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::Cmp(op, a, b) => self.operands(at, &[a, b], |_, v| {
+                Ok(next.give(at, binop(at, cmp_name(*op), v[0].clone(), v[1].clone())))
+            })?,
+            Kind::Call(f, args) => {
+                let f = var(at, &self.file.functions[*f].name);
+                let args: Vec<&Expr> = args.iter().collect();
+                self.operands(at, &args, |_, v| Ok(next.give(at, apps(at, f, v))))?
+            }
+            Kind::Assert(c) => self.operands(at, &[c], |_, v| Ok(next.give(at, node("assert", at, v))))?,
+            Kind::Return(v) => match v {
+                Some(v) => self.operands(at, &[v], |_, v| Ok(v[0].clone()))?,
+                None => unit(at),
+            },
+            Kind::Exit(v) if self.main => self.operands(at, &[v], |_, v| Ok(v[0].clone()))?,
+            Kind::Exit(_) => return unsupported(e.span, "`std::process::exit` outside `main` (for now)"),
+            Kind::Break => self.jumps.last().expect("`break` is in a loop").brk.clone(),
+            Kind::Continue => self.jumps.last().expect("`continue` is in a loop").cont.clone(),
+            Kind::Block(b) => self.block(b, next)?,
+            Kind::If(c, t, f) => self.operands(at, &[c], |s, c| {
+                let t = s.block(t, next.clone())?;
+                let f = match f {
+                    Some(f) => s.exec(f, next)?,
+                    None => next.code(at),
+                };
+                Ok(ite(at, c[0].clone(), t, f))
+            })?,
+            Kind::While(c, l) => self.while_loop(e, c.as_deref(), l, next)?,
+            Kind::For { var, start, end, inclusive, body } => {
+                let range = Range { start, end, inclusive: *inclusive };
+                self.for_loop(e, *var, range, body, next)?
+            }
+            _ => unreachable!("an expression with effects"),
+        })
+    }
+
+    /// The code of the operands `es`, from left to right, then the code that `k` builds
+    /// from their values. Without effects in `es`, the values are the operands themselves.
+    fn operands<K>(&mut self, at: At, es: &[&Expr], k: K) -> Result<Sexp>
+    where
+        K: FnOnce(&mut Self, Vec<Sexp>) -> Result<Sexp>,
+    {
+        if es.iter().all(|e| !e.effects) {
+            let vs = es.iter().map(|e| self.direct(e)).collect::<Result<Vec<_>>>()?;
+            return k(self, vs);
+        }
+        let xs: Vec<String> = es.iter().map(|_| self.fresh("%v")).collect();
+        let mut code = k(self, xs.iter().map(|x| var(at, x)).collect())?;
+        for (e, x) in es.iter().zip(&xs).rev() {
+            code = self.bind(e, x, code)?;
+        }
+        Ok(code)
+    }
+
+    /// The code of `e`, then `rest`, with the value of `e` named `x`. If `e` branches,
+    /// `rest` is a join point: a function of `x` and of the locals that `e` changes.
+    fn bind(&mut self, e: &Expr, x: &str, rest: Sexp) -> Result<Sexp> {
+        if once(e) {
+            return self.exec(e, Next::Let(x.to_string(), rest));
+        }
+        let at = bytes(e.span);
+        let k = self.fresh("%join");
+        self.joins.push(k.clone());
+        let mut xs = self.names(e.assigned.iter().copied());
+        xs.push(x.to_string());
+        let code = self.exec(e, Next::Let(x.to_string(), call(at, &k, &xs)))?;
+        Ok(letin(at, &k, lams(at, &xs, rest), code))
+    }
+
+    /// The code of the block `b`, then `next` with its value.
+    fn block(&mut self, b: &Block, next: Next) -> Result<Sexp> {
+        self.stmts(b, 0, next)
     }
 
     /// The code of the statements of `b` from the `i`-th one, then the value of `b`, then
-    /// `then`.
-    fn stmts(&mut self, b: &Block, i: usize, tail: bool, then: Option<Sexp>) -> Result<Sexp> {
+    /// `next`.
+    fn stmts(&mut self, b: &Block, i: usize, next: Next) -> Result<Sexp> {
         let Some(s) = b.stmts.get(i) else {
-            return match (&b.value, then) {
-                (Some(v), None) => self.expr(v, tail),
-                (Some(v), Some(after)) => self.statement(v, tail, after),
-                (None, Some(after)) => Ok(after),
-                (None, None) => Ok(unit(bytes(b.span))),
+            return match &b.value {
+                Some(v) => self.exec(v, next),
+                None => Ok(next.code(bytes(b.span))),
             };
         };
         match s {
             Stmt::Let { span, local, value } => {
-                let at = bytes(*span);
-                let v = self.expr(value, false)?;
-                let v = if self.f.locals[*local].mutable { node("ref", at, vec![v]) } else { v };
-                let body = self.stmts(b, i + 1, tail, then)?;
-                Ok(letin(at, self.name(*local), v, body))
+                let rest = self.stmts(b, i + 1, next)?;
+                if value.effects {
+                    return self.bind(value, &self.name(*local), rest);
+                }
+                Ok(letin(bytes(*span), &self.name(*local), self.direct(value)?, rest))
             }
-            // the statements after a `return` or an `exit` never run
-            Stmt::Expr(e) if matches!(e.kind, Kind::Return(_) | Kind::Exit(_)) => self.expr(e, tail),
+            // the last statement: its value is dropped, and the block gives `()`
+            Stmt::Expr(e) if i + 1 == b.stmts.len() && b.value.is_none() => {
+                self.exec(e, Next::Then(next.code(bytes(b.span))))
+            }
             Stmt::Expr(e) => {
-                let after = self.stmts(b, i + 1, tail, then)?;
-                self.statement(e, tail, after)
+                // the code after a jump is translated too, so that what DIVA doesn't
+                // support there is rejected
+                let rest = self.stmts(b, i + 1, next)?;
+                if once(e) {
+                    // `rest` is used at most once
+                    return self.exec(e, Next::Then(rest));
+                }
+                // `rest` is the join point, a function of the locals that `e` changes
+                let at = bytes(e.span);
+                let k = self.fresh("%join");
+                self.joins.push(k.clone());
+                let xs = self.names(e.assigned.iter().copied());
+                let code = self.exec(e, Next::Then(call(at, &k, &xs)))?;
+                Ok(letin(at, &k, lams(at, &xs, rest), code))
             }
         }
     }
 
-    /// The code of the statement `e`, then `after`.
-    fn statement(&mut self, e: &Expr, tail: bool, after: Sexp) -> Result<Sexp> {
-        let at = bytes(e.span);
-        if !(tail && e.returns) {
-            return Ok(seq(at, self.expr(e, false)?, after));
-        }
-        // `after` is the function `%k`, called where `e` ends without returning. `after`
-        // stays out of the scopes of `e`.
-        let k = self.new_name('k');
-        self.joins.push(k.clone());
-        let call = app(at, var(at, &k), unit(at));
-        let code = self.returning(e, call)?;
-        Ok(letin(at, &k, lam(at, "_", after), code))
-    }
-
-    /// The code of `e`, which may return, then `then` where `e` doesn't return.
-    fn returning(&mut self, e: &Expr, then: Sexp) -> Result<Sexp> {
-        let at = bytes(e.span);
-        match &e.kind {
-            Kind::Return(_) | Kind::Exit(_) => self.expr(e, true),
-            Kind::Block(b) => self.block(b, true, Some(then)),
-            Kind::If(c, t, f) => {
-                let c = self.expr(c, false)?;
-                let t = self.block(t, true, Some(then.clone()))?;
-                let f = match f {
-                    Some(f) => self.returning(f, then)?,
-                    None => then,
-                };
-                Ok(ite(at, c, t, f))
-            }
-            _ => unsupported(e.span, "`return` here (only in a block or an `if` that is a statement)"),
+    /// Records the loop `%loop` named `ln`, at `at`, whose parameters are the locals
+    /// `params`: the types of its parameters, and its invariants or its start.
+    fn record_loop(&mut self, ln: &str, at: At, l: &Loop, params: &[LocalId]) {
+        let tys = if params.is_empty() {
+            vec![Ty::Unit]
+        } else {
+            params.iter().map(|x| self.resolved(self.f.locals[*x].ty)).collect()
+        };
+        self.loops.push((ln.to_string(), tys));
+        if l.invariants.is_empty() {
+            self.bare_loops.push(at.0);
+        } else {
+            let ts = l.invariants.iter().map(|t| self.term(t)).collect();
+            self.invariants.push((ln.to_string(), ts));
         }
     }
-}
 
-/// The name of the result in a contract. It can't be a name of the program.
-const RESULT: &str = "%result";
+    /// `let rec %loop x y = if c then [body; %loop x y] else exit in %loop x y`, where `x`
+    /// and `y` are the locals that the loop `e` changes, and `exit` is `next`. Without `c`,
+    /// the condition holds.
+    fn while_loop(&mut self, e: &Expr, c: Option<&Expr>, l: &Loop, next: Next) -> Result<Sexp> {
+        let at = bytes(e.span);
+        let params: Vec<LocalId> = e.assigned.iter().copied().collect();
+        let xs = self.names(params.iter().copied());
+        let ln = self.fresh("%loop");
+        self.record_loop(&ln, at, l, &params);
+        let again = call(at, &ln, &xs);
+        let exit = next.code(at);
+        let c = match c {
+            Some(c) => self.direct(c)?,
+            None => bool_(at, true),
+        };
+        self.jumps.push(Jumps { brk: exit.clone(), cont: again.clone() });
+        let body = self.block(&l.body, Next::Then(again.clone()));
+        self.jumps.pop();
+        Ok(letrec(at, &ln, &xs, ite(at, c, body?, exit), again))
+    }
 
-fn term(t: &Term) -> Sexp {
-    let list = |kind: &str, args: Vec<Sexp>| {
-        let mut xs = vec![Sexp::atom(kind)];
-        xs.extend(args);
-        Sexp::List(xs)
-    };
-    match t {
-        Term::Int(n) => list("int", vec![Sexp::atom(n)]),
-        Term::Bool(b) => list("bool", vec![Sexp::atom(b)]),
-        Term::Var(x) => list("var", vec![Sexp::str(x)]),
-        Term::Result => list("var", vec![Sexp::str(RESULT)]),
-        Term::Arith(op, a, b) => list("binop", vec![Sexp::atom(arith_name(*op)), term(a), term(b)]),
-        Term::Cmp(op, a, b) => list("binop", vec![Sexp::atom(cmp_name(*op)), term(a), term(b)]),
-        Term::And(a, b) => list("and", vec![term(a), term(b)]),
-        Term::Or(a, b) => list("or", vec![term(a), term(b)]),
-        Term::Not(a) => list("not", vec![term(a)]),
+    /// `for i in a..b { body }` is `let rec %loop i x = if i < b then [body; %loop (i + 1) x]
+    /// else exit in %loop a x`, where `x` are the locals that the loop changes. `a..=b` stops
+    /// after `i = b`, so `i + 1` never overflows.
+    fn for_loop(&mut self, e: &Expr, i: LocalId, r: Range, l: &Loop, next: Next) -> Result<Sexp> {
+        let at = bytes(e.span);
+        let (a, b) = (self.direct(r.start)?, self.direct(r.end)?);
+        let (s, t) = (self.fresh("%start"), self.fresh("%end"));
+        let mut params = vec![i];
+        params.extend(e.assigned.iter().copied());
+        let xs = self.names(params.iter().copied());
+        let ln = self.fresh("%loop");
+        self.record_loop(&ln, at, l, &params);
+        let exit = next.code(at);
+        let x = &xs[0];
+        let others = || xs[1..].iter().map(|y| var(at, y));
+        let plus1 = binop(at, "add", var(at, x), int(at, 1));
+        let mut step = apps(at, var(at, &ln), std::iter::once(plus1).chain(others()));
+        if r.inclusive {
+            step = ite(at, binop(at, "eq", var(at, x), var(at, &t)), exit.clone(), step);
+        }
+        let test = binop(at, if r.inclusive { "le" } else { "lt" }, var(at, x), var(at, &t));
+        self.jumps.push(Jumps { brk: exit.clone(), cont: step.clone() });
+        let body = self.block(&l.body, Next::Then(step));
+        self.jumps.pop();
+        let first = apps(at, var(at, &ln), std::iter::once(var(at, &s)).chain(others()));
+        let code = letrec(at, &ln, &xs, ite(at, test, body?, exit), first);
+        Ok(letin(at, &s, a, letin(at, &t, b, code)))
+    }
+
+    fn term(&self, t: &Term) -> Sexp {
+        match t {
+            Term::Int(n) => list("int", [Sexp::atom(n)]),
+            Term::Bool(b) => list("bool", [Sexp::atom(b)]),
+            Term::Local(x) => list("var", [Sexp::str(&self.name(*x))]),
+            Term::Result => list("var", [Sexp::str(RESULT)]),
+            Term::Arith(op, a, b) => list("binop", [Sexp::atom(arith_name(*op)), self.term(a), self.term(b)]),
+            Term::Cmp(op, a, b) => list("binop", [Sexp::atom(cmp_name(*op)), self.term(a), self.term(b)]),
+            Term::And(a, b) => list("and", [self.term(a), self.term(b)]),
+            Term::Or(a, b) => list("or", [self.term(a), self.term(b)]),
+            Term::Not(a) => list("not", [self.term(a)]),
+        }
+    }
+
+    /// `(contract "%result" (requires START STOP TERM) ... (ensures START STOP TERM) ...)`
+    fn contract(&self, c: &Contract) -> Sexp {
+        let clause = |kind: &str, c: &Clause| {
+            let at = bytes(c.span);
+            list(kind, [Sexp::atom(at.0), Sexp::atom(at.1), self.term(&c.term)])
+        };
+        let requires = c.requires.iter().map(|c| clause("requires", c));
+        let ensures = c.ensures.iter().map(|c| clause("ensures", c));
+        list("contract", std::iter::once(Sexp::str(RESULT)).chain(requires).chain(ensures))
+    }
+
+    /// `(info FIELD ...)`: the join points and the loops, and for a function, the types of
+    /// its parameters and of its result. A function without parameters takes `()`.
+    fn info(&self, function: bool) -> Sexp {
+        let mut fields = Vec::new();
+        if function {
+            let f = self.f;
+            let params: Vec<Sexp> = if f.params == 0 {
+                vec![Sexp::atom("unit")]
+            } else {
+                f.locals[..f.params].iter().map(|p| machine_type(p.ty)).collect()
+            };
+            fields.push(list("params", params));
+            fields.push(list("result", [machine_type(f.result)]));
+        }
+        fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));
+        let loops = self.loops.iter().map(|(ln, tys)| {
+            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(*t))).collect())
+        });
+        fields.push(list("loops", loops));
+        let invariants = self.invariants.iter().map(|(ln, ts)| {
+            Sexp::List(std::iter::once(Sexp::str(ln)).chain(ts.iter().cloned()).collect())
+        });
+        fields.push(list("invariants", invariants));
+        fields.push(list("bareLoops", self.bare_loops.iter().map(Sexp::atom)));
+        list("info", fields)
     }
 }
 
-/// `(contract "%result" (requires START STOP TERM) ... (ensures START STOP TERM) ...)`
-fn contract(c: &Contract) -> Sexp {
-    let clause = |kind: &str, c: &Clause| {
-        let at = bytes(c.span);
-        Sexp::List(vec![Sexp::atom(kind), Sexp::atom(at.0), Sexp::atom(at.1), term(&c.term)])
-    };
-    let mut xs = vec![Sexp::atom("contract"), Sexp::str(RESULT)];
-    xs.extend(c.requires.iter().map(|c| clause("requires", c)));
-    xs.extend(c.ensures.iter().map(|c| clause("ensures", c)));
-    Sexp::List(xs)
-}
-
-/// The type `t`, for `prove`: an integer type is a machine type.
-fn machine_type(t: Ty) -> Sexp {
-    match t {
-        Ty::Int(t) if t.signed => Sexp::List(vec![Sexp::atom("machine"), Sexp::atom(t.bits)]),
-        Ty::Int(t) => Sexp::List(vec![Sexp::atom("machine"), Sexp::atom(t.bits), Sexp::atom("unsigned")]),
-        Ty::Bool => Sexp::atom("bool"),
-        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
-    }
-}
-
-/// `(joins "k" ...)`: the join points of an item, which `check` and `prove` handle as
-/// those of C.
-fn joins_field(joins: &[String]) -> Sexp {
-    let mut xs = vec![Sexp::atom("joins")];
-    xs.extend(joins.iter().map(|k| Sexp::str(k)));
-    Sexp::List(xs)
-}
-
-/// `(info (params TYPE ...) (result TYPE) (joins "k" ...))`. A function without parameters
-/// takes `()`.
-fn info(f: &Function, joins: &[String]) -> Sexp {
-    let mut params = vec![Sexp::atom("params")];
-    params.extend(f.locals[..f.params].iter().map(|p| machine_type(p.ty)));
-    if f.params == 0 {
-        params.push(Sexp::atom("unit"));
-    }
-    let result = Sexp::List(vec![Sexp::atom("result"), machine_type(f.result)]);
-    Sexp::List(vec![Sexp::atom("info"), Sexp::List(params), result, joins_field(joins)])
-}
-
-/// The type `t` of a parameter, for its type hint.
-fn type_sexp(t: Ty) -> Sexp {
-    match t {
-        Ty::Int(t) => Sexp::List(vec![Sexp::atom("range"), Sexp::atom(t.min()), Sexp::atom(t.max())]),
-        Ty::Bool => Sexp::atom("bool"),
-        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
-    }
+/// The range of a `for`: `start..end`, or `start..=end` if `inclusive`.
+struct Range<'e> {
+    start: &'e Expr,
+    end: &'e Expr,
+    inclusive: bool,
 }
 
 /// The item of the function `id`, with its contract and its `info`, and the types of its
@@ -349,35 +606,31 @@ fn type_sexp(t: Ty) -> Sexp {
 /// body, for the first parameter of a `letrec`).
 fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
-    let mut emit = Emit { file, f, fresh: 0, main: false, joins: Vec::new() };
-    let mut code = emit.block(&f.body, true, None)?;
+    let mut emit = Emit::new(file, f, false);
+    let mut code = emit.block(&f.body, Next::Return)?;
     let at = bytes(f.span);
-    let params = &f.locals[..f.params];
-    // a `mut` parameter is a ref
-    for p in params.iter().rev().filter(|p| p.mutable) {
-        code = letin(at, &p.name, node("ref", at, vec![var(at, &p.name)]), code);
-    }
-    let hint = |at: At, p: &Local| {
-        let x = Sexp::str(&p.name);
-        Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), x, type_sexp(p.ty)])
+    let names = emit.names(0..f.params);
+    let hint = |at: At, i: usize| {
+        let ty = type_sexp(f.locals[i].ty);
+        Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), Sexp::str(&names[i]), ty])
     };
     let mut hints = Vec::new();
-    for p in params.iter().skip(1).rev() {
-        code = lam(at, &p.name, code);
-        hints.push(hint(at, p));
+    for i in (1..f.params).rev() {
+        code = lam(at, &names[i], code);
+        hints.push(hint(at, i));
     }
     // a function without parameters takes `()`
-    let first = params.first().map_or("_", |p| p.name.as_str());
+    let first = names.first().map_or("_", |x| x.as_str());
     let mut item = if f.calls.contains(&id) {
         let Sexp::Node { at: body, .. } = code else { unreachable!("the code of a body is a node") };
-        hints.extend(params.first().map(|p| hint(body, p)));
+        hints.extend((f.params > 0).then(|| hint(body, 0)));
         vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code]
     } else {
-        hints.extend(params.first().map(|p| hint(at, p)));
+        hints.extend((f.params > 0).then(|| hint(at, 0)));
         vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)]
     };
-    item.extend(f.contract.as_ref().map(contract));
-    item.push(info(f, &emit.joins));
+    item.extend(f.contract.as_ref().map(|c| emit.contract(c)));
+    item.push(emit.info(true));
     Ok((Sexp::List(item), hints))
 }
 
@@ -418,22 +671,21 @@ fn callees_first(file: &File) -> Result<Vec<FnId>> {
 /// The program of `file`: `(program ITEM ...)`.
 pub fn program(file: &File) -> Result<Sexp> {
     let mut items = vec![Sexp::atom("program")];
-    let mut hints = vec![Sexp::atom("types")];
+    let mut hints = Vec::new();
     for f in callees_first(file)?.into_iter().filter(|f| Some(*f) != file.main) {
         let (item, h) = function(file, f)?;
         items.push(item);
         hints.extend(h);
     }
-    items.push(Sexp::List(hints));
+    items.push(list("types", hints));
     if let Some(m) = file.main {
         let f = &file.functions[m];
         if f.contract.is_some() {
             return unsupported(f.name_span, "a contract on `main`");
         }
-        let mut emit = Emit { file, f, fresh: 0, main: true, joins: Vec::new() };
-        let body = emit.block(&f.body, true, None)?;
-        let info = Sexp::List(vec![Sexp::atom("info"), joins_field(&emit.joins)]);
-        items.push(Sexp::List(vec![Sexp::atom("expr"), body, info]));
+        let mut emit = Emit::new(file, f, true);
+        let body = emit.block(&f.body, Next::Return)?;
+        items.push(list("expr", [body, emit.info(false)]));
     }
     Ok(Sexp::List(items))
 }

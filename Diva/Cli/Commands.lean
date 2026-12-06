@@ -112,7 +112,7 @@ def check (sm : SourceMap)
     let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel) (joins := joins)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
-/-- The item has a loop of C without a `loop invariant`: a function of `info.loops` that
+/-- The item has a loop without an invariant: a function of `info.loops` that
     has no entry in `info.invariants`. -/
 def hasLoop (info : ItemInfo) : Bool :=
   info.loops.any fun (f, _) => (info.invariants.lookup f).isNone
@@ -123,7 +123,7 @@ def hasLoop (info : ItemInfo) : Bool :=
     expressions with loop invariants. `diva prove` prints the lines when Lean rejects its
     proofs. -/
 def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
-  let note (what : String) := s!"{what} has a loop without a `loop invariant`: `prove` uses the invariant `True`"
+  let note (what : String) := s!"{what} has a loop without an invariant: `prove` uses the invariant `True`"
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun

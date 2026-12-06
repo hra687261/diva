@@ -1,21 +1,28 @@
 //! The program that `lower` gives and `emit` writes: the functions of the file, with each
 //! name resolved to a local or a function, and the types of the integer operations.
 
+use std::collections::BTreeSet;
+
 use proc_macro2::Span;
 
 use crate::types::{Ty, Types};
 
-/// A construct that DIVA doesn't support, with its position.
-pub struct Unsupported {
+/// An error of the frontend, with its position.
+pub struct Error {
     pub span: Span,
-    pub what: &'static str,
+    pub msg: String,
 }
 
-pub type Result<T> = std::result::Result<T, Unsupported>;
+pub type Result<T> = std::result::Result<T, Error>;
 
-/// The error for the construct `what` at `span`.
-pub fn unsupported<T>(span: Span, what: &'static str) -> Result<T> {
-    Err(Unsupported { span, what })
+/// The error for the construct `what` at `span`, which DIVA doesn't support.
+pub fn unsupported<T>(span: Span, what: &str) -> Result<T> {
+    error(span, format!("DIVA doesn't support {what}"))
+}
+
+/// The error `msg` at `span`.
+pub fn error<T>(span: Span, msg: String) -> Result<T> {
+    Err(Error { span, msg })
 }
 
 /// A local of a function: its index in `Function::locals`.
@@ -43,11 +50,15 @@ pub enum Cmp {
     Ge,
 }
 
-/// An expression. `returns`: it has a `return` or a `std::process::exit` in it.
+/// An expression.
 pub struct Expr {
     pub span: Span,
     pub kind: Kind,
-    pub returns: bool,
+    /// It has an assignment, a jump (`return`, `break`, `continue`, `std::process::exit`)
+    /// or a loop in it.
+    pub effects: bool,
+    /// The locals that it assigns, without those that it defines.
+    pub assigned: BTreeSet<LocalId>,
 }
 
 /// The kinds of expressions. `Ty` is the integer type of an operation, for its overflow
@@ -71,22 +82,67 @@ pub enum Kind {
     If(Box<Expr>, Block, Option<Box<Expr>>),
     Block(Block),
     Return(Option<Box<Expr>>),
+    /// `while c { ... }`. `loop { ... }` has no condition.
+    While(Option<Box<Expr>>, Loop),
+    /// `for x in start..end`, or `start..=end` if `inclusive`.
+    For { var: LocalId, start: Box<Expr>, end: Box<Expr>, inclusive: bool, body: Loop },
+    Break,
+    Continue,
+}
+
+impl Kind {
+    /// `return`, `std::process::exit`, `break` and `continue`: the code after them never runs.
+    pub fn jumps(&self) -> bool {
+        matches!(self, Kind::Return(_) | Kind::Exit(_) | Kind::Break | Kind::Continue)
+    }
 }
 
 impl Expr {
     pub fn new(span: Span, kind: Kind) -> Expr {
-        let returns = match &kind {
-            Kind::Return(_) | Kind::Exit(_) => true,
-            Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) => false,
-            Kind::Assign(_, a)
-            | Kind::Update(_, _, a, _)
-            | Kind::Assert(a) => a.returns,
-            Kind::Arith(_, a, b, _) | Kind::Cmp(_, a, b) => a.returns || b.returns,
-            Kind::Call(_, args) => args.iter().any(|a| a.returns),
-            Kind::If(c, t, f) => c.returns || t.returns || f.as_ref().is_some_and(|f| f.returns),
-            Kind::Block(b) => b.returns,
+        let mut effects = kind.jumps();
+        let mut assigned = BTreeSet::new();
+        let mut add = |e: &Expr| {
+            effects |= e.effects;
+            assigned.extend(&e.assigned);
         };
-        Expr { span, kind, returns }
+        match &kind {
+            Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) | Kind::Break | Kind::Continue => {}
+            Kind::Assign(_, a) | Kind::Update(_, _, a, _) | Kind::Exit(a) | Kind::Assert(a) => add(a),
+            Kind::Arith(_, a, b, _) | Kind::Cmp(_, a, b) => {
+                add(a);
+                add(b);
+            }
+            Kind::Call(_, args) => args.iter().for_each(add),
+            Kind::If(c, t, f) => {
+                add(c);
+                add(&t.expr);
+                f.iter().for_each(|f| add(f));
+            }
+            Kind::Block(b) => add(&b.expr),
+            Kind::Return(v) => v.iter().for_each(|v| add(v)),
+            Kind::While(c, l) => {
+                c.iter().for_each(|c| add(c));
+                add(&l.body.expr);
+            }
+            Kind::For { start, end, body, .. } => {
+                add(start);
+                add(end);
+                add(&body.body.expr);
+            }
+        }
+        match &kind {
+            Kind::Assign(x, _) | Kind::Update(_, x, _, _) => {
+                effects = true;
+                assigned.insert(*x);
+            }
+            Kind::While(..) => effects = true,
+            Kind::For { var, .. } => {
+                effects = true;
+                assigned.remove(var);
+            }
+            _ => {}
+        }
+        Expr { span, kind, effects, assigned }
     }
 }
 
@@ -95,13 +151,24 @@ pub struct Block {
     pub span: Span,
     pub stmts: Vec<Stmt>,
     pub value: Option<Box<Expr>>,
-    pub returns: bool,
+    /// What the block does, as an expression `()`: its `effects` and `assigned`.
+    pub expr: Box<Expr>,
 }
 
 impl Block {
     pub fn new(span: Span, stmts: Vec<Stmt>, value: Option<Box<Expr>>) -> Block {
-        let returns = stmts.iter().any(|s| s.expr().returns) || value.as_ref().is_some_and(|v| v.returns);
-        Block { span, stmts, value, returns }
+        let mut summary = Expr::new(span, Kind::Unit);
+        for e in stmts.iter().map(Stmt::expr).chain(value.as_deref()) {
+            summary.effects |= e.effects;
+            summary.assigned.extend(&e.assigned);
+        }
+        // the locals that the block defines aren't seen after it
+        for s in &stmts {
+            if let Stmt::Let { local, .. } = s {
+                summary.assigned.remove(local);
+            }
+        }
+        Block { span, stmts, value, expr: Box::new(summary) }
     }
 }
 
@@ -120,7 +187,13 @@ impl Stmt {
     }
 }
 
-/// A local of a function. A `mut` local is a ref in DIVA.
+/// The body of a loop, with the conditions of its `invariant!(e);`, at its start.
+pub struct Loop {
+    pub invariants: Vec<Term>,
+    pub body: Block,
+}
+
+/// A local of a function. A `mut` local may be assigned.
 #[derive(Clone)]
 pub struct Local {
     pub name: String,
@@ -152,12 +225,12 @@ pub struct File {
     pub main: Option<FnId>,
 }
 
-/// A term of a contract. Its arithmetic is on integers without bounds.
+/// A term of a contract or of a loop invariant. Its arithmetic is on integers without
+/// bounds.
 pub enum Term {
     Int(String),
     Bool(bool),
-    /// A parameter of the function.
-    Var(String),
+    Local(LocalId),
     /// The result of the function, in an `ensures`.
     Result,
     Arith(Arith, Box<Term>, Box<Term>),
