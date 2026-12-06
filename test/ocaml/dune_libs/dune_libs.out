@@ -1,0 +1,27 @@
+$ diva ocaml run dune
+()
+[exit 0]
+
+$ diva ocaml check dune
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt dune
+(let Mylib.Util.next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let %r = (x + 1) in %r))) in (let Mylib.Calc.twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 50) else false)) in (Mylib.Util.next (Mylib.Util.next x)))) in (let _ = (Mylib.Calc.twice 3) in ())))
+[exit 0]
+
+$ diva ocaml hints dune
+x#7 : [3, 100]
+x#11 : 3
+[exit 0]
+
+$ diva ocaml cert --check dune
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean dune
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

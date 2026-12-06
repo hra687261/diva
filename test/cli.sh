@@ -14,7 +14,8 @@
 # each command gets it instead of the files. In `test/ocaml/`, the other `.ml` files of the
 # folder are modules of the program: each command gets them before `<name>.ml`, in
 # alphabetical order. DIVA sorts them so that each file comes after the files it uses. If
-# the folder has a `dune` file, each command gets it instead of the files.
+# the folder has a `dune` file, each command gets it instead of the files. Its subfolders are
+# copied too: they may have libraries.
 #
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
@@ -98,12 +99,14 @@ one() {
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
   if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
+  # the subfolders: the libraries of a dune project
+  for d in "$dir"/*/; do if [ -d "$d" ]; then cp -r "$d" "$work"; fi; done
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
   # the build folder that `dune describe` creates
   rm -rf "$work/_build"
   if [ "$2" = "--update" ] || [ ! -f "${test%.*}.out" ]; then
     rm -f "$dir"/*.lean
-    cp "$work"/* "$dir"
+    cp -r "$work"/* "$dir"
     echo "wrote $dir"
   elif d=$(diff -ruN "$dir" "$work"); then
     echo "ok   $test"

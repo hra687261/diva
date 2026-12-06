@@ -104,10 +104,17 @@ def Diva.Sexp.name? : Sexp → Option String
   | .atom a | .str a => some a
   | _ => none
 
+/-- An OCaml file of a dune project: its path, and the module of its library if it is in
+    one (`Mylib` for the library `mylib`). -/
+structure OCamlFile where
+  path : String
+  library : Option String := none
+
 /-- The `.ml` files of the dune executable defined in the file `dune`, from
-    `dune describe`. The file of the main module comes first. An executable that requires a library isn't supported yet. A path
-    is relative to the current folder when the file is in it. -/
-def duneModules (dune : String) : IO (List String) := do
+    `dune describe`, then the files of the libraries of the project that it needs. The
+    file of the main module comes first. A path is relative to the current folder when
+    the file is in it. -/
+def duneModules (dune : String) : IO (List OCamlFile) := do
   let dir ← IO.FS.realPath ((System.FilePath.mk dune).parent.getD ".")
   let args := #["describe", "workspace", "--lang", "0.1", "--format", "sexp"]
   let out ← try IO.Process.output { cmd := "dune", args, cwd := dir }
@@ -116,29 +123,51 @@ def duneModules (dune : String) : IO (List String) := do
   let desc ← IO.ofExcept ((Sexp.parse out.stdout).mapError IO.userError)
   let some root := (field "root" desc).bind Sexp.name? | throw (IO.userError "`dune describe` gives no root")
   let ctx := ((field "build_context" desc).bind Sexp.name?).getD "_build/default"
-  let cwd := (← IO.currentDir).toString ++ "/"
   let items := match desc with | .list xs => xs | _ => []
-  for item in items do
-    let .list [.atom "executables", exe] := item | continue
-    -- the source of each module: `_build/default/bin/main.ml` is `bin/main.ml`
-    let modules := match field "modules" exe with | some (.list ms) => ms | _ => []
-    let files := modules.filterMap fun m => do
+  -- the source of each module of `x`: `_build/default/bin/main.ml` is `bin/main.ml`
+  let sources (x : Sexp) : List String :=
+    let modules := match field "modules" x with | some (.list ms) => ms | _ => []
+    modules.filterMap fun m => do
       let .list [impl] ← field "impl" m | none
       let path ← impl.name?
       guard (path.endsWith ".ml")
       return (System.FilePath.mk root / (path.drop (ctx.length + 1)).toString).toString
+  -- the libraries that `x` requires, by their `uid`
+  let requires (x : Sexp) : List String :=
+    match field "requires" x with | some (.list us) => us.filterMap Sexp.name? | _ => []
+  let libraries := items.filterMap fun | .list [.atom "library", lib] => some lib | _ => none
+  for item in items do
+    let .list [.atom "executables", exe] := item | continue
+    let files := sources exe
     unless files.any fun f => (System.FilePath.mk f).parent == some dir do continue
     -- the main module first: `(names (main))` is the file `main.ml`
     let names := match field "names" exe with | some (.list ns) => ns.filterMap Sexp.name? | _ => []
     let isMain (f : String) : Bool := (System.FilePath.mk f).fileStem == names.head?
-    let files := files.filter isMain ++ files.filter (!isMain ·)
-    if let some (.list (_ :: _)) := field "requires" exe then
-      throw (IO.userError s!"{dune}: an executable that requires a library isn't supported yet")
-    return files.map fun f => if f.startsWith cwd then (f.drop cwd.length).toString else f
+    let mut all : List OCamlFile :=
+      (files.filter isMain ++ files.filter (!isMain ·)).map fun path => { path }
+    -- the libraries that the executable needs, and the libraries that they need
+    let mut todo := requires exe
+    let mut seen : List String := []
+    while !todo.isEmpty do
+      let u := todo.headD ""
+      todo := todo.tail
+      if seen.contains u then continue
+      seen := u :: seen
+      let some lib := libraries.find? fun l => (field "uid" l).bind Sexp.name? == some u
+        | throw (IO.userError s!"{dune}: the executable needs a library that dune doesn't describe")
+      let name := ((field "name" lib).bind Sexp.name?).getD ""
+      if (field "local" lib).bind Sexp.name? != some "true" then
+        throw (IO.userError s!"{dune}: the library `{name}` isn't in the project. DIVA reads only the libraries of the project")
+      let fs := sources lib
+      if fs.any fun f => (System.FilePath.mk f).fileStem == some name then
+        throw (IO.userError s!"{dune}: the library `{name}` has a main module, `{name}.ml`. It isn't supported yet")
+      all := all ++ fs.map fun path => { path, library := some name.capitalize }
+      todo := todo ++ requires lib
+    return ← all.mapM fun (f : OCamlFile) => return { f with path := ← relativePath f.path }
   throw (IO.userError s!"{dune} defines no executable")
 
 /-- The `.ml` files of the dune executable given as argument, if one is (`projectFile`). -/
-def duneProject (p : Parsed) : IO (Option (List String)) := do
+def duneProject (p : Parsed) : IO (Option (List OCamlFile)) := do
   let some dune ← projectFile .ocaml p | return none
   return some (← duneModules dune.toString)
 
@@ -148,7 +177,7 @@ def duneProject (p : Parsed) : IO (Option (List String)) := do
 def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
   | .c => if let some fs ← compileCommands p then return fs.map (·.path)
-  | .ocaml => if let some fs ← duneProject p then return fs
+  | .ocaml => if let some fs ← duneProject p then return fs.map (·.path)
   | .diva => pure ()
   return (p.positionalArg! "file" |>.as! String) :: ((p.variableArgsAs? String).getD #[]).toList
 
@@ -233,12 +262,16 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
   | .ok (items, types) => return (fun _ => .ok items, types)
   | .error (sp, msg) => return (fun _ => .error { pos := some sp.start, msg }, [])
 
-/-- The OCaml program of the files `paths`, translated by the OCaml frontend. With the file
+/-- The OCaml program of the files `files`, translated by the OCaml frontend. With the file
     `main`, only the files that it needs are kept. The commands read the S-expressions of
     the frontend (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
-def ocamlReader (paths : List String) (main : Option String := none) :
+def ocamlReader (files : List OCamlFile) (main : Option String := none) :
     IO (Reader × List TypeHint) := do
-  if paths.contains "-" then throw (IO.userError "`diva ocaml` needs a file, not `-`")
+  if files.any (·.path == "-") then throw (IO.userError "`diva ocaml` needs a file, not `-`")
+  -- a file of the library `Mylib` is `Mylib:lib/a.ml` for the frontend
+  let paths := files.map fun f => match f.library with
+    | some l => s!"{l}:{f.path}"
+    | none => f.path
   let args := (match main with | some m => #["--main", m] | none => #[]) ++ paths.toArray
   let out ← IO.Process.output { cmd := ← frontendPath, args }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
@@ -253,9 +286,12 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
   | .ocaml, _ =>
-    -- in a dune project, the first file is the main module: the others may not all be needed
-    let main := if (← projectFile .ocaml p).isSome then paths.head? else none
-    ocamlReader paths main
+    -- in a dune project, the first file is the main module: the others may not all be
+    -- needed. The files of a library keep its module, in the same order.
+    match ← duneProject p with
+    | some fs =>
+      ocamlReader (paths.zipWith (fun path f => { f with path }) fs) paths.head?
+    | none => ocamlReader (paths.map fun path => { path }) none
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]

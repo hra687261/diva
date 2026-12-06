@@ -328,8 +328,9 @@ Or give the folder of the project's build description, and DIVA finds the files:
   cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # or: bear -- make
   diva c check build
   ```
-- OCaml: the folder of the `dune` file of an executable. dune gives its modules. The
-  executable can't use libraries yet.
+- OCaml: the folder of the `dune` file of an executable. dune gives its modules,
+  and the libraries of the project that it uses (`Mylib.Calc`). Libraries from opam aren't
+  supported.
   ```bash
   diva ocaml check bin
   ```
@@ -440,7 +441,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   `if` (its size doubles with each `if`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, `.mli` files.
-- OCaml: nested modules, and the libraries of a dune project (`Mylib.Calc`).
+- OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

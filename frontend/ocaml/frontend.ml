@@ -112,7 +112,6 @@ let op_name = function
 
 (* A function of the prelude. *)
 type prelude_fn = {
-  id : Ident.t;  (** its name in the prelude's code *)
   name : string;
       (** its name in DIVA: the name of the library function it replaces, such
           as [Stdlib.List.length] *)
@@ -168,33 +167,33 @@ let in_prelude = ref false
    the prelude are added when the prelude is translated. *)
 let library_paths : library_fn Path.Map.t ref = ref Path.Map.empty
 
-(* The functions of the prelude translated so far, by their [Ident.t]. *)
-let prelude_fns : prelude_fn Ident.Tbl.t = Ident.Tbl.create 64
+(* The functions of the prelude translated so far, by the [Uid.t] of their definition.
+   Each use of a function, as [f] or as [M.f], carries this [Uid.t]. *)
+let prelude_fns : prelude_fn Shape.Uid.Tbl.t = Shape.Uid.Tbl.create 64
 
 (* The DIVA names of the functions of the prelude, by their [Ident.t]. A function's name
    is recorded before its code is translated: a recursive function uses its own name. *)
 let prelude_names : string Ident.Tbl.t = Ident.Tbl.create 64
 
-(* The modules of the prelude, such as [List], with their functions. *)
-let prelude_modules : prelude_fn list Ident.Tbl.t = Ident.Tbl.create 4
-
 (* The functions of the prelude that the code translated so far uses. *)
 let used : prelude_fn list ref = ref []
 
-(* The constructors seen so far, by name: an exception or the type of the variant. *)
-let ctors : (string, string) Hashtbl.t = Hashtbl.create 16
+(* The constructors seen so far, by name, with the [Uid.t] of their declaration. *)
+let ctors : (string, Shape.Uid.t) Hashtbl.t = Hashtbl.create 16
 
 (* The types of the parameters, for DIVA's inference: for the parameter of a function
    that no code calls, the analysis assumes its type instead of any value. Each one is
    keyed by the part of the file of its [Lam] and its name. *)
 let types : (Location.t * string * ty) list ref = ref []
 
-(* The program's files before the current one, as modules: the [Ident.t] of the module
-   [A] of the file [a.ml], and its name. *)
+(* The modules of the files before the current one, and the libraries: the [Ident.t] of
+   the module, and its name. The file [a.ml] is the module [A]. The library [mylib] is the
+   module [Mylib], and its file [calc.ml] is [Mylib.Calc]. *)
 let units : (Ident.t * string) list ref = ref []
 
 (* [A.] while the file [a.ml] is translated, if a file comes after it. Its top-level names
-   are then [A.f]. [""] for the last file. *)
+   are then [A.f]. [Mylib.Calc.] for the file [calc.ml] of the library [mylib]. [""] for the
+   last file. *)
 let unit_prefix = ref ""
 
 (* The DIVA names of the top-level names of the files, such as [A.f], by their
@@ -224,7 +223,7 @@ let rec print buf = function
       Buffer.add_char buf '"';
       String.iter
         (fun c ->
-          if c = '"' || c = '\\' then Buffer.add_char buf '\\';
+          if Char.equal c '"' || Char.equal c '\\' then Buffer.add_char buf '\\';
           Buffer.add_char buf c)
         s;
       Buffer.add_char buf '"'
@@ -403,7 +402,7 @@ let is_ref_label (l : Data_types.label_description) =
 (* The type [t], down to [depth] levels. A type variable is [Ty_any]. *)
 let rec type_of env depth (t : Types.type_expr) =
   let sub = type_of env (depth - 1) in
-  if depth = 0 then Ty_any
+  if Int.equal depth 0 then Ty_any
   else
     match Types.get_desc (Ctype.expand_head env t) with
     | Tconstr (p, [], _) when Path.same p Predef.path_int ->
@@ -567,19 +566,25 @@ let local_name id =
 let unit_name m =
   List.find_map (fun (id, n) -> if Ident.same id m then Some n else None) !units
 
-(* The library function [p], if the translation knows it. In the prelude's code, a
-   function of a module [M] of the prelude is [M.f]: a [Path.Pdot] on [M], with the name
-   [f]. *)
-let known p =
-  match p with
-  | Path.Pident id ->
-      Option.map (fun f -> Prelude f) (Ident.Tbl.find_opt prelude_fns id)
-  | Path.Pdot (Path.Pident m, x) when Ident.Tbl.mem prelude_modules m ->
-      List.find_opt
-        (fun f -> Ident.name f.id = x)
-        (Ident.Tbl.find prelude_modules m)
-      |> Option.map (fun f -> Prelude f)
-  | p -> Path.Map.find_opt p !library_paths
+(* The DIVA name of the module at [p], if it is a module of the program's files, such as
+   [Mylib.Calc] for the file [calc.ml] of the library [mylib]. *)
+let rec unit_path = function
+  | Path.Pident m -> unit_name m
+  | Path.Pdot (p, s) -> Option.map (fun n -> n ^ "." ^ s) (unit_path p)
+  | _ -> None
+
+(* The DIVA name of the value at [p], if it is in a module of the program's files, such
+   as [A.f] or [Mylib.Calc.twice]. *)
+let unit_value = function
+  | Path.Pdot (m, x) -> Option.map (fun n -> n ^ "." ^ x) (unit_path m)
+  | _ -> None
+
+(* The library function at [p], declared by [vd], if the translation knows it. In the
+   prelude's code, a function of the prelude is found by the [Uid.t] of [vd]. *)
+let known p (vd : Types.value_description) =
+  match Shape.Uid.Tbl.find_opt prelude_fns vd.val_uid with
+  | Some f -> Some (Prelude f)
+  | None -> Path.Map.find_opt p !library_paths
 
 (* The name of [f], recorded in [used]. *)
 let use f =
@@ -588,11 +593,11 @@ let use f =
 
 (* The expression or the binding has the attribute [[@name]]. *)
 let has_attribute name (attrs : Parsetree.attributes) =
-  List.exists (fun (a : Parsetree.attribute) -> a.attr_name.txt = name) attrs
+  List.exists (fun (a : Parsetree.attribute) -> String.equal a.attr_name.txt name) attrs
 
 (* The library function [f], if [f] is one that the translation knows. *)
 let library f =
-  match f.exp_desc with Texp_ident (p, _, _) -> known p | _ -> None
+  match f.exp_desc with Texp_ident (p, _, vd) -> known p vd | _ -> None
 
 (* [e] is computed without any effect: no error but an overflow, no read or change of
    the store, and it finishes. So it can be computed earlier or later: if two parts
@@ -603,11 +608,9 @@ let rec trivial e =
   match e.exp_desc with
   | Texp_ident (Path.Pident _, _, _) | Texp_constant _ | Texp_function _ -> true
   (* [A.f], of the file [a.ml] *)
-  | Texp_ident (Path.Pdot (Path.Pident m, _), _, _) when Option.is_some (unit_name m)
-    ->
-      true
-  | Texp_ident (p, _, _) -> (
-      match known p with Some (Prelude _) -> true | _ -> false)
+  | Texp_ident (p, _, _) when Option.is_some (unit_value p) -> true
+  | Texp_ident (p, _, vd) -> (
+      match known p vd with Some (Prelude _) -> true | _ -> false)
   | Texp_construct (_, _, args) -> List.for_all trivial args
   | Texp_tuple es -> List.for_all (fun (_, e) -> trivial e) es
   | Texp_apply (f, args) -> (
@@ -646,21 +649,16 @@ let pat_name (p : pattern) =
 (* The name of the constructor [cd]. DIVA tells constructors apart by their name
    only, so two constructors with the same name are rejected. *)
 let ctor_name loc (cd : Data_types.constructor_description) =
-  if cd.cstr_generalized || cd.cstr_existentials <> [] then
+  if cd.cstr_generalized || not (List.is_empty cd.cstr_existentials) then
     unsupported loc "GADTs";
-  if cd.cstr_inlined <> None then unsupported loc "records (for now)";
-  (* the declaration of the constructor: the same one in every file *)
-  let owner =
-    Printf.sprintf "%s:%d" cd.cstr_loc.loc_start.pos_fname
-      cd.cstr_loc.loc_start.pos_cnum
-  in
+  if Option.is_some cd.cstr_inlined then unsupported loc "records (for now)";
   (match Hashtbl.find_opt ctors cd.cstr_name with
-  | Some o when o <> owner ->
+  | Some uid when not (Shape.Uid.equal uid cd.cstr_uid) ->
       unsupported loc
         "two constructors named `%s`: it tells constructors apart by their \
          names only"
         cd.cstr_name
-  | _ -> Hashtbl.replace ctors cd.cstr_name owner);
+  | _ -> Hashtbl.replace ctors cd.cstr_name cd.cstr_uid);
   cd.cstr_name
 
 (* [e] is a constant, a name, or a constructor or a [raise] of such code: code that is
@@ -681,6 +679,9 @@ let list loc es =
 (* The tuple [(a1, ..., an)]. *)
 let tuple loc es = mk loc (Ctor (tuple_ctor (List.length es), list loc es))
 
+(* OCaml says that the cases of a [match] match every value. *)
+let is_total = function Total -> true | Partial -> false
+
 (* What happens when no case of a [match] matches: OCaml raises [Match_failure]. *)
 let match_failure loc =
   mk loc (Raise (mk loc (Ctor ("Match_failure", unit loc))))
@@ -691,7 +692,7 @@ let match_failure loc =
 let field loc v i n =
   let bad = match_failure loc in
   let rec nth l i =
-    if i = 0 then
+    if Int.equal i 0 then
       let h = fresh () in
       mk loc (MatchList (var loc l, bad, h, "_", var loc h))
     else
@@ -700,6 +701,19 @@ let field loc v i n =
   in
   let l = fresh () in
   mk loc (CtorCase (var loc v, tuple_ctor n, l, nth l i, bad))
+
+(* The field [l] of the record named [r]. *)
+let label_field loc r (l : Data_types.label_description) =
+  field loc r l.lbl_pos (Array.length l.lbl_all)
+
+(* The components [xs] of a tuple or of a tuple pattern. Labelled tuples are rejected. *)
+let unlabelled loc xs =
+  List.map
+    (function None, x -> x | Some _, _ -> unsupported loc "labelled tuples")
+    xs
+
+(* [-a] on integers of [bits] bits. *)
+let neg loc bits a = overflow loc bits (binop loc Sub (int loc 0) a)
 
 (* [l] is a mutable field of a record. *)
 let is_mutable (l : Data_types.label_description) =
@@ -711,13 +725,12 @@ let is_mutable (l : Data_types.label_description) =
 let rec expr (e : expression) : expr =
   let loc = e.exp_loc in
   match e.exp_desc with
-  | Texp_ident (p, _, _) -> (
-      match (p, known p) with
+  | Texp_ident (p, _, vd) -> (
+      match (p, known p vd) with
       | _, Some (Prelude f) -> var loc (use f)
       | Path.Pident id, _ -> var loc (local_name id)
       (* [A.f], of the file [a.ml] *)
-      | Path.Pdot (Path.Pident m, x), _ when Option.is_some (unit_name m) ->
-          var loc (Option.get (unit_name m) ^ "." ^ x)
+      | p, _ when Option.is_some (unit_value p) -> var loc (Option.get (unit_value p))
       (* an operator that isn't called, such as [( + )]: [fun a -> fun b -> a + b] *)
       | _, Some (Op op) ->
           let a = fresh () and b = fresh () in
@@ -768,7 +781,7 @@ let rec expr (e : expression) : expr =
         | Some p, None -> { c with c_lhs = p }
         | _ -> unsupported c.c_lhs.pat_loc "`exception` patterns"
       in
-      match_ ~total:(partial = Total) loc s (List.map value cases)
+      match_ ~total:(is_total partial) loc s (List.map value cases)
   | Texp_try (a, cases, []) ->
       let k = "%exn" in
       let a = expr a in
@@ -805,14 +818,7 @@ let rec expr (e : expression) : expr =
                app loc (var loc "%for") (var loc "%lo") ))
       in
       letin loc "%lo" lo (letin loc "%hi" hi loop)
-  | Texp_tuple es ->
-      let es =
-        List.map
-          (function
-            | None, e -> e | Some _, _ -> unsupported loc "labelled tuples")
-          es
-      in
-      ordered loc es (tuple loc)
+  | Texp_tuple es -> ordered loc (unlabelled loc es) (tuple loc)
   (* the type [ref]: DIVA's refs *)
   | Texp_record { fields = [| (l, def) |]; extended_expression; _ }
     when is_ref_label l -> (
@@ -823,9 +829,7 @@ let rec expr (e : expression) : expr =
       | Kept _, None -> assert false)
   | Texp_field (e, _, l) when is_ref_label l -> mk loc (Deref (expr e))
   | Texp_setfield (e, _, l, v) when is_ref_label l ->
-      ordered loc [ e; v ] (function
-        | [ e; v ] -> mk loc (Assign (e, v))
-        | _ -> assert false)
+      ordered2 loc e v (fun e v -> mk loc (Assign (e, v)))
   | Texp_record { fields; extended_expression; _ } -> (
       let n = Array.length fields in
       let cell i e =
@@ -841,7 +845,7 @@ let rec expr (e : expression) : expr =
       let build base =
         ordered loc given (fun es ->
             let rec comps i es =
-              if i = n then []
+              if Int.equal i n then []
               else
                 match (snd fields.(i), es, base) with
                 | Overridden _, e :: es, _ -> cell i e :: comps (i + 1) es
@@ -864,15 +868,12 @@ let rec expr (e : expression) : expr =
           letin loc r (expr e0) (build (Some r)))
   | Texp_field (e, _, l) ->
       let r = fresh () in
-      let x = field loc r l.lbl_pos (Array.length l.lbl_all) in
+      let x = label_field loc r l in
       letin loc r (expr e) (if is_mutable l then mk loc (Deref x) else x)
   | Texp_setfield (e, _, l, v) ->
-      ordered loc [ e; v ] (function
-        | [ e; v ] ->
-            let r = fresh () in
-            let x = field loc r l.lbl_pos (Array.length l.lbl_all) in
-            letin loc r e (mk loc (Assign (x, v)))
-        | _ -> assert false)
+      ordered2 loc e v (fun e v ->
+          let r = fresh () in
+          letin loc r e (mk loc (Assign (label_field loc r l, v))))
   | Texp_array (_, es) ->
       (* [[|a1; ...; an|]]: an array of [n] copies of [a1], then the others written *)
       ordered loc es (function
@@ -896,10 +897,7 @@ and construct loc cd args =
   | "false", [] -> bool loc false
   | "()", [] -> unit loc
   | "[]", [] -> mk loc Nil
-  | "::", [ a; b ] ->
-      ordered loc [ a; b ] (function
-        | [ a; b ] -> mk loc (Cons (a, b))
-        | _ -> assert false)
+  | "::", [ a; b ] -> ordered2 loc a b (fun a b -> mk loc (Cons (a, b)))
   | _, [] -> mk loc (Ctor (ctor_name loc cd, unit loc))
   | _, [ a ] ->
       let c = ctor_name loc cd in
@@ -945,7 +943,7 @@ and lams loc params body =
           mk loc
             (Lam
                ( x,
-                 match_cases ~total:(partial = Total) cloc x cases
+                 match_cases ~total:(is_total partial) cloc x cases
                    (match_failure cloc) )))
 
 (* [let rec f x = b]: the name of the function, its first parameter, and the rest. *)
@@ -997,6 +995,10 @@ and ordered loc es k =
         match x with Some x -> letin loc x s body | None -> body)
       (k args) parts
 
+(* [ordered] for two parts [a] and [b]. *)
+and ordered2 loc a b k =
+  ordered loc [ a; b ] (function [ a; b ] -> k a b | _ -> assert false)
+
 (* [k r], where [r] is the reference [e], used twice. *)
 and with_name loc e k =
   if trivial e then k (expr e)
@@ -1006,9 +1008,6 @@ and with_name loc e k =
 
 (* The call [f args]. Its operations on integers are checked for overflow if [checked]. *)
 and apply ?(checked = true) loc f args =
-  let two a b k =
-    ordered loc [ a; b ] (function [ a; b ] -> k a b | _ -> assert false)
-  in
   let call () =
     ordered loc (f :: args) (function
       | f :: args -> List.fold_left (app loc) f args
@@ -1027,7 +1026,7 @@ and apply ?(checked = true) loc f args =
       (match (op, kind a.exp_env a.exp_type) with
       | _, (`Int | `Var) | (Eq | Ne), (`Bool | `Unit) -> ()
       | _ -> unsupported loc "`%s` on this type" (name ()));
-      two a b (fun a b ->
+      ordered2 loc a b (fun a b ->
           if checked then arith loc 63 op a b else binop loc op a b)
   | Some And, [ a; b ] ->
       let a = expr a in
@@ -1036,41 +1035,40 @@ and apply ?(checked = true) loc f args =
       let a = expr a in
       ite loc a (bool loc true) (expr b)
   | Some Not, [ a ] -> ite loc (expr a) (bool loc false) (bool loc true)
-  | Some Neg, [ a ] -> overflow loc 63 (binop loc Sub (int loc 0) (expr a))
+  | Some Neg, [ a ] -> neg loc 63 (expr a)
   | Some Ref, [ v ] -> mk loc (Ref (expr v))
   | Some Deref, [ r ] -> mk loc (Deref (expr r))
-  | Some Assign, [ r; v ] -> two r v (fun r v -> mk loc (Assign (r, v)))
+  | Some Assign, [ r; v ] -> ordered2 loc r v (fun r v -> mk loc (Assign (r, v)))
   | Some ((Incr | Decr) as g), [ r ] ->
-      let op = if g = Incr then Add else Sub in
+      let op = match g with Incr -> Add | _ -> Sub in
       with_name loc r (fun r ->
           mk loc (Assign (r, arith loc 63 op (mk loc (Deref r)) (int loc 1))))
   | Some Raise, [ v ] -> mk loc (Raise (expr v))
-  | Some Failwith, [ s ] -> mk loc (Raise (mk loc (Ctor ("Failure", arg s))))
-  | Some Invalid_arg, [ s ] ->
-      mk loc (Raise (mk loc (Ctor ("Invalid_argument", arg s))))
+  | Some ((Failwith | Invalid_arg) as g), [ s ] ->
+      let c = match g with Failwith -> "Failure" | _ -> "Invalid_argument" in
+      mk loc (Raise (mk loc (Ctor (c, arg s))))
   | Some Ignore, [ a ] -> seq loc (expr a) (unit loc)
   | Some Output, [ a ] -> seq loc (arg a) (unit loc)
   | Some Char_code, [ a ] -> expr a
   | Some (Int_op (bits, op)), [ a; b ] ->
-      two a b (fun a b -> arith loc bits op a b)
-  | Some (Int_neg bits), [ a ] ->
-      overflow loc bits (binop loc Sub (int loc 0) (expr a))
+      ordered2 loc a b (fun a b -> arith loc bits op a b)
+  | Some (Int_neg bits), [ a ] -> neg loc bits (expr a)
   (* [Int32.of_int] wraps an [int] that doesn't fit in 32 bits *)
   | Some (Of_int bits), [ a ] ->
       if bits < 63 then overflow loc bits (expr a) else expr a
   (* [Int64.to_int] wraps an [Int64.t] that doesn't fit in 63 bits *)
   | Some (To_int bits), [ a ] ->
       if bits > 63 then overflow loc 63 (expr a) else expr a
-  | Some Array_make, [ n; v ] -> two n v (fun n v -> mk loc (Alloc (n, v)))
+  | Some Array_make, [ n; v ] -> ordered2 loc n v (fun n v -> mk loc (Alloc (n, v)))
   | Some Array_length, [ a ] -> mk loc (Len (expr a))
   | Some List_length, [ a ] -> mk loc (ListLen (expr a))
-  | Some Array_get, [ a; i ] -> two a i (fun a i -> mk loc (Get (a, i)))
+  | Some Array_get, [ a; i ] -> ordered2 loc a i (fun a i -> mk loc (Get (a, i)))
   | Some Array_set, [ a; i; v ] ->
       ordered loc [ a; i; v ] (function
         | [ a; i; v ] -> mk loc (Set (a, i, v))
         | _ -> assert false)
   | Some (Prelude { inline = Some (ps, body); deps; _ }), _
-    when List.length ps = List.length args ->
+    when Int.equal (List.length ps) (List.length args) ->
       (* a copy of the code of the function. Each argument gets a new name, and the
          arguments are computed from the last to the first, as in OCaml. Then each
          parameter is defined as its argument. *)
@@ -1087,9 +1085,7 @@ and apply ?(checked = true) loc f args =
   | Some _, _ -> unsupported loc "the library function `%s`" (name ())
   | None, _ -> (
       match f.exp_desc with
-      | Texp_ident (Path.Pdot (Path.Pident m, _), _, _)
-        when Option.is_some (unit_name m) ->
-          call ()
+      | Texp_ident (p, _, _) when Option.is_some (unit_value p) -> call ()
       | Texp_ident (Path.Pdot _, _, _) ->
           unsupported loc "the library function `%s`" (name ())
       | _ -> call ())
@@ -1120,7 +1116,7 @@ and match_cases ?(total = false) loc v cases final =
     | Tpat_construct (_, cd, ps, _), None -> Some (cd.cstr_name, ps)
     | _ -> None
   in
-  let simple ps = List.for_all (fun p -> simple_name p <> None) ps in
+  let simple ps = List.for_all (fun p -> Option.is_some (simple_name p)) ps in
   match cases with
   | [ c1; c2 ]
     when match (ctor c1, ctor c2) with
@@ -1152,7 +1148,7 @@ and case_list total loc v cases final =
       expr c.c_rhs
   | c :: rest ->
       let next, define =
-        if rest = [] then (final, fun e -> e)
+        if List.is_empty rest then (final, fun e -> e)
         else
           let code = case_list total loc v rest final in
           if uses c <= 1 || small_code code then (code, fun e -> e)
@@ -1175,25 +1171,24 @@ and uses (c : value case) =
   pat_uses c.c_lhs + if Option.is_none c.c_guard then 0 else 1
 
 and pat_uses (p : pattern) =
-  let sum ps = List.fold_left (fun n p -> n + pat_uses p) 0 ps in
   match p.pat_desc with
   | Tpat_any | Tpat_var _ -> 0
   | Tpat_alias (q, _, _, _, _) -> pat_uses q
   | Tpat_constant _ -> 1
-  | Tpat_tuple ps -> tuple_uses (List.map snd ps)
-  | Tpat_record (fs, _) -> tuple_uses (List.map (fun (_, _, q) -> q) fs)
+  | Tpat_tuple ps -> sum_uses (List.map snd ps)
+  | Tpat_record (fs, _) -> sum_uses (List.map (fun (_, _, q) -> q) fs)
   | Tpat_construct (_, cd, ps, _) -> (
-      match (cd.cstr_name, ps) with
-      | "()", _ -> 0
-      | ("true" | "false" | "[]"), _ -> 1
-      | "::", _ -> 1 + sum ps
-      | _, ([] | [ _ ]) -> 1 + sum ps
-      | _, _ -> 1 + tuple_uses ps)
+      match cd.cstr_name with
+      | "()" -> 0
+      | "true" | "false" | "[]" -> 1
+      (* the test of the constructor, then those of its arguments *)
+      | _ -> 1 + sum_uses ps)
   | Tpat_or (_, q, _) -> pat_uses q
   | _ -> 0
 
-(* a tuple: only its components can fail to match (see [tuple_pattern]) *)
-and tuple_uses ps = List.fold_left (fun n p -> n + pat_uses p) 0 ps
+(* The uses of the patterns [ps] together. In a tuple, only its components can fail to
+   match (see [tuple_pattern]). *)
+and sum_uses ps = List.fold_left (fun n p -> n + pat_uses p) 0 ps
 
 (* The test of the pattern [p] on the value of the name [v]: [ok] if it matches, with the
    names of [p] bound, else [ko]. [ko] is copied: it must be small. Its names are names
@@ -1216,14 +1211,7 @@ and pattern (p : pattern) v ok ko =
         | _ -> unsupported loc "this constant (only integers and characters)"
       in
       ite loc (binop loc Eq (var loc v) (mk loc (Int n))) ok ko
-  | Tpat_tuple ps ->
-      let ps =
-        List.map
-          (function
-            | None, p -> p | Some _, _ -> unsupported loc "labelled tuples")
-          ps
-      in
-      tuple_pattern loc ps v ok ko
+  | Tpat_tuple ps -> tuple_pattern loc (unlabelled loc ps) v ok ko
   | Tpat_construct (_, cd, ps, _) -> (
       match (cd.cstr_name, ps) with
       | "true", [] -> ite loc (var loc v) ok ko
@@ -1331,10 +1319,21 @@ let comment_text src (loc : Location.t) =
   String.iteri
     (fun i c ->
       if i < start then
-        if c = '\n' then Buffer.add_char pad '\n'
-        else if Char.code c land 0xC0 <> 0x80 then Buffer.add_char pad ' ')
+        if Char.equal c '\n' then Buffer.add_char pad '\n'
+        else if not (Int.equal (Char.code c land 0xC0) 0x80) then Buffer.add_char pad ' ')
     src;
   Buffer.contents pad ^ String.sub src start (stop - start)
+
+(* The text [s] of a comment is the text of a contract [(*@ ... *)]. *)
+let is_contract s = String.starts_with ~prefix:"@" s
+
+(* Each item of [items], with the byte where the next item starts. For the last item,
+   this byte is [max_int]. *)
+let rec with_next (items : structure_item list) =
+  match items with
+  | [] -> []
+  | [ si ] -> [ (si, max_int) ]
+  | si :: (n :: _ as rest) -> (si, n.str_loc.loc_start.pos_cnum) :: with_next rest
 
 (* The contract of the item that ends at [stop]: the first comment [(*@ ... *)]
    between [stop] and [next]. *)
@@ -1342,8 +1341,7 @@ let spec src comments stop next =
   match
     List.find_opt
       (fun (s, (l : Location.t)) ->
-        String.length s > 0
-        && Char.equal s.[0] '@'
+        is_contract s
         && l.loc_start.pos_cnum >= stop
         && l.loc_start.pos_cnum < next)
       comments
@@ -1415,7 +1413,7 @@ let prelude_fns_of env (str : structure) =
         match si.str_desc with
         | Tstr_value
             ( flag,
-              [ ({ vb_pat = { pat_desc = Tpat_var (id, _, _); _ }; _ } as vb) ]
+              [ ({ vb_pat = { pat_desc = Tpat_var (id, _, uid); _ }; _ } as vb) ]
             ) ->
             let parts = path @ [ Ident.name id ] in
             let name = String.concat "." ("Stdlib" :: parts) in
@@ -1436,8 +1434,8 @@ let prelude_fns_of env (str : structure) =
                     failwith "the prelude has a `let rec` with [@diva.inline]"
               else None
             in
-            let f = { id; name; item; deps = !used; inline } in
-            Ident.Tbl.replace prelude_fns id f;
+            let f = { name; item; deps = !used; inline } in
+            Shape.Uid.Tbl.replace prelude_fns uid f;
             (match stdlib_path env parts with
             | Some p ->
                 library_paths := Path.Map.add p (Prelude f) !library_paths
@@ -1446,9 +1444,7 @@ let prelude_fns_of env (str : structure) =
         | Tstr_module
             { mb_id = Some m; mb_expr = { mod_desc = Tmod_structure s; _ }; _ }
           ->
-            let fs = items (path @ [ Ident.name m ]) s in
-            Ident.Tbl.replace prelude_modules m fs;
-            fs
+            items (path @ [ Ident.name m ]) s
         | _ -> failwith "the prelude has only `let`s of names and modules")
       str.str_items
   in
@@ -1478,20 +1474,16 @@ let check_contracts comments (items : structure_item list) =
     | _ -> false
   in
   (* each item that may have a contract, with the bytes where its contract may be *)
-  let rec places = function
-    | [] -> []
-    | si :: rest ->
-        let next =
-          match rest with n :: _ -> n.str_loc.loc_start.pos_cnum | [] -> max_int
-        in
-        let here = if has_name si then [ (si.str_loc.loc_end.pos_cnum, next) ] else [] in
-        here @ places rest
+  let places =
+    List.filter_map
+      (fun (si, next) ->
+        if has_name si then Some (si.str_loc.loc_end.pos_cnum, next) else None)
+      (with_next items)
   in
-  let places = places items in
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (s, (l : Location.t)) ->
-      if String.length s > 0 && Char.equal s.[0] '@' then
+      if is_contract s then
         let p = l.loc_start.pos_cnum in
         match List.find_opt (fun (stop, next) -> stop <= p && p < next) places with
         | None -> raise (Bad_contract (l, "a contract must come just after its function"))
@@ -1501,45 +1493,49 @@ let check_contracts comments (items : structure_item list) =
             Hashtbl.add seen stop ())
     comments
 
-(* A file of the program, type-checked: its name, its text, its comments, its code, where
-   it starts in the text of the program (see [base]), and, for a file before the last
-   one, its module. *)
-type file = {
-  name : string;
-  src : string;
-  comments : (string * Location.t) list;
-  str : structure;
-  start : int;
-  modl : (Ident.t * string) option;
+module SSet = Misc.Stdlib.String.Set
+module SMap = Misc.Stdlib.String.Map
+module ISet = Set.Make (Int)
+
+(* A parsed file: its name, its library if it is in one (dune), its text, where it starts
+   in the text of the program (see [base]), its comments, its code, and the modules that
+   it uses ([qualified_uses]). *)
+type parsed = {
+  pname : string;
+  plib : string option;
+  psrc : string;
+  pstart : int;
+  pcomments : (string * Location.t) list;
+  ast : Parsetree.structure;
+  puses : SSet.t;
 }
+
+(* A file of the program, type-checked: the parsed file, its typed code, and, for a file
+   before the last one, its module. *)
+type file = { parsed : parsed; str : structure; modl : (Ident.t * string) option }
 
 (* The program of the files [files], as S-expressions: the functions of the prelude that it
    uses, then the items of each file, then the types of the parameters. *)
 let program prelude several (files : file list) =
   let all_types = ref [] in
   let items_of f =
-    base := f.start;
+    let p = f.parsed in
+    base := p.pstart;
     several_files := several;
     unit_prefix := (match f.modl with Some (_, m) -> m ^ "." | None -> "");
-    let rec go = function
-      | [] -> []
-      | si :: rest ->
-          let next =
-            match rest with
-            | n :: _ -> n.str_loc.loc_start.pos_cnum
-            | [] -> max_int
-          in
-          let items = item f.src f.comments next si in
-          items @ go rest
-    in
-    check_contracts f.comments f.str.str_items;
+    check_contracts p.pcomments f.str.str_items;
     (* printed now: their positions move by the start of this file *)
-    let items = List.map item_to_sexp (go f.str.str_items) in
+    let items =
+      List.concat_map
+        (fun (si, next) -> item p.psrc p.pcomments next si)
+        (with_next f.str.str_items)
+      |> List.map item_to_sexp
+    in
     (* the types of this file, with their positions in the text of the program *)
     all_types :=
       List.map
         (fun ((l : Location.t), x, t) ->
-          (f.start + l.loc_start.pos_cnum, f.start + l.loc_end.pos_cnum, x, t))
+          (p.pstart + l.loc_start.pos_cnum, p.pstart + l.loc_end.pos_cnum, x, t))
         !types
       @ !all_types;
     types := [];
@@ -1560,129 +1556,258 @@ let program prelude several (files : file list) =
   Buffer.add_string buf ")\n";
   Buffer.contents buf
 
-(* [t], with a newline at its end if it has none and isn't empty: DIVA reads the files of
-   a program one after the other, each one ending with a newline. *)
-let with_newline t =
-  if String.equal t "" || Char.equal t.[String.length t - 1] '\n' then t else t ^ "\n"
-
-(* A parsed file: its name, its text, where it starts in the text of the program, its
-   comments and its code. *)
-type parsed = {
-  pname : string;
-  psrc : string;
-  pstart : int;
-  pcomments : (string * Location.t) list;
-  ast : Parsetree.structure;
-}
+(* The length of [t] in the text of the program: DIVA reads the files of a program one
+   after the other, each one ending with a newline. A newline is added to a file that
+   isn't empty and doesn't end with one. *)
+let length_with_newline t =
+  let n = String.length t in
+  if Int.equal n 0 || Char.equal t.[n - 1] '\n' then n else n + 1
 
 (* The module [A] of the file [a.ml]. *)
 let module_name file =
   String.capitalize_ascii (Filename.remove_extension (Filename.basename file))
 
-(* The modules that the file [p] uses. *)
-let uses p =
-  Depend.free_structure_names := Misc.Stdlib.String.Set.empty;
-  Depend.add_implementation Misc.Stdlib.String.Map.empty p.ast;
-  !Depend.free_structure_names
+(* The module of the file [name] of the library [lib]: [Mylib.Calc], or [A] out of a
+   library. *)
+let file_key lib name =
+  match lib with Some l -> l ^ "." ^ module_name name | None -> module_name name
 
-(* The files [ps], each one after the files it uses. Otherwise, the files stay in the
-   order given. *)
-let sort_files ps =
-  let ps = List.mapi (fun i p -> (i, p, uses p)) ps in
-  let rec go placed rest =
-    if List.is_empty rest then List.rev placed
-    else
-      (* [p] uses no file left to place, other than itself *)
-      let ready (i, _, us) =
-        List.for_all
-          (fun (j, q, _) -> Int.equal i j || not (Misc.Stdlib.String.Set.mem (module_name q.pname) us))
-          rest
+let key p = file_key p.plib p.pname
+
+(* The libraries of the files [args] (each one with its library, if it has one), for
+   [Depend]: each library [L] is a module with a module for each of its files. A use of
+   [L.M.x] is then a use of [L.M], and a use of [L] alone is a use of all of [L]. *)
+let library_map args =
+  List.fold_left
+    (fun m (lib, name) ->
+      match lib with
+      | None -> m
+      | Some l ->
+          let (Depend.Node (s, inner)) =
+            match SMap.find_opt l m with
+            | Some n -> n
+            | None -> Depend.Node (SSet.singleton l, SMap.empty)
+          in
+          let leaf = Depend.Node (SSet.singleton (file_key lib name), SMap.empty) in
+          SMap.add l (Depend.Node (s, SMap.add (module_name name) leaf inner)) m)
+    SMap.empty args
+
+(* The modules that the code [ast] of a file of the library [lib] uses, with their library
+   ([file_key]), or a library [L] for all of it. [libs] is [library_map]. In a library, a
+   module of the library is used by its own name, as dune allows. *)
+let qualified_uses libs lib ast =
+  Depend.free_structure_names := SSet.empty;
+  Depend.add_implementation libs ast;
+  let us = !Depend.free_structure_names in
+  match lib with
+  | None -> us
+  | Some l ->
+      let siblings =
+        match SMap.find_opt l libs with Some (Depend.Node (_, m)) -> m | None -> SMap.empty
       in
-      match List.find_opt ready rest with
-      | Some (i, p, _) ->
-          go (p :: placed) (List.filter (fun (j, _, _) -> not (Int.equal i j)) rest)
-      | None -> List.rev_append placed (List.map (fun (_, q, _) -> q) rest)
-  in
-  go [] ps
+      SSet.map (fun u -> if SMap.mem u siblings then l ^ "." ^ u else u) us
 
-(* The files of [ps] that the file [main] needs: [main], and the files whose module a
-   needed file uses. They stay in the order of [ps]. *)
-let reachable_files main ps =
-  let is_in fs p = List.exists (fun q -> String.equal q.pname p.pname) fs in
-  let rec go needed = function
-    | [] -> needed
+(* The first part of the module [u]: [Mylib] for [Mylib.Calc]. *)
+let top u = match String.index_opt u '.' with Some i -> String.sub u 0 i | None -> u
+
+(* The files of [files] that the file [main] needs: [main], and the files whose module a
+   needed file uses. They stay in the order of [files]. *)
+let reachable_files main files =
+  let by_key = List.fold_left (fun m p -> SMap.add (key p) p m) SMap.empty files in
+  let by_lib =
+    List.fold_left
+      (fun m p ->
+        match p.plib with
+        | Some l -> SMap.add l (p :: Option.value (SMap.find_opt l m) ~default:[]) m
+        | None -> m)
+      SMap.empty files
+  in
+  (* the files that the module [u] stands for: its file, or all the files of a library *)
+  let files_of u =
+    Option.to_list (SMap.find_opt u by_key)
+    @ Option.value (SMap.find_opt u by_lib) ~default:[]
+  in
+  let visit (seen, todo) q =
+    if SSet.mem (key q) seen then (seen, todo) else (SSet.add (key q) seen, q :: todo)
+  in
+  let rec go seen = function
+    | [] -> seen
     | p :: todo ->
-        let us = uses p in
-        let used q = Misc.Stdlib.String.Set.mem (module_name q.pname) us in
-        let new_files = List.filter (fun q -> used q && not (is_in needed q)) ps in
-        go (needed @ new_files) (todo @ new_files)
+        let seen, todo =
+          SSet.fold (fun u acc -> List.fold_left visit acc (files_of u)) p.puses (seen, todo)
+        in
+        go seen todo
   in
-  match List.find_opt (fun p -> String.equal p.pname main) ps with
-  | Some m -> List.filter (is_in (go [ m ] [ m ])) ps
-  | None -> ps
+  match List.find_opt (fun p -> String.equal p.pname main) files with
+  | Some m ->
+      let seen = go (SSet.singleton (key m)) [ m ] in
+      List.filter (fun p -> SSet.mem (key p) seen) files
+  | None -> files
 
-(* The files [names], type-checked in [env]. They are checked as one program: each file
-   but the last is a module [module A = struct ... end], then come the items of the last
-   file. The files are first sorted, so that each file comes after the files it uses.
-   With a file [main], only the files that it needs are kept. *)
-let check_files env ?main names =
-  let parse name =
-    Location.input_name := name;
-    let ast = Pparse.parse_implementation ~tool_name:"ocaml-frontend" name in
-    let pcomments = Lexer.comments () in
-    let psrc = In_channel.with_open_bin name In_channel.input_all in
-    { pname = name; psrc; pstart = 0; pcomments; ast }
+(* A part of the program: a file, or the files of a library. A library [mylib] is the
+   module [Mylib], with a module for each of its files. *)
+type part = File of parsed | Library of string * parsed list
+
+(* The module of the part [p]. *)
+let part_name = function File p -> module_name p.pname | Library (l, _) -> l
+
+(* The parts that the part [p] uses, by their module. *)
+let part_uses = function
+  | File p -> SSet.map top p.puses
+  | Library (l, ps) ->
+      List.fold_left (fun s p -> SSet.union s (SSet.map top p.puses)) SSet.empty ps
+      |> SSet.remove l
+
+(* The items [xs], each one after the items it uses (Kahn's topological sort). [name]
+   gives the module of an item, and [uses] the modules it uses. Among the items that are
+   ready, the first one given comes first. Items in a cycle stay in the order given, at
+   the end: the type checker then reports the cycle. *)
+let sort_by name uses xs =
+  let xs = Array.of_list xs in
+  let n = Array.length xs in
+  let index = ref SMap.empty in
+  Array.iteri (fun i x -> index := SMap.add (name x) i !index) xs;
+  (* [users.(j)]: the items that use the item [j]. [missing.(i)]: the number of items
+     that the item [i] uses and that aren't placed yet. *)
+  let users = Array.make n [] in
+  let missing = Array.make n 0 in
+  Array.iteri
+    (fun i x ->
+      SSet.iter
+        (fun u ->
+          match SMap.find_opt u !index with
+          | Some j when not (Int.equal i j) ->
+              users.(j) <- i :: users.(j);
+              missing.(i) <- missing.(i) + 1
+          | _ -> ())
+        (uses x))
+    xs;
+  let place ready i =
+    missing.(i) <- missing.(i) - 1;
+    if Int.equal missing.(i) 0 then ISet.add i ready else ready
   in
-  (* each file starts where the files before it on the command line end *)
-  let parsed =
-    List.fold_left_map
-      (fun start p -> (start + String.length (with_newline p.psrc), { p with pstart = start }))
-      0 (List.map parse names)
-    |> snd
-    |> (match main with Some m -> reachable_files m | None -> Fun.id)
-    |> sort_files
+  let rec go ready placed =
+    match ISet.min_elt_opt ready with
+    | None -> List.rev placed
+    | Some i -> go (List.fold_left place (ISet.remove i ready) users.(i)) (xs.(i) :: placed)
+  in
+  let ready = ref ISet.empty in
+  Array.iteri (fun i _ -> if Int.equal missing.(i) 0 then ready := ISet.add i !ready) xs;
+  let sorted = go !ready [] in
+  let cycle = List.filteri (fun i _ -> missing.(i) > 0) (Array.to_list xs) in
+  sorted @ cycle
+
+(* The module [name] whose code is [str]. *)
+let module_item name str =
+  Ast_helper.Str.module_
+    (Ast_helper.Mb.mk (Location.mknoloc (Some name)) (Ast_helper.Mod.structure str))
+
+(* The [Ident.t] and the typed items of the module [module M = struct ... end] at [si]. *)
+let module_of (si : structure_item) =
+  match si.str_desc with
+  | Tstr_module { mb_id = Some id; mb_expr = { mod_desc = Tmod_structure s; _ }; _ } ->
+      Some (id, s)
+  | _ -> None
+
+(* The argument [Mylib:lib/a.ml]: the library [Mylib] and the file [lib/a.ml]. A file out
+   of a library has no [:]. *)
+let split_arg arg =
+  match String.index_opt arg ':' with
+  | Some i -> (Some (String.sub arg 0 i), String.sub arg (i + 1) (String.length arg - i - 1))
+  | None -> (None, arg)
+
+(* The files [args], type-checked in [env]. An argument [Mylib:lib/a.ml] is a file of the
+   library [Mylib]. They are checked as one program: each part (a file or a library) but
+   the last is a module [module A = struct ... end], then come the items of the last file.
+   The parts are first sorted, so that each part comes after the parts it uses, and so
+   are the files of each library. With a file [main], only the parts that it needs are
+   kept. *)
+let check_files env ?main args =
+  let args = List.map split_arg args in
+  let libs_map = library_map args in
+  (* the file [name], read once and parsed from its text. It starts at [start]: where the
+     files before it on the command line end. *)
+  let parse start (plib, name) =
+    let psrc = In_channel.with_open_bin name In_channel.input_all in
+    let lexbuf = Lexing.from_string psrc in
+    Location.init lexbuf name;
+    Location.input_name := name;
+    Location.input_lexbuf := Some lexbuf;
+    let ast = Parse.implementation lexbuf in
+    let pcomments = Lexer.comments () in
+    let puses = qualified_uses libs_map plib ast in
+    ( start + length_with_newline psrc,
+      { pname = name; plib; psrc; pstart = start; pcomments; ast; puses } )
+  in
+  let files = snd (List.fold_left_map parse 0 args) in
+  (* the libraries, in the order of their first file *)
+  let libs =
+    List.fold_left
+      (fun ls (lib, _) ->
+        match lib with
+        | Some l when not (List.exists (String.equal l) ls) -> ls @ [ l ]
+        | _ -> ls)
+      [] args
+  in
+  let in_lib l p = match p.plib with Some m -> String.equal l m | None -> false in
+  let files = match main with Some m -> reachable_files m files | None -> files in
+  let parts =
+    List.filter_map
+      (fun l ->
+        match List.filter (in_lib l) files with
+        | [] -> None
+        | ps -> Some (Library (l, sort_by key (fun p -> p.puses) ps)))
+      libs
+    @ List.filter_map (fun p -> if Option.is_none p.plib then Some (File p) else None) files
+    |> sort_by part_name part_uses
   in
   let rec code = function
     | [] -> []
-    | [ last ] -> last.ast
-    | p :: rest ->
-        let m =
-          Ast_helper.Mb.mk
-            (Location.mknoloc (Some (module_name p.pname)))
-            (Ast_helper.Mod.structure p.ast)
-        in
-        Ast_helper.Str.module_ m :: code rest
+    | [ File last ] -> last.ast
+    | File p :: rest -> module_item (module_name p.pname) p.ast :: code rest
+    | Library (l, ps) :: rest ->
+        module_item l (List.map (fun p -> module_item (module_name p.pname) p.ast) ps)
+        :: code rest
   in
-  let str, _, _, _, _ = Typemod.type_structure env (code parsed) in
+  let str, _, _, _, _ = Typemod.type_structure env (code parts) in
+  (* the file [p], whose module is at [si], in the part whose prefix is [prefix] *)
+  let file_of prefix p si =
+    match module_of si with
+    | Some (id, s) -> { parsed = p; str = s; modl = Some (id, prefix ^ module_name p.pname) }
+    | None -> failwith "the module of a file is missing"
+  in
   (* the typed items of each file, from the items of the program *)
-  let rec split ps (items : structure_item list) =
-    match (ps, items) with
+  let rec split parts (items : structure_item list) =
+    match (parts, items) with
     | [], _ -> []
-    | [ p ], _ ->
-        [ { name = p.pname; src = p.psrc; comments = p.pcomments;
-            str = { str with str_items = items }; start = p.pstart; modl = None } ]
-    | ( p :: rest,
-        { str_desc =
-            Tstr_module
-              { mb_id = Some id; mb_expr = { mod_desc = Tmod_structure s; _ }; _ };
-          _ }
-        :: items ) ->
-        { name = p.pname; src = p.psrc; comments = p.pcomments; str = s; start = p.pstart;
-          modl = Some (id, module_name p.pname) }
-        :: split rest items
-    | _ :: _, _ -> failwith "the module of a file is missing"
+    | [ File p ], _ -> [ { parsed = p; str = { str with str_items = items }; modl = None } ]
+    | File p :: rest, si :: items -> file_of "" p si :: split rest items
+    | Library (l, ps) :: rest, si :: items -> (
+        match module_of si with
+        | Some (id, s) ->
+            (* the parts after the library see its module *)
+            units := (id, l) :: !units;
+            List.map2 (file_of (l ^ ".")) ps s.str_items @ split rest items
+        | None -> failwith "the module of a library is missing")
+    | _ :: _, [] -> failwith "the module of a file is missing"
   in
-  split parsed str.str_items
+  split parts str.str_items
 
 let () =
-  (* [--main FILE]: the file of the program, whose items are run *)
-  let main, names =
-    match List.tl (Array.to_list Sys.argv) with
-    | "--main" :: m :: names -> (Some m, names)
-    | names -> (None, names)
+  let main = ref None in
+  let names = ref [] in
+  let usage = "usage: ocaml-frontend [--main FILE.ml] FILE.ml ..." in
+  let options =
+    [
+      ( "--main",
+        Arg.String (fun m -> main := Some m),
+        "FILE.ml the file of the program, whose items are run" );
+    ]
   in
+  Arg.parse options (fun n -> names := n :: !names) usage;
+  let names = List.rev !names in
   if List.is_empty names then begin
-    prerr_endline "usage: ocaml-frontend [--main FILE.ml] FILE.ml ...";
+    Arg.usage options usage;
     exit 2
   end;
   Compmisc.init_path ();
@@ -1697,7 +1822,7 @@ let () =
     in
     prelude_fns_of env str
   in
-  match check_files env ?main names with
+  match check_files env ?main:!main names with
   | exception e ->
       Location.report_exception Format.err_formatter e;
       exit 2
