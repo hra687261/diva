@@ -36,10 +36,16 @@ def compileFlags (file : String) : List String → List String
       | _ :: after => compileFlags file after
     else x :: compileFlags file rest
 
+/-- The path of the file `path`, without `.` and `..`, and relative to the current folder
+    when the file is in it. -/
+def relativePath (path : String) : IO String := do
+  let cwd := (← IO.currentDir).toString ++ "/"
+  let path := (← IO.FS.realPath path).toString
+  return if path.startsWith cwd then (path.drop cwd.length).toString else path
+
 /-- The C files of the compilation database `db`. A relative folder is in the folder of
     `db`. A path is relative to the current folder when the file is in it. -/
 def readCompileCommands (db : String) : IO (List CFile) := do
-  let cwd := (← IO.currentDir).toString ++ "/"
   let home ← IO.FS.realPath ((System.FilePath.mk db).parent.getD ".")
   let text ← IO.FS.readFile db
   let files : Except String (List CFile) := do
@@ -55,10 +61,7 @@ def readCompileCommands (db : String) : IO (List CFile) := do
       return { path := (System.FilePath.mk dir / file).toString, dir := some dir,
                flags := compileFlags file (args.drop 1) }
   let files ← IO.ofExcept (files.mapError fun msg => IO.userError s!"{db}: {msg}")
-  files.mapM fun f => do
-    -- `realPath` removes the `.` and `..` of the path
-    let path := (← IO.FS.realPath f.path).toString
-    return { f with path := if path.startsWith cwd then (path.drop cwd.length).toString else path }
+  files.mapM fun f => return { f with path := ← relativePath f.path }
 
 /-- The file that describes the project given as argument, if one is given: in C, a
     `compile_commands.json`, and in OCaml, the `dune` file of an executable. A folder
@@ -79,6 +82,16 @@ def compileCommands (p : Parsed) : IO (Option (List CFile)) := do
   let some db ← projectFile .c p | return none
   return some (← readCompileCommands db.toString)
 
+/-- The files given after a compilation database, by their index in it. The program is
+    these files, and the files they need. -/
+def chosenFiles (p : Parsed) (fs : List CFile) : IO (List Nat) := do
+  let given := ((p.variableArgsAs? String).getD #[]).toList
+  given.mapM fun g => do
+    let path ← relativePath g
+    match fs.findIdx? (·.path == path) with
+    | some i => return i
+    | none => throw (IO.userError s!"{g} isn't in the compilation database")
+
 /-- The value of the field `(name v)` of the S-expression `x`, a list of fields. -/
 def field (name : String) : Sexp → Option Sexp
   | .list xs => xs.findSome? fun
@@ -92,7 +105,7 @@ def Diva.Sexp.name? : Sexp → Option String
   | _ => none
 
 /-- The `.ml` files of the dune executable defined in the file `dune`, from
-    `dune describe`. An executable that requires a library isn't supported yet. A path
+    `dune describe`. The file of the main module comes first. An executable that requires a library isn't supported yet. A path
     is relative to the current folder when the file is in it. -/
 def duneModules (dune : String) : IO (List String) := do
   let dir ← IO.FS.realPath ((System.FilePath.mk dune).parent.getD ".")
@@ -115,6 +128,10 @@ def duneModules (dune : String) : IO (List String) := do
       guard (path.endsWith ".ml")
       return (System.FilePath.mk root / (path.drop (ctx.length + 1)).toString).toString
     unless files.any fun f => (System.FilePath.mk f).parent == some dir do continue
+    -- the main module first: `(names (main))` is the file `main.ml`
+    let names := match field "names" exe with | some (.list ns) => ns.filterMap Sexp.name? | _ => []
+    let isMain (f : String) : Bool := (System.FilePath.mk f).fileStem == names.head?
+    let files := files.filter isMain ++ files.filter (!isMain ·)
     if let some (.list (_ :: _)) := field "requires" exe then
       throw (IO.userError s!"{dune}: an executable that requires a library isn't supported yet")
     return files.map fun f => if f.startsWith cwd then (f.drop cwd.length).toString else f
@@ -167,11 +184,17 @@ def frontendPath : IO String := do
     throw (IO.userError "the OCaml frontend isn't built: run frontend/ocaml/build.sh")
   return p.toString
 
+/-- The value of the flag `--entry f,g`: the functions that other code may call (none by
+    default, see `withEntries`). -/
+def entries (p : Parsed) : List String :=
+  ((p.flag? "entry").map (·.as! (Array String))).getD #[] |>.toList
+
 /-- The C program of the files `files`, read by clang, then translated by DIVA's C
     frontend (`C.translate`). clang reads each file separately, with its flags. `extra` are
     more arguments for clang (`--clang-args`). A translation error is given as a reader that fails, so
     that it has the position of the code in the file. -/
-def cReader (files : List CFile) (extra : List String := []) : IO (Reader × List TypeHint) := do
+def cReader (files : List CFile) (extra : List String := []) (entries : List String := [])
+    (chosen : List Nat := []) : IO (Reader × List TypeHint) := do
   if files.any (·.path == "-") then throw (IO.userError "`diva c` needs a file, not `-`")
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
@@ -190,16 +213,34 @@ def cReader (files : List CFile) (extra : List String := []) : IO (Reader × Lis
     if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
     let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
     tus := tus.push (path, base, tu)
-  match C.translate tus.toList sm.text with
+  -- only the files that the program needs: from the files `chosen`, or from the files of
+  -- `main` and of the functions `entries`
+  let trees := tus.toList.map fun (path, _, tu) => (path, tu)
+  let defines (f : String) (i : Nat) : Bool :=
+    match trees[i]? with
+    | some (path, tu) => (C.definedNames (C.ofFile path (C.inner tu))).contains f
+    | none => false
+  let indices := List.range trees.length
+  let mains := indices.filter (defines "main")
+  if chosen.isEmpty && mains.length > 1 then
+    let names := ", ".intercalate (mains.map fun i => (files.getD i {path := ""}).path)
+    throw (IO.userError s!"several files define `main`: {names}. Give the one to check after the project, as in `diva c check build main.c`")
+  let starts := if !chosen.isEmpty then chosen
+    else indices.filter fun i => defines "main" i || entries.any (defines · i)
+  let needed := if starts.isEmpty then tus.toList
+    else (C.neededFiles trees starts).filterMap (tus[·]?)
+  match C.translate needed sm.text with
   | .ok (items, types) => return (fun _ => .ok items, types)
   | .error (sp, msg) => return (fun _ => .error { pos := some sp.start, msg }, [])
 
-/-- The OCaml program of the files `paths`, translated by the OCaml frontend. The files
-    are in the order of the OCaml compiler: each one may use the modules of the files
-    before it. The commands read its S-expressions (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
-def ocamlReader (paths : List String) : IO (Reader × List TypeHint) := do
+/-- The OCaml program of the files `paths`, translated by the OCaml frontend. With the file
+    `main`, only the files that it needs are kept. The commands read the S-expressions of
+    the frontend (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
+def ocamlReader (paths : List String) (main : Option String := none) :
+    IO (Reader × List TypeHint) := do
   if paths.contains "-" then throw (IO.userError "`diva ocaml` needs a file, not `-`")
-  let out ← IO.Process.output { cmd := ← frontendPath, args := paths.toArray }
+  let args := (match main with | some m => #["--main", m] | none => #[]) ++ paths.toArray
+  let out ← IO.Process.output { cmd := ← frontendPath, args }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
@@ -211,15 +252,18 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     IO (Reader × List TypeHint) := do
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
-  | .ocaml, _ => ocamlReader paths
+  | .ocaml, _ =>
+    -- in a dune project, the first file is the main module: the others may not all be needed
+    let main := if (← projectFile .ocaml p).isSome then paths.head? else none
+    ocamlReader paths main
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]
     -- the files of a compilation database keep their flags, in the same order
-    let files := match ← compileCommands p with
-      | some fs => paths.zipWith (fun path f => { f with path }) fs
-      | none => paths.map fun path => { path }
-    cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty))
+    let (files, chosen) ← match ← compileCommands p with
+      | some fs => pure (paths.zipWith (fun path f => { f with path }) fs, ← chosenFiles p fs)
+      | none => pure (paths.map fun path => { path }, [])
+    cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (entries p) chosen
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
 /-- How the commands read the files given as arguments (`readerAt`). -/
@@ -310,11 +354,6 @@ def askCommand (cmd : String) (timeout : Option Nat) (question : String) : IO St
 /-- The value of the flag `--rounds`: how many times to ask the oracle (3 by default). -/
 def rounds (p : Parsed) : Nat :=
   (p.flag? "rounds").map (·.as! Nat) |>.getD 3
-
-/-- The value of the flag `--entry f,g`: the functions that other code may call (none by
-    default, see `withEntries`). -/
-def entries (p : Parsed) : List String :=
-  ((p.flag? "entry").map (·.as! (Array String))).getD #[] |>.toList
 
 /-- The value of the flag `--depth`: how deep the hints describe the parts of lists and
     other ADT values (5 by default, see `inferHints`). -/

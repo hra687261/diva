@@ -1,0 +1,28 @@
+$ diva c run needed_files.c lib.c unused.c
+4
+[exit 0]
+
+$ diva c check needed_files.c lib.c unused.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt needed_files.c lib.c unused.c
+(let next = (fun x -> (let %r = (x + 1) in %r)) in (next 3))
+[exit 0]
+
+$ diva c hints needed_files.c lib.c unused.c
+x#6 : 3
+[exit 0]
+
+$ diva c cert --check needed_files.c lib.c unused.c
+[diva] running Lean on needed_files.lean
+wrote needed_files.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean needed_files.c lib.c unused.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

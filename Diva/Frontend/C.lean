@@ -936,6 +936,40 @@ def ofFile (path : String) (decls : List Json) : List Json := Id.run do
     if !implicit && file == path then out := out.push d
   return out.toList
 
+/-- The names that the declaration `d` uses: the functions and variables it refers to. -/
+partial def usedNames (d : Json) : List String :=
+  let here := if kind d == "DeclRefExpr" then
+      ((field d "referencedDecl").bind (str · "name")).toList
+    else []
+  here ++ (inner d).flatMap usedNames
+
+/-- The names of the functions and global variables that the declarations `ds` define. -/
+def definedNames (ds : List Json) : List String :=
+  ds.filterMap fun d =>
+    if kind d == "FunctionDecl" && (inner d).any (kind · == "CompoundStmt") then str d "name"
+    else if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name"
+    else none
+
+/-- The files that the program needs, by their index in `tus`: the files `starts`, and the
+    files that define a function or a global variable that a needed file uses. Each file
+    is given by its name and its clang tree. -/
+def neededFiles (tus : List (String × Json)) (starts : List Nat) : List Nat := Id.run do
+  let decls := tus.map fun (path, tu) => ofFile path (inner tu)
+  let defs := decls.map definedNames
+  let uses := decls.map fun ds => (ds.flatMap usedNames).eraseDups
+  let mut needed := starts
+  let mut todo := starts
+  -- each needed file is looked at once, so there are at most `tus.length` rounds
+  for _ in [0:tus.length] do
+    let some i := todo.head? | break
+    todo := todo.tail
+    let names := uses.getD i []
+    let new := (List.range tus.length).filter fun j =>
+      !needed.contains j && (defs.getD j []).any names.contains
+    needed := needed ++ new
+    todo := todo ++ new
+  return needed.mergeSort
+
 /-- The functions `fs` of the file, with their names and positions, ordered so that each
     one comes after the functions that it calls: a function is a `let`, which sees only the
     functions before it. The order of the file is kept where it can be. Functions that call

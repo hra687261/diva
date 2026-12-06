@@ -1605,10 +1605,27 @@ let sort_files ps =
   in
   go [] ps
 
+(* The files of [ps] that the file [main] needs: [main], and the files whose module a
+   needed file uses. They stay in the order of [ps]. *)
+let reachable_files main ps =
+  let is_in fs p = List.exists (fun q -> String.equal q.pname p.pname) fs in
+  let rec go needed = function
+    | [] -> needed
+    | p :: todo ->
+        let us = uses p in
+        let used q = Misc.Stdlib.String.Set.mem (module_name q.pname) us in
+        let new_files = List.filter (fun q -> used q && not (is_in needed q)) ps in
+        go (needed @ new_files) (todo @ new_files)
+  in
+  match List.find_opt (fun p -> String.equal p.pname main) ps with
+  | Some m -> List.filter (is_in (go [ m ] [ m ])) ps
+  | None -> ps
+
 (* The files [names], type-checked in [env]. They are checked as one program: each file
    but the last is a module [module A = struct ... end], then come the items of the last
-   file. The files are first sorted, so that each file comes after the files it uses. *)
-let check_files env names =
+   file. The files are first sorted, so that each file comes after the files it uses.
+   With a file [main], only the files that it needs are kept. *)
+let check_files env ?main names =
   let parse name =
     Location.input_name := name;
     let ast = Pparse.parse_implementation ~tool_name:"ocaml-frontend" name in
@@ -1621,7 +1638,9 @@ let check_files env names =
     List.fold_left_map
       (fun start p -> (start + String.length (with_newline p.psrc), { p with pstart = start }))
       0 (List.map parse names)
-    |> snd |> sort_files
+    |> snd
+    |> (match main with Some m -> reachable_files m | None -> Fun.id)
+    |> sort_files
   in
   let rec code = function
     | [] -> []
@@ -1656,9 +1675,14 @@ let check_files env names =
   split parsed str.str_items
 
 let () =
-  let names = List.tl (Array.to_list Sys.argv) in
+  (* [--main FILE]: the file of the program, whose items are run *)
+  let main, names =
+    match List.tl (Array.to_list Sys.argv) with
+    | "--main" :: m :: names -> (Some m, names)
+    | names -> (None, names)
+  in
   if List.is_empty names then begin
-    prerr_endline "usage: ocaml-frontend FILE.ml ...";
+    prerr_endline "usage: ocaml-frontend [--main FILE.ml] FILE.ml ...";
     exit 2
   end;
   Compmisc.init_path ();
@@ -1673,7 +1697,7 @@ let () =
     in
     prelude_fns_of env str
   in
-  match check_files env names with
+  match check_files env ?main names with
   | exception e ->
       Location.report_exception Format.err_formatter e;
       exit 2
