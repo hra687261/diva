@@ -7,18 +7,18 @@
 //! - `return e` is supported where its value is the result of the function. The code after
 //!   a statement that may return is a function `%kN`, called where the statement ends
 //!   without returning.
-//! - `std::process::exit(e)` raises the exception `Exit e`, which stops the program.
+//! - `std::process::exit(e)` raises the exception `Exit e`. The program runs `main ()` in a
+//!   `try`, so its value is then `Exit e`.
 //! - The functions come after the functions that they call. A function that calls itself
-//!   is a `letrec`. Then comes `main ()`.
+//!   is a `letrec`. Then comes `main ()`, in the `try`.
 
 use proc_macro2::Span;
 
-use crate::ir::{Arith, Block, Cmp, Expr, File, FnId, Function, Kind, LocalId, Result, Stmt, unsupported};
-use crate::sexp::Sexp;
+use crate::ir::{
+    Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Result, Stmt, unsupported,
+};
+use crate::sexp::{At, Sexp};
 use crate::types::Ty;
-
-/// The bytes of a part of the file: its start and its end.
-type At = (usize, usize);
 
 fn bytes(span: Span) -> At {
     let r = span.byte_range();
@@ -26,10 +26,8 @@ fn bytes(span: Span) -> At {
 }
 
 /// `(KIND START STOP args...)`
-fn node(kind: &str, at: At, args: Vec<Sexp>) -> Sexp {
-    let mut xs = vec![Sexp::atom(kind), Sexp::atom(at.0), Sexp::atom(at.1)];
-    xs.extend(args);
-    Sexp::List(xs)
+fn node(kind: &'static str, at: At, args: Vec<Sexp>) -> Sexp {
+    Sexp::Node { kind, at, args }
 }
 
 fn var(at: At, x: &str) -> Sexp {
@@ -65,7 +63,7 @@ fn app(at: At, f: Sexp, a: Sexp) -> Sexp {
     node("app", at, vec![f, a])
 }
 
-fn binop(at: At, op: &str, a: Sexp, b: Sexp) -> Sexp {
+fn binop(at: At, op: &'static str, a: Sexp, b: Sexp) -> Sexp {
     node("binop", at, vec![Sexp::atom(op), a, b])
 }
 
@@ -168,6 +166,7 @@ impl<'a> Emit<'a> {
                 }
                 code
             }
+            Kind::Assert(c) => node("assert", at, vec![self.expr(c, false)?]),
             Kind::Exit(v) => {
                 let exit = node("ctor", at, vec![Sexp::str("Exit"), self.expr(v, false)?]);
                 node("raise", at, vec![exit])
@@ -264,8 +263,19 @@ impl<'a> Emit<'a> {
     }
 }
 
-/// The item of the function `id`.
-fn function(file: &File, id: FnId) -> Result<Sexp> {
+/// The type `t` of a parameter, for its type hint.
+fn type_sexp(t: Ty) -> Sexp {
+    match t {
+        Ty::Int(t) => Sexp::List(vec![Sexp::atom("range"), Sexp::atom(t.min()), Sexp::atom(t.max())]),
+        Ty::Bool => Sexp::atom("bool"),
+        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+    }
+}
+
+/// The item of the function `id`, and the types of its parameters: `(START STOP "x" TYPE)`,
+/// where `START STOP` are the bytes of `fun x` (of the body, for the first parameter of a
+/// `letrec`).
+fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
     let mut code = Emit { file, f, fresh: 0 }.block(&f.body, true, None)?;
     let at = bytes(f.span);
@@ -274,17 +284,26 @@ fn function(file: &File, id: FnId) -> Result<Sexp> {
     for p in params.iter().rev().filter(|p| p.mutable) {
         code = letin(at, &p.name, node("ref", at, vec![var(at, &p.name)]), code);
     }
-    // a function without parameters takes `()`
-    let mut names = params.iter().map(|p| p.name.as_str());
-    let first = names.next().unwrap_or("_");
-    for x in names.rev() {
-        code = lam(at, x, code);
+    let hint = |at: At, p: &Local| {
+        let x = Sexp::str(&p.name);
+        Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), x, type_sexp(p.ty)])
+    };
+    let mut hints = Vec::new();
+    for p in params.iter().skip(1).rev() {
+        code = lam(at, &p.name, code);
+        hints.push(hint(at, p));
     }
-    Ok(if f.calls.contains(&id) {
+    // a function without parameters takes `()`
+    let first = params.first().map_or("_", |p| p.name.as_str());
+    let item = if f.calls.contains(&id) {
+        let Sexp::Node { at: body, .. } = code else { unreachable!("the code of a body is a node") };
+        hints.extend(params.first().map(|p| hint(body, p)));
         Sexp::List(vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code])
     } else {
+        hints.extend(params.first().map(|p| hint(at, p)));
         Sexp::List(vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)])
-    })
+    };
+    Ok((item, hints))
 }
 
 /// The functions of `file`, each one after the functions that it calls. Functions that
@@ -324,13 +343,19 @@ fn callees_first(file: &File) -> Result<Vec<FnId>> {
 /// The program of `file`: `(program ITEM ...)`.
 pub fn program(file: &File) -> Result<Sexp> {
     let mut items = vec![Sexp::atom("program")];
+    let mut hints = vec![Sexp::atom("types")];
     for f in callees_first(file)? {
-        items.push(function(file, f)?);
+        let (item, h) = function(file, f)?;
+        items.push(item);
+        hints.extend(h);
     }
+    items.push(Sexp::List(hints));
     if let Some(m) = file.main {
         let at = bytes(file.functions[m].name_span);
+        // `std::process::exit(n)` ends the program with the value `Exit n`
         let call = app(at, var(at, "main"), unit(at));
-        items.push(Sexp::List(vec![Sexp::atom("expr"), call]));
+        let run = node("tryw", at, vec![call, Sexp::str("%exit"), var(at, "%exit")]);
+        items.push(Sexp::List(vec![Sexp::atom("expr"), run]));
     }
     Ok(Sexp::List(items))
 }

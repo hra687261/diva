@@ -154,12 +154,12 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
       (diagnose H joins place code (some l.span) ((x, v1) :: σ.afterAssert e1) e2 (l.kid 1)).map fun m =>
         if m.span == l.span then m else { m with text := m.text ++ suffix }
     else
-    match Overflow.bits? e with
+    match Overflow.intType? e with
     -- a check that `Overflow.check` adds: its message is about the operation `e1`
-    | some bits =>
+    | some t =>
       diagnose H joins place code call σ e1 (l.kid 0) ++
         (if mayFailExt H ((x, v1) :: σ.afterAssert e1) e2 then
-           [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {bits}-bit integers (result: {v1})"]
+           [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {t.describe} (result: {v1})"]
          else [])
     | none =>
       diagnose H joins place code call σ e1 (l.kid 0) ++

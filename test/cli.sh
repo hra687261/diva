@@ -21,7 +21,7 @@
 # The tests in `test/ocaml/` are the same, but every command is run as `diva ocaml CMD`:
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Those in
-# `test/rust/` are files `<name>.rs`, run with `diva rust run` and `diva rust print`. Then
+# `test/rust/` are files `<name>.rs`, run with `diva rust run`, `print` and `check`. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
 # compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
 # and UBSan with `diva c run`, and `test/rdiff.sh` compares the programs of `test/rust/`
@@ -56,8 +56,8 @@ fails=0
 # each command: `ocaml` or nothing.
 outputs() {
   local all=("${commands[@]}")
-  # `diva rust` only has `run` and `print`, for now
-  if [ "$2" = "rust " ]; then all=(run print); fi
+  # `diva rust` only has `run`, `print` and `check`, for now
+  if [ "$2" = "rust " ]; then all=(run print check); fi
   if [ -f "$(dirname "$1")/commands" ]; then
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi

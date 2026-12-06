@@ -1,7 +1,7 @@
 # DIVA
 
-DIVA is a (protoype) program verification and analysis tool for a subset of C
-and OCaml, written in Lean4.
+DIVA is a (protoype) program verification and analysis tool for a subset of C,
+OCaml and Rust, written in Lean4.
 It runs programs, proves that they can't crash (runtime errors: division by
 zero, failed `assert`, type errors, uncaught exceptions, integer overflow),
 proves that functions meet their contracts, and optimises programs and proves
@@ -17,6 +17,7 @@ subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs.
 flowchart TD
   ml["<center>OCaml files</center>"] -- "OCaml frontend" --> core
   c["<center>C files</center>"] -- "clang, <code>C.lean</code>" --> core
+  rs["<center>Rust files</center>"] -- "Rust frontend (syn)" --> core
   d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
   core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
   core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
@@ -34,19 +35,20 @@ flowchart TD
 ## Build
 
 First, once, with [Nix](https://nixos.org/download/) installed: download the tools that
-DIVA needs (Lean, its libraries, OCaml, dune and clang), and open a shell with them.
+DIVA needs (Lean, its libraries, OCaml, dune, clang and Rust), and open a shell with them.
 ```bash
 make init
 ```
 
-Then, in the shell, build `diva`, in `.lake/build/bin/diva`, and the OCaml
-frontend that `diva ocaml` uses.
+Then, in the shell, build `diva`, in `.lake/build/bin/diva`, and the OCaml and Rust
+frontends that `diva ocaml` and `diva rust` use.
 ```bash
 make
 ```
 
 Without Nix, install [`elan`](https://github.com/leanprover/elan) (it installs Lean), OCaml 5.4,
-`dune` (for example with [`opam`](https://opam.ocaml.org/doc/Install.html)), and `clang`.
+`dune` (for example with [`opam`](https://opam.ocaml.org/doc/Install.html)), `clang`, and
+Rust (`cargo`).
 Then run `make`.
 
 ## Example
@@ -376,6 +378,7 @@ int inc(int x);
 | `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file |
+| `diva rust CMD FILE.rs` | `run`, `print` and `check` on a Rust program, read by the Rust frontend. Runtime errors are those of a debug build |
 
 Options of `check`:
 - `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
@@ -448,7 +451,7 @@ Lean kernel checks their results.
 ## Tests
 
 ```bash
-make test   # unit tests (#guard), then end-to-end: each test/cli, test/ocaml and test/c program, and test/diff
+make test   # unit tests (#guard), then the programs of test/ and the diff tests
 make test -j4    # 4 tests at a time
 make test-promote -j4  # the same, and rewrite the expected outputs
 ```

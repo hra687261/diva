@@ -264,6 +264,10 @@ def min (t : IntType) : Int := if t.signed then -((2 ^ (t.bits - 1) : Nat) : Int
 def max (t : IntType) : Int :=
   if t.signed then (2 ^ (t.bits - 1) : Nat) - 1 else (2 ^ t.bits : Nat) - 1
 
+/-- The integers of `t`, for messages: `8-bit integers`, or `8-bit unsigned integers`. -/
+def describe (t : IntType) : String :=
+  s!"{t.bits}-bit {if t.signed then "" else "unsigned "}integers"
+
 end IntType
 
 /-- A term of a contract: integers, booleans, names, `+`, `-`, `*`, comparisons, `&&`,

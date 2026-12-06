@@ -3,6 +3,15 @@ runtime error: assertion failed
 [exit 1]
 
 $ diva rust print overflow.rs
-(let add = (fun a -> (fun b -> (let %r = (a + b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)))) in (let main = (fun _ -> (let x = ((add 200) 100) in (if (x = 44) then (let _ = (raise (Exit 1)) in ()) else ()))) in (main ())))
+(let add = (fun a -> (fun b -> (let %r = (a + b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)))) in (let main = (fun _ -> (let x = ((add 200) 100) in (if (x = 44) then (let _ = (raise (Exit 1)) in ()) else ()))) in (try (main ()) with %exit -> %exit)))
 [exit 0]
+
+$ diva rust check overflow.rs
+overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`) (in the call `main`)
+[exit 1]
+
+$ diva rust check --entry add overflow.rs
+overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: [0, 510])
+overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`) (in the call `main`)
+[exit 1]
 

@@ -5,7 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use proc_macro2::Span;
 use syn::spanned::Spanned;
-use syn::{BinOp, Ident, Lit, Pat, UnOp};
+use syn::punctuated::Punctuated;
+use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
 use crate::ir::{
     Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Result, Stmt, unsupported,
@@ -104,6 +105,34 @@ fn if_else(c: Expr, t: Expr, e: Expr) -> Kind {
 
 fn boolean(at: Span, b: bool) -> Expr {
     Expr::new(at, Kind::Bool(b))
+}
+
+/// The macros of the standard library that the frontend knows.
+enum StdMacro {
+    /// `panic!` and `unreachable!`
+    Panic,
+    Assert,
+}
+
+impl StdMacro {
+    fn of(path: &syn::Path) -> Option<StdMacro> {
+        let name = path.get_ident()?;
+        if name == "panic" || name == "unreachable" {
+            Some(StdMacro::Panic)
+        } else if name == "assert" {
+            Some(StdMacro::Assert)
+        } else {
+            None
+        }
+    }
+}
+
+/// `args` is empty, or a message that is a string literal.
+fn message(at: Span, args: &[syn::Expr]) -> Result<()> {
+    match args {
+        [] | [syn::Expr::Lit(syn::ExprLit { lit: Lit::Str(_), .. })] => Ok(()),
+        _ => unsupported(at, "this message (only a string literal, for now)"),
+    }
 }
 
 /// The types of the parameters and of the result of a function.
@@ -291,7 +320,7 @@ impl Lower<'_> {
                 (Kind::Return(v), self.types.fresh())
             }
             syn::Expr::Cast(_) => return unsupported(at, "casts with `as` (for now)"),
-            syn::Expr::Macro(_) => return unsupported(at, "macros (for now)"),
+            syn::Expr::Macro(m) => self.macro_call(&m.mac)?,
             _ => return unsupported(at, "this expression (for now)"),
         };
         Ok((Expr::new(at, kind), ty))
@@ -323,6 +352,31 @@ impl Lower<'_> {
             // `a && b` is `if a { b } else { false }`, and `a || b` is `if a { true } else { b }`
             Op::And => (if_else(l, r, boolean(at, false)), Ty::Bool),
             Op::Or => (if_else(l, boolean(at, true), r), Ty::Bool),
+        })
+    }
+
+    /// A call of `panic!`, `unreachable!` or `assert!`.
+    fn macro_call(&mut self, m: &syn::Macro) -> Result<(Kind, Ty)> {
+        let at = m.span();
+        let Some(mac) = StdMacro::of(&m.path) else {
+            return unsupported(at, "this macro (only `panic!`, `unreachable!` and `assert!`, for now)");
+        };
+        let args: Vec<syn::Expr> = match m.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated) {
+            Ok(args) => args.into_iter().collect(),
+            Err(_) => return unsupported(at, "these arguments of a macro"),
+        };
+        Ok(match mac {
+            StdMacro::Panic => {
+                message(at, &args)?;
+                (Kind::Assert(Box::new(boolean(at, false))), self.types.fresh())
+            }
+            StdMacro::Assert => {
+                let Some((c, rest)) = args.split_first() else { return unsupported(at, "`assert!()`") };
+                message(at, rest)?;
+                let (c, t) = self.expr(c)?;
+                self.unify(at, t, Ty::Bool)?;
+                (Kind::Assert(Box::new(c)), Ty::Unit)
+            }
         })
     }
 
@@ -364,7 +418,10 @@ impl Lower<'_> {
                 }
                 syn::Stmt::Expr(e, _) => stmts.push(Stmt::Expr(self.expr(e)?.0)),
                 syn::Stmt::Item(item) => return unsupported(item.span(), "items in a function"),
-                syn::Stmt::Macro(m) => return unsupported(m.span(), "macros (for now)"),
+                syn::Stmt::Macro(m) => {
+                    let (kind, _) = self.macro_call(&m.mac)?;
+                    stmts.push(Stmt::Expr(Expr::new(m.span(), kind)));
+                }
             }
         }
         self.scope.truncate(scope);

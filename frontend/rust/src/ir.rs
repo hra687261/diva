@@ -66,6 +66,8 @@ pub enum Kind {
     Call(FnId, Vec<Expr>),
     /// `std::process::exit(e)`
     Exit(Box<Expr>),
+    /// `assert!(e)`. `panic!()` is `assert!(false)`.
+    Assert(Box<Expr>),
     If(Box<Expr>, Block, Option<Box<Expr>>),
     Block(Block),
     Return(Option<Box<Expr>>),
@@ -78,7 +80,8 @@ impl Expr {
             Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) => false,
             Kind::Assign(_, a)
             | Kind::Update(_, _, a, _)
-            | Kind::Exit(a) => a.returns,
+            | Kind::Exit(a)
+            | Kind::Assert(a) => a.returns,
             Kind::Arith(_, a, b, _) | Kind::Cmp(_, a, b) => a.returns || b.returns,
             Kind::Call(_, args) => args.iter().any(|a| a.returns),
             Kind::If(c, t, f) => c.returns || t.returns || f.as_ref().is_some_and(|f| f.returns),

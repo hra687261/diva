@@ -33,6 +33,16 @@ impl IntTy {
         };
         Some(IntTy { bits, signed })
     }
+
+    /// The smallest integer of the type.
+    pub fn min(self) -> i128 {
+        if self.signed { i128::MIN >> (128 - self.bits) } else { 0 }
+    }
+
+    /// The largest integer of the type.
+    pub fn max(self) -> u128 {
+        u128::MAX >> (128 - self.bits + u32::from(self.signed))
+    }
 }
 
 /// A type. `Var` is a type not known yet: a variable of the unification.

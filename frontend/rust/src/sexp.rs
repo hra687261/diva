@@ -2,12 +2,17 @@
 
 use std::fmt;
 
-/// An S-expression: a word, a string in quotes, or a list in parentheses.
+/// The bytes of a part of the file: its start and its end.
+pub type At = (usize, usize);
+
+/// An S-expression: a word, a string in quotes, a list in parentheses, or an expression
+/// of the program, `(KIND START STOP args...)`.
 #[derive(Clone)]
 pub enum Sexp {
     Atom(String),
     Str(String),
     List(Vec<Sexp>),
+    Node { kind: &'static str, at: At, args: Vec<Sexp> },
 }
 
 impl Sexp {
@@ -20,6 +25,11 @@ impl Sexp {
     pub fn str(s: &str) -> Sexp {
         Sexp::Str(s.to_string())
     }
+}
+
+/// Each S-expression of `xs`, after a space.
+fn write_spaced(f: &mut fmt::Formatter, xs: &[Sexp]) -> fmt::Result {
+    xs.iter().try_for_each(|x| write!(f, " {x}"))
 }
 
 impl fmt::Display for Sexp {
@@ -36,14 +46,17 @@ impl fmt::Display for Sexp {
                 }
                 write!(f, "\"")
             }
-            Sexp::List(xs) => {
-                write!(f, "(")?;
-                for (i, x) in xs.iter().enumerate() {
-                    if i > 0 {
-                        write!(f, " ")?;
-                    }
-                    write!(f, "{x}")?;
+            Sexp::List(xs) => match xs.split_first() {
+                Some((x, rest)) => {
+                    write!(f, "({x}")?;
+                    write_spaced(f, rest)?;
+                    write!(f, ")")
                 }
+                None => write!(f, "()"),
+            },
+            Sexp::Node { kind, at, args } => {
+                write!(f, "({kind} {} {}", at.0, at.1)?;
+                write_spaced(f, args)?;
                 write!(f, ")")
             }
         }

@@ -1,8 +1,13 @@
 $ diva rust run mutable.rs
-runtime error: uncaught exception (Exit 111)
-[exit 1]
+(Exit 111)
+[exit 0]
 
 $ diva rust print mutable.rs
-(let sum_to = (fun n -> (let n = (ref n) in (let s = (ref 0) in (let _ = (if (!n > 3) then (let _ = (let %t3 = 100 in (s := (let %r = (!s + %t3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()) else ()) in (let _ = (let %t2 = !n in (s := (let %r = (!s + %t2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 1 in (n := (let %r = (!n - %t1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (s := (let %r = (!s + !n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in !s))))))) in (let main = (fun _ -> (let x = (ref 10) in (let _ = (let %t4 = 3 in (x := (let %r = (!x * %t4) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 7 in (x := (let %a2 = !x in (let %b3 = %t1 in (let _ = (let %r = (%a2 / %b3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a2 mod %b3)))))) in (let _ = (raise (Exit (let %r = ((sum_to 5) + !x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()))))) in (main ())))
+(let sum_to = (fun n -> (let n = (ref n) in (let s = (ref 0) in (let _ = (if (!n > 3) then (let _ = (let %t3 = 100 in (s := (let %r = (!s + %t3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()) else ()) in (let _ = (let %t2 = !n in (s := (let %r = (!s + %t2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 1 in (n := (let %r = (!n - %t1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (s := (let %r = (!s + !n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in !s))))))) in (let main = (fun _ -> (let x = (ref 10) in (let _ = (let %t4 = 3 in (x := (let %r = (!x * %t4) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (let %t1 = 7 in (x := (let %a2 = !x in (let %b3 = %t1 in (let _ = (let %r = (%a2 / %b3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a2 mod %b3)))))) in (let _ = (raise (Exit (let %r = ((sum_to 5) + !x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()))))) in (try (main ()) with %exit -> %exit)))
 [exit 0]
+
+$ diva rust check mutable.rs
+mutable.rs:16:5-10: `x *= 3`: may overflow 32-bit integers (result: [0, 6442450941]) (in the call `main`)
+mutable.rs:18:24-36: `sum_to(5) + x`: may overflow 32-bit integers (result: [109, 2147483756]) (in the call `main`)
+[exit 1]
 

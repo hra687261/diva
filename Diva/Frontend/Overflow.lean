@@ -157,7 +157,7 @@ def items (intTy : Option IntType) (is : List (Src.Item × Loc)) :
     match is.mapM (item t) with
     | .ok is => .ok is
     | .error (n, sp) =>
-      .error { pos := some sp.start, msg := s!"the integer {n} doesn't fit in {t.bits}-bit integers" }
+      .error { pos := some sp.start, msg := s!"the integer {n} doesn't fit in {t.describe}" }
 
 /-- The name of the `let` of the check that the C frontend adds to `a % b`:
     `let %rem = assert (if a = INT_MIN then b <> -1 else true) in a mod b`. In C, `a % b` is
@@ -165,14 +165,16 @@ def items (intTy : Option IntType) (is : List (Src.Item × Loc)) :
     recognises the check by its name after the frontend, `Var.rem`. -/
 def remMark : String := Var.rem.name
 
-/-- The number of bits of the integer type, if `e` is a check that `wrap` gives:
-    `let %r = e1 in assert (min <= %r && %r <= max); %r`. -/
-def bits? : Expr → Option Nat
+/-- The integer type `t`, if `e` is a check that `wrap t` gives:
+    `let %r = e1 in assert (t.min <= %r && %r <= t.max); %r`. -/
+def intType? : Expr → Option IntType
   | .letin r _
       (.letin _ (.assert (.ite (.binop .le (.int lo) (.var r1)) (.binop .le (.var r2) (.int hi))
         (.bool false))) (.var r3)) =>
-    if r == Var.overflow && r1 == r && r2 == r && r3 == r && 0 ≤ hi && lo == -(hi + 1) then
-      some ((hi + 1).toNat.log2 + 1)
+    if r == Var.overflow && r1 == r && r2 == r && r3 == r then
+      let t : IntType := if lo < 0 then { bits := (hi + 1).toNat.log2 + 1 }
+        else { bits := (hi + 1).toNat.log2, signed := false }
+      if t.min == lo && t.max == hi then some t else none
     else none
   | _ => none
 

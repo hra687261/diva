@@ -321,7 +321,8 @@ def rustReader (path : String) : IO (Reader × List TypeHint) := do
   if path == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #[path] }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
-  return (fun _ => Sexp.items out.stdout, [])
+  let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
+  return (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
     DIVA's parser gives no types. Only C and OCaml programs may have several files.
@@ -1065,14 +1066,15 @@ def cCmd : Cmd :=
 ]
 
 def rustCmd : Cmd :=
-  let (run, print) := (runCmd .rust, printCmd .rust)
+  let (run, print, check) := (runCmd .rust, printCmd .rust, checkCmd .rust)
   `[Cli|
   rust VIA runDiva;
   "Run a command on a Rust file that rustc accepts: DIVA's Rust frontend translates it \
    (see `frontend/rust`). Only a small part of Rust is supported. (WIP)"
   SUBCOMMANDS:
     run;
-    print
+    print;
+    check
 ]
 
 def divaCmd : Cmd :=
