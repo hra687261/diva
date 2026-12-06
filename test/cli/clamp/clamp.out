@@ -33,7 +33,7 @@ $ diva spec --oracle ./llm.sh --lean prove.lean -o clamp.new clamp.ml
 round 1: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 && r >= x *)
-rejected `clamp`: Lean can't prove that the function meets it
+rejected `clamp`: Lean can't prove that the function meets its contract
 round 2: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 *)

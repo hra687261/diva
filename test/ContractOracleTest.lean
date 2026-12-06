@@ -46,11 +46,11 @@ def proveAll (_ : String) : Id (Option String) := none
 -- an answer that isn't only JSON is rejected
 #guard (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
   ["round 1: the answer of the oracle is wrong: the answer is not only JSON", "",
-   "No contract was accepted for `a`, `b`."]
+   "No answer was accepted for `a`, `b`."]
 -- a contract for a function that wasn't asked for is rejected
 #guard (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
     lean 1 src).out.take 1 ==
-  ["round 1: the answer of the oracle is wrong: `c` isn't one of the functions asked for"]
+  ["round 1: the answer of the oracle is wrong: `c` isn't one of the functions that need a contract"]
 -- the contract of `a` is kept, though `b` gets none. The exit code is 1. The contract of
 -- `a` has no `ensures`: the summary says so.
 /-- The oracle answers only for `a`. -/
@@ -96,11 +96,12 @@ def has (s part : String) : Bool := (s.splitOn part).length > 1
 
 -- in C, the question says that a contract goes before its function, and the example is
 -- in ACSL
-#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] true none)
-  "DIVA puts each contract before its function."
-#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] true none)
+#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] [] true none)
+  "DIVA puts each contract before its
+function."
+#guard has (prompt .c (.ofFile "f.c" "int f(int x) { return x; }") ["f"] [] true none)
   "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
-#guard has (prompt .ocaml (.ofFile "f.ml" "let f x = x") ["f"] true none) "A contract is a Gospel comment"
+#guard has (prompt .ocaml (.ofFile "f.ml" "let f x = x") ["f"] [] true none) "A contract is a Gospel comment"
 
 -- `unproved` names the theorem that contains Lean's error: here `double₇_body`, the proof
 -- obligation of `double`, then `top0_wp`
@@ -121,7 +122,7 @@ def twoFiles : SourceMap := .make "int a = 1;\n\nint b = 2;\n" [("a.c", 0), ("b.
 #guard twoFiles.split == [("a.c", "int a = 1;\n\n"), ("b.c", "int b = 2;\n")]
 
 -- the question shows each file after its name
-#guard has (prompt .c twoFiles ["b"] true none) "`b.c`:\n\n```\nint b = 2;\n```"
+#guard has (prompt .c twoFiles ["b"] [] true none) "`b.c`:\n\n```\nint b = 2;\n```"
 
 -- an edit of `a.c` moves the start of `b.c`. An edit of `b.c` doesn't.
 #guard (Splice.applyTo twoFiles [Splice.before 0 "/*@ ensures 1; */"]).split ==
@@ -133,3 +134,8 @@ def twoFiles : SourceMap := .make "int a = 1;\n\nint b = 2;\n" [("a.c", 0), ("b.
 #guard (Prove.neverHolds "never0" { requires := [.binop .lt (.var ⟨1, "x"⟩) (.int 0), .binop .lt (.int 0) (.var ⟨1, "x"⟩)] }).map
     (has · "theorem never0 : ∀ (x₁ : Int), ¬ ((x₁ < 0) ∧ (0 < x₁)) := by") == some true
 #guard Prove.neverHolds "never0" {} == none
+
+-- a loop invariant goes on its own line just before its loop, with the same indentation
+def loopSrc := "int f() {\n  while (1) {}\n}"
+#guard Splice.apply loopSrc [Splice.beforeIndented loopSrc 12 "/*@ loop invariant 1; */"] ==
+  "int f() {\n  /*@ loop invariant 1; */\n  while (1) {}\n}"

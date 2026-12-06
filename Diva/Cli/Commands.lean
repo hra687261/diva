@@ -323,9 +323,9 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     let items ← match programOf located with
       | .ok p => pure (p.items.map (·.1))
       | .error e => return parseError sm e
-    if ContractOracle.toSpecify items |>.isEmpty then
+    if (ContractOracle.toSpecify items).isEmpty && (ContractOracle.withLoopsToFill located items).isEmpty then
       let msg := if ContractOracle.noContract items then "the program has no function"
-        else "the functions called by the functions with a contract have one: use `diva prove`"
+        else "no function needs a contract, and no loop needs an invariant: use `diva prove`"
       return { err := [msg], code := 1 }
     let r ← ContractOracle.consult lang oracle lean reread sm located items rounds
     match r.program with
@@ -335,7 +335,9 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
         else []
       let out := r.log ++ warning ++ (← save prog)
       if r.complete then return { out } else return { out, err := [r.errors], code := 1 }
-    | none => return { out := r.log, err := [r.errors], code := 1 }
+    | none =>
+      if r.complete then return { out := r.log }
+      else return { out := r.log, err := [r.errors], code := 1 }
 
 /-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `sm`, the
     functions `let f x = assert false` (`SynthOracle.consult`), and print each round.

@@ -86,7 +86,7 @@ $ diva c spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.c
 [diva] running Lean on prove.lean
 round 1: the oracle proposes
   count: /*@ ensures \result == n; */
-rejected `count`: Lean can't prove that the function meets it
+rejected `count`: Lean can't prove that the function meets its contract
 round 2: the oracle proposes
   count: /*@ requires 0 <= n && n <= 1000;
     ensures \result == n; */

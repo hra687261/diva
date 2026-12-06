@@ -426,6 +426,9 @@ structure ItemInfoOf (α : Type) where
   /-- The join points of C in the item: the functions `%join` that end the branches of an
       `if` (`C.join`). -/
   joins : List α := []
+  /-- The loops of C in the item that have no `loop invariant`: the byte where each one
+      starts. `spec` asks the oracle for their invariants. -/
+  bareLoops : List Nat := []
   deriving Inhabited, BEq
 
 /-- What the frontend knows about a top-level item, after the frontend. -/

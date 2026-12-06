@@ -17,7 +17,8 @@ contracts of the functions that `f` calls. Here an oracle (an LLM) writes them.
 - `prompt` is the question: the program, the functions that need a contract, and
   why the previous answer was rejected.
 - `consult` asks for all the missing contracts, adds them to the source
-  (`contractEdits`), and checks each one with Lean (`checkContracts`). It keeps each
+  (`contractEdits`), and checks each one with Lean (`checkContracts`). In C, it also asks for
+  the invariants of the loops that Lean needs (`invariantEdits`). It keeps each
   contract that Lean proves, and asks again for the others, at most `rounds` times. It
   rejects a `requires` that no value meets, when Lean proves it (`Prove.neverHolds`).
 
@@ -33,10 +34,23 @@ namespace Diva.ContractOracle
 
 export Prove (calledWithoutContract)
 
-/-- The item `i` of the source without its contract. -/
-def code : Src.Item → Src.Item
-  | .decl b _ invs => .decl b none invs
-  | i => i
+/-- The item `i` without the positions of its loops without invariant
+    (`ItemInfo.bareLoops`): an edit of the file before them moves them. -/
+def unplaced : Src.Item → Src.Item
+  | .decl b sp info => .decl b sp { info with bareLoops := [] }
+  | .expr e info => .expr e { info with bareLoops := [] }
+
+/-- The item `i` of the source without its contract, the invariants of its loops, and their
+    positions (`unplaced`). -/
+def code (i : Src.Item) : Src.Item :=
+  match unplaced i with
+  | .decl b _ info => .decl b none { info with invariants := [] }
+  | .expr e info => .expr e { info with invariants := [] }
+
+/-- The item `i` has a contract. -/
+def hasContract : ItemOf α S → Bool
+  | .decl _ sp _ => sp.isSome
+  | .expr _ _ => false
 
 /-- The functions of `items`: the declarations `let rec f x = ...` and `let f x = ...`. -/
 def functions (items : List (ItemOf α S)) : List α :=
@@ -59,12 +73,29 @@ def toSpecify (items : List Item) : List Var :=
 def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
     (cs : List (String × String)) : Except String (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
-    -- `i == code i`: the item `i` has no contract
-    match items.find? fun (i, _) => i == code i && functions [i] == [f] with
+    match items.find? fun (i, _) => !hasContract i && functions [i] == [f] with
     | some (_, loc) => match l with
       | .c => pure (Splice.before loc.span.start text)
       | _ => pure (Splice.after src loc.span.stop text)
     | none => throw s!"`{f}` isn't a function without a contract"
+
+/-- The loops without invariant of the item `i`: the byte where each one starts, in the
+    order of the file (`ItemInfo.bareLoops`). -/
+def loopsWithoutInvariant (i : Src.Item) : List Nat :=
+  i.info.bareLoops.mergeSort
+
+/-- `invs` maps function names to the invariants of their loops without invariant, one per
+    loop, in the order of the file. The edits insert each one just before its loop. -/
+def invariantEdits (src : String) (items : List (Src.Item × Loc))
+    (invs : List (String × List String)) : Except String (List Splice.Edit) := do
+  let edits ← invs.mapM fun (f, texts) => do
+    let some (i, l) := items.find? fun (i, _) => functions [i] == [f]
+      | throw s!"`{f}` isn't a function"
+    let starts := loopsWithoutInvariant i
+    if texts.length != starts.length then
+      throw s!"`{f}` has {starts.length} loops without an invariant, but the answer gives {texts.length} invariants"
+    pure ((starts.zip texts).map fun (s, t) => Splice.beforeIndented src s t)
+  return edits.flatten
 
 /-- The start of a question about a program in the language `l`: what DIVA does, and the
     syntax. For OCaml and C, a short text: the frontend's errors tell the LLM the rest. -/
@@ -104,30 +135,51 @@ def contractExample : Lang → String
 def example_ (key : String) (texts : List (String × String)) : String :=
   (Lean.Json.mkObj [(key, Lean.Json.mkObj (texts.map fun (f, t) => (f, Lean.Json.str t)))]).compress
 
+/-- An example of a loop invariant in the language `l`. Only C has loop invariants. -/
+def invariantExample : Lang → String
+  | _ => "/*@ loop invariant 0 <= i && i <= n; */"
+
 /-- The question about `src`, in the language `l`. `need`: the functions that need a
-    contract. `scratch`: the user wrote no contract. `previous`: the previous answer, and
-    why it was rejected. -/
-def prompt (l : Lang) (src : SourceMap) (need : List String) (scratch : Bool)
-    (previous : Option (String × String)) : String :=
-  let need := ", ".intercalate (need.map (s!"`{·}`"))
-  let task := if scratch then
-      s!"Write a contract for each of these functions: {need}. Each contract says what its
-function computes, as precisely as you can."
+    contract. `loops`: the functions whose loops need an invariant, with the number of
+    these loops. `scratch`: the user wrote no contract. `previous`: the previous answer,
+    and why it was rejected. -/
+def prompt (l : Lang) (src : SourceMap) (need : List String) (loops : List (String × Nat))
+    (scratch : Bool) (previous : Option (String × String)) : String :=
+  let names (fs : List String) := ", ".intercalate (fs.map (s!"`{·}`"))
+  let contracts := if need.isEmpty then "" else if scratch then
+      s!"Write a contract for each of these functions: {names need}. Each contract says what
+its function computes, as precisely as you can. DIVA puts each contract {place l} its
+function.
+"
     else
       s!"To prove the contracts of this program, DIVA needs a contract for each function
-that they call. These functions have none: {need}."
+that they call. These functions have none: {names need}. Write a contract for each one.
+DIVA puts each contract {place l} its function.
+"
+  let counts := ", ".intercalate (loops.map fun (f, n) =>
+    if n == 1 then s!"`{f}` has 1 loop" else s!"`{f}` has {n} loops")
+  let invariants := if loops.isEmpty then "" else
+      s!"
+Lean can't prove these functions without loop invariants: {counts} without one. A loop
+invariant holds before each iteration of its loop. Write one for each of these loops, in
+the order of the file. DIVA puts each one just before its loop.
+"
+  -- the example answer: a contract, and invariants if loops need them
+  let example_ := Lean.Json.mkObj (
+    (if need.isEmpty then [] else
+      [("contracts", Lean.Json.mkObj [("f", Lean.Json.str (contractExample l))])]) ++
+    (if loops.isEmpty then [] else
+      [("invariants", Lean.Json.mkObj [("f", Lean.Json.arr #[Lean.Json.str (invariantExample l)])])]))
   s!"{intro l}
 
-{task}
-
+{contracts}{invariants}
 {src.markdown}
 {rejected previous}
-Write a contract for each of these functions, so that every contract can be proved.
-DIVA puts each contract {place l} its function. It keeps each contract that Lean proves.
+Every contract and invariant must be proved by Lean. DIVA keeps each one that Lean proves.
 
-Answer with JSON only, in this format, with the contract of each function:
+Answer with JSON only, in this format:
 
-  {example_ "contracts" [("f", contractExample l)]}"
+  {example_.compress}"
 where
   /-- The previous answer, and why it was rejected, if there is one. -/
   rejected : Option (String × String) → String
@@ -153,14 +205,19 @@ structure Outcome where
   /-- All is done: each function got a contract, and Lean proves the program. -/
   complete : Bool := true
 
-/-- Why `items'` is rejected before Lean runs: it changes the code or a contract of
-    `items`. This can still happen: a contract can close its comment and add code. -/
+/-- Why `items'` is rejected before Lean runs: it changes the code, a contract or a loop
+    invariant of `items`. This can still happen: a contract can close its comment and add
+    code. -/
 def changes (items items' : List Src.Item) : Option String :=
   if items.map code != items'.map code then some "it changes the code"
-  else (items.zip items').findSome? fun
-    | (.decl b (some sp) _, .decl _ sp' _) =>
-      if sp' != some sp then some s!"it changes the contract of `{b.name}`" else none
-    | _ => none
+  else (items.zip items').findSome? fun (i, i') =>
+    let invs' := i'.info.invariants
+    if i.info.invariants.any fun (f, ts) => invs'.lookup f != some ts then
+      some "it changes a loop invariant"
+    else match i, i' with
+      | .decl b (some sp) _, .decl _ sp' _ =>
+        if sp' != some sp then some s!"it changes the contract of `{b.name}`" else none
+      | _, _ => none
 
 /-- The texts of an answer, one per line, for the log. -/
 def describe (texts : List (String × String)) : List String :=
@@ -248,17 +305,30 @@ def saysNothing : Src.Item → Bool
   | .decl _ (some sp) _ => sp.ensures.all (· == .bool true)
   | _ => false
 
+
+/-- What the oracle proposes for a function: its contract, and the invariants of its loops
+    without invariant, in the order of the file. -/
+structure Proposal where
+  contract : Option String := none
+  invariants : List String := []
+
+/-- The proposals `ps`, one line per contract or invariant, for the log. -/
+def describeProposals (ps : List (Var × Proposal)) : List String :=
+  ps.flatMap fun (f, p) =>
+    (p.contract.map fun c => s!"  {f.name}: {c}").toList ++
+    p.invariants.zipIdx.map fun (t, i) => s!"  {f.name}, loop {i + 1}: {t}"
+
 /-- The number of line ends in `s`. -/
 def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 else n) 0
--- TODO: avoid having to do this
 
-/-- Check the new contracts of `proposed` in `prog`, in one Lean run. Gives the rejected
-    contracts with why, and Lean's errors. A contract is rejected if Lean can't prove its
-    function, or proves that no value meets its `requires` (`Prove.neverHolds`). -/
+/-- Check the new contracts and invariants of `proposed` in `prog`, in one Lean run.
+    `withContract` are the functions of `proposed` with a new contract. Gives the rejected
+    functions with why, and Lean's errors. A function is rejected if Lean can't prove it,
+    or proves that no value meets its new `requires` (`Prove.neverHolds`). -/
 def checkContracts [Monad m] (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
     (changes : List Src.Item → Option String) (items : List Item) (prog : SourceMap)
-    (proposed : List Var) : m (Except String (List (Var × String) × String)) := do
+    (proposed withContract : List Var) : m (Except String (List (Var × String) × String)) := do
   let .ok (src', items') ← read prog | return .error "DIVA can't read the program"
   if let some why := changes src' then return .error why
   -- the function `f` in the program read again: the place of `f` among the functions is
@@ -274,7 +344,7 @@ def checkContracts [Monad m] (lean : String → m (Option String))
   -- the number of lines of `text`
   let mut lines := lastProofLine
   let mut nevers : List (Var × Nat × Nat) := []
-  for (f, i) in proposed.zipIdx do
+  for (f, i) in withContract.zipIdx do
     if let some sp := specOf items' (again f) then
       if let some thm := Prove.neverHolds s!"never{i}" sp then
         let n := lineEnds thm
@@ -291,7 +361,7 @@ def checkContracts [Monad m] (lean : String → m (Option String))
     if thms.isEmpty then return .error s!"Lean's errors:\n{errors}"
     for f in proposed do
       if thms.contains (.body (again f)) then
-        rejected := rejected ++ [(f, "Lean can't prove that the function meets it")]
+        rejected := rejected ++ [(f, "Lean can't prove that the function meets its contract")]
   -- Lean proves the theorem `never...` of `f` if no error is in its lines
   let errorLines := ProveOracle.errorLines allErrors
   for (f, first, last) in nevers do
@@ -300,16 +370,27 @@ def checkContracts [Monad m] (lean : String → m (Option String))
       rejected := rejected ++ [(f, "no value meets its `requires`: Lean proves it")]
   return .ok (rejected, errors)
 
-/-- Ask `oracle` for the missing contracts of `src` (`toSpecify`), at most `rounds` times.
-    Each question asks for all the functions without an accepted contract, and shows the
-    contracts accepted so far. Lean checks each contract of an answer (`checkContracts`).
-    A contract is kept if Lean proves it, and if the contracts of the functions that its
-    function calls are kept too: its proof relies on them. The others are asked again.
-    Then Lean checks the whole program. It may still fail: a contract may rely on a
-    function that has no contract, and the user's contracts rely on all of them.
-    `src` is in the language `l`. `located` are the items of `src` in the source, with
-    their positions, and `items` the items after the frontend. `read` is as in
-    `consultWith`. -/
+/-- The functions of `items` whose proof Lean can't do now: those whose proof obligation
+    (`f_body`) has an error. `lean` is as in `consultWith`. -/
+def unprovedNow [Monad m] (lean : String → m (Option String)) (items : List Item) :
+    m (List Var) := do
+  let .ok out := Prove.file items | return functions items
+  let some errors ← lean out.text | return []
+  return ProveOracle.failing out errors
+
+/-- The functions of `items` whose loops may need an invariant: those with loops without
+    invariant (`loopsWithoutInvariant`) that have a contract or need one (`toSpecify`).
+    `located` are the items in the source, with their positions. -/
+def withLoopsToFill (located : List (Src.Item × Loc)) (items : List Item) : List Var :=
+  let need := toSpecify items
+  let fnItems := located.filter fun (i, _) => !(functions [i]).isEmpty
+  ((functions items).zip (fnItems.zip (functionItems items))).filterMap fun (f, (i, l), it) =>
+    if (loopsWithoutInvariant i).isEmpty then none
+    else if need.contains f || hasContract it then some f else none
+
+/-- Ask `oracle`, at most `rounds` times, for the missing contracts (`toSpecify`) and loop
+    invariants (`withLoopsToFill`). A function is kept if Lean proves it and the contracts
+    of its callees are kept. Then Lean checks the whole program. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
@@ -318,48 +399,76 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
   let plain := located.map (·.1)
   let scratch := noContract items
   let need := (functions items).filter (toSpecify items).contains
-  -- `src` with the contracts `cs`, by function name
-  let withContracts (cs : List (String × String)) : Except String SourceMap :=
-    return Splice.applyTo src (← contractEdits l src.text located cs)
+  -- the functions whose loops need invariants. Lean runs only if a function with a
+  -- contract has loops without invariant.
+  let loopy := withLoopsToFill located items
+  let failing ← if loopy.all need.contains then pure [] else unprovedNow lean items
+  let needInv := loopy.filter fun f => need.contains f || failing.contains f
+  let all := (functions items).filter fun f => need.contains f || needInv.contains f
   let names (fs : List String) := ", ".intercalate (fs.map (s!"`{·}`"))
-  -- the accepted contracts, by function
-  let mut accepted : List (Var × String) := []
+  if all.isEmpty then
+    return { log := ["Lean proves the program: it needs no new contract or loop invariant."],
+             program := none }
+  -- the number of loops without invariant of each function
+  let fnLocated := located.filter fun (i, _) => !(functions [i]).isEmpty
+  let loopCount (f : Var) : Nat := match fnLocated[(functions items).idxOf f]? with
+    | some (i, _) => (loopsWithoutInvariant i).length
+    | none => 0
+  -- `src` with the proposals `ps`
+  let withProposals (ps : List (Var × Proposal)) : Except String SourceMap := do
+    let cs := ps.filterMap fun (f, p) => p.contract.map (f.name, ·)
+    let is := ps.filterMap fun (f, p) =>
+      if p.invariants.isEmpty then none else some (f.name, p.invariants)
+    let edits := (← contractEdits l src.text located cs) ++ (← invariantEdits src.text located is)
+    return Splice.applyTo src edits
+  -- the accepted proposals, by function
+  let mut accepted : List (Var × Proposal) := []
   let mut log : List String := []
   let mut previous : Option (String × String) := none
   for i in [1:rounds + 1] do
-    let pending := need.filter fun f => !(accepted.map (·.1)).contains f
+    let pending := all.filter fun f => !(accepted.map (·.1)).contains f
     if pending.isEmpty then break
-    let texts := accepted.map fun (f, t) => (f.name, t)
-    let current := (withContracts texts).toOption.getD src
-    let answer ← oracle (prompt l current (pending.map (·.name)) scratch previous)
-    -- the contracts of the answer, by function
-    let proposal : Except String (List (Var × String)) := do
-      let cs ← Answer.texts "contracts" answer
-      if cs.isEmpty then throw "the answer has no contract"
-      cs.mapM fun (g, t) => match pending.find? (·.name == g) with
-        | some f => pure (f, t)
-        | none => throw s!"`{g}` isn't one of the functions asked for"
+    let current := (withProposals accepted).toOption.getD src
+    let pendingNeed := (pending.filter need.contains).map (·.name)
+    let pendingLoops := (pending.filter needInv.contains).map fun f => (f.name, loopCount f)
+    let answer ← oracle (prompt l current pendingNeed pendingLoops scratch previous)
+    -- what the answer proposes, by function
+    let proposal : Except String (List (Var × Proposal)) := do
+      let cs ← Answer.textsIfAny "contracts" answer
+      let is ← Answer.lists "invariants" answer
+      if cs.isEmpty && is.isEmpty then throw "the answer has no contract and no invariant"
+      for (g, _) in cs do
+        unless pendingNeed.contains g do throw s!"`{g}` isn't one of the functions that need a contract"
+      for (g, _) in is do
+        unless pendingLoops.any (·.1 == g) do throw s!"`{g}` isn't one of the functions whose loops need an invariant"
+      -- a function that needs a contract is proposed only with one
+      return pending.filterMap fun f =>
+        let p : Proposal := { contract := cs.lookup f.name, invariants := (is.lookup f.name).getD [] }
+        if p.contract.isNone && (need.contains f || p.invariants.isEmpty) then none else some (f, p)
     let .ok proposed := proposal
       | let msg := match proposal with | .error msg => msg | .ok _ => ""
         log := log ++ [s!"round {i}: the answer of the oracle is wrong: {msg}"]
         previous := some (answer, msg)
-    log := log ++ [s!"round {i}: the oracle proposes"] ++
-      describe (proposed.map fun (f, t) => (f.name, t))
-    let .ok prog := withContracts (texts ++ proposed.map fun (f, t) => (f.name, t))
-      | log := log ++ ["rejected: DIVA can't place the contracts"]
-        previous := some (answer, "DIVA can't place the contracts")
-    match ← checkContracts lean read (changes plain) items prog (proposed.map (·.1)) with
+    log := log ++ [s!"round {i}: the oracle proposes"] ++ describeProposals proposed
+    let prog ← match withProposals (accepted ++ proposed) with
+      | .ok prog => pure prog
+      | .error msg =>
+        log := log ++ [s!"rejected: {msg}"]
+        previous := some (answer, msg)
+        continue
+    let withContract := proposed.filterMap fun (f, p) => p.contract.map fun _ => f
+    match ← checkContracts lean read (changes plain) items prog (proposed.map (·.1)) withContract with
     | .error why =>
       log := log ++ [s!"rejected: {why}"]
       previous := some (answer, why)
     | .ok (rejected, errors) =>
-      -- the contracts that Lean proves, then only those whose callees' contracts are kept
+      -- the functions that Lean proves, then only those whose callees' contracts are kept
       let mut kept := (proposed.map (·.1)).filter fun f => !(rejected.map (·.1)).contains f
       let mut whys := rejected
       for _ in proposed do
         let has (g : Var) := kept.contains g || (accepted.map (·.1)).contains g
         let drop := kept.filterMap fun f =>
-          (callees items f |>.find? fun g => pending.contains g && !has g).map (f, ·)
+          (callees items f |>.find? fun g => pending.contains g && need.contains g && !has g).map (f, ·)
         kept := kept.filter fun f => !(drop.map (·.1)).contains f
         whys := whys ++ drop.map fun (f, g) =>
           (f, s!"it relies on the contract of `{g.name}`, which isn't proved")
@@ -371,27 +480,36 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
       let reasons := whys.map fun (f, why) => s!"`{f.name}`: {why}"
       let leanErrors := if errors.isEmpty then [] else ["Lean's errors:", errors]
       previous := some (answer, "\n".intercalate (reasons ++ leanErrors))
-  let missing := (need.filter fun f => !(accepted.map (·.1)).contains f).map (·.name)
+  let done := accepted.map (·.1)
+  let missing := (need.filter fun f => !done.contains f).map (·.name)
+  let missingInv := (needInv.filter fun f => !done.contains f).map (·.name)
   let errors := match previous with
-    | some (_, why) => if why.isEmpty then s!"No contract was accepted for {names missing}." else why
+    | some (_, why) =>
+      if why.isEmpty then s!"No answer was accepted for {names (missing ++ missingInv)}." else why
     | none => ""
   if accepted.isEmpty then
-    return { log := log ++ ["", s!"No contract was accepted for {names missing}."],
+    return { log := log ++ ["", s!"No answer was accepted for {names (all.map (·.name))}."],
              program := none, errors, complete := false }
-  let prog := (withContracts (accepted.map fun (f, t) => (f.name, t))).toOption.getD src
+  let prog := (withProposals accepted).toOption.getD src
   -- the summary
-  let proved := accepted.map (·.1.name)
+  let proved := (need.filter done.contains).map (·.name)
+  let provedInv := (needInv.filter done.contains).map (·.name)
   let some (src', items') := (← read prog).toOption
     | return { log, program := some prog, errors := "DIVA can't read the program",
                complete := false }
   let empty := ((functions src').zip (functionItems src')).filterMap fun (g, it) =>
     if proved.contains g && saysNothing it then some g else none
-  log := log ++ ["",
-    s!"{proved.length} of {need.length} functions have a proved contract: {names proved}."]
+  log := log ++ [""]
+  if !need.isEmpty then
+    log := log ++ [s!"{proved.length} of {need.length} functions have a proved contract: {names proved}."]
+  if !needInv.isEmpty then
+    log := log ++ [s!"{provedInv.length} of {needInv.length} functions have proved loop invariants: {names provedInv}."]
   if !empty.isEmpty then
     log := log ++ [s!"These contracts say nothing about the result (no `ensures`): {names empty}."]
   if !missing.isEmpty then
     log := log ++ [s!"No contract was accepted for {names missing}."]
+  if !missingInv.isEmpty then
+    log := log ++ [s!"No loop invariants were accepted for {names missingInv}."]
   -- Lean checks the whole program
   match Prove.file items' with
   | .error msg => return { log, program := some prog, errors := msg, complete := false }
@@ -399,7 +517,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     match ← lean out.text with
     | none =>
       return { log := log ++ ["Lean proves the whole program."], program := some prog,
-               errors, complete := missing.isEmpty }
+               errors, complete := missing.isEmpty && missingInv.isEmpty }
     | some errs =>
       let what := unproved out errs
       return { log := log ++ ["Lean can't prove the whole program:"] ++ what.map ("  " ++ ·),

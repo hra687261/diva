@@ -82,7 +82,7 @@ wrote verify.new
 round 1: the oracle proposes
   abs: (*@ r = abs x
     ensures r >= 0 *)
-rejected `abs`: Lean can't prove that the function meets it
+rejected `abs`: Lean can't prove that the function meets its contract
 round 2: the oracle proposes
   abs: (*@ r = abs x
     requires x > -10000

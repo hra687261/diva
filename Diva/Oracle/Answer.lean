@@ -24,4 +24,22 @@ def texts (key answer : String) : Except String (List (String × String)) := do
     | .str s => pure (f, s)
     | _ => throw s!"the value of `{f}` isn't a string"
 
+/-- The texts of an answer under `key`, as in `texts`. An answer without `key` gives none. -/
+def textsIfAny (key answer : String) : Except String (List (String × String)) := do
+  match (← json answer).getObjVal? key with
+  | .error _ => return []
+  | .ok _ => texts key answer
+
+/-- The lists of texts of an answer `{key: {"f": ["text", ...], ...}}`, by function name.
+    An answer without `key` gives none. Any other answer is an error. -/
+def lists (key answer : String) : Except String (List (String × List String)) := do
+  let .ok v := (← json answer).getObjVal? key | return []
+  let .obj kvs := v | throw s!"`{key}` isn't an object"
+  kvs.toList.mapM fun (f, v) => do
+    let .arr ts := v | throw s!"the value of `{f}` isn't a list"
+    let strs ← ts.toList.mapM fun
+      | .str s => pure s
+      | _ => throw s!"a value in the list of `{f}` isn't a string"
+    return (f, strs)
+
 end Diva.Answer

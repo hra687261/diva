@@ -676,17 +676,24 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       if r.code != 0 then return r.code
       summary := summary.push s!"the oracle wrote the code of {names stubs}, and Lean proved it"
       file := target
-    -- 1. `spec`, if a function with a contract calls a function without one
+    -- 1. `spec`, if a function with a contract calls a function without one, or if a
+    -- loop may need an invariant
     let (sm, read, _) ← program l p file
     let items := (read.items sm.text).toOption.getD []
     let need := (ContractOracle.toSpecify items).map (·.name)
-    if !ContractOracle.noContract items && !need.isEmpty then
+    let loopy := ContractOracle.withLoopsToFill ((read sm.text).toOption.getD []) items
+    if !ContractOracle.noContract items && (!need.isEmpty || !loopy.isEmpty) then
       let r ← Commands.specOracle oracle lean (rounds p) sm (read := read)
         (lang := l) (reread := readText l p) (save := saveProgram l p)
       printResult r
       if r.code != 0 then return r.code
-      summary := summary.push s!"the oracle wrote the contracts of {names need}, and Lean proved them"
-      file := target
+      if !need.isEmpty then
+        summary := summary.push s!"the oracle wrote the contracts of {names need}, and Lean proved them"
+      -- `spec` gives no file if Lean needs no loop invariant
+      if r.out.any (·.startsWith "wrote ") then
+        if need.isEmpty then
+          summary := summary.push "the oracle wrote the loop invariants that Lean needed, and Lean proved them"
+        file := target
   -- 2. `check`
   let (sm, read, types) ← program l p file
   let r := Commands.check sm (read := read) (types := types)

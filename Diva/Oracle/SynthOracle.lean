@@ -55,12 +55,13 @@ def bodyEdits (src : String) (items : List (Src.Item × Loc)) (bs : List (String
     | _ => throw s!"`{f}` isn't a function whose body is `assert false`"
 
 /-- The answer `l` is right for the item `u` of the user: `l` is `u`, or, if `u` is a
-    stub, `l` is a function of the same name and contract that isn't a stub. -/
+    stub, `l` is a function of the same name and contract that isn't a stub. The positions
+    of the loops without invariant don't count (`unplaced`). -/
 def fits (u l : Src.Item) : Bool :=
   match u, l with
   | .decl b sp _, .decl b' sp' _ =>
-    if isStub b then b'.name == b.name && sp' == sp && !isStub b' else u == l
-  | _, _ => u == l
+    if isStub b then b'.name == b.name && sp' == sp && !isStub b' else unplaced u == unplaced l
+  | _, _ => unplaced u == unplaced l
 
 /-- Why `ls` is rejected before Lean runs: an item doesn't fit the user's item in `us`
     (`fits`). This can still happen: a body can add code after its function. -/

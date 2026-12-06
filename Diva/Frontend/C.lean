@@ -389,6 +389,8 @@ structure Names where
   loopTypes : List (String × List Ty) := []
   /-- The names of the join points so far (`join`). -/
   joins : List String := []
+  /-- The loops so far that have no `loop invariant`: the byte where each one starts. -/
+  bareLoops : List Nat := []
 
 /-- The translation of statements, which also gives each local of the function its own
     name. -/
@@ -408,9 +410,11 @@ def cName (y : String) : String :=
 
 /-- The invariants of the annotation just before the loop `s`, if there is one, recorded
     for the function `ln` of the loop. Their names of C become the names of the locals in
-    the core language. They may also name the global variables. -/
+    the core language. They may also name the global variables. Without an annotation, the
+    start of `s` is recorded in `bareLoops`. -/
 def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
-  let some a := env.annots.find? (·.next == (span s).start) | return
+  let some a := env.annots.find? (·.next == (span s).start)
+    | modify fun st => { st with bareLoops := st.bareLoops ++ [(span s).start] }
   let off := a.start
   -- each name of C, as the innermost local of that name
   let mut ts := a.invariants
@@ -899,6 +903,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   -- what `prove` needs to know: the invariants and the types
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
+    bareLoops := rec_.bareLoops,
     params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => .machine ty,
     result := some result }
   let sp := span t

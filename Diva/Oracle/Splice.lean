@@ -37,13 +37,26 @@ def after (src : String) (stop : Nat) (text : String) : Edit :=
 def before (start : Nat) (text : String) : Edit :=
   ⟨start, start, text ++ "\n"⟩
 
-/-- Replace the code of the span `sp` by `text`. -/
-def replace (src : String) (sp : Span) (text : String) : Edit :=
-  ⟨sp.start, codeEnd src.toUTF8 sp.stop, text⟩
-
 /-- The bytes of `src` from `start` to `stop`. -/
 def slice (src : String) (start stop : Nat) : String :=
   String.Pos.Raw.extract src ⟨start⟩ ⟨stop⟩
+
+/-- The start of the spaces and tabs just before the byte `i`. -/
+def indentStart (bytes : ByteArray) : Nat → Nat
+  | 0 => 0
+  | i + 1 => if bytes[i]! == 32 || bytes[i]! == 9 then indentStart bytes i else i + 1
+
+/-- Insert `text` before the code that starts at `start`. If the code starts its line,
+    `text` gets its own line, with the same indentation as the code. -/
+def beforeIndented (src : String) (start : Nat) (text : String) : Edit :=
+  let bytes := src.toUTF8
+  let p := indentStart bytes start
+  if p == 0 || bytes[p - 1]! == 10 then ⟨start, start, text ++ "\n" ++ slice src p start⟩
+  else ⟨start, start, text ++ " "⟩
+
+/-- Replace the code of the span `sp` by `text`. -/
+def replace (src : String) (sp : Span) (text : String) : Edit :=
+  ⟨sp.start, codeEnd src.toUTF8 sp.stop, text⟩
 
 /-- `src` with the edits `es`, which must not overlap. -/
 def apply (src : String) (es : List Edit) : String :=

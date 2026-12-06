@@ -53,7 +53,7 @@ $ diva ocaml spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.ml
 round 1: the oracle proposes
   double: (*@ r = double x
     ensures r = x + x *)
-rejected `double`: Lean can't prove that the function meets it
+rejected `double`: Lean can't prove that the function meets its contract
 round 2: the oracle proposes
   double: (*@ r = double x
     requires 0 <= x && x <= 2000
@@ -75,7 +75,7 @@ $ diva ocaml verify --oracle ./llm.sh --lean verify.lean -o verify.new spec.ml
 round 1: the oracle proposes
   double: (*@ r = double x
     ensures r = x + x *)
-rejected `double`: Lean can't prove that the function meets it
+rejected `double`: Lean can't prove that the function meets its contract
 round 2: the oracle proposes
   double: (*@ r = double x
     requires 0 <= x && x <= 2000
