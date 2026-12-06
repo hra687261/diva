@@ -12,6 +12,19 @@ rem.rs:4:5-9: `a % b`: may overflow 32-bit integers (result: 2147483648) (in the
       |     ^^^^^
 [exit 1]
 
+$ diva rust opt rem.rs
+(let rem = (fun a -> (fun b -> (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))))) in ((rem -2147483648) -1))
+[exit 0]
+
+$ diva rust hints rem.rs
+a#6 : -2147483648
+b#7 : -1
+[exit 0]
+
+$ diva rust cert --check rem.rs
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean rem.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]

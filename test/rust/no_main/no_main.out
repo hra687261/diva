@@ -10,6 +10,20 @@ $ diva rust check no_main.rs
 no runtime error is possible
 [exit 0]
 
+$ diva rust opt no_main.rs
+(let twice = (fun x -> (let %r = (2 * x) in %r)) in twice)
+[exit 0]
+
+$ diva rust hints no_main.rs
+x#6 : ⊥
+[exit 0]
+
+$ diva rust cert --check no_main.rs
+[diva] running Lean on no_main.lean
+wrote no_main.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
 $ diva rust prove --check -o prove.lean no_main.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]

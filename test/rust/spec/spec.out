@@ -10,6 +10,21 @@ $ diva rust check spec.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust opt spec.rs
+(let rec count n = (let %join = (fun _ -> (let %r = (1 + (count (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (if (n <= 0) then 0 else (%join ()))) in (let sum2 = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %r = ((count n) + (count n)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (sum2 3)))
+[exit 0]
+
+$ diva rust hints spec.rs
+n#7 : [-2147483648, 3]
+$count#6 : [0, 2147483647]
+_#8 : ()
+n#12 : 3
+[exit 0]
+
+$ diva rust cert --check spec.rs
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean spec.rs
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause

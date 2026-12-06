@@ -10,6 +10,20 @@ $ diva rust check weak_contract.rs
 no runtime error is possible
 [exit 0]
 
+$ diva rust opt weak_contract.rs
+(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let %r = ((twice 3) + (twice 4)) in %r))
+[exit 0]
+
+$ diva rust hints weak_contract.rs
+x#6 : [3, 4]
+[exit 0]
+
+$ diva rust cert --check weak_contract.rs
+[diva] running Lean on weak_contract.lean
+wrote weak_contract.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
 $ diva rust prove --check -o prove.lean weak_contract.rs
 [diva] running Lean on prove.lean
 wrote prove.lean

@@ -12,6 +12,19 @@ synth.rs:9:5-11: `todo!()` may fail (in the call `max(3, 4)`)
       |     ^^^^^^^
 [exit 1]
 
+$ diva rust opt synth.rs
+(let max = (fun a -> (fun b -> (assert false))) in ((max 3) 4))
+[exit 0]
+
+$ diva rust hints synth.rs
+a#6 : 3
+b#7 : 4
+[exit 0]
+
+$ diva rust cert --check synth.rs
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean synth.rs
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause
@@ -44,5 +57,32 @@ round 3: the oracle proposes
 accepted
 
 wrote synth.new
+[exit 0]
+
+$ diva rust verify --oracle ./llm.sh --lean verify.lean -o verify.new synth.rs
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on verify.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  max: if a > b a else b
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: a
+rejected by Lean
+  `max` may not meet its contract
+round 3: the oracle proposes
+  max: if a > b { a } else { b }
+accepted
+
+wrote verify.new
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  the oracle wrote the code of `max`, and Lean proved it
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
 [exit 0]
 

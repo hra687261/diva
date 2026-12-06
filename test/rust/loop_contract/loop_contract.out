@@ -10,6 +10,22 @@ $ diva rust check loop_contract.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust opt loop_contract.rs
+(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun s -> s) in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop 0) 0)))))) in (sum 10))
+[exit 0]
+
+$ diva rust hints loop_contract.rs
+n#6 : 10
+s#8 : [0, 2147483647]
+i#13 : [0, 10]
+$%loop#12 : [0, +∞]
+s#14 : [0, 2147483647]
+[exit 0]
+
+$ diva rust cert --check loop_contract.rs
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean loop_contract.rs
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause

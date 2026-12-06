@@ -12,6 +12,18 @@ bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at bad_call.
       |     ^^^^^^^^^^^
 [exit 1]
 
+$ diva rust opt bad_call.rs
+(let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in %r))) in (let _ = (twice 2000) in ()))
+[exit 0]
+
+$ diva rust hints bad_call.rs
+x#6 : 2000
+[exit 0]
+
+$ diva rust cert --check bad_call.rs
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean bad_call.rs
 [diva] running Lean on prove.lean
 wrote prove.lean

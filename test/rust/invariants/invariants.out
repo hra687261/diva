@@ -10,6 +10,46 @@ $ diva rust check invariants.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust opt invariants.rs
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun s -> s) in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop 0) 0)))))) in (let down = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun n -> n) in (let rec %loop n = (if (n > 0) then (let n = (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%loop n)) else (%join n)) in (%loop n))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun s -> s) in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let rec %loop j = (fun s -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (j + 1)) s)) else ((%loop (i + 1)) s))) in ((%loop 0) s)) else (%join s))) in ((%loop 0) 0)))))) in (let steps = (fun n -> (let %join = (fun i -> i) in (let rec %loop i = (if (if (i < n) then (i < 100) else false) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0)))) in (let _ = (steps 7) in (let %join = (fun s -> (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (k + 1)) s)) else (%join s))) in ((%loop 0) 0)))))))))
+[exit 0]
+
+$ diva rust hints invariants.rs
+n#6 : 3
+i#8 : 3
+i#11 : [0, 3]
+$%loop#10 : [3, +∞]
+n#16 : 4
+s#18 : [0, 2147483647]
+i#23 : [0, 4]
+$%loop#22 : [0, +∞]
+s#24 : [0, 2147483647]
+n#29 : 5
+n#30 : 0
+n#33 : [0, 5]
+$%loop#32 : [-∞, 0]
+n#38 : 2
+s#40 : [0, +∞]
+i#45 : [0, 2]
+$%loop#44 : [0, +∞]
+s#46 : [0, +∞]
+j#50 : [0, 10]
+$%loop#49 : [0, +∞]
+s#51 : [0, +∞]
+n#56 : 7
+i#58 : [0, 7]
+i#61 : [0, 7]
+$%loop#60 : [0, +∞]
+s#67 : [0, 2147483647]
+k#76 : [0, 5]
+$%loop#75 : [-2147483648, 2147483647]
+s#77 : [0, 2147483647]
+[exit 0]
+
+$ diva rust cert --check invariants.rs
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean invariants.rs
 [diva] running Lean on prove.lean
 wrote prove.lean

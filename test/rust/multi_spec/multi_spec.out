@@ -10,6 +10,21 @@ $ diva rust check Cargo.toml
 no runtime error is possible
 [exit 0]
 
+$ diva rust opt Cargo.toml
+(let lib::inc = (fun x -> (let %r = (x + 1) in %r)) in (let next = (fun x -> (lib::inc x)) in (next 3)))
+[exit 0]
+
+$ diva rust hints Cargo.toml
+x#6 : 3
+x#9 : 3
+[exit 0]
+
+$ diva rust cert --check Cargo.toml
+[diva] running Lean on cert.lean
+wrote cert.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
 $ diva rust prove --check -o prove.lean Cargo.toml
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause

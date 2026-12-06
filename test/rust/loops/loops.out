@@ -10,6 +10,42 @@ $ diva rust check loops.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust opt loops.rs
+(let sum = (fun n -> (let %join = (fun s -> s) in (let %end = n in (let rec %loop i = (fun s -> (if (i <= %end) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (i = %end) then (%join s) else ((%loop (i + 1)) s))) else (%join s))) in ((%loop 1) 0))))) in (let digits = (fun n -> (let %join = (fun n -> (fun d -> d)) in (let rec %loop n = (fun d -> (if (n >= 10) then (let n = (let %r = (n / 10) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let d = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop n) d))) else ((%join n) d))) in ((%loop n) 1)))) in (let %join = (fun s -> (fun i -> (let %join = (fun t -> (let %join = (fun n -> (fun d -> (let %r = ((let %r = ((let %r = ((let %r = ((let %r = (s * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (t * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (sum 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (digits 7)) in (let _ = (assert (%r <= 2147483647)) in %r)))) in (let rec %loop n = (fun d -> (if (n >= 10) then (let n = (let %r = (n / 10) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let d = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop n) d))) else ((%join n) d))) in ((%loop 12345) 1)))) in (let rec %loop k = (fun t -> (if (k < 10) then (let t = (let %r = (t + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (k + 1)) t)) else (%join t))) in ((%loop 0) 0))))) in (let rec %loop s = (fun i -> (let s = (let %r = (s + (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (i >= 5) then ((%join s) i) else ((%loop s) i))))) in ((%loop 0) 0)))))
+[exit 0]
+
+$ diva rust hints loops.rs
+n#6 : 3
+s#8 : [1, 2147483647]
+i#13 : [1, 3]
+$%loop#12 : [1, +∞]
+s#14 : [0, 2147483647]
+n#18 : 7
+n#20 : 7
+d#21 : 1
+n#24 : 7
+$%loop#23 : 1
+d#25 : 1
+s#33 : [0, 2147483647]
+i#34 : 5
+t#36 : [0, 2147483647]
+n#39 : [1, 9]
+d#40 : [1, 2147483647]
+n#49 : [1, 12345]
+$%loop#48 : [3, 2147483647]
+d#50 : [1, 2147483647]
+k#59 : [0, 10]
+$%loop#58 : [3, 2147483647]
+t#60 : [0, 2147483647]
+s#65 : [0, 2147483647]
+$%loop#64 : [3, 2147483647]
+i#66 : [0, 4]
+[exit 0]
+
+$ diva rust cert --check loops.rs
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean loops.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]

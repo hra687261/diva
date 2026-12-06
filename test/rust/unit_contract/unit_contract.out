@@ -10,6 +10,20 @@ $ diva rust check unit_contract.rs
 no runtime error is possible
 [exit 0]
 
+$ diva rust opt unit_contract.rs
+(let check_range = (fun a -> ()) in (let _ = (check_range 3) in ()))
+[exit 0]
+
+$ diva rust hints unit_contract.rs
+a#6 : 3
+[exit 0]
+
+$ diva rust cert --check unit_contract.rs
+[diva] running Lean on unit_contract.lean
+wrote unit_contract.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
 $ diva rust prove --check -o prove.lean unit_contract.rs
 [diva] running Lean on prove.lean
 wrote prove.lean

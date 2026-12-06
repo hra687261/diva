@@ -12,7 +12,37 @@ math.rs:2:5-9: `x * x`: may overflow 32-bit integers (result: [0, 46116860184273
       |     ^^^^^
 [exit 1]
 
+$ diva rust opt Cargo.toml
+(let private::div = (fun a -> (fun b -> (let %r = (a / b) in %r))) in (let safe_div = (fun a -> (fun b -> (if (b <= 0) then 0 else ((private::div a) b)))) in safe_div))
+[exit 0]
+
+$ diva rust hints Cargo.toml
+x#6 : [-2147483648, 2147483647]
+x#9 : [-128, 127]
+x#12 : [-128, 127]
+a#16 : [-2147483648, 2147483647]
+b#17 : [1, 2147483647]
+a#20 : [-2147483648, 2147483647]
+b#21 : [-2147483648, 2147483647]
+[exit 0]
+
+$ diva rust cert --check Cargo.toml
+[diva] running Lean on cert.lean
+wrote cert.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
 $ diva rust prove --check -o prove.lean Cargo.toml
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]
+
+$ diva rust hints --entry safe_div Cargo.toml
+x#6 : ⊥
+x#9 : ⊥
+x#12 : ⊥
+a#16 : [-2147483648, 2147483647]
+b#17 : [1, 2147483647]
+a#20 : [-2147483648, 2147483647]
+b#21 : [-2147483648, 2147483647]
+[exit 0]
 

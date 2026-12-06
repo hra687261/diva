@@ -10,6 +10,26 @@ $ diva rust check returns.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust opt returns.rs
+(let rec fact n = (let %join = (fun _ -> (let %r = (n * (fact (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r))) in (if (n = 0) then 1 else (%join ()))) in (let rec first_divisor n = (fun d -> (let %join = (fun _ -> (let next = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((first_divisor n) next))) in (if ((let %r = (d * d) in (let _ = (assert (%r <= 2147483647)) in %r)) > n) then n else (if ((let %a = n in (let %b = d in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) = 0) then d else (%join ()))))) in (let %join = (fun _ -> (let %join = (fun _ -> (let %r = (((first_divisor 91) 2) + 1) in (let _ = (assert (%r <= 2147483647)) in %r))) in (if ((fact 5) <> 120) then 1 else (%join ())))) in (%join ()))))
+[exit 0]
+
+$ diva rust hints returns.rs
+n#7 : [0, 5]
+$fact#6 : [0, 18446744073709551615]
+_#8 : ()
+n#13 : 91
+$first_divisor#12 : [2, +∞]
+d#14 : [2, 2147483647]
+_#15 : ()
+_#25 : ()
+_#26 : ()
+[exit 0]
+
+$ diva rust cert --check returns.rs
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
 $ diva rust prove --check -o prove.lean returns.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]

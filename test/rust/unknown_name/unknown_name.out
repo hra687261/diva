@@ -16,6 +16,24 @@ unknown_name.rs:6:12-12: `y` isn't a parameter of `f`
       |            ^
 [exit 1]
 
+$ diva rust opt unknown_name.rs
+unknown_name.rs:6:12-12: `y` isn't a parameter of `f`
+    6 | #[requires(y > 0)]
+      |            ^
+[exit 1]
+
+$ diva rust hints unknown_name.rs
+unknown_name.rs:6:12-12: `y` isn't a parameter of `f`
+    6 | #[requires(y > 0)]
+      |            ^
+[exit 1]
+
+$ diva rust cert --check unknown_name.rs
+unknown_name.rs:6:12-12: `y` isn't a parameter of `f`
+    6 | #[requires(y > 0)]
+      |            ^
+[exit 1]
+
 $ diva rust prove --check -o prove.lean unknown_name.rs
 unknown_name.rs:6:12-12: `y` isn't a parameter of `f`
     6 | #[requires(y > 0)]

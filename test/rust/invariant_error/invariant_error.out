@@ -16,6 +16,24 @@ invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (f
       |                    ^^^^^^
 [exit 1]
 
+$ diva rust opt invariant_error.rs
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
+[exit 1]
+
+$ diva rust hints invariant_error.rs
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
+[exit 1]
+
+$ diva rust cert --check invariant_error.rs
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
+[exit 1]
+
 $ diva rust prove --check -o prove.lean invariant_error.rs
 invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
    11 |         invariant!(i >> 0);

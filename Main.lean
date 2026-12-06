@@ -1157,8 +1157,10 @@ def cCmd : Cmd :=
 ]
 
 def rustCmd : Cmd :=
-  let (run, print, check, prove) := (runCmd .rust, printCmd .rust, checkCmd .rust, proveCmd .rust)
-  let (spec, synth) := (specCmd .rust, synthCmd .rust)
+  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .rust,
+    printCmd .rust, checkCmd .rust, optCmd .rust, hintsCmd .rust, certCmd .rust,
+    specCmd .rust, synthCmd .rust, proveCmd .rust)
+  let verify := verifyCmd .rust
   `[Cli|
   rust VIA runDiva;
   "Run a command on a Rust crate that rustc accepts: DIVA's Rust frontend translates it \
@@ -1167,9 +1169,13 @@ def rustCmd : Cmd :=
     run;
     print;
     check;
+    opt;
+    hints;
+    cert;
     prove;
     spec;
-    synth
+    synth;
+    verify
 ]
 
 def divaCmd : Cmd :=
