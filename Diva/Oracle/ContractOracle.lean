@@ -119,6 +119,8 @@ or structs. A contract is an ACSL comment just before its function:
   /*@ requires x > -1000;
       ensures \\result >= 0 && (\\result == x || \\result == -x); */
   int abs(int x) { if (x < 0) return -x; return x; }"
+  | .rust => "DIVA proves that Rust functions meet their contracts. It supports a small
+part of Rust: functions on integers and booleans, with `if`, calls and recursion."
 
 /-- Where a contract goes in the language `l`: before its function in C, after it
     otherwise. -/

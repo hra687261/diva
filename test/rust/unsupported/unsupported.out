@@ -1,0 +1,14 @@
+$ diva rust run unsupported.rs
+error: File "unsupported.rs", line 5, characters 23-31:
+5 |     std::process::exit(x as i32);
+  |                        ^^^^^^^^
+Error: DIVA doesn't support casts with `as` (for now)
+[exit 1]
+
+$ diva rust print unsupported.rs
+error: File "unsupported.rs", line 5, characters 23-31:
+5 |     std::process::exit(x as i32);
+  |                        ^^^^^^^^
+Error: DIVA doesn't support casts with `as` (for now)
+[exit 1]
+

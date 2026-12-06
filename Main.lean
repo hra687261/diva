@@ -70,7 +70,7 @@ def projectFile (l : Lang) (p : Parsed) : IO (Option System.FilePath) := do
   let some name := (match l with
     | .c => some "compile_commands.json"
     | .ocaml => some "dune"
-    | .diva => none) | return none
+    | .diva | .rust => none) | return none
   let path : System.FilePath := p.positionalArg! "file" |>.as! String
   let file := if ← path.isDir then path / name else path
   if file.fileName != some name then return none
@@ -214,7 +214,7 @@ def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
   | .c => return (← cFiles p).map (·.path)
   | .ocaml => return (← ocamlFiles p).map (·.path)
-  | .diva => pure ()
+  | .diva | .rust => pure ()
   return argPaths p
 
 /-- `t`, with a newline at its end if it has none and isn't empty. -/
@@ -240,13 +240,14 @@ def readProgram (l : Lang) (p : Parsed) : IO SourceMap := do
   | [path] => return .ofFile (if path == "-" then "<stdin>" else path) (← readSource path)
   | ps => readFiles ps
 
-/-- The OCaml frontend: `ocaml-frontend`, next to the `diva` executable, where
-    `frontend/ocaml/build.sh` puts it. -/
-def frontendPath : IO String := do
+/-- The frontend of the language `lang` (`ocaml` or `rust`): the executable
+    `{lang}-frontend`, next to the `diva` executable, where `frontend/{lang}/build.sh`
+    puts it. `name` is the name of the language in the error. -/
+def frontendPath (lang name : String) : IO String := do
   let app ← IO.appPath
-  let p := (app.parent.getD ".") / "ocaml-frontend"
+  let p := (app.parent.getD ".") / s!"{lang}-frontend"
   unless ← p.pathExists do
-    throw (IO.userError "the OCaml frontend isn't built: run frontend/ocaml/build.sh")
+    throw (IO.userError s!"the {name} frontend isn't built: run frontend/{lang}/build.sh")
   return p.toString
 
 /-- The value of the flag `--entry f,g`: the functions that other code may call (none by
@@ -309,10 +310,18 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) :
     | some l => s!"{l}:{f.path}"
     | none => f.path
   let args := (match main with | some m => #["--main", m] | none => #[]) ++ paths.toArray
-  let out ← IO.Process.output { cmd := ← frontendPath, args }
+  let out ← IO.Process.output { cmd := ← frontendPath "ocaml" "OCaml", args }
   if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return (fun _ => Sexp.items out.stdout, types)
+
+/-- The Rust program of the file `path`, translated by the Rust frontend
+    (`frontend/rust`). -/
+def rustReader (path : String) : IO (Reader × List TypeHint) := do
+  if path == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
+  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #[path] }
+  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  return (fun _ => Sexp.items out.stdout, [])
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
     DIVA's parser gives no types. Only C and OCaml programs may have several files.
@@ -321,6 +330,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     IO (Reader × List TypeHint) := do
   match l, paths with
   | .diva, [_] => return (parseItemsLoc, [])
+  | .rust, [path] => rustReader path
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
@@ -755,12 +765,14 @@ def fileDoc : Lang → String
   | .diva => "The program (`-` reads the standard input)."
   | .ocaml => "The program: a `.ml` file, the `dune` file of an executable, or its folder."
   | .c => "The program: a `.c` file, a `compile_commands.json`, or its folder."
+  | .rust => "The program: a `.rs` file."
 
 /-- The help of the other files given as arguments, in the language `l`. -/
 def moreDoc : Lang → String
   | .diva => "Not used: a program in DIVA's syntax has one file."
   | .ocaml => "The other `.ml` files of the program, in any order."
   | .c => "The other `.c` files of the program."
+  | .rust => "Not used: a Rust program has one file, for now."
 
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
@@ -1052,6 +1064,17 @@ def cCmd : Cmd :=
     verify
 ]
 
+def rustCmd : Cmd :=
+  let (run, print) := (runCmd .rust, printCmd .rust)
+  `[Cli|
+  rust VIA runDiva;
+  "Run a command on a Rust file that rustc accepts: DIVA's Rust frontend translates it \
+   (see `frontend/rust`). Only a small part of Rust is supported. (WIP)"
+  SUBCOMMANDS:
+    run;
+    print
+]
+
 def divaCmd : Cmd :=
   let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
     printCmd .diva, checkCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
@@ -1072,7 +1095,8 @@ def divaCmd : Cmd :=
     synth;
     verify;
     ocamlCmd;
-    cCmd
+    cCmd;
+    rustCmd
 ]
 -- TODO: instead of using different commands for different languages, make diva
 -- decide which parser to use by itself

@@ -1,8 +1,8 @@
 /-!
 # The languages that DIVA reads
 
-Each command is built for one language (`diva CMD`, `diva ocaml CMD`, `diva c CMD`), and
-reads the file with the frontend of that language.
+Each command is built for one language (`diva CMD`, `diva ocaml CMD`, `diva c CMD`,
+`diva rust CMD`), and reads the file with the frontend of that language.
 -/
 
 namespace Diva
@@ -15,5 +15,7 @@ inductive Lang where
   | ocaml
   /-- C: `diva c CMD`. -/
   | c
+  /-- Rust: `diva rust CMD`. -/
+  | rust
 
 end Diva

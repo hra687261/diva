@@ -1,0 +1,8 @@
+$ diva rust run returns.rs
+runtime error: uncaught exception (Exit 8)
+[exit 1]
+
+$ diva rust print returns.rs
+(let rec fact n = (let %k1 = (fun _ -> (let %r = (n * (fact (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r))) in (if (n = 0) then 1 else (%k1 ()))) in (let rec first_divisor n = (fun d -> (let %k1 = (fun _ -> (let next = (let %r = (d + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((first_divisor n) next))) in (if ((let %r = (d * d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) > n) then n else (if ((let %a2 = n in (let %b3 = d in (let _ = (let %r = (%a2 / %b3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a2 mod %b3)))) = 0) then d else (%k1 ()))))) in (let main = (fun _ -> (let x = 1 in (let %k1 = (fun _ -> (let _ = (if ((fact 5) <> 120) then (let _ = (raise (Exit 1)) in ()) else ()) in (let _ = (raise (Exit (let %r = (((first_divisor 91) 2) + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in ()))) in (let x = 2 in (let %k2 = (fun _ -> (%k1 ())) in (if (x > 5) then () else (%k2 ()))))))) in (main ()))))
+[exit 0]
+

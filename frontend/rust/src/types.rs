@@ -1,0 +1,117 @@
+//! The types of the Rust subset, and their inference by unification.
+//!
+//! rustc already checked the program. So the frontend only finds the types that rustc
+//! found: the width and the sign of each integer operation, for the overflow checks.
+
+/// An integer type: its number of bits, and whether it is signed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct IntTy {
+    pub bits: u32,
+    pub signed: bool,
+}
+
+impl IntTy {
+    /// `i32`, the type of an integer literal that nothing else gives a type, as in rustc.
+    pub const I32: IntTy = IntTy { bits: 32, signed: true };
+
+    /// The integer type named `name`, such as `u8`. `isize` and `usize` have 64 bits.
+    pub fn named(name: &str) -> Option<IntTy> {
+        let (signed, bits) = match name {
+            "i8" => (true, 8),
+            "i16" => (true, 16),
+            "i32" => (true, 32),
+            "i64" => (true, 64),
+            "i128" => (true, 128),
+            "isize" => (true, 64),
+            "u8" => (false, 8),
+            "u16" => (false, 16),
+            "u32" => (false, 32),
+            "u64" => (false, 64),
+            "u128" => (false, 128),
+            "usize" => (false, 64),
+            _ => return None,
+        };
+        Some(IntTy { bits, signed })
+    }
+}
+
+/// A type. `Var` is a type not known yet: a variable of the unification.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ty {
+    Int(IntTy),
+    Bool,
+    Unit,
+    Var(usize),
+}
+
+/// `a` and `b` can.t be the same type.
+pub struct Mismatch;
+
+/// A variable of the unification: the type it stands for, once known, and whether it
+/// must be an integer type (the type of an integer literal).
+struct Variable {
+    value: Option<Ty>,
+    int: bool,
+}
+
+/// The variables of the unification of one function.
+#[derive(Default)]
+pub struct Types {
+    vars: Vec<Variable>,
+}
+
+impl Types {
+    /// A new variable.
+    pub fn fresh(&mut self) -> Ty {
+        self.vars.push(Variable { value: None, int: false });
+        Ty::Var(self.vars.len() - 1)
+    }
+
+    /// A new variable that must be an integer type.
+    pub fn fresh_int(&mut self) -> Ty {
+        self.vars.push(Variable { value: None, int: true });
+        Ty::Var(self.vars.len() - 1)
+    }
+
+    /// `t`, with the variables that are known replaced by their type.
+    pub fn resolve(&self, t: Ty) -> Ty {
+        match t {
+            Ty::Var(v) => match self.vars[v].value {
+                Some(u) => self.resolve(u),
+                None => t,
+            },
+            _ => t,
+        }
+    }
+
+    /// Make `a` and `b` the same type.
+    pub fn unify(&mut self, a: Ty, b: Ty) -> Result<(), Mismatch> {
+        let (a, b) = (self.resolve(a), self.resolve(b));
+        match (a, b) {
+            _ if a == b => Ok(()),
+            (Ty::Var(v), Ty::Var(w)) => {
+                self.vars[w].int |= self.vars[v].int;
+                self.vars[v].value = Some(b);
+                Ok(())
+            }
+            (Ty::Var(v), t) | (t, Ty::Var(v)) => {
+                if self.vars[v].int && !matches!(t, Ty::Int(_)) {
+                    return Err(Mismatch);
+                }
+                self.vars[v].value = Some(t);
+                Ok(())
+            }
+            _ => Err(Mismatch),
+        }
+    }
+
+    /// The integer type of `t`, once the inference is done. An integer literal that nothing
+    /// else gives a type is an `i32`. `None` if `t` isn't an integer type.
+    pub fn int(&self, t: Ty) -> Option<IntTy> {
+        match self.resolve(t) {
+            Ty::Int(i) => Some(i),
+            Ty::Var(v) if self.vars[v].int => Some(IntTy::I32),
+            _ => None,
+        }
+    }
+}

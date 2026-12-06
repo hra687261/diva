@@ -1,0 +1,13 @@
+[package]
+name = "rust-frontend"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "The Rust frontend of DIVA (untrusted)"
+publish = false
+
+[dependencies]
+# `syn` parses Rust. `span-locations` gives the line, column and bytes of each part.
+syn = { version = "3", features = ["full", "visit", "extra-traits"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"

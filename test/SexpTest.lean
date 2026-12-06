@@ -56,6 +56,12 @@ private def err (s : String) : String :=
   ["`(127 + 1)`: may overflow 8-bit integers (result: 128)"]
 #guard run (fuel := 1000) "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 126) (int 4 5 1)))))") == { out := ["127"] }
+-- `unsigned`: the integer is in `0 ..= 255`
+#guard run (fuel := 1000) "" (read := read "(program
+  (expr (overflow 0 5 8 unsigned (binop 0 5 add (int 0 3 200) (int 4 5 55)))))") == { out := ["255"] }
+#guard run (fuel := 1000) "" (read := read "(program
+  (expr (overflow 0 5 8 unsigned (binop 0 5 sub (int 0 1 0) (int 4 5 1)))))") ==
+  { err := ["runtime error: assertion failed"], code := 1 }
 
 -- the types of the parameters (`TypeHints.lean`): the item `(types ...)` isn't a
 -- top-level item, and each type becomes the hint of its parameter

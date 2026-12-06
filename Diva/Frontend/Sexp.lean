@@ -39,9 +39,10 @@ OP ::= add | sub | mul | div | mod | eq | ne | lt | le | gt | ge
 
 `alloc` and `ref` have no allocation site: `Resolve` numbers them.
 
-`(overflow START STOP BITS E)` says that `E` computes an integer of `BITS` bits. It is `E`,
-followed by the check that its value fits (`Overflow.wrap`), if it may not: an operation
-that can't overflow (`Overflow.mayOverflow`), such as `mod`, isn't checked.
+`(overflow START STOP BITS [unsigned] E)` says that `E` computes an integer of `BITS` bits,
+signed unless `unsigned` is given. It is `E`, followed by the check that its value fits
+(`Overflow.wrap`), if it may not: an operation that can't overflow
+(`Overflow.mayOverflow`), such as `mod`, isn't checked.
 -/
 
 namespace Diva
@@ -129,6 +130,13 @@ def binOp : Sexp → Except String BinOp
   | .atom "ne" => .ok .ne | .atom "lt" => .ok .lt | .atom "le" => .ok .le
   | .atom "gt" => .ok .gt | .atom "ge" => .ok .ge
   | x => .error s!"`{x.text}` is not an operator"
+
+/-- `e`, followed by the check that its value fits in `t`. An operation whose result always
+    fits, such as `mod` or a comparison, isn't checked. -/
+def overflow (span : Span) (t : IntType) (e : Src.LExpr) : Src.LExpr :=
+  match e.expr with
+  | .binop op _ _ => if Overflow.mayOverflow op then Overflow.wrap t e span else e
+  | _ => Overflow.wrap t e span
 
 /-- The expression of `x`, with its positions. -/
 partial def expr (x : Sexp) : Except String Src.LExpr := do
@@ -224,13 +232,9 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
     let h ← expr h
     let m ← expr m
     return node (.ctorCase s.expr (← name c) (← name y) h.expr m.expr) [s, h, m]
-  | "overflow", [bits, e] =>
-    let e ← expr e
-    let t : IntType := { bits := ← nat bits }
-    -- an operation whose result always fits, such as `mod` or a comparison, isn't checked
-    return match e.expr with
-      | .binop op _ _ => if Overflow.mayOverflow op then Overflow.wrap t e span else e
-      | _ => Overflow.wrap t e span
+  | "overflow", [bits, e] => return overflow span { bits := ← nat bits } (← expr e)
+  | "overflow", [bits, .atom "unsigned", e] =>
+    return overflow span { bits := ← nat bits, signed := false } (← expr e)
   | _, _ => .error s!"`{x.text}` is not an expression"
 
 /-- The error of `x`, without a position. -/

@@ -1,0 +1,8 @@
+$ diva rust run overflow.rs
+runtime error: assertion failed
+[exit 1]
+
+$ diva rust print overflow.rs
+(let add = (fun a -> (fun b -> (let %r = (a + b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)))) in (let main = (fun _ -> (let x = ((add 200) 100) in (if (x = 44) then (let _ = (raise (Exit 1)) in ()) else ()))) in (main ())))
+[exit 0]
+
