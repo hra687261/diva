@@ -11,3 +11,7 @@ publish = false
 syn = { version = "3", features = ["full", "visit", "extra-traits"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
+
+# `diva-contracts`: the attributes of the contracts, which the tests of `test/rust/` use
+[workspace]
+members = ["diva-contracts"]

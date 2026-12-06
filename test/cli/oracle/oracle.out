@@ -20,7 +20,7 @@ the inlining of function calls, the calls on literals that are run, and the anal
 [exit 1]
 
 $ diva prove --check -o prove.lean oracle.ml
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+no function has a contract: write one in a `(*@ ... *)` comment after the function
 [exit 1]
 
 $ diva check --oracle ./llm.sh oracle.ml

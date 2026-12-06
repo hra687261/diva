@@ -64,9 +64,9 @@ list := false, fn := false, loc := false, ctor := false, len := .bot })]"
 
 -- `prove`: a function with a contract can't come after a value that `prove` can't write in
 -- Lean (here a list), or after an expression
-#guard (prove "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
+#guard (prove .diva "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
   ["`f` has a contract, but `y`, defined before it, isn't a function: not supported yet"]
-#guard (prove ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
+#guard (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
   ["`f` has a contract, but an expression `;; ...` comes before it: not supported yet"]
 
 -- `prove --infer`: a function without a contract gets the contract of its hints

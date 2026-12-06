@@ -249,12 +249,12 @@ def proveItems (src : String) (infer : Bool) (read : Reader) (depth : Nat) :
     the analysis infers (`SpecOfHints.inferContracts`), and each loop without a
     `loop invariant` gets the intervals that the analysis infers for its locals
     (`SpecOfHints.inferInvariants`). -/
-def prove (sm : SourceMap) (infer : Bool := false)
+def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
     (read : Reader := parseItemsLoc) (depth : Nat := 5) : Result :=
   match proveItems sm.text infer read depth with
   | .error e => parseError sm e
   | .ok (items, inferred) =>
-    match Prove.file items (inferred := inferred) with
+    match Prove.file items (inferred := inferred) (l := l) with
     | .ok o => { out := [o.text] }
     | .error msg => { err := [msg], code := 1 }
 
@@ -289,13 +289,13 @@ def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
     at most `rounds` questions in all (`ProveOracle.consult`). `check` says why a proof
     from `oracle` can't be used (see `ParseProof.check`).
     Exit with code 1 if Lean doesn't accept the last file. -/
-def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
+def proveOracle [Monad m] (l : Lang) (oracle : String → m String) (lean : String → m (Option String))
     (check : String → Option String) (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc) : m Result := do
   match read.items sm.text with
   | .error e => return parseError sm e
   | .ok items =>
-    match ← (ProveOracle.consult oracle lean check items rounds).run with
+    match ← (ProveOracle.consult l oracle lean check items rounds).run with
     | .error msg => return { err := [msg], code := 1 }
     | .ok ⟨log, none⟩ => return { out := log ++ ["checked by Lean: the functions meet their contracts, and the top-level expressions don't fail"] }
     | .ok ⟨log, some errors⟩ => return { out := log, err := [errors], code := 1 }

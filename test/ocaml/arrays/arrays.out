@@ -28,6 +28,6 @@ the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean arrays.ml
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+no function has a contract: write one in a `(*@ ... *)` comment after the function
 [exit 1]
 

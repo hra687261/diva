@@ -25,6 +25,6 @@ the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean unsigned.c
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 

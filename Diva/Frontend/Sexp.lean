@@ -4,18 +4,27 @@ import Diva.Cli.TypeHints
 /-!
 # Programs as S-expressions (untrusted)
 
-The OCaml frontend (`frontend/ocaml/frontend.ml`) prints the program that it
-translates as S-expressions. This module reads them into the top-level items of a
+The OCaml and Rust frontends (`frontend/ocaml`, `frontend/rust`) print the program that
+they translate as S-expressions. This module reads them into the top-level items of a
 program, with their positions, as DIVA's parser does (`Reader`).
 
 ```
 PROGRAM ::= (program ITEM ...)
-ITEM    ::= (let "f" EXPR [SPEC])        let f = e
-          | (letrec "f" "x" EXPR [SPEC])  let rec f x = e
-          | (expr EXPR)                   ;; e
+ITEM    ::= (let "f" EXPR [SPEC] [INFO])         let f = e
+          | (letrec "f" "x" EXPR [SPEC] [INFO])  let rec f x = e
+          | (expr EXPR [INFO])                    ;; e
           | (types (START STOP "x" TYPE) ...)  the types of the parameters (`TypeHint`)
-SPEC    ::= "(*@ ... *)"                  the text of the contract
+SPEC    ::= "(*@ ... *)" [START]           the text of the contract (Gospel)
+          | (contract "r" CLAUSE ...)    a contract whose result is named `r`
+CLAUSE  ::= (requires START STOP TERM) | (ensures START STOP TERM)
+TERM    ::= (int N) | (bool true|false) | (var "x") | (binop OP TERM TERM)
+          | (and TERM TERM) | (or TERM TERM) | (not TERM)
+INFO    ::= (info FIELD ...)                what the frontend knows about the item
+FIELD   ::= (params TYPE ...) | (result TYPE)  the types of the parameters and the result
+          | (joins "k" ...)              the join points: functions that end the branches of an `if`
 ```
+
+A `SPEC` given as terms comes with an `INFO`.
 
 The text of a contract may start with spaces and newlines. The frontend adds them
 so that the positions in the contract are those of the file.
@@ -254,20 +263,6 @@ def spec : List Sexp → Except SrcError (Option Src.Spec)
     return sp.map fun sp => { sp with requiresSpans := sp.requiresSpans.map shift }
   | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
 
-/-- A top-level item, with the positions of its expression. -/
-def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do
-  match x with
-  | .list (.atom "let" :: f :: e :: sp) =>
-    let e ← noPos (expr e)
-    return (.decl (.val (← noPos (name f)) e.expr) (← spec sp) {}, e.loc)
-  | .list (.atom "letrec" :: f :: y :: e :: sp) =>
-    let e ← noPos (expr e)
-    return (.decl (.recFn (← noPos (name f)) (← noPos (name y)) e.expr) (← spec sp) {}, e.loc)
-  | .list [.atom "expr", e] =>
-    let e ← noPos (expr e)
-    return (.expr e.expr {}, e.loc)
-  | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
-
 /-- A type, as the frontend writes it (`Ty`). -/
 partial def ty : Sexp → Except String Ty
   | .atom "int" => .ok .int
@@ -277,6 +272,9 @@ partial def ty : Sexp → Except String Ty
   | .atom "fun" => .ok .fn
   | .atom "any" => .ok .any
   | .list [.atom "range", lo, hi] => return .range (← int lo) (← int hi)
+  | .list [.atom "machine", bits] => return .machine { bits := ← nat bits }
+  | .list [.atom "machine", bits, .atom "unsigned"] =>
+    return .machine { bits := ← nat bits, signed := false }
   | .list [.atom "list", t] => return .list (← ty t)
   | .list [.atom "ref", t] => return .ref (← ty t)
   | .list (.atom "tuple" :: ts) => return .tuple (← ts.mapM ty)
@@ -300,6 +298,63 @@ def types (s : String) : Except String (List TypeHint) := do
   match ← parse s with
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten
   | x => .error s!"`{x.text}` is not a program"
+
+/-- A term of a contract, as the Rust frontend writes it (`TERM`). -/
+partial def term : Sexp → Except String Src.Term
+  | .list [.atom "int", n] => return .int (← int n)
+  | .list [.atom "bool", .atom "true"] => return .bool true
+  | .list [.atom "bool", .atom "false"] => return .bool false
+  | .list [.atom "var", x] => return .var (← name x)
+  | .list [.atom "binop", o, a, b] => return .binop (← binOp o) (← term a) (← term b)
+  | .list [.atom "and", a, b] => return .and (← term a) (← term b)
+  | .list [.atom "or", a, b] => return .or (← term a) (← term b)
+  | .list [.atom "not", a] => return .not (← term a)
+  | x => .error s!"`{x.text}` is not a term"
+
+/-- The contract `(contract "r" CLAUSE ...)`, whose result is named `r`. -/
+def contract (r : Sexp) (clauses : List Sexp) : Except String Src.Spec := do
+  clauses.foldlM (init := { result := ← name r }) fun sp c => match c with
+    | .list [.atom "requires", a, b, t] => return { sp with
+        requires := sp.requires ++ [← term t], requiresSpans := sp.requiresSpans ++ [⟨← nat a, ← nat b⟩] }
+    | .list [.atom "ensures", a, b, t] => return { sp with
+        ensures := sp.ensures ++ [← term t], ensuresSpans := sp.ensuresSpans ++ [⟨← nat a, ← nat b⟩] }
+    | x => .error s!"`{x.text}` is not a clause of a contract"
+
+/-- `(info FIELD ...)`: what the frontend knows about an item (`INFO`). -/
+def info : Sexp → Except String Src.ItemInfo
+  | .list (.atom "info" :: fields) => fields.foldlM (init := {}) fun i f => match f with
+    | .list (.atom "params" :: ts) => return { i with params := ← ts.mapM ty }
+    | .list [.atom "result", r] => return { i with result := some (← ty r) }
+    | .list (.atom "joins" :: ks) => return { i with joins := ← ks.mapM name }
+    | x => .error s!"`{x.text}` is not a field of `info`"
+  | x => .error s!"`{x.text}` is not the information about an item"
+
+/-- The contract and the information that follow the expression of a declaration. -/
+def extras : List Sexp → Except SrcError (Option Src.Spec × Src.ItemInfo)
+  | [] => return (none, {})
+  | [i@(.list (.atom "info" :: _))] => return (none, ← noPos (info i))
+  | [.list (.atom "contract" :: r :: cs), i] => return (some (← noPos (contract r cs)), ← noPos (info i))
+  | sp => return (← spec sp, {})
+
+/-- A top-level item, with the positions of its expression. -/
+def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do
+  match x with
+  | .list (.atom "let" :: f :: e :: more) =>
+    let e ← noPos (expr e)
+    let (sp, i) ← extras more
+    return (.decl (.val (← noPos (name f)) e.expr) sp i, e.loc)
+  | .list (.atom "letrec" :: f :: y :: e :: more) =>
+    let e ← noPos (expr e)
+    let (sp, i) ← extras more
+    return (.decl (.recFn (← noPos (name f)) (← noPos (name y)) e.expr) sp i, e.loc)
+  | .list (.atom "expr" :: e :: more) =>
+    let e ← noPos (expr e)
+    let i ← match more with
+      | [] => pure {}
+      | [i] => noPos (info i)
+      | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
+    return (.expr e.expr i, e.loc)
+  | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
 
 /-- The top-level items of the program `s`. The item `(types ...)` isn't one. Only a parse
     error in a contract has a position (`spec`). -/

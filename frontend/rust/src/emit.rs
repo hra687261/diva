@@ -7,15 +7,17 @@
 //! - `return e` is supported where its value is the result of the function. The code after
 //!   a statement that may return is a function `%kN`, called where the statement ends
 //!   without returning.
-//! - `std::process::exit(e)` raises the exception `Exit e`. The program runs `main ()` in a
-//!   `try`, so its value is then `Exit e`.
+//! - The body of `main` is the program, after the functions, as for C. So `prove` proves
+//!   that it doesn't fail. `std::process::exit(e)` may be where it ends `main`: the value of
+//!   the program is then `e`.
 //! - The functions come after the functions that they call. A function that calls itself
-//!   is a `letrec`. Then comes `main ()`, in the `try`.
+//!   is a `letrec`.
 
 use proc_macro2::Span;
 
 use crate::ir::{
-    Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Result, Stmt, unsupported,
+    Arith, Block, Clause, Cmp, Contract, Expr, File, FnId, Function, Kind, Local, LocalId, Result,
+    Stmt, Term, unsupported,
 };
 use crate::sexp::{At, Sexp};
 use crate::types::Ty;
@@ -94,6 +96,10 @@ struct Emit<'a> {
     f: &'a Function,
     /// The number of new names `%...` used so far.
     fresh: usize,
+    /// `f` is `main`, where `std::process::exit` may be.
+    main: bool,
+    /// The join points `%k` used so far.
+    joins: Vec<String>,
 }
 
 impl<'a> Emit<'a> {
@@ -167,9 +173,10 @@ impl<'a> Emit<'a> {
                 code
             }
             Kind::Assert(c) => node("assert", at, vec![self.expr(c, false)?]),
-            Kind::Exit(v) => {
-                let exit = node("ctor", at, vec![Sexp::str("Exit"), self.expr(v, false)?]);
-                node("raise", at, vec![exit])
+            // the value of the program, as `return n` in the `main` of C
+            Kind::Exit(v) if tail && self.main => self.expr(v, false)?,
+            Kind::Exit(_) => {
+                return unsupported(e.span, "`std::process::exit` here (only where it ends `main`)");
             }
             Kind::If(c, t, f) => {
                 let c = self.expr(c, false)?;
@@ -220,8 +227,8 @@ impl<'a> Emit<'a> {
                 let body = self.stmts(b, i + 1, tail, then)?;
                 Ok(letin(at, self.name(*local), v, body))
             }
-            // the statements after a `return` never run
-            Stmt::Expr(e) if matches!(e.kind, Kind::Return(_)) => self.expr(e, tail),
+            // the statements after a `return` or an `exit` never run
+            Stmt::Expr(e) if matches!(e.kind, Kind::Return(_) | Kind::Exit(_)) => self.expr(e, tail),
             Stmt::Expr(e) => {
                 let after = self.stmts(b, i + 1, tail, then)?;
                 self.statement(e, tail, after)
@@ -238,6 +245,7 @@ impl<'a> Emit<'a> {
         // `after` is the function `%k`, called where `e` ends without returning. `after`
         // stays out of the scopes of `e`.
         let k = self.new_name('k');
+        self.joins.push(k.clone());
         let call = app(at, var(at, &k), unit(at));
         let code = self.returning(e, call)?;
         Ok(letin(at, &k, lam(at, "_", after), code))
@@ -247,7 +255,7 @@ impl<'a> Emit<'a> {
     fn returning(&mut self, e: &Expr, then: Sexp) -> Result<Sexp> {
         let at = bytes(e.span);
         match &e.kind {
-            Kind::Return(_) => self.expr(e, true),
+            Kind::Return(_) | Kind::Exit(_) => self.expr(e, true),
             Kind::Block(b) => self.block(b, true, Some(then)),
             Kind::If(c, t, f) => {
                 let c = self.expr(c, false)?;
@@ -263,6 +271,70 @@ impl<'a> Emit<'a> {
     }
 }
 
+/// The name of the result in a contract. It can't be a name of the program.
+const RESULT: &str = "%result";
+
+fn term(t: &Term) -> Sexp {
+    let list = |kind: &str, args: Vec<Sexp>| {
+        let mut xs = vec![Sexp::atom(kind)];
+        xs.extend(args);
+        Sexp::List(xs)
+    };
+    match t {
+        Term::Int(n) => list("int", vec![Sexp::atom(n)]),
+        Term::Bool(b) => list("bool", vec![Sexp::atom(b)]),
+        Term::Var(x) => list("var", vec![Sexp::str(x)]),
+        Term::Result => list("var", vec![Sexp::str(RESULT)]),
+        Term::Arith(op, a, b) => list("binop", vec![Sexp::atom(arith_name(*op)), term(a), term(b)]),
+        Term::Cmp(op, a, b) => list("binop", vec![Sexp::atom(cmp_name(*op)), term(a), term(b)]),
+        Term::And(a, b) => list("and", vec![term(a), term(b)]),
+        Term::Or(a, b) => list("or", vec![term(a), term(b)]),
+        Term::Not(a) => list("not", vec![term(a)]),
+    }
+}
+
+/// `(contract "%result" (requires START STOP TERM) ... (ensures START STOP TERM) ...)`
+fn contract(c: &Contract) -> Sexp {
+    let clause = |kind: &str, c: &Clause| {
+        let at = bytes(c.span);
+        Sexp::List(vec![Sexp::atom(kind), Sexp::atom(at.0), Sexp::atom(at.1), term(&c.term)])
+    };
+    let mut xs = vec![Sexp::atom("contract"), Sexp::str(RESULT)];
+    xs.extend(c.requires.iter().map(|c| clause("requires", c)));
+    xs.extend(c.ensures.iter().map(|c| clause("ensures", c)));
+    Sexp::List(xs)
+}
+
+/// The type `t`, for `prove`: an integer type is a machine type.
+fn machine_type(t: Ty) -> Sexp {
+    match t {
+        Ty::Int(t) if t.signed => Sexp::List(vec![Sexp::atom("machine"), Sexp::atom(t.bits)]),
+        Ty::Int(t) => Sexp::List(vec![Sexp::atom("machine"), Sexp::atom(t.bits), Sexp::atom("unsigned")]),
+        Ty::Bool => Sexp::atom("bool"),
+        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+    }
+}
+
+/// `(joins "k" ...)`: the join points of an item, which `check` and `prove` handle as
+/// those of C.
+fn joins_field(joins: &[String]) -> Sexp {
+    let mut xs = vec![Sexp::atom("joins")];
+    xs.extend(joins.iter().map(|k| Sexp::str(k)));
+    Sexp::List(xs)
+}
+
+/// `(info (params TYPE ...) (result TYPE) (joins "k" ...))`. A function without parameters
+/// takes `()`.
+fn info(f: &Function, joins: &[String]) -> Sexp {
+    let mut params = vec![Sexp::atom("params")];
+    params.extend(f.locals[..f.params].iter().map(|p| machine_type(p.ty)));
+    if f.params == 0 {
+        params.push(Sexp::atom("unit"));
+    }
+    let result = Sexp::List(vec![Sexp::atom("result"), machine_type(f.result)]);
+    Sexp::List(vec![Sexp::atom("info"), Sexp::List(params), result, joins_field(joins)])
+}
+
 /// The type `t` of a parameter, for its type hint.
 fn type_sexp(t: Ty) -> Sexp {
     match t {
@@ -272,12 +344,13 @@ fn type_sexp(t: Ty) -> Sexp {
     }
 }
 
-/// The item of the function `id`, and the types of its parameters: `(START STOP "x" TYPE)`,
-/// where `START STOP` are the bytes of `fun x` (of the body, for the first parameter of a
-/// `letrec`).
+/// The item of the function `id`, with its contract and its `info`, and the types of its
+/// parameters: `(START STOP "x" TYPE)`, where `START STOP` are the bytes of `fun x` (of the
+/// body, for the first parameter of a `letrec`).
 fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
-    let mut code = Emit { file, f, fresh: 0 }.block(&f.body, true, None)?;
+    let mut emit = Emit { file, f, fresh: 0, main: false, joins: Vec::new() };
+    let mut code = emit.block(&f.body, true, None)?;
     let at = bytes(f.span);
     let params = &f.locals[..f.params];
     // a `mut` parameter is a ref
@@ -295,15 +368,17 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     }
     // a function without parameters takes `()`
     let first = params.first().map_or("_", |p| p.name.as_str());
-    let item = if f.calls.contains(&id) {
+    let mut item = if f.calls.contains(&id) {
         let Sexp::Node { at: body, .. } = code else { unreachable!("the code of a body is a node") };
         hints.extend(params.first().map(|p| hint(body, p)));
-        Sexp::List(vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code])
+        vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code]
     } else {
         hints.extend(params.first().map(|p| hint(at, p)));
-        Sexp::List(vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)])
+        vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)]
     };
-    Ok((item, hints))
+    item.extend(f.contract.as_ref().map(contract));
+    item.push(info(f, &emit.joins));
+    Ok((Sexp::List(item), hints))
 }
 
 /// The functions of `file`, each one after the functions that it calls. Functions that
@@ -344,18 +419,21 @@ fn callees_first(file: &File) -> Result<Vec<FnId>> {
 pub fn program(file: &File) -> Result<Sexp> {
     let mut items = vec![Sexp::atom("program")];
     let mut hints = vec![Sexp::atom("types")];
-    for f in callees_first(file)? {
+    for f in callees_first(file)?.into_iter().filter(|f| Some(*f) != file.main) {
         let (item, h) = function(file, f)?;
         items.push(item);
         hints.extend(h);
     }
     items.push(Sexp::List(hints));
     if let Some(m) = file.main {
-        let at = bytes(file.functions[m].name_span);
-        // `std::process::exit(n)` ends the program with the value `Exit n`
-        let call = app(at, var(at, "main"), unit(at));
-        let run = node("tryw", at, vec![call, Sexp::str("%exit"), var(at, "%exit")]);
-        items.push(Sexp::List(vec![Sexp::atom("expr"), run]));
+        let f = &file.functions[m];
+        if f.contract.is_some() {
+            return unsupported(f.name_span, "a contract on `main`");
+        }
+        let mut emit = Emit { file, f, fresh: 0, main: true, joins: Vec::new() };
+        let body = emit.block(&f.body, true, None)?;
+        let info = Sexp::List(vec![Sexp::atom("info"), joins_field(&emit.joins)]);
+        items.push(Sexp::List(vec![Sexp::atom("expr"), body, info]));
     }
     Ok(Sexp::List(items))
 }

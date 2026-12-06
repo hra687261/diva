@@ -2,6 +2,7 @@ import Diva.Frontend.Resolve
 import Diva.Verify.Cert
 import Diva.Cli.Inline
 import Diva.Cli.TypeHints
+import Diva.Frontend.Lang
 
 /-!
 # Contract files (untrusted)
@@ -810,9 +811,10 @@ structure Output where
     none. `proofs` gives the proofs of the proof obligations of some functions, as tactics.
     `inferred` are the functions whose contract the analysis inferred. With `diagnose`, some
     functions, the file has instead the `clauseChecks` of these functions, and no other
-    theorem. -/
+    theorem. `l` is the language of the program, for the error without contracts. -/
 def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
-    (inferred : List Var := []) (diagnose : List Var := []) : Except String Output := do
+    (inferred : List Var := []) (diagnose : List Var := [])
+    (l : Lang := .diva) : Except String Output := do
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
   let copy (e : Expr) : Expr := (Inline.expand [] [] none [] e default).expr
   let items := items.map fun
@@ -830,7 +832,7 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
   let st ← (items.zip scans).foldlM (item proofs (calledWithoutContract items) inferred diagnose)
     init
   if st.fns.isEmpty && items.all (·.invariants.isEmpty) then
-    throw "no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function"
+    throw s!"no function has a contract: write one {l.contractPlace}"
   let text := s!"import Diva.Verify.Wp
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -844,8 +846,8 @@ open Diva
 
 /-- `fileWithChecks` without checks. -/
 def file (items : List Item) (proofs : List (Var × String) := [])
-    (inferred : List Var := []) : Except String Output :=
-  fileWithChecks items proofs inferred
+    (inferred : List Var := []) (l : Lang := .diva) : Except String Output :=
+  fileWithChecks items proofs inferred (l := l)
 
 /-- The theorems of the file `o` whose names are in `names`, such as the names that Lean's
     errors give. Lean gives text: this reads the names back into theorems (`Thm.text`). -/

@@ -18,4 +18,10 @@ inductive Lang where
   /-- Rust: `diva rust CMD`. -/
   | rust
 
+/-- Where a contract goes in the language `l`. -/
+def Lang.contractPlace : Lang → String
+  | .diva | .ocaml => "in a `(*@ ... *)` comment after the function"
+  | .c => "in a `/*@ ... */` comment before the function"
+  | .rust => "in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function"
+
 end Diva

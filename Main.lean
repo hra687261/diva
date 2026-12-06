@@ -576,7 +576,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    writeAndCheck l (Commands.prove (infer := p.hasFlag "infer") (depth := depth p) (read := read))
+    writeAndCheck l (Commands.prove l (infer := p.hasFlag "infer") (depth := depth p) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
       (explain := fun sm =>
@@ -590,7 +590,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
       IO.FS.writeFile output file
       runLean p output
     let check := ParseProof.check (← proofEnv)
-    runWith' l (Commands.proveOracle (← oracleOf p (cmd.as! String)) lean check (rounds p)
+    runWith' l (Commands.proveOracle l (← oracleOf p (cmd.as! String)) lean check (rounds p)
       (read := ← reader l p)) p
 
 /-- For `spec` and `synth`: write the file of `diva prove` to `--lean`, or to a
@@ -717,7 +717,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     else "no runtime error found, but not proved: see the message of `check` above")
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items sm.text).toOption.getD []) then
-    let r := Commands.prove sm (read := read) (depth := depth p)
+    let r := Commands.prove l sm (read := read) (depth := depth p)
       (infer := p.hasFlag "infer")
     if r.code != 0 then
       printResult r
@@ -1066,7 +1066,7 @@ def cCmd : Cmd :=
 ]
 
 def rustCmd : Cmd :=
-  let (run, print, check) := (runCmd .rust, printCmd .rust, checkCmd .rust)
+  let (run, print, check, prove) := (runCmd .rust, printCmd .rust, checkCmd .rust, proveCmd .rust)
   `[Cli|
   rust VIA runDiva;
   "Run a command on a Rust file that rustc accepts: DIVA's Rust frontend translates it \
@@ -1074,7 +1074,8 @@ def rustCmd : Cmd :=
   SUBCOMMANDS:
     run;
     print;
-    check
+    check;
+    prove
 ]
 
 def divaCmd : Cmd :=

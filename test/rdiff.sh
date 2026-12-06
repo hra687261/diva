@@ -1,32 +1,39 @@
 #!/usr/bin/env bash
 # Differential tests of `diva rust`: each program `test/rust/<folder>/<name>.rs` is compiled
 # by rustc in debug mode, where an overflow panics, and a panic exits with 101. A program
-# ends with `std::process::exit(n)`, or returns from `main` (exit code 0). DIVA gives the
-# value `(Exit n)` or `()`. So `diva rust run` must give the same exit code, modulo 256, or
-# a runtime error where Rust panics. A program that DIVA doesn't run is skipped. A program
-# that rustc rejects fails: the Rust frontend assumes that rustc accepts it.
+# ends with `std::process::exit(n)`, which gives the value `n` in DIVA, or returns from
+# `main` (exit code 0), which gives `()`. So `diva rust run` must give the same exit code,
+# modulo 256, or a runtime error where Rust panics. A program that DIVA doesn't run is
+# skipped, and so is a program with a comment `// rdiff: reason`, where DIVA and Rust differ
+# on purpose. A program that rustc rejects fails: the Rust frontend assumes that rustc
+# accepts it. The programs may use `diva-contracts`, which `frontend/rust/build.sh` builds.
 # Run from the repository root, with rustc (`nix develop`).
 set -u
 diva_exe=$PWD/.lake/build/bin/diva
+contracts=$PWD/.lake/build/rust/release
 exe=$(mktemp)
 fails=0
 checked=0
 for test in test/rust/*/*.rs; do
   # each test is the file named after its folder
   [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.rs}")" ] || continue
-  if ! err=$(rustc --edition 2024 -o "$exe" "$test" 2>&1); then
+  if ! err=$(rustc --edition 2024 -L "$contracts" --extern diva_contracts -o "$exe" "$test" 2>&1); then
     echo "FAIL $test: rustc rejects it"
     echo "$err"
     fails=$((fails + 1))
     continue
   fi
+  if reason=$(grep -o 'rdiff: .*' "$test"); then
+    echo "skip $test (${reason#rdiff: })"
+    continue
+  fi
   # what DIVA gives: an exit code, or `panic`
   out=$("$diva_exe" rust run "$test" 2>&1)
   case "$out" in
-    "(Exit "*) n=${out#"(Exit "}; n=${n%")"}; diva=$((n & 255)) ;;
     "()") diva=0 ;;
     "runtime error"*) diva=panic ;;
-    *) continue ;;
+    *[!0-9-]* | "") continue ;;
+    *) diva=$((out & 255)) ;;
   esac
   # what the program gives in a debug build
   "$exe" >/dev/null 2>&1

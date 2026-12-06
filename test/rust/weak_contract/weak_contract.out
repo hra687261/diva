@@ -1,0 +1,25 @@
+$ diva rust run weak_contract.rs
+14
+[exit 0]
+
+$ diva rust print weak_contract.rs
+(let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %r = ((twice 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
+[exit 0]
+
+$ diva rust check weak_contract.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean weak_contract.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  4 ≤ b ≤ 2147483647
+  3 ≤ a ≤ 2147483647
+  a + b ≥ 2147483648
+where
+ a := m✝¹
+ b := m✝
+[exit 1]
+

@@ -1,0 +1,35 @@
+$ diva rust run weak_recursion.rs
+55
+[exit 0]
+
+$ diva rust print weak_recursion.rs
+(let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %k1 = (fun _ -> (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (if (n = 0) then 0 else (%k1 ())))) in (sum 10))
+[exit 0]
+
+$ diva rust check weak_recursion.rs
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust prove --check -o prove.lean weak_recursion.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`sum` may fail, or break a `requires` or a loop invariant
+prove.lean:29:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 2147483647
+  1 ≤ a ≤ 100
+  a + b ≥ 2147483648
+where
+ a := n₇
+ b := m✝
+prove.lean:29:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 2147483647
+  1 ≤ a ≤ 100
+  a + b ≥ 2147483648
+where
+ a := n₇
+ b := m✝
+[exit 1]
+

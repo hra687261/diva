@@ -1,0 +1,21 @@
+$ diva rust run unsigned_contract.rs
+runtime error: assertion failed
+[exit 1]
+
+$ diva rust print unsigned_contract.rs
+(let digit = (fun x -> (x mod 10)) in (let dec = (fun x -> (let %requires = (assert (x > 0)) in (let %r = (x - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)))) in (if ((digit (dec 0)) = 9) then 9 else ())))
+[exit 0]
+
+$ diva rust check unsigned_contract.rs
+unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+unsigned_contract.rs:14:5-9: `x - 1`: may overflow 32-bit unsigned integers (result: -1) (in the call `dec(0)`) (in the call `digit(dec(0))`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean unsigned_contract.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+prove.lean:68:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+[exit 1]
+

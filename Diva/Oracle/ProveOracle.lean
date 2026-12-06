@@ -121,7 +121,7 @@ structure Outcome where
     (`none`: accepted, or Lean's errors). If Lean rejects the proof of a proof obligation,
     ask `oracle` for another one, at most `rounds` times. `check` says why a proof from
     `oracle` can't be used, or gives `none` if it can. -/
-def consult [Monad m] (oracle : String → m String) (lean : String → m (Option String))
+def consult [Monad m] (l : Lang) (oracle : String → m String) (lean : String → m (Option String))
     (check : String → Option String) (items : List Item) (rounds : Nat) :
     ExceptT String m Outcome :=
   go rounds 1 [] [] none
@@ -129,7 +129,7 @@ where
   go : Nat → Nat → List (Var × String) → List String → Option String →
       ExceptT String m Outcome
     | k, i, proofs, log, rejected => do
-      let out ← liftExcept (Prove.file items proofs)
+      let out ← liftExcept (Prove.file items proofs (l := l))
       let some errors ← (lean out.text : m _) | return ⟨log, none⟩
       match failing out errors, k with
       | f :: _, k + 1 => do

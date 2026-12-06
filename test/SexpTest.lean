@@ -73,3 +73,15 @@ private def typed := "(program
 #guard ((Sexp.types typed).toOption.getD []).map
     (fun (t : TypeHint) => toString (Ty.flat (A := AbsInt.Itv) t.ty)) ==
   ["bool", "None | Some ([-∞, +∞], [0, 255])"]
+
+-- a contract given as terms, with the types of the parameter and of the result
+private def withContract := "(program
+  (let \"f\" (lam 0 5 \"x\" (var 4 5 \"x\"))
+    (contract \"%result\" (requires 10 15 (binop gt (var \"x\") (int 0)))
+      (ensures 20 25 (binop eq (var \"%result\") (var \"x\"))))
+    (info (params (machine 8 unsigned)) (result (machine 8 unsigned)) (joins))))"
+#guard match Sexp.items withContract with
+  | .ok [(.decl _ (some sp) info, _)] =>
+    sp.result == "%result" && sp.requires.length == 1 && sp.ensuresSpans.map (·.start) == [20] &&
+      info.params == [.machine { bits := 8, signed := false }]
+  | _ => false

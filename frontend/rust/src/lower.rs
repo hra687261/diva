@@ -8,6 +8,7 @@ use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
+use crate::contract::{Imports, contract};
 use crate::ir::{
     Arith, Block, Cmp, Expr, File, FnId, Function, Kind, Local, LocalId, Result, Stmt, unsupported,
 };
@@ -71,14 +72,14 @@ fn update_op(op: &BinOp) -> Option<Arith> {
 }
 
 /// The other binary operators.
-enum Op {
+pub enum Op {
     Arith(Arith),
     Cmp(Cmp),
     And,
     Or,
 }
 
-fn binary_op(op: &BinOp) -> Option<Op> {
+pub fn binary_op(op: &BinOp) -> Option<Op> {
     Some(match op {
         BinOp::Add(_) => Op::Arith(Arith::Add),
         BinOp::Sub(_) => Op::Arith(Arith::Sub),
@@ -154,9 +155,6 @@ fn signature(f: &syn::ItemFn) -> Result<Signature> {
     if !sig.generics.params.is_empty() || sig.generics.where_clause.is_some() {
         return unsupported(sig.generics.span(), "generic functions (for now)");
     }
-    if let Some(a) = f.attrs.iter().find(|a| !a.path().is_ident("doc")) {
-        return unsupported(a.span(), "attributes on a function (for now)");
-    }
     let mut params = Vec::new();
     for input in &sig.inputs {
         match input {
@@ -186,6 +184,8 @@ struct Lower<'a> {
     /// The locals in scope, the last one defined last.
     scope: Vec<LocalId>,
     calls: BTreeSet<FnId>,
+    /// The function `main`, which the program runs: no function may call it.
+    main: Option<FnId>,
 }
 
 impl Lower<'_> {
@@ -389,6 +389,9 @@ impl Lower<'_> {
         let Some(f) = f else {
             return unsupported(c.func.span(), "this function (only the functions of the file)");
         };
+        if Some(f) == self.main {
+            return unsupported(c.span(), "a call of `main`");
+        }
         self.calls.insert(f);
         let signatures = self.signatures;
         let sig = &signatures[f];
@@ -456,15 +459,18 @@ pub fn file(file: &syn::File) -> Result<File> {
         return unsupported(a.span(), "attributes on a file");
     }
     let mut fns = Vec::new();
+    let mut imports = Imports::default();
     for item in &file.items {
         match item {
             syn::Item::Fn(f) => fns.push(f),
+            syn::Item::Use(u) => imports.add(u)?,
             _ => return unsupported(item.span(), "this item (for now, only functions)"),
         }
     }
     let functions: HashMap<&Ident, FnId> =
         fns.iter().enumerate().map(|(i, f)| (&f.sig.ident, i)).collect();
     let signatures = fns.iter().map(|f| signature(f)).collect::<Result<Vec<_>>>()?;
+    let main = fns.iter().position(|f| f.sig.ident == "main");
     let mut lowered = Vec::new();
     for (f, sig) in fns.iter().zip(&signatures) {
         let mut l = Lower {
@@ -475,6 +481,7 @@ pub fn file(file: &syn::File) -> Result<File> {
             locals: sig.params.clone(),
             scope: (0..sig.params.len()).collect(),
             calls: BTreeSet::new(),
+            main,
         };
         let (body, t) = l.block(&f.block)?;
         l.unify(f.block.span(), t, sig.result)?;
@@ -486,9 +493,10 @@ pub fn file(file: &syn::File) -> Result<File> {
             locals: l.locals,
             body,
             types: l.types,
+            contract: contract(&f.attrs, &imports)?,
+            result: sig.result,
             calls: l.calls.into_iter().collect(),
         });
     }
-    let main = fns.iter().position(|f| f.sig.ident == "main");
     Ok(File { functions: lowered, main })
 }

@@ -6,6 +6,7 @@
 //!
 //! Build: `frontend/rust/build.sh`.
 
+mod contract;
 mod emit;
 mod ir;
 mod lower;

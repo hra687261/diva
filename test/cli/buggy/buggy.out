@@ -23,7 +23,7 @@ the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva prove --check -o prove.lean buggy.ml
-no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+no function has a contract: write one in a `(*@ ... *)` comment after the function
 [exit 1]
 
 $ diva verify buggy.ml

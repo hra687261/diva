@@ -43,7 +43,7 @@ pub enum Cmp {
     Ge,
 }
 
-/// An expression. `returns`: it has a `return` in it.
+/// An expression. `returns`: it has a `return` or a `std::process::exit` in it.
 pub struct Expr {
     pub span: Span,
     pub kind: Kind,
@@ -76,11 +76,10 @@ pub enum Kind {
 impl Expr {
     pub fn new(span: Span, kind: Kind) -> Expr {
         let returns = match &kind {
-            Kind::Return(_) => true,
+            Kind::Return(_) | Kind::Exit(_) => true,
             Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) => false,
             Kind::Assign(_, a)
             | Kind::Update(_, _, a, _)
-            | Kind::Exit(a)
             | Kind::Assert(a) => a.returns,
             Kind::Arith(_, a, b, _) | Kind::Cmp(_, a, b) => a.returns || b.returns,
             Kind::Call(_, args) => args.iter().any(|a| a.returns),
@@ -141,6 +140,9 @@ pub struct Function {
     pub body: Block,
     /// The types found by `lower`.
     pub types: Types,
+    pub contract: Option<Contract>,
+    /// The type of its result.
+    pub result: Ty,
     /// The functions that it calls.
     pub calls: Vec<FnId>,
 }
@@ -148,4 +150,29 @@ pub struct Function {
 pub struct File {
     pub functions: Vec<Function>,
     pub main: Option<FnId>,
+}
+
+/// A term of a contract. Its arithmetic is on integers without bounds.
+pub enum Term {
+    Int(String),
+    Bool(bool),
+    /// A parameter of the function.
+    Var(String),
+    /// The result of the function, in an `ensures`.
+    Result,
+    Arith(Arith, Box<Term>, Box<Term>),
+    Cmp(Cmp, Box<Term>, Box<Term>),
+    And(Box<Term>, Box<Term>),
+    Or(Box<Term>, Box<Term>),
+    Not(Box<Term>),
+}
+
+pub struct Clause {
+    pub span: Span,
+    pub term: Term,
+}
+
+pub struct Contract {
+    pub requires: Vec<Clause>,
+    pub ensures: Vec<Clause>,
 }

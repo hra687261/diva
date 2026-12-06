@@ -1,0 +1,18 @@
+$ diva rust run unit_contract.rs
+()
+[exit 0]
+
+$ diva rust print unit_contract.rs
+(let check_range = (fun a -> (let %requires = (assert (if (0 <= a) then (a <= 100) else false)) in (let b = (let %r = (a * 1000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let _ = (assert (b <= 100000)) in ())))) in (let _ = (check_range 3) in ()))
+[exit 0]
+
+$ diva rust check unit_contract.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean unit_contract.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

@@ -79,13 +79,13 @@ def check (proof : String) : Option String :=
   if proof == "sorry" then some "it uses `sorry`" else none
 
 -- the oracle's proof is accepted
-#guard (Commands.proveOracle (fun _ => (proof ["exact good"] : Id String)) lean check 3 src).code == 0
+#guard (Commands.proveOracle .diva (fun _ => (proof ["exact good"] : Id String)) lean check 3 src).code == 0
 -- a forbidden proof is rejected, and the oracle is asked again
-#guard (Commands.proveOracle (fun _ => (proof ["sorry"] : Id String)) lean check 2 src).out ==
+#guard (Commands.proveOracle .diva (fun _ => (proof ["sorry"] : Id String)) lean check 2 src).out ==
   ["round 1: the oracle proposes a proof of `square₇_body`", "  sorry", "rejected: it uses `sorry`",
    "round 2: the oracle proposes a proof of `square₇_body`", "  sorry", "rejected: it uses `sorry`"]
 -- an answer that isn't in the format is rejected, and the oracle is asked again
-#guard (Commands.proveOracle (fun _ => ("omega" : Id String)) lean check 1 src).out ==
+#guard (Commands.proveOracle .diva (fun _ => ("omega" : Id String)) lean check 1 src).out ==
   ["round 1: the answer of the oracle isn't in the format: the answer is not only JSON"]
 
 /-- The axioms that the theorem `n` uses, other than the standard ones. -/
