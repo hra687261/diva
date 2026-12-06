@@ -71,6 +71,12 @@ round 3: the oracle proposes
 accepted
 
 wrote verify.new
-error: offset 0: unexpected end of input
-[exit 1]
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  the oracle wrote the code of `max`, and Lean proved it
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+[exit 0]
 

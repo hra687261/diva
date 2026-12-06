@@ -460,9 +460,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 ## TODO
 
 - C: array parameters, pointers, structs, `switch`.
-- C: calls to functions defined later and mutual recursion.
+- C: mutual recursion.
 - C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
-- `prove`: divisions by a variable, `void` functions with a contract.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each

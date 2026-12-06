@@ -337,8 +337,9 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     -- clang runs in the folder of the compile command, so it gets the full path of the file
     let path := if f.dir.isNone || (System.FilePath.mk f.path).isAbsolute then f.path
       else (cwd / f.path).toString
+    -- `-x c`: clang reads the file as C, whatever its extension (such as `-o out.new`)
     let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
-      "-Wno-unused-command-line-argument"] ++ f.flags.toArray ++ extra.toArray ++ #[path]
+      "-Wno-unused-command-line-argument"] ++ f.flags.toArray ++ extra.toArray ++ #["-x", "c", path]
     let out ← try IO.Process.output { cmd := "clang", args, cwd := f.dir } catch _ => throw noClang
     -- without clang, the process that would run it fails with this message
     if out.stderr.startsWith "could not execute external process" then throw noClang
