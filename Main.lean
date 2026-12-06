@@ -467,11 +467,13 @@ def fuel (p : Parsed) : Nat :=
 def runWith (l : Lang) (cmd : SourceMap → Commands.Result) : Parsed → IO UInt32 :=
   runWith' l fun sm => pure (cmd sm)
 
+/-- `diva run`. A Rust crate that is a library has no `main`: there is nothing to run. -/
 def runRun (l : Lang) (p : Parsed) : IO UInt32 := do
   if let .rust := l then
     if (← rustCrate p).library then
-      throw (IO.userError "the crate is a library: it has no `main` to run")
-  runWith l (Commands.run (fuel := fuel p) (read := ← reader l p)) p
+      IO.eprintln Lang.rust.nothingToRun
+      return 1
+  runWith l (Commands.run (l := l) (fuel := fuel p) (read := ← reader l p)) p
 
 /-- The result of `reader`, or `none` if `seconds` seconds pass first (no limit if
     `seconds` is `none`). A second task, `timer`, sleeps for `seconds` seconds.

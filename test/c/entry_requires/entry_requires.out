@@ -1,6 +1,6 @@
 $ diva c run entry_requires.c
-<fun>
-[exit 0]
+nothing to run: the program has no `main`
+[exit 1]
 
 $ diva c check entry_requires.c
 no runtime error is possible

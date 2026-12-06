@@ -9,6 +9,11 @@ open Diva Commands
 #guard run (fuel := 1000) "let rec f x = f x in f 0" == { err := ["out of fuel"], code := 1 }
 #guard run (fuel := 1000) "1 +" == { err := ["1:3: parse error"], code := 1 }
 #guard run (fuel := 1000) "let x = 1\n  in x +" == { err := ["2:8: parse error"], code := 1 }
+-- only functions: nothing to run. A value, even a function, is printed.
+#guard run (fuel := 1000) "let f x = x * 2" ==
+  { err := ["nothing to run: the program has no top-level expression (`;; e`)"], code := 1 }
+#guard run (fuel := 1000) "let f x = x * 2\n;; fun x -> x" == { out := ["<fun>"] }
+#guard run (fuel := 1000) "let x = 3 + 4" == { out := ["7"] }
 
 -- `check`: exit code 1 if the program may fail
 #guard check "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }

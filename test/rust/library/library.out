@@ -1,5 +1,5 @@
 $ diva rust run Cargo.toml
-error: the crate is a library: it has no `main` to run
+nothing to run: the program has no `main`
 [exit 1]
 
 $ diva rust print Cargo.toml

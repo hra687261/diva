@@ -1,6 +1,6 @@
 $ diva run ref_prove.ml
-<fun>
-[exit 0]
+nothing to run: the program has no top-level expression (`;; e`)
+[exit 1]
 
 $ diva check ref_prove.ml
 no runtime error is possible

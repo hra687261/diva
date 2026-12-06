@@ -1,0 +1,26 @@
+$ diva ocaml run no_main.ml
+nothing to run: the program has no top-level expression (`let () = ...` or `;; e`)
+[exit 1]
+
+$ diva ocaml check no_main.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt no_main.ml
+(let twice = (fun x -> (let %r = (2 * x) in %r)) in twice)
+[exit 0]
+
+$ diva ocaml hints no_main.ml
+x#6 : ⊥
+[exit 0]
+
+$ diva ocaml cert --check no_main.ml
+[diva] running Lean on no_main.lean
+wrote no_main.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean no_main.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

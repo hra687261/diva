@@ -60,16 +60,31 @@ def withParse (sm : SourceMap) (cmd : Expr → Result) (read : Reader := parseIt
   | .ok e => cmd e
   | .error e => parseError sm e
 
-/-- `diva run`: parse the program `sm`, run it, and print the value it returns. If
-    the run fails, or goes deeper than `fuel` (option `--fuel`), print why and exit with
-    code 1. -/
-def run (sm : SourceMap)
+/-- The program `items` has nothing to run: it has no top-level expression (the frontends
+    make one of `main` in C and Rust), and its last item defines a function. -/
+def nothingToRun (items : List Item) : Bool :=
+  let defsFn : Item → Bool
+    | .decl (.recFn ..) _ _ | .decl (.val _ (.lam ..)) _ _ => true
+    | _ => false
+  let isExpr : Item → Bool
+    | .expr .. => true
+    | _ => false
+  !items.any isExpr && (items.getLast?.map defsFn).getD false
+
+/-- `diva run`: parse the program `sm`, in the language `l`, run it, and print the value
+    it returns. If the run fails, or goes deeper than `fuel` (option `--fuel`), print why
+    and exit with code 1. A program with nothing to run (`nothingToRun`) is an error. -/
+def run (sm : SourceMap) (l : Lang := .diva)
     (read : Reader := parseItemsLoc) (fuel : Nat) : Result :=
-  withParse sm (read := read) fun e =>
-    match eval fuel [] [] e with
-    | .ok v _ => { out := [toString v] }
-    | .err k _ => { err := [s!"runtime error: {ppErr k}"], code := 1 }
-    | .outOfFuel => { err := ["out of fuel"], code := 1 }
+  match read.items sm.text with
+  | .error e => parseError sm e
+  | .ok items =>
+    if nothingToRun items then { err := [l.nothingToRun], code := 1 }
+    else withParse sm (read := read) fun e =>
+      match eval fuel [] [] e with
+      | .ok v _ => { out := [toString v] }
+      | .err k _ => { err := [s!"runtime error: {ppErr k}"], code := 1 }
+      | .outOfFuel => { err := ["out of fuel"], code := 1 }
 
 /-- `diva print`: parse the program `sm`, and print it as DIVA reads it: one expression,
     where the `requires` of the contracts are `assert`s. -/

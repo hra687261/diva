@@ -1,0 +1,16 @@
+$ diva rust run no_main.rs
+nothing to run: the program has no `main`
+[exit 1]
+
+$ diva rust print no_main.rs
+(let twice = (fun x -> (let %r = (2 * x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in twice)
+[exit 0]
+
+$ diva rust check no_main.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust prove --check -o prove.lean no_main.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

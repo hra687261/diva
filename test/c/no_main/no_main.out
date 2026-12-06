@@ -1,0 +1,26 @@
+$ diva c run no_main.c
+nothing to run: the program has no `main`
+[exit 1]
+
+$ diva c check no_main.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt no_main.c
+(let twice = (fun x -> (let %r = (2 * x) in %r)) in twice)
+[exit 0]
+
+$ diva c hints no_main.c
+x#6 : ⊥
+[exit 0]
+
+$ diva c cert --check no_main.c
+[diva] running Lean on no_main.lean
+wrote no_main.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean no_main.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

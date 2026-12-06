@@ -7,7 +7,8 @@
 # skipped, and so is a program with a comment `// rdiff: reason`, where DIVA and Rust differ
 # on purpose. A program that rustc rejects fails: the Rust frontend assumes that rustc
 # accepts it. The programs may use `diva-contracts`, which `frontend/rust/build.sh` builds.
-# A library (a test whose `Cargo.toml` has a `[lib]`) is only compiled: it has no `main`.
+# A library (a test whose `Cargo.toml` has a `[lib]`, or a file without `main`) is only
+# compiled: it has nothing to run.
 # Run from the repository root, with rustc (`nix develop`).
 set -u
 diva_exe=$PWD/.lake/build/bin/diva
@@ -20,7 +21,16 @@ for test in test/rust/*/*.rs; do
   [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.rs}")" ] || continue
   kind=bin
   if grep -q "^\[lib\]" "$(dirname "$test")/Cargo.toml" 2>/dev/null; then kind=lib; fi
-  if ! err=$(rustc --edition 2024 --crate-type $kind -L "$contracts" --extern diva_contracts -o "$exe" "$test" 2>&1); then
+  compile() {
+    rustc --edition 2024 --crate-type $kind -L "$contracts" --extern diva_contracts -o "$exe" "$test" 2>&1
+  }
+  ok=true
+  if ! err=$(compile); then
+    ok=false
+    # a file without `main` (rustc's error E0601) is a library
+    case "$err" in *"error[E0601]"*) kind=lib; err=$(compile) && ok=true ;; esac
+  fi
+  if ! $ok; then
     echo "FAIL $test: rustc rejects it"
     echo "$err"
     fails=$((fails + 1))

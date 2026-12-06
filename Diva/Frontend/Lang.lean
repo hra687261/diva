@@ -24,4 +24,11 @@ def Lang.contractPlace : Lang → String
   | .c => "in a `/*@ ... */` comment before the function"
   | .rust => "in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function"
 
+
+/-- The error of `run` on a program with nothing to run, in the language `l`. -/
+def Lang.nothingToRun : Lang → String
+  | .c | .rust => "nothing to run: the program has no `main`"
+  | .ocaml => "nothing to run: the program has no top-level expression (`let () = ...` or `;; e`)"
+  | .diva => "nothing to run: the program has no top-level expression (`;; e`)"
+
 end Diva
