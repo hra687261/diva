@@ -40,16 +40,19 @@ $ diva spec --oracle ./llm.sh --lean prove.lean -o calls.new calls.ml
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
   double: (*@ r = double x
     ensures r >= 0 *)
-rejected by Lean
-  `double` may not meet its contract
+rejected `double`: Lean can't prove that the function meets it
 round 2: the oracle proposes
   double: (*@ r = double x
     requires x >= 0
     ensures r >= 0 *)
-accepted
+accepted: `double`
+
+1 of 1 functions have a proved contract: `double`.
+Lean proves the whole program.
 
 wrote calls.new
 [exit 0]

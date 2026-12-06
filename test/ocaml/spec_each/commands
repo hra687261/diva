@@ -1,0 +1,1 @@
+spec --oracle ./llm.sh --rounds 2 --lean prove.lean -o spec_each.new

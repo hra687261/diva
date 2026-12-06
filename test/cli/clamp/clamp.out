@@ -29,15 +29,18 @@ $ diva spec --oracle ./llm.sh --lean prove.lean -o clamp.new clamp.ml
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 && r >= x *)
-rejected by Lean
-  `clamp` may not meet its contract
+rejected `clamp`: Lean can't prove that the function meets it
 round 2: the oracle proposes
   clamp: (*@ r = clamp x
     ensures r >= 0 && r <= 100 *)
-accepted
+accepted: `clamp`
+
+1 of 1 functions have a proved contract: `clamp`.
+Lean proves the whole program.
 
 warning: the oracle wrote all the contracts. Read them to know what is proved.
 

@@ -308,7 +308,8 @@ def proveOracle [Monad m] (oracle : String → m String) (lean : String → m (O
       `sm`.
     - `save`: saves the accepted program, and gives the lines to print. By default, the
       program.
-    Exit code 1 if no answer is accepted. -/
+    Exit code 1 if a function is left without a contract, or if Lean can't prove the
+    program. -/
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
@@ -332,7 +333,8 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       let warning := if ContractOracle.noContract items then
           ["", "warning: the oracle wrote all the contracts. Read them to know what is proved."]
         else []
-      return { out := r.log ++ warning ++ (← save prog) }
+      let out := r.log ++ warning ++ (← save prog)
+      if r.complete then return { out } else return { out, err := [r.errors], code := 1 }
     | none => return { out := r.log, err := [r.errors], code := 1 }
 
 /-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `sm`, the

@@ -83,14 +83,17 @@ $ diva c spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.c
 [diva] running Lean on prove.lean
 [diva] asking the oracle `./llm.sh` (question 2)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
   count: /*@ ensures \result == n; */
-rejected by Lean
-  `count` may not meet its contract
+rejected `count`: Lean can't prove that the function meets it
 round 2: the oracle proposes
   count: /*@ requires 0 <= n && n <= 1000;
     ensures \result == n; */
-accepted
+accepted: `count`
+
+1 of 1 functions have a proved contract: `count`.
+Lean proves the whole program.
 
 wrote spec.new
 [exit 0]

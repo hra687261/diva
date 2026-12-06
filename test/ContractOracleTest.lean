@@ -26,27 +26,41 @@ def src := "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)
 #guard changes (source src) (source "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x") ==
   none
 
-/-- A mock Lean, without IO: it accepts every file. -/
+/-- A mock Lean, without IO, that proves every theorem. -/
 def lean (_ : String) : Id (Option String) := none
 
--- accepted: each contract goes after its function
+-- one question for all the functions. Each contract goes after its function.
 #guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)"),
     ("b", "(*@ ensures result = x *)")] : Id String)) lean 1 src).out ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "  b: (*@ ensures result = x *)",
-   "accepted", "",
+   "accepted: `a`, `b`", "", "2 of 2 functions have a proved contract: `a`, `b`.",
+   "Lean proves the whole program.", "",
    "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\n(*@ ensures result = x *)\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
--- an answer that isn't only JSON is rejected, and the oracle is asked again
+-- an answer that isn't only JSON is rejected
 #guard (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
-  ["round 1: the answer of the oracle is wrong: the answer is not only JSON"]
--- a contract for a function that already has one is rejected
+  ["round 1: the answer of the oracle is wrong: the answer is not only JSON", "",
+   "No contract was accepted for `a`, `b`."]
+-- a contract for a function that wasn't asked for is rejected
 #guard (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
-    lean 1 src).out ==
-  ["round 1: the answer of the oracle is wrong: `c` isn't a function without a contract"]
+    lean 1 src).out.take 1 ==
+  ["round 1: the answer of the oracle is wrong: `c` isn't one of the functions asked for"]
+-- the contract of `a` is kept, though `b` gets none. The exit code is 1. The contract of
+-- `a` has no `ensures`: the summary says so.
+/-- The oracle answers only for `a`. -/
+def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
+#guard (Commands.specOracle onlyA lean 1 src).out ==
+  ["round 1: the oracle proposes", "  a: (*@ requires x >= 0 *)", "accepted: `a`", "",
+   "1 of 2 functions have a proved contract: `a`.",
+   "These contracts say nothing about the result (no `ensures`): `a`.",
+   "No contract was accepted for `b`.", "Lean proves the whole program.", "",
+   "let a x = x\n(*@ requires x >= 0 *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
+#guard (Commands.specOracle onlyA lean 1 src).code == 1
 -- no contract: the oracle writes the contracts of all the functions, with a warning
 #guard (toSpecify (items "let f x = x\nlet g x = f x\n;; g 1")).map (·.name) == ["f", "g"]
 #guard (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
     lean 1 "let f x = x").out ==
-  ["round 1: the oracle proposes", "  f: (*@ ensures result = x *)", "accepted", "",
+  ["round 1: the oracle proposes", "  f: (*@ ensures result = x *)", "accepted: `f`", "",
+   "1 of 1 functions have a proved contract: `f`.", "Lean proves the whole program.", "",
    "warning: the oracle wrote all the contracts. Read them to know what is proved.", "",
    "let f x = x\n(*@ ensures result = x *)"]
 #guard (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err ==
@@ -60,7 +74,7 @@ def lean (_ : String) : Id (Option String) := none
 
 -- the edited program is read by `reread`: an error of the frontend rejects the answer
 #guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
-    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out ==
+    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out.take 3 ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "rejected: DIVA can't read the program"]
 
 /-- `s` contains `part`. -/

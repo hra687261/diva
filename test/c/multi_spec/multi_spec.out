@@ -44,10 +44,14 @@ where
 $ diva c spec --oracle ./llm.sh --lean prove.lean -o - multi_spec.c lib.c
 [diva] asking the oracle `./llm.sh` (question 1)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
   inc: /*@ requires 0 <= x && x < 100;
     ensures \result == x + 1; */
-accepted
+accepted: `inc`
+
+1 of 1 functions have a proved contract: `inc`.
+Lean proves the whole program.
 
 `multi_spec.c`:
 

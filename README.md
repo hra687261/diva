@@ -209,29 +209,37 @@ $ .lake/build/bin/diva ocaml spec --quiet --oracle test/ocaml/spec/llm.sh -o spe
 round 1: the oracle proposes
   double: (*@ r = double x
     ensures r = x + x *)
-rejected by Lean
-  `double` may not meet its contract
+rejected `double`: Lean can't prove that the function meets it
 round 2: the oracle proposes
   double: (*@ r = double x
     requires 0 <= x && x <= 2000
     ensures r = x + x *)
-accepted
+accepted: `double`
+
+1 of 1 functions have a proved contract: `double`.
+Lean proves the whole program.
 
 wrote spec.ml
 ```
-The first contract is rejected because `x + x` may overflow without a bound on `x`. The
-accepted contract is written after `double`, in `spec.ml`.
+`spec` asks for all the missing contracts and Lean checks each contract on its own.
+DIVA keeps each one that Lean proves, and asks again for the others. Then Lean checks
+the whole program. Here the first contract is rejected because `x + x` may overflow
+without a bound on `x`. The accepted contract is written after `double`, in `spec.ml`.
 
 With Claude Code:
 ```
 $ .lake/build/bin/diva ocaml spec --oracle "claude -p" -o spec.ml test/ocaml/spec/spec.ml
 [diva] asking the oracle `claude -p` (question 1)
 [diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
+[diva] running Lean on /tmp/tmp.XXXXXXXX/prove.lean
 round 1: the oracle proposes
   double: (*@ r = double x
     requires 0 <= x && x <= 2000
     ensures r = x + x *)
-accepted
+accepted: `double`
+
+1 of 1 functions have a proved contract: `double`.
+Lean proves the whole program.
 
 wrote spec.ml
 ```

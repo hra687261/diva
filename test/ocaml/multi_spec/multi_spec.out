@@ -49,9 +49,13 @@ where
 $ diva ocaml spec --oracle ./llm.sh --lean prove.lean -o - lib.ml multi_spec.ml
 [diva] asking the oracle `./llm.sh` (question 1)
 [diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
 round 1: the oracle proposes
   Lib.inc: (*@ r = inc x requires 0 <= x && x < 100 ensures r = x + 1 *)
-accepted
+accepted: `Lib.inc`
+
+1 of 1 functions have a proved contract: `Lib.inc`.
+Lean proves the whole program.
 
 `lib.ml`:
 

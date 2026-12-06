@@ -78,17 +78,19 @@ wrote verify.new
 [diva] running Lean on verify.lean
 [diva] asking the oracle `./llm.sh` (question 3)
 [diva] running Lean on verify.lean
+[diva] running Lean on verify.lean
 round 1: the oracle proposes
   abs: (*@ r = abs x
     ensures r >= 0 *)
-rejected by Lean
-  `abs` may not meet its contract
-  `dist` may not meet its contract
+rejected `abs`: Lean can't prove that the function meets it
 round 2: the oracle proposes
   abs: (*@ r = abs x
     requires x > -10000
     ensures r >= 0 && (r = x || r = -x) *)
-accepted
+accepted: `abs`
+
+1 of 1 functions have a proved contract: `abs`.
+Lean proves the whole program.
 
 wrote verify.new
 no runtime error is possible

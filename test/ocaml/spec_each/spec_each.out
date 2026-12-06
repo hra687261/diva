@@ -1,0 +1,97 @@
+$ diva ocaml run spec_each.ml
+()
+[exit 0]
+
+$ diva ocaml check spec_each.ml
+no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt spec_each.ml
+(let inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let double = (fun x -> (let %r = (x + x) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let quad = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (double (double (inc x))))) in (let _ = (quad 3) in ()))))
+[exit 0]
+
+$ diva ocaml hints spec_each.ml
+x#6 : 3
+x#9 : [4, 4611686018427387903]
+x#12 : 3
+[exit 0]
+
+$ diva ocaml cert --check spec_each.ml
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean spec_each.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`inc` may fail, or break a `requires` or a loop invariant
+`double` may fail, or break a `requires` or a loop invariant
+`quad` may not meet `ensures r >= 4`
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 4611686018427387903
+where
+ a := x₆
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -4611686018427387906
+where
+ a := x₆
+prove.lean:58:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2305843009213693952
+where
+ a := x₉
+prove.lean:58:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -2305843009213693953
+where
+ a := x₉
+prove.lean:85:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ 3
+  0 ≤ a ≤ 1000
+where
+ a := x₁₂
+ b := a✝¹
+[exit 1]
+
+$ diva ocaml spec --oracle ./llm.sh --rounds 2 --lean prove.lean -o spec_each.new spec_each.ml
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  double: (*@ r = double x ensures r = x + x *)
+  inc: (*@ r = inc x requires 0 <= x && x <= 1000 ensures r = x + 1 *)
+rejected `double`: Lean can't prove that the function meets it
+accepted: `inc`
+round 2: the answer of the oracle is wrong: `inc` isn't one of the functions asked for
+
+1 of 2 functions have a proved contract: `inc`.
+No contract was accepted for `double`.
+Lean can't prove the whole program:
+  `double` may not meet its contract
+  `quad` may not meet its contract
+
+wrote spec_each.new
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2305843009213693952
+where
+ a := x₁₀
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ -2305843009213693953
+where
+ a := x₁₀
+prove.lean:84:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ 3
+  0 ≤ a ≤ 1000
+where
+ a := x₁₃
+ b := a✝¹
+
+[exit 1]
+
