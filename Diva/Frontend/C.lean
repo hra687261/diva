@@ -185,6 +185,28 @@ def isCond (t : Json) : Bool :=
   | "UnaryOperator", some "!" => true
   | _, _ => false
 
+/-- The children of `t`, if `t` is a node of the kind `k`. -/
+def kids? (k : String) (t : Json) : Option (List Json) :=
+  if kind t == k then some (inner t) else none
+
+/-- The condition `c` of `assert(c)` from `<assert.h>`, if `t` is its expansion by glibc:
+    `((void) sizeof ((c) ? 1 : 0), __extension__ ({ if (c) ; else __assert_fail(...); }))`. -/
+def assertCond? (t : Json) : Option Json := do
+  let [comma] ← kids? "ParenExpr" t | none
+  guard (str comma "opcode" == some ",")
+  let [cast, ext] ← kids? "BinaryOperator" comma | none
+  let [size] ← kids? "CStyleCastExpr" cast | none
+  guard (kind size == "UnaryExprOrTypeTraitExpr")
+  guard (str ext "opcode" == some "__extension__")
+  let [se] ← kids? "UnaryOperator" ext | none
+  let [block] ← kids? "StmtExpr" se | none
+  let [s] ← kids? "CompoundStmt" block | none
+  let [c, skip, fail] ← kids? "IfStmt" s | none
+  guard (kind skip == "NullStmt")
+  let callee :: _ ← kids? "CallExpr" fail | none
+  guard (calleeName callee == some "__assert_fail")
+  return c
+
 /-- `if c then a else b`, with the positions of `t`. -/
 def ite (t : Json) (c a b : Src.LExpr) : Src.LExpr := node t (.ite c.expr a.expr b.expr) [c, a, b]
 
@@ -466,6 +488,9 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
       let write := node t (.set arr.expr idx.expr v.expr) [arr, idx, v]
       return letin t "_" (letin t "%i" (← expr env i) write) (← k env)
     | _, _ => unsupported l "an assignment to this"
+  if let some c := assertCond? t then
+    let c ← cond env c
+    return letin t "_" (node t (.assert c.expr) [c]) (← k env)
   match kind t, str t "opcode", inner t with
   | "BinaryOperator", some "=", [l, r] =>
     let r ← expr env r

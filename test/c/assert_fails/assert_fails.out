@@ -1,0 +1,24 @@
+$ diva c run assert_fails.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c check assert_fails.c
+assert_fails.c:6:3-8: `assert` may fail (in the call `f(7)`)
+[exit 1]
+
+$ diva c opt assert_fails.c
+(let f = (fun x -> (let _ = (assert (x < 5)) in x)) in (f 7))
+[exit 0]
+
+$ diva c hints assert_fails.c
+x#6 : 7
+[exit 0]
+
+$ diva c cert --check assert_fails.c
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean assert_fails.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

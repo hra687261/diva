@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Differential tests of `diva c`: each program `test/c/<folder>/<name>.c` is compiled by
 # clang with UBSan, which stops the program on undefined behaviour (an overflow, a division
-# by zero, ...). `diva c run` must then stop with a runtime error, or else give the same exit
-# code, modulo 256. A program that clang or DIVA doesn't run is skipped, and so is a program
+# by zero, ...), and glibc stops it on a failed `assert`. `diva c run` must then stop with a
+# runtime error, or else give the same exit code, modulo 256. A program that clang or DIVA doesn't run is skipped, and so is a program
 # with a comment `// cdiff: reason`, where DIVA and C differ on purpose. The other `.c`
 # files of the folder are more files of the program.
 # Run from the repository root, with clang (`nix develop`).
@@ -33,7 +33,7 @@ for test in test/c/*/*.c; do
   clang -w -fsanitize=undefined -fno-sanitize-recover=all -o "$exe" "${files[@]}" 2>/dev/null ||
     continue
   if err=$("$exe" 2>&1 >/dev/null); then native=0; else native=$?; fi
-  case "$err" in *"runtime error"*) native=error ;; esac
+  case "$err" in *"runtime error"* | *"Assertion \`"*"' failed."*) native=error ;; esac
   checked=$((checked + 1))
   if [ "$native" = "$diva" ]; then
     echo "ok   $test: $diva"
