@@ -1,0 +1,31 @@
+$ diva c run nonzero.c
+3
+[exit 0]
+
+$ diva c check nonzero.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt nonzero.c
+(let safe_div = (fun a -> (fun b -> (if (b = 0) then 0 else (let %r = (a / b) in %r)))) in ((safe_div 7) 2))
+[exit 0]
+
+$ diva c hints nonzero.c
+a#6 : 7
+b#7 : 2
+[exit 0]
+
+$ diva c cert --check nonzero.c
+[diva] running Lean on nonzero.lean
+wrote nonzero.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean nonzero.c
+no function has a contract: write one in a `(*@ ... *)` comment after an OCaml function, or in a `/*@ ... */` comment before a C function
+[exit 1]
+
+$ diva c check --entry safe_div nonzero.c
+nonzero.c:5:10-14: `a / b`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
+[exit 1]
+

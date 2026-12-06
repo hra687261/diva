@@ -93,8 +93,8 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
   | .ite c t e =>
     let ac := aevalM true ext H σ c
     claims ext H C σ c ++
-      (if ac.tt then ((σ.assume c true).map (claims ext H C · t)).getD [] else []) ++
-      (if ac.ff then ((σ.assume c false).map (claims ext H C · e)).getD [] else [])
+      (if ac.tt then (σ.cases c true).flatMap (claims ext H C · t) else []) ++
+      (if ac.ff then (σ.cases c false).flatMap (claims ext H C · e) else [])
   -- a value written to the store: a claim on the contents of each site written to
   | .ref site v => (.cell site, (aevalM true ext H σ v).flat) :: claims ext H C σ v
   | .alloc site n v =>

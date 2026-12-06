@@ -195,11 +195,16 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
       diagnose H joins place code call ((f, vf) :: σ) e2 (l.kid 1)
   | σ, .ite c t e, l =>
     let vc := aevalExt H σ c
+    -- each branch is analysed in each case of `AEnv.cases`. Identical messages are kept once.
     diagnose H joins place code call σ c (l.kid 0) ++
       (if vc.within Flat.anyBool then []
        else [msg (l.kid 0) s!"{snippet code c (l.kid 0)} may not be a boolean ({vc})"]) ++
-      (if vc.tt then ((σ.assume c true).map (diagnose H joins place code call · t (l.kid 1))).getD [] else []) ++
-      (if vc.ff then ((σ.assume c false).map (diagnose H joins place code call · e (l.kid 2))).getD [] else [])
+      (if vc.tt then
+        ((σ.cases c true).flatMap (diagnose H joins place code call · t (l.kid 1))).eraseDups
+       else []) ++
+      (if vc.ff then
+        ((σ.cases c false).flatMap (diagnose H joins place code call · e (l.kid 2))).eraseDups
+       else [])
   | σ, e@(.assert c), l =>
     let vc := aevalExt H σ c
     diagnose H joins place code call σ c (l.kid 0) ++

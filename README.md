@@ -463,6 +463,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   (`a[i]`), and have no `\old` or `assigns`.
 - `check`: narrow the values after a `requires`, and avoid copying the code after each
   `if` (its size doubles with each `if`).
+- `check`: unions of intervals, to keep `x ≠ y` after an `if` (the analysis now splits
+  the branch into `x < y` and `y < x`).
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.

@@ -18,18 +18,6 @@ open AbsDomain NumDomain
 
 variable {A : Type} [NumDomain A]
 
-theorem within_mem {a : AVal A} {k : Flat A} {v : Value} (hw : a.within k = true)
-    (h : a.mem v) : k.mem v :=
-  Flat.mem_leq (AVal.mem_flat h) hw
-
-theorem int_of_within {a : AVal A} {v : Value} (hw : a.within Flat.ints = true)
-    (h : a.mem v) : ∃ n, v = .int n := by
-  have hm := within_mem hw h
-  cases v
-  case int n => exact ⟨n, rfl⟩
-  case bool b => cases b <;> simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
-  all_goals simp [Flat.mem, Flat.ints, Flat.ofInt, Flat.bot] at hm
-
 theorem bool_of_within {a : AVal A} {v : Value} (hw : a.within Flat.anyBool = true)
     (h : a.mem v) : ∃ b, v = .bool b := by
   have hm := within_mem hw h
@@ -248,15 +236,20 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     intro H σ k hσ hB hr
     -- the `then` branch can be taken, and it fails
     have htt : (aevalM false false H σ _).tt = true := AVal.mem_tt (aeval_sound hσ hB hc)
-    obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
-    have hft := iht (H := H) hdt (AEnv.assume_bound hB hst) hr
-    simp [mayFail, mayFailM, htt, hst, hft]
+    obtain ⟨σt, hst, hdt⟩ := σ.cases_sound hσ hc
+    have hft := iht (H := H) hdt (AEnv.cases_bound hB hst) hr
+    -- the case `σt` fails, so one of the cases does
+    have hany : (σ.cases _ true).any (mayFailM false false H · _) = true :=
+      List.any_eq_true.mpr ⟨σt, hst, hft⟩
+    simp [mayFail, mayFailM, htt, hany]
   | ifF hc _ _ ihe =>
     intro H σ k hσ hB hr
     have hff : (aevalM false false H σ _).ff = true := AVal.mem_ff (aeval_sound hσ hB hc)
-    obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
-    have hfe := ihe (H := H) hde (AEnv.assume_bound hB hse) hr
-    simp [mayFail, mayFailM, hff, hse, hfe]
+    obtain ⟨σe, hse, hde⟩ := σ.cases_sound hσ hc
+    have hfe := ihe (H := H) hde (AEnv.cases_bound hB hse) hr
+    have hany : (σ.cases _ false).any (mayFailM false false H · _) = true :=
+      List.any_eq_true.mpr ⟨σe, hse, hfe⟩
+    simp [mayFail, mayFailM, hff, hany]
   | ifNotBool hc hv =>
     intro H σ k hσ hB hr
     simp [mayFail, mayFailM, not_within_bool (aeval_sound hσ hB hc) hv]

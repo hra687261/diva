@@ -11,7 +11,7 @@ $ diva c opt weak_recursion.c
 [exit 0]
 
 $ diva c hints weak_recursion.c
-n#7 : [-1, 10]
+n#7 : [0, 10]
 $sum#6 : [0, 2147483647]
 [exit 0]
 
