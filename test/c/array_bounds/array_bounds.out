@@ -4,8 +4,14 @@ runtime error: index out of bounds
 
 $ diva c check array_bounds.c
 array_bounds.c:7:10-13: `a[i]`: the index ([0, 5]) may be out of bounds (length: 5)
+    7 |     s += a[i];
+      |          ^^^^
 array_bounds.c:7:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 2147483652])
+    7 |     s += a[i];
+      |     ^^^^^^^^^
 array_bounds.c:6:3-8:3: `for (int i = 0; i <= 5; i++) { s += a[i]; }`: the function called may fail
+    6 |   for (int i = 0; i <= 5; i++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt array_bounds.c

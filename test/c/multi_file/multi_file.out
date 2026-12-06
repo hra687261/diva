@@ -4,8 +4,14 @@ $ diva c run multi_file.c counter.c
 
 $ diva c check multi_file.c counter.c
 multi_file.c:12:3-8: `tick()`: may break `requires 0 <= count && count < 100` at counter.c:6:5-38 (count: ref !0)
+   12 |   tick();
+      |   ^^^^^^
 counter.c:9:11-19: `count + 1`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
+    9 |   count = count + 1;
+      |           ^^^^^^^^^
 multi_file.c:13:10-20: `next(count)`: may break `requires 0 <= x && x < 1000` at multi_file.c:5:5-31 (x: [10, 2147483647])
+   13 |   return next(count);
+      |          ^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt multi_file.c counter.c

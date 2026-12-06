@@ -69,6 +69,8 @@ After `make`:
 ```
 $ .lake/build/bin/diva check test/cli/buggy/buggy.ml
 test/cli/buggy/buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
+    7 | let average l = sum l / count l
+      |                 ^^^^^^^^^^^^^^^
 ```
 
 In C, with contracts in ACSL, as in [contracts.c](test/c/contracts/contracts.c):
@@ -134,6 +136,8 @@ fn main() {
 ```
 $ .lake/build/bin/diva rust check test/rust/bad_call/bad_call.rs
 test/rust/bad_call/bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at test/rust/bad_call/bad_call.rs:7:12-30 (x: 2000)
+   14 |     twice(2000);
+      |     ^^^^^^^^^^^
 ```
 When Lean rejects the proofs of `prove`, these messages are printed before Lean's errors.
 
@@ -150,6 +154,8 @@ let rec sum n = if n <= 0 then 0 else n + sum (n - 1)
 ```
 ```
 wrong_contract.ml:5:5-17: `sum` may not meet `ensures r > 0`
+    5 |     ensures r > 0 *)
+      |     ^^^^^^^^^^^^^
 ```
 If the body may fail, or break a `requires` or a loop invariant, `prove` says so instead.
 
@@ -475,6 +481,10 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   relations between variables (`a != b ==> a - b != 0`).
 - `check`: say that an `assert` always fails, instead of may fail, once the analysis
   behind its messages is proved.
+- Messages: underline the condition of an `assert` (`x != 0` in `assert(x != 0)`), not
+  the name `assert`.
+- Messages: when the problem is with a function, underline its name or its whole line,
+  not only the first character of the line.
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.

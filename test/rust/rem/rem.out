@@ -8,6 +8,8 @@ $ diva rust print rem.rs
 
 $ diva rust check rem.rs
 rem.rs:4:5-9: `a % b`: may overflow 32-bit integers (result: 2147483648) (in the call `rem(min, -1)`)
+    4 |     a % b
+      |     ^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean rem.rs

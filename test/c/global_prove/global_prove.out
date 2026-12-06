@@ -4,7 +4,11 @@ $ diva c run global_prove.c
 
 $ diva c check global_prove.c
 global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
+   41 |   tick();
+      |   ^^^^^^
 global_prove.c:11:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
+   11 |   count++;
+      |   ^^^^^^^
 [exit 1]
 
 $ diva c opt global_prove.c
@@ -32,6 +36,8 @@ $ diva c prove --check -o prove.lean global_prove.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
+   41 |   tick();
+      |   ^^^^^^
 `twice` may fail, or break a `requires` or a loop invariant
 prove.lean:121:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

@@ -51,7 +51,7 @@ structure Result where
 
 /-- The error `e` of a frontend on the program `sm`, with its file, line and column. -/
 def parseError (sm : SourceMap) (e : SrcError) : Result :=
-  { err := [sm.error e], code := 1 }
+  { err := sm.errorLines e, code := 1 }
 
 /-- The result of `cmd` on the program that `read` reads in `sm`, or the error. -/
 def withParse (sm : SourceMap) (cmd : Expr → Result) (read : Reader := parseItemsLoc) :
@@ -123,7 +123,7 @@ def check (sm : SourceMap)
   | .ok (⟨e, l⟩, σ, joins) =>
     let H := inferHints σ e (depth := depth)
     let msgs := Report.report σ e (l := l) (place := sm.format) (code := sm.code)
-      (depth := depth) (fuel := fuel) (joins := joins)
+      (excerpt := sm.excerpt) (depth := depth) (fuel := fuel) (joins := joins)
     let fails := Report.mayFailUnproved σ e (depth := depth) (fuel := fuel) (joins := joins)
     { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
@@ -162,7 +162,7 @@ def brokenRequires (sm : SourceMap)
   | .error _ => []
   | .ok (⟨e, l⟩, σ, joins) =>
     Report.brokenRequires σ e (l := l) (place := sm.format) (code := sm.code)
-      (depth := depth) (fuel := fuel) (joins := joins)
+      (excerpt := sm.excerpt) (depth := depth) (fuel := fuel) (joins := joins)
 
 /-- `diva check --oracle`: parse the program `sm`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
@@ -184,7 +184,7 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : So
         [if r.accepted then "accepted" else "rejected"]
     let fixed := (rs.getLast?.map (·.hints)).getD []
     let H := inferHints σ e fixed (depth := depth)
-    let msgs := Report.report σ e fixed l (sm.format) (sm.code) depth fuel joins
+    let msgs := Report.report σ e fixed l (sm.format) (sm.code) depth fuel joins sm.excerpt
     let fails := Report.mayFailUnproved σ e fixed depth fuel joins
     return { out := shown ++ msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
@@ -295,9 +295,9 @@ def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
   (checks.map (·.fn)).eraseDups.flatMap fun f =>
     let mine := failed.filter (·.fn == f)
     if mine.any (·.clause.isNone) then [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
-    else mine.filterMap fun c => c.clause.map fun
-      | (_, some sp) => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`"
-      | (t, none) => s!"`{f}` may not meet `ensures {condText (t.toExpr)}`"
+    else mine.flatMap fun c => (c.clause.map fun
+      | (_, some sp) => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`" :: sm.excerpt sp
+      | (t, none) => [s!"`{f}` may not meet `ensures {condText (t.toExpr)}`"]).getD []
 
 /-- `diva prove --oracle`: build the Lean file of `sm` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with

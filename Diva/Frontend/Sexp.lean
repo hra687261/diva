@@ -256,14 +256,15 @@ def noPos (x : Except String α) : Except SrcError α := x.mapError fun msg => {
     starts at the given byte in a program of several files. -/
 def spec : List Sexp → Except SrcError (Option Src.Spec)
   | [] => .ok none
-  -- the spans of the `ensures` are in the text of the contract, not in the file
-  | [.str s] => (parseSpec s).map fun sp => some { sp with ensuresSpans := [] }
+  -- the frontend puts spaces before the contract in `s`, so its bytes are those of its file
+  | [.str s] => (parseSpec s).map some
   | [.str s, start] => do
     let start ← noPos (nat start)
     -- the bytes of the contract are in its file, which starts at the byte `start`
     let sp ← (spec [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
     let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
-    return sp.map fun sp => { sp with requiresSpans := sp.requiresSpans.map shift }
+    return sp.map fun sp => { sp with requiresSpans := sp.requiresSpans.map shift,
+                                      ensuresSpans := sp.ensuresSpans.map shift }
   | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
 
 /-- A type, as the frontend writes it (`Ty`). -/

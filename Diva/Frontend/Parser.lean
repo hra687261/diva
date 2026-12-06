@@ -545,12 +545,16 @@ def clause : P (Bool × Src.Term × Span) := do
   (do keyword "requires"; let t ← term; return (true, t, ← spanFrom s)) <|>
   (do keyword "ensures"; let t ← term; return (false, t, ← spanFrom s))
 
+/-- The clauses of a contract, up to its `*)`. A clause that fails is an error where it
+    fails, not at its start. -/
+partial def clauses : P (List (Bool × Src.Term × Span)) :=
+  (do symbol "*)"; return []) <|> (do let c ← clause; return c :: (← clauses))
+
 /-- A contract `(*@ r = f x requires ... ensures ... *)`. The header is optional. -/
 def specComment : P Src.Spec := do
   symbol "(*@"
   let header ← option? specHeader
-  let clauses := (← takeMany clause).toList
-  symbol "*)"
+  let clauses ← clauses
   let (result, name, params) := match header with
     | some (r, f, xs) => (r, some f, xs)
     | none => ("result", none, [])

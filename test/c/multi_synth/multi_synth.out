@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva c check multi_synth.c lib.c
 lib.c:7:18-31: `{ assert(0); }` may fail (in the call `twice(4)`)
+    7 | int twice(int x) { assert(0); }
+      |                  ^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt multi_synth.c lib.c

@@ -8,12 +8,16 @@ $ diva rust print unsigned_contract.rs
 
 $ diva rust check unsigned_contract.rs
 unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+   18 |     if digit(dec(0)) == 9 {
+      |              ^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsigned_contract.rs
 [diva] running Lean on prove.lean
 wrote prove.lean
 unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+   18 |     if digit(dec(0)) == 9 {
+      |              ^^^^^^
 prove.lean:68:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

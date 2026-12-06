@@ -4,9 +4,17 @@ $ diva c run global_ints.c
 
 $ diva c check global_ints.c
 global_ints.c:8:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
+    8 |   count++;
+      |   ^^^^^^^
 global_ints.c:23:10-22: `total + count`: may overflow 32-bit integers (result: [100, 2147483747])
+   23 |   return total + count;
+      |          ^^^^^^^^^^^^^
 global_ints.c:12:3-12: `total += v`: may overflow 32-bit integers (result: [10, 4294967294]) (in the call `add(count)`)
+   12 |   total += v;
+      |   ^^^^^^^^^^
 global_ints.c:19:3-21:3: `for (int i = 0; i < 3; i++) { add(count); }`: the function called may fail
+   19 |   for (int i = 0; i < 3; i++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt global_ints.c

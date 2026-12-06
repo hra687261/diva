@@ -108,6 +108,9 @@ def Span.text (src : String) (s : Span) : String :=
 /-- An error of a frontend: its message, and its byte in the program's text, if known. -/
 structure SrcError where
   pos : Option Nat := none
+  /-- The end of the code that the error is about, if known: `^` is under the code from
+      `pos` to `stop` (`SourceMap.errorLines`). -/
+  stop : Option Nat := none
   msg : String
   deriving Inhabited, Repr
 
@@ -161,6 +164,30 @@ def format (sm : SourceMap) (s : Span) : String :=
   let c2 := if l1 == l2 then max c1 (c2 - 1) else c2 - 1
   if l1 == l2 then s!"{file}:{l1}:{c1}-{c2}" else s!"{file}:{l1}:{c1}-{l2}:{c2}"
 
+/-- The two lines printed under a message about the span `s`, as clang prints them: the
+    line where `s` starts, with its number, then `^` under the code of `s`. A span over
+    several lines gets `^` up to the end of its first line. Code of the prelude, or a
+    program without a file, gets no lines. -/
+def excerpt (sm : SourceMap) (s : Span) : List String :=
+  if sm.files.isEmpty || s.inPrelude then [] else
+  let (_, l1, c1) := sm.position s.start
+  -- the column after the last character of `s`
+  let (_, l2, c2) := sm.position (trimEnd sm.text s.start s.stop)
+  -- the line of `text` where `s` starts, without its newline
+  let row := (FileMap.lineCol sm.lines s.start).1
+  let first := sm.lines.positions[row - 1]!
+  let next := sm.lines.positions[row]?.getD ⟨sm.text.utf8ByteSize⟩
+  let raw := (String.Pos.Raw.extract sm.text first next).toList
+  let chars := (raw.reverse.dropWhile fun ch => ch == '\n' || ch == '\r').reverse
+  let stop := if l1 == l2 then c2 else chars.length + 1
+  -- under the code before `s`: a tab under each tab, so that the `^` line up
+  let pad := (chars.take (c1 - 1)).map fun ch => if ch == '\t' then '\t' else ' '
+  let num := toString l1
+  -- the width of the column of line numbers, as in clang
+  let width := max 4 num.length
+  [s!"{"".pushn ' ' (width + 1 - num.length)}{num} | {String.ofList chars}",
+   s!"{"".pushn ' ' (width + 2)}| {String.ofList pad}{"".pushn '^' (max 1 (stop - c1))}"]
+
 /-- The code of the span `s`, on one line (`Span.text`). -/
 def code (sm : SourceMap) (s : Span) : String := s.text sm.text
 
@@ -176,6 +203,11 @@ def error (sm : SourceMap) (e : SrcError) : String :=
     s!"{l}:{c}: {e.msg}"
   | none, false => s!"{sm.names}: {e.msg}"
   | none, true => e.msg
+
+/-- The error `e` as a message (`error`), then the line of its position, with `^` under
+    the code from `e.pos` to `e.stop` (`excerpt`). -/
+def errorLines (sm : SourceMap) (e : SrcError) : List String :=
+  sm.error e :: ((e.pos.map fun off => sm.excerpt ⟨off, e.stop.getD off⟩).getD [])
 
 /-- The text of each file, with the name of the file. -/
 def split (sm : SourceMap) : List (String × String) :=

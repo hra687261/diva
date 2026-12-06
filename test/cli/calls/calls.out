@@ -26,6 +26,8 @@ $ diva prove --check -o prove.lean calls.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 calls.ml:9:5-18: `quad` may not meet `ensures r >= 0`
+    9 |     ensures r >= 0 *)
+      |     ^^^^^^^^^^^^^^
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1

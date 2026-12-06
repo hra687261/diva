@@ -1,24 +1,36 @@
 $ diva ocaml run lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 
 $ diva ocaml check lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 
 $ diva ocaml opt lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 
 $ diva ocaml hints lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 
 $ diva ocaml cert --check lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lib.ml multi_bad_contract.ml
-lib.ml:4:13: parse error
+lib.ml:4:25: parse error
+    4 | (*@ r = f x ensures r = = x *)
+      |                         ^
 [exit 1]
 

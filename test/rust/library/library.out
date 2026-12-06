@@ -8,6 +8,8 @@ $ diva rust print Cargo.toml
 
 $ diva rust check Cargo.toml
 math.rs:2:5-9: `x * x`: may overflow 32-bit integers (result: [0, 4611686018427387904])
+    2 |     x * x
+      |     ^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean Cargo.toml

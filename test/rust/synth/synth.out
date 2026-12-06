@@ -8,6 +8,8 @@ $ diva rust print synth.rs
 
 $ diva rust check synth.rs
 synth.rs:9:5-11: `todo!()` may fail (in the call `max(3, 4)`)
+    9 |     todo!()
+      |     ^^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean synth.rs

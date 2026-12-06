@@ -71,9 +71,10 @@ pub fn contract(attrs: &[syn::Attribute], krate: &Crate, m: ModId, f: &Ident, pa
     Ok(if empty { None } else { Some(c) })
 }
 
-/// The expression `e` of the attribute `#[a(e)]`.
+/// The expression `e` of the attribute `#[a(e)]`. A parse error is at the token where
+/// parsing fails.
 fn argument(a: &syn::Attribute) -> Result<syn::Expr> {
-    a.parse_args().or_else(|_| unsupported(a.span(), "this argument (only an expression)"))
+    a.parse_args().or_else(|e| error(e.span(), format!("the contract can't be read: {e}")))
 }
 
 /// The terms of the names in scope.

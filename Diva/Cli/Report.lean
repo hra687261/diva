@@ -310,7 +310,7 @@ where
     them: one for each top-level item of `e` that may raise one. `e`'s top-level items
     are its `let`s and `let rec`s, one inside the other, and the expression at the end. -/
 def uncaught (H : Hints A) (place code : Span → String) :
-    AEnv A → Expr → Loc → List String
+    AEnv A → Expr → Loc → List Msg
   | σ, .letin x e1 e2, l =>
     item σ e1 (l.kid 0) ++ uncaught H place code ((x, aevalExt H σ e1) :: σ) e2 (l.kid 1)
   | σ, .letrec f x b e2, l =>
@@ -318,13 +318,13 @@ def uncaught (H : Hints A) (place code : Span → String) :
   | σ, e, l => item σ e l
 where
   /-- The message for the item `e`, if it may raise an exception. -/
-  item (σ : AEnv A) (e : Expr) (l : Loc) : List String :=
+  item (σ : AEnv A) (e : Expr) (l : Loc) : List Msg :=
     let r := raisesExt H σ e
     if r.leq Flat.bot then []
     else
       let p := place l.span
       let m := s!"{snippet code e l}: may raise an exception that isn't caught ({r})"
-      [if p.isEmpty then m else s!"{p}: {m}"]
+      [⟨.other, l.span, if p.isEmpty then m else s!"{p}: {m}"⟩]
 
 /-- What the analysis uses that isn't proved yet: the inlining of function calls and the
     calls on literals that are run (`Inline.expand`), and the analysis of the store, of
@@ -354,12 +354,21 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
   let (e', HS) := unprovedHints σ e fixed (depth := depth) (fuel := fuel) (joins := joins)
   mayFailExt HS σ e'.expr
 
+/-- The lines of the messages `ms`: each text once, then the lines that `excerpt` gives
+    for its span (the source line, with `^` under the code). A copy of a function gives
+    its messages again: they are kept once. -/
+def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
+  let once := ms.foldl (init := []) fun acc m =>
+    if acc.any (·.text == m.text) then acc else acc ++ [m]
+  once.flatMap fun m => m.text :: excerpt m.span
+
 /-- What `diva check` prints for the program `e`: where `e` may fail, or that it
     can't fail. `σ` gives the values of the variables that `e` uses without
     defining them (`[]` for a complete program). `inferHints` infers the hints, but
     uses the hints of `fixed` unchanged. The report still checks the hints of
     `fixed`. `l` has the positions of `e`, `place` prints a span (`""` for none), and
-    `code` gives the source text of a span (`""` for none). `depth` is that of `inferHints`,
+    `code` gives the source text of a span (`""` for none). `excerpt` gives the lines
+    printed under each message (none by default). `depth` is that of `inferHints`,
     and `fuel` and `joins` those of `unprovedHints`.
 
     If the checker (`mayFail`) proves that `e` can't fail, the report says so.
@@ -368,15 +377,15 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Na
     isn't caught, or `unprovedSafe`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : List String :=
+    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := [])
+    (excerpt : Span → List String := fun _ => []) : List String :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
   let H := inferHints σ e fixed (depth := depth)
   let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth fuel joins
   if !mayFail H σ e then ["no runtime error is possible"]
   else if mayFailExt HS σ e' then
-    -- a copy of a function gives its messages again: they are kept once
-    let ds := (diagnose HS joins place code none σ e' l').map (·.text)
-    match (ds ++ uncaught HS place code σ e' l').eraseDups with
+    let ds := diagnose HS joins place code none σ e' l' ++ uncaught HS place code σ e' l'
+    match lines excerpt ds with
     | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
     | ds => ds
   else [unprovedSafe]
@@ -387,9 +396,10 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     of the top-level expressions fail. -/
 def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : List String :=
+    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := [])
+    (excerpt : Span → List String := fun _ => []) : List String :=
   let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth fuel joins
   let ds := (diagnose HS joins place code none σ e' l').filter (·.kind == .requires)
-  (ds.map (·.text)).eraseDups
+  lines excerpt ds
 
 end Diva.Report

@@ -26,26 +26,34 @@ use proc_macro2::Span;
 use modules::LoadError;
 use sexp::Sexp;
 
-/// The error `msg` at `span` of the file `path`, whose text is `src`, as OCaml prints its
-/// errors: the position, the line of the error with `^` under it, then `msg`.
-fn error_message(path: &str, src: &str, span: Span, msg: &str) -> String {
+/// The error `msg` at `span` of the file `path`, whose text is `text`, as DIVA prints its
+/// messages: `path:line:col-col: msg`, or `path:line:col-line:col: msg` over several lines,
+/// from the first character to the last one. Columns count characters from 1. Under it,
+/// as in clang: the line where `span` starts, with its number, then `^` under the code of
+/// `span`, up to the end of its first line.
+fn error_message(path: &str, text: &str, span: Span, msg: &str) -> String {
     let (start, end) = (span.start(), span.end());
-    let mut out = if start.line == end.line {
-        format!("File \"{path}\", line {}, characters {}-{}:\n", start.line, start.column, end.column)
+    // `column` counts from 0, and `end` is the column after the last character
+    let (c1, c2) = (start.column + 1, end.column);
+    let place = if start.line == end.line {
+        format!("{path}:{}:{c1}-{}", start.line, c2.max(c1))
     } else {
-        format!(
-            "File \"{path}\", lines {}-{}, characters {}-{}:\n",
-            start.line, end.line, start.column, end.column
-        )
+        format!("{path}:{}:{c1}-{}:{c2}", start.line, end.line)
     };
-    if start.line == end.line {
-        if let Some(line) = src.lines().nth(start.line - 1) {
-            let n = start.line.to_string();
-            let carets = "^".repeat((end.column - start.column).max(1));
-            out += &format!("{n} | {line}\n{} | {}{carets}\n", " ".repeat(n.len()), " ".repeat(start.column));
-        }
-    }
-    out + &format!("Error: {msg}")
+    let line = text.lines().nth(start.line.saturating_sub(1)).unwrap_or("");
+    let stop = if start.line == end.line { end.column } else { line.chars().count() };
+    // under the code before `span`: a tab under each tab, so that the `^` line up
+    let pad: String =
+        line.chars().take(start.column).map(|c| if c == '\t' { '\t' } else { ' ' }).collect();
+    let num = start.line.to_string();
+    // the width of the column of line numbers, as in clang
+    let width = num.len().max(4);
+    let carets = "^".repeat(stop.saturating_sub(start.column).max(1));
+    format!(
+        "{place}: {msg}\n{}{num} | {line}\n{}| {pad}{carets}",
+        " ".repeat(width + 1 - num.len()),
+        " ".repeat(width + 2)
+    )
 }
 
 /// The S-expression `(crate (files "PATH" ...) (entries "f" ...))` of the crate `c`. The

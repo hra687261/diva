@@ -4,6 +4,8 @@ runtime error: division by zero
 
 $ diva check buggy.ml
 buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
+    7 | let average l = sum l / count l
+      |                 ^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva opt buggy.ml
@@ -28,6 +30,8 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 
 $ diva verify buggy.ml
 buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
+    7 | let average l = sum l / count l
+      |                 ^^^^^^^^^^^^^^^
 
 summary:
   the program may fail: see the messages of `check` above

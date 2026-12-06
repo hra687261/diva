@@ -311,7 +311,8 @@ end Resolve
     `types` are the types of the parameters that the frontend gives. -/
 def programOf (is : List (Src.Item × Loc)) (types : List TypeHint := []) :
     Except SrcError Program :=
-  (Resolve.program types is).mapError fun (sp, msg) => { pos := sp.map (·.start), msg }
+  (Resolve.program types is).mapError fun (sp, msg) =>
+    { pos := sp.map (·.start), stop := sp.map (·.stop), msg }
 
 /-- The program that `r` reads in `s`, after the frontend (`programOf`). -/
 def Reader.program (r : Reader) (s : String) (types : List TypeHint := []) :

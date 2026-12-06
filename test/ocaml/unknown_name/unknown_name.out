@@ -1,0 +1,36 @@
+$ diva ocaml run unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml check unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml opt unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml hints unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml cert --check unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean unknown_name.ml
+unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
+    7 |     ensures r > y + zz *)
+      |     ^^^^^^^^^^^^^^^^^^
+[exit 1]
+

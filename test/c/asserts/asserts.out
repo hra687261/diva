@@ -27,6 +27,10 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 
 $ diva c check --entry pos,nonzero asserts.c
 asserts.c:12:3-8: `assert` may fail
+   12 |   assert(x != 0);
+      |   ^^^^^^
 asserts.c:7:3-8: `assert` may fail
+    7 |   assert(x > 0);
+      |   ^^^^^^
 [exit 1]
 

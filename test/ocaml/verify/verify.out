@@ -4,7 +4,11 @@ runtime error: assertion failed
 
 $ diva ocaml check verify.ml
 verify.ml:12:19-30: `assert false` may fail (in the call `close 3 5 2`)
+   12 | let close a b d = assert false
+      |                   ^^^^^^^^^^^^
 verify.ml:17:24-34: `close 3 5 2` may not be a boolean (())
+   17 | let () = print_int (if close 3 5 2 then 1 else 0)
+      |                        ^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt verify.ml
@@ -29,7 +33,9 @@ $ diva ocaml prove --check -o prove.lean verify.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `abs` may fail, or break a `requires` or a loop invariant
-`dist` may not meet `ensures r >= 0 && (r = (a - b) || r = (b - a))`
+verify.ml:9:5-46: `dist` may not meet `ensures r >= 0 && (r = a - b || r = b - a)`
+    9 |     ensures r >= 0 && (r = a - b || r = b - a) *)
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 `close` may fail, or break a `requires` or a loop invariant
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

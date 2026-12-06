@@ -4,8 +4,14 @@ runtime error: assertion failed
 
 $ diva c check contract_layouts.c
 contract_layouts.c:19:25-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:5-18 (x: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                         ^^^^^^^^^^^^^^^
 contract_layouts.c:19:43-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:5-18 (y: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                                           ^^^^^^^^^^^^^^^^
 contract_layouts.c:19:62-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:5-18 (z: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                                                              ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt contract_layouts.c
@@ -27,9 +33,17 @@ $ diva c prove --check -o prove.lean contract_layouts.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 contract_layouts.c:19:25-39: `on_prototype(0)`: may break `requires x > 0` at contract_layouts.c:5:5-18 (x: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                         ^^^^^^^^^^^^^^^
 contract_layouts.c:19:43-58: `line_comments(0)`: may break `requires y > 0` at contract_layouts.c:8:5-18 (y: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                                           ^^^^^^^^^^^^^^^^
 contract_layouts.c:19:62-77: `comment_after(0)`: may break `requires z > 0` at contract_layouts.c:12:5-18 (z: 0)
+   19 | int main(void) { return on_prototype(0) + line_comments(0) + comment_after(0); }
+      |                                                              ^^^^^^^^^^^^^^^^
 contract_layouts.c:9:5-29: `line_comments` may not meet `ensures \result == 10 / y`
+    9 | //@ ensures \result == 10 / y;
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
 prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 10

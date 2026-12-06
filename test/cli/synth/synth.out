@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva check synth.ml
 synth.ml:3:13-24: `assert false` may fail (in the call `abs (0 - 7)`)
+    3 | let abs x = assert false
+      |             ^^^^^^^^^^^^
 [exit 1]
 
 $ diva opt synth.ml

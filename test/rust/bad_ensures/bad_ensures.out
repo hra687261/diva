@@ -1,28 +1,24 @@
 $ diva rust run bad_ensures.rs
-error: File "bad_ensures.rs", line 5, characters 10-15:
-5 | #[ensures(x > 0)]
-  |           ^^^^^
-Error: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+    5 | #[ensures(x > 0)]
+      |           ^^^^^
 [exit 1]
 
 $ diva rust print bad_ensures.rs
-error: File "bad_ensures.rs", line 5, characters 10-15:
-5 | #[ensures(x > 0)]
-  |           ^^^^^
-Error: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+    5 | #[ensures(x > 0)]
+      |           ^^^^^
 [exit 1]
 
 $ diva rust check bad_ensures.rs
-error: File "bad_ensures.rs", line 5, characters 10-15:
-5 | #[ensures(x > 0)]
-  |           ^^^^^
-Error: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+    5 | #[ensures(x > 0)]
+      |           ^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean bad_ensures.rs
-error: File "bad_ensures.rs", line 5, characters 10-15:
-5 | #[ensures(x > 0)]
-  |           ^^^^^
-Error: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
+    5 | #[ensures(x > 0)]
+      |           ^^^^^
 [exit 1]
 

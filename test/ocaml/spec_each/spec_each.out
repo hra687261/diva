@@ -26,7 +26,9 @@ $ diva ocaml prove --check -o prove.lean spec_each.ml
 wrote prove.lean
 `inc` may fail, or break a `requires` or a loop invariant
 `double` may fail, or break a `requires` or a loop invariant
-`quad` may not meet `ensures r >= 4`
+spec_each.ml:13:5-18: `quad` may not meet `ensures r >= 4`
+   13 |     ensures r >= 4 *)
+      |     ^^^^^^^^^^^^^^
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 4611686018427387903

@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva c check assert_fails.c
 assert_fails.c:6:3-8: `assert` may fail (in the call `f(7)`)
+    6 |   assert(x < 5);
+      |   ^^^^^^
 [exit 1]
 
 $ diva c opt assert_fails.c

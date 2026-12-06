@@ -16,6 +16,8 @@ $ diva rust prove --check -o prove.lean spec_loop.rs
 wrote prove.lean
 `count` has a loop without an invariant: `prove` uses the invariant `True`
 spec_loop.rs:8:15-20: `count` may not meet `r == n`
+    8 | #[ensures(|r| r == n)]
+      |               ^^^^^^
 prove.lean:40:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647

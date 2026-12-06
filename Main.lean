@@ -246,6 +246,14 @@ def cargoRoot (manifest : String) : IO (String × Bool) := do
   | [], _ => fail "the crate has no binary and no library"
   | _, _ => fail "the crate has several binaries: this isn't supported yet"
 
+/-- Stop on the error message `err` of a frontend, or of clang: print it, and exit with 1.
+    It has its positions already (`file:line:col: ...`), so it isn't printed as
+    `error: ...`, as the other errors are (`main`). -/
+def frontendExit {α : Type} (err : String) : IO α := do
+  (← IO.getStdout).flush
+  IO.eprintln err.trimAsciiEnd.toString
+  IO.Process.exit 1
+
 /-- A Rust crate: its files, the root first, and the functions that another crate may
     call (the `pub` functions whose modules are `pub`). -/
 structure RustCrate where
@@ -264,7 +272,7 @@ def rustCrate (p : Parsed) : IO RustCrate := do
       | _ => throw (IO.userError "a Rust program is given by its root file or its `Cargo.toml`: the files of its modules come from its `mod` items")
   if root == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #["--crate", root] }
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  if out.exitCode != 0 then frontendExit out.stderr
   let info ← IO.ofExcept ((Sexp.parse out.stdout).mapError IO.userError)
   -- the strings of the field `(kind "a" ...)` of `(crate FIELD ...)`
   let strings (kind : String) : List String := match info with
@@ -326,7 +334,7 @@ def entries (l : Lang) (p : Parsed) : IO (List String) := do
     more arguments for clang (`--clang-args`). A translation error is given as a reader that fails, so
     that it has the position of the code in the file. -/
 def cReader (files : List CFile) (extra : List String := []) (entries : List String := [])
-    (chosen : List Nat := []) : IO (Reader × List TypeHint) := do
+    (chosen : List Nat := []) : IO (Except String (Reader × List TypeHint)) := do
   if files.any (·.path == "-") then throw (IO.userError "`diva c` needs a file, not `-`")
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
@@ -343,7 +351,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     let out ← try IO.Process.output { cmd := "clang", args, cwd := f.dir } catch _ => throw noClang
     -- without clang, the process that would run it fails with this message
     if out.stderr.startsWith "could not execute external process" then throw noClang
-    if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+    if out.exitCode != 0 then return .error out.stderr
     let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
     tus := tus.push (path, base, tu)
   -- only the files that the program needs: from the files `chosen`, or from the files of
@@ -363,14 +371,14 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
   let needed := if starts.isEmpty then tus.toList
     else (C.neededFiles trees starts).filterMap (tus[·]?)
   match C.translate needed sm.text with
-  | .ok (items, types) => return (fun _ => .ok items, types)
-  | .error (sp, msg) => return (fun _ => .error { pos := some sp.start, msg }, [])
+  | .ok (items, types) => return .ok (fun _ => .ok items, types)
+  | .error (sp, msg) => return .ok (fun _ => .error { pos := some sp.start, msg }, [])
 
 /-- The OCaml program of the files `files`, translated by the OCaml frontend. With the file
     `main`, only the files that it needs are kept. The commands read the S-expressions of
     the frontend (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
 def ocamlReader (files : List OCamlFile) (main : Option String := none) :
-    IO (Reader × List TypeHint) := do
+    IO (Except String (Reader × List TypeHint)) := do
   if files.any (·.path == "-") then throw (IO.userError "`diva ocaml` needs a file, not `-`")
   -- a file of the library `Mylib` is `Mylib:lib/a.ml` for the frontend
   let paths := files.map fun f => match f.library with
@@ -378,25 +386,25 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) :
     | none => f.path
   let args := (match main with | some m => #["--main", m] | none => #[]) ++ paths.toArray
   let out ← IO.Process.output { cmd := ← frontendPath "ocaml" "OCaml", args }
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
-  return (fun _ => Sexp.items out.stdout, types)
+  return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
     translated by the Rust frontend (`frontend/rust`). -/
-def rustReader (paths : List String) : IO (Reader × List TypeHint) := do
+def rustReader (paths : List String) : IO (Except String (Reader × List TypeHint)) := do
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := paths.toArray }
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
+  if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
-  return (fun _ => Sexp.items out.stdout, types)
+  return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
     DIVA's parser gives no types. Only C and OCaml programs may have several files.
     clang also looks for headers in the folders `dirs`. -/
 def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String := []) :
-    IO (Reader × List TypeHint) := do
+    IO (Except String (Reader × List TypeHint)) := do
   match l, paths with
-  | .diva, [_] => return (parseItemsLoc, [])
+  | .diva, [_] => return .ok (parseItemsLoc, [])
   | .rust, _ => rustReader paths
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
@@ -413,9 +421,16 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (← entries .c p) chosen
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
-/-- How the commands read the files given as arguments (`readerAt`). -/
+/-- How the commands read the files `paths` (`readerAt`). An error of the frontend stops
+    `diva` (`frontendExit`). -/
+def readerOrExit (l : Lang) (p : Parsed) (paths : List String) : IO (Reader × List TypeHint) := do
+  match ← readerAt l p paths with
+  | .ok r => return r
+  | .error msg => frontendExit msg
+
+/-- How the commands read the files given as arguments (`readerOrExit`). -/
 def fileReader (l : Lang) (p : Parsed) : IO (Reader × List TypeHint) := do
-  readerAt l p (← paths l p)
+  readerOrExit l p (← paths l p)
 
 /-- The folder of the file `path`, for clang's `-I`. -/
 def folder (path : String) : String :=
@@ -441,8 +456,13 @@ def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     IO.FS.writeFile file text
     files := files.push file.toString
   try
-    let read := (← readerAt l p files.toList (paths.map folder)).1
-    return (read.both prog.text).mapError prog.error
+    match ← readerAt l p files.toList (paths.map folder) with
+    | .ok (read, _) => return (read.both prog.text).mapError prog.error
+    | .error msg =>
+      -- the frontend names the temporary files: the message names the files given
+      -- as arguments instead
+      return .error ((files.toList.zip paths).foldl
+        (fun m (file, path) => m.replace file path) msg.trimAsciiEnd.toString)
   catch e => return .error e.toString
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
@@ -816,7 +836,7 @@ where
     if file == (← paths l p).headD "-" then
       let (read, types) ← fileReader l p
       return (← readProgram l p, read, types)
-    let (read, types) ← readerAt l p [file]
+    let (read, types) ← readerOrExit l p [file]
     return (.ofFile file (← readSource file), read, types)
 
 /-- `diva` without a command: print the help. -/

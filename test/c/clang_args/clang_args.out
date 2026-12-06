@@ -1,40 +1,40 @@
 $ diva c run clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.
 [exit 1]
 
 $ diva c check clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.
 [exit 1]
 
 $ diva c opt clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.
 [exit 1]
 
 $ diva c hints clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.
 [exit 1]
 
 $ diva c cert --check clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.
 [exit 1]
 
 $ diva c prove --check -o prove.lean clang_args.c
-error: clang_args.c:3:25: error: use of undeclared identifier 'N'
+clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
 1 error generated.

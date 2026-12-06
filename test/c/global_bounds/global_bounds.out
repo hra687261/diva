@@ -4,6 +4,8 @@ runtime error: index out of bounds
 
 $ diva c check global_bounds.c
 global_bounds.c:5:10-13: `a[i]`: the index (2) may be out of bounds (length: 2) (in the call `get(2)`)
+    5 |   return a[i];
+      |          ^^^^
 [exit 1]
 
 $ diva c opt global_bounds.c

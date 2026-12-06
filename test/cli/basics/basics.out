@@ -4,11 +4,23 @@ $ diva run basics.ml
 
 $ diva check basics.ml
 basics.ml:9:54-56: `f x`: calls a function the analysis knows nothing about
+    9 | let rec map f l = match l with [] -> [] | x :: xs -> f x :: map f xs
+      |                                                      ^^^
 basics.ml:11:51-60: `x + sum xs`: the operands may not be integers (⊤ and [-∞, +∞])
+   11 | let rec sum l = match l with [] -> 0 | x :: xs -> x + sum xs
+      |                                                   ^^^^^^^^^^
 basics.ml:15:15-46: `map (fun x -> x * x) (range 1 5)`: the function called may fail
+   15 | let squares = map (fun x -> x * x) (range 1 5)
+      |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 basics.ml:16:13-23: `sum squares`: the function called may fail
+   16 | let total = sum squares
+      |             ^^^^^^^^^^^
 basics.ml:21:1-9: `assert ok` may fail
+   21 | assert ok;
+      | ^^^^^^^^^
 basics.ml:15:15-46: `map (fun x -> x * x) (range 1 5)`: may raise an exception that isn't caught (ctor)
+   15 | let squares = map (fun x -> x * x) (range 1 5)
+      |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva opt basics.ml

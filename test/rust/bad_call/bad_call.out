@@ -8,12 +8,16 @@ $ diva rust print bad_call.rs
 
 $ diva rust check bad_call.rs
 bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at bad_call.rs:7:12-30 (x: 2000)
+   14 |     twice(2000);
+      |     ^^^^^^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean bad_call.rs
 [diva] running Lean on prove.lean
 wrote prove.lean
 bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at bad_call.rs:7:12-30 (x: 2000)
+   14 |     twice(2000);
+      |     ^^^^^^^^^^^
 prove.lean:41:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

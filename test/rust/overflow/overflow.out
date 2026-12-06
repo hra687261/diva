@@ -8,6 +8,8 @@ $ diva rust print overflow.rs
 
 $ diva rust check overflow.rs
 overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`)
+    4 |     a + b
+      |     ^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean overflow.rs
@@ -16,6 +18,10 @@ no function has a contract: write one in the attributes `#[requires(...)]` and `
 
 $ diva rust check --entry add overflow.rs
 overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: [0, 510])
+    4 |     a + b
+      |     ^^^^^
 overflow.rs:4:5-9: `a + b`: may overflow 8-bit unsigned integers (result: 300) (in the call `add(200, 100)`)
+    4 |     a + b
+      |     ^^^^^
 [exit 1]
 

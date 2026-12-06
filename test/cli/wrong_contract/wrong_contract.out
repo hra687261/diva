@@ -26,6 +26,8 @@ $ diva prove --check -o prove.lean wrong_contract.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 wrong_contract.ml:5:5-17: `sum` may not meet `ensures r > 0`
+    5 |     ensures r > 0 *)
+      |     ^^^^^^^^^^^^^
 prove.lean:29:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

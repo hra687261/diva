@@ -4,7 +4,11 @@ $ diva c run unsigned.c
 
 $ diva c check unsigned.c
 unsigned.c:19:12-19: `back * 2`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
+   19 |     back = back * 2;
+      |            ^^^^^^^^
 unsigned.c:13:3-15:3: `for (int k = 0; k < 10; k++) { total = hash(total, k); }`: the function called may fail
+   13 |   for (int k = 0; k < 10; k++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt unsigned.c

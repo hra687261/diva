@@ -1,24 +1,36 @@
 $ diva c run invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 
 $ diva c check invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 
 $ diva c opt invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 
 $ diva c hints invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 
 $ diva c cert --check invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 
 $ diva c prove --check -o prove.lean invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
+    7 |   /*@ loop invariant i >> 0; */
+      |                        ^
 [exit 1]
 

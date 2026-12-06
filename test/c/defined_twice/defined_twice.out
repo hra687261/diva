@@ -1,24 +1,36 @@
 $ diva c run defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 
 $ diva c check defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 
 $ diva c opt defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 
 $ diva c hints defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 
 $ diva c cert --check defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 
 $ diva c prove --check -o prove.lean defined_twice.c other.c
 other.c:2:1: `f` is defined twice
+    2 | int f(int x) { return x + 1; }
+      | ^
 [exit 1]
 

@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva c check overflow.c
 overflow.c:17:25-38: `2147483647 + 1`: may overflow 32-bit integers (result: 2147483648)
+   17 | int main(void) { return 2147483647 + 1; }
+      |                         ^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt overflow.c
@@ -32,15 +34,31 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 
 $ diva c check --entry avg,half,neg overflow.c
 overflow.c:6:25-26: `-x`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
+    6 | int neg(int x) { return -x; }
+      |                         ^^
 overflow.c:4:33-37: `x + y`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
+    4 | int avg(int x, int y) { return (x + y) / 2; }
+      |                                 ^^^^^
 overflow.c:17:25-38: `2147483647 + 1`: may overflow 32-bit integers (result: 2147483648)
+   17 | int main(void) { return 2147483647 + 1; }
+      |                         ^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c check --entry rem,rem10,rem_assign overflow.c
 overflow.c:12:3-8: `x %= y`: may be `INT_MIN % -1`, whose quotient doesn't fit in an `int` (undefined in C)
+   12 |   x %= y;
+      |   ^^^^^^
 overflow.c:12:3-8: `x %= y`: possible division by zero (divisor: [-2147483648, 2147483647])
+   12 |   x %= y;
+      |   ^^^^^^
 overflow.c:10:32-36: `x % y`: may be `INT_MIN % -1`, whose quotient doesn't fit in an `int` (undefined in C)
+   10 | int rem(int x, int y) { return x % y; }
+      |                                ^^^^^
 overflow.c:10:32-36: `x % y`: possible division by zero (divisor: [-2147483648, 2147483647])
+   10 | int rem(int x, int y) { return x % y; }
+      |                                ^^^^^
 overflow.c:17:25-38: `2147483647 + 1`: may overflow 32-bit integers (result: 2147483648)
+   17 | int main(void) { return 2147483647 + 1; }
+      |                         ^^^^^^^^^^^^^^
 [exit 1]
 

@@ -4,9 +4,17 @@ $ diva c run global_arrays.c
 
 $ diva c check global_arrays.c
 global_arrays.c:8:3-12: `a[i] += 10`: may overflow 32-bit integers (result: [10, 2147483657]) (in the call `bump(1)`)
+    8 |   a[i] += 10;
+      |   ^^^^^^^^^^
 global_arrays.c:14:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294]) (in the call `sum()`)
+   14 |     s += a[i];
+      |     ^^^^^^^^^
 global_arrays.c:13:3-15:3: `for (int i = 0; i < 4; i++) { s += a[i]; }`: the function called may fail (in the call `sum()`)
+   13 |   for (int i = 0; i < 4; i++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 global_arrays.c:22:10-20: `b[0] + b[1]`: may overflow 32-bit integers (result: [0, +∞])
+   22 |   return b[0] + b[1];
+      |          ^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt global_arrays.c

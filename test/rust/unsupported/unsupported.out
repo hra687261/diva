@@ -1,28 +1,24 @@
 $ diva rust run unsupported.rs
-error: File "unsupported.rs", line 5, characters 23-31:
-5 |     std::process::exit(x as i32);
-  |                        ^^^^^^^^
-Error: DIVA doesn't support casts with `as` (for now)
+unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
+    5 |     std::process::exit(x as i32);
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust print unsupported.rs
-error: File "unsupported.rs", line 5, characters 23-31:
-5 |     std::process::exit(x as i32);
-  |                        ^^^^^^^^
-Error: DIVA doesn't support casts with `as` (for now)
+unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
+    5 |     std::process::exit(x as i32);
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust check unsupported.rs
-error: File "unsupported.rs", line 5, characters 23-31:
-5 |     std::process::exit(x as i32);
-  |                        ^^^^^^^^
-Error: DIVA doesn't support casts with `as` (for now)
+unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
+    5 |     std::process::exit(x as i32);
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsupported.rs
-error: File "unsupported.rs", line 5, characters 23-31:
-5 |     std::process::exit(x as i32);
-  |                        ^^^^^^^^
-Error: DIVA doesn't support casts with `as` (for now)
+unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
+    5 |     std::process::exit(x as i32);
+      |                        ^^^^^^^^
 [exit 1]
 

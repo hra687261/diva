@@ -4,7 +4,11 @@ runtime error: uncaught exception (Neg -2)
 
 $ diva ocaml check uncaught.ml
 uncaught.ml:10:11-20: `check (-2)`: may raise an exception that isn't caught (Neg -2)
+   10 | let bad = check (-2)
+      |           ^^^^^^^^^^
 uncaught.ml:13:13-47: `try raise Not_found with Neg n -> n`: may raise an exception that isn't caught (Not_found)
+   13 | let wrong = try raise Not_found with Neg n -> n
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt uncaught.ml

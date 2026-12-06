@@ -1,24 +1,36 @@
 $ diva c run unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c check unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c hints unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c cert --check unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c prove --check -o prove.lean unknown_name.c
-unknown_name.c:2:5: `y` isn't a parameter of `f`
+unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
+    4 |     ensures \result > y + zz; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 

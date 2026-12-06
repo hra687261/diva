@@ -4,6 +4,8 @@ runtime error: division by zero
 
 $ diva ocaml check types.ml
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+   29 | let z = 10 / 0
+      |         ^^^^^^
 [exit 1]
 
 $ diva ocaml opt types.ml
@@ -36,8 +38,14 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 
 $ diva ocaml check --entry negate,area,first,code types.ml
 types.ml:10:38-42: `x + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
+   10 | let first l = match l with x :: _ -> x + 1 | [] -> 0
+      |                                      ^^^^^
 types.ml:9:58-62: `w * h`: may overflow 63-bit integers (result: [-21267647932558653961849226946058125312, 21267647932558653966460912964485513216])
+    9 | let area s = match s with Circle r -> r | Rect (w, h) -> w * h
+      |                                                          ^^^^^
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+   29 | let z = 10 / 0
+      |         ^^^^^^
 [exit 1]
 
 $ diva ocaml hints --entry negate,area,first,code types.ml
@@ -58,15 +66,29 @@ r#44 : ⊥
 
 $ diva ocaml check --entry quad,half types.ml
 types.ml:14:39-54: `1 + div2 (n - 2)`: may overflow 63-bit integers (result: [1, 4611686018427387904])
+   14 | let rec div2 n = if n < 2 then 0 else 1 + div2 (n - 2)
+      |                                       ^^^^^^^^^^^^^^^^
 types.ml:16:14-19: `div2 n`: the function called may fail
+   16 | let half n = div2 n
+      |              ^^^^^^
 types.ml:15:14-19: `div2 n`: the function called may fail
+   15 | let quad n = div2 n * 4
+      |              ^^^^^^
 types.ml:15:14-23: `div2 n * 4`: may overflow 63-bit integers (result: [0, 18446744073709551612])
+   15 | let quad n = div2 n * 4
+      |              ^^^^^^^^^^
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+   29 | let z = 10 / 0
+      |         ^^^^^^
 [exit 1]
 
 $ diva ocaml check --entry inv types.ml
 types.ml:21:13-18: `x / !r`: possible division by zero (divisor: [0, 1])
+   21 | let inv x = x / !r
+      |             ^^^^^^
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+   29 | let z = 10 / 0
+      |         ^^^^^^
 [exit 1]
 
 $ diva ocaml check --entry nope types.ml
@@ -75,7 +97,11 @@ no top-level function `nope`
 
 $ diva ocaml check --entry bump2 types.ml
 types.ml:25:37-45: `!(!r) + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
+   25 | let bump2 (r : int ref ref) = !r := !(!r) + 1
+      |                                     ^^^^^^^^^
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
+   29 | let z = 10 / 0
+      |         ^^^^^^
 [exit 1]
 
 $ diva ocaml hints --entry bump2,reset types.ml

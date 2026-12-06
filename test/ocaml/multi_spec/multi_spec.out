@@ -26,7 +26,9 @@ $ diva ocaml prove --check -o prove.lean lib.ml multi_spec.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `Lib.inc` may fail, or break a `requires` or a loop invariant
-`next` may not meet `ensures r = (x + 1)`
+multi_spec.ml:5:43-59: `next` may not meet `ensures r = x + 1`
+    5 | (*@ r = next x requires 0 <= x && x < 100 ensures r = x + 1 *)
+      |                                           ^^^^^^^^^^^^^^^^^
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 4611686018427387903

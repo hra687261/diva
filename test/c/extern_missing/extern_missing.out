@@ -1,24 +1,36 @@
 $ diva c run extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 
 $ diva c check extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 
 $ diva c opt extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 
 $ diva c hints extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 
 $ diva c cert --check extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 
 $ diva c prove --check -o prove.lean extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
+    2 | extern int n;
+      | ^
 [exit 1]
 

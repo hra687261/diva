@@ -4,6 +4,8 @@ runtime error: division by zero
 
 $ diva c check macros.c
 macros.c:6:23-29: `TEN / z`: possible division by zero (divisor: 0) (in the call `f(0)`)
+    6 | int f(int z) { return TEN / z + HALF(z); }
+      |                       ^^^^^^^
 [exit 1]
 
 $ diva c opt macros.c

@@ -11,7 +11,7 @@ use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 use crate::contract::{ContractItem, contract, term};
 use crate::ir::{
     Arith, Block, Cmp, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt,
-    Term, unsupported,
+    Term, error, unsupported,
 };
 use crate::modules::{Crate, Def, ModId};
 use crate::types::{IntTy, Ty, Types};
@@ -405,7 +405,7 @@ impl Lower<'_> {
             let e: syn::Expr = m
                 .mac
                 .parse_body()
-                .or_else(|_| unsupported(m.mac.span(), "this argument (only an expression)"))?;
+                .or_else(|e| error(e.span(), format!("the invariant can't be read: {e}")))?;
             let names = |x: &Ident| self.local(x).map(Term::Local);
             invariants.push(term(&e, &names, "a local here")?);
             rest = more;

@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva c check int_conditions.c
 int_conditions.c:9:34-39: `inv(0)`: may break `requires d` at int_conditions.c:3:5-14 (d: 0)
+    9 | int main(void) { return one(0) + inv(0); }
+      |                                  ^^^^^^
 [exit 1]
 
 $ diva c opt int_conditions.c
@@ -23,6 +25,8 @@ $ diva c prove --check -o prove.lean int_conditions.c
 [diva] running Lean on prove.lean
 wrote prove.lean
 int_conditions.c:9:34-39: `inv(0)`: may break `requires d` at int_conditions.c:3:5-14 (d: 0)
+    9 | int main(void) { return one(0) + inv(0); }
+      |                                  ^^^^^^
 prove.lean:68:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

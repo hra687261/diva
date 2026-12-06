@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva ocaml check lib.ml multi_errors.ml
 multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
+    5 |   let a = Lib.twice 12 in
+      |           ^^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt lib.ml multi_errors.ml
@@ -25,7 +27,11 @@ $ diva ocaml prove --check -o prove.lean lib.ml multi_errors.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
-`Lib.twice` may not meet `ensures r < 18`
+    5 |   let a = Lib.twice 12 in
+      |           ^^^^^^^^^^^^
+lib.ml:6:5-18: `Lib.twice` may not meet `ensures r < 18`
+    6 |     ensures r < 18 *)
+      |     ^^^^^^^^^^^^^^
 prove.lean:29:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:44:12: error: omega could not prove the goal:

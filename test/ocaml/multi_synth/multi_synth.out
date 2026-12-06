@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva ocaml check lib.ml multi_synth.ml
 lib.ml:4:15-26: `assert false` may fail (in the call `(Lib.twice 4)`)
+    4 | let twice x = assert false
+      |               ^^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt lib.ml multi_synth.ml

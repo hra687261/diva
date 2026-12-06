@@ -4,6 +4,8 @@ runtime error: assertion failed
 
 $ diva c check synth.c
 synth.c:7:23-36: `{ assert(0); }` may fail (in the call `max(3, 4)`)
+    7 | int max(int a, int b) { assert(0); }
+      |                       ^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt synth.c

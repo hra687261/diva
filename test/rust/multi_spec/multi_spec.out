@@ -16,6 +16,8 @@ $ diva rust prove --check -o prove.lean Cargo.toml
 wrote prove.lean
 `lib::inc` may fail, or break a `requires` or a loop invariant
 multi_spec.rs:9:15-24: `next` may not meet `r == x + 1`
+    9 | #[ensures(|r| r == x + 1)]
+      |               ^^^^^^^^^^
 prove.lean:30:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:30:12: error: omega could not prove the goal:

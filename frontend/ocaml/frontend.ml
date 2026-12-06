@@ -1322,17 +1322,16 @@ and name_for (p : pattern) =
 (**** Top-level items ****)
 
 (* The text of the comment at [loc], after spaces and newlines that replace the text
-   of the file before it. So a parse error in the contract has its position in the
-   file. A UTF-8 character before the comment is one space. *)
+   of the file before it. So a byte of the contract has the same index in this text as
+   in the file: an error in the contract has its position in the file. Each byte before
+   the comment is one space, or a newline. *)
 let comment_text src (loc : Location.t) =
   let start = loc.loc_start.pos_cnum in
   let stop = loc.loc_end.pos_cnum in
   let pad = Buffer.create start in
   String.iteri
     (fun i c ->
-      if i < start then
-        if Char.equal c '\n' then Buffer.add_char pad '\n'
-        else if not (Int.equal (Char.code c land 0xC0) 0x80) then Buffer.add_char pad ' ')
+      if i < start then Buffer.add_char pad (if Char.equal c '\n' then '\n' else ' '))
     src;
   Buffer.contents pad ^ String.sub src start (stop - start)
 
@@ -1887,17 +1886,69 @@ let check_files env ?main args =
   in
   split parts str.str_items
 
-(* Print the error [r] with the lines of its file, and stop with the exit code [code].
-   OCaml's printer shows lines only for the file [Location.input_name], and takes them from
-   [Location.input_lexbuf]: both are set to the file of [r]. *)
+(* The column of the byte [cnum] of [src], whose line starts at the byte [bol]: the
+   characters before it on its line, plus 1, as in DIVA's messages. A character of UTF-8
+   is one byte that doesn't continue a character (not [0b10xxxxxx]). *)
+let column src bol cnum =
+  let n = ref 0 in
+  for i = bol to min cnum (String.length src) - 1 do
+    if Char.code src.[i] land 0xC0 <> 0x80 then incr n
+  done;
+  !n + 1
+
+(* [loc] as DIVA prints a place: [file:line:col-col], or [file:line:col-line:col] over
+   several lines, from the first character to the last one. *)
+let place (loc : Location.t) =
+  let s = loc.loc_start and e = loc.loc_end in
+  let src = Option.value (SMap.find_opt s.pos_fname !file_texts) ~default:"" in
+  let c1 = column src s.pos_bol s.pos_cnum in
+  (* the column after the last character, minus 1 *)
+  let c2 = column src e.pos_bol e.pos_cnum - 1 in
+  if s.pos_lnum = e.pos_lnum then Printf.sprintf "%s:%d:%d-%d" s.pos_fname s.pos_lnum c1 (max c1 c2)
+  else Printf.sprintf "%s:%d:%d-%d:%d" s.pos_fname s.pos_lnum c1 e.pos_lnum c2
+
+(* The two lines printed under a message about [loc], as clang and DIVA print them: the
+   line where [loc] starts, with its number, then [^] under the code of [loc]. A span over
+   several lines gets [^] up to the end of its first line. *)
+let excerpt (loc : Location.t) =
+  let s = loc.loc_start and e = loc.loc_end in
+  let src = Option.value (SMap.find_opt s.pos_fname !file_texts) ~default:"" in
+  let bol = min s.pos_bol (String.length src) in
+  let eol = Option.value (String.index_from_opt src bol '\n') ~default:(String.length src) in
+  let eol = if eol > bol && src.[eol - 1] = '\r' then eol - 1 else eol in
+  let line = String.sub src bol (eol - bol) in
+  let c1 = column src bol s.pos_cnum in
+  let stop = if s.pos_lnum = e.pos_lnum then column src bol e.pos_cnum else column src bol eol in
+  (* under the code before [loc]: a tab under each tab, so that the [^] line up *)
+  let pad = Buffer.create 16 in
+  String.iteri
+    (fun i ch ->
+      if i < min s.pos_cnum eol - bol && Char.code ch land 0xC0 <> 0x80 then
+        Buffer.add_char pad (if ch = '\t' then '\t' else ' '))
+    line;
+  let num = string_of_int s.pos_lnum in
+  (* the width of the column of line numbers, as in clang *)
+  let width = max 4 (String.length num) in
+  [
+    Printf.sprintf "%s%s | %s" (String.make (width + 1 - String.length num) ' ') num line;
+    Printf.sprintf "%s| %s%s" (String.make (width + 2) ' ') (Buffer.contents pad)
+      (String.make (max 1 (stop - c1)) '^');
+  ]
+
+(* Print the error [r] as DIVA prints its messages: [file:line:col-col: message], then the
+   source line under it ([excerpt]). Then stop with the exit code [code]. Each of its
+   sub-messages, such as where a type comes from, is printed the same way. *)
 let fail code (r : Location.report) =
-  let name = r.main.loc.loc_start.pos_fname in
-  (match SMap.find_opt name !file_texts with
-  | Some src ->
-      Location.input_name := name;
-      Location.input_lexbuf := Some (Lexing.from_string src)
-  | None -> ());
-  Location.print_report Format.err_formatter r;
+  let print (m : Location.msg) =
+    let text = Format.asprintf "%a" Format_doc.Doc.format m.txt in
+    if m.loc.loc_ghost || same_loc m.loc Location.none then prerr_endline text
+    else begin
+      prerr_endline (place m.loc ^ ": " ^ text);
+      List.iter prerr_endline (excerpt m.loc)
+    end
+  in
+  print r.main;
+  List.iter print r.sub;
   exit code
 
 let () =

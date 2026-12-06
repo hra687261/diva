@@ -1,28 +1,24 @@
 $ diva rust run invariant_error.rs
-error: File "invariant_error.rs", line 11, characters 19-25:
-11 |         invariant!(i >> 0);
-   |                    ^^^^^^
-Error: DIVA doesn't support this operator in a contract (for now)
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
 [exit 1]
 
 $ diva rust print invariant_error.rs
-error: File "invariant_error.rs", line 11, characters 19-25:
-11 |         invariant!(i >> 0);
-   |                    ^^^^^^
-Error: DIVA doesn't support this operator in a contract (for now)
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
 [exit 1]
 
 $ diva rust check invariant_error.rs
-error: File "invariant_error.rs", line 11, characters 19-25:
-11 |         invariant!(i >> 0);
-   |                    ^^^^^^
-Error: DIVA doesn't support this operator in a contract (for now)
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean invariant_error.rs
-error: File "invariant_error.rs", line 11, characters 19-25:
-11 |         invariant!(i >> 0);
-   |                    ^^^^^^
-Error: DIVA doesn't support this operator in a contract (for now)
+invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
+   11 |         invariant!(i >> 0);
+      |                    ^^^^^^
 [exit 1]
 

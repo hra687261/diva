@@ -1,24 +1,36 @@
 $ diva c run mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 
 $ diva c check mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 
 $ diva c opt mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 
 $ diva c hints mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 
 $ diva c cert --check mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 
 $ diva c prove --check -o prove.lean mutual.c
 mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
+    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
+      | ^
 [exit 1]
 

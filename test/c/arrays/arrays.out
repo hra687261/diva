@@ -4,14 +4,30 @@ $ diva c run arrays.c
 
 $ diva c check arrays.c
 arrays.c:11:3-12: `a[1] += 10`: may overflow 32-bit integers (result: [10, 2147483657])
+   11 |   a[1] += 10;
+      |   ^^^^^^^^^^
 arrays.c:12:3-8: `b[2]++`: may overflow 32-bit integers (result: [1, 2147483648])
+   12 |   b[2]++;
+      |   ^^^^^^
 arrays.c:17:10-17: `s + b[0]`: may overflow 32-bit integers (result: [0, 4294967294])
+   17 |   return s + b[0] + b[1] + b[2];
+      |          ^^^^^^^^
 arrays.c:17:10-24: `s + b[0] + b[1]`: may overflow 32-bit integers (result: [0, 4294967294])
+   17 |   return s + b[0] + b[1] + b[2];
+      |          ^^^^^^^^^^^^^^^
 arrays.c:17:10-31: `s + b[0] + b[1] + b[2]`: may overflow 32-bit integers (result: [0, 4294967294])
+   17 |   return s + b[0] + b[1] + b[2];
+      |          ^^^^^^^^^^^^^^^^^^^^^^
 arrays.c:15:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294])
+   15 |     s += a[i];
+      |     ^^^^^^^^^
 prelude: `((%join i) s)`: the function called may fail
 arrays.c:14:3-16:3: `for (int i = 0; i < 5; i++) { s += a[i]; }`: the function called may fail
+   14 |   for (int i = 0; i < 5; i++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 arrays.c:8:3-10:3: `for (int i = 0; i < 5; i++) { a[i] = i * i; }`: the function called may fail
+    8 |   for (int i = 0; i < 5; i++) {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt arrays.c

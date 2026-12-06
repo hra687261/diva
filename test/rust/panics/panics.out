@@ -8,6 +8,8 @@ $ diva rust print panics.rs
 
 $ diva rust check panics.rs
 panics.rs:5:5-9: `a / b`: possible division by zero (divisor: 0) (in the call `div(1, 0)`)
+    5 |     a / b
+      |     ^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean panics.rs
@@ -16,6 +18,10 @@ no function has a contract: write one in the attributes `#[requires(...)]` and `
 
 $ diva rust check --entry digit,sign panics.rs
 panics.rs:5:5-9: `a / b`: possible division by zero (divisor: 0) (in the call `div(1, 0)`)
+    5 |     a / b
+      |     ^^^^^
 panics.rs:9:5-49: `assert!(n < 100, "n has two digits at most");` may fail
+    9 |     assert!(n < 100, "n has two digits at most");
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 

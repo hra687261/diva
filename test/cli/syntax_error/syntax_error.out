@@ -1,24 +1,36 @@
 $ diva run syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
 $ diva check syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
 $ diva opt syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
 $ diva hints syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
 $ diva cert --check syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
 $ diva prove --check -o prove.lean syntax_error.ml
 syntax_error.ml:2:5: parse error
+    2 |   x +
+      |     ^
 [exit 1]
 
