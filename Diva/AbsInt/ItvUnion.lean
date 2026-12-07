@@ -1,9 +1,9 @@
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.ItvSound
 
 /-!
 # Unions of intervals
 
-An `IUnion` is an interval, its `hull`, with holes, its `gaps`. It describes the integers
+An `ItvUnion` is an interval, its `hull`, with holes, its `gaps`. It describes the integers
 of the hull that are in no gap. After `x ≠ 0`, `x` is `[-∞, -1] ∪ [1, +∞]`: the hull
 `[-∞, +∞]` with the gap `[0, 0]`.
 
@@ -16,28 +16,28 @@ namespace Diva.AbsInt
 
 /-- The integers of `hull` that are in none of the `gaps`. The gap `(a, b)` is the
     integers from `a` to `b`. -/
-structure IUnion where
+structure ItvUnion where
   hull : Itv
   gaps : List (Int × Int)
   deriving DecidableEq, Repr, Inhabited
 
-namespace IUnion
+namespace ItvUnion
 
 open Bound
 
 /-- `n` is in the gap `g`. -/
 def inGap (n : Int) (g : Int × Int) : Bool := decide (g.1 ≤ n) && decide (n ≤ g.2)
 
-def mem (u : IUnion) (n : Int) : Prop := u.hull.mem n ∧ ∀ g ∈ u.gaps, inGap n g = false
+def mem (u : ItvUnion) (n : Int) : Prop := u.hull.mem n ∧ ∀ g ∈ u.gaps, inGap n g = false
 
-def ofItv (i : Itv) : IUnion := ⟨i, []⟩
+def ofItv (i : Itv) : ItvUnion := ⟨i, []⟩
 
 /-- The gap `g` as an interval. -/
 def gapItv (g : Int × Int) : Itv := .range (fin g.1) (fin g.2)
 
 /-- No integer of `u` is in the gap `g`: `g` is outside the hull of `u`, or inside one of
     the gaps of `u`. -/
-def outside (u : IUnion) (g : Int × Int) : Bool :=
+def outside (u : ItvUnion) (g : Int × Int) : Bool :=
   (gapItv g).meet u.hull == .bot || u.gaps.any fun h => decide (h.1 ≤ g.1) && decide (g.2 ≤ h.2)
 
 /-- `i` with its lower end moved past the gap of `gs` that holds it, if one does. -/
@@ -64,66 +64,66 @@ def trim (gs : List (Int × Int)) (i : Itv) : Itv :=
   Nat.repeat (fun j => trimHi gs (trimLo gs j)) gs.length i
 
 /-- `u` with the ends of its hull out of its gaps, and without the gaps outside its hull. -/
-def norm (u : IUnion) : IUnion :=
+def norm (u : ItvUnion) : ItvUnion :=
   let h := trim u.gaps u.hull
   ⟨h, u.gaps.filter fun g => (gapItv g).meet h != .bot⟩
 
-def top : IUnion := ofItv Itv.top
-def bot : IUnion := ofItv Itv.bot
-def const (n : Int) : IUnion := ofItv (Itv.singleton n)
-def asConst (u : IUnion) : Option Int := u.hull.asConst
+def top : ItvUnion := ofItv Itv.top
+def bot : ItvUnion := ofItv Itv.bot
+def const (n : Int) : ItvUnion := ofItv (Itv.singleton n)
+def asConst (u : ItvUnion) : Option Int := u.hull.asConst
 
 /-- Inclusion: the hull of `a` is in that of `b`, and no integer of `a` is in a gap of `b`. -/
-def leq (a b : IUnion) : Bool := a.hull.leq b.hull && b.gaps.all (outside a)
+def leq (a b : ItvUnion) : Bool := a.hull.leq b.hull && b.gaps.all (outside a)
 
 /-- The gaps of `a` and of `b` that hold no integer of the other side. -/
-def join (a b : IUnion) : IUnion :=
+def join (a b : ItvUnion) : ItvUnion :=
   ⟨a.hull.join b.hull,
    a.gaps.filter (outside b) ++ b.gaps.filter fun g => outside a g && !a.gaps.contains g⟩
 
-def meet (a b : IUnion) : IUnion := norm ⟨a.hull.meet b.hull, a.gaps ++ b.gaps⟩
+def meet (a b : ItvUnion) : ItvUnion := norm ⟨a.hull.meet b.hull, a.gaps ++ b.gaps⟩
 
 /-- The gaps of `a` that hold no integer of `b`. -/
-def widen (a b : IUnion) : IUnion := ⟨a.hull.widen b.hull, a.gaps.filter (outside b)⟩
+def widen (a b : ItvUnion) : ItvUnion := ⟨a.hull.widen b.hull, a.gaps.filter (outside b)⟩
 
-def add (a b : IUnion) : IUnion := ofItv (a.hull.add b.hull)
-def sub (a b : IUnion) : IUnion := ofItv (a.hull.sub b.hull)
-def mul (a b : IUnion) : IUnion := ofItv (a.hull.mul b.hull)
+def add (a b : ItvUnion) : ItvUnion := ofItv (a.hull.add b.hull)
+def sub (a b : ItvUnion) : ItvUnion := ofItv (a.hull.sub b.hull)
+def mul (a b : ItvUnion) : ItvUnion := ofItv (a.hull.mul b.hull)
 /-- The divisor is not `0` when the division gives a value. So `a` is divided by the
     negative part of `b` and by its positive part, apart: `b` in `[-∞, -1] ∪ [1, +∞]`
     gives a bounded result. -/
-def div (a b : IUnion) : IUnion :=
+def div (a b : ItvUnion) : ItvUnion :=
   let neg := a.hull.div (b.hull.meet (.range negInf (fin (-1))))
   let pos := a.hull.div (b.hull.meet (.range (fin 1) posInf))
   ofItv (neg.join pos)
-def mod (a b : IUnion) : IUnion := ofItv (a.hull.mod b.hull)
+def mod (a b : ItvUnion) : ItvUnion := ofItv (a.hull.mod b.hull)
 
-def cmpLt (a b : IUnion) : Bool × Bool := a.hull.cmpLt b.hull
-def cmpLe (a b : IUnion) : Bool × Bool := a.hull.cmpLe b.hull
+def cmpLt (a b : ItvUnion) : Bool × Bool := a.hull.cmpLt b.hull
+def cmpLe (a b : ItvUnion) : Bool × Bool := a.hull.cmpLe b.hull
 
 /-- One side is a constant that is in a gap of the other side: they can't be equal. -/
-def apart (a b : IUnion) : Bool :=
+def apart (a b : ItvUnion) : Bool :=
   (b.asConst.any fun k => a.gaps.any (inGap k)) || (a.asConst.any fun k => b.gaps.any (inGap k))
 
-def cmpEq (a b : IUnion) : Bool × Bool :=
+def cmpEq (a b : ItvUnion) : Bool × Bool :=
   let r := a.hull.cmpEq b.hull
   (r.1 && !apart a b, r.2)
 
-def assumeLt (a b : IUnion) : IUnion × IUnion :=
+def assumeLt (a b : ItvUnion) : ItvUnion × ItvUnion :=
   let p := a.hull.assumeLt b.hull
   (norm ⟨p.1, a.gaps⟩, norm ⟨p.2, b.gaps⟩)
 
-def assumeLe (a b : IUnion) : IUnion × IUnion :=
+def assumeLe (a b : ItvUnion) : ItvUnion × ItvUnion :=
   let p := a.hull.assumeLe b.hull
   (norm ⟨p.1, a.gaps⟩, norm ⟨p.2, b.gaps⟩)
 
 /-- `a` without the constant `k`, if `b` is the constant `k`. -/
-def without (a b : IUnion) : IUnion :=
+def without (a b : ItvUnion) : ItvUnion :=
   match b.asConst with
   | some k => norm ⟨a.hull, (k, k) :: a.gaps⟩
   | none => a
 
-def assumeNe (a b : IUnion) : IUnion × IUnion := (without a b, without b a)
+def assumeNe (a b : ItvUnion) : ItvUnion × ItvUnion := (without a b, without b a)
 
 /-! ## Printing -/
 
@@ -134,7 +134,7 @@ def pieces (lo hi : Bound) : List (Int × Int) → List Itv
     let before := if lo ≤ fin (g.1 - 1) then [.range lo (min hi (fin (g.1 - 1)))] else []
     before ++ pieces (max lo (fin (g.2 + 1))) hi gs
 
-instance : ToString IUnion where
+instance : ToString ItvUnion where
   toString u := match u.hull with
     | .bot => "⊥"
     | .range lo hi =>
@@ -155,7 +155,7 @@ theorem mem_gapItv {n : Int} {g : Int × Int} (h : inGap n g = true) : (gapItv g
   exact h
 
 /-- An integer of `u` is in no gap that is `outside u`. -/
-theorem outside_sound {u : IUnion} {g : Int × Int} {n : Int} (ho : outside u g = true)
+theorem outside_sound {u : ItvUnion} {g : Int × Int} {n : Int} (ho : outside u g = true)
     (hn : u.mem n) : inGap n g = false := by
   cases hg : inGap n g
   case false => rfl
@@ -219,7 +219,7 @@ theorem mem_trim {gs : List (Int × Int)} {i : Itv} {n : Int} (hi : i.mem n)
   | zero => exact hi
   | succ k ih => exact mem_trimHi (mem_trimLo ih hg) hg
 
-theorem mem_norm {u : IUnion} {n : Int} (h : u.mem n) : u.norm.mem n := by
+theorem mem_norm {u : ItvUnion} {n : Int} (h : u.mem n) : u.norm.mem n := by
   refine ⟨mem_trim h.1 h.2 _, ?_⟩
   intro g hg
   exact h.2 g (List.mem_filter.mp hg).1
@@ -235,16 +235,16 @@ theorem mem_bot (n : Int) : ¬ bot.mem n := fun h => Itv.mem_bot n h.1
 
 theorem mem_const (n : Int) : (const n).mem n := mem_ofItv (Itv.mem_singleton n)
 
-theorem asConst_sound {a : IUnion} {n m : Int} (h : a.asConst = some n) (hm : a.mem m) :
+theorem asConst_sound {a : ItvUnion} {n m : Int} (h : a.asConst = some n) (hm : a.mem m) :
     m = n := Itv.asConst_sound h hm.1
 
-theorem mem_leq {a b : IUnion} {n : Int} (h : a.mem n) (hl : a.leq b = true) : b.mem n := by
+theorem mem_leq {a b : ItvUnion} {n : Int} (h : a.mem n) (hl : a.leq b = true) : b.mem n := by
   simp only [leq, Bool.and_eq_true, List.all_eq_true] at hl
   refine ⟨Itv.mem_leq h.1 hl.1, ?_⟩
   intro g hg
   exact outside_sound (hl.2 g hg) h
 
-theorem mem_join_l {a b : IUnion} {n : Int} (h : a.mem n) : (a.join b).mem n := by
+theorem mem_join_l {a b : ItvUnion} {n : Int} (h : a.mem n) : (a.join b).mem n := by
   refine ⟨Itv.mem_join_l h.1, ?_⟩
   intro g hg
   cases List.mem_append.mp hg
@@ -254,14 +254,14 @@ theorem mem_join_l {a b : IUnion} {n : Int} (h : a.mem n) : (a.join b).mem n := 
     simp only [Bool.and_eq_true] at ho
     exact outside_sound ho.1 h
 
-theorem mem_join_r {a b : IUnion} {n : Int} (h : b.mem n) : (a.join b).mem n := by
+theorem mem_join_r {a b : ItvUnion} {n : Int} (h : b.mem n) : (a.join b).mem n := by
   refine ⟨Itv.mem_join_r h.1, ?_⟩
   intro g hg
   cases List.mem_append.mp hg
   case inl ha => exact outside_sound (List.mem_filter.mp ha).2 h
   case inr hb => exact h.2 g (List.mem_filter.mp hb).1
 
-theorem mem_meet {a b : IUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : (a.meet b).mem n := by
+theorem mem_meet {a b : ItvUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : (a.meet b).mem n := by
   apply mem_norm
   refine ⟨Itv.mem_meet ha.1 hb.1, ?_⟩
   intro g hg
@@ -269,11 +269,11 @@ theorem mem_meet {a b : IUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : (a.mee
   case inl hg => exact ha.2 g hg
   case inr hg => exact hb.2 g hg
 
-theorem mem_widen_l {a b : IUnion} {n : Int} (h : a.mem n) : (a.widen b).mem n := by
+theorem mem_widen_l {a b : ItvUnion} {n : Int} (h : a.mem n) : (a.widen b).mem n := by
   refine ⟨Itv.mem_widen_l h.1, ?_⟩
   intro g hg
   exact h.2 g (List.mem_filter.mp hg).1
-theorem mem_div {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (hm : m ≠ 0) :
+theorem mem_div {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (hm : m ≠ 0) :
     (a.div b).mem (n.tdiv m) := by
   apply mem_ofItv
   cases Int.lt_or_gt_of_ne hm
@@ -291,18 +291,18 @@ theorem mem_div {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (hm : m
     exact Itv.mem_join_r (Itv.mem_div ha.1 (Itv.mem_meet hb.1 hpos) hm)
 
 
-theorem mem_widen_r {a b : IUnion} {n : Int} (h : b.mem n) : (a.widen b).mem n := by
+theorem mem_widen_r {a b : ItvUnion} {n : Int} (h : b.mem n) : (a.widen b).mem n := by
   refine ⟨Itv.mem_widen_r h.1, ?_⟩
   intro g hg
   exact outside_sound (List.mem_filter.mp hg).2 h
 
-/-- A constant `k` is in no gap of an `IUnion` that has `k`. -/
-theorem gaps_any_false {a : IUnion} {k : Int} (h : a.mem k) : a.gaps.any (inGap k) = false := by
+/-- A constant `k` is in no gap of an `ItvUnion` that has `k`. -/
+theorem gaps_any_false {a : ItvUnion} {k : Int} (h : a.mem k) : a.gaps.any (inGap k) = false := by
   simp only [List.any_eq_false]
   intro g hg
   simp [h.2 g hg]
 
-theorem not_apart {a b : IUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : apart a b = false := by
+theorem not_apart {a b : ItvUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : apart a b = false := by
   simp only [apart, Bool.or_eq_false_iff]
   constructor
   · cases hk : b.asConst
@@ -318,7 +318,7 @@ theorem not_apart {a b : IUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : apart
       subst hnk
       simp [gaps_any_false hb]
 
-theorem cmpEq_sound {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) :
+theorem cmpEq_sound {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) :
     (n = m → (cmpEq a b).1 = true) ∧ (¬ n = m → (cmpEq a b).2 = true) := by
   have hi := Itv.cmpEq_sound ha.1 hb.1
   constructor
@@ -328,17 +328,17 @@ theorem cmpEq_sound {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) :
     exact ⟨hi.1 rfl, not_apart ha hb⟩
   · exact hi.2
 
-theorem mem_assumeLt {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n < m) :
+theorem mem_assumeLt {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n < m) :
     (assumeLt a b).1.mem n ∧ (assumeLt a b).2.mem m := by
   have hp := Itv.mem_assumeLt ha.1 hb.1 h
   exact ⟨mem_norm ⟨hp.1, ha.2⟩, mem_norm ⟨hp.2, hb.2⟩⟩
 
-theorem mem_assumeLe {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≤ m) :
+theorem mem_assumeLe {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≤ m) :
     (assumeLe a b).1.mem n ∧ (assumeLe a b).2.mem m := by
   have hp := Itv.mem_assumeLe ha.1 hb.1 h
   exact ⟨mem_norm ⟨hp.1, ha.2⟩, mem_norm ⟨hp.2, hb.2⟩⟩
 
-theorem mem_without {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≠ m) :
+theorem mem_without {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≠ m) :
     (without a b).mem n := by
   unfold without
   split
@@ -355,53 +355,53 @@ theorem mem_without {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h 
     case inr hg => exact ha.2 g hg
   next => exact ha
 
-theorem mem_assumeNe {a b : IUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≠ m) :
+theorem mem_assumeNe {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) (h : n ≠ m) :
     (assumeNe a b).1.mem n ∧ (assumeNe a b).2.mem m :=
   ⟨mem_without ha hb h, mem_without hb ha (Ne.symm h)⟩
 
-end IUnion
+end ItvUnion
 
-instance : NumDomain IUnion where
-  γ := IUnion.mem
-  top := IUnion.top
-  bot := IUnion.bot
-  leq := IUnion.leq
-  join := IUnion.join
-  meet := IUnion.meet
-  widen := IUnion.widen
-  const := IUnion.const
-  asConst := IUnion.asConst
-  add := IUnion.add
-  sub := IUnion.sub
-  mul := IUnion.mul
-  div := IUnion.div
-  mod := IUnion.mod
-  cmpLt := IUnion.cmpLt
-  cmpLe := IUnion.cmpLe
-  cmpEq := IUnion.cmpEq
-  assumeLt := IUnion.assumeLt
-  assumeLe := IUnion.assumeLe
-  assumeNe := IUnion.assumeNe
-  top_sound := IUnion.mem_top
-  bot_sound := IUnion.mem_bot
-  leq_sound := IUnion.mem_leq
-  join_sound_l := IUnion.mem_join_l
-  join_sound_r := IUnion.mem_join_r
-  meet_sound := IUnion.mem_meet
-  widen_sound_l := IUnion.mem_widen_l
-  widen_sound_r := IUnion.mem_widen_r
-  const_sound := IUnion.mem_const
-  asConst_sound := IUnion.asConst_sound
-  add_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_add h1.1 h2.1)
-  sub_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_sub h1.1 h2.1)
-  mul_sound := fun h1 h2 => IUnion.mem_ofItv (Itv.mem_mul h1.1 h2.1)
-  div_sound := IUnion.mem_div
-  mod_sound := fun h1 h2 hm => IUnion.mem_ofItv (Itv.mem_mod h1.1 h2.1 hm)
+instance : NumDomain ItvUnion where
+  γ := ItvUnion.mem
+  top := ItvUnion.top
+  bot := ItvUnion.bot
+  leq := ItvUnion.leq
+  join := ItvUnion.join
+  meet := ItvUnion.meet
+  widen := ItvUnion.widen
+  const := ItvUnion.const
+  asConst := ItvUnion.asConst
+  add := ItvUnion.add
+  sub := ItvUnion.sub
+  mul := ItvUnion.mul
+  div := ItvUnion.div
+  mod := ItvUnion.mod
+  cmpLt := ItvUnion.cmpLt
+  cmpLe := ItvUnion.cmpLe
+  cmpEq := ItvUnion.cmpEq
+  assumeLt := ItvUnion.assumeLt
+  assumeLe := ItvUnion.assumeLe
+  assumeNe := ItvUnion.assumeNe
+  top_sound := ItvUnion.mem_top
+  bot_sound := ItvUnion.mem_bot
+  leq_sound := ItvUnion.mem_leq
+  join_sound_l := ItvUnion.mem_join_l
+  join_sound_r := ItvUnion.mem_join_r
+  meet_sound := ItvUnion.mem_meet
+  widen_sound_l := ItvUnion.mem_widen_l
+  widen_sound_r := ItvUnion.mem_widen_r
+  const_sound := ItvUnion.mem_const
+  asConst_sound := ItvUnion.asConst_sound
+  add_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_add h1.1 h2.1)
+  sub_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_sub h1.1 h2.1)
+  mul_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_mul h1.1 h2.1)
+  div_sound := ItvUnion.mem_div
+  mod_sound := fun h1 h2 hm => ItvUnion.mem_ofItv (Itv.mem_mod h1.1 h2.1 hm)
   cmpLt_sound := fun h1 h2 => Itv.cmpLt_sound h1.1 h2.1
   cmpLe_sound := fun h1 h2 => Itv.cmpLe_sound h1.1 h2.1
-  cmpEq_sound := IUnion.cmpEq_sound
-  assumeLt_sound := IUnion.mem_assumeLt
-  assumeLe_sound := IUnion.mem_assumeLe
-  assumeNe_sound := IUnion.mem_assumeNe
+  cmpEq_sound := ItvUnion.cmpEq_sound
+  assumeLt_sound := ItvUnion.mem_assumeLt
+  assumeLe_sound := ItvUnion.mem_assumeLe
+  assumeNe_sound := ItvUnion.mem_assumeNe
 
 end Diva.AbsInt

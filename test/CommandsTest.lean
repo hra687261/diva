@@ -1,5 +1,5 @@
 import Diva.Cli.Commands
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.ItvSound
 
 open Diva Commands
 

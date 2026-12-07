@@ -1,213 +1,71 @@
-import Diva.Core.Semantics
-
 /-!
-# Integer intervals
+# Abstract domains, with their soundness obligations
 
-An interval `[lo, hi]` over-approximates a set of integers. Its bounds are
-integers or `±∞` (`Bound`), and `bot` is the empty interval. Every operation is
-executable, so the kernel can run the analysis itself (`decide`). The soundness
-lemmas are in `Diva.AbsInt.SoundItv`.
+A domain gives its operations *and* a concretisation `γ` (which concrete values
+an abstract value describes), with one soundness obligation per operation. An
+instance can't be declared without proving them (or writing a visible `sorry`).
+
+Soundness needs no lattice laws, only that each operation over-approximates its
+concrete counterpart.
 -/
 
 namespace Diva.AbsInt
 
-/-! ## Bounds: integers extended with `±∞` -/
+/-- An abstract domain `A` describing concrete values of type `C`. -/
+class AbsDomain (A : Type) (C : outParam Type) where
+  γ : A → C → Prop
+  top : A
+  bot : A
+  leq : A → A → Bool
+  join : A → A → A
+  meet : A → A → A
+  widen : A → A → A
+  top_sound : ∀ c, γ top c
+  bot_sound : ∀ c, ¬ γ bot c
+  leq_sound : ∀ {a b c}, γ a c → leq a b = true → γ b c
+  join_sound_l : ∀ {a b c}, γ a c → γ (join a b) c
+  join_sound_r : ∀ {a b c}, γ b c → γ (join a b) c
+  meet_sound : ∀ {a b c}, γ a c → γ b c → γ (meet a b) c
+  widen_sound_l : ∀ {a b c}, γ a c → γ (widen a b) c
+  widen_sound_r : ∀ {a b c}, γ b c → γ (widen a b) c
 
-inductive Bound where
-  | negInf
-  | fin (n : Int)
-  | posInf
-  deriving DecidableEq, Repr, Inhabited
-
-namespace Bound
-
-def le : Bound → Bound → Bool
-  | negInf, _ => true
-  | _, posInf => true
-  | fin a, fin b => decide (a ≤ b)
-  | _, _ => false
-
-instance : LE Bound := ⟨fun a b => a.le b = true⟩
-instance (a b : Bound) : Decidable (a ≤ b) := inferInstanceAs (Decidable (a.le b = true))
-instance : Min Bound := ⟨fun a b => if a ≤ b then a else b⟩
-instance : Max Bound := ⟨fun a b => if a ≤ b then b else a⟩
-
-/-- `+-∞` absorbs (lower bounds are added to lower bounds, upper bounds are
-    added to upper bounds) so `-∞ + +∞` never arises for a non-empty interval.
--/
-def add : Bound → Bound → Bound
-  | negInf, _ | _, negInf => negInf
-  | posInf, _ | _, posInf => posInf
-  | fin a, fin b => fin (a + b)
-
-def neg : Bound → Bound
-  | negInf => posInf
-  | fin a => fin (-a)
-  | posInf => negInf
-
-instance : Add Bound := ⟨add⟩
-instance : Neg Bound := ⟨neg⟩
-instance : Sub Bound := ⟨fun a b => a + -b⟩
-
-/-- Truncating division by a non-zero constant `k`. -/
-def divBy (k : Int) : Bound → Bound
-  | fin n => fin (n.tdiv k)
-  | negInf => if 0 < k then negInf else posInf
-  | posInf => if 0 < k then posInf else negInf
-
-instance : ToString Bound where
-  toString
-    | negInf => "-∞"
-    | fin n => toString n
-    | posInf => "+∞"
-
-end Bound
-
-/-! ## Intervals -/
-
-inductive Itv where
-  | bot                     -- the empty interval
-  | range (lo hi : Bound)   -- `[lo, hi]`
-  deriving DecidableEq, Repr, Inhabited
-
-namespace Itv
-
-open Bound
-
-def mem : Itv → Int → Prop
-  | bot, _ => False
-  | range lo hi, n => lo ≤ fin n ∧ fin n ≤ hi
-
-def top : Itv := range negInf posInf
-def singleton (n : Int) : Itv := range (fin n) (fin n)
-
-/-- The only integer in the interval, if there is exactly one. -/
-def asConst : Itv → Option Int
-  | range (fin a) (fin b) => if a = b then some a else none
-  | _ => none
-
-/-- Inclusion. -/
-def leq : Itv → Itv → Bool
-  | bot, _ => true
-  | _, bot => false
-  | range a b, range c d => decide (c ≤ a) && decide (b ≤ d)
-
-def join : Itv → Itv → Itv
-  | bot, i | i, bot => i
-  | range a b, range c d => range (min a c) (max b d)
-
-def meet : Itv → Itv → Itv
-  | range a b, range c d => if max a c ≤ min b d then range (max a c) (min b d) else bot
-  | _, _ => bot
-
-/-- Standard widening: jump to `±∞` when the new interval is wider than the
-    original. -/
-def widen : Itv → Itv → Itv
-  | bot, i | i, bot => i
-  | range a b, range c d => range (if a ≤ c then a else negInf) (if d ≤ b then b else posInf)
-
-def add : Itv → Itv → Itv
-  | range a b, range c d => range (a + c) (b + d)
-  | _, _ => bot
-
-def sub : Itv → Itv → Itv
-  | range a b, range c d => range (a - d) (b - c)
-  | _, _ => bot
-
-/-- Multiplication: incomplete. -/
-def mul : Itv → Itv → Itv
-  | bot, _ | _, bot => bot
-  | range (fin a) (fin b), range (fin c) (fin d) =>
-    range (fin (min (min (a * c) (a * d)) (min (b * c) (b * d))))
-       (fin (max (max (a * c) (a * d)) (max (b * c) (b * d))))
-  | range (fin a) _, range (fin c) _ =>
-    if 0 ≤ a ∧ 0 ≤ c then
-      range (fin (a * c)) posInf  -- not all bounds are finite (previous case)
-    else top
-  | _, _ => top
-
-/-- `[a, b] / m` for a divisor `m ≥ k > 0`: between `0` and `n / k`, with the sign of `n`
-    (division truncates toward 0). -/
-def divPos (a b : Bound) (k : Int) : Itv := range (min (a.divBy k) (fin 0)) (max (b.divBy k) (fin 0))
-
-/-- `[a, b] / m` for a divisor `m ≤ k < 0`: between `0` and `n / k`, with the sign opposite
-    to that of `n`. -/
-def divNeg (a b : Bound) (k : Int) : Itv := range (min (b.divBy k) (fin 0)) (max (a.divBy k) (fin 0))
-
-/-- Truncating division. By a constant, exactly. By a divisor of one sign, between `0` and
-    the division by the bound of the divisor that is the closest to `0`. By `0` only: no
-    result, the division fails. Otherwise unknown. -/
-def div : Itv → Itv → Itv
-  | bot, _ | _, bot => bot
-  | range a b, range (fin k) (fin k') =>
-    if k = k' ∧ 0 < k then range (a.divBy k) (b.divBy k)
-    else if k = k' ∧ k < 0 then range (b.divBy k) (a.divBy k)
-    else if k = 0 ∧ k' = 0 then bot
-    else if 0 < k then divPos a b k
-    else if k' < 0 then divNeg a b k'
-    else top
-  | range a b, range (fin k) posInf => if 0 < k then divPos a b k else top
-  | range a b, range negInf (fin k') => if k' < 0 then divNeg a b k' else top
-  | _, _ => top
-
-/-- `[a, b] mod k` for a non-zero constant `k` (the result has the sign of the
-    dividend: `mod` truncates): within `±(|k| - 1)`, and in `[0, min (|k| - 1) b]`
-    when `a ≥ 0`. -/
-def mod : Itv → Itv → Itv
-  | bot, _ | _, bot => bot
-  | range a b, range (fin k) (fin k') =>
-    if k = k' ∧ k ≠ 0 then
-      let m : Int := k.natAbs - 1
-      if fin 0 ≤ a then range (fin 0) (min (fin m) b) else range (fin (-m)) (fin m)
-    else top
-  | _, _ => top
-
-/-- Narrow `x ∈ i`, `y ∈ j` assuming `x < y`: `x ≤ hi j - 1` and `y ≥ lo i + 1`. -/
-def assumeLt : Itv → Itv → Itv × Itv
-  | range a b, range c d =>
-    ((range a b).meet (range negInf (d + fin (-1))), (range c d).meet (range (a + fin 1) posInf))
-  | _, _ => (bot, bot)
-
-/-- Narrow `x ∈ i`, `y ∈ j` assuming `x ≤ y`: `x ≤ hi j` and `y ≥ lo i`. -/
-def assumeLe : Itv → Itv → Itv × Itv
-  | range a b, range c d =>
-    ((range a b).meet (range negInf d), (range c d).meet (range a posInf))
-  | _, _ => (bot, bot)
-
-/-- `(may be true, may be false)` for `x < y`, `x ∈ i`, `y ∈ j`. -/
-def cmpLt : Itv → Itv → Bool × Bool
-  | range a b, range c d =>
-    let surely := match b, c with | fin x, fin y => decide (x < y) | _, _ => false
-    let never := match a, d with | fin x, fin y => decide (y ≤ x) | _, _ => false
-    (!never, !surely)
-  | _, _ => (false, false)
-
-/-- `(may be true, may be false)` for `x ≤ y`. -/
-def cmpLe : Itv → Itv → Bool × Bool
-  | range a b, range c d =>
-    let surely := match b, c with | fin x, fin y => decide (x ≤ y) | _, _ => false
-    let never := match a, d with | fin x, fin y => decide (y < x) | _, _ => false
-    (!never, !surely)
-  | _, _ => (false, false)
-
-/-- `(may be true, may be false)` for `x = y`. -/
-def cmpEq : Itv → Itv → Bool × Bool
-  | range a b, range c d =>
-    let surely := match a, b, c, d with
-      | fin w, fin x, fin y, fin z => decide (w = x) && decide (x = y) && decide (y = z)
-      | _, _, _, _ => false
-    let never :=
-      (match b, c with | fin x, fin y => decide (x < y) | _, _ => false) ||
-      (match d, a with | fin x, fin y => decide (x < y) | _, _ => false)
-    (!never, !surely)
-  | _, _ => (false, false)
-
-instance : ToString Itv where
-  toString
-    | bot => "⊥"
-    | range (fin a) (fin b) => if a == b then s!"{a}" else s!"[{a}, {b}]"
-    | range a b => s!"[{a}, {b}]"
-
-end Itv
+/-- A domain for integers, with the arithmetic of `BinOp.denote`. -/
+class NumDomain (A : Type) extends AbsDomain A Int where
+  const : Int → A
+  /-- The only integer `a` describes, if `a` is a singleton, `none` otherwise. -/
+  asConst : A → Option Int
+  add : A → A → A
+  sub : A → A → A
+  mul : A → A → A
+  div : A → A → A
+  mod : A → A → A
+  /-- Comparisons, as `(may be true, may be false)`. -/
+  cmpLt : A → A → Bool × Bool
+  cmpLe : A → A → Bool × Bool
+  cmpEq : A → A → Bool × Bool
+  /-- Narrow both sides assuming `x < y` (resp. `x ≤ y`). -/
+  assumeLt : A → A → A × A
+  assumeLe : A → A → A × A
+  /-- Narrow both sides assuming `x ≠ y`. -/
+  assumeNe : A → A → A × A
+  const_sound : ∀ n, γ (const n) n
+  asConst_sound : ∀ {a n m}, asConst a = some n → γ a m → m = n
+  add_sound : ∀ {a b n m}, γ a n → γ b m → γ (add a b) (n + m)
+  sub_sound : ∀ {a b n m}, γ a n → γ b m → γ (sub a b) (n - m)
+  mul_sound : ∀ {a b n m}, γ a n → γ b m → γ (mul a b) (n * m)
+  div_sound : ∀ {a b n m}, γ a n → γ b m → m ≠ 0 → γ (div a b) (n.tdiv m)
+  mod_sound : ∀ {a b n m}, γ a n → γ b m → m ≠ 0 → γ (mod a b) (n.tmod m)
+  cmpLt_sound : ∀ {a b n m}, γ a n → γ b m →
+    (n < m → (cmpLt a b).1 = true) ∧ (¬ n < m → (cmpLt a b).2 = true)
+  cmpLe_sound : ∀ {a b n m}, γ a n → γ b m →
+    (n ≤ m → (cmpLe a b).1 = true) ∧ (¬ n ≤ m → (cmpLe a b).2 = true)
+  cmpEq_sound : ∀ {a b n m}, γ a n → γ b m →
+    (n = m → (cmpEq a b).1 = true) ∧ (¬ n = m → (cmpEq a b).2 = true)
+  assumeLt_sound : ∀ {a b n m}, γ a n → γ b m → n < m →
+    γ (assumeLt a b).1 n ∧ γ (assumeLt a b).2 m
+  assumeLe_sound : ∀ {a b n m}, γ a n → γ b m → n ≤ m →
+    γ (assumeLe a b).1 n ∧ γ (assumeLe a b).2 m
+  assumeNe_sound : ∀ {a b n m}, γ a n → γ b m → n ≠ m →
+    γ (assumeNe a b).1 n ∧ γ (assumeNe a b).2 m
 
 end Diva.AbsInt

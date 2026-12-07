@@ -1,6 +1,6 @@
 import Diva.Frontend.Resolve
 import Diva.Core.Interp
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.ItvSound
 import Diva.Verify.Opt
 import Diva.Cli.Report
 

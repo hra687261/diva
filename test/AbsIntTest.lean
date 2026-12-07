@@ -1,5 +1,5 @@
 import Diva.Frontend.Resolve
-import Diva.AbsInt.ItvDomain
+import Diva.AbsInt.ItvSound
 import Diva.AbsInt.Aeval
 import Diva.AbsInt.Infer
 import Diva.AbsInt.MayFail

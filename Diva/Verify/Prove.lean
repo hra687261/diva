@@ -1,7 +1,6 @@
 import Diva.Frontend.Resolve
 import Diva.Verify.Cert
-import Diva.Cli.Inline
-import Diva.Cli.TypeHints
+import Diva.Transform.Inline
 import Diva.Frontend.Lang
 
 /-!
@@ -475,7 +474,7 @@ structure Fn where
   n : String
   f : Var
   /-- `some f` if `f` can call itself. -/
-  s : Option Var
+  recName : Option Var
   /-- The first parameter of `f`. -/
   x : Var
   /-- The body of `f`, after `x`. -/
@@ -584,7 +583,7 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
   let spec ← funSpec fn.f xs sp (unitResult := givesUnit inner) (gs := st.globals)
     (writes := writes st.fnWrites fn.body)
-  let kw := if fn.s.isSome then "let rec" else "let"
+  let kw := if fn.recName.isSome then "let rec" else "let"
   let restField := if rest.isEmpty then ""
     else s!"\n  rest := [{", ".intercalate (rest.map Cert.var)}]"
   let groupField := match group with
@@ -598,7 +597,7 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
   return s!"/-- `{kw} {fn.f} {" ".intercalate (xs.map (·.name))} = ...`, {what}. -/
 def {fn.n}_fn : RecFun where
   name := {Cert.var fn.f}
-  f := {match fn.s with | some s => s!"some {Cert.var s}" | none => "none"}
+  f := {match fn.recName with | some s => s!"some {Cert.var s}" | none => "none"}
   x := {Cert.var fn.x}{restField}
   body := {Cert.expr inner}
   ρ := {env}
@@ -640,7 +639,7 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
   let nTypes := typed.ensures.length - sp.ensures.length
   let clauses := typed.ensures.zipIdx.map fun (t, i) =>
     (t, if i < nTypes then none else sp.ensuresSpans[i - nTypes]?)
-  let b : Binding := if fn.s.isSome then .recFn f x body else .val f (.lam x body)
+  let b : Binding := if fn.recName.isSome then .recFn f x body else .val f (.lam x body)
   let kinds := kindOf (typed.requires ++ typed.ensures)
   let parts := (none, Thm.safe f) :: clauses.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
@@ -798,7 +797,7 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
   match fnInfo, sp with
   | none, some _ => throw s!"`{f}` has a contract but isn't a function"
   | none, none => return (st, sc.value.bind valueTerm, none)
-  | some (s, x, body), sp =>
+  | some (recName, x, body), sp =>
     match envTerm before, sp with
     | .error y, some _ =>
       let before := if y.anonymous then "an expression `;; ...` comes before it"
@@ -806,15 +805,15 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
       throw s!"`{f}` has a contract, but {before}: not supported yet"
     | .error _, none => return (st, none, none)
     | .ok env, some sp =>
-      withFn { n, f, s, x, body, sp, inferred := inferred.contains f, loops := loops body, info }
+      withFn { n, f, recName, x, body, sp, inferred := inferred.contains f, loops := loops body, info }
         env
     | .ok env, none =>
       if called.contains f || !info.invariants.isEmpty then
-        withFn { n, f, s, x, body, sp := {}, empty := true, loops := loops body, info } env
+        withFn { n, f, recName, x, body, sp := {}, empty := true, loops := loops body, info } env
       else
         -- the group of the closure: the group of `let rec ... and ...`, or the function
         -- itself if it is recursive
-        let group : String := match gname, s with
+        let group : String := match gname, recName with
           | some g, _ => g
           | none, some s => s!"[({Cert.var s}, {Cert.var x}, {Cert.expr body})]"
           | none, none => "[]"

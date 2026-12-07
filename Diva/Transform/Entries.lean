@@ -1,27 +1,16 @@
 import Diva.AbsInt.Aeval
 import Diva.Frontend.Desugar
+import Diva.Frontend.Resolve
 
 /-!
 # Entry points (untrusted)
 
 The check starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
-parameters' OCaml types (`Ty`), which trusts the OCaml type checker.
+parameters' types (`Ty.flat`), which trusts the frontend's types.
 -/
 
-namespace Diva
-
-/-- The type of a parameter, as a frontend gives it: the span of its `fun`, its name in the
-    source, and its type. For the first parameter of a `let rec`, the span of the body.
-    `Resolve` gives the types by the `Var` of each parameter. -/
-structure TypeHint where
-  start : Nat
-  stop : Nat
-  name : String
-  ty : Ty
-  deriving Inhabited, Repr
-
-namespace Ty
+namespace Diva.Ty
 
 open AbsInt AbsDomain NumDomain
 
@@ -55,7 +44,9 @@ partial def flat [Inhabited A] : Ty → Flat A
       args := cs.map fun (c, t) => (c, (t.map flat).getD Flat.unitV) }
   | .any => Flat.top
 
-end Ty
+end Diva.Ty
+
+namespace Diva
 
 /-- The first allocation site that `e` doesn't use: after those of its refs and arrays. -/
 partial def ExprOf.sitesEnd (e : ExprOf α) : Nat :=

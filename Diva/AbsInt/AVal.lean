@@ -1,4 +1,4 @@
-import Diva.AbsInt.Framework
+import Diva.AbsInt.Domain
 import Diva.Core.Semantics
 
 /-!
@@ -12,7 +12,7 @@ An `AVal A` adds a *summary* for the closures it may be: called with an argument
 `pre`, they return a value in `res` (if they return), and fail only if `fails` is `true`.
 Summaries are over `Flat`, so a closure returned by a closure loses its summary.
 Which values an `AVal` describes is defined with `aeval` (`AVal.mem`, in
-`Aeval.lean`).
+`Concrete.lean`).
 -/
 
 namespace Diva.AbsInt

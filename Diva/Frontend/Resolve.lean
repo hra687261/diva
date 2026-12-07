@@ -1,5 +1,4 @@
 import Diva.Frontend.Parser
-import Diva.Cli.TypeHints
 
 /-!
 # Names (untrusted)
@@ -27,6 +26,16 @@ same symbol, and two symbols with the same name in the source are two `Var`s.
 -/
 
 namespace Diva
+
+/-- The type of a parameter, as a frontend gives it: the span of its `fun`, its name in the
+    source, and its type. For the first parameter of a `let rec`, the span of the body.
+    `Resolve` gives the types by the `Var` of each parameter. -/
+structure TypeHint where
+  start : Nat
+  stop : Nat
+  name : String
+  ty : Ty
+  deriving Inhabited, Repr
 
 /-- The program after the frontend: its top-level items, with their positions. -/
 structure Program where

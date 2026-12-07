@@ -1,5 +1,5 @@
 import Diva.Core.Interp
-import Diva.AbsInt.IUnion
+import Diva.AbsInt.ItvUnion
 import Diva.Verify.OptSound
 import Diva.Verify.Wp
 
@@ -26,21 +26,21 @@ theorem run_sound {fuel : Nat} {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outco
 
 /-- `diva check` and `diva cert`: if the checker `mayFail` accepts the program `e` with
     the hints `H`, no run of `e` ends in an error, whatever `H` is. -/
-theorem check_sound {H : Hints IUnion} {e : Expr} {μ μ' : Store} {k : Err}
+theorem check_sound {H : Hints ItvUnion} {e : Expr} {μ μ' : Store} {k : Err}
     (h : mayFail H [] e = false) : ¬ Eval [] μ e (.err k) μ' :=
   safe h
 
 /-- `diva opt`: the optimised program `opt H false [] e` is equivalent to `e`,
     whatever the hints `H` are. `Equiv` says that each program gives an outcome iff the
     other one does, and that the two outcomes are related. -/
-theorem opt_sound (H : Hints IUnion) (e : Expr) :
-    Equiv H false e (opt H false ([] : AEnv IUnion) e) :=
+theorem opt_sound (H : Hints ItvUnion) (e : Expr) :
+    Equiv H false e (opt H false ([] : AEnv ItvUnion) e) :=
   opt_correct H e
 
 /-- `diva opt` on a program that the checker accepts: the checks are also removed
     (`opt H true`), and the result is still equivalent to `e`. -/
-theorem opt_erase_sound (H : Hints IUnion) (e : Expr) (h : mayFail H ([] : AEnv IUnion) e = false) :
-    Equiv H true e (opt H true ([] : AEnv IUnion) e) :=
+theorem opt_erase_sound (H : Hints ItvUnion) (e : Expr) (h : mayFail H ([] : AEnv ItvUnion) e = false) :
+    Equiv H true e (opt H true ([] : AEnv ItvUnion) e) :=
   opt_erase_correct_of_mayFail H e h
 
 /-- `diva prove`, for a function `g` of `Γ`: if the proof obligations of the functions

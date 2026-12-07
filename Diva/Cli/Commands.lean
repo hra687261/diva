@@ -1,13 +1,13 @@
 import Diva.Frontend.Parser
 import Diva.Core.Interp
-import Diva.AbsInt.IUnion
+import Diva.AbsInt.ItvUnion
 import Diva.Cli.Report
 import Diva.Verify.Opt
 import Diva.Verify.Cert
 import Diva.Verify.Prove
 import Diva.Verify.SpecOfHints
 import Diva.Oracle.Oracle
-import Diva.Cli.TypeHints
+import Diva.Transform.Entries
 import Diva.Oracle.ProveOracle
 import Diva.Oracle.ContractOracle
 import Diva.Oracle.SynthOracle
@@ -99,7 +99,7 @@ def print (sm : SourceMap)
     points of C (`Program.joins`). -/
 def readEntries (read : Reader) (sm : SourceMap)
     (types : List TypeHint) (entries : List String) :
-    Except Result (LExpr × AEnv IUnion × List Var) :=
+    Except Result (LExpr × AEnv ItvUnion × List Var) :=
   match read.program sm.text types with
   | .error e => .error (parseError sm e)
   | .ok p =>
@@ -202,7 +202,7 @@ def opt (sm : SourceMap) (infer : Bool := false)
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items inference).1 else items
     let e := Item.toExpr items
-    let H := inferHints ([] : AEnv IUnion) e (inference := inference)
+    let H := inferHints ([] : AEnv ItvUnion) e (inference := inference)
     { out := [toString (Opt.opt H (!mayFail H [] e) [] e)] }
 
 /-- `diva opt --cert`: like `opt`, but print the certificate of the optimisation
@@ -215,7 +215,7 @@ def optCert (sm : SourceMap) (infer : Bool := false)
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items inference).1 else items
     let e := Item.toExpr items
-    { out := [Cert.optCertificate (inferHints ([] : AEnv IUnion) e (inference := inference)) e] }
+    { out := [Cert.optCertificate (inferHints ([] : AEnv ItvUnion) e (inference := inference)) e] }
 
 /-- `diva hints`: parse the program `sm`, infer its hints, and print them, one per
     line, as `name : values`. A hint gives the values that a function parameter can
@@ -238,11 +238,11 @@ def hints (sm : SourceMap)
 def cert (sm : SourceMap)
     (read : Reader := parseItemsLoc) (inference : InferOptions := {}) (fuel : Option Nat := none) : Result :=
   withParse sm (read := read) fun e =>
-    let H := inferHints ([] : AEnv IUnion) e (inference := inference)
+    let H := inferHints ([] : AEnv ItvUnion) e (inference := inference)
     match Cert.certificate H e with
     | some c => { out := [c] }
     | none =>
-      let fails := Report.mayFailUnproved ([] : AEnv IUnion) e (inference := inference) (fuel := fuel)
+      let fails := Report.mayFailUnproved ([] : AEnv ItvUnion) e (inference := inference) (fuel := fuel)
       let why := if fails then "the program may fail"
         else Report.unprovedParts
       { err := [s!"{why}, so there is no certificate (see `diva check`)"], code := 1 }

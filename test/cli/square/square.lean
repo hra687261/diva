@@ -1,4 +1,4 @@
-import Diva.AbsInt.IUnion
+import Diva.AbsInt.ItvUnion
 import Diva.AbsInt.MayFail
 
 /-! Certificate written by `diva cert`. The theorem `program_safe` states that the
@@ -9,7 +9,7 @@ def program : Diva.Expr :=
   (.letin ⟨7, "square"⟩ (.lam ⟨6, "x"⟩ (.binop .mul (.var ⟨6, "x"⟩) (.var ⟨6, "x"⟩))) (.app (.var ⟨7, "square"⟩) (.int 3)))
 
 /-- The hints of the analysis. The kernel checks them again. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := [
+def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
   (.param ⟨6, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/

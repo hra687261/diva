@@ -1,4 +1,4 @@
-import Diva.AbsInt.IUnion
+import Diva.AbsInt.ItvUnion
 import Diva.AbsInt.MayFail
 
 /-! Certificate written by `diva cert`. The theorem `program_safe` states that the
@@ -9,7 +9,7 @@ def program : Diva.Expr :=
   (.letin ⟨8, "twice"⟩ (.lam ⟨6, "x"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.ite (.binop .le (.int 0) (.var ⟨6, "x"⟩)) (.binop .le (.var ⟨6, "x"⟩) (.int 1000)) (.bool false))) (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨6, "x"⟩) (.int 2)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨12, "max"⟩ (.lam ⟨10, "a"⟩ (.lam ⟨11, "b"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.ite (.binop .le (.int 0) (.var ⟨10, "a"⟩)) (.ite (.binop .le (.var ⟨10, "a"⟩) (.int 100)) (.ite (.binop .le (.int 0) (.var ⟨11, "b"⟩)) (.binop .le (.var ⟨11, "b"⟩) (.int 100)) (.bool false)) (.bool false)) (.bool false))) (.ite (.binop .gt (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩)) (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨8, "twice"⟩) (.int 3)) (.app (.app (.var ⟨12, "max"⟩) (.int 1)) (.int 2))) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
-def hints : Diva.AbsInt.Hints Diva.AbsInt.IUnion := [
+def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
   (.param ⟨6, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨10, "a"⟩, { int := (.ofItv (.range (.fin 1) (.fin 1))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨11, "b"⟩, { int := (.ofItv (.range (.fin 2) (.fin 2))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]

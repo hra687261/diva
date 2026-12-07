@@ -1,6 +1,7 @@
 import Diva.Verify.Prove
 import Diva.AbsInt.Infer
-import Diva.AbsInt.IUnion
+import Diva.AbsInt.ItvUnion
+import Diva.Transform.Entries
 
 /-!
 # Inferring contracts from the analysis (untrusted)
@@ -30,13 +31,13 @@ def boundTerms (x : Var) : Itv → Option (List Term)
 
 /-- The terms that say that `x` is in `a`, if `a` contains only integers. `none` if
     `a` may also be another kind of value (a boolean, a list, ...), or nothing. -/
-def intTerms (x : Var) (a : Flat IUnion) : Option (List Term) :=
+def intTerms (x : Var) (a : Flat ItvUnion) : Option (List Term) :=
   if a.tt || a.ff || a.unit || a.list || a.fn || a.loc || a.ctor then none
   else boundTerms x a.int.hull
 
 /-- The contract that the hints `H` give to the declaration `b`. `none` if `b` isn't a
     function, or if a parameter may be something other than an integer. -/
-def contractOf (H : Hints IUnion) (b : Binding) : Option Spec := do
+def contractOf (H : Hints ItvUnion) (b : Binding) : Option Spec := do
   let (f, x, rest) ← match b with
     | .recFn f x e => some (some f, x, (splitLams e).1)
     -- a function of a group: no hints yet
@@ -54,7 +55,7 @@ def contractOf (H : Hints IUnion) (b : Binding) : Option Spec := do
     the intervals that `inferHints` (`diva hints`) infers for the parameters and the
     result become `requires` and `ensures`. `inference` holds the settings of `inferHints`. -/
 def inferContracts (items : List Item) (inference : InferOptions := {}) : List Item × List Var :=
-  let H := inferHints ([] : AEnv IUnion) (Item.toExpr items) (inference := inference)
+  let H := inferHints ([] : AEnv ItvUnion) (Item.toExpr items) (inference := inference)
   let pairs := items.map fun i =>
     match i with
     | .decl b none info =>
@@ -69,7 +70,7 @@ def inferContracts (items : List Item) (inference : InferOptions := {}) : List I
     `%f.0`, `%f.1`, ..., with the ids from `next` on, and their values are those of the
     types (`Ty.flat`). Also gives the next free id. `none` if the types of the
     parameters aren't known. -/
-def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv IUnion × Nat) :=
+def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv ItvUnion × Nat) :=
   match i with
   | .decl b _ info =>
     if info.params.isEmpty then none
@@ -78,7 +79,7 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv IUnion × Nat) :=
         let a : Var := ⟨next + k, s!"%{b.name.name}.{k}"⟩
         match ty with
         | .unit => (ExprOf.unit, [])
-        | ty => (ExprOf.var a, [(a, AVal.ofFlat (ty.flat : Flat IUnion))])
+        | ty => (ExprOf.var a, [(a, AVal.ofFlat (ty.flat : Flat ItvUnion))])
       some (args.foldl (fun f (a, _) => .app f a) (.var b.name), args.flatMap (·.2),
         next + info.params.length)
   | .expr .. => none
@@ -90,7 +91,7 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv IUnion × Nat) :=
 def inferInvariants (items : List Item) (next : Nat) (inference : InferOptions := {}) : List Item :=
   let (entries, _) := items.foldl (fun (acc, n) i => match entryCall n i with
     | some (c, σ, n') => (acc ++ [(c, σ)], n')
-    | none => (acc, n)) (([] : List (Expr × AEnv IUnion)), next)
+    | none => (acc, n)) (([] : List (Expr × AEnv ItvUnion)), next)
   let program := items ++ entries.map fun (c, _) => ItemOf.expr c {}
   let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program) (inference := inference)
   items.map fun i =>
