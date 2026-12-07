@@ -94,6 +94,16 @@ private def countdown := "let rec f y = if y <= 0 then 0 else f (y - 1) in f x"
 #guard analyseH [("y#7", itv 0 10), ("$f#6", itv 5 5)] countdown  = some "⊤"  -- wrong claim: dropped
 #guard analyseH [("y#7", itv 0 10)] countdown                    = some "⊤"  -- no claim
 
+-- mutually recursive functions: each body is checked against the claimed results of all
+-- the functions of the group
+private def pingPong :=
+  "let rec f y = if y <= 0 then 0 else g (y - 1) and g z = if z <= 0 then 0 else f (z - 1) in f x"
+#guard analyseH [("y#8", itv 0 10), ("z#9", itv 0 9), ("$f#6", itv 0 0), ("$g#7", itv 0 0)]
+  pingPong = some "0"
+-- a wrong claim on `g`: the claims of the group are dropped
+#guard analyseH [("y#8", itv 0 10), ("z#9", itv 0 9), ("$f#6", itv 0 0), ("$g#7", itv 5 5)]
+  pingPong = some "⊤"
+
 /-! ## Inferred hints -/
 
 /-- The hints inferred for `s`, with `x ∈ [0, 10]`. -/
@@ -126,6 +136,9 @@ private def count := "let rec f y = if y <= 0 then 0 else 1 + f (y - 1) in f x"
 #guard analyseI count                                   = some "[0, +∞]"
 -- never returns
 #guard analyseI "let rec f y = f y in f x"              = some "⊥"
+-- mutually recursive functions: the hints of both functions of the group
+#guard hintsOf pingPong = some "[y#8: [0, 10], $f#6: 0, z#9: [0, 9], $g#7: 0]"
+#guard analyseI pingPong = some "0"
 -- two parameters named `y` get a hint each
 private def twoY := "let f = fun y -> y + 1 in let g = fun y -> if y then 1 else 2 in f 3 + g true"
 #guard hintsOf twoY  = some "[y#6: 3, y#8: true]"
@@ -240,3 +253,12 @@ private def countAcc := "let rec f n acc = if n <= 0 then acc else f (n - 1) (ac
 example {μ μ' : Store} {k : Err} :
     ¬ Eval [] μ (.binop .div (.int 10) (.binop .add (.int 1) (.int 1))) (.err k) μ' :=
   safe (H := ([] : Hints Itv)) (by decide)
+
+-- mutually recursive functions share one flag "may fail": only `g` divides, by `z`, which
+-- may be `0`, but the call of `f` may fail too
+#guard mayFailI pingPong = some false
+#guard mayFailI
+  "let rec f y = if y <= 0 then 0 else g (y - 1) and g z = 10 / z + f (z - 1) in f x" = some true
+-- defining the group doesn't fail
+#guard mayFailI
+  "let rec f y = if y <= 0 then 0 else g (y - 1) and g z = 10 / z + f (z - 1) in 0" = some false

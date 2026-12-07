@@ -124,7 +124,7 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
       cases hf with
       | flat hf => exact absurd (Flat.mem_leq hf hbot) Flat.not_mem_bot
       | list hE _ _ => simp [hE] at hnl   -- `af` describes no list
-      | @sum _ _ S₀ _ _ _ _ H σ hS' hP hPs _ hF' hd hB hchk =>
+      | @sum _ _ S₀ _ _ _ _ H σ G hS' hP hPs _ hF' hd hB hchk hgrp =>
         -- the closure's summary is `S`
         rw [hS] at hS'
         cases hS'
@@ -154,9 +154,23 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
           simp only [Checked] at hchk'
           have hok := hchk'.2 (hF' hF)
           -- but it fails
-          have hfail := hb H _ (AEnv.Describes.body hd hB hchk hv) (AEnv.Bound.body hB)
+          have hfail := hb H _ (AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv)
+            (AEnv.Bound.body hB)
           simp [hok] at hfail
   next => rfl
+
+/-- The code after a group: if it fails, `mayFailAfterM` says it may. A chain that doesn't
+    end with a `letrec` may fail. -/
+theorem mayFailAfter_true {H : Hints A} {σ : AEnv A} (r : Expr)
+    (h : mayFail H σ r.group.2 = true) : mayFailAfterM false false H σ r = true := by
+  induction r
+  case letand _ _ _ r _ ih =>
+    rw [mayFailAfterM]
+    exact ih (by simpa [ExprOf.group] using h)
+  case letrec =>
+    rw [mayFailAfterM]
+    simpa [ExprOf.group] using h
+  all_goals simp only [mayFailAfterM]
 
 theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
@@ -288,6 +302,11 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
   | ctorErr _ ih =>
     intro H σ k hσ hB hr
     exact ih hσ hB hr
+  | @letand f x b rest _ _ _ _ _ ih2 =>
+    intro H σ k hσ hB hr
+    obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
+    rw [mayFail, mayFailM_letand]
+    exact mayFailAfter_true rest (by simpa [ExprOf.group] using ih2 hd hb hr)
   -- the expressions not analysed yet: `mayFail` says `true`
   | _ =>
     intro H σ k hσ hB hr

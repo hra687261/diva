@@ -82,6 +82,18 @@ def opReason (op : BinOp) (a b : AVal A) : String :=
        (if zero then [s!"possible division by zero (divisor: {b})"] else []))
   | _ => s!"the operands may not be integers ({a} and {b})"
 
+/-- `σ`, with each function of the group `fs` bound to its summary in `σ`, changed to say
+    that the function doesn't fail. The bodies of a group are analysed so, as in
+    `mayFail`. -/
+def noFails (fs : Group) (σ : AEnv A) : AEnv A :=
+  fs.map (fun m =>
+    let a := σ.get m.1
+    (m.1, match a.sum with
+      | some S => AVal.summary { S with fails := false }
+      | none => a)) ++ σ
+
+mutual
+
 /-- The messages for `e`, analysed in `σ` with the hints `H`. `l` has the positions of
     `e`, `place` prints a span (`""` for none), and `code` gives the source text of a
     span (`""` for none). If `e` is in a copy of a function at a call (`Inline.copy`),
@@ -185,8 +197,19 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
     diagnose H joins place code call σ f (l.kid 0) ++ diagnose H joins place code call σ a (l.kid 1) ++
       (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
        else [])
-  -- mutually recursive functions: not analysed yet
-  | _, .letand f .., l => [msg l s!"`{f}`: mutually recursive functions are not analysed yet"]
+  | σ, .letand f x b r, l =>
+    let fs := (ExprOf.letand f x b r).group.1
+    let σg := letandEnv false true H σ f x b r
+    -- the bodies, assuming that the functions of the group don't fail (as in `mayFail`)
+    let σb := noFails fs σg
+    let rejected :=
+      if (σg.get f).sum.isNone then
+        [msg l s!"{", ".intercalate (fs.map (s!"`{·.1}`"))}: the result of a body is not in \
+          its claimed result, so the calls of these functions are unknown"]
+      else []
+    (if (H.param x).leq Flat.bot then []
+     else diagnose H joins place code none ((x, AVal.ofFlat (H.param x)) :: σb) b (l.kid 0)) ++
+      rejected ++ diagnoseChain H joins place code call σb σg r (l.kid 1)
   | σ, .letrec f x b e2, l =>
     -- the body, assuming that the recursive calls don't fail (as in `mayFail`)
     let P := H.param x
@@ -308,27 +331,59 @@ where
     else [msg l s!"{snippet code e l}: the index ({i}) may be out of bounds (length: \
       {Hints.joinAt H.len a.arrs})"]
 
+/-- The messages of the other functions of a group, whose chain goes on with `e`
+    (`ExprOf.group`), then those of the code after the group. The bodies are analysed in
+    `σb`, and the code after the group in `σ`. -/
+def diagnoseChain (H : Hints A) (joins : List Var) (place code : Span → String)
+    (call : Option Span) (σb σ : AEnv A) : Expr → Loc → List Msg
+  | .letand _ y c r, l =>
+    (if (H.param y).leq Flat.bot then []
+     else diagnose H joins place code none ((y, AVal.ofFlat (H.param y)) :: σb) c (l.kid 0)) ++
+      diagnoseChain H joins place code call σb σ r (l.kid 1)
+  | .letrec _ y c e2, l =>
+    (if (H.param y).leq Flat.bot then []
+     else diagnose H joins place code none ((y, AVal.ofFlat (H.param y)) :: σb) c (l.kid 0)) ++
+      diagnose H joins place code call σ e2 (l.kid 1)
+  | _, _ => []
+
+end
+
+/-- The message for the top-level item `e`, if it may raise an exception that isn't
+    caught. -/
+def uncaughtItem (H : Hints A) (place code : Span → String) (σ : AEnv A) (e : Expr) (l : Loc) :
+    List Msg :=
+  let r := raisesExt H σ e
+  if r.leq Flat.bot then []
+  else
+    let p := place l.span
+    let m := s!"{snippet code e l}: may raise an exception that isn't caught ({r})"
+    [⟨.other, l.span, if p.isEmpty then m else s!"{p}: {m}"⟩]
+
+mutual
+
 /-- The messages for the exceptions that the program `e` may raise without catching
     them: one for each top-level item of `e` that may raise one. `e`'s top-level items
     are its `let`s and `let rec`s, one inside the other, and the expression at the end. -/
 def uncaught (H : Hints A) (place code : Span → String) :
     AEnv A → Expr → Loc → List Msg
   | σ, .letin x e1 e2, l =>
-    item σ e1 (l.kid 0) ++ uncaught H place code ((x, aevalExt H σ e1) :: σ) e2 (l.kid 1)
+    uncaughtItem H place code σ e1 (l.kid 0) ++
+      uncaught H place code ((x, aevalExt H σ e1) :: σ) e2 (l.kid 1)
   | σ, .letrec f x b e2, l =>
     uncaught H place code ((f, aevalExt H σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
-  -- mutually recursive functions: `diagnose` already says it isn't analysed
-  | _, .letand .., _ => []
-  | σ, e, l => item σ e l
-where
-  /-- The message for the item `e`, if it may raise an exception. -/
-  item (σ : AEnv A) (e : Expr) (l : Loc) : List Msg :=
-    let r := raisesExt H σ e
-    if r.leq Flat.bot then []
-    else
-      let p := place l.span
-      let m := s!"{snippet code e l}: may raise an exception that isn't caught ({r})"
-      [⟨.other, l.span, if p.isEmpty then m else s!"{p}: {m}"⟩]
+  | σ, .letand f x b r, l =>
+    uncaughtAfter H place code (letandEnv false true H σ f x b r) r (l.kid 1)
+  | σ, e, l => uncaughtItem H place code σ e l
+
+/-- `uncaught` on the code after a group, whose chain goes on with `e`
+    (`ExprOf.group`). `σ` has the functions of the group. -/
+def uncaughtAfter (H : Hints A) (place code : Span → String) (σ : AEnv A) :
+    Expr → Loc → List Msg
+  | .letand _ _ _ r, l => uncaughtAfter H place code σ r (l.kid 1)
+  | .letrec _ _ _ e2, l => uncaught H place code σ e2 (l.kid 1)
+  | _, _ => []
+
+end
 
 /-- What the analysis uses that isn't proved yet: the inlining of function calls and the
     calls on literals that are run (`Inline.expand`), and the analysis of the store, of

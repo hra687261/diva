@@ -3,22 +3,26 @@ $ diva c run mutual.c
 [exit 0]
 
 $ diva c check mutual.c
-mutual.c:5:1-61: `even`: mutually recursive functions are not analysed yet
-    5 | int even(int n) { if (n == 0) return 1; return odd(dec(n)); }
-      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva c opt mutual.c
-(let dec = (fun n -> (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec even n = (if (n = 0) then 1 else (odd (dec n))) and odd n = (if (n = 0) then 0 else (even (dec n))) in (even 4)))
+(let dec = (fun n -> (let %r = (n - 1) in %r)) in (let rec even n = (let %requires = (assert (n >= 0)) in (if (n = 0) then 1 else (odd (dec n)))) and odd n = (let %requires = (assert (n >= 0)) in (if (n = 0) then 0 else (even (dec n)))) in (even 4)))
 [exit 0]
 
 $ diva c hints mutual.c
-n#6 : ⊥
+n#6 : [1, 4]
+n#11 : [0, 4]
+$even#9 : [-∞, 1]
+n#13 : [0, 3]
+$odd#10 : [-∞, 1]
 [exit 0]
 
 $ diva c cert --check mutual.c
-the program may fail, so there is no certificate (see `diva check`)
-[exit 1]
+[diva] running Lean on mutual.lean
+wrote mutual.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean mutual.c
 `prove` doesn't support mutually recursive functions yet: `even`

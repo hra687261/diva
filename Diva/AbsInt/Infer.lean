@@ -62,6 +62,8 @@ def callee (C : Callees) : Expr → List Var
 def lastResOpt (ext : Bool) (H : Hints A) (σ : AEnv A) (b : Expr) : Flat A :=
   lastResOf b (aevalM true ext H σ b)
 
+mutual
+
 /-- What each hint must cover, in one pass over `e`. It goes where the optimistic
     analysis goes, with the same environments. -/
 def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → List (HintKey × Flat A)
@@ -122,17 +124,39 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
     claims ext H C σ s ++
       (if vs.mayBeCtor c then claims ext H ((x, []) :: C) (hitEnv σ s vs c x) h else []) ++
       (if vs.mayBeOtherCtor c then claims ext H C (σ.bind s (vs.withoutCtor c)) m else [])
-  -- mutually recursive functions: not analysed yet
-  | .letand .. => []
+  | .letand f x b r =>
+    -- the functions of the group, as the analysis binds them, and their parameters
+    let σg := letandEnv true ext H σ f x b r
+    let Cg := (ExprOf.letand f x b r).group.1.map (fun (g, y, c) => (g, y :: lamParams c)) ++ C
+    let σb := (x, AVal.ofFlat (H.param x)) :: σg
+    (.result f, lastResOpt ext H σb b) :: claims ext H ((x, []) :: Cg) σb b ++
+      chainClaims ext H Cg σg r
   | .int _ | .bool _ | .unit | .var _ | .nil => []
+
+/-- The claims of the other functions of a group, whose chain goes on with `e`
+    (`ExprOf.group`), then those of the code after the group. `C` and `σ` have the
+    functions of the group. -/
+def chainClaims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) :
+    Expr → List (HintKey × Flat A)
+  | .letand g y c r =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    (.result g, lastResOpt ext H σb c) :: claims ext H ((y, []) :: C) σb c ++
+      chainClaims ext H C σ r
+  | .letrec g y c e2 =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    (.result g, lastResOpt ext H σb c) :: claims ext H ((y, []) :: C) σb c ++
+      claims ext H C σ e2
+  | _ => []
+
+end
 
 /-- The hint keys of `e`: its parameters, the result of each recursive function, and for
     each allocation site, its contents and, for an array, its lengths. -/
 def hintKeys : Expr → List HintKey
   | .lam x b => .param x :: hintKeys b
   | .letrec f x b e2 => .param x :: .result f :: hintKeys b ++ hintKeys e2
-  -- mutually recursive functions: not analysed yet, so no hints
-  | .letand .. => []
+  -- a group: the first function, then the others (`r`)
+  | .letand f x b r => .param x :: .result f :: hintKeys b ++ hintKeys r
   | .app a b | .letin _ a b | .binop _ a b | .cons a b => hintKeys a ++ hintKeys b
   | .ite c t e | .matchList c t _ _ e => hintKeys c ++ hintKeys t ++ hintKeys e
   | .ref site v => .cell site :: hintKeys v

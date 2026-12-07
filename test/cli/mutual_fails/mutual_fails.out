@@ -1,0 +1,34 @@
+$ diva run mutual_fails.ml
+runtime error: division by zero
+[exit 1]
+
+$ diva check mutual_fails.ml
+mutual_fails.ml:4:38-44: `100 / d`: possible division by zero (divisor: 0)
+    4 | and half n d = if n <= 0 then 0 else 100 / d + twice (n - 1) d
+      |                                      ^^^^^^^
+mutual_fails.ml:5:4-12: `twice 3 0`: the function called may fail
+    5 | ;; twice 3 0
+      |    ^^^^^^^^^
+[exit 1]
+
+$ diva opt mutual_fails.ml
+(let rec twice n = (fun d -> (if (n <= 0) then 0 else ((half (n - 1)) d))) and half n = (fun d -> (if (n <= 0) then 0 else ((100 / d) + ((twice (n - 1)) d)))) in ((twice 3) 0))
+[exit 0]
+
+$ diva hints mutual_fails.ml
+n#8 : [0, 3]
+$twice#6 : 0
+d#9 : 0
+n#10 : [0, 2]
+$half#7 : 0
+d#11 : 0
+[exit 0]
+
+$ diva cert --check mutual_fails.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva prove --check -o prove.lean mutual_fails.ml
+`prove` doesn't support mutually recursive functions yet: `twice`
+[exit 1]
+

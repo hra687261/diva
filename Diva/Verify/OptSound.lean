@@ -1140,7 +1140,7 @@ theorem flat_of_mem {a : AVal A} {v : Value} (hse : ¬ (a.sum.isSome || a.elems.
     (hv : a.mem v) : a.toFlat.mem v := by
   cases hv with
   | flat h => exact h
-  | sum _ _ hS => simp [hS] at hse
+  | sum _ _ _ hS => simp [hS] at hse
   | list hE _ _ => simp [hE] at hse
 
 /-- If `literal a` is `c`, every value `a` describes is the value of `c`. -/

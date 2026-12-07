@@ -3,9 +3,51 @@ $ diva ocaml run mutual.ml
 [exit 0]
 
 $ diva ocaml check mutual.ml
-mutual.ml:3:18-52: `even`: mutually recursive functions are not analysed yet
+mutual.ml:3:18-52: a call may break `requires n >= 0` at mutual.ml:4:5-19 (n: [-∞, 10])
     3 | let rec even n = if n = 0 then true else odd (n - 1)
       |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+mutual.ml:6:13-49: a call may break `requires n >= 0` at mutual.ml:7:5-19 (n: [-∞, 9])
+    6 | and odd n = if n = 0 then false else even (n - 1)
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+mutual.ml:10:46-57: `pong (n - 1)`: calls a function the analysis knows nothing about
+   10 |   let rec ping n = if n <= 0 then 0 else 1 + pong (n - 1)
+      |                                              ^^^^^^^^^^^^
+mutual.ml:10:42-57: `1 + pong (n - 1)`: the operands may not be integers (1 and ⊤)
+   10 |   let rec ping n = if n <= 0 then 0 else 1 + pong (n - 1)
+      |                                          ^^^^^^^^^^^^^^^^
+mutual.ml:10:42-57: `1 + pong (n - 1)`: may overflow 63-bit integers (result: [-∞, +∞])
+   10 |   let rec ping n = if n <= 0 then 0 else 1 + pong (n - 1)
+      |                                          ^^^^^^^^^^^^^^^^
+mutual.ml:10:3-12:41: `ping`, `pong`: the result of a body is not in its claimed result, so the calls of these functions are unknown
+   10 |   let rec ping n = if n <= 0 then 0 else 1 + pong (n - 1)
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+mutual.ml:11:42-53: `ping (n - 1)`: calls a function the analysis knows nothing about
+   11 |   and pong n = if n <= 0 then 0 else 2 + ping (n - 1) in
+      |                                          ^^^^^^^^^^^^
+mutual.ml:11:38-53: `2 + ping (n - 1)`: the operands may not be integers (2 and ⊤)
+   11 |   and pong n = if n <= 0 then 0 else 2 + ping (n - 1) in
+      |                                      ^^^^^^^^^^^^^^^^
+mutual.ml:11:38-53: `2 + ping (n - 1)`: may overflow 63-bit integers (result: [-∞, +∞])
+   11 |   and pong n = if n <= 0 then 0 else 2 + ping (n - 1) in
+      |                                      ^^^^^^^^^^^^^^^^
+mutual.ml:12:11-17: `even 10`: the function called may fail
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |           ^^^^^^^
+mutual.ml:12:22-26: `odd 7`: the function called may fail
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |                      ^^^^^
+mutual.ml:12:31-36: `ping 4`: calls a function the analysis knows nothing about
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |                               ^^^^^^
+mutual.ml:12:31-40: `ping 4 = 6`: the operands may not be two integers or two booleans (⊤ and 6)
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |                               ^^^^^^^^^^
+mutual.ml:12:3-41: `assert (even 10 && odd 7 && ping 4 = 6)` may fail
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+mutual.ml:12:3-41: `assert (even 10 && odd 7 && ping 4 = 6)`: may raise an exception that isn't caught (ctor)
+   12 |   assert (even 10 && odd 7 && ping 4 = 6)
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt mutual.ml
@@ -13,6 +55,14 @@ $ diva ocaml opt mutual.ml
 [exit 0]
 
 $ diva ocaml hints mutual.ml
+n#8 : [-∞, 10]
+$even#6 : bool
+n#11 : [-∞, 9]
+$odd#7 : bool
+n#16 : [-∞, 4]
+$ping#14 : ⊥
+n#19 : 3
+$pong#15 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check mutual.ml
@@ -22,4 +72,15 @@ the program may fail, so there is no certificate (see `diva check`)
 $ diva ocaml prove --check -o prove.lean mutual.ml
 `prove` doesn't support mutually recursive functions yet: `even`
 [exit 1]
+
+$ diva ocaml hints --hint-rounds 30 mutual.ml
+n#8 : [0, 10]
+$even#6 : bool
+n#11 : [0, 9]
+$odd#7 : bool
+n#16 : [0, 4]
+$ping#14 : [0, 4611686018427387903]
+n#19 : [0, 3]
+$pong#15 : [0, 4611686018427387903]
+[exit 0]
 

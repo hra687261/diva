@@ -3,23 +3,27 @@ $ diva run mutual_top.ml
 [exit 0]
 
 $ diva check mutual_top.ml
-mutual_top.ml:2:18-52: `even`: mutually recursive functions are not analysed yet
-    2 | let rec even n = if n = 0 then true else odd (n - 1)
-      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva opt mutual_top.ml
-(let rec even n = (let %requires = (assert (n >= 0)) in (if (n = 0) then true else (odd (n - 1)))) and odd n = (let %requires = (assert (n >= 0)) in (if (n = 0) then false else (even (n - 1)))) in (let _ = (assert (even 10)) in (let _ = (assert (odd 7)) in _)))
+(let rec ping n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (1 + (pong (n - 1))))) and pong n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (2 + (ping (n - 1))))) in (let _ = (assert ((ping 4) >= 0)) in _))
 [exit 0]
 
 $ diva hints mutual_top.ml
+n#8 : [0, 4]
+$ping#6 : [0, +∞]
+n#10 : [0, 3]
+$pong#7 : [0, +∞]
 [exit 0]
 
 $ diva cert --check mutual_top.ml
-the program may fail, so there is no certificate (see `diva check`)
-[exit 1]
+[diva] running Lean on mutual_top.lean
+wrote mutual_top.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva prove --check -o prove.lean mutual_top.ml
-`prove` doesn't support mutually recursive functions yet: `even`
+`prove` doesn't support mutually recursive functions yet: `ping`
 [exit 1]
 

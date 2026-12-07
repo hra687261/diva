@@ -3,21 +3,25 @@ true
 [exit 0]
 
 $ diva check mutual.ml
-mutual.ml:3:1-5:10: `even`: mutually recursive functions are not analysed yet
-    3 | let rec even n = if n = 0 then true else odd (n - 1)
-      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva opt mutual.ml
 (let rec even n = (if (n = 0) then true else (odd (n - 1))) and odd n = (if (n = 0) then false else (even (n - 1))) in (even 10))
 [exit 0]
 
 $ diva hints mutual.ml
+n#8 : [-∞, 10]
+$even#6 : bool
+n#9 : [-∞, 9]
+$odd#7 : bool
 [exit 0]
 
 $ diva cert --check mutual.ml
-the program may fail, so there is no certificate (see `diva check`)
-[exit 1]
+[diva] running Lean on mutual.lean
+wrote mutual.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva prove --check -o prove.lean mutual.ml
 no function has a contract: write one in a `(*@ ... *)` comment after the function

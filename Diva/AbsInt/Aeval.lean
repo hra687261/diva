@@ -404,6 +404,95 @@ def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c : String) (x 
   (x, ctorArg vs c) ::
     σ.bind s (AVal.ofFlat { Flat.bot with ctors := [c], args := vs.args.filter (·.1 == c) })
 
+/-! ## Mutually recursive functions
+
+A group `let rec f x = b and g y = c ...` is a chain of `letand` that ends with a `letrec`
+(`ExprOf.group`). The analysis checks the bodies of all the functions of the group
+together. Each function `m = (g, y, c)` of the group is bound to the summary that the
+hints claim for it (`groupClaim`), and each body is checked against its own summary.
+
+The functions of a group share one flag "may fail", as `let rec` does for its function:
+it is computed assuming that no function of the group fails. -/
+
+/-- The summary that the hints claim for the function `m = (g, y, c)` of a group: the hints
+    of its parameters and of its result. `F` says whether the functions of the group may
+    fail, and `E m` gives the exceptions that `m` may raise. -/
+def groupClaim [NumDomain A] (H : Hints A) (F : Bool) (E : Var × Var × Expr → Flat A)
+    (m : Var × Var × Expr) : Summary A :=
+  ⟨H.param m.2.1, restPres H m.2.2, H.result m.1, F, E m⟩
+
+/-- `σ`, with each function `m` of the group `fs` bound to the summary `G m`. -/
+def groupAEnv [NumDomain A] (fs : Group) (G : Var × Var × Expr → Summary A) (σ : AEnv A) :
+    AEnv A :=
+  fs.map (fun m => (m.1, AVal.summary (G m))) ++ σ
+
+/-- What the analysis says about the body `c` of a function of a group: the result of its
+    last body (after the `fun`s that `c` starts with), whether that body may fail, and its
+    exceptions (only with `ext`). `v`, `mf` and `rs` are the value of `c`, whether `c` may
+    fail, and the exceptions of `c`. -/
+def bodyInfo [NumDomain A] (ext : Bool) (c : Expr) (v : AVal A) (mf : Bool) (rs : Flat A) :
+    Flat A × Bool × Flat A :=
+  (lastResOf c v, lastFailsOf c v mf,
+    if !ext then Flat.bot
+    else if c.isLam then (v.sum.map Summary.raises).getD Flat.ctorV else rs)
+
+/-- The element of `is` for the function `m` of the group `fs`. `is` has one element for
+    each function of `fs`, in the same order. -/
+def infoAt (fs : Group) (is : List α) (m : Var × Var × Expr) : Option α :=
+  ((fs.zip is).find? fun p => decide (p.1 = m)).map (·.2)
+
+/-- `σ`, with each function of the group `fs` bound to the summary that the hints claim
+    for it (`groupClaim`). -/
+def claimEnv [NumDomain A] (H : Hints A) (σ : AEnv A) (fs : Group) (F : Bool)
+    (E : Var × Var × Expr → Flat A) : AEnv A :=
+  groupAEnv fs (groupClaim H F E) σ
+
+/-- The exceptions that the functions of the group `fs` may raise (only with `ext`).
+    `info σg` gives `bodyInfo` for each body, when the functions are bound as in `σg`.
+    First assuming that the functions raise none, then those found. If these give more,
+    any exception. -/
+def groupE [NumDomain A] (ext : Bool) (H : Hints A) (σ : AEnv A) (fs : Group)
+    (info : AEnv A → List (Flat A × Bool × Flat A)) : Var × Var × Expr → Flat A :=
+  -- the exceptions of each body, when each function `m` raises `E m`
+  let raises (E : Var × Var × Expr → Flat A) :=
+    let is := info (claimEnv H σ fs false E)
+    fun m => ((infoAt fs is m).map (·.2.2)).getD Flat.ctorV
+  if ext then
+    let E := raises fun _ => Flat.bot
+    let now := raises E
+    if fs.all fun m => (now m).leq (E m) then E else fun _ => Flat.ctorV
+  else fun _ => Flat.bot
+
+/-- Whether a body of the group `fs` may fail, assuming that no function of the group
+    fails. Each function `m` raises `E m`. -/
+def groupF [NumDomain A] (H : Hints A) (σ : AEnv A) (fs : Group)
+    (info : AEnv A → List (Flat A × Bool × Flat A)) (E : Var × Var × Expr → Flat A) : Bool :=
+  let is := info (claimEnv H σ fs false E)
+  fs.any fun m => ((infoAt fs is m).map (·.2.1)).getD true
+
+/-- The result of each body of the group `fs` is in the result that the hints claim, when
+    the functions are bound to the summaries of `F` and `E`. -/
+def groupOk [NumDomain A] (H : Hints A) (σ : AEnv A) (fs : Group)
+    (info : AEnv A → List (Flat A × Bool × Flat A)) (F : Bool) (E : Var × Var × Expr → Flat A) :
+    Bool :=
+  let is := info (claimEnv H σ fs F E)
+  fs.all fun m => ((infoAt fs is m).map (·.1.leq (H.result m.1))).getD false
+
+/-- The abstract values of the functions of the group `fs`, defined in `σ`.
+    `info σg` gives `bodyInfo` for the body of each function of `fs`, when the functions
+    are bound as in `σg`.
+
+    Each function `m` gets the summary that the hints claim (`groupClaim`), with the
+    exceptions of `groupE` and the flag "may fail" of `groupF`. The result of each body
+    must be in the claimed result (`groupOk`). Otherwise each function of the group is
+    any closure (`fnV`). With `opt`, this isn't checked (see `aevalM`). -/
+def groupVals [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) (fs : Group)
+    (info : AEnv A → List (Flat A × Bool × Flat A)) : AEnv A :=
+  let E := groupE ext H σ fs info
+  let F := groupF H σ fs info E
+  let ok := opt || groupOk H σ fs info F E
+  fs.map fun m => (m.1, if ok then AVal.summary (groupClaim H F E m) else AVal.fnV)
+
 mutual
 
 /-- The analysis, checking the claims of `H`. The checker is `aeval` (`opt = false`).
@@ -473,8 +562,14 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     -- the last body's result, assuming the claimed summary for the recursive calls
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
-    aevalM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2  -- mutually recursive functions: not analysed yet
-  | .letand .. => AVal.top
+    aevalM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
+  | .letand f x b r =>
+    -- the functions of the group, then the code after the group (`groupVals`)
+    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+      let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+      bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
+        (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
+    aevalAfterM opt ext H σg r
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
     joinOpt
@@ -574,8 +669,13 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     mayFailM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
-  -- mutually recursive functions: not analysed yet
-  | .letand .. => true
+  | .letand f x b r =>
+    -- the functions of the group, then the code after the group (`groupVals`)
+    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+      let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+      bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
+        (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
+    mayFailAfterM opt ext H σg r
   | .ite c t e =>
     -- a branch counts only if it can be taken
     let ac := aevalM opt ext H σ c
@@ -687,8 +787,13 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     raisesM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
-  -- mutually recursive functions: not analysed yet, so any exception
-  | .letand .. => Flat.ctorV
+  | .letand f x b r =>
+    -- the functions of the group, then the code after the group (`groupVals`)
+    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+      let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+      bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
+        (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
+    raisesAfterM opt ext H σg r
   | .ite c t e =>
     let ac := aevalM opt ext H σ c
     ((raisesM opt ext H σ c).join
@@ -718,7 +823,64 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     ((raisesM opt ext H σ a).join (raisesM opt ext H σ i)).join (raisesM opt ext H σ v)
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b => raisesM opt ext H σ b
 
+
+/-- `bodyInfo` for each function of the chain `e` of a group (`ExprOf.group`), with the
+    functions of the group bound as in `σ`. -/
+def chainInfoM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
+    Expr → List (Flat A × Bool × Flat A)
+  | .letand _ y c r =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    bodyInfo ext c (aevalM opt ext H σb c) (mayFailM opt ext H σb c)
+      (if ext then raisesM opt ext H σb c else Flat.bot) :: chainInfoM opt ext H σ r
+  | .letrec _ y c _ =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    [bodyInfo ext c (aevalM opt ext H σb c) (mayFailM opt ext H σb c)
+      (if ext then raisesM opt ext H σb c else Flat.bot)]
+  | _ => []
+
+/-- `aevalM` on the code after a group, whose chain goes on with `r` (`ExprOf.group`), with
+    the functions of the group bound as in `σ`. A chain that doesn't end with a `letrec`
+    isn't analysed: `top`. The frontends don't make such chains. -/
+def aevalAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → AVal A
+  | .letand _ _ _ r => aevalAfterM opt ext H σ r
+  | .letrec _ _ _ e2 => aevalM opt ext H σ e2
+  | _ => AVal.top
+
+/-- `mayFailM` on the code after a group, as `aevalAfterM`. -/
+def mayFailAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Bool
+  | .letand _ _ _ r => mayFailAfterM opt ext H σ r
+  | .letrec _ _ _ e2 => mayFailM opt ext H σ e2
+  | _ => true
+
+/-- `raisesM` on the code after a group, as `aevalAfterM`. -/
+def raisesAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
+  | .letand _ _ _ r => raisesAfterM opt ext H σ r
+  | .letrec _ _ _ e2 => raisesM opt ext H σ e2
+  | _ => Flat.ctorV
+
 end
+
+/-- The abstract environment of the code after the group of `letand f x b r`: the
+    functions of the group (`groupVals`), then `σ`. -/
+def letandEnv [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) (f x : Var)
+    (b r : Expr) : AEnv A :=
+  groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+    let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+    bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
+      (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
+
+theorem aevalM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {σ : AEnv A} {f x : Var}
+    {b r : Expr} :
+    aevalM opt ext H σ (.letand f x b r) = aevalAfterM opt ext H (letandEnv opt ext H σ f x b r) r := by
+  rw [aevalM]
+  rfl
+
+theorem mayFailM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {σ : AEnv A} {f x : Var}
+    {b r : Expr} :
+    mayFailM opt ext H σ (.letand f x b r) =
+      mayFailAfterM opt ext H (letandEnv opt ext H σ f x b r) r := by
+  rw [mayFailM]
+  rfl
 
 /-- The checker. -/
 abbrev aeval [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : AVal A :=
@@ -749,23 +911,18 @@ def mayFailExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
 def AEnv.Bound (σ : AEnv A) (ρ : Env) : Prop :=
   ∀ x, (σ.lookup x).isSome = true → (ρ.lookup x).isSome = true
 
-/-- The abstract value of the function `(g, y, c)` of the group of a closure `fun x -> b`,
-    when the body `b` is checked against the summary `S`. The closure itself has `S`. Any
-    other function of the group is any closure (`fnV`). -/
-def groupVal [NumDomain A] (x : Var) (b : Expr) (S : Summary A) :
-    Var × Var × Expr → Var × AVal A
-  | (g, y, c) => (g, if y = x ∧ c = b then AVal.summary S else AVal.fnV)
-
-/-- The abstract environment a closure `fun x -> b` of the group `s` is checked in, against
-    the summary `S`: `x` in the precondition, and the functions of `s` (`groupVal`). -/
-def bodyEnv [NumDomain A] (s : Group) (x : Var) (b : Expr) (S : Summary A) (σ : AEnv A) :
-    AEnv A :=
-  (x, AVal.ofFlat S.pre) :: (s.map (groupVal x b S) ++ σ)
+/-- The abstract environment that the body of a closure `fun x -> b` of the group `s` is
+    checked in: `x` in the precondition `P`, and each function `m` of `s` bound to its
+    summary `G m`. -/
+def bodyEnv [NumDomain A] (s : Group) (G : Var × Var × Expr → Summary A) (x : Var)
+    (P : Flat A) (σ : AEnv A) : AEnv A :=
+  (x, AVal.ofFlat P) :: groupAEnv s G σ
 
 /-- The body of `let rec f x = b` is checked with `f` bound to its summary. -/
 theorem bodyEnv_self [NumDomain A] (f x : Var) (b : Expr) (S : Summary A) (σ : AEnv A) :
-    bodyEnv [(f, x, b)] x b S σ = (x, AVal.ofFlat S.pre) :: (f, AVal.summary S) :: σ := by
-  simp [bodyEnv, groupVal]
+    bodyEnv [(f, x, b)] (fun _ => S) x S.pre σ =
+      (x, AVal.ofFlat S.pre) :: (f, AVal.summary S) :: σ := by
+  simp [bodyEnv, groupAEnv]
 
 /-- The checks of a closure's body `b`, analysed in `σ`, against the preconditions
     `Ps` of its other parameters, the result `R` and `F` (whether it may fail).
@@ -779,6 +936,29 @@ def Checked [NumDomain A] (H : Hints A) :
   | σ, .lam y b, P :: Ps, R, F => Checked H ((y, AVal.ofFlat P) :: σ) b Ps R F
   | _, _, _ :: _, _, _ => False
 
+/-- Each function `m = (g, y, c)` of the group `s` was checked against its summary `G m`:
+    its body `c`, in the abstract environment where `y` is in the precondition of `G m`
+    and each function of `s` has its summary (`bodyEnv`). -/
+def GroupChecked [NumDomain A] (H : Hints A) (s : Group) (G : Var × Var × Expr → Summary A)
+    (σ : AEnv A) : Prop :=
+  ∀ m ∈ s, Checked H (bodyEnv s G m.2.1 (G m).pre σ) m.2.2 (G m).rest (G m).res (G m).fails
+
+/-- The empty group, of a closure `fun x -> b`, has nothing to check. -/
+theorem GroupChecked.nil [NumDomain A] {H : Hints A} {G : Var × Var × Expr → Summary A}
+    {σ : AEnv A} : GroupChecked H [] G σ := by
+  intro m hm
+  cases hm
+
+
+/-- The group of `let rec f x = b` is `f` alone: checking the group is checking `b`. -/
+theorem GroupChecked.single [NumDomain A] {H : Hints A} {f x : Var} {b : Expr}
+    {S : Summary A} {σ : AEnv A}
+    (hchk : Checked H (bodyEnv [(f, x, b)] (fun _ => S) x S.pre σ) b S.rest S.res S.fails) :
+    GroupChecked H [(f, x, b)] (fun _ => S) σ := by
+  intro m hm
+  simp only [List.mem_singleton] at hm
+  subst hm
+  exact hchk
 /-- Concretisation: the values `a` describes.
 
     A closure is described by `a`'s summary `S` if its body was checked against a
@@ -789,9 +969,10 @@ def Checked [NumDomain A] (H : Hints A) :
 inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
   -- a value described by the flags and the integers of `a`
   | flat {a : AVal A} {v : Value} : a.toFlat.mem v → AVal.mem a v
-  -- a closure described by the summary `a.sum`
+  -- a closure described by the summary `a.sum`. `G` gives the summary of each function
+  -- of the closure's group `s`.
   | sum {a : AVal A} {S S₀ : Summary A} {s : Group} {x : Var} {b : Expr}
-      {ρ : Env} (H : Hints A) (σ : AEnv A) :
+      {ρ : Env} (H : Hints A) (σ : AEnv A) (G : Var × Var × Expr → Summary A) :
       a.sum = some S →
       -- `S₀` promises at least as much as `S`: it accepts at least the same
       -- arguments, returns at most the same values, and fails only if `S` may
@@ -799,8 +980,9 @@ inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
       (S.fails = false → S₀.fails = false) →
       -- `σ` describes `ρ`
       (∀ y w, ρ.lookup y = some w → AVal.mem (σ.get y) w) → σ.Bound ρ →
-      -- the body was checked against `S₀`
-      Checked H (bodyEnv s x b S₀ σ) b S₀.rest S₀.res S₀.fails →
+      -- the body was checked against `S₀`, and each function of the group against its
+      -- summary
+      Checked H (bodyEnv s G x S₀.pre σ) b S₀.rest S₀.res S₀.fails → GroupChecked H s G σ →
       AVal.mem a (.clos s x b ρ)
   -- a list whose elements are in `a.elems`, and that is `[]` only if `a.mayNil`
   | list {a : AVal A} {e : Flat A} {v : Value} :
@@ -848,7 +1030,7 @@ theorem mem_flat {a : AVal A} {v : Value} (h : a.mem v) : a.flat.mem v := by
     cases v
     case bool c => cases c <;> simp_all [Flat.mem, flat]
     all_goals simp_all [Flat.mem, flat]
-  | sum _ _ hS =>
+  | sum _ _ _ hS =>
     -- a closure of the summary: now "any closure"
     simp [Flat.mem, flat, hS]
   | list hE hm _ =>
@@ -894,14 +1076,14 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
       cases h with
       | flat h => exact .flat (Flat.mem_join_l h)
       | list hE hm hn => exact mem_elems_l hE hm hn
-      | sum H σ hS' hP hPs hR hF hd hB hchk =>
+      | sum H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
         -- The closure is described by `a`'s summary `S`. We show that it is also
         -- described by the joined summary
         -- `⟨S.pre, S.rest, S.res ⊔ T.res, S.fails || T.fails⟩`.
         rw [hS] at hS'
         cases hS'
         -- Same preconditions. A result in `S.res` is also in `S.res ⊔ T.res`.
-        refine .sum H σ rfl hP hPs (fun w hw => Flat.mem_join_l (hR w hw)) ?_ hd hB hchk
+        refine .sum H σ G rfl hP hPs (fun w hw => Flat.mem_join_l (hR w hw)) ?_ hd hB hchk hgrp
         -- If `S.fails || T.fails` is `false`, then `S.fails` is `false`.
         intro h
         simp only [Bool.or_eq_false_iff] at h
@@ -911,15 +1093,15 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
     cases h with
     | flat h => exact .flat (Flat.mem_join_l h)
     | list hE hm hn => exact mem_elems_l hE hm hn
-    | sum H σ hS' hP hPs hR hF hd hB hchk =>
+    | sum H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept
       rw [hS] at hS'
-      exact .sum H σ hS' hP hPs hR hF hd hB hchk
+      exact .sum H σ G hS' hP hPs hR hF hd hB hchk hgrp
   next _ _ hS =>
     cases h with
     | flat h => exact .flat (Flat.mem_join_l h)
     | list hE hm hn => exact mem_elems_l hE hm hn
-    | sum _ _ hS' =>
+    | sum _ _ _ hS' =>
       -- `a` has no summary
       rw [hS] at hS'
       cases hS'
@@ -934,7 +1116,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
       cases h with
       | flat h => exact .flat (Flat.mem_join_r h)
       | list hE hm hn => exact mem_elems_r hE hm hn
-      | sum H σ hT' hP hPs hR hF hd hB hchk =>
+      | sum H σ G hT' hP hPs hR hF hd hB hchk hgrp =>
         -- The closure is described by `b`'s summary `T`. We show that it is also
         -- described by the joined summary
         -- `⟨S.pre, S.rest, S.res ⊔ T.res, S.fails || T.fails⟩`.
@@ -944,7 +1126,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
         -- `T.res` is also in `S.res ⊔ T.res`.
         have hP' : S.pre.sub _ := fun w hw => hP w (Flat.mem_leq hw hpre.1.1.1)
         have hPs' := Flat.subs_of_leqs _ _ _ hpre.1.2 hPs
-        refine .sum H σ rfl hP' hPs' (fun w hw => Flat.mem_join_r (hR w hw)) ?_ hd hB hchk
+        refine .sum H σ G rfl hP' hPs' (fun w hw => Flat.mem_join_r (hR w hw)) ?_ hd hB hchk hgrp
         -- If `S.fails || T.fails` is `false`, then `T.fails` is `false`.
         intro h
         simp only [Bool.or_eq_false_iff] at h
@@ -954,7 +1136,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
     cases h with
     | flat h => exact .flat (Flat.mem_join_r h)
     | list hE hm hn => exact mem_elems_r hE hm hn
-    | sum _ _ hT' =>
+    | sum _ _ _ hT' =>
       -- `b` has no summary
       rw [hT] at hT'
       cases hT'
@@ -962,9 +1144,9 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
     cases h with
     | flat h => exact .flat (Flat.mem_join_r h)
     | list hE hm hn => exact mem_elems_r hE hm hn
-    | sum H σ hT' hP hPs hR hF hd hB hchk =>
+    | sum H σ G hT' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept
-      exact .sum H σ hT' hP hPs hR hF hd hB hchk
+      exact .sum H σ G hT' hP hPs hR hF hd hB hchk hgrp
 
 /-! ### Lists -/
 
@@ -1103,47 +1285,45 @@ theorem Bound.none {x : Var} (hb : σ.Bound ρ) (hx : ρ.lookup x = none) :
   · have h := hb x (by simp [hs])
     simp [hx] at h
 
-/-- The functions `ms` of a group `s`, as `bodyEnv` and `groupEnv` bind them, keep `σ`
-    bound in `ρ`. -/
-theorem Bound.group {s : Group} {x : Var} {b : Expr} {S : Summary A} (hb : σ.Bound ρ) :
+/-- The functions `ms` of a group `s`, bound to the abstract values `val m` and to their
+    closures, keep `σ` bound in `ρ`. -/
+theorem Bound.group {s : Group} {val : Var × Var × Expr → AVal A} (hb : σ.Bound ρ) :
     ∀ ms : Group,
-      AEnv.Bound (ms.map (groupVal x b S) ++ σ) (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
+      AEnv.Bound (ms.map (fun m => (m.1, val m)) ++ σ)
+        (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
   | [] => hb
   | (_, _, _) :: ms => (Bound.group hb ms).cons
 
 /-- A closure's body is checked in an abstract environment that knows only
     variables bound in its call environment. -/
-theorem Bound.body {s : Group} {x : Var} {b : Expr} {S : Summary A}
-    {va : Value} (hb : σ.Bound ρ) : (bodyEnv s x b S σ).Bound (callEnv s x b ρ va) :=
+theorem Bound.body {s : Group} {G : Var × Var × Expr → Summary A} {x : Var} {b : Expr}
+    {P : Flat A} {va : Value} (hb : σ.Bound ρ) :
+    (bodyEnv s G x P σ).Bound (callEnv s x b ρ va) :=
   (Bound.group hb s).cons
 
-/-- The functions `ms` of a group `s`, as `bodyEnv` and `groupEnv` bind them, keep `σ`
-    describing `ρ`, if each closure of `s` is described by its abstract value. -/
-theorem Describes.group {s : Group} {x : Var} {b : Expr} {S : Summary A} (hσ : σ.Describes ρ)
-    (hm : ∀ g y c, (groupVal x b S (g, y, c)).2.mem (.clos s y c ρ)) :
-    ∀ ms : Group,
-      AEnv.Describes (ms.map (groupVal x b S) ++ σ)
+/-- The functions `ms` of a group `s`, bound to the abstract values `val m` and to their
+    closures, keep `σ` describing `ρ`, if `val m` describes the closure of each `m`. -/
+theorem Describes.group {s : Group} {val : Var × Var × Expr → AVal A} (hσ : σ.Describes ρ) :
+    ∀ ms : Group, (∀ m ∈ ms, (val m).mem (.clos s m.2.1 m.2.2 ρ)) →
+      AEnv.Describes (ms.map (fun m => (m.1, val m)) ++ σ)
         (ms.map (fun (g, y, c) => (g, .clos s y c ρ)) ++ ρ)
-  | [] => hσ
-  | (g, y, c) :: ms => (Describes.group hσ hm ms).cons (hm g y c)
+  | [], _ => hσ
+  | (g, y, c) :: ms, hm =>
+    have hrest : ∀ m ∈ ms, (val m).mem (.clos s m.2.1 m.2.2 ρ) :=
+      fun m hm' => hm m (List.mem_cons_of_mem _ hm')
+    (Describes.group hσ ms hrest).cons (hm (g, y, c) (by simp))
 
 /-- A closure's body is checked in an abstract environment that describes its call
-    environment, if the argument meets the precondition. -/
-theorem Describes.body {H : Hints A} {s : Group} {x : Var} {b : Expr}
-    {S : Summary A} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
-    (hchk : Checked H (bodyEnv s x b S σ) b S.rest S.res S.fails) (hv : S.pre.mem va) :
-    (bodyEnv s x b S σ).Describes (callEnv s x b ρ va) := by
-  -- each function of the group: the closure itself is described by its summary, by the
-  -- same checks. The others are any closure.
-  have hm : ∀ g y c, (groupVal x b S (g, y, c)).2.mem (.clos s y c ρ) := by
-    intro g y c
-    simp only [groupVal]
-    split
-    next hself =>
-      obtain ⟨rfl, rfl⟩ := hself
-      exact .sum H σ rfl (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB hchk
-    next => exact .flat rfl
-  exact (Describes.group hσ hm s).cons (.flat hv)
+    environment, if the argument meets the precondition `P`. -/
+theorem Describes.body {H : Hints A} {s : Group} {G : Var × Var × Expr → Summary A}
+    {x : Var} {b : Expr} {P : Flat A} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hgrp : GroupChecked H s G σ) (hv : P.mem va) :
+    (bodyEnv s G x P σ).Describes (callEnv s x b ρ va) := by
+  -- each function of the group is described by its summary, by the checks of the group
+  have hm : ∀ m ∈ s, (AVal.summary (G m)).mem (.clos s m.2.1 m.2.2 ρ) := fun m hm =>
+    .sum H σ G rfl (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB (hgrp m hm)
+      hgrp
+  exact (Describes.group hσ s hm).cons (.flat hv)
 
 omit [NumDomain A] in
 theorem bind_bound {e : Expr} {a : AVal A} (hb : σ.Bound ρ) : (σ.bind e a).Bound ρ := by
@@ -1724,14 +1904,29 @@ theorem aeval_lam_lam [NumDomain A] {H : Hints A} {σ : AEnv A} {x y : Var}
     aeval H σ (.lam x (.lam y b)) =
       match (aeval H ((x, AVal.ofFlat (H.param x)) :: σ) (.lam y b)).sum with
       | some T => AVal.summary ⟨H.param x, T.pre :: T.rest, T.res, T.fails, T.raises⟩
-      | none => AVal.fnV := rfl
+      | none => AVal.fnV := by
+  rw [aeval, aevalM]
+
+/-- What `aeval` does on `fun x -> b`, when `b` isn't a `fun`: the summary of `b`, with `x`
+    in its precondition. -/
+theorem aeval_lam_body [NumDomain A] {H : Hints A} {σ : AEnv A} {x : Var} {b : Expr}
+    (hb : b.isLam = false) :
+    (aeval H σ (.lam x b)).sum = some ⟨H.param x, [],
+      (aeval H ((x, AVal.ofFlat (H.param x)) :: σ) b).flat,
+      mayFail H ((x, AVal.ofFlat (H.param x)) :: σ) b, Flat.bot⟩ := by
+  rw [aeval, aevalM]
+  · simp [AVal.summary]
+  · -- `b` isn't a `fun`
+    intro y c h
+    subst h
+    simp [ExprOf.isLam] at hb
 
 /-- `fun x -> b` gets a summary `S` whose preconditions are the hints for `x` and for
     the parameters of the `fun`s `b` starts with. `b` passes `Checked` against `S`. -/
 theorem lam_checked [NumDomain A] {H : Hints A} :
     ∀ (b : Expr) {σ : AEnv A} {x : Var}, ∃ S, (aeval H σ (.lam x b)).sum = some S ∧
       S.pre = H.param x ∧ S.rest = restPres H b ∧
-      Checked H (bodyEnv [] x b S σ) b S.rest S.res S.fails := by
+      Checked H (bodyEnv [] (fun _ => S) x S.pre σ) b S.rest S.res S.fails := by
   intro b
   induction b with
   | lam y b' ih =>
@@ -1747,8 +1942,7 @@ theorem lam_checked [NumDomain A] {H : Hints A} :
   -- a body that isn't a `fun`: the result and `fails` are the body's
   | _ =>
     intro σ x
-    refine ⟨_, rfl, rfl, rfl, ?_⟩
-    exact ⟨Flat.sub_refl _, id⟩
+    exact ⟨_, aeval_lam_body (by rfl), rfl, rfl, ⟨Flat.sub_refl _, id⟩⟩
 
 /-- The result of the last body of `b`, after the `fun`s it starts with. -/
 def lastRes [NumDomain A] (H : Hints A) (σ : AEnv A) (b : Expr) : Flat A :=
@@ -1792,14 +1986,14 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
         -- "any closure" is impossible, since `af.fn = false`: `hf` is `False`
         simp [Flat.mem, hcall.1] at hf
       | list _ hm _ => exact hm.elim   -- a closure is not a list
-      | @sum _ _ S₀ _ _ _ _ H σ hS' hP hPs hR hF hd hB hchk =>
+      | @sum _ _ S₀ _ _ _ _ H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
         -- the closure's summary is `S`
         rw [hS] at hS'
         cases hS'
         -- the argument meets `S.pre`, so the precondition `S₀.pre` the body was
         -- checked with
         have hv := hP va (Flat.mem_leq (AVal.mem_flat ha) hcall.2)
-        have hd' := AEnv.Describes.body hd hB hchk hv
+        have hd' := AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv
         split
         next hrest =>
           -- no more parameters: the body was checked against `S₀.res`
@@ -1827,8 +2021,8 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
           cases b
           case lam y b' =>
             cases hev
-            exact .sum (S₀ := ⟨P₀, Ps₀, S₀.res, S₀.fails, S₀.raises⟩) H _ rfl hP₀ hPs₀ hR hF hd'
-              (AEnv.Bound.body hB) hchk'
+            exact .sum (S₀ := ⟨P₀, Ps₀, S₀.res, S₀.fails, S₀.raises⟩) H _ G rfl hP₀ hPs₀ hR hF hd'
+              (AEnv.Bound.body hB) hchk' GroupChecked.nil
           all_goals exact hchk'.elim
     next => exact AVal.mem_top _
   next => exact AVal.mem_top _
@@ -1844,6 +2038,15 @@ def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : Var) (b : Expr) :
   let S : Summary A := ⟨P, Ps, R, fails, Flat.bot⟩
   if false || (lastRes H (env fails) b).leq R then AVal.summary S else AVal.fnV
 
+/-- The summary `S` of `let rec f x = b` describes its closure, if `b` was checked against
+    `S`, with `f` bound to `S`. -/
+theorem summary_mem_single [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
+    {b : Expr} {S : Summary A} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hchk : Checked H (bodyEnv [(f, x, b)] (fun _ => S) x S.pre σ) b S.rest S.res S.fails) :
+    (AVal.summary S).mem (.clos [(f, x, b)] x b ρ) :=
+  .sum H σ _ rfl (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB hchk
+    (GroupChecked.single hchk)
+
 /-- The value of `f` in `let rec f x = b in ...` describes its closure. -/
 theorem letrecVal_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b : Expr} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
@@ -1852,7 +2055,7 @@ theorem letrecVal_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x 
   split
   next hholds =>
     -- the summary: the last body's result was checked against the claim
-    refine .sum H σ rfl (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB ?_
+    refine summary_mem_single (H := H) hσ hB ?_
     rw [bodyEnv_self]
     refine Checked.mono (fun w hw => Flat.mem_leq hw hholds) ?_ checked_last
     -- if `fails` is `false`, the body was checked assuming that the recursive
@@ -1864,6 +2067,137 @@ theorem letrecVal_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x 
   next =>
     -- `fnV`: any closure
     exact .flat rfl
+
+/-! ### Mutually recursive functions -/
+
+/-- What the checker says about the body of the function `m = (g, y, c)` of a group, when
+    the functions of the group are bound as in `σ` (`bodyInfo`). -/
+def memberInfo [NumDomain A] (H : Hints A) (σ : AEnv A) (m : Var × Var × Expr) :
+    Flat A × Bool × Flat A :=
+  let σb := (m.2.1, AVal.ofFlat (H.param m.2.1)) :: σ
+  bodyInfo false m.2.2 (aeval H σb m.2.2) (mayFail H σb m.2.2) Flat.bot
+
+/-- The checker's `chainInfoM` is `memberInfo` for each function of the chain. -/
+theorem chainInfo_eq [NumDomain A] {H : Hints A} {σ : AEnv A} (r : Expr) :
+    chainInfoM false false H σ r = r.group.1.map (memberInfo H σ) := by
+  induction r
+  case letand g y c r _ ih =>
+    rw [chainInfoM, ih]
+    simp [ExprOf.group, memberInfo]
+  case letrec =>
+    rw [chainInfoM]
+    simp [ExprOf.group, memberInfo]
+  all_goals simp [chainInfoM, ExprOf.group]
+
+/-- `infoAt` finds the element of each function of the group. -/
+theorem infoAt_map {α : Type} (g : Var × Var × Expr → α) :
+    ∀ {fs : Group} {m : Var × Var × Expr}, m ∈ fs → infoAt fs (fs.map g) m = some (g m)
+  | [], _, hm => by cases hm
+  | m' :: fs, m, hm => by
+    by_cases h : m' = m
+    · subst h
+      simp [infoAt]
+    · have hm' : m ∈ fs := by
+        simp only [List.mem_cons] at hm
+        exact hm.resolve_left (Ne.symm h)
+      have ih := infoAt_map g hm'
+      simp only [infoAt] at ih
+      simp [infoAt, h, ih]
+
+/-- If `groupF` says that no body of the group may fail, each body doesn't fail, assuming
+    that no function of the group fails. -/
+theorem groupF_spec [NumDomain A] {H : Hints A} {σ : AEnv A} {fs : Group}
+    {info : AEnv A → List (Flat A × Bool × Flat A)} {E : Var × Var × Expr → Flat A}
+    (h : groupF H σ fs info E = false) :
+    ∀ m ∈ fs, ((infoAt fs (info (claimEnv H σ fs false E)) m).map (·.2.1)).getD true = false := by
+  intro m hm
+  unfold groupF at h
+  simp only [List.any_eq_false] at h
+  simpa using h m hm
+
+/-- Each body of the group passes the checks against its claimed summary, if the results
+    are in the claimed results (`groupOk`), and if the flag `F` is `false` only when no body
+    may fail (`groupF`). -/
+theorem groupChecked_of [NumDomain A] {H : Hints A} {σ : AEnv A} {fs : Group}
+    {info : AEnv A → List (Flat A × Bool × Flat A)} {F : Bool} {E : Var × Var × Expr → Flat A}
+    (hinfo : ∀ σ', info σ' = fs.map (memberInfo H σ'))
+    (hok : groupOk H σ fs info F E = true) (hF : F = false → groupF H σ fs info E = false) :
+    GroupChecked H fs (groupClaim H F E) σ := by
+  intro m hm
+  refine Checked.mono ?_ ?_ checked_last
+  · -- the result is in the claimed result
+    have h := List.all_eq_true.mp hok m hm
+    simp only [hinfo, infoAt_map _ hm, Option.map_some, Option.getD_some] at h
+    exact fun w hw => Flat.mem_leq hw h
+  · -- the flag is `false`: the body doesn't fail, assuming that no function fails
+    intro hfails
+    have h0 : F = false := hfails
+    subst h0
+    have h := groupF_spec (hF rfl) m hm
+    rw [hinfo, infoAt_map _ hm] at h
+    simp only [Option.map_some, Option.getD_some] at h
+    exact h
+
+/-- The functions of a group, as the checker binds them (`groupVals`), describe their
+    closures. -/
+theorem groupVals_describes [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {fs : Group}
+    {info : AEnv A → List (Flat A × Bool × Flat A)} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hinfo : ∀ σ', info σ' = fs.map (memberInfo H σ')) :
+    (groupVals false false H σ fs info ++ σ).Describes (groupEnv fs ρ) := by
+  let E := groupE false H σ fs info
+  let F := groupF H σ fs info E
+  let G := groupClaim H F E
+  -- each function of the group: its summary, or any closure
+  have hm : ∀ m ∈ fs, (if (false || groupOk H σ fs info F E) = true then AVal.summary (G m)
+      else AVal.fnV).mem (.clos fs m.2.1 m.2.2 ρ) := by
+    intro m hm
+    split
+    next hok =>
+      simp only [Bool.false_or] at hok
+      have hgrp : GroupChecked H fs G σ := groupChecked_of hinfo hok id
+      exact .sum H σ G rfl (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB
+        (hgrp m hm) hgrp
+    next => exact .flat rfl
+  exact AEnv.Describes.group hσ fs hm
+
+/-- The functions of a group, as the checker binds them, keep `σ` bound in `ρ`. -/
+theorem groupVals_bound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {fs : Group}
+    {info : AEnv A → List (Flat A × Bool × Flat A)} (hB : σ.Bound ρ) :
+    (groupVals false false H σ fs info ++ σ).Bound (groupEnv fs ρ) :=
+  AEnv.Bound.group hB fs
+
+/-- The checker's `info` for the group of `letand f x b r` is `memberInfo` for each
+    function. -/
+theorem letand_info [NumDomain A] {H : Hints A} {f x : Var} {b r : Expr} (σ' : AEnv A) :
+    (let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+     bodyInfo false b (aevalM false false H σb b) (mayFailM false false H σb b)
+       (if false = true then raisesM false false H σb b else Flat.bot) ::
+       chainInfoM false false H σ' r) =
+      (ExprOf.letand f x b r).group.1.map (memberInfo H σ') := by
+  simp [chainInfo_eq, ExprOf.group, memberInfo]
+
+/-- The environment of the code after a group describes the environment of its
+    evaluation (`Eval.letand`). -/
+theorem letandEnv_describes [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
+    {b r : Expr} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
+    (letandEnv false false H σ f x b r).Describes (groupEnv (ExprOf.letand f x b r).group.1 ρ) ∧
+      (letandEnv false false H σ f x b r).Bound (groupEnv (ExprOf.letand f x b r).group.1 ρ) :=
+  ⟨groupVals_describes hσ hB letand_info, groupVals_bound hB⟩
+
+/-- The code after a group: `aevalAfterM` describes its values. A chain that doesn't end
+    with a `letrec` gives `top`. -/
+theorem aevalAfter_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {v : Value} (r : Expr)
+    (h : (aeval H σ r.group.2).mem v) : (aevalAfterM false false H σ r).mem v := by
+  induction r
+  case letand _ _ _ r _ ih =>
+    rw [aevalAfterM]
+    exact ih (by simpa [ExprOf.group] using h)
+  case letrec =>
+    rw [aevalAfterM]
+    simpa [ExprOf.group] using h
+  all_goals
+    simp only [aevalAfterM]
+    exact AVal.mem_top _
 
 /-- Soundness, for any outcome `r`: by induction on the evaluation, so that a call's
     body, whose evaluation is part of the call's, can use the induction hypothesis. -/
@@ -1902,7 +2236,8 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     cases hr
     -- the body was checked against the summary
     obtain ⟨S, hS, _, _, hchk⟩ := lam_checked (H := H) b (σ := σ) (x := x)
-    exact .sum H σ hS (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB hchk
+    exact .sum H σ _ hS (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB hchk
+      GroupChecked.nil
   | app _ _ hbody ihf iha ihb =>
     intro H σ v hσ hB hr
     cases hr
@@ -1941,6 +2276,11 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     intro H σ v hσ hB hr
     cases hr
   -- the expressions not analysed yet: `top`
+  | @letand f x b rest _ _ _ _ _ ih2 =>
+    intro H σ v hσ hB hr
+    obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
+    rw [aeval, aevalM_letand]
+    exact aevalAfter_mem rest (by simpa [ExprOf.group] using ih2 hd hb hr)
   | _ => intro H σ v hσ hB hr; exact AVal.mem_top _
 
 /-- **Soundness**: if `e` evaluates to `v`, `aeval` describes `v`, whatever the
@@ -1969,11 +2309,11 @@ theorem assert_always_fails [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env}
     satisfies it. -/
 theorem letrec_sat [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b : Expr} {S : Summary A} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hrest : S.rest = [])
-    (hchk : Checked H (bodyEnv [(f, x, b)] x b S σ) b S.rest S.res S.fails) :
+    (hchk : Checked H (bodyEnv [(f, x, b)] (fun _ => S) x S.pre σ) b S.rest S.res S.fails) :
     Sat S [(f, x, b)] x b ρ := by
   intro v w μ μ' hv hev
   -- the body is checked in an abstract environment describing the call's
-  have hd := AEnv.Describes.body hσ hB hchk hv
+  have hd := AEnv.Describes.body (x := x) (b := b) hσ hB (GroupChecked.single hchk) hv
   have hchk' := hchk
   rw [hrest] at hchk'
   simp only [Checked] at hchk'
