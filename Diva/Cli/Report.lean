@@ -343,19 +343,19 @@ def unprovedSafe : String := s!"no runtime error found, but not proved: {unprove
 
 /-- `e` with its calls replaced by copies of the functions called (`Inline.expand`), and
     the hints of the analysis that isn't proved yet for it. `l` has the positions of
-    `e`. `depth` is that of `inferHints`. With a fuel, the calls on literals are run, and
+    `e`. `inference` holds the settings of `inferHints`. With a fuel, the calls on literals are run, and
     replaced by their results (see `Inline.expand`). `joins` are the join points of C
     (`Program.joins`): they aren't copied. -/
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
-    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := []) : LExpr × Hints A :=
+    (inference : InferOptions := {}) (fuel : Option Nat := none) (joins : List Var := []) : LExpr × Hints A :=
   let e' := Inline.expand joins [] fuel [] e l
-  (e', inferHints σ e'.expr fixed (ext := true) (depth := depth))
+  (e', inferHints σ e'.expr fixed (ext := true) (inference := inference))
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, by the analysis that
     isn't proved yet (`mayFailExt`), with its calls replaced by copies (see `unprovedHints`). -/
-def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (depth : Nat := 5)
+def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (inference : InferOptions := {})
     (fuel : Option Nat := none) (joins : List Var := []) : Bool :=
-  let (e', HS) := unprovedHints σ e fixed (depth := depth) (fuel := fuel) (joins := joins)
+  let (e', HS) := unprovedHints σ e fixed (inference := inference) (fuel := fuel) (joins := joins)
   mayFailExt HS σ e'.expr
 
 /-- The lines of the messages `ms`: each text once, then the lines that `excerpt` gives
@@ -372,7 +372,7 @@ def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
     uses the hints of `fixed` unchanged. The report still checks the hints of
     `fixed`. `l` has the positions of `e`, `place` prints a span (`""` for none), and
     `code` gives the source text of a span (`""` for none). `excerpt` gives the lines
-    printed under each message (none by default). `depth` is that of `inferHints`,
+    printed under each message (none by default). `inference` holds the settings of `inferHints`,
     and `fuel` and `joins` those of `unprovedHints`.
 
     If the checker (`mayFail`) proves that `e` can't fail, the report says so.
@@ -381,11 +381,11 @@ def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
     isn't caught, or `unprovedSafe`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := [])
+    (inference : InferOptions := {}) (fuel : Option Nat := none) (joins : List Var := [])
     (excerpt : Span → List String := fun _ => []) : List String :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
-  let H := inferHints σ e fixed (depth := depth)
-  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l depth fuel joins
+  let H := inferHints σ e fixed (inference := inference)
+  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l inference fuel joins
   if !mayFail H σ e then ["no runtime error is possible"]
   else if mayFailExt HS σ e' then
     let ds := diagnose HS joins place code none σ e' l' ++ uncaught HS place code σ e' l'
@@ -400,9 +400,9 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     of the top-level expressions fail. -/
 def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (depth : Nat := 5) (fuel : Option Nat := none) (joins : List Var := [])
+    (inference : InferOptions := {}) (fuel : Option Nat := none) (joins : List Var := [])
     (excerpt : Span → List String := fun _ => []) : List String :=
-  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l depth fuel joins
+  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l inference fuel joins
   let ds := (diagnose HS joins place code none σ e' l').filter (·.kind == .requires)
   lines excerpt ds
 

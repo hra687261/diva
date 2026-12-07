@@ -196,18 +196,27 @@ def down (ext : Bool) (fixed : Hints A) (σ : AEnv A) (e : Expr) :
     let H' := pin fixed (collect ext H σ e)
     if covers ext fixed H' σ e then down ext fixed σ e n H' else H
 
+/-- The settings of the inference (`inferHints`). Each one is an option of the command
+    line. -/
+structure InferOptions where
+  /-- How deep the hints describe the parts of lists and other ADT values. -/
+  depth : Nat := 5
+  /-- The most rounds of `up`, and then of `down`. -/
+  rounds : Nat := 10
+  /-- The first rounds of `up`, which join the claims instead of widening. -/
+  delay : Nat := 3
+
 /-- The hints for the program `e`: the values of each parameter and of each function
     result. `σ` gives the values of the variables that `e` uses without defining them.
     The hints of `fixed` (given by the user or an LLM) are used unchanged.
     A key that no code reaches, such as the parameter of a function that nothing
     calls, gets `bot`. A hint that allows any value (`top`) is left out, because
-    a missing hint means `top`.
-    The hints describe the parts of lists and other ADT values down to `depth`
-    levels. -/
-def inferHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (rounds : Nat := 10)
-    (ext : Bool := false) (depth : Nat := 5) : Hints A :=
+    a missing hint means `top`. `inference` holds the settings. -/
+def inferHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := false)
+    (inference : InferOptions := {}) : Hints A :=
   let H₀ := pin fixed ((hintKeys e).eraseDups.map (·, Flat.bot))
-  let H := down ext fixed σ e rounds (up ext fixed σ e depth 3 rounds H₀)
+  let H := down ext fixed σ e inference.rounds
+    (up ext fixed σ e inference.depth inference.delay inference.rounds H₀)
   H.filter fun (_, a) => !Flat.top.leq a
 
 end Diva.AbsInt

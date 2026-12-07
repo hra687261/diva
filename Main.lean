@@ -527,10 +527,13 @@ def askCommand (cmd : String) (timeout : Option Nat) (question : String) : IO St
 def rounds (p : Parsed) : Nat :=
   (p.flag? "rounds").map (·.as! Nat) |>.getD 3
 
-/-- The value of the flag `--depth`: how deep the hints describe the parts of lists and
-    other ADT values (5 by default, see `inferHints`). -/
-def depth (p : Parsed) : Nat :=
-  (p.flag? "depth").map (·.as! Nat) |>.getD 5
+/-- The settings of the inference of hints, from the flags `--depth`, `--hint-rounds` and
+    `--widen-after` (see `InferOptions` for the defaults). -/
+def inferOptions (p : Parsed) : AbsInt.InferOptions :=
+  let d : AbsInt.InferOptions := {}
+  { depth := (p.flag? "depth").map (·.as! Nat) |>.getD d.depth
+    rounds := (p.flag? "hint-rounds").map (·.as! Nat) |>.getD d.rounds
+    delay := (p.flag? "widen-after").map (·.as! Nat) |>.getD d.delay }
 
 /-- The oracle that runs the shell command `cmd` for each question, and returns its
     answer. If the flag `--timeout N` is given, `cmd` is stopped after `N` seconds.
@@ -548,17 +551,17 @@ def runCheck (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    runWith l (Commands.check (depth := depth p) (fuel := some (fuel p))
+    runWith l (Commands.check (inference := inferOptions p) (fuel := some (fuel p))
       (read := read) (types := types) (entries := ← entries l p)) p
   | some cmd => do
     let (read, types) ← fileReader l p
     runWith' l (Commands.checkOracle (← oracleOf p (cmd.as! String)) (rounds p)
-      (depth := depth p) (fuel := some (fuel p)) (read := read)
+      (inference := inferOptions p) (fuel := some (fuel p)) (read := read)
       (types := types) (entries := ← entries l p)) p
 
 def runHints (l : Lang) (p : Parsed) : IO UInt32 := do
   let (read, types) ← fileReader l p
-  runWith l (Commands.hints (depth := depth p)
+  runWith l (Commands.hints (inference := inferOptions p)
     (read := read) (types := types) (entries := ← entries l p)) p
 
 /-- The folder of Diva's compiled modules (`.olean` files): `../lib/lean`, starting from
@@ -610,7 +613,7 @@ def proofEnv : IO Lean.Environment := do
 def clauseNotes (p : Parsed) (read : Reader) (sm : SourceMap) (errors : String) :
     IO (List String) := do
   let some o := Commands.clauseFile sm.text errors
-    (infer := p.hasFlag "infer") (read := read) (depth := depth p) | return []
+    (infer := p.hasFlag "infer") (read := read) (inference := inferOptions p) | return []
   log p "the proof failed: checking each clause"
   initSearchPath
   match ← CheckFile.run "checks.lean" o.text with
@@ -647,7 +650,7 @@ def writeAndCheck (l : Lang) (cmd : SourceMap → Commands.Result) (stdin ok : S
 /-- `diva cert`: write the certificate, a Lean file stating that the program never
     fails. -/
 def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
-  writeAndCheck l (Commands.cert (depth := depth p) (fuel := some (fuel p)) (read := ← reader l p)) "cert.lean"
+  writeAndCheck l (Commands.cert (inference := inferOptions p) (fuel := some (fuel p)) (read := ← reader l p)) "cert.lean"
     "certificate checked by Lean: the program never fails" p
 
 /-- `diva opt`: print the optimised program. With `--cert`, write the certificate of the
@@ -655,9 +658,9 @@ def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
 def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
   let infer := p.hasFlag "infer"
   if p.hasFlag "cert" then
-    writeAndCheck l (Commands.optCert (infer := infer) (depth := depth p) (read := ← reader l p)) "opt.lean"
+    writeAndCheck l (Commands.optCert (infer := infer) (inference := inferOptions p) (read := ← reader l p)) "opt.lean"
       "certificate checked by Lean: the optimised program is equivalent to the program" p
-  else runWith l (Commands.opt (infer := infer) (depth := depth p) (read := ← reader l p)) p
+  else runWith l (Commands.opt (infer := infer) (inference := inferOptions p) (read := ← reader l p)) p
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
     With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept.
@@ -667,11 +670,11 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    writeAndCheck l (Commands.prove l (infer := p.hasFlag "infer") (depth := depth p) (read := read))
+    writeAndCheck l (Commands.prove l (infer := p.hasFlag "infer") (inference := inferOptions p) (read := read))
       "prove.lean"
       "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
       (explain := fun sm =>
-        Commands.brokenRequires sm (depth := depth p) (fuel := some (fuel p)) (read := read)
+        Commands.brokenRequires sm (inference := inferOptions p) (fuel := some (fuel p)) (read := read)
           (types := types) ++
         Commands.loopNotes sm.text (read := read))
       (diagnose := clauseNotes p read)
@@ -799,7 +802,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   -- 2. `check`
   let (sm, read, types) ← program l p file
   let r := Commands.check sm (read := read) (types := types)
-    (entries := ← entries l p) (depth := depth p) (fuel := some (fuel p))
+    (entries := ← entries l p) (inference := inferOptions p) (fuel := some (fuel p))
   printResult r
   let mut ok := r.code == 0
   -- `check` says whether the absence of runtime errors is proved
@@ -808,7 +811,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     else "no runtime error found, but not proved: see the message of `check` above")
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items sm.text).toOption.getD []) then
-    let r := Commands.prove l sm (read := read) (depth := depth p)
+    let r := Commands.prove l sm (read := read) (inference := inferOptions p)
       (infer := p.hasFlag "infer")
     if r.code != 0 then
       printResult r
@@ -817,7 +820,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
     | none => summary := summary.push "Lean proved that the functions meet their contracts"
     | some errors =>
       for l in Commands.brokenRequires sm (read := read) (types := types)
-          (depth := depth p) (fuel := some (fuel p)) ++ Commands.loopNotes sm.text (read := read) do
+          (inference := inferOptions p) (fuel := some (fuel p)) ++ Commands.loopNotes sm.text (read := read) do
         IO.println l
       for l in ← clauseNotes p read sm errors do IO.println l
       IO.print errors
@@ -870,6 +873,12 @@ def roundsDoc := "How many times to ask the oracle (3 by default)."
 
 def depthDoc :=
   "How deep the inferred hints describe the parts of lists and other ADT values (5 by default). Deeper hints are more precise for nested data, but the inference is slower."
+
+def hintRoundsDoc :=
+  "The most rounds of the inference of hints (10 by default): it grows the hints for at most this many rounds, then shrinks them for at most this many rounds. More rounds can find hints for code reached late, such as functions called inside other functions, but the inference is slower."
+
+def widenAfterDoc :=
+  "The rounds of the inference of hints that join the values found, before it widens them (3 by default). Widening makes the hints converge, but loses precision: a bound that keeps moving becomes infinite."
 
 def fuelDoc :=
   "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it. `check` runs each call whose arguments are literals and uses its result if the run ends within the fuel."
@@ -929,6 +938,8 @@ def checkCmd (l : Lang) : Cmd :=
   FLAGS:
     entry : Array String; entryDoc
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     fuel : Nat; fuelDoc
     oracle : String; checkOracleDoc
     rounds : Nat; roundsDoc
@@ -950,6 +961,8 @@ def optCmd (l : Lang) : Cmd :=
   "Optimize the program and print it."
   FLAGS:
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     infer; "Give each function without a contract the contract that the analysis infers (see `diva hints`). Its `requires` is checked at run time, and the optimizer uses it."
     cert; "Write a certificate instead: a Lean file stating that the optimized program is equivalent to the program."
     check; "With `--cert`, also run Lean on the certificate. Exits with 1 if Lean rejects it."
@@ -972,6 +985,8 @@ def hintsCmd (l : Lang) : Cmd :=
   FLAGS:
     entry : Array String; entryDoc
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
   ARGS:
@@ -990,6 +1005,8 @@ def certCmd (l : Lang) : Cmd :=
    Exits with 1 if the program may fail."
   FLAGS:
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     fuel : Nat; fuelDoc
     check; "Also run Lean on the certificate. Exits with 1 if Lean rejects it."
     o, output : String; "The certificate file to write. By default `<name>.lean` for `<name>.ml`, `cert.lean` for `-`."
@@ -1014,6 +1031,8 @@ def proveCmd (l : Lang) : Cmd :=
    `(*@ requires ... ensures ... *)` comments. Exits with 1 if there is no contract."
   FLAGS:
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     fuel : Nat; fuelDoc
     check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
     infer; "Give each function (loop) without a contract (loop invariant) the contract (loop invariant) that the analysis infers (see `diva hints`)."
@@ -1098,6 +1117,8 @@ def verifyCmd (l : Lang) : Cmd :=
   FLAGS:
     entry : Array String; entryDoc
     depth : Nat; depthDoc
+    "hint-rounds" : Nat; hintRoundsDoc
+    "widen-after" : Nat; widenAfterDoc
     fuel : Nat; fuelDoc
     infer; "Run `prove` with `--infer`: functions and loops without a contract or a `loop invariant` get the ones that the analysis infers."
     oracle : String; verifyOracleDoc
