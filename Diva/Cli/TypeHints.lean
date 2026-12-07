@@ -85,7 +85,8 @@ def renameIn (m : List (Var × Var)) : Expr → Expr
     `requires`. `l` has the positions of `e`: the span of each function is that of its
     declaration. -/
 def topFns : Expr → Loc → List (Var × List Var × Span × List Expr)
-  | .letrec f x b r, l => (f, x :: lamParams b, l.span, requiresOf b) :: topFns r (l.kid 1)
+  | .letrec f x b r, l | .letand f x b r, l =>
+    (f, x :: lamParams b, l.span, requiresOf b) :: topFns r (l.kid 1)
   | .letin f a r, l =>
     (if lamParams a |>.isEmpty then [] else [(f, lamParams a, l.span, requiresOf a)]) ++
       topFns r (l.kid 1)
@@ -93,7 +94,7 @@ def topFns : Expr → Loc → List (Var × List Var × Span × List Expr)
 
 /-- `e` defines a function at its top level: by `let rec`, or by `let` as a function. -/
 def definesFn : Expr → Bool
-  | .letrec .. => true
+  | .letrec .. | .letand .. => true
   | .letin _ a r => !(lamParams a).isEmpty || definesFn r
   | _ => false
 
@@ -104,6 +105,9 @@ def atEnd (c : Expr) (lc : Loc) : Expr → Loc → LExpr
   | .letrec f x b r, l =>
     let r' := atEnd c lc r (l.kid 1)
     ⟨.letrec f x b r'.expr, .node l.span [l.kid 0, r'.loc]⟩
+  | .letand f x b r, l =>
+    let r' := atEnd c lc r (l.kid 1)
+    ⟨.letand f x b r'.expr, .node l.span [l.kid 0, r'.loc]⟩
   | .letin x a r, l =>
     if definesFn (.letin x a r) then
       let r' := atEnd c lc r (l.kid 1)

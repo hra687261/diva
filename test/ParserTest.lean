@@ -42,13 +42,20 @@ private def resolved (s : String) : Option String :=
 #guard parseStr "let rec f x = f x in f" = some "(let rec f x = (f x) in f)"
 #guard parseStr "let rec f = fun x -> x in f" = some "(let rec f x = x in f)"
 #guard parseStr "let rec f = 1 in f"  = none
--- `let rec ... and ...`: functions that call each other
+-- `let rec ... and ...`: mutually recursive functions
 #guard parseStr "let rec f x = g x and g y = f y in f 1" =
   some "(let rec f x = (g x) and g y = (f y) in (f 1))"
 #guard parseStr "let rec f x = g x and g = fun y -> f y and h z = z in h" =
   some "(let rec f x = (g x) and g y = (f y) and h z = z in h)"
 -- `and` comes only after `let rec`
 #guard parseStr "let f x = 1 and g y = 2 in f" = none
+-- top-level `let rec ... and ...`: one group, as in an expression
+#guard parseStr "let rec f x = g x and g y = f y\n;; f 1" =
+  some "(let rec f x = (g x) and g y = (f y) in (f 1))"
+-- each function of a top-level group may have a contract
+#guard parseStr "let rec f x = g x (*@ requires x >= 0 *) and g y = f y (*@ requires y >= 0 *)\n;; f 1" =
+  some ("(let rec f x = (let %requires = (assert (x >= 0)) in (g x)) " ++
+    "and g y = (let %requires = (assert (y >= 0)) in (f y)) in (f 1))")
 
 -- sugar
 #guard parseStr "fun x y -> x"        = some "(fun x -> (fun y -> x))"

@@ -50,6 +50,9 @@ and desc =
   | Lam of string * expr
   | Letin of string * expr * expr
   | Letrec of string * string * expr * expr  (** [let rec f x = b in e] *)
+  | Letand of string * string * expr * expr
+      (** [let rec f x = b and REST]: [REST] is the rest of the group of mutually
+          recursive functions, a [Letand] or a [Letrec] *)
   | Ite of expr * expr * expr
   | Binop of op * expr * expr
   | Cons of expr * expr
@@ -81,6 +84,9 @@ type contract = string * int option
 type item =
   | Let_item of string * expr * contract option
   | Letrec_item of string * string * expr * contract option
+  | Letand_item of string * string * expr * contract option
+      (** a function of a group of mutually recursive functions. The next items are the
+          rest of the group, up to a [Letrec_item]. *)
   | Expr_item of expr
 
 (* A type, for DIVA's inference ([Diva/Cli/TypeHints.lean]). *)
@@ -280,6 +286,7 @@ let rec to_sexp (e : expr) =
   | Lam (x, b) -> node "lam" [ Str x; s b ]
   | Letin (x, a, b) -> node "letin" [ Str x; s a; s b ]
   | Letrec (f, x, b, e) -> node "letrec" [ Str f; Str x; s b; s e ]
+  | Letand (f, x, b, e) -> node "letand" [ Str f; Str x; s b; s e ]
   | Ite (c, t, f) -> node "ite" [ s c; s t; s f ]
   | Binop (op, a, b) -> node "binop" [ Atom (op_name op); s a; s b ]
   | Cons (a, b) -> node "cons" [ s a; s b ]
@@ -311,6 +318,8 @@ let item_to_sexp = function
       List ([ Atom "let"; Str f; to_sexp e ] @ spec_sexp spec)
   | Letrec_item (f, x, b, spec) ->
       List ([ Atom "letrec"; Str f; Str x; to_sexp b ] @ spec_sexp spec)
+  | Letand_item (f, x, b, spec) ->
+      List ([ Atom "letand"; Str f; Str x; to_sexp b ] @ spec_sexp spec)
   | Expr_item e -> List [ Atom "expr"; to_sexp e ]
 
 (* [t] as [int], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)], [(ref T)],
@@ -766,9 +775,19 @@ let rec expr (e : expression) : expr =
       | None ->
           let v = fresh () in
           letin loc v a (pattern vb.vb_pat v (expr body) (match_failure loc)))
-  | Texp_let (Recursive, [ vb ], body) ->
-      let f, x, b = rec_fun vb in
-      mk loc (Letrec (f, x, b, expr body))
+  | Texp_let (Recursive, vbs, body) ->
+      (* [let rec f x = a and g y = b ... in e]: a chain of [Letand] that ends with a
+         [Letrec] *)
+      let rec group = function
+        | [] -> expr body
+        | [ vb ] ->
+            let f, x, b = rec_fun vb in
+            mk loc (Letrec (f, x, b, expr body))
+        | vb :: vbs ->
+            let f, x, b = rec_fun vb in
+            mk loc (Letand (f, x, b, group vbs))
+      in
+      group vbs
   | Texp_let _ -> unsupported loc "`let ... and ...`"
   | Texp_function (params, body) -> lams loc params body
   | Texp_apply (f, args) ->
@@ -1367,9 +1386,9 @@ let spec src comments stop next =
 (* The top-level items for [si], whose contract is before [next]. A function without a
    contract gets the contract of its [val] in the [.mli] file. *)
 let item src comments next (si : structure_item) =
-  (* the contract of the function [x] *)
-  let spec x =
-    let here = spec src comments si.str_loc.loc_end.pos_cnum next in
+  (* the contract of the function [x], between the bytes [stop] and [next] *)
+  let spec_at stop next x =
+    let here = spec src comments stop next in
     let intf = Option.bind x (fun x -> SMap.find_opt x !intf_specs) in
     match (here, intf) with
     | Some c, None | None, Some (c, _) -> Some c
@@ -1377,6 +1396,8 @@ let item src comments next (si : structure_item) =
     | Some _, Some (_, l) ->
         raise (Bad_contract (l, "this function also has a contract in the .ml file"))
   in
+  (* the contract of the function [x], after [si] *)
+  let spec x = spec_at si.str_loc.loc_end.pos_cnum next x in
   (* the top-level names of a file before the last one are [A.f] *)
   let top x = !unit_prefix ^ x in
   (match si.str_desc with
@@ -1410,9 +1431,21 @@ let item src comments next (si : structure_item) =
                 (fun id ->
                   Let_item (top (Ident.name id), test (var loc (Ident.name id)), None))
                 ids))
-  | Tstr_value (Recursive, [ vb ]) ->
-      let f, x, b = rec_fun vb in
-      [ Letrec_item (f, x, b, spec (simple_name vb.vb_pat)) ]
+  | Tstr_value (Recursive, vbs) ->
+      (* [let rec f x = a and g y = b ...]: one item for each function. The contract of
+         a function is between its end and the next function. *)
+      let stop vb = vb.vb_loc.loc_end.pos_cnum in
+      let rec group = function
+        | [] -> []
+        | [ vb ] ->
+            let f, x, b = rec_fun vb in
+            [ Letrec_item (f, x, b, spec (simple_name vb.vb_pat)) ]
+        | vb :: (vb' :: _ as vbs) ->
+            let f, x, b = rec_fun vb in
+            let c = spec_at (stop vb) vb'.vb_loc.loc_start.pos_cnum (simple_name vb.vb_pat) in
+            Letand_item (f, x, b, c) :: group vbs
+      in
+      group vbs
   | Tstr_value _ -> unsupported si.str_loc "`let ... and ...`"
   (* a constructor of a type is rejected where it is used *)
   | Tstr_exception _ | Tstr_type _ | Tstr_attribute _ -> []
@@ -1497,11 +1530,20 @@ let check_contracts comments (items : structure_item list) =
         match simple_name vb.vb_pat with Some "_" | None -> false | Some _ -> true)
     | _ -> false
   in
-  (* each item that may have a contract, with the bytes where its contract may be *)
+  (* each function that may have a contract, with the bytes where its contract may be.
+     In [let rec f x = a and g y = b], the contract of [f] is before [and]. *)
   let places =
-    List.filter_map
+    List.concat_map
       (fun (si, next) ->
-        if has_name si then Some (si.str_loc.loc_end.pos_cnum, next) else None)
+        match si.str_desc with
+        | Tstr_value (Recursive, (_ :: _ :: _ as vbs)) ->
+            let rec group = function
+              | vb :: (vb' :: _ as vbs) ->
+                  (vb.vb_loc.loc_end.pos_cnum, vb'.vb_loc.loc_start.pos_cnum) :: group vbs
+              | _ -> [ (si.str_loc.loc_end.pos_cnum, next) ]
+            in
+            group vbs
+        | _ -> if has_name si then [ (si.str_loc.loc_end.pos_cnum, next) ] else [])
       (with_next str_loc items)
   in
   let seen = Hashtbl.create 8 in

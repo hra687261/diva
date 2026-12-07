@@ -122,7 +122,7 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
     claims ext H C σ s ++
       (if vs.mayBeCtor c then claims ext H ((x, []) :: C) (hitEnv σ s vs c x) h else []) ++
       (if vs.mayBeOtherCtor c then claims ext H C (σ.bind s (vs.withoutCtor c)) m else [])
-  -- a group of functions that call each other: not analysed yet
+  -- mutually recursive functions: not analysed yet
   | .letand .. => []
   | .int _ | .bool _ | .unit | .var _ | .nil => []
 
@@ -131,7 +131,7 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
 def hintKeys : Expr → List HintKey
   | .lam x b => .param x :: hintKeys b
   | .letrec f x b e2 => .param x :: .result f :: hintKeys b ++ hintKeys e2
-  -- a group of functions that call each other: not analysed yet, so no hints
+  -- mutually recursive functions: not analysed yet, so no hints
   | .letand .. => []
   | .app a b | .letin _ a b | .binop _ a b | .cons a b => hintKeys a ++ hintKeys b
   | .ite c t e | .matchList c t _ _ e => hintKeys c ++ hintKeys t ++ hintKeys e

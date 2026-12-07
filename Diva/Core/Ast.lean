@@ -109,7 +109,7 @@ e ::= n                                      -- natural number literal
     | fun x -> e                             -- lambda
     | let x = e in e                         -- let binding
     | let [rec] f x = e in e                 -- [recursive] function
-    | let rec f x = e and g y = e in e       -- functions that call each other
+    | let rec f x = e and g y = e in e       -- mutually recursive functions
     | if e then e else e                     -- conditional
     | e op e                                 -- binary operator
     | [] | e :: e                            -- lists
@@ -137,8 +137,8 @@ inductive ExprOf (α : Type) where
     -- `let rec f x = e1 in e2`. At the end of a chain of `letand`, the last function of
     -- the group.
   | letand : α → α → ExprOf α → ExprOf α → ExprOf α
-    -- `let rec f x = e1 and REST`: the first function of a group of functions that
-    -- call each other. `ExprOf.group` gives the group and the code after it.
+    -- `let rec f x = e1 and REST`: the first function of a group of mutually recursive
+    -- functions. `ExprOf.group` gives the group and the code after it.
   | ite   : ExprOf α → ExprOf α → ExprOf α → ExprOf α
   | binop : BinOp → ExprOf α → ExprOf α → ExprOf α
   | nil   : ExprOf α
@@ -167,7 +167,7 @@ inductive ExprOf (α : Type) where
 /-- An expression after the frontend: each name is a `Var`. -/
 abbrev Expr := ExprOf Var
 
-/-- A group of functions that call each other: the name, the parameter and the body of
+/-- A group of mutually recursive functions: the name, the parameter and the body of
     each one. -/
 abbrev GroupOf (α : Type) := List (α × α × ExprOf α)
 
@@ -427,6 +427,9 @@ inductive BindingOf (α : Type) where
   | val : α → ExprOf α → BindingOf α
   /-- `let rec f x = e`. For `let rec f x y = e`, `e` is `fun y -> e`. -/
   | recFn : α → α → ExprOf α → BindingOf α
+  /-- `let rec f x = e and ...`: a function of mutually recursive functions.
+      The next items are the other functions of the group. The last one is a `recFn`. -/
+  | recAnd : α → α → ExprOf α → BindingOf α
   deriving BEq
 
 /-- A declaration after the frontend. -/
@@ -434,17 +437,18 @@ abbrev Binding := BindingOf Var
 
 /-- The name the declaration defines. -/
 def BindingOf.name : BindingOf α → α
-  | .val f _ | .recFn f _ _ => f
+  | .val f _ | .recFn f _ _ | .recAnd f _ _ => f
 
 /-- The expression that the declaration binds: `e` for `let f = e`, and the body after
     the first parameter for `let rec f x = e`. -/
 def BindingOf.expr : BindingOf α → ExprOf α
-  | .val _ e | .recFn _ _ e => e
+  | .val _ e | .recFn _ _ e | .recAnd _ _ e => e
 
 /-- The declaration, followed by `e`. -/
 def BindingOf.bind : BindingOf α → ExprOf α → ExprOf α
   | .val f a, e => .letin f a e
   | .recFn f x a, e => .letrec f x a e
+  | .recAnd f x a, e => .letand f x a e
 
 /-- The invariants of the loops of a top-level item. The C frontend makes each loop a
     function `%loop` defined by `let rec`. The invariants are keyed by its name. -/

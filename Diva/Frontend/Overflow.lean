@@ -147,6 +147,9 @@ def item (t : IntType) : Src.Item × Loc → Except (Int × Span) (Src.Item × L
   | (.decl (.recFn f x e) sp invs, l) => do
     let e ← check t e l
     return (.decl (.recFn f x e.expr) sp invs, e.loc)
+  | (.decl (.recAnd f x e) sp invs, l) => do
+    let e ← check t e l
+    return (.decl (.recAnd f x e.expr) sp invs, e.loc)
   | (.expr e invs, l) => do
     let e ← check t e l
     return (.expr e.expr invs, e.loc)

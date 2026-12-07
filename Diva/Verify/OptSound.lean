@@ -94,7 +94,7 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
       Optimizes H E (bodyEnv H σ (some f) x b) b b' →
       Optimizes H E ((f, letrecVal H σ f x b) :: σ) e e' →
       OptStep H E σ (.letrec f x b e) (.letrec f x b' e')
-  -- `opt` keeps a group of functions that call each other as it is
+  -- `opt` keeps mutually recursive functions as it is
   | letand {σ f x b r} : OptStep H E σ (.letand f x b r) (.letand f x b r)
   | app {σ f f' a a'} :
       Optimizes H E σ f f' → Optimizes H E σ a a' → OptStep H E σ (.app f a) (.app f' a')

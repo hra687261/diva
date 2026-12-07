@@ -12,6 +12,8 @@ program, with their positions, as DIVA's parser does (`Reader`).
 PROGRAM ::= (program ITEM ...)
 ITEM    ::= (let "f" EXPR [SPEC] [INFO])         let f = e
           | (letrec "f" "x" EXPR [SPEC] [INFO])  let rec f x = e
+          | (letand "f" "x" EXPR [SPEC] [INFO])  let rec f x = e and ...: the next items
+                                                 are the rest of the group, up to a `letrec`
           | (expr EXPR [INFO])                    ;; e
           | (types (START STOP "x" TYPE) ...)  the types of the parameters (`TypeHint`)
 SPEC    ::= "(*@ ... *)" [START]           the text of the contract (Gospel)
@@ -39,6 +41,7 @@ the bytes `START` to `STOP` of the OCaml file. Names are strings.
 (int START STOP N)   (bool START STOP true|false)   (unit START STOP)   (nil START STOP)
 (var START STOP "x")   (app START STOP F A)   (lam START STOP "x" B)
 (letin START STOP "x" E1 E2)   (letrec START STOP "f" "x" B E2)
+(letand START STOP "f" "x" B E2)   let rec f x = b and ..., where E2 is the rest of the group
 (ite START STOP C T E)   (binop START STOP OP A B)   (cons START STOP A B)
 (matchList START STOP S N "x" "xs" C)   (assert START STOP C)
 (alloc START STOP N V)   (get START STOP A I)   (set START STOP A I V)   (len START STOP A)
@@ -179,6 +182,10 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
     let b ← expr b
     let e2 ← expr e2
     return node (.letrec (← name f) (← name y) b.expr e2.expr) [b, e2]
+  | "letand", [f, y, b, e2] =>
+    let b ← expr b
+    let e2 ← expr e2
+    return node (.letand (← name f) (← name y) b.expr e2.expr) [b, e2]
   | "ite", [c, t, e] =>
     let c ← expr c
     let t ← expr t
@@ -364,6 +371,10 @@ def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do
     let e ← noPos (expr e)
     let (sp, i) ← extras more
     return (.decl (.recFn (← noPos (name f)) (← noPos (name y)) e.expr) sp i, e.loc)
+  | .list (.atom "letand" :: f :: y :: e :: more) =>
+    let e ← noPos (expr e)
+    let (sp, i) ← extras more
+    return (.decl (.recAnd (← noPos (name f)) (← noPos (name y)) e.expr) sp i, e.loc)
   | .list (.atom "expr" :: e :: more) =>
     let e ← noPos (expr e)
     let i ← match more with

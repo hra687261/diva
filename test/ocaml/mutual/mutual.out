@@ -1,0 +1,25 @@
+$ diva ocaml run mutual.ml
+()
+[exit 0]
+
+$ diva ocaml check mutual.ml
+mutual.ml:3:18-52: `even`: mutually recursive functions are not analysed yet
+    3 | let rec even n = if n = 0 then true else odd (n - 1)
+      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml opt mutual.ml
+(let rec even n = (let %requires = (assert (n >= 0)) in (if (n = 0) then true else (odd (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))) and odd n = (let %requires = (assert (n >= 0)) in (if (n = 0) then false else (even (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))) in (let rec ping n = (if (n <= 0) then 0 else (let %r = (1 + (pong (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) and pong n = (if (n <= 0) then 0 else (let %r = (2 + (ping (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (assert (if (even 10) then (if (odd 7) then ((ping 4) = 6) else false) else false))))
+[exit 0]
+
+$ diva ocaml hints mutual.ml
+[exit 0]
+
+$ diva ocaml cert --check mutual.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean mutual.ml
+`prove` doesn't support mutually recursive functions yet: `even`
+[exit 1]
+

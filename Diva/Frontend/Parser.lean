@@ -183,7 +183,7 @@ partial def andFn : P (String × String × Src.Expr × Loc) := do
   | [], _ => throwUnexpected -- the function must have a parameter
 
 /-- `let x = e1 in e2`, or `let rec f x = e1 and g y = e2 ... in e3`. The functions of a
-    `let rec ... and ...` call each other: they make a chain of `letand` that ends with a
+    `let rec ... and ...` are mutually recursive: they make a chain of `letand` that ends with a
     `letrec` (`ExprOf.group`). -/
 partial def letinxpr : P Src.LExpr := do
   let s ← pos
@@ -597,17 +597,32 @@ def specComment : P Src.Spec := do
            ensuresSpans := clauses.filterMap fun (r, _, sp) => if r then none else some sp }
 
 /-- A declaration, with the contract after it, and the positions of the expression
-    that it binds. -/
-def declItem : P (Src.Item × Loc) := do
+    that it binds. `let rec f x = e and g y = e ...` gives one item per function, each with
+    its own contract. All of them but the last are `recAnd`. -/
+def declItems : P (List (Src.Item × Loc)) := do
   let (b, l) ← binding
   let s ← option? specComment
-  return (.decl b s {}, l)
+  let more ← if b matches .recFn .. then do pure (← takeMany andItem).toList else pure []
+  match more.getLast? with
+  | none => return [(.decl b s {}, l)]
+  | some last =>
+    let first := match b with
+      | .recFn f x e => ((ItemOf.decl (.recAnd f x e) s {} : Src.Item), l)
+      | _ => (.decl b s {}, l)
+    let mid := more.dropLast.map fun (f, x, e, l, s) => ((ItemOf.decl (.recAnd f x e) s {} : Src.Item), l)
+    let (f, x, e, l, s) := last
+    return first :: mid ++ [(.decl (.recFn f x e) s {}, l)]
+where
+  /-- `and g y = e`, with the contract after it. -/
+  andItem : P (String × String × Src.Expr × Loc × Option Src.Spec) := do
+    let (f, x, e, l) ← andFn
+    return (f, x, e, l, ← option? specComment)
 
-/-- A top-level item, with its positions. -/
-def item : P (Src.Item × Loc) :=
-  (do let e ← letinxpr; return (ItemOf.expr e.expr {}, e.loc)) <|>
-  declItem <|>
-  (do let e ← seqExpr; return (ItemOf.expr e.expr {}, e.loc))
+/-- A top-level item, with its positions. A group `let rec ... and ...` gives several. -/
+def item : P (List (Src.Item × Loc)) :=
+  (do let e ← letinxpr; return [(ItemOf.expr e.expr {}, e.loc)]) <|>
+  declItems <|>
+  (do let e ← seqExpr; return [(ItemOf.expr e.expr {}, e.loc)])
 
 /-- The top-level items of a program.
     As in OCaml, `;;` is optional between declarations but required before an
@@ -615,9 +630,9 @@ def item : P (Src.Item × Loc) :=
 def itemsLoc : P (List (Src.Item × Loc)) := do
   let _ ← dropMany (symbol ";;")
   let first ← option? item
-  let rest ← takeMany (declItem <|> (takeMany1 (symbol ";;") *> item))
+  let rest ← takeMany (declItems <|> (takeMany1 (symbol ";;") *> item))
   let _ ← dropMany (symbol ";;")
-  return first.toList ++ rest.toList
+  return first.getD [] ++ rest.toList.flatten
 
 /-- The top-level items of a program, without their positions. -/
 def items : P (List Src.Item) := (·.map (·.1)) <$> itemsLoc

@@ -148,7 +148,7 @@ private def run (s : String) : Option String := do
 #guard run "let r = ref 0 in try for i = 1 to 10 do (if i = 4 then raise Stop); incr r done with Stop -> !r" =
   some "3"
 
--- functions that call each other (`let rec ... and ...`)
+-- mutually recursive functions (`let rec ... and ...`)
 private def evenOdd (call : String) : String :=
   "let rec even n = if n = 0 then true else odd (n - 1) \
    and odd n = if n = 0 then false else even (n - 1) in " ++ call

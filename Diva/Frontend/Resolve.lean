@@ -281,9 +281,10 @@ def itemInfo (info : Src.ItemInfo) : M ItemInfo := do
     joins := info.joins.filterMap get? }
 
 /-- The top-level item `i`, with its positions `l`, in the scope `sc`. `refs` are the global
-    variables defined before it. Also gives the scope after it, and the global variables
-    after it. -/
-def item (types : List TypeHint) (sc refs : Scope) :
+    variables defined before it. `grp` are the functions of the group of `i`, with their
+    `Var`s, if `i` is in a group `let rec ... and ...`. Also gives the scope after it, and
+    the global variables after it. -/
+def item (types : List TypeHint) (sc refs grp : Scope) :
     Src.Item × Loc → M ((Item × Loc) × Scope × Scope)
   | (.expr e info, l) => do
     modify fun s => { s with binders := [], invariants := #[] }
@@ -292,6 +293,11 @@ def item (types : List TypeHint) (sc refs : Scope) :
   | (.decl b sp info, l) => do
     modify fun s => { s with binders := [], invariants := #[] }
     let ctx : Ctx := { types, invariants := info.invariants }
+    -- a function of a group has its `Var` already. Its body sees the whole group.
+    let fnVar (f : String) : M Var := do
+      match grp.lookup f with
+      | some v => pure v
+      | none => bind f
     -- the declaration, the names of its parameters in the source, and their `Var`s
     let (b', f, xs, vs) ← match b with
       | .val f e => do
@@ -299,14 +305,31 @@ def item (types : List TypeHint) (sc refs : Scope) :
         let fv ← bind f
         pure (BindingOf.val fv e', f, (splitLams e).1, (splitLams e').1)
       | .recFn f x e => do
-        let fv ← bind f
-        let (xv, e') ← recBody ctx ((f, fv) :: sc) f fv x e l
+        let fv ← fnVar f
+        let (xv, e') ← recBody ctx (grp ++ (f, fv) :: sc) f fv x e l
         pure (BindingOf.recFn fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
+      | .recAnd f x e => do
+        let fv ← fnVar f
+        let (xv, e') ← recBody ctx (grp ++ (f, fv) :: sc) f fv x e l
+        pure (BindingOf.recAnd fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
     let spec ← sp.mapM (contract f xs vs refs l)
     let refs := match b, b' with
       | .val x (.ref ..), .val v _ => (x, v) :: refs
       | _, _ => refs
     return ((.decl b' spec (← itemInfo info), l), (f, b'.name) :: sc, refs)
+
+/-- The names of the functions of the group that starts with the first of the items `is`:
+    the `recAnd`s, then the `recFn` that ends the group. Empty if the first item doesn't
+    start a group. -/
+def groupNames : List (Src.Item × Loc) → List String
+  | (.decl (.recAnd f _ _) _ _, _) :: is => f :: lastNames is
+  | _ => []
+where
+  /-- The rest of the group: more `recAnd`s, then one `recFn`. -/
+  lastNames : List (Src.Item × Loc) → List String
+    | (.decl (.recAnd f _ _) _ _, _) :: is => f :: lastNames is
+    | (.decl (.recFn f _ _) _ _, _) :: _ => [f]
+    | _ => []
 
 /-- The program of the items `is`, with the types `types` that the frontend gives. -/
 def program (types : List TypeHint) (is : List (Src.Item × Loc)) :
@@ -315,11 +338,18 @@ def program (types : List TypeHint) (is : List (Src.Item × Loc)) :
     let mut out := #[]
     let mut sc : Scope := []
     let mut refs : Scope := []
-    for i in is do
-      let (i', sc', refs') ← item types sc refs i
+    -- the functions of the current group `let rec ... and ...`, with their `Var`s
+    let mut grp : Scope := []
+    for (i, n) in is.zipIdx do
+      if grp.isEmpty then
+        let names := groupNames (is.drop n)
+        grp ← names.mapM fun f => do return (f, ← bind f)
+      let (i', sc', refs') ← item types sc refs grp i
       out := out.push i'
       sc := sc'
       refs := refs'
+      -- a `recFn` ends the group
+      if let (.decl (.recFn ..) _ _, _) := i then grp := []
     return out.toList
   let (items, s) ← go.run {}
   return { items, types := s.types.toList, next := s.next }

@@ -1,36 +1,26 @@
 $ diva c run mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
-[exit 1]
+1
+[exit 0]
 
 $ diva c check mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
+mutual.c:5:1-61: `even`: mutually recursive functions are not analysed yet
+    5 | int even(int n) { if (n == 0) return 1; return odd(dec(n)); }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
-[exit 1]
+(let dec = (fun n -> (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec even n = (if (n = 0) then 1 else (odd (dec n))) and odd n = (if (n = 0) then 0 else (even (dec n))) in (even 4)))
+[exit 0]
 
 $ diva c hints mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
-[exit 1]
+n#6 : ⊥
+[exit 0]
 
 $ diva c cert --check mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
+the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean mutual.c
-mutual.c:3:1: DIVA doesn't support functions that call each other: `even`, `odd`
-    3 | int even(int n) { if (n == 0) return 1; return odd(n - 1); }
-      | ^
+`prove` doesn't support mutually recursive functions yet: `even`
 [exit 1]
 

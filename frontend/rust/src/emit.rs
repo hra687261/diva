@@ -624,7 +624,7 @@ struct Range<'e> {
 /// The item of the function `id`, with its contract and its `info`, and the types of its
 /// parameters: `(START STOP "x" TYPE)`, where `START STOP` are the bytes of `fun x` (of the
 /// body, for the first parameter of a `letrec`).
-fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
+fn function(file: &File, id: FnId, binding: Binding) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
     let mut emit = Emit::new(file, f, false);
     let mut code = emit.block(&f.body, Next::Return)?;
@@ -642,13 +642,14 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     // a function without parameters takes `()`
     let first = names.first().map_or("_", |x| x.as_str());
     hints.extend((f.params > 0).then(|| hint(at, 0)));
-    let mut item = if f.calls.contains(&id) {
+    let mut item = if binding != Binding::Let {
         // the code gets the bytes of the whole function, as in C: `spec` puts a contract
         // before them, and the type of the first parameter is keyed by them
         if let Sexp::Node { at: body, .. } = &mut code {
             *body = at;
         }
-        vec![Sexp::atom("letrec"), Sexp::str(&f.name), Sexp::str(first), code]
+        let head = if binding == Binding::LetAnd { "letand" } else { "letrec" };
+        vec![Sexp::atom(head), Sexp::str(&f.name), Sexp::str(first), code]
     } else {
         vec![Sexp::atom("let"), Sexp::str(&f.name), lam(at, first, code)]
     };
@@ -657,50 +658,91 @@ fn function(file: &File, id: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     Ok((Sexp::List(item), hints))
 }
 
-/// The functions of `file`, each one after the functions that it calls. If functions call
-/// each other, gives one of them.
-fn callees_first(file: &File) -> std::result::Result<Vec<FnId>, FnId> {
-    #[derive(Clone, Copy)]
-    enum Mark {
-        New,
-        Visiting,
-        Done,
+/// The groups of mutually recursive functions of `file`, each group after the groups whose
+/// functions it calls. A function that is in no such group is alone in its group. The
+/// functions of a group are in the order of the file.
+fn groups(file: &File) -> Vec<Vec<FnId>> {
+    /// Tarjan's algorithm: the groups are the strongly connected components of the calls.
+    struct Tarjan<'a> {
+        file: &'a File,
+        /// When each function was first visited, in visit order.
+        index: Vec<Option<usize>>,
+        /// The smallest `index` that each function reaches through functions of `stack`.
+        low: Vec<usize>,
+        /// The visited functions whose group isn't known yet.
+        stack: Vec<FnId>,
+        groups: Vec<Vec<FnId>>,
     }
-    fn visit(file: &File, f: FnId, marks: &mut [Mark], order: &mut Vec<FnId>) -> std::result::Result<(), FnId> {
-        match marks[f] {
-            Mark::Done => return Ok(()),
-            Mark::Visiting => return Err(f),
-            Mark::New => {}
+    impl Tarjan<'_> {
+        fn visit(&mut self, f: FnId) {
+            let n = self.index.iter().flatten().count();
+            self.index[f] = Some(n);
+            self.low[f] = n;
+            self.stack.push(f);
+            let file = self.file;
+            for &g in &file.functions[f].calls {
+                match self.index[g] {
+                    None => {
+                        self.visit(g);
+                        self.low[f] = self.low[f].min(self.low[g]);
+                    }
+                    Some(i) if self.stack.contains(&g) => self.low[f] = self.low[f].min(i),
+                    Some(_) => {}
+                }
+            }
+            // `f` is the first function of its group: the group is `f` and the functions
+            // after it on the stack
+            if self.low[f] == n {
+                let at = self.stack.iter().position(|&g| g == f).unwrap();
+                let mut group = self.stack.split_off(at);
+                group.sort();
+                self.groups.push(group);
+            }
         }
-        marks[f] = Mark::Visiting;
-        for &g in file.functions[f].calls.iter().filter(|&&g| g != f) {
-            visit(file, g, marks, order)?;
+    }
+    let n = file.functions.len();
+    let mut t = Tarjan { file, index: vec![None; n], low: vec![0; n], stack: Vec::new(), groups: Vec::new() };
+    for f in 0..n {
+        if t.index[f].is_none() {
+            t.visit(f);
         }
-        marks[f] = Mark::Done;
-        order.push(f);
-        Ok(())
     }
-    let mut marks = vec![Mark::New; file.functions.len()];
-    let mut order = Vec::new();
-    for f in 0..file.functions.len() {
-        visit(file, f, &mut marks, &mut order)?;
-    }
-    Ok(order)
+    t.groups
+}
+
+/// How a function is defined.
+#[derive(Clone, Copy, PartialEq)]
+enum Binding {
+    /// `let f x = ...`
+    Let,
+    /// `let rec f x = ...`, also the last function of a group
+    LetRec,
+    /// `let rec f x = ... and ...`: the next functions are the rest of its group
+    LetAnd,
 }
 
 /// The program of `file`: `(program ITEM ...)`.
 pub fn program(file: &File) -> std::result::Result<Sexp, FileError> {
     let in_file = |f: FnId| move |error| FileError { file: file.functions[f].file, error };
-    let order = callees_first(file).or_else(|f| {
-        let span = file.functions[f].name_span;
-        unsupported(span, "functions that call each other (for now)").map_err(in_file(f))
-    })?;
     let mut items = vec![Sexp::atom("program")];
     let mut hints = Vec::new();
-    for f in order.into_iter().filter(|f| Some(*f) != file.main) {
-        let (item, h) = function(file, f).map_err(in_file(f))?;
-        items.push(item);
-        hints.extend(h);
+    for group in groups(file) {
+        if let Some(m) = file.main.filter(|m| group.len() > 1 && group.contains(m)) {
+            let span = file.functions[m].name_span;
+            return unsupported(span, "`main` in mutually recursive functions").map_err(in_file(m));
+        }
+        for (k, &f) in group.iter().enumerate().filter(|(_, f)| Some(**f) != file.main) {
+            let binding = if k + 1 < group.len() {
+                Binding::LetAnd
+            } else if group.len() > 1 || file.functions[f].calls.contains(&f) {
+                Binding::LetRec
+            } else {
+                Binding::Let
+            };
+            let (item, h) = function(file, f, binding).map_err(in_file(f))?;
+            items.push(item);
+            hints.extend(h);
+        }
     }
     items.push(list("types", hints));
     if let Some(m) = file.main {

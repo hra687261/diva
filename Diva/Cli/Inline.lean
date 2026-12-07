@@ -55,7 +55,7 @@ def isLiteral : Expr → Bool
 
 /-- `e` is a literal, or the name of a literal of the scope `s`. -/
 def known (s : Scope) : Expr → Bool
-  | .var x => s.any fun | .val y a => y == x && isLiteral a | .recFn .. => false
+  | .var x => s.any fun | .val y a => y == x && isLiteral a | .recFn .. | .recAnd .. => false
   | e => isLiteral e
 
 /-- The result of the call `e`, run by the interpreter with the functions of `s` and the
@@ -137,7 +137,7 @@ partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat)
     let sc' := sc ++ [BindingOf.recFn f x b]
     two (.letrec f x) (expand skip D fuel sc' b (l.kid 0))
       (expand skip D fuel sc' e (l.kid 1)) l
-  -- a group of functions that call each other: not in the scope, so their calls aren't
+  -- mutually recursive functions: not in the scope, so their calls aren't
   -- run
   | .letand f x b r, l =>
     two (.letand f x) (expand skip D fuel sc b (l.kid 0)) (expand skip D fuel sc r (l.kid 1)) l

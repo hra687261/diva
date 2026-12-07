@@ -88,3 +88,14 @@ private def withContract := "(program
     sp.result == "%result" && sp.requires.length == 1 && sp.ensuresSpans.map (·.start) == [20] &&
       info.params == [.machine { bits := 8, signed := false }]
   | _ => false
+
+-- `letand`: a group of mutually recursive functions, in an expression and at the top level
+#guard run (fuel := 1000) "" (read := read "(program
+  (expr (letand 0 1 \"f\" \"x\" (app 0 1 (var 0 1 \"g\") (var 0 1 \"x\"))
+    (letrec 0 1 \"g\" \"y\" (var 0 1 \"y\") (app 0 1 (var 0 1 \"f\") (int 0 1 7))))))") ==
+  { out := ["7"] }
+#guard run (fuel := 1000) "" (read := read "(program
+  (letand \"f\" \"x\" (app 0 1 (var 0 1 \"g\") (var 0 1 \"x\")))
+  (letrec \"g\" \"y\" (var 0 1 \"y\"))
+  (expr (app 0 1 (var 0 1 \"f\") (int 0 1 7))))") ==
+  { out := ["7"] }

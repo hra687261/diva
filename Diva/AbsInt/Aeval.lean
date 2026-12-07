@@ -473,7 +473,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     -- the last body's result, assuming the claimed summary for the recursive calls
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
-    aevalM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2  -- a group of functions that call each other: not analysed yet
+    aevalM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2  -- mutually recursive functions: not analysed yet
   | .letand .. => AVal.top
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
@@ -574,7 +574,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     mayFailM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
-  -- a group of functions that call each other: not analysed yet
+  -- mutually recursive functions: not analysed yet
   | .letand .. => true
   | .ite c t e =>
     -- a branch counts only if it can be taken
@@ -687,7 +687,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     let res := lastResOf b (aevalM opt ext H (env fails E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     raisesM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
-  -- a group of functions that call each other: not analysed yet, so any exception
+  -- mutually recursive functions: not analysed yet, so any exception
   | .letand .. => Flat.ctorV
   | .ite c t e =>
     let ac := aevalM opt ext H σ c

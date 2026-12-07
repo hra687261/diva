@@ -215,7 +215,8 @@ def scan (items : List Item) : List Scan := Id.run do
         | _ => cur.globals
       cur := { globals := gs, store := some μ' }
     -- a function doesn't change the store. Otherwise, the store isn't known.
-    | .decl (.val _ (.lam ..)) _ _, none | .decl (.recFn ..) _ _, none => pure ()
+    | .decl (.val _ (.lam ..)) _ _, none | .decl (.recFn ..) _ _, none
+    | .decl (.recAnd ..) _ _, none => pure ()
     | _, _ => cur := { cur with store := none }
   return out.toList
 
@@ -414,7 +415,7 @@ def loopContractsDef (items : List Item) (name : String := "loopContracts")
     -- the code of the item, its contract, and its body after its parameters
     let (e, sp, xs, inner) : Expr × Spec × List Var × Expr := match i with
       | .decl (.val _ e) sp _ => (e, sp.getD {}, (splitLams e).1, (splitLams e).2)
-      | .decl (.recFn _ x body) sp _ =>
+      | .decl (.recFn _ x body) sp _ | .decl (.recAnd _ x body) sp _ =>
         (body, sp.getD {}, x :: (splitLams body).1, (splitLams body).2)
       | .expr e _ => (e, {}, [], e)
     -- the contract, with the types of the parameters and of the result
@@ -708,7 +709,7 @@ theorem {safeName} (μ : Store) (hμ : {globals} μ) :
     are bound in `e`. -/
 def declFreeNames : Binding → List Var
   | .val _ e => freeNames [] e
-  | .recFn f x e => freeNames [f, x] e
+  | .recFn f x e | .recAnd f x e => freeNames [f, x] e
 
 /-- The functions of `items` without a contract that are called by a function with a
     contract or with loop invariants, or by a function of this list. -/
@@ -764,7 +765,7 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     let theorems (f : Var) : Array Thm := if diagnose.isEmpty then #[.body f, .correct f] else #[]
     -- the function: its name if it can call itself, its parameter, and its body
     let fn : Option (Option Var × Var × Expr) := match b with
-      | .recFn f x body => some (some f, x, body)
+      | .recFn f x body | .recAnd f x body => some (some f, x, body)
       | .val _ (.lam x body) => some (none, x, body)
       | .val _ _ => none
     let loops (body : Expr) : Bool := !(cLoops info.loops.unzip.1 body).isEmpty
@@ -819,11 +820,15 @@ structure Output where
 def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     (inferred : List Var := []) (diagnose : List Var := [])
     (l : Lang := .diva) : Except String Output := do
+  -- mutually recursive functions: not supported yet
+  if let some f := items.findSome? (fun | .decl (.recAnd f _ _) _ _ => some f | _ => none) then
+    throw s!"`prove` doesn't support mutually recursive functions yet: `{f}`"
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
   let copy (e : Expr) : Expr := (Inline.expand [] [] none [] e default).expr
   let items := items.map fun
     | .decl (.val f e) sp info => .decl (.val f (copy e)) sp info
     | .decl (.recFn f x e) sp info => .decl (.recFn f x (copy e)) sp info
+    | .decl (.recAnd f x e) sp info => .decl (.recAnd f x (copy e)) sp info
     | .expr e info => .expr (copy e) info
   -- the contracts of the loops, if a loop has an invariant
   let scans := scan items

@@ -1011,8 +1011,8 @@ def neededFiles (tus : List (String × Json)) (starts : List Nat) : List Nat := 
 
 /-- The functions `fs` of the file, with their names and positions, ordered so that each
     one comes after the functions that it calls: a function is a `let`, which sees only the
-    functions before it. The order of the file is kept where it can be. Functions that call
-    each other (mutual recursion) can't be ordered: that is an error. -/
+    functions before it. Mutually recursive functions make a group `let rec ... and ...`,
+    in the order of the file. The order of the file is kept where it can be. -/
 partial def order (fs : List (String × Src.Item × Loc)) : M (List (Src.Item × Loc)) :=
   go [] fs
 where
@@ -1020,8 +1020,39 @@ where
       than `f` itself. -/
   callees (f : String) (i : Src.Item) : List String :=
     let e := match i with
-      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .expr e _ => e
+      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .decl (.recAnd _ _ e) _ _
+      | .expr e _ => e
     (calls e).filter fun g => g != f && fs.any (·.1 == g)
+  /-- The functions of `rest` that `g` calls. -/
+  next (rest : List (String × Src.Item × Loc)) (g : String) : List String :=
+    match rest.find? (·.1 == g) with
+    | some (_, i, _) => (callees g i).filter fun h => rest.any (·.1 == h)
+    | none => []
+  /-- `seen`, then the functions of `rest` that the functions `todo` call, directly or
+      through other functions of `rest`. -/
+  reachFrom (rest : List (String × Src.Item × Loc)) (seen todo : List String) : List String :=
+    match todo with
+    | [] => seen
+    | g :: todo =>
+      let new := (next rest g).filter (!seen.contains ·)
+      reachFrom rest (seen ++ new) (todo ++ new)
+  /-- `f`, then the functions of `rest` that `f` calls, directly or through other functions
+      of `rest`. -/
+  reach (rest : List (String × Src.Item × Loc)) (f : String) : List String :=
+    reachFrom rest [f] [f]
+  /-- The function `f` of a group, as `let rec f x = ...`. A function that doesn't call
+      itself is `let f = fun x -> ...` (`function`). It gets the positions of a function that
+      calls itself: the span of the whole function, then the positions of the code after
+      `fun x`. -/
+  toRec : Src.Item × Loc → Src.Item × Loc
+    | (.decl (.val f (.lam x e)) sp info, .node s [.node _ ks]) =>
+      (.decl (.recFn f x e) sp info, .node s ks)
+    | i => i
+  /-- The function `f` of a group, but the last: `recAnd`, so that the group goes on with
+      the next item. -/
+  toAnd : Src.Item × Loc → Src.Item × Loc
+    | (.decl (.recFn f x e) sp info, l) => (.decl (.recAnd f x e) sp info, l)
+    | i => i
   /-- `rest` ordered, after the functions `done`. -/
   go (done : List String) (rest : List (String × Src.Item × Loc)) : M (List (Src.Item × Loc)) := do
     match rest with
@@ -1031,11 +1062,16 @@ where
       match rest.find? fun (f, i, _) => (callees f i).all done.contains with
       | some (f, i, l) => return (i, l) :: (← go (f :: done) (rest.filter (·.1 != f)))
       | none =>
-        let names := ", ".intercalate (rest.map fun (f, _, _) => s!"`{f}`")
-        let sp := match rest with
-          | (_, _, l) :: _ => l.span
-          | [] => default
-        throw (sp, s!"DIVA doesn't support functions that call each other: {names}")
+        -- a group: the functions that a function `f` calls, when each of them calls `f`
+        -- back. Their other callees all come before.
+        let isGroup (f : String) := (reach rest f).all fun g => (reach rest g).contains f
+        let some (f, _, _) := rest.find? (isGroup ·.1)
+          | throw (default, "internal error: no group of functions to order")
+        let names := reach rest f
+        let grp := rest.filter (names.contains ·.1)
+        let items := grp.zipIdx.map fun ((_, i, l), n) =>
+          if n + 1 < grp.length then toAnd (toRec (i, l)) else toRec (i, l)
+        return items ++ (← go (names ++ done) (rest.filter (!names.contains ·.1)))
 
 /-- The items of the program, with their positions, and the types of the parameters (for
     `--entry`). The global variables, the functions, then the body of `main` if there is

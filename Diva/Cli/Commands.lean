@@ -64,7 +64,7 @@ def withParse (sm : SourceMap) (cmd : Expr → Result) (read : Reader := parseIt
     make one of `main` in C and Rust), and its last item defines a function. -/
 def nothingToRun (items : List Item) : Bool :=
   let defsFn : Item → Bool
-    | .decl (.recFn ..) _ _ | .decl (.val _ (.lam ..)) _ _ => true
+    | .decl (.recFn ..) _ _ | .decl (.recAnd ..) _ _ | .decl (.val _ (.lam ..)) _ _ => true
     | _ => false
   let isExpr : Item → Bool
     | .expr .. => true

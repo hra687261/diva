@@ -39,6 +39,8 @@ def intTerms (x : Var) (a : Flat IUnion) : Option (List Term) :=
 def contractOf (H : Hints IUnion) (b : Binding) : Option Spec := do
   let (f, x, rest) ← match b with
     | .recFn f x e => some (some f, x, (splitLams e).1)
+    -- a function of a group: no hints yet
+    | .recAnd .. => none
     | .val _ (.lam x e) => some (none, x, (splitLams e).1)
     | .val _ _ => none
   let requires ← (x :: rest).mapM fun p => intTerms p (H.param p)
@@ -93,7 +95,8 @@ def inferInvariants (items : List Item) (next : Nat) (depth : Nat := 5) : List I
   let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program) (depth := depth)
   items.map fun i =>
     let code := match i with
-      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .expr e _ => e
+      | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .decl (.recAnd _ _ e) _ _
+      | .expr e _ => e
     -- the loops of `i` that have no invariant, with the intervals of their parameters
     let added := (Prove.cLoops (Prove.loopFns i) code).filterMap fun (ln, x, b) =>
       if (i.invariants.lookup ln).isSome then none

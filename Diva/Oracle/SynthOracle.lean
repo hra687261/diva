@@ -29,7 +29,7 @@ def isStubBody : ExprOf α → Bool
 /-- `b` is a stub: a function whose body is `assert false`, such as `let f x y = assert false`
     or `let rec f x = assert false`. -/
 def isStub : BindingOf α → Bool
-  | .val _ e@(.lam ..) | .recFn _ _ e => isStubBody e
+  | .val _ e@(.lam ..) | .recFn _ _ e | .recAnd _ _ e => isStubBody e
   | _ => false
 
 /-- The stubs of `items`, with their contracts (`none` if a stub has none). -/
@@ -50,7 +50,8 @@ def bodyEdits (src : String) (items : List (Src.Item × Loc)) (bs : List (String
     Except String (List Splice.Edit) :=
   bs.mapM fun (f, text) =>
     match items.find? fun (i, _) => (stubs [i]).map (·.1) == [f] with
-    | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l) =>
+    | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l)
+    | some (.decl (.recAnd _ _ e) _ _, l) =>
       pure (Splice.replace src (bodyLoc e l).span text)
     | _ => throw s!"`{f}` isn't a function whose body is `assert false`"
 

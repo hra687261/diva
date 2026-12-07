@@ -85,6 +85,7 @@ def BindingOf.withRequires (b : Binding) (spec : Option Spec) (refs : List Var :
     match b with
     | .val f e => .val f (insideLams check e)
     | .recFn f x e => .recFn f x (insideLams check e)
+    | .recAnd f x e => .recAnd f x (insideLams check e)
 
 /-- A program is nested `let`s ending in the value of its last item. The `requires` of
     the contracts are checked at run time (`BindingOf.withRequires`). `refs` are the global
@@ -119,7 +120,7 @@ def BindingOf.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
       let spans := sp.requires.zipIdx.map fun (_, i) => sp.requiresSpans.getD i start
       spans.foldr (fun c r => .node bl.span [.node c [.leaf c], r]) bl
     match b with
-    | .val _ e | .recFn _ _ e => insideLamsLoc check e l
+    | .val _ e | .recFn _ _ e | .recAnd _ _ e => insideLamsLoc check e l
 
 /-- The positions of `Item.toExpr`, from the items and their positions. -/
 def Item.toLoc : List (Item × Loc) → Loc

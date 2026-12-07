@@ -55,7 +55,8 @@ def hasContract : ItemOf α S → Bool
 /-- The functions of `items`: the declarations `let rec f x = ...` and `let f x = ...`. -/
 def functions (items : List (ItemOf α S)) : List α :=
   items.filterMap fun
-    | .decl (.recFn f _ _) _ _ | .decl (.val f (.lam ..)) _ _ => some f
+    | .decl (.recFn f _ _) _ _ | .decl (.recAnd f _ _) _ _ | .decl (.val f (.lam ..)) _ _ =>
+      some f
     | _ => none
 
 /-- No item of `items` has a contract. -/

@@ -185,8 +185,8 @@ def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (ca
     diagnose H joins place code call σ f (l.kid 0) ++ diagnose H joins place code call σ a (l.kid 1) ++
       (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
        else [])
-  -- a group of functions that call each other: not analysed yet
-  | _, .letand f .., l => [msg l s!"`{f}`: functions that call each other are not analysed yet"]
+  -- mutually recursive functions: not analysed yet
+  | _, .letand f .., l => [msg l s!"`{f}`: mutually recursive functions are not analysed yet"]
   | σ, .letrec f x b e2, l =>
     -- the body, assuming that the recursive calls don't fail (as in `mayFail`)
     let P := H.param x
@@ -317,7 +317,7 @@ def uncaught (H : Hints A) (place code : Span → String) :
     item σ e1 (l.kid 0) ++ uncaught H place code ((x, aevalExt H σ e1) :: σ) e2 (l.kid 1)
   | σ, .letrec f x b e2, l =>
     uncaught H place code ((f, aevalExt H σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
-  -- a group of functions that call each other: `diagnose` already says it isn't analysed
+  -- mutually recursive functions: `diagnose` already says it isn't analysed
   | _, .letand .., _ => []
   | σ, e, l => item σ e l
 where
