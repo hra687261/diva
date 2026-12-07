@@ -22,7 +22,7 @@ def square₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `square`. If the proof fails, write one by hand. -/
-theorem square₇_body : square₇_fn.BodyOk .none [] := by
+theorem square₇_body : square₇_fn.BodyOk .none [square₇_fn] := by
   intro va μ ⟨x, hva, hpre⟩
   subst hva
   simp [square₇_fn, wp, BinOp.denote, List.lookup, callEnv]
@@ -31,7 +31,7 @@ theorem square₇_body : square₇_fn.BodyOk .none [] := by
 /-- `square` meets its contract: every call of `square` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem square₇_correct : square₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, square₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [square₇_fn]) (.cons .nil square₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(square 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(square 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "square"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "square"⟩, square₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [square₇_fn]) ⟨trivial, square₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [square₇_fn]) (.cons .nil square₇_body) (top1_wp μ)

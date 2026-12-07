@@ -22,7 +22,7 @@ def Mylib.Util.next₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Mylib.Util.next`. If the proof fails, write one by hand. -/
-theorem Mylib.Util.next₉_body : Mylib.Util.next₉_fn.BodyOk .none [] := by
+theorem Mylib.Util.next₉_body : Mylib.Util.next₉_fn.BodyOk .none [Mylib.Util.next₉_fn] := by
   intro va μ ⟨x₇, hva, hpre⟩
   subst hva
   simp [Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem Mylib.Util.next₉_body : Mylib.Util.next₉_fn.BodyOk .none [] := by
 /-- `Mylib.Util.next` meets its contract: every call of `Mylib.Util.next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Mylib.Util.next₉_correct : Mylib.Util.next₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Mylib.Util.next₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Mylib.Util.next₉_fn]) (.cons .nil Mylib.Util.next₉_body) (by simp)
 
 /-- `let Mylib.Calc.twice x = ...`, with its contract. -/
 def Mylib.Calc.twice₁₂_fn : RecFun where
@@ -49,7 +49,7 @@ def Mylib.Calc.twice₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Mylib.Calc.twice`. If the proof fails, write one by hand. -/
-theorem Mylib.Calc.twice₁₂_body : Mylib.Calc.twice₁₂_fn.BodyOk .none [Mylib.Util.next₉_fn] := by
+theorem Mylib.Calc.twice₁₂_body : Mylib.Calc.twice₁₂_fn.BodyOk .none [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn] := by
   intro va μ ⟨x₁₁, hva, hpre⟩
   subst hva
   simp [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem Mylib.Calc.twice₁₂_body : Mylib.Calc.twice₁₂_fn.BodyOk .none [My
 /-- `Mylib.Calc.twice` meets its contract: every call of `Mylib.Calc.twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Mylib.Calc.twice₁₂_correct : Mylib.Calc.twice₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [Mylib.Util.next₉_fn]) ⟨⟨trivial, Mylib.Util.next₉_body⟩, Mylib.Calc.twice₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn]) (.cons (.cons .nil Mylib.Util.next₉_body) Mylib.Calc.twice₁₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (Mylib.Calc.twice 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (Mylib.Calc.twice 3) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨14, "_"⟩ (.app (.var ⟨12, "Mylib.Calc.twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨12, "Mylib.Calc.twice"⟩, Mylib.Calc.twice₁₂_fn.clos), (⟨9, "Mylib.Util.next"⟩, Mylib.Util.next₉_fn.clos), (⟨6, "Base.Consts.one"⟩, (.int 1))] μ :=
-  Holds.of_wp (S := .none) (Γ := [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn]) ⟨⟨trivial, Mylib.Util.next₉_body⟩, Mylib.Calc.twice₁₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn]) (.cons (.cons .nil Mylib.Util.next₉_body) Mylib.Calc.twice₁₂_body) (top1_wp μ)

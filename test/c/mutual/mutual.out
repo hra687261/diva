@@ -12,10 +12,10 @@ $ diva c opt mutual.c
 
 $ diva c hints mutual.c
 n#6 : [1, 4]
-n#11 : [0, 4]
-$even#9 : [-∞, 1]
-n#13 : [0, 3]
-$odd#10 : [-∞, 1]
+n#12 : [0, 4]
+$even#10 : [-∞, 1]
+n#14 : [0, 3]
+$odd#11 : [-∞, 1]
 [exit 0]
 
 $ diva c cert --check mutual.c
@@ -25,6 +25,8 @@ certificate checked by Lean: the program never fails
 [exit 0]
 
 $ diva c prove --check -o prove.lean mutual.c
-`prove` doesn't support mutually recursive functions yet: `even`
-[exit 1]
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
 

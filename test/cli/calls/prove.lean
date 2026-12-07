@@ -22,7 +22,7 @@ def double₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
-theorem double₇_body : double₇_fn.BodyOk .none [] := by
+theorem double₇_body : double₇_fn.BodyOk .none [double₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [double₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem double₇_body : double₇_fn.BodyOk .none [] := by
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem double₇_correct : double₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, double₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [double₇_fn]) (.cons .nil double₇_body) (by simp)
 
 /-- `let quad x = ...`, with its contract. -/
 def quad₁₀_fn : RecFun where
@@ -49,7 +49,7 @@ def quad₁₀_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
-theorem quad₁₀_body : quad₁₀_fn.BodyOk .none [double₇_fn] := by
+theorem quad₁₀_body : quad₁₀_fn.BodyOk .none [quad₁₀_fn, double₇_fn] := by
   intro va μ ⟨x₉, hva, hpre⟩
   subst hva
   simp [quad₁₀_fn, double₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem quad₁₀_body : quad₁₀_fn.BodyOk .none [double₇_fn] := by
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem quad₁₀_correct : quad₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [double₇_fn]) ⟨⟨trivial, double₇_body⟩, quad₁₀_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [quad₁₀_fn, double₇_fn]) (.cons (.cons .nil double₇_body) quad₁₀_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(quad 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(quad 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨10, "quad"⟩) (.int 3)) (fun _ _ => True) [(⟨10, "quad"⟩, quad₁₀_fn.clos), (⟨7, "double"⟩, double₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [quad₁₀_fn, double₇_fn]) ⟨⟨trivial, double₇_body⟩, quad₁₀_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [quad₁₀_fn, double₇_fn]) (.cons (.cons .nil double₇_body) quad₁₀_body) (top1_wp μ)

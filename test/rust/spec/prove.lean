@@ -22,7 +22,7 @@ def count₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
-theorem count₆_body : count₆_fn.BodyOk .none [] := by
+theorem count₆_body : count₆_fn.BodyOk .none [count₆_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
   simp [count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem count₆_body : count₆_fn.BodyOk .none [] := by
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem count₆_correct : count₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, count₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [count₆_fn]) (.cons .nil count₆_body) (by simp)
 
 /-- `let sum2 n = ...`, with its contract. -/
 def sum2₁₅_fn : RecFun where
@@ -49,7 +49,7 @@ def sum2₁₅_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum2`. If the proof fails, write one by hand. -/
-theorem sum2₁₅_body : sum2₁₅_fn.BodyOk .none [count₆_fn] := by
+theorem sum2₁₅_body : sum2₁₅_fn.BodyOk .none [sum2₁₅_fn, count₆_fn] := by
   intro va μ ⟨n₁₃, hva, hpre⟩
   subst hva
   simp [sum2₁₅_fn, count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem sum2₁₅_body : sum2₁₅_fn.BodyOk .none [count₆_fn] := by
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sum2₁₅_correct : sum2₁₅_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [count₆_fn]) ⟨⟨trivial, count₆_body⟩, sum2₁₅_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [sum2₁₅_fn, count₆_fn]) (.cons (.cons .nil count₆_body) sum2₁₅_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(sum2 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(sum2 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨15, "sum2"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "sum2"⟩, sum2₁₅_fn.clos), (⟨6, "count"⟩, count₆_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sum2₁₅_fn, count₆_fn]) ⟨⟨trivial, count₆_body⟩, sum2₁₅_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [sum2₁₅_fn, count₆_fn]) (.cons (.cons .nil count₆_body) sum2₁₅_body) (top1_wp μ)

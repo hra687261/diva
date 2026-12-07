@@ -43,12 +43,12 @@ theorem opt_erase_sound (H : Hints IUnion) (e : Expr) (h : mayFail H ([] : AEnv 
     Equiv H true e (opt H true ([] : AEnv IUnion) e) :=
   opt_erase_correct_of_mayFail H e h
 
-/-- `diva prove`, for a function `g`: if the proof obligations of `g` and of the
-    functions `Γ` defined before it hold, a call of `g` on arguments that satisfy its
-    `requires` gives a value that satisfies its `ensures`. -/
+/-- `diva prove`, for a function `g` of `Γ`: if the proof obligations of the functions
+    `Γ` hold, a call of `g` on arguments that satisfy its `requires` gives a value that
+    satisfies its `ensures`. -/
 theorem prove_function_sound {S : Contracts} {g : RecFun} {Γ : List RecFun}
-    (h : Verified S (g :: Γ)) : g.Meets :=
-  RecFun.meets_of_verified h
+    (h : Verified S Γ) (hg : g ∈ Γ) : g.Meets :=
+  RecFun.meets_of_verified h hg
 
 /-- `diva prove`, for an expression `e`: if `wp` holds for `e` and the functions `Γ`
     meet their contracts, every run of `e` gives a value that satisfies `Q`. In

@@ -22,7 +22,7 @@ def inv₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
-theorem inv₇_body : inv₇_fn.BodyOk .none [] := by
+theorem inv₇_body : inv₇_fn.BodyOk .none [inv₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [inv₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem inv₇_body : inv₇_fn.BodyOk .none [] := by
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem inv₇_correct : inv₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, inv₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [inv₇_fn]) (.cons .nil inv₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(inv 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(inv 0)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "inv"⟩) (.int 0)) (fun _ _ => True) [(⟨7, "inv"⟩, inv₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [inv₇_fn]) ⟨trivial, inv₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [inv₇_fn]) (.cons .nil inv₇_body) (top1_wp μ)

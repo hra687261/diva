@@ -23,7 +23,7 @@ def sumsq₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sumsq`. If the proof fails, write one by hand. -/
-theorem sumsq₆_body : sumsq₆_fn.BodyOk .none [] := by
+theorem sumsq₆_body : sumsq₆_fn.BodyOk .none [sumsq₆_fn] := by
   intro va0 va1 μ ⟨n₇, acc₈, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [sumsq₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -32,7 +32,7 @@ theorem sumsq₆_body : sumsq₆_fn.BodyOk .none [] := by
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sumsq₆_correct : sumsq₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sumsq₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [sumsq₆_fn]) (.cons .nil sumsq₆_body) (by simp)
 
 /-- The proof obligation of the top-level expression `((sumsq 10) 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -43,4 +43,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `((sumsq 10) 0)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.app (.var ⟨6, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨6, "sumsq"⟩, sumsq₆_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sumsq₆_fn]) ⟨trivial, sumsq₆_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [sumsq₆_fn]) (.cons .nil sumsq₆_body) (top1_wp μ)

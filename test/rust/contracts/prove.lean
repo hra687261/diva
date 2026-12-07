@@ -22,7 +22,7 @@ def twice₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₈_body : twice₈_fn.BodyOk .none [] := by
+theorem twice₈_body : twice₈_fn.BodyOk .none [twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem twice₈_body : twice₈_fn.BodyOk .none [] := by
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₈_correct : twice₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, twice₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [twice₈_fn]) (.cons .nil twice₈_body) (by simp)
 
 /-- `let max a b = ...`, with its contract. -/
 def max₁₄_fn : RecFun where
@@ -50,7 +50,7 @@ def max₁₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
-theorem max₁₄_body : max₁₄_fn.BodyOk .none [twice₈_fn] := by
+theorem max₁₄_body : max₁₄_fn.BodyOk .none [max₁₄_fn, twice₈_fn] := by
   intro va0 va1 μ ⟨a₁₀, b₁₁, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [max₁₄_fn, twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -59,7 +59,7 @@ theorem max₁₄_body : max₁₄_fn.BodyOk .none [twice₈_fn] := by
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem max₁₄_correct : max₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [twice₈_fn]) ⟨⟨trivial, twice₈_body⟩, max₁₄_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [max₁₄_fn, twice₈_fn]) (.cons (.cons .nil twice₈_body) max₁₄_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -70,4 +70,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨8, "twice"⟩) (.int 3)) (.app (.app (.var ⟨14, "max"⟩) (.int 1)) (.int 2))) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨14, "max"⟩, max₁₄_fn.clos), (⟨8, "twice"⟩, twice₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [max₁₄_fn, twice₈_fn]) ⟨⟨trivial, twice₈_body⟩, max₁₄_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [max₁₄_fn, twice₈_fn]) (.cons (.cons .nil twice₈_body) max₁₄_body) (top1_wp μ)

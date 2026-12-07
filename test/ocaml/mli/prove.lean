@@ -22,7 +22,7 @@ def inc₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inc`. If the proof fails, write one by hand. -/
-theorem inc₈_body : inc₈_fn.BodyOk .none [] := by
+theorem inc₈_body : inc₈_fn.BodyOk .none [inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem inc₈_body : inc₈_fn.BodyOk .none [] := by
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem inc₈_correct : inc₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, inc₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [inc₈_fn]) (.cons .nil inc₈_body) (by simp)
 
 /-- `let twice x = ...`, with its contract. -/
 def twice₁₁_fn : RecFun where
@@ -49,7 +49,7 @@ def twice₁₁_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₁₁_body : twice₁₁_fn.BodyOk .none [inc₈_fn] := by
+theorem twice₁₁_body : twice₁₁_fn.BodyOk .none [twice₁₁_fn, inc₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
   simp [twice₁₁_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem twice₁₁_body : twice₁₁_fn.BodyOk .none [inc₈_fn] := by
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₁₁_correct : twice₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inc₈_fn]) ⟨⟨trivial, inc₈_body⟩, twice₁₁_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [twice₁₁_fn, inc₈_fn]) (.cons (.cons .nil inc₈_body) twice₁₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (twice 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (twice 3) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨13, "_"⟩ (.app (.var ⟨11, "twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨11, "twice"⟩, twice₁₁_fn.clos), (⟨8, "inc"⟩, inc₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [twice₁₁_fn, inc₈_fn]) ⟨⟨trivial, inc₈_body⟩, twice₁₁_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [twice₁₁_fn, inc₈_fn]) (.cons (.cons .nil inc₈_body) twice₁₁_body) (top1_wp μ)

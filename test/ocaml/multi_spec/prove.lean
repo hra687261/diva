@@ -22,7 +22,7 @@ def Lib.inc₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.inc`. If the proof fails, write one by hand. -/
-theorem Lib.inc₈_body : Lib.inc₈_fn.BodyOk .none [] := by
+theorem Lib.inc₈_body : Lib.inc₈_fn.BodyOk .none [Lib.inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [Lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem Lib.inc₈_body : Lib.inc₈_fn.BodyOk .none [] := by
 /-- `Lib.inc` meets its contract: every call of `Lib.inc` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Lib.inc₈_correct : Lib.inc₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Lib.inc₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Lib.inc₈_fn]) (.cons .nil Lib.inc₈_body) (by simp)
 
 /-- `let next x = ...`, with its contract. -/
 def next₁₁_fn : RecFun where
@@ -49,7 +49,7 @@ def next₁₁_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
-theorem next₁₁_body : next₁₁_fn.BodyOk .none [Lib.inc₈_fn] := by
+theorem next₁₁_body : next₁₁_fn.BodyOk .none [next₁₁_fn, Lib.inc₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
   simp [next₁₁_fn, Lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem next₁₁_body : next₁₁_fn.BodyOk .none [Lib.inc₈_fn] := by
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem next₁₁_correct : next₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [Lib.inc₈_fn]) ⟨⟨trivial, Lib.inc₈_body⟩, next₁₁_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [next₁₁_fn, Lib.inc₈_fn]) (.cons (.cons .nil Lib.inc₈_body) next₁₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (next 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (next 3) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨13, "_"⟩ (.app (.var ⟨11, "next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨11, "next"⟩, next₁₁_fn.clos), (⟨8, "Lib.inc"⟩, Lib.inc₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [next₁₁_fn, Lib.inc₈_fn]) ⟨⟨trivial, Lib.inc₈_body⟩, next₁₁_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [next₁₁_fn, Lib.inc₈_fn]) (.cons (.cons .nil Lib.inc₈_body) next₁₁_body) (top1_wp μ)

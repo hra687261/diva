@@ -33,7 +33,7 @@ def sum₁₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₁₇_body : sum₁₇_fn.BodyOk loopContracts [] := by
+theorem sum₁₇_body : sum₁₇_fn.BodyOk loopContracts [sum₁₇_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
   simp [sum₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -42,7 +42,7 @@ theorem sum₁₇_body : sum₁₇_fn.BodyOk loopContracts [] := by
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sum₁₇_correct : sum₁₇_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, sum₁₇_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [sum₁₇_fn]) (.cons .nil sum₁₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -53,4 +53,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(sum 10)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨17, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨17, "sum"⟩, sum₁₇_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [sum₁₇_fn]) ⟨trivial, sum₁₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [sum₁₇_fn]) (.cons .nil sum₁₇_body) (top1_wp μ)

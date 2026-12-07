@@ -70,7 +70,27 @@ the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean mutual.ml
-`prove` doesn't support mutually recursive functions yet: `even`
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`even` may fail, or break a `requires` or a loop invariant
+`odd` may fail, or break a `requires` or a loop invariant
+prove.lean:52:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:52:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 4611686018427387905
+where
+ a := n₈
+prove.lean:59:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 4611686018427387905
+where
+ a := n₁₁
+prove.lean:76:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]
 
 $ diva ocaml hints --hint-rounds 30 mutual.ml

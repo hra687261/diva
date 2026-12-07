@@ -22,7 +22,7 @@ def f₁₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
-theorem f₁₄_body : f₁₄_fn.BodyOk .none [] := by
+theorem f₁₄_body : f₁₄_fn.BodyOk .none [f₁₄_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [f₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem f₁₄_body : f₁₄_fn.BodyOk .none [] := by
 /-- `f` meets its contract: every call of `f` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem f₁₄_correct : f₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, f₁₄_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [f₁₄_fn]) (.cons .nil f₁₄_body) (by simp)
 
 /-- `let g i = ...`, with its contract. -/
 def g₂₀_fn : RecFun where
@@ -49,7 +49,7 @@ def g₂₀_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `g`. If the proof fails, write one by hand. -/
-theorem g₂₀_body : g₂₀_fn.BodyOk .none [f₁₄_fn] := by
+theorem g₂₀_body : g₂₀_fn.BodyOk .none [g₂₀_fn, f₁₄_fn] := by
   intro va μ ⟨i₁₆, hva, hpre⟩
   subst hva
   simp [g₂₀_fn, f₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem g₂₀_body : g₂₀_fn.BodyOk .none [f₁₄_fn] := by
 /-- `g` meets its contract: every call of `g` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem g₂₀_correct : g₂₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [f₁₄_fn]) ⟨⟨trivial, f₁₄_body⟩, g₂₀_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [g₂₀_fn, f₁₄_fn]) (.cons (.cons .nil f₁₄_body) g₂₀_body) (by simp)
 
 /-- `let h i = ...`, with its contract. -/
 def h₂₇_fn : RecFun where
@@ -76,7 +76,7 @@ def h₂₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `h`. If the proof fails, write one by hand. -/
-theorem h₂₇_body : h₂₇_fn.BodyOk .none [g₂₀_fn, f₁₄_fn] := by
+theorem h₂₇_body : h₂₇_fn.BodyOk .none [h₂₇_fn, g₂₀_fn, f₁₄_fn] := by
   intro va μ ⟨i₂₂, hva, hpre⟩
   subst hva
   simp [h₂₇_fn, g₂₀_fn, f₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -85,7 +85,7 @@ theorem h₂₇_body : h₂₇_fn.BodyOk .none [g₂₀_fn, f₁₄_fn] := by
 /-- `h` meets its contract: every call of `h` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem h₂₇_correct : h₂₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [g₂₀_fn, f₁₄_fn]) ⟨⟨⟨trivial, f₁₄_body⟩, g₂₀_body⟩, h₂₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [h₂₇_fn, g₂₀_fn, f₁₄_fn]) (.cons (.cons (.cons .nil f₁₄_body) g₂₀_body) h₂₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -96,4 +96,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨14, "f"⟩) (.int 1)) (.app (.var ⟨20, "g"⟩) (.int 2))) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨27, "h"⟩) (.int 0))) (.letin ⟨30, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨27, "h"⟩, h₂₇_fn.clos), (⟨20, "g"⟩, g₂₀_fn.clos), (⟨14, "f"⟩, f₁₄_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [h₂₇_fn, g₂₀_fn, f₁₄_fn]) ⟨⟨⟨trivial, f₁₄_body⟩, g₂₀_body⟩, h₂₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [h₂₇_fn, g₂₀_fn, f₁₄_fn]) (.cons (.cons (.cons .nil f₁₄_body) g₂₀_body) h₂₇_body) (top1_wp μ)

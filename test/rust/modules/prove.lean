@@ -23,7 +23,7 @@ def util.clamp₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::clamp`. If the proof fails, write one by hand. -/
-theorem util.clamp₉_body : util.clamp₉_fn.BodyOk .none [] := by
+theorem util.clamp₉_body : util.clamp₉_fn.BodyOk .none [util.clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   simp [util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -32,7 +32,7 @@ theorem util.clamp₉_body : util.clamp₉_fn.BodyOk .none [] := by
 /-- `util::clamp` meets its contract: every call of `util::clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem util.clamp₉_correct : util.clamp₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, util.clamp₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [util.clamp₉_fn]) (.cons .nil util.clamp₉_body) (by simp)
 
 /-- `let geometry::shapes::side x = ...`, with its contract. -/
 def geometry.shapes.side₁₂_fn : RecFun where
@@ -50,7 +50,7 @@ def geometry.shapes.side₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::shapes::side`. If the proof fails, write one by hand. -/
-theorem geometry.shapes.side₁₂_body : geometry.shapes.side₁₂_fn.BodyOk .none [util.clamp₉_fn] := by
+theorem geometry.shapes.side₁₂_body : geometry.shapes.side₁₂_fn.BodyOk .none [geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₁₁, hva, hpre⟩
   subst hva
   simp [geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -59,7 +59,7 @@ theorem geometry.shapes.side₁₂_body : geometry.shapes.side₁₂_fn.BodyOk .
 /-- `geometry::shapes::side` meets its contract: every call of `geometry::shapes::side` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem geometry.shapes.side₁₂_correct : geometry.shapes.side₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.clamp₉_fn]) ⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) (by simp)
 
 /-- `let geometry::doubled x = ...`, with its contract. -/
 def geometry.doubled₁₆_fn : RecFun where
@@ -77,7 +77,7 @@ def geometry.doubled₁₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::doubled`. If the proof fails, write one by hand. -/
-theorem geometry.doubled₁₆_body : geometry.doubled₁₆_fn.BodyOk .none [geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
+theorem geometry.doubled₁₆_body : geometry.doubled₁₆_fn.BodyOk .none [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₁₄, hva, hpre⟩
   subst hva
   simp [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -86,7 +86,7 @@ theorem geometry.doubled₁₆_body : geometry.doubled₁₆_fn.BodyOk .none [ge
 /-- `geometry::doubled` meets its contract: every call of `geometry::doubled` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem geometry.doubled₁₆_correct : geometry.doubled₁₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) (by simp)
 
 /-- `let geometry::shapes::perimeter w h = ...`, with its contract. -/
 def geometry.shapes.perimeter₂₁_fn : RecFun where
@@ -105,7 +105,7 @@ def geometry.shapes.perimeter₂₁_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::shapes::perimeter`. If the proof fails, write one by hand. -/
-theorem geometry.shapes.perimeter₂₁_body : geometry.shapes.perimeter₂₁_fn.BodyOk .none [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
+theorem geometry.shapes.perimeter₂₁_body : geometry.shapes.perimeter₂₁_fn.BodyOk .none [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va0 va1 μ ⟨w₁₈, h₁₉, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -114,7 +114,7 @@ theorem geometry.shapes.perimeter₂₁_body : geometry.shapes.perimeter₂₁_f
 /-- `geometry::shapes::perimeter` meets its contract: every call of `geometry::shapes::perimeter` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem geometry.shapes.perimeter₂₁_correct : geometry.shapes.perimeter₂₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩, geometry.shapes.perimeter₂₁_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) geometry.shapes.perimeter₂₁_body) (by simp)
 
 /-- `let util::inner::helper x = ...`, with its contract. -/
 def util.inner.helper₂₄_fn : RecFun where
@@ -132,7 +132,7 @@ def util.inner.helper₂₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::inner::helper`. If the proof fails, write one by hand. -/
-theorem util.inner.helper₂₄_body : util.inner.helper₂₄_fn.BodyOk .none [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
+theorem util.inner.helper₂₄_body : util.inner.helper₂₄_fn.BodyOk .none [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₂₃, hva, hpre⟩
   subst hva
   simp [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -141,7 +141,7 @@ theorem util.inner.helper₂₄_body : util.inner.helper₂₄_fn.BodyOk .none [
 /-- `util::inner::helper` meets its contract: every call of `util::inner::helper` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem util.inner.helper₂₄_correct : util.inner.helper₂₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩, geometry.shapes.perimeter₂₁_body⟩, util.inner.helper₂₄_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) geometry.shapes.perimeter₂₁_body) util.inner.helper₂₄_body) (by simp)
 
 /-- `let util::inner::twice x = ...`, with its contract. -/
 def util.inner.twice₂₈_fn : RecFun where
@@ -159,7 +159,7 @@ def util.inner.twice₂₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::inner::twice`. If the proof fails, write one by hand. -/
-theorem util.inner.twice₂₈_body : util.inner.twice₂₈_fn.BodyOk .none [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
+theorem util.inner.twice₂₈_body : util.inner.twice₂₈_fn.BodyOk .none [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₂₆, hva, hpre⟩
   subst hva
   simp [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -168,7 +168,7 @@ theorem util.inner.twice₂₈_body : util.inner.twice₂₈_fn.BodyOk .none [ut
 /-- `util::inner::twice` meets its contract: every call of `util::inner::twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem util.inner.twice₂₈_correct : util.inner.twice₂₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩, geometry.shapes.perimeter₂₁_body⟩, util.inner.helper₂₄_body⟩, util.inner.twice₂₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) geometry.shapes.perimeter₂₁_body) util.inner.helper₂₄_body) util.inner.twice₂₈_body) (by simp)
 
 /-- `let helper x = ...`, with its contract. -/
 def helper₃₂_fn : RecFun where
@@ -186,7 +186,7 @@ def helper₃₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `helper`. If the proof fails, write one by hand. -/
-theorem helper₃₂_body : helper₃₂_fn.BodyOk .none [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
+theorem helper₃₂_body : helper₃₂_fn.BodyOk .none [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₃₀, hva, hpre⟩
   subst hva
   simp [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -195,7 +195,7 @@ theorem helper₃₂_body : helper₃₂_fn.BodyOk .none [util.inner.twice₂₈
 /-- `helper` meets its contract: every call of `helper` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem helper₃₂_correct : helper₃₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨⟨⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩, geometry.shapes.perimeter₂₁_body⟩, util.inner.helper₂₄_body⟩, util.inner.twice₂₈_body⟩, helper₃₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) geometry.shapes.perimeter₂₁_body) util.inner.helper₂₄_body) util.inner.twice₂₈_body) helper₃₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -206,4 +206,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨34, "a"⟩ (.app (.var ⟨12, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨35, "p"⟩ (.app (.app (.var ⟨21, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨36, "s"⟩ (.app (.var ⟨16, "geometry::doubled"⟩) (.var ⟨34, "a"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨9, "util::clamp"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨34, "a"⟩) (.var ⟨35, "p"⟩)) (.letin ⟨37, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨36, "s"⟩)) (.letin ⟨38, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨28, "util::inner::twice"⟩) (.app (.var ⟨32, "helper"⟩) (.int 1)))) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (fun _ _ => True) [(⟨32, "helper"⟩, helper₃₂_fn.clos), (⟨28, "util::inner::twice"⟩, util.inner.twice₂₈_fn.clos), (⟨24, "util::inner::helper"⟩, util.inner.helper₂₄_fn.clos), (⟨21, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₁_fn.clos), (⟨16, "geometry::doubled"⟩, geometry.doubled₁₆_fn.clos), (⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) ⟨⟨⟨⟨⟨⟨⟨trivial, util.clamp₉_body⟩, geometry.shapes.side₁₂_body⟩, geometry.doubled₁₆_body⟩, geometry.shapes.perimeter₂₁_body⟩, util.inner.helper₂₄_body⟩, util.inner.twice₂₈_body⟩, helper₃₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₉_body) geometry.shapes.side₁₂_body) geometry.doubled₁₆_body) geometry.shapes.perimeter₂₁_body) util.inner.helper₂₄_body) util.inner.twice₂₈_body) helper₃₂_body) (top1_wp μ)

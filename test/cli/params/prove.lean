@@ -23,7 +23,7 @@ def mul₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `mul`. If the proof fails, write one by hand. -/
-theorem mul₆_body : mul₆_fn.BodyOk .none [] := by
+theorem mul₆_body : mul₆_fn.BodyOk .none [mul₆_fn] := by
   intro va0 va1 μ ⟨a₇, b₈, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -32,7 +32,7 @@ theorem mul₆_body : mul₆_fn.BodyOk .none [] := by
 /-- `mul` meets its contract: every call of `mul` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem mul₆_correct : mul₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, mul₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [mul₆_fn]) (.cons .nil mul₆_body) (by simp)
 
 /-- `let max a b = ...`, with its contract. -/
 def max₁₂_fn : RecFun where
@@ -51,7 +51,7 @@ def max₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
-theorem max₁₂_body : max₁₂_fn.BodyOk .none [mul₆_fn] := by
+theorem max₁₂_body : max₁₂_fn.BodyOk .none [max₁₂_fn, mul₆_fn] := by
   intro va0 va1 μ ⟨a₁₀, b₁₁, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -60,7 +60,7 @@ theorem max₁₂_body : max₁₂_fn.BodyOk .none [mul₆_fn] := by
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem max₁₂_correct : max₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [mul₆_fn]) ⟨⟨trivial, mul₆_body⟩, max₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [max₁₂_fn, mul₆_fn]) (.cons (.cons .nil mul₆_body) max₁₂_body) (by simp)
 
 /-- `let max3 a b c = ...`, with its contract. -/
 def max3₁₇_fn : RecFun where
@@ -79,7 +79,7 @@ def max3₁₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `max3`. If the proof fails, write one by hand. -/
-theorem max3₁₇_body : max3₁₇_fn.BodyOk .none [max₁₂_fn, mul₆_fn] := by
+theorem max3₁₇_body : max3₁₇_fn.BodyOk .none [max3₁₇_fn, max₁₂_fn, mul₆_fn] := by
   intro va0 va1 va2 μ ⟨a₁₄, b₁₅, c₁₆, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   simp [max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -88,7 +88,7 @@ theorem max3₁₇_body : max3₁₇_fn.BodyOk .none [max₁₂_fn, mul₆_fn] :
 /-- `max3` meets its contract: every call of `max3` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem max3₁₇_correct : max3₁₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [max₁₂_fn, mul₆_fn]) ⟨⟨⟨trivial, mul₆_body⟩, max₁₂_body⟩, max3₁₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [max3₁₇_fn, max₁₂_fn, mul₆_fn]) (.cons (.cons (.cons .nil mul₆_body) max₁₂_body) max3₁₇_body) (by simp)
 
 /-- `let area w h = ...`, with its contract. -/
 def area₂₁_fn : RecFun where
@@ -107,7 +107,7 @@ def area₂₁_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `area`. If the proof fails, write one by hand. -/
-theorem area₂₁_body : area₂₁_fn.BodyOk .none [max3₁₇_fn, max₁₂_fn, mul₆_fn] := by
+theorem area₂₁_body : area₂₁_fn.BodyOk .none [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn] := by
   intro va0 va1 μ ⟨w₁₉, h₂₀, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -116,7 +116,7 @@ theorem area₂₁_body : area₂₁_fn.BodyOk .none [max3₁₇_fn, max₁₂_f
 /-- `area` meets its contract: every call of `area` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem area₂₁_correct : area₂₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [max3₁₇_fn, max₁₂_fn, mul₆_fn]) ⟨⟨⟨⟨trivial, mul₆_body⟩, max₁₂_body⟩, max3₁₇_body⟩, area₂₁_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn]) (.cons (.cons (.cons (.cons .nil mul₆_body) max₁₂_body) max3₁₇_body) area₂₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `((area (((max3 1) 5) 2)) 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -127,4 +127,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `((area (((max3 1) 5) 2)) 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.app (.var ⟨21, "area"⟩) (.app (.app (.app (.var ⟨17, "max3"⟩) (.int 1)) (.int 5)) (.int 2))) (.int 3)) (fun _ _ => True) [(⟨21, "area"⟩, area₂₁_fn.clos), (⟨17, "max3"⟩, max3₁₇_fn.clos), (⟨12, "max"⟩, max₁₂_fn.clos), (⟨6, "mul"⟩, mul₆_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn]) ⟨⟨⟨⟨trivial, mul₆_body⟩, max₁₂_body⟩, max3₁₇_body⟩, area₂₁_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn]) (.cons (.cons (.cons (.cons .nil mul₆_body) max₁₂_body) max3₁₇_body) area₂₁_body) (top1_wp μ)

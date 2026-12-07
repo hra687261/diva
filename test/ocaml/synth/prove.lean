@@ -23,7 +23,7 @@ def max₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
-theorem max₈_body : max₈_fn.BodyOk .none [] := by
+theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn] := by
   intro va0 va1 μ ⟨a₆, b₇, hva0, hva1, hpre⟩
   subst hva0 hva1
   simp [max₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -32,7 +32,7 @@ theorem max₈_body : max₈_fn.BodyOk .none [] := by
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem max₈_correct : max₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, max₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [max₈_fn]) (.cons .nil max₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = ((max 3) 4) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -43,4 +43,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = ((max 3) 4) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "_"⟩ (.app (.app (.var ⟨8, "max"⟩) (.int 3)) (.int 4)) .unit) (fun _ _ => True) [(⟨8, "max"⟩, max₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [max₈_fn]) ⟨trivial, max₈_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [max₈_fn]) (.cons .nil max₈_body) (top1_wp μ)

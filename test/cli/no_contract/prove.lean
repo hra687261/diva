@@ -23,7 +23,7 @@ def half₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `half`. If the proof fails, write one by hand. -/
-theorem half₇_body : half₇_fn.BodyOk .none [] := by
+theorem half₇_body : half₇_fn.BodyOk .none [half₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -32,7 +32,7 @@ theorem half₇_body : half₇_fn.BodyOk .none [] := by
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem half₇_correct : half₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, half₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [half₇_fn]) (.cons .nil half₇_body) (by simp)
 
 /-- `let inv x = ...`, without a contract: it gets the empty contract. Its proof
     says that `inv` doesn't fail on integers. -/
@@ -51,7 +51,7 @@ def inv₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
-theorem inv₉_body : inv₉_fn.BodyOk .none [half₇_fn] := by
+theorem inv₉_body : inv₉_fn.BodyOk .none [inv₉_fn, half₇_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
   simp [inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -60,7 +60,7 @@ theorem inv₉_body : inv₉_fn.BodyOk .none [half₇_fn] := by
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem inv₉_correct : inv₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [half₇_fn]) ⟨⟨trivial, half₇_body⟩, inv₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [inv₉_fn, half₇_fn]) (.cons (.cons .nil half₇_body) inv₉_body) (by simp)
 
 /-- `unused`, which has no contract. -/
 def unused₁₁_val : Value := .clos [] ⟨10, "x"⟩ (.binop .div (.int 1) (.int 0)) [(⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)]
@@ -81,7 +81,7 @@ def f₁₃_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
-theorem f₁₃_body : f₁₃_fn.BodyOk .none [inv₉_fn, half₇_fn] := by
+theorem f₁₃_body : f₁₃_fn.BodyOk .none [f₁₃_fn, inv₉_fn, half₇_fn] := by
   intro va μ ⟨x₁₂, hva, hpre⟩
   subst hva
   simp [f₁₃_fn, unused₁₁_val, inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -90,7 +90,7 @@ theorem f₁₃_body : f₁₃_fn.BodyOk .none [inv₉_fn, half₇_fn] := by
 /-- `f` meets its contract: every call of `f` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem f₁₃_correct : f₁₃_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inv₉_fn, half₇_fn]) ⟨⟨⟨trivial, half₇_body⟩, inv₉_body⟩, f₁₃_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [f₁₃_fn, inv₉_fn, half₇_fn]) (.cons (.cons (.cons .nil half₇_body) inv₉_body) f₁₃_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(f 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -101,4 +101,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(f 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨13, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "f"⟩, f₁₃_fn.clos), (⟨11, "unused"⟩, unused₁₁_val), (⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [f₁₃_fn, inv₉_fn, half₇_fn]) ⟨⟨⟨trivial, half₇_body⟩, inv₉_body⟩, f₁₃_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [f₁₃_fn, inv₉_fn, half₇_fn]) (.cons (.cons (.cons .nil half₇_body) inv₉_body) f₁₃_body) (top1_wp μ)

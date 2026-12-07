@@ -22,7 +22,7 @@ def add₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
-theorem add₉_body : add₉_fn.BodyOk .none [] := by
+theorem add₉_body : add₉_fn.BodyOk .none [add₉_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,4 +31,4 @@ theorem add₉_body : add₉_fn.BodyOk .none [] := by
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem add₉_correct : add₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, add₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [add₉_fn]) (.cons .nil add₉_body) (by simp)

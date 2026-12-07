@@ -22,7 +22,7 @@ def inv₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
-theorem inv₈_body : inv₈_fn.BodyOk .none [] := by
+theorem inv₈_body : inv₈_fn.BodyOk .none [inv₈_fn] := by
   intro va μ ⟨d₆, hva, hpre⟩
   subst hva
   simp [inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem inv₈_body : inv₈_fn.BodyOk .none [] := by
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem inv₈_correct : inv₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, inv₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [inv₈_fn]) (.cons .nil inv₈_body) (by simp)
 
 /-- `let one z = ...`, with its contract. -/
 def one₁₂_fn : RecFun where
@@ -49,7 +49,7 @@ def one₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `one`. If the proof fails, write one by hand. -/
-theorem one₁₂_body : one₁₂_fn.BodyOk .none [inv₈_fn] := by
+theorem one₁₂_body : one₁₂_fn.BodyOk .none [one₁₂_fn, inv₈_fn] := by
   intro va μ ⟨z₁₀, hva, hpre⟩
   subst hva
   simp [one₁₂_fn, inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem one₁₂_body : one₁₂_fn.BodyOk .none [inv₈_fn] := by
 /-- `one` meets its contract: every call of `one` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem one₁₂_correct : one₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inv₈_fn]) ⟨⟨trivial, inv₈_body⟩, one₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [one₁₂_fn, inv₈_fn]) (.cons (.cons .nil inv₈_body) one₁₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨12, "one"⟩) (.int 0)) (.app (.var ⟨8, "inv"⟩) (.int 0))) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨12, "one"⟩, one₁₂_fn.clos), (⟨8, "inv"⟩, inv₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [one₁₂_fn, inv₈_fn]) ⟨⟨trivial, inv₈_body⟩, one₁₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [one₁₂_fn, inv₈_fn]) (.cons (.cons .nil inv₈_body) one₁₂_body) (top1_wp μ)

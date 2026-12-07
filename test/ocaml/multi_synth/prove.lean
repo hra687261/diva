@@ -22,7 +22,7 @@ def Lib.twice₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.twice`. If the proof fails, write one by hand. -/
-theorem Lib.twice₈_body : Lib.twice₈_fn.BodyOk .none [] := by
+theorem Lib.twice₈_body : Lib.twice₈_fn.BodyOk .none [Lib.twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem Lib.twice₈_body : Lib.twice₈_fn.BodyOk .none [] := by
 /-- `Lib.twice` meets its contract: every call of `Lib.twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Lib.twice₈_correct : Lib.twice₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Lib.twice₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Lib.twice₈_fn]) (.cons .nil Lib.twice₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (Lib.twice 4) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (Lib.twice 4) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "Lib.twice"⟩) (.int 4)) .unit) (fun _ _ => True) [(⟨8, "Lib.twice"⟩, Lib.twice₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [Lib.twice₈_fn]) ⟨trivial, Lib.twice₈_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [Lib.twice₈_fn]) (.cons .nil Lib.twice₈_body) (top1_wp μ)

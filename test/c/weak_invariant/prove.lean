@@ -33,7 +33,7 @@ def twice₁₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₁₉_body : twice₁₉_fn.BodyOk loopContracts [] := by
+theorem twice₁₉_body : twice₁₉_fn.BodyOk loopContracts [twice₁₉_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
   simp [twice₁₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -42,7 +42,7 @@ theorem twice₁₉_body : twice₁₉_fn.BodyOk loopContracts [] := by
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₁₉_correct : twice₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, twice₁₉_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₉_fn]) (.cons .nil twice₁₉_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(twice 5)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -53,4 +53,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(twice 5)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨19, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨19, "twice"⟩, twice₁₉_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [twice₁₉_fn]) ⟨trivial, twice₁₉_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [twice₁₉_fn]) (.cons .nil twice₁₉_body) (top1_wp μ)

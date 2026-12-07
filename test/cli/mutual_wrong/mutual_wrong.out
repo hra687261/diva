@@ -1,0 +1,43 @@
+$ diva run mutual_wrong.ml
+nothing to run: the program has no top-level expression (`;; e`)
+[exit 1]
+
+$ diva check mutual_wrong.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt mutual_wrong.ml
+(let rec ping n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (1 + (pong (n - 1))))) and pong n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (2 + (ping (n - 1))))) in pong)
+[exit 0]
+
+$ diva hints mutual_wrong.ml
+n#8 : ⊥
+$ping#6 : ⊥
+n#10 : ⊥
+$pong#7 : ⊥
+[exit 0]
+
+$ diva cert --check mutual_wrong.ml
+[diva] running Lean on mutual_wrong.lean
+wrote mutual_wrong.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean mutual_wrong.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+mutual_wrong.ml:12:5-18: `pong` may not meet `ensures r <= n`
+   12 |     ensures r <= n *)
+      |     ^^^^^^^^^^^^^^
+prove.lean:59:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 1
+  a - b ≤ 1
+  2*a - b ≥ 2
+where
+ a := n₁₀
+ b := m✝
+[exit 1]
+

@@ -22,7 +22,7 @@ def sum₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₆_body : sum₆_fn.BodyOk .none [] := by
+theorem sum₆_body : sum₆_fn.BodyOk .none [sum₆_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
   simp [sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem sum₆_body : sum₆_fn.BodyOk .none [] := by
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sum₆_correct : sum₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sum₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [sum₆_fn]) (.cons .nil sum₆_body) (by simp)
 
 /-- `next32`, which has no contract. -/
 def next32₁₃_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "x"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) [(⟨6, "sum"⟩, sum₆_fn.clos)]
@@ -45,4 +45,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨14, "%t2"⟩ (.app (.var ⟨13, "next32"⟩) (.int 2147483647)) (.letin ⟨15, "%t1"⟩ (.app (.var ⟨6, "sum"⟩) (.int 10)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨15, "%t1"⟩) (.var ⟨14, "%t2"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨13, "next32"⟩, next32₁₃_val), (⟨6, "sum"⟩, sum₆_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sum₆_fn]) ⟨trivial, sum₆_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [sum₆_fn]) (.cons .nil sum₆_body) (top1_wp μ)

@@ -63,7 +63,7 @@ def count₁₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
-theorem count₁₄_body : count₁₄_fn.BodyOk loopContracts [] := by
+theorem count₁₄_body : count₁₄_fn.BodyOk loopContracts [count₁₄_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
   simp [count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -72,7 +72,7 @@ theorem count₁₄_body : count₁₄_fn.BodyOk loopContracts [] := by
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem count₁₄_correct : count₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, count₁₄_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₄_fn]) (.cons .nil count₁₄_body) (by simp)
 
 /-- `let twice n = ...`, with its contract. -/
 def twice₂₉_fn : RecFun where
@@ -90,7 +90,7 @@ def twice₂₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₂₉_body : twice₂₉_fn.BodyOk loopContracts [count₁₄_fn] := by
+theorem twice₂₉_body : twice₂₉_fn.BodyOk loopContracts [twice₂₉_fn, count₁₄_fn] := by
   intro va μ ⟨n₁₆, hva, hpre⟩
   subst hva
   simp [twice₂₉_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -99,7 +99,7 @@ theorem twice₂₉_body : twice₂₉_fn.BodyOk loopContracts [count₁₄_fn] 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₂₉_correct : twice₂₉_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₄_fn]) ⟨⟨trivial, count₁₄_body⟩, twice₂₉_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₂₉_fn, count₁₄_fn]) (.cons (.cons .nil count₁₄_body) twice₂₉_body) (by simp)
 
 /-- `let down n = ...`, with its contract. -/
 def down₃₈_fn : RecFun where
@@ -117,7 +117,7 @@ def down₃₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `down`. If the proof fails, write one by hand. -/
-theorem down₃₈_body : down₃₈_fn.BodyOk loopContracts [twice₂₉_fn, count₁₄_fn] := by
+theorem down₃₈_body : down₃₈_fn.BodyOk loopContracts [down₃₈_fn, twice₂₉_fn, count₁₄_fn] := by
   intro va μ ⟨n₃₁, hva, hpre⟩
   subst hva
   simp [down₃₈_fn, twice₂₉_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -126,7 +126,7 @@ theorem down₃₈_body : down₃₈_fn.BodyOk loopContracts [twice₂₉_fn, co
 /-- `down` meets its contract: every call of `down` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem down₃₈_correct : down₃₈_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₂₉_fn, count₁₄_fn]) ⟨⟨⟨trivial, count₁₄_body⟩, twice₂₉_body⟩, down₃₈_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [down₃₈_fn, twice₂₉_fn, count₁₄_fn]) (.cons (.cons (.cons .nil count₁₄_body) twice₂₉_body) down₃₈_body) (by simp)
 
 /-- `let tens n = ...`, with its contract. -/
 def tens₆₂_fn : RecFun where
@@ -144,7 +144,7 @@ def tens₆₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `tens`. If the proof fails, write one by hand. -/
-theorem tens₆₂_body : tens₆₂_fn.BodyOk loopContracts [down₃₈_fn, twice₂₉_fn, count₁₄_fn] := by
+theorem tens₆₂_body : tens₆₂_fn.BodyOk loopContracts [tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn] := by
   intro va μ ⟨n₄₀, hva, hpre⟩
   subst hva
   simp [tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -153,7 +153,7 @@ theorem tens₆₂_body : tens₆₂_fn.BodyOk loopContracts [down₃₈_fn, twi
 /-- `tens` meets its contract: every call of `tens` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem tens₆₂_correct : tens₆₂_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [down₃₈_fn, twice₂₉_fn, count₁₄_fn]) ⟨⟨⟨⟨trivial, count₁₄_body⟩, twice₂₉_body⟩, down₃₈_body⟩, tens₆₂_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn]) (.cons (.cons (.cons (.cons .nil count₁₄_body) twice₂₉_body) down₃₈_body) tens₆₂_body) (by simp)
 
 /-- `let steps n = ...`, without a contract: it gets the empty contract. Its proof
     says that `steps` doesn't fail on integers. -/
@@ -172,7 +172,7 @@ def steps₇₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `steps`. If the proof fails, write one by hand. -/
-theorem steps₇₂_body : steps₇₂_fn.BodyOk loopContracts [tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn] := by
+theorem steps₇₂_body : steps₇₂_fn.BodyOk loopContracts [steps₇₂_fn, tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn] := by
   intro va μ ⟨n₆₄, hva, hpre⟩
   subst hva
   simp [steps₇₂_fn, tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -181,7 +181,7 @@ theorem steps₇₂_body : steps₇₂_fn.BodyOk loopContracts [tens₆₂_fn, d
 /-- `steps` meets its contract: every call of `steps` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem steps₇₂_correct : steps₇₂_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn]) ⟨⟨⟨⟨⟨trivial, count₁₄_body⟩, twice₂₉_body⟩, down₃₈_body⟩, tens₆₂_body⟩, steps₇₂_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [steps₇₂_fn, tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn]) (.cons (.cons (.cons (.cons (.cons .nil count₁₄_body) twice₂₉_body) down₃₈_body) tens₆₂_body) steps₇₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (steps 7) in (let s = 0 in (let k = 0 in (let rec %loop k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop k) s))) else (let %call = () in (let k = k in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop k) s)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -192,4 +192,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (steps 7) in (let s = 0 in (let k = 0 in (let rec %loop k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop k) s))) else (let %call = () in (let k = k in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop k) s)))))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨73, "_"⟩ (.app (.var ⟨72, "steps"⟩) (.int 7)) (.letin ⟨74, "s"⟩ (.int 0) (.letin ⟨75, "k"⟩ (.int 0) (.letrec ⟨83, "%loop"⟩ ⟨84, "k"⟩ (.lam ⟨85, "s"⟩ (.ite (.binop .lt (.var ⟨84, "k"⟩) (.int 5)) (.letin ⟨87, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨85, "s"⟩) (.int 3)) (.letin ⟨86, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨89, "k"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨84, "k"⟩) (.int 1)) (.letin ⟨88, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨83, "%loop"⟩) (.var ⟨89, "k"⟩)) (.var ⟨87, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨76, "k"⟩ (.var ⟨84, "k"⟩) (.letin ⟨77, "s"⟩ (.var ⟨85, "s"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨14, "count"⟩) (.int 3)) (.app (.var ⟨29, "twice"⟩) (.int 4))) (.letin ⟨78, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨38, "down"⟩) (.int 5))) (.letin ⟨79, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨62, "tens"⟩) (.int 2))) (.letin ⟨80, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨77, "s"⟩)) (.letin ⟨81, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (.app (.app (.var ⟨83, "%loop"⟩) (.var ⟨75, "k"⟩)) (.var ⟨74, "s"⟩)))))) (fun _ _ => True) [(⟨72, "steps"⟩, steps₇₂_fn.clos), (⟨62, "tens"⟩, tens₆₂_fn.clos), (⟨38, "down"⟩, down₃₈_fn.clos), (⟨29, "twice"⟩, twice₂₉_fn.clos), (⟨14, "count"⟩, count₁₄_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [steps₇₂_fn, tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn]) ⟨⟨⟨⟨⟨trivial, count₁₄_body⟩, twice₂₉_body⟩, down₃₈_body⟩, tens₆₂_body⟩, steps₇₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [steps₇₂_fn, tens₆₂_fn, down₃₈_fn, twice₂₉_fn, count₁₄_fn]) (.cons (.cons (.cons (.cons (.cons .nil count₁₄_body) twice₂₉_body) down₃₈_body) tens₆₂_body) steps₇₂_body) (top1_wp μ)

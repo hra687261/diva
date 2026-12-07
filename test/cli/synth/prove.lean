@@ -22,7 +22,7 @@ def abs₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
-theorem abs₇_body : abs₇_fn.BodyOk .none [] := by
+theorem abs₇_body : abs₇_fn.BodyOk .none [abs₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem abs₇_body : abs₇_fn.BodyOk .none [] := by
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem abs₇_correct : abs₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, abs₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [abs₇_fn]) (.cons .nil abs₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(abs (0 - 7))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(abs (0 - 7))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "abs"⟩) (.binop .sub (.int 0) (.int 7))) (fun _ _ => True) [(⟨7, "abs"⟩, abs₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [abs₇_fn]) ⟨trivial, abs₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [abs₇_fn]) (.cons .nil abs₇_body) (top1_wp μ)

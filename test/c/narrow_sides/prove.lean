@@ -22,7 +22,7 @@ def next₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
-theorem next₈_body : next₈_fn.BodyOk .none [] := by
+theorem next₈_body : next₈_fn.BodyOk .none [next₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem next₈_body : next₈_fn.BodyOk .none [] := by
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem next₈_correct : next₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, next₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [next₈_fn]) (.cons .nil next₈_body) (by simp)
 
 /-- `let ratio d = ...`, with its contract. -/
 def ratio₁₂_fn : RecFun where
@@ -49,7 +49,7 @@ def ratio₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `ratio`. If the proof fails, write one by hand. -/
-theorem ratio₁₂_body : ratio₁₂_fn.BodyOk .none [next₈_fn] := by
+theorem ratio₁₂_body : ratio₁₂_fn.BodyOk .none [ratio₁₂_fn, next₈_fn] := by
   intro va μ ⟨d₁₀, hva, hpre⟩
   subst hva
   simp [ratio₁₂_fn, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem ratio₁₂_body : ratio₁₂_fn.BodyOk .none [next₈_fn] := by
 /-- `ratio` meets its contract: every call of `ratio` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem ratio₁₂_correct : ratio₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [next₈_fn]) ⟨⟨trivial, next₈_body⟩, ratio₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [ratio₁₂_fn, next₈_fn]) (.cons (.cons .nil next₈_body) ratio₁₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (next 3) in (let _ = (ratio (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in 0))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (next 3) in (let _ = (ratio (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in 0))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨14, "_"⟩ (.app (.var ⟨8, "next"⟩) (.int 3)) (.letin ⟨16, "_"⟩ (.app (.var ⟨12, "ratio"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.int 3)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0))) (fun _ _ => True) [(⟨12, "ratio"⟩, ratio₁₂_fn.clos), (⟨8, "next"⟩, next₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [ratio₁₂_fn, next₈_fn]) ⟨⟨trivial, next₈_body⟩, ratio₁₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [ratio₁₂_fn, next₈_fn]) (.cons (.cons .nil next₈_body) ratio₁₂_body) (top1_wp μ)

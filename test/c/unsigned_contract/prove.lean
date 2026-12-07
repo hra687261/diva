@@ -22,7 +22,7 @@ def digit₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `digit`. If the proof fails, write one by hand. -/
-theorem digit₇_body : digit₇_fn.BodyOk .none [] := by
+theorem digit₇_body : digit₇_fn.BodyOk .none [digit₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem digit₇_body : digit₇_fn.BodyOk .none [] := by
 /-- `digit` meets its contract: every call of `digit` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem digit₇_correct : digit₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, digit₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [digit₇_fn]) (.cons .nil digit₇_body) (by simp)
 
 /-- `let dec x = ...`, with its contract. -/
 def dec₁₀_fn : RecFun where
@@ -49,7 +49,7 @@ def dec₁₀_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
-theorem dec₁₀_body : dec₁₀_fn.BodyOk .none [digit₇_fn] := by
+theorem dec₁₀_body : dec₁₀_fn.BodyOk .none [dec₁₀_fn, digit₇_fn] := by
   intro va μ ⟨x₉, hva, hpre⟩
   subst hva
   simp [dec₁₀_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -58,7 +58,7 @@ theorem dec₁₀_body : dec₁₀_fn.BodyOk .none [digit₇_fn] := by
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem dec₁₀_correct : dec₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [digit₇_fn]) ⟨⟨trivial, digit₇_body⟩, dec₁₀_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [dec₁₀_fn, digit₇_fn]) (.cons (.cons .nil digit₇_body) dec₁₀_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -69,4 +69,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨12, "%c"⟩ (.app (.var ⟨7, "digit"⟩) (.app (.var ⟨10, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨12, "%c"⟩) (.int 2147483647)) (.var ⟨12, "%c"⟩) (.binop .sub (.var ⟨12, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨10, "dec"⟩, dec₁₀_fn.clos), (⟨7, "digit"⟩, digit₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [dec₁₀_fn, digit₇_fn]) ⟨⟨trivial, digit₇_body⟩, dec₁₀_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [dec₁₀_fn, digit₇_fn]) (.cons (.cons .nil digit₇_body) dec₁₀_body) (top1_wp μ)

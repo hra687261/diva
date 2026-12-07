@@ -23,7 +23,7 @@ def pick₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `pick`. If the proof fails, write one by hand. -/
-theorem pick₉_body : pick₉_fn.BodyOk .none [] := by
+theorem pick₉_body : pick₉_fn.BodyOk .none [pick₉_fn] := by
   intro va0 va1 va2 μ ⟨b₆, x₇, y₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   cases b₆
@@ -33,7 +33,7 @@ theorem pick₉_body : pick₉_fn.BodyOk .none [] := by
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem pick₉_correct : pick₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, pick₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [pick₉_fn]) (.cons .nil pick₉_body) (by simp)
 
 /-- `let negate b = ...`, with its contract. -/
 def negate₁₂_fn : RecFun where
@@ -51,7 +51,7 @@ def negate₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `negate`. If the proof fails, write one by hand. -/
-theorem negate₁₂_body : negate₁₂_fn.BodyOk .none [pick₉_fn] := by
+theorem negate₁₂_body : negate₁₂_fn.BodyOk .none [negate₁₂_fn, pick₉_fn] := by
   intro va μ ⟨b₁₁, hva, hpre⟩
   subst hva
   cases b₁₁
@@ -61,7 +61,7 @@ theorem negate₁₂_body : negate₁₂_fn.BodyOk .none [pick₉_fn] := by
 /-- `negate` meets its contract: every call of `negate` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem negate₁₂_correct : negate₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [pick₉_fn]) ⟨⟨trivial, pick₉_body⟩, negate₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [negate₁₂_fn, pick₉_fn]) (.cons (.cons .nil pick₉_body) negate₁₂_body) (by simp)
 
 /-- `let is_empty l = ...`, with its contract. -/
 def is_empty₁₇_fn : RecFun where
@@ -79,7 +79,7 @@ def is_empty₁₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `is_empty`. If the proof fails, write one by hand. -/
-theorem is_empty₁₇_body : is_empty₁₇_fn.BodyOk .none [negate₁₂_fn, pick₉_fn] := by
+theorem is_empty₁₇_body : is_empty₁₇_fn.BodyOk .none [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn] := by
   intro va μ ⟨l₁₄, hva, hpre⟩
   subst hva
   cases va
@@ -89,7 +89,7 @@ theorem is_empty₁₇_body : is_empty₁₇_fn.BodyOk .none [negate₁₂_fn, p
 /-- `is_empty` meets its contract: every call of `is_empty` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem is_empty₁₇_correct : is_empty₁₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [negate₁₂_fn, pick₉_fn]) ⟨⟨⟨trivial, pick₉_body⟩, negate₁₂_body⟩, is_empty₁₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn]) (.cons (.cons (.cons .nil pick₉_body) negate₁₂_body) is_empty₁₇_body) (by simp)
 
 /-- `let at_least_two l = ...`, with its contract. -/
 def at_least_two₂₄_fn : RecFun where
@@ -107,7 +107,7 @@ def at_least_two₂₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `at_least_two`. If the proof fails, write one by hand. -/
-theorem at_least_two₂₄_body : at_least_two₂₄_fn.BodyOk .none [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn] := by
+theorem at_least_two₂₄_body : at_least_two₂₄_fn.BodyOk .none [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn] := by
   intro va μ ⟨l₁₉, hva, hpre⟩
   subst hva
   cases va
@@ -117,7 +117,7 @@ theorem at_least_two₂₄_body : at_least_two₂₄_fn.BodyOk .none [is_empty�
 /-- `at_least_two` meets its contract: every call of `at_least_two` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem at_least_two₂₄_correct : at_least_two₂₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn]) ⟨⟨⟨⟨trivial, pick₉_body⟩, negate₁₂_body⟩, is_empty₁₇_body⟩, at_least_two₂₄_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn]) (.cons (.cons (.cons (.cons .nil pick₉_body) negate₁₂_body) is_empty₁₇_body) at_least_two₂₄_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -128,4 +128,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.binop .add (.binop .add (.app (.app (.app (.var ⟨9, "pick"⟩) (.app (.var ⟨12, "negate"⟩) (.bool false))) (.int 1)) (.int 2)) (.app (.var ⟨24, "at_least_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.ite (.app (.var ⟨17, "is_empty"⟩) .nil) (.int 1) (.int 0))) (fun _ _ => True) [(⟨24, "at_least_two"⟩, at_least_two₂₄_fn.clos), (⟨17, "is_empty"⟩, is_empty₁₇_fn.clos), (⟨12, "negate"⟩, negate₁₂_fn.clos), (⟨9, "pick"⟩, pick₉_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn]) ⟨⟨⟨⟨trivial, pick₉_body⟩, negate₁₂_body⟩, is_empty₁₇_body⟩, at_least_two₂₄_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn]) (.cons (.cons (.cons (.cons .nil pick₉_body) negate₁₂_body) is_empty₁₇_body) at_least_two₂₄_body) (top1_wp μ)

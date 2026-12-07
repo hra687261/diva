@@ -22,7 +22,7 @@ def Util.next₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Util.next`. If the proof fails, write one by hand. -/
-theorem Util.next₈_body : Util.next₈_fn.BodyOk .none [] := by
+theorem Util.next₈_body : Util.next₈_fn.BodyOk .none [Util.next₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [Util.next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem Util.next₈_body : Util.next₈_fn.BodyOk .none [] := by
 /-- `Util.next` meets its contract: every call of `Util.next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Util.next₈_correct : Util.next₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Util.next₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Util.next₈_fn]) (.cons .nil Util.next₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (Util.next 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (Util.next 3) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "Util.next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "Util.next"⟩, Util.next₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [Util.next₈_fn]) ⟨trivial, Util.next₈_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [Util.next₈_fn]) (.cons .nil Util.next₈_body) (top1_wp μ)

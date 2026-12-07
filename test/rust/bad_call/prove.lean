@@ -22,7 +22,7 @@ def twice₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₈_body : twice₈_fn.BodyOk .none [] := by
+theorem twice₈_body : twice₈_fn.BodyOk .none [twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem twice₈_body : twice₈_fn.BodyOk .none [] := by
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₈_correct : twice₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, twice₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [twice₈_fn]) (.cons .nil twice₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (twice 2000) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (twice 2000) in ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "twice"⟩) (.int 2000)) .unit) (fun _ _ => True) [(⟨8, "twice"⟩, twice₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [twice₈_fn]) ⟨trivial, twice₈_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [twice₈_fn]) (.cons .nil twice₈_body) (top1_wp μ)

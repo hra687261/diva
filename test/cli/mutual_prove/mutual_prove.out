@@ -1,0 +1,31 @@
+$ diva run mutual_prove.ml
+()
+[exit 0]
+
+$ diva check mutual_prove.ml
+mutual_prove.ml:14:4-23: `assert (ping 4 <= 8)` may fail
+   14 | ;; assert (ping 4 <= 8)
+      |    ^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva opt mutual_prove.ml
+(let rec ping n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (1 + (pong (n - 1))))) and pong n = (let %requires = (assert (n >= 0)) in (if (n <= 0) then 0 else (2 + (ping (n - 1))))) in (assert ((ping 4) <= 8)))
+[exit 0]
+
+$ diva hints mutual_prove.ml
+n#8 : [0, 4]
+$ping#6 : [0, +∞]
+n#10 : [0, 3]
+$pong#7 : [0, +∞]
+[exit 0]
+
+$ diva cert --check mutual_prove.ml
+the program may fail, so there is no certificate (see `diva check`)
+[exit 1]
+
+$ diva prove --check -o prove.lean mutual_prove.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

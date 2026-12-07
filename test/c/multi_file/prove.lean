@@ -22,7 +22,7 @@ def next₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
-theorem next₉_body : next₉_fn.BodyOk .none [] := by
+theorem next₉_body : next₉_fn.BodyOk .none [next₉_fn] := by
   intro va μ ⟨x₇, count₆, hg0, hva, hpre⟩
   subst hva
   simp [next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -31,7 +31,7 @@ theorem next₉_body : next₉_fn.BodyOk .none [] := by
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem next₉_correct : next₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, next₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [next₉_fn]) (.cons .nil next₉_body) (by simp)
 
 /-- `let tick _ = ...`, with its contract. -/
 def tick₁₄_fn : RecFun where
@@ -49,7 +49,7 @@ def tick₁₄_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `tick`. If the proof fails, write one by hand. -/
-theorem tick₁₄_body : tick₁₄_fn.BodyOk .none [next₉_fn] := by
+theorem tick₁₄_body : tick₁₄_fn.BodyOk .none [tick₁₄_fn, next₉_fn] := by
   intro va μ ⟨count₆, hg0, hva, hpre⟩
   subst hva
   simp [tick₁₄_fn, next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -58,7 +58,7 @@ theorem tick₁₄_body : tick₁₄_fn.BodyOk .none [next₉_fn] := by
 /-- `tick` meets its contract: every call of `tick` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem tick₁₄_correct : tick₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [next₉_fn]) ⟨⟨trivial, next₉_body⟩, tick₁₄_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [tick₁₄_fn, next₉_fn]) (.cons (.cons .nil next₉_body) tick₁₄_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (tick ()) in (next !count))`. Each call in it must
     get arguments that satisfy `requires`. It runs from the store
@@ -70,4 +70,4 @@ theorem top1_wp :
 
 /-- The top-level expression `(let _ = (tick ()) in (next !count))` runs without error. -/
 theorem top1_safe : Holds (.letin ⟨16, "_"⟩ (.app (.var ⟨14, "tick"⟩) .unit) (.app (.var ⟨9, "next"⟩) (.deref (.var ⟨6, "count"⟩)))) (fun _ _ => True) [(⟨14, "tick"⟩, tick₁₄_fn.clos), (⟨9, "next"⟩, next₉_fn.clos), (⟨6, "count"⟩, (.ref 0))] [[(.int 10)]] :=
-  Holds.of_wp (S := .none) (Γ := [tick₁₄_fn, next₉_fn]) ⟨⟨trivial, next₉_body⟩, tick₁₄_body⟩ top1_wp
+  Holds.of_wp (S := .none) (Γ := [tick₁₄_fn, next₉_fn]) (.cons (.cons .nil next₉_body) tick₁₄_body) top1_wp

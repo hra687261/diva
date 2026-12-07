@@ -38,7 +38,7 @@ def halve₁₃_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `halve`. If the proof fails, write one by hand. -/
-theorem halve₁₃_body : halve₁₃_fn.BodyOk loopContracts [] := by
+theorem halve₁₃_body : halve₁₃_fn.BodyOk loopContracts [halve₁₃_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -47,7 +47,7 @@ theorem halve₁₃_body : halve₁₃_fn.BodyOk loopContracts [] := by
 /-- `halve` meets its contract: every call of `halve` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem halve₁₃_correct : halve₁₃_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := []) ⟨trivial, halve₁₃_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [halve₁₃_fn]) (.cons .nil halve₁₃_body) (by simp)
 
 /-- `let grow x = ...`, with its contract. -/
 def grow₂₂_fn : RecFun where
@@ -65,7 +65,7 @@ def grow₂₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `grow`. If the proof fails, write one by hand. -/
-theorem grow₂₂_body : grow₂₂_fn.BodyOk loopContracts [halve₁₃_fn] := by
+theorem grow₂₂_body : grow₂₂_fn.BodyOk loopContracts [grow₂₂_fn, halve₁₃_fn] := by
   intro va μ ⟨x₁₅, hva, hpre⟩
   subst hva
   simp [grow₂₂_fn, halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
@@ -74,7 +74,7 @@ theorem grow₂₂_body : grow₂₂_fn.BodyOk loopContracts [halve₁₃_fn] :=
 /-- `grow` meets its contract: every call of `grow` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem grow₂₂_correct : grow₂₂_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [halve₁₃_fn]) ⟨⟨trivial, halve₁₃_body⟩, grow₂₂_body⟩
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [grow₂₂_fn, halve₁₃_fn]) (.cons (.cons .nil halve₁₃_body) grow₂₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (halve 37) in (grow 3))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -85,4 +85,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let _ = (halve 37) in (grow 3))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨24, "_"⟩ (.app (.var ⟨13, "halve"⟩) (.int 37)) (.app (.var ⟨22, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨22, "grow"⟩, grow₂₂_fn.clos), (⟨13, "halve"⟩, halve₁₃_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [grow₂₂_fn, halve₁₃_fn]) ⟨⟨trivial, halve₁₃_body⟩, grow₂₂_body⟩ (top1_wp μ)
+  Holds.of_wp (S := loopContracts) (Γ := [grow₂₂_fn, halve₁₃_fn]) (.cons (.cons .nil halve₁₃_body) grow₂₂_body) (top1_wp μ)

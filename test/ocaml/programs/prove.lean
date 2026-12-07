@@ -34,7 +34,7 @@ def fact₂₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `fact`. If the proof fails, write one by hand. -/
-theorem fact₂₉_body : fact₂₉_fn.BodyOk .none [] := by
+theorem fact₂₉_body : fact₂₉_fn.BodyOk .none [fact₂₉_fn] := by
   intro va μ ⟨n₃₀, hva, hpre⟩
   subst hva
   simp [fact₂₉_fn, sum_to₂₈_val, safe_head₁₈_val, head₁₄_val, length₆_val, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -43,7 +43,7 @@ theorem fact₂₉_body : fact₂₉_fn.BodyOk .none [] := by
 /-- `fact` meets its contract: every call of `fact` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem fact₂₉_correct : fact₂₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, fact₂₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [fact₂₉_fn]) (.cons .nil fact₂₉_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let l = (1 :: (2 :: (3 :: []))) in (let _ = (let _ = (let %t7 = (fact 5) in (let %t6 = (let %t5 = (sum_to 4) in (let %t4 = (let %t3 = (safe_head []) in (let %t2 = (length l) in (let %r = (%t2 + %t3) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t4 + %t5) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t6 + %t7) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()) in (let _ = (let _ = () in ()) in (if (97 <> 97) then (raise Failure) else ()))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -54,4 +54,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(let l = (1 :: (2 :: (3 :: []))) in (let _ = (let _ = (let %t7 = (fact 5) in (let %t6 = (let %t5 = (sum_to 4) in (let %t4 = (let %t3 = (safe_head []) in (let %t2 = (length l) in (let %r = (%t2 + %t3) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t4 + %t5) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t6 + %t7) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()) in (let _ = (let _ = () in ()) in (if (97 <> 97) then (raise Failure) else ()))))` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.letin ⟨34, "l"⟩ (.cons (.int 1) (.cons (.int 2) (.cons (.int 3) .nil))) (.letin ⟨45, "_"⟩ (.letin ⟨44, "_"⟩ (.letin ⟨35, "%t7"⟩ (.app (.var ⟨29, "fact"⟩) (.int 5)) (.letin ⟨42, "%t6"⟩ (.letin ⟨36, "%t5"⟩ (.app (.var ⟨28, "sum_to"⟩) (.int 4)) (.letin ⟨40, "%t4"⟩ (.letin ⟨37, "%t3"⟩ (.app (.var ⟨18, "safe_head"⟩) .nil) (.letin ⟨38, "%t2"⟩ (.app (.var ⟨6, "length"⟩) (.var ⟨34, "l"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨38, "%t2"⟩) (.var ⟨37, "%t3"⟩)) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨40, "%t4"⟩) (.var ⟨36, "%t5"⟩)) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨42, "%t6"⟩) (.var ⟨35, "%t7"⟩)) (.letin ⟨43, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) .unit) (.letin ⟨47, "_"⟩ (.letin ⟨46, "_"⟩ .unit .unit) (.ite (.binop .ne (.int 97) (.int 97)) (.raise (.ctor "Failure" .unit)) .unit)))) (fun _ _ => True) [(⟨29, "fact"⟩, fact₂₉_fn.clos), (⟨28, "sum_to"⟩, sum_to₂₈_val), (⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)] μ :=
-  Holds.of_wp (S := .none) (Γ := [fact₂₉_fn]) ⟨trivial, fact₂₉_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [fact₂₉_fn]) (.cons .nil fact₂₉_body) (top1_wp μ)

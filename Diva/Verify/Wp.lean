@@ -73,7 +73,8 @@ def Contracts.none : Contracts := fun _ => Option.none
 /-- A function named `name`, with the parameters `x` and `rest`, defined in the
     environment `ρ`, with its contract `spec`. `f` is `some name` for
     `let rec name x ... = body`, and `none` for `let name x ... = body` (a function
-    that can't call itself). `let f x y = body` is `let f x = fun y -> body`. -/
+    that can't call itself). `let f x y = body` is `let f x = fun y -> body`.
+    `group`: the group of the closure (`let rec ... and ...`). -/
 structure RecFun where
   name : Var
   f : Option Var
@@ -82,10 +83,7 @@ structure RecFun where
   body : Expr
   ρ : Env
   spec : FunSpec
-
-/-- The group of the closure of `g`: `[]`, or `g` alone if it is recursive. -/
-@[simp] def RecFun.group (g : RecFun) : Group :=
-  g.f.toList.map fun f => (f, g.x, lams g.rest g.body)
+  group : Group := f.toList.map fun f => (f, x, lams rest body)
 
 /-- The value of the function `g`: its closure. -/
 def RecFun.clos (g : RecFun) : Value := .clos g.group g.x (lams g.rest g.body) g.ρ
@@ -197,7 +195,7 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   -- `e₂` runs with `f` defined. `let rec f x y = b` is `let rec f x = fun y -> b`.
   | Γ, .letrec f x body e₂, K, ρ, μ =>
     ∃ c, S f = some c ∧
-      let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩
+      let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩
       (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv [(f, x, body)] x body ρ va) body
         else ∀ μ₁, (c ρ).pre [va] μ₁ →
           wp S (g :: Γ) body (fun c' μ₂ => (c ρ).post [va] μ₁ c'.value μ₂)
@@ -232,24 +230,23 @@ def wpBody (S : Contracts) (Γ : List RecFun) (sp : FunSpec) (vs : List Value) (
 /-- The proof obligation of `g`, after the arguments `vs`, in the environment `E`. `ps`
     are the parameters that have no argument yet. For all their arguments, if all the
     arguments satisfy the precondition of `g`, the body of `g` satisfies `wp` for the
-    postcondition of `g`. Calls in the body assume the contracts of `g` and of `Γ`, the
-    functions defined before `g`. -/
+    postcondition of `g`. Calls assume the contracts of `Γ`, which has `g`. -/
 def RecFun.BodyFrom (g : RecFun) (S : Contracts) (Γ : List RecFun) :
     List Value → Env → List Var → Prop
   | vs, E, [] => ∀ μ, g.spec.pre vs μ →
-    wp S (g :: Γ) g.body (fun c μ' => g.spec.post vs μ c.value μ') E μ
+    wp S Γ g.body (fun c μ' => g.spec.post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFrom S Γ (vs ++ [v]) ((p, v) :: E) ps
 
 /-- The proof obligation of `g`: `BodyFrom` for every first argument `v`. -/
 def RecFun.BodyOk (g : RecFun) (S : Contracts) (Γ : List RecFun) : Prop :=
   ∀ v, g.BodyFrom S Γ [v] (g.env₁ v) g.rest
 
-/-- `BodyFrom`, where the body must meet `post`. Calls still assume `g.spec`. -/
+/-- `BodyFrom`, where the body must meet `post`. Calls still assume the contracts. -/
 def RecFun.BodyFromPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
     (post : List Value → Store → Value → Store → Prop) :
     List Value → Env → List Var → Prop
   | vs, E, [] => ∀ μ, g.spec.pre vs μ →
-    wp S (g :: Γ) g.body (fun c μ' => post vs μ c.value μ') E μ
+    wp S Γ g.body (fun c μ' => post vs μ c.value μ') E μ
   | vs, E, p :: ps => ∀ v, g.BodyFromPost S Γ post (vs ++ [v]) ((p, v) :: E) ps
 
 /-- `BodyOk`, where the body must meet `post`. `diva prove` uses it to name the `ensures`
@@ -258,33 +255,56 @@ def RecFun.BodyOkPost (g : RecFun) (S : Contracts) (Γ : List RecFun)
     (post : List Value → Store → Value → Store → Prop) : Prop :=
   ∀ v, g.BodyFromPost S Γ post [v] (g.env₁ v) g.rest
 
-/-- Every function `g` of `Γ` meets its contract: its body satisfies `wp` for its
-    contract. In that `wp`, the calls in the body of `g` can use the contract of `g`
-    (recursive calls) and the contracts of the functions defined before `g`. -/
-def Verified (S : Contracts) : List RecFun → Prop
+/-- `BodyOk S Γ` for each function of `gs`. -/
+def AllBodyOk (S : Contracts) (Γ : List RecFun) : List RecFun → Prop
   | [] => True
-  | g :: Γ => Verified S Γ ∧ g.BodyOk S Γ
+  | g :: gs => g.BodyOk S Γ ∧ AllBodyOk S Γ gs
 
-/-- A function `g` of `Γ` meets its contract, with the functions defined before it. -/
-theorem Verified.of_mem {S : Contracts} {g : RecFun} :
-    ∀ {Γ : List RecFun}, Verified S Γ → g ∈ Γ → ∃ Γ', Verified S (g :: Γ')
+/-- `AllBodyOk` gives `BodyOk` for each function of `gs`. -/
+theorem AllBodyOk.of_mem {S : Contracts} {Γ : List RecFun} {g : RecFun} :
+    ∀ {gs : List RecFun}, AllBodyOk S Γ gs → g ∈ gs → g.BodyOk S Γ
   | [], _, hg => by cases hg
-  | g' :: Γ, hv, hg => by
+  | _ :: _, h, hg => by
     cases hg with
-    | head => exact ⟨Γ, hv⟩
-    | tail _ hg => exact Verified.of_mem hv.1 hg
+    | head => exact h.1
+    | tail _ hg => exact AllBodyOk.of_mem h.2 hg
+
+/-- Every function of `Γ` meets its contract. Each body is proved assuming the contracts of
+    its group (`let rec ... and ...`) and of the functions before it. Partial correctness:
+    calls that don't end prove nothing. -/
+inductive Verified (S : Contracts) : List RecFun → Prop
+  /-- No function. -/
+  | nil : Verified S []
+  /-- The group `gs`, defined after the functions `Γ`. -/
+  | group (gs Γ : List RecFun) : Verified S Γ → AllBodyOk S (gs ++ Γ) gs →
+      Verified S (gs ++ Γ)
+
+/-- The function `g`, alone in its group, defined after the functions `Γ`. -/
+theorem Verified.cons {S : Contracts} {g : RecFun} {Γ : List RecFun} (hv : Verified S Γ)
+    (hg : g.BodyOk S (g :: Γ)) : Verified S (g :: Γ) :=
+  Verified.group [g] Γ hv ⟨hg, trivial⟩
+
+/-- A function of a verified `Γ` has its `BodyOk`, in some verified `Γ'`. -/
+theorem Verified.of_mem {S : Contracts} {g : RecFun} {Γ : List RecFun} (hv : Verified S Γ)
+    (hg : g ∈ Γ) : ∃ Γ', Verified S Γ' ∧ g.BodyOk S Γ' := by
+  induction hv with
+  | nil => cases hg
+  | group gs Γ hΓ hgs ih =>
+    rcases List.mem_append.mp hg with hin | hin
+    case inl => exact ⟨gs ++ Γ, Verified.group gs Γ hΓ hgs, hgs.of_mem hin⟩
+    case inr => exact ih hin
 
 /-- The proof obligation `wpBody` of the body `b` gives `BodyFrom`, for a function `g` whose
     parameters after `vs` are those of `b`, and whose body is what comes after them. -/
 theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun} :
-    ∀ (b : Expr) {vs : List Value} {E : Env}, wpBody S (g :: Γ) g.spec vs E b →
+    ∀ (b : Expr) {vs : List Value} {E : Env}, wpBody S Γ g.spec vs E b →
     (splitLams b).2 = g.body → g.BodyFrom S Γ vs E (splitLams b).1 := by
   intro b
   induction b with
   | lam y b ih =>
     intro vs E h hbody v
     -- `b` is the rest of the body, after `y`
-    have hv : wpBody S (g :: Γ) g.spec (vs ++ [v]) ((y, v) :: E) b := h v
+    have hv : wpBody S Γ g.spec (vs ++ [v]) ((y, v) :: E) b := h v
     exact ih hv hbody
   | _ =>
     intro vs E h hbody
@@ -297,20 +317,19 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
 /-- The proof obligation of `let rec f x = body` in `wp` gives `BodyOk` for `f`, as a `RecFun`. -/
 theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : Var} {body : Expr}
     {ρ : Env} {sp : FunSpec}
-    (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ :: Γ) sp
+    (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) sp
       [va] (callEnv [(f, x, body)] x body ρ va) body) :
-    RecFun.BodyOk ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp⟩ S Γ := by
+    RecFun.BodyOk ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ S
+      (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) := by
   intro v
-  have hv := RecFun.bodyFrom_of_wpBody body (h v) rfl
-  simp only [RecFun.env₁, RecFun.group, Option.toList, List.map, lams_splitLams]
-  exact hv
+  simp only [RecFun.env₁, lams_splitLams]
+  exact RecFun.bodyFrom_of_wpBody body (h v) rfl
 
-/-- What `wp_sound` knows about a `Callee` that a run gives. For a function `g` after
-    some arguments, `g` meets its contract, and its proof obligation holds after these
-    arguments. -/
+/-- What `wp_sound` knows about a `Callee`: a function has its proof obligation (after its
+    arguments so far), in some verified `Γ'`. -/
 def Callee.Valid (S : Contracts) : Callee → Prop
-  | .start g => ∃ Γ', Verified S (g :: Γ')
-  | .after g vs E p ps => ∃ Γ', Verified S (g :: Γ') ∧ g.BodyFrom S Γ' vs E (p :: ps)
+  | .start g => ∃ Γ', Verified S Γ' ∧ g.BodyOk S Γ'
+  | .after g vs E p ps => ∃ Γ', Verified S Γ' ∧ g.BodyFrom S Γ' vs E (p :: ps)
   | .val _ => True
 
 /-- A call that gives `g` its arguments `vs`, in the environment `E`, with the
@@ -323,12 +342,12 @@ theorem RecFun.stepResult_sound {S : Contracts} {g : RecFun} {Γ : List RecFun}
     ∀ {ps : List Var}, b = lams ps g.body → Eval E μ b r μ' →
     (∀ Γ K, Verified S Γ → wp S Γ b K E μ →
       ∃ c : Callee, r = .ok c.value ∧ c.Valid S ∧ K c μ') →
-    Verified S (g :: Γ) → g.BodyFrom S Γ vs E ps → g.stepResult vs E K μ ps →
+    Verified S Γ → g.BodyFrom S Γ vs E ps → g.stepResult vs E K μ ps →
     ∃ c : Callee, r = .ok c.value ∧ c.Valid S ∧ K c μ'
   | [], hb, _, ihb, hv, hfrom, hstep => by
     obtain ⟨hpre, hpost⟩ := hstep
     subst hb
-    obtain ⟨c, rc, _, hq⟩ := ihb (g :: Γ) _ hv (hfrom μ hpre)
+    obtain ⟨c, rc, _, hq⟩ := ihb Γ _ hv (hfrom μ hpre)
     exact ⟨.val c.value, rc, trivial, hpost _ μ' hq⟩
   | p :: ps, hb, he, _, hv, hfrom, hstep => by
     subst hb
@@ -511,8 +530,8 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     obtain ⟨c, _, hbody, he⟩ := hw
     -- `f` meets its contract, so `Γ` with `f` is verified
     have hv' : Verified S
-        (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ⟩ :: Γ) :=
-      ⟨hv, RecFun.bodyOk_of_wp hbody⟩
+        (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩ :: Γ) :=
+      Verified.cons hv (RecFun.bodyOk_of_wp hbody)
     exact ih _ K hv' he
   | app _ _ hb ihf iha ihb =>
     intro Γ K hv hw
@@ -525,8 +544,8 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
       have hclos := Callee.value_of_ok rf
       simp only [Callee.value, RecFun.clos, Value.clos.injEq] at hclos
       obtain ⟨rfl, rfl, rfl, rfl⟩ := hclos
-      obtain ⟨Γ', hv'⟩ := hvalid
-      exact RecFun.stepResult_sound rfl hb ihb hv' (hv'.2 _) hstep
+      obtain ⟨Γ', hv', hok⟩ := hvalid
+      exact RecFun.stepResult_sound rfl hb ihb hv' (hok _) hstep
     | after g vs E p ps =>
       have hclos := Callee.value_of_ok rf
       simp only [Callee.value, Value.clos.injEq] at hclos
@@ -825,7 +844,7 @@ macro "split_lists" : tactic =>
 theorem triple_of_wp (S : Contracts) {P : Pre} {e : Expr} {Q : Post}
     (h : ∀ ρ μ, P ρ μ → wp S [] e (fun c μ => Q c.value μ) ρ μ) : Triple P e Q := by
   intro ρ μ hp r μ' he
-  obtain ⟨c, rc, _, hq⟩ := wp_sound he [] _ trivial (h ρ μ hp)
+  obtain ⟨c, rc, _, hq⟩ := wp_sound he [] _ .nil (h ρ μ hp)
   exact ⟨c.value, rc, hq⟩
 
 /-- If the functions `Γ` meet their contracts and `wp` holds for `e` from `ρ` and `μ`,
@@ -856,22 +875,23 @@ def RecFun.Meets (g : RecFun) : Prop :=
 
 /-- The proof obligation of `g` after the arguments `vs` (`BodyFrom`) gives `MeetsFrom`. -/
 theorem RecFun.meetsFrom_of_bodyFrom {S : Contracts} {g : RecFun} {Γ : List RecFun}
-    (h : Verified S (g :: Γ)) :
+    (h : Verified S Γ) :
     ∀ {ps : List Var} {vs : List Value} {E : Env},
     g.BodyFrom S Γ vs E ps → g.MeetsFrom vs E ps
   | [], _, _, hfrom => by
     intro μ hpre r μ' he
-    obtain ⟨c, rc, _, hq⟩ := wp_sound he (g :: Γ) _ h (hfrom μ hpre)
+    obtain ⟨c, rc, _, hq⟩ := wp_sound he Γ _ h (hfrom μ hpre)
     exact ⟨c.value, rc, hq⟩
   | p :: ps, vs, E, hfrom => by
     intro v
     exact meetsFrom_of_bodyFrom h (hfrom v)
 
-/-- If the proof obligations of `g` and of the functions `Γ` defined before `g` hold,
-    then `g` meets its contract. -/
+/-- If the proof obligations of the functions `Γ` hold, then each function `g` of `Γ`
+    meets its contract. -/
 theorem RecFun.meets_of_verified {S : Contracts} {g : RecFun} {Γ : List RecFun}
-    (h : Verified S (g :: Γ)) : g.Meets := by
+    (h : Verified S Γ) (hg : g ∈ Γ) : g.Meets := by
+  obtain ⟨Γ', hv, hok⟩ := Verified.of_mem h hg
   intro v
-  exact meetsFrom_of_bodyFrom h (h.2 v)
+  exact meetsFrom_of_bodyFrom hv (hok v)
 
 end Diva

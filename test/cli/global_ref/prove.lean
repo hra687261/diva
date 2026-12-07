@@ -22,7 +22,7 @@ def add₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
-theorem add₉_body : add₉_fn.BodyOk .none [] := by
+theorem add₉_body : add₉_fn.BodyOk .none [add₉_fn] := by
   intro va μ ⟨x₇, total₆, hg0, hva, hpre⟩
   subst hva
   simp [add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -31,7 +31,7 @@ theorem add₉_body : add₉_fn.BodyOk .none [] := by
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem add₉_correct : add₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, add₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [add₉_fn]) (.cons .nil add₉_body) (by simp)
 
 /-- `let double x = ...`, with its contract. -/
 def double₁₂_fn : RecFun where
@@ -49,7 +49,7 @@ def double₁₂_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
-theorem double₁₂_body : double₁₂_fn.BodyOk .none [add₉_fn] := by
+theorem double₁₂_body : double₁₂_fn.BodyOk .none [double₁₂_fn, add₉_fn] := by
   intro va μ ⟨x₁₁, total₆, hg0, hva, hpre⟩
   subst hva
   simp [double₁₂_fn, add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -58,7 +58,7 @@ theorem double₁₂_body : double₁₂_fn.BodyOk .none [add₉_fn] := by
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem double₁₂_correct : double₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [add₉_fn]) ⟨⟨trivial, add₉_body⟩, double₁₂_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [double₁₂_fn, add₉_fn]) (.cons (.cons .nil add₉_body) double₁₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (add 5) in (let _ = (double 3) in (add 1)))`. Each call in it must
     get arguments that satisfy `requires`. It runs from the store
@@ -70,4 +70,4 @@ theorem top1_wp :
 
 /-- The top-level expression `(let _ = (add 5) in (let _ = (double 3) in (add 1)))` runs without error. -/
 theorem top1_safe : Holds (.letin ⟨14, "_"⟩ (.app (.var ⟨9, "add"⟩) (.int 5)) (.letin ⟨15, "_"⟩ (.app (.var ⟨12, "double"⟩) (.int 3)) (.app (.var ⟨9, "add"⟩) (.int 1)))) (fun _ _ => True) [(⟨12, "double"⟩, double₁₂_fn.clos), (⟨9, "add"⟩, add₉_fn.clos), (⟨6, "total"⟩, (.ref 0))] [[(.int 0)]] :=
-  Holds.of_wp (S := .none) (Γ := [double₁₂_fn, add₉_fn]) ⟨⟨trivial, add₉_body⟩, double₁₂_body⟩ top1_wp
+  Holds.of_wp (S := .none) (Γ := [double₁₂_fn, add₉_fn]) (.cons (.cons .nil add₉_body) double₁₂_body) top1_wp

@@ -22,7 +22,7 @@ def sum₆_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₆_body : sum₆_fn.BodyOk .none [] := by
+theorem sum₆_body : sum₆_fn.BodyOk .none [sum₆_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
   simp [sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem sum₆_body : sum₆_fn.BodyOk .none [] := by
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem sum₆_correct : sum₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, sum₆_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [sum₆_fn]) (.cons .nil sum₆_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(sum 10)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨6, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨6, "sum"⟩, sum₆_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sum₆_fn]) ⟨trivial, sum₆_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [sum₆_fn]) (.cons .nil sum₆_body) (top1_wp μ)

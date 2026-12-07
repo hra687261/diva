@@ -22,7 +22,7 @@ def next₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
-theorem next₈_body : next₈_fn.BodyOk .none [] := by
+theorem next₈_body : next₈_fn.BodyOk .none [next₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem next₈_body : next₈_fn.BodyOk .none [] := by
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem next₈_correct : next₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, next₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [next₈_fn]) (.cons .nil next₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(next 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(next 3)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨8, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨8, "next"⟩, next₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [next₈_fn]) ⟨trivial, next₈_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [next₈_fn]) (.cons .nil next₈_body) (top1_wp μ)

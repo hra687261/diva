@@ -29,6 +29,6 @@ the program may fail, so there is no certificate (see `diva check`)
 [exit 1]
 
 $ diva prove --check -o prove.lean mutual_fails.ml
-`prove` doesn't support mutually recursive functions yet: `twice`
+no function has a contract: write one in a `(*@ ... *)` comment after the function
 [exit 1]
 

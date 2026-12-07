@@ -22,7 +22,7 @@ def Lib.next₉_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.next`. If the proof fails, write one by hand. -/
-theorem Lib.next₉_body : Lib.next₉_fn.BodyOk .none [] := by
+theorem Lib.next₉_body : Lib.next₉_fn.BodyOk .none [Lib.next₉_fn] := by
   intro va μ ⟨x₇, «Lib.total₆», hg0, hva, hpre⟩
   subst hva
   simp [Lib.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -31,7 +31,7 @@ theorem Lib.next₉_body : Lib.next₉_fn.BodyOk .none [] := by
 /-- `Lib.next` meets its contract: every call of `Lib.next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem Lib.next₉_correct : Lib.next₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, Lib.next₉_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [Lib.next₉_fn]) (.cons .nil Lib.next₉_body) (by simp)
 
 /-- `Lib.add`, which has no contract. -/
 def Lib.add₁₆_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨15, "_"⟩ (.assign (.var ⟨6, "Lib.total"⟩) (.letin ⟨12, "%t2"⟩ (.app (.var ⟨9, "Lib.next"⟩) (.var ⟨11, "x"⟩)) (.letin ⟨13, "%t1"⟩ (.deref (.var ⟨6, "Lib.total"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "%t1"⟩) (.var ⟨12, "%t2"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (.deref (.var ⟨6, "Lib.total"⟩))) [(⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))]
@@ -52,7 +52,7 @@ def twice₁₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₁₈_body : twice₁₈_fn.BodyOk .none [Lib.next₉_fn] := by
+theorem twice₁₈_body : twice₁₈_fn.BodyOk .none [twice₁₈_fn, Lib.next₉_fn] := by
   intro va μ ⟨x₁₇, «Lib.total₆», hg0, hva, hpre⟩
   subst hva
   simp [twice₁₈_fn, Lib.add₁₆_val, Lib.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
@@ -61,7 +61,7 @@ theorem twice₁₈_body : twice₁₈_fn.BodyOk .none [Lib.next₉_fn] := by
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem twice₁₈_correct : twice₁₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [Lib.next₉_fn]) ⟨⟨trivial, Lib.next₉_body⟩, twice₁₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [twice₁₈_fn, Lib.next₉_fn]) (.cons (.cons .nil Lib.next₉_body) twice₁₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())`. Each call in it must
     get arguments that satisfy `requires`. It runs from the store
@@ -73,4 +73,4 @@ theorem top1_wp :
 
 /-- The top-level expression `(let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())` runs without error. -/
 theorem top1_safe : Holds (.letin ⟨23, "_"⟩ (.letin ⟨20, "%t4"⟩ (.deref (.var ⟨6, "Lib.total"⟩)) (.letin ⟨21, "%t3"⟩ (.app (.var ⟨18, "twice"⟩) (.int 4)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨21, "%t3"⟩) (.var ⟨20, "%t4"⟩)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) .unit) (fun _ _ => True) [(⟨18, "twice"⟩, twice₁₈_fn.clos), (⟨16, "Lib.add"⟩, Lib.add₁₆_val), (⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))] [[(.int 0)]] :=
-  Holds.of_wp (S := .none) (Γ := [twice₁₈_fn, Lib.next₉_fn]) ⟨⟨trivial, Lib.next₉_body⟩, twice₁₈_body⟩ top1_wp
+  Holds.of_wp (S := .none) (Γ := [twice₁₈_fn, Lib.next₉_fn]) (.cons (.cons .nil Lib.next₉_body) twice₁₈_body) top1_wp

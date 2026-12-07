@@ -22,7 +22,7 @@ def clamp₇_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
-theorem clamp₇_body : clamp₇_fn.BodyOk .none [] := by
+theorem clamp₇_body : clamp₇_fn.BodyOk .none [clamp₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   simp [clamp₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
@@ -31,7 +31,7 @@ theorem clamp₇_body : clamp₇_fn.BodyOk .none [] := by
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem clamp₇_correct : clamp₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, clamp₇_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp₇_fn]) (.cons .nil clamp₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(clamp 150)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -42,4 +42,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(clamp 150)` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "clamp"⟩) (.int 150)) (fun _ _ => True) [(⟨7, "clamp"⟩, clamp₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [clamp₇_fn]) ⟨trivial, clamp₇_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [clamp₇_fn]) (.cons .nil clamp₇_body) (top1_wp μ)

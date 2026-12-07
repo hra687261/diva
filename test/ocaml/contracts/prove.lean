@@ -23,7 +23,7 @@ def both₈_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `both`. If the proof fails, write one by hand. -/
-theorem both₈_body : both₈_fn.BodyOk .none [] := by
+theorem both₈_body : both₈_fn.BodyOk .none [both₈_fn] := by
   intro va0 va1 μ ⟨a₆, b₇, hva0, hva1, hpre⟩
   subst hva0 hva1
   cases a₆
@@ -34,7 +34,7 @@ theorem both₈_body : both₈_fn.BodyOk .none [] := by
 /-- `both` meets its contract: every call of `both` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem both₈_correct : both₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := []) ⟨trivial, both₈_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [both₈_fn]) (.cons .nil both₈_body) (by simp)
 
 /-- `let rec length l = ...`, with its contract. -/
 def length₁₀_fn : RecFun where
@@ -52,7 +52,7 @@ def length₁₀_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `length`. If the proof fails, write one by hand. -/
-theorem length₁₀_body : length₁₀_fn.BodyOk .none [both₈_fn] := by
+theorem length₁₀_body : length₁₀_fn.BodyOk .none [length₁₀_fn, both₈_fn] := by
   intro va μ ⟨l₁₁, hva, hpre⟩
   subst hva
   cases va
@@ -62,7 +62,7 @@ theorem length₁₀_body : length₁₀_fn.BodyOk .none [both₈_fn] := by
 /-- `length` meets its contract: every call of `length` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem length₁₀_correct : length₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [both₈_fn]) ⟨⟨trivial, both₈_body⟩, length₁₀_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [length₁₀_fn, both₈_fn]) (.cons (.cons .nil both₈_body) length₁₀_body) (by simp)
 
 /-- `let has_two l = ...`, with its contract. -/
 def has_two₂₁_fn : RecFun where
@@ -80,7 +80,7 @@ def has_two₂₁_fn : RecFun where
       | _, _, _, _ => False }
 
 /-- The proof obligation of `has_two`. If the proof fails, write one by hand. -/
-theorem has_two₂₁_body : has_two₂₁_fn.BodyOk .none [length₁₀_fn, both₈_fn] := by
+theorem has_two₂₁_body : has_two₂₁_fn.BodyOk .none [has_two₂₁_fn, length₁₀_fn, both₈_fn] := by
   intro va μ ⟨l₁₆, hva, hpre⟩
   subst hva
   cases va
@@ -90,7 +90,7 @@ theorem has_two₂₁_body : has_two₂₁_fn.BodyOk .none [length₁₀_fn, bot
 /-- `has_two` meets its contract: every call of `has_two` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
 theorem has_two₂₁_correct : has_two₂₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [length₁₀_fn, both₈_fn]) ⟨⟨⟨trivial, both₈_body⟩, length₁₀_body⟩, has_two₂₁_body⟩
+  RecFun.meets_of_verified (S := .none) (Γ := [has_two₂₁_fn, length₁₀_fn, both₈_fn]) (.cons (.cons (.cons .nil both₈_body) length₁₀_body) has_two₂₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
@@ -101,4 +101,4 @@ theorem top1_wp (μ : Store) :
 
 /-- The top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())` runs without error. -/
 theorem top1_safe (μ : Store) : Holds (.ite (.app (.app (.var ⟨8, "both"⟩) (.bool true)) (.app (.var ⟨21, "has_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin ⟨23, "_"⟩ (.app (.var ⟨10, "length"⟩) (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [(⟨21, "has_two"⟩, has_two₂₁_fn.clos), (⟨10, "length"⟩, length₁₀_fn.clos), (⟨8, "both"⟩, both₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [has_two₂₁_fn, length₁₀_fn, both₈_fn]) ⟨⟨⟨trivial, both₈_body⟩, length₁₀_body⟩, has_two₂₁_body⟩ (top1_wp μ)
+  Holds.of_wp (S := .none) (Γ := [has_two₂₁_fn, length₁₀_fn, both₈_fn]) (.cons (.cons (.cons .nil both₈_body) length₁₀_body) has_two₂₁_body) (top1_wp μ)
