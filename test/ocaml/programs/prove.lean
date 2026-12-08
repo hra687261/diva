@@ -21,7 +21,7 @@ def sum_to₂₉_val : Value := .clos [] ⟨20, "n"⟩ (.letin ⟨21, "s"⟩ (.r
 /-- `let rec fact n = ...`, with its contract. -/
 def fact₃₀_fn : RecFun where
   name := ⟨30, "fact"⟩
-  f := some ⟨30, "fact"⟩
+  recursive := true
   x := ⟨31, "n"⟩
   body := (.ite (.binop .le (.var ⟨31, "n"⟩) (.int 1)) (.int 1) (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨31, "n"⟩) (.app (.var ⟨30, "fact"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨31, "n"⟩) (.int 1)) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
   ρ := [(⟨29, "sum_to"⟩, sum_to₂₉_val), (⟨19, "safe_head"⟩, safe_head₁₉_val), (⟨15, "head"⟩, head₁₅_val), (⟨6, "length"⟩, length₆_val)]

@@ -9,7 +9,7 @@ open Diva
 /-- `let Mylib.Util.next x = ...`, with its contract. -/
 def Mylib.Util.next₉_fn : RecFun where
   name := ⟨9, "Mylib.Util.next"⟩
-  f := none
+  recursive := false
   x := ⟨7, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.var ⟨6, "Base.Consts.one"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨6, "Base.Consts.one"⟩, (.int 1))]
@@ -36,7 +36,7 @@ theorem Mylib.Util.next₉_correct : Mylib.Util.next₉_fn.Meets :=
 /-- `let Mylib.Calc.twice x = ...`, with its contract. -/
 def Mylib.Calc.twice₁₂_fn : RecFun where
   name := ⟨12, "Mylib.Calc.twice"⟩
-  f := none
+  recursive := false
   x := ⟨11, "x"⟩
   body := (.app (.var ⟨9, "Mylib.Util.next"⟩) (.app (.var ⟨9, "Mylib.Util.next"⟩) (.var ⟨11, "x"⟩)))
   ρ := [(⟨9, "Mylib.Util.next"⟩, Mylib.Util.next₉_fn.clos), (⟨6, "Base.Consts.one"⟩, (.int 1))]

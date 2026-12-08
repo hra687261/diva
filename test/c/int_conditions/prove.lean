@@ -9,7 +9,7 @@ open Diva
 /-- `let inv d = ...`, with its contract. -/
 def inv₈_fn : RecFun where
   name := ⟨8, "inv"⟩
-  f := none
+  recursive := false
   x := ⟨6, "d"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 100) (.var ⟨6, "d"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -36,7 +36,7 @@ theorem inv₈_correct : inv₈_fn.Meets :=
 /-- `let one z = ...`, with its contract. -/
 def one₁₂_fn : RecFun where
   name := ⟨12, "one"⟩
-  f := none
+  recursive := false
   x := ⟨10, "z"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨10, "z"⟩) (.int 1)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨8, "inv"⟩, inv₈_fn.clos)]

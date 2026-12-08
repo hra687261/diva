@@ -9,7 +9,7 @@ open Diva
 /-- `let fold x = ...`, with its contract. -/
 def fold₈_fn : RecFun where
   name := ⟨8, "fold"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.ite (.binop .gt (.var ⟨6, "x"⟩) (.int 50)) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨6, "x"⟩) (.int 50)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨6, "x"⟩))
   ρ := []

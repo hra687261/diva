@@ -9,7 +9,7 @@ open Diva
 /-- `let rec count n = ...`, with its contract. -/
 def count₆_fn : RecFun where
   name := ⟨6, "count"⟩
-  f := some ⟨6, "count"⟩
+  recursive := true
   x := ⟨7, "n"⟩
   body := (.ite (.binop .le (.var ⟨7, "n"⟩) (.int 0)) (.int 0) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "_"⟩ .unit (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨6, "count"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨7, "n"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))))
   ρ := []
@@ -36,7 +36,7 @@ theorem count₆_correct : count₆_fn.Meets :=
 /-- `let sum2 n = ...`, with its contract. -/
 def sum2₁₅_fn : RecFun where
   name := ⟨15, "sum2"⟩
-  f := none
+  recursive := false
   x := ⟨13, "n"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨6, "count"⟩) (.var ⟨13, "n"⟩)) (.app (.var ⟨6, "count"⟩) (.var ⟨13, "n"⟩))) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨6, "count"⟩, count₆_fn.clos)]

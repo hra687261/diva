@@ -9,7 +9,7 @@ open Diva
 /-- `let max a b = ...`, with its contract. -/
 def max₈_fn : RecFun where
   name := ⟨8, "max"⟩
-  f := none
+  recursive := false
   x := ⟨6, "a"⟩
   rest := [⟨7, "b"⟩]
   body := (.ite (.binop .gt (.var ⟨6, "a"⟩) (.var ⟨7, "b"⟩)) (.var ⟨6, "a"⟩) (.var ⟨7, "b"⟩))

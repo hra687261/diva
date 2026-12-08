@@ -20,7 +20,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let sum n = ...`, with its contract. -/
 def sum₁₉_fn : RecFun where
   name := ⟨19, "sum"⟩
-  f := none
+  recursive := false
   x := ⟨6, "n"⟩
   body := (.letin ⟨7, "s"⟩ (.int 0) (.letin ⟨8, "i"⟩ (.int 0) (.letrec ⟨12, "%loop"⟩ ⟨13, "i"⟩ (.lam ⟨14, "s"⟩ (.ite (.binop .lt (.var ⟨13, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨16, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "s"⟩) (.var ⟨13, "i"⟩)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨18, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "i"⟩) (.int 1)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨18, "i"⟩)) (.var ⟨16, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "i"⟩ (.var ⟨13, "i"⟩) (.letin ⟨10, "s"⟩ (.var ⟨14, "s"⟩) (.var ⟨10, "s"⟩)))))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨8, "i"⟩)) (.var ⟨7, "s"⟩)))))
   ρ := []

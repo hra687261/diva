@@ -9,7 +9,7 @@ open Diva
 /-- `let rec sumsq n acc = ...`, with the contract that the analysis infers (`diva hints`). -/
 def sumsq₆_fn : RecFun where
   name := ⟨6, "sumsq"⟩
-  f := some ⟨6, "sumsq"⟩
+  recursive := true
   x := ⟨7, "n"⟩
   rest := [⟨8, "acc"⟩]
   body := (.ite (.binop .eq (.var ⟨7, "n"⟩) (.int 0)) (.var ⟨8, "acc"⟩) (.letin ⟨9, "acc"⟩ (.binop .add (.var ⟨8, "acc"⟩) (.binop .mul (.var ⟨7, "n"⟩) (.var ⟨7, "n"⟩))) (.ite (.binop .lt (.var ⟨9, "acc"⟩) (.int 0)) (.int 0) (.app (.app (.var ⟨6, "sumsq"⟩) (.binop .sub (.var ⟨7, "n"⟩) (.int 1))) (.var ⟨9, "acc"⟩)))))

@@ -20,7 +20,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let count n = ...`, with its contract. -/
 def count₁₄_fn : RecFun where
   name := ⟨14, "count"⟩
-  f := none
+  recursive := false
   x := ⟨6, "n"⟩
   body := (.letin ⟨7, "i"⟩ (.int 0) (.letrec ⟨10, "%loop"⟩ ⟨11, "i"⟩ (.ite (.binop .lt (.var ⟨11, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨13, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "i"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨13, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "i"⟩ (.var ⟨11, "i"⟩) (.var ⟨8, "i"⟩)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨7, "i"⟩))))
   ρ := []

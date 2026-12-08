@@ -9,7 +9,7 @@ open Diva
 /-- `let digit x = ...`, with its contract. -/
 def digit₇_fn : RecFun where
   name := ⟨7, "digit"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.binop .mod (.var ⟨6, "x"⟩) (.int 10))
   ρ := []
@@ -36,7 +36,7 @@ theorem digit₇_correct : digit₇_fn.Meets :=
 /-- `let dec x = ...`, with its contract. -/
 def dec₁₁_fn : RecFun where
   name := ⟨11, "dec"⟩
-  f := none
+  recursive := false
   x := ⟨9, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨9, "x"⟩) (.int 1)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int 0) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4294967295)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨7, "digit"⟩, digit₇_fn.clos)]

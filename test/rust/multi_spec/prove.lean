@@ -9,7 +9,7 @@ open Diva
 /-- `let lib::inc x = ...`, with its contract. -/
 def lib.inc₈_fn : RecFun where
   name := ⟨8, "lib::inc"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨6, "x"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -36,7 +36,7 @@ theorem lib.inc₈_correct : lib.inc₈_fn.Meets :=
 /-- `let next x = ...`, with its contract. -/
 def next₁₁_fn : RecFun where
   name := ⟨11, "next"⟩
-  f := none
+  recursive := false
   x := ⟨10, "x"⟩
   body := (.app (.var ⟨8, "lib::inc"⟩) (.var ⟨10, "x"⟩))
   ρ := [(⟨8, "lib::inc"⟩, lib.inc₈_fn.clos)]

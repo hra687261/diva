@@ -9,7 +9,7 @@ open Diva
 /-- `let square x = ...`, with its contract. -/
 def square₇_fn : RecFun where
   name := ⟨7, "square"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.binop .mul (.var ⟨6, "x"⟩) (.var ⟨6, "x"⟩))
   ρ := []

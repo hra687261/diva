@@ -20,7 +20,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let twice n = ...`, with its contract. -/
 def twice₁₇_fn : RecFun where
   name := ⟨17, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨6, "n"⟩
   body := (.letin ⟨7, "s"⟩ (.int 0) (.letin ⟨10, "%start"⟩ (.int 0) (.letin ⟨11, "%end"⟩ (.var ⟨6, "n"⟩) (.letrec ⟨12, "%loop"⟩ ⟨13, "i"⟩ (.lam ⟨14, "s"⟩ (.ite (.binop .lt (.var ⟨13, "i"⟩) (.var ⟨11, "%end"⟩)) (.letin ⟨16, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "s"⟩) (.int 2)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨12, "%loop"⟩) (.binop .add (.var ⟨13, "i"⟩) (.int 1))) (.var ⟨16, "s"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "s"⟩ (.var ⟨14, "s"⟩) (.var ⟨8, "s"⟩))))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨10, "%start"⟩)) (.var ⟨7, "s"⟩))))))
   ρ := []

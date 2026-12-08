@@ -9,7 +9,7 @@ open Diva
 /-- `let dec n = ...`, with its contract. -/
 def dec₈_fn : RecFun where
   name := ⟨8, "dec"⟩
-  f := none
+  recursive := false
   x := ⟨6, "n"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨6, "n"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -42,7 +42,7 @@ def even₁₀_group : Group := [
 /-- `let rec even n = ...`, with its contract. -/
 def even₁₀_fn : RecFun where
   name := ⟨10, "even"⟩
-  f := some ⟨10, "even"⟩
+  recursive := true
   x := ⟨12, "n"⟩
   body := (.ite (.binop .eq (.var ⟨12, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨11, "odd"⟩) (.app (.var ⟨8, "dec"⟩) (.var ⟨12, "n"⟩))))
   ρ := [(⟨8, "dec"⟩, dec₈_fn.clos)]
@@ -58,7 +58,7 @@ def even₁₀_fn : RecFun where
 /-- `let rec odd n = ...`, with its contract. -/
 def odd₁₁_fn : RecFun where
   name := ⟨11, "odd"⟩
-  f := some ⟨11, "odd"⟩
+  recursive := true
   x := ⟨14, "n"⟩
   body := (.ite (.binop .eq (.var ⟨14, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨10, "even"⟩) (.app (.var ⟨8, "dec"⟩) (.var ⟨14, "n"⟩))))
   ρ := [(⟨8, "dec"⟩, dec₈_fn.clos)]

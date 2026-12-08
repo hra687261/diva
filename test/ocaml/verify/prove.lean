@@ -10,7 +10,7 @@ open Diva
     says that `abs` doesn't fail on integers. -/
 def abs₈_fn : RecFun where
   name := ⟨8, "abs"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.int 0)) (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.var ⟨6, "x"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨6, "x"⟩))
   ρ := []
@@ -37,7 +37,7 @@ theorem abs₈_correct : abs₈_fn.Meets :=
 /-- `let dist a b = ...`, with its contract. -/
 def dist₁₂_fn : RecFun where
   name := ⟨12, "dist"⟩
-  f := none
+  recursive := false
   x := ⟨9, "a"⟩
   rest := [⟨10, "b"⟩]
   body := (.app (.var ⟨8, "abs"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨9, "a"⟩) (.var ⟨10, "b"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
@@ -65,7 +65,7 @@ theorem dist₁₂_correct : dist₁₂_fn.Meets :=
 /-- `let close a b d = ...`, with its contract. -/
 def close₁₇_fn : RecFun where
   name := ⟨17, "close"⟩
-  f := none
+  recursive := false
   x := ⟨14, "a"⟩
   rest := [⟨15, "b"⟩, ⟨16, "d"⟩]
   body := (.assert (.bool false))

@@ -9,7 +9,7 @@ open Diva
 /-- `let rec mul a b = ...`, with its contract. -/
 def mul₆_fn : RecFun where
   name := ⟨6, "mul"⟩
-  f := some ⟨6, "mul"⟩
+  recursive := true
   x := ⟨7, "a"⟩
   rest := [⟨8, "b"⟩]
   body := (.ite (.binop .le (.var ⟨8, "b"⟩) (.int 0)) (.int 0) (.binop .add (.var ⟨7, "a"⟩) (.app (.app (.var ⟨6, "mul"⟩) (.var ⟨7, "a"⟩)) (.binop .sub (.var ⟨8, "b"⟩) (.int 1)))))
@@ -37,7 +37,7 @@ theorem mul₆_correct : mul₆_fn.Meets :=
 /-- `let max a b = ...`, with its contract. -/
 def max₁₂_fn : RecFun where
   name := ⟨12, "max"⟩
-  f := none
+  recursive := false
   x := ⟨10, "a"⟩
   rest := [⟨11, "b"⟩]
   body := (.ite (.binop .lt (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩)) (.var ⟨11, "b"⟩) (.var ⟨10, "a"⟩))
@@ -65,7 +65,7 @@ theorem max₁₂_correct : max₁₂_fn.Meets :=
 /-- `let max3 a b c = ...`, with its contract. -/
 def max3₁₇_fn : RecFun where
   name := ⟨17, "max3"⟩
-  f := none
+  recursive := false
   x := ⟨14, "a"⟩
   rest := [⟨15, "b"⟩, ⟨16, "c"⟩]
   body := (.app (.app (.var ⟨12, "max"⟩) (.app (.app (.var ⟨12, "max"⟩) (.var ⟨14, "a"⟩)) (.var ⟨15, "b"⟩))) (.var ⟨16, "c"⟩))
@@ -93,7 +93,7 @@ theorem max3₁₇_correct : max3₁₇_fn.Meets :=
 /-- `let area w h = ...`, with its contract. -/
 def area₂₁_fn : RecFun where
   name := ⟨21, "area"⟩
-  f := none
+  recursive := false
   x := ⟨19, "w"⟩
   rest := [⟨20, "h"⟩]
   body := (.app (.app (.var ⟨6, "mul"⟩) (.app (.app (.var ⟨12, "max"⟩) (.var ⟨19, "w"⟩)) (.int 0))) (.var ⟨20, "h"⟩))

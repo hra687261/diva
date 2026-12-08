@@ -9,7 +9,7 @@ open Diva
 /-- `let check_range a = ...`, with its contract. -/
 def check_range₁₀_fn : RecFun where
   name := ⟨10, "check_range"⟩
-  f := none
+  recursive := false
   x := ⟨6, "a"⟩
   body := (.letin ⟨8, "b"⟩ (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨6, "a"⟩) (.int 1000)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨9, "_"⟩ (.assert (.binop .le (.var ⟨8, "b"⟩) (.int 100000))) .unit))
   ρ := []

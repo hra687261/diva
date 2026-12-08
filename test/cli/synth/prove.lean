@@ -9,7 +9,7 @@ open Diva
 /-- `let abs x = ...`, with its contract. -/
 def abs₇_fn : RecFun where
   name := ⟨7, "abs"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨6, "x"⟩)) (.var ⟨6, "x"⟩))
   ρ := []

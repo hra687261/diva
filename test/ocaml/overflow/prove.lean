@@ -9,7 +9,7 @@ open Diva
 /-- `let rec sum n = ...`, with its contract. -/
 def sum₆_fn : RecFun where
   name := ⟨6, "sum"⟩
-  f := some ⟨6, "sum"⟩
+  recursive := true
   x := ⟨7, "n"⟩
   body := (.ite (.binop .le (.var ⟨7, "n"⟩) (.int 0)) (.int 0) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "n"⟩) (.app (.var ⟨6, "sum"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨7, "n"⟩) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
   ρ := []

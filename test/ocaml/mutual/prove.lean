@@ -15,7 +15,7 @@ def even₆_group : Group := [
 /-- `let rec even n = ...`, with its contract. -/
 def even₆_fn : RecFun where
   name := ⟨6, "even"⟩
-  f := some ⟨6, "even"⟩
+  recursive := true
   x := ⟨8, "n"⟩
   body := (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.bool true) (.app (.var ⟨7, "odd"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨8, "n"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))
   ρ := []
@@ -31,7 +31,7 @@ def even₆_fn : RecFun where
 /-- `let rec odd n = ...`, with its contract. -/
 def odd₇_fn : RecFun where
   name := ⟨7, "odd"⟩
-  f := some ⟨7, "odd"⟩
+  recursive := true
   x := ⟨11, "n"⟩
   body := (.ite (.binop .eq (.var ⟨11, "n"⟩) (.int 0)) (.bool false) (.app (.var ⟨6, "even"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨11, "n"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))
   ρ := []

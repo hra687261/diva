@@ -9,7 +9,7 @@ open Diva
 /-- `let Util.next x = ...`, with its contract. -/
 def Util.next₈_fn : RecFun where
   name := ⟨8, "Util.next"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨6, "x"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []

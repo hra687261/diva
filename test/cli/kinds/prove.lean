@@ -9,7 +9,7 @@ open Diva
 /-- `let pick b x y = ...`, with its contract. -/
 def pick₉_fn : RecFun where
   name := ⟨9, "pick"⟩
-  f := none
+  recursive := false
   x := ⟨6, "b"⟩
   rest := [⟨7, "x"⟩, ⟨8, "y"⟩]
   body := (.ite (.var ⟨6, "b"⟩) (.var ⟨7, "x"⟩) (.var ⟨8, "y"⟩))
@@ -38,7 +38,7 @@ theorem pick₉_correct : pick₉_fn.Meets :=
 /-- `let negate b = ...`, with its contract. -/
 def negate₁₂_fn : RecFun where
   name := ⟨12, "negate"⟩
-  f := none
+  recursive := false
   x := ⟨11, "b"⟩
   body := (.ite (.var ⟨11, "b"⟩) (.bool false) (.bool true))
   ρ := [(⟨9, "pick"⟩, pick₉_fn.clos)]
@@ -66,7 +66,7 @@ theorem negate₁₂_correct : negate₁₂_fn.Meets :=
 /-- `let is_empty l = ...`, with its contract. -/
 def is_empty₁₇_fn : RecFun where
   name := ⟨17, "is_empty"⟩
-  f := none
+  recursive := false
   x := ⟨14, "l"⟩
   body := (.matchList (.var ⟨14, "l"⟩) (.bool true) ⟨15, "_"⟩ ⟨16, "_"⟩ (.bool false))
   ρ := [(⟨12, "negate"⟩, negate₁₂_fn.clos), (⟨9, "pick"⟩, pick₉_fn.clos)]
@@ -94,7 +94,7 @@ theorem is_empty₁₇_correct : is_empty₁₇_fn.Meets :=
 /-- `let at_least_two l = ...`, with its contract. -/
 def at_least_two₂₄_fn : RecFun where
   name := ⟨24, "at_least_two"⟩
-  f := none
+  recursive := false
   x := ⟨19, "l"⟩
   body := (.matchList (.var ⟨19, "l"⟩) (.int 0) ⟨20, "_"⟩ ⟨21, "t"⟩ (.matchList (.var ⟨21, "t"⟩) (.int 1) ⟨22, "_"⟩ ⟨23, "_"⟩ (.int 2)))
   ρ := [(⟨17, "is_empty"⟩, is_empty₁₇_fn.clos), (⟨12, "negate"⟩, negate₁₂_fn.clos), (⟨9, "pick"⟩, pick₉_fn.clos)]

@@ -9,7 +9,7 @@ open Diva
 /-- `let Lib.next x = ...`, with its contract. -/
 def Lib.next₉_fn : RecFun where
   name := ⟨9, "Lib.next"⟩
-  f := none
+  recursive := false
   x := ⟨7, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨6, "Lib.total"⟩, (.ref 0))]
@@ -39,7 +39,7 @@ def Lib.add₁₆_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨15, "_"⟩ (.
 /-- `let twice x = ...`, with its contract. -/
 def twice₁₈_fn : RecFun where
   name := ⟨18, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨17, "x"⟩
   body := (.app (.var ⟨9, "Lib.next"⟩) (.app (.var ⟨9, "Lib.next"⟩) (.var ⟨17, "x"⟩)))
   ρ := [(⟨16, "Lib.add"⟩, Lib.add₁₆_val), (⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))]

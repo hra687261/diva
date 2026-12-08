@@ -9,7 +9,7 @@ open Diva
 /-- `let f x = ...`, with its contract. -/
 def f₁₄_fn : RecFun where
   name := ⟨14, "f"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨7, "a"⟩ (.alloc 0 (.int 3) (.int 0)) (.letin ⟨8, "_"⟩ (.set (.var ⟨7, "a"⟩) (.int 0) (.int 1)) (.letin ⟨9, "_"⟩ (.set (.var ⟨7, "a"⟩) (.int 1) (.int 2)) (.letin ⟨10, "_"⟩ (.set (.var ⟨7, "a"⟩) (.int 2) (.int 3)) (.letin ⟨12, "_"⟩ (.letin ⟨11, "%i"⟩ (.int 1) (.set (.var ⟨7, "a"⟩) (.var ⟨11, "%i"⟩) (.var ⟨6, "x"⟩))) (.letin ⟨4, "%r"⟩ (.binop .add (.get (.var ⟨7, "a"⟩) (.int 0)) (.get (.var ⟨7, "a"⟩) (.int 1))) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))))))
   ρ := []
@@ -36,7 +36,7 @@ theorem f₁₄_correct : f₁₄_fn.Meets :=
 /-- `let g i = ...`, with its contract. -/
 def g₂₀_fn : RecFun where
   name := ⟨20, "g"⟩
-  f := none
+  recursive := false
   x := ⟨16, "i"⟩
   body := (.letin ⟨17, "a"⟩ (.alloc 1 (.int 3) (.int 0)) (.letin ⟨19, "_"⟩ (.letin ⟨18, "%i"⟩ (.var ⟨16, "i"⟩) (.set (.var ⟨17, "a"⟩) (.var ⟨18, "%i"⟩) (.int 7))) (.get (.var ⟨17, "a"⟩) (.var ⟨16, "i"⟩))))
   ρ := [(⟨14, "f"⟩, f₁₄_fn.clos)]
@@ -63,7 +63,7 @@ theorem g₂₀_correct : g₂₀_fn.Meets :=
 /-- `let h i = ...`, with its contract. -/
 def h₂₇_fn : RecFun where
   name := ⟨27, "h"⟩
-  f := none
+  recursive := false
   x := ⟨22, "i"⟩
   body := (.letin ⟨23, "a"⟩ (.alloc 2 (.int 3) (.int 0)) (.letin ⟨24, "_"⟩ (.set (.var ⟨23, "a"⟩) (.int 0) (.int 0)) (.letin ⟨25, "_"⟩ (.set (.var ⟨23, "a"⟩) (.int 1) (.int 0)) (.letin ⟨26, "_"⟩ (.set (.var ⟨23, "a"⟩) (.int 2) (.int 0)) (.get (.var ⟨23, "a"⟩) (.var ⟨22, "i"⟩))))))
   ρ := [(⟨20, "g"⟩, g₂₀_fn.clos), (⟨14, "f"⟩, f₁₄_fn.clos)]

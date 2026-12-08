@@ -9,7 +9,7 @@ open Diva
 /-- `let double x = ...`, with its contract. -/
 def double₇_fn : RecFun where
   name := ⟨7, "double"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.binop .add (.var ⟨6, "x"⟩) (.var ⟨6, "x"⟩))
   ρ := []
@@ -36,7 +36,7 @@ theorem double₇_correct : double₇_fn.Meets :=
 /-- `let quad x = ...`, with its contract. -/
 def quad₁₀_fn : RecFun where
   name := ⟨10, "quad"⟩
-  f := none
+  recursive := false
   x := ⟨9, "x"⟩
   body := (.app (.var ⟨7, "double"⟩) (.app (.var ⟨7, "double"⟩) (.var ⟨9, "x"⟩)))
   ρ := [(⟨7, "double"⟩, double₇_fn.clos)]

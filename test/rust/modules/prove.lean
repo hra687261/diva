@@ -9,7 +9,7 @@ open Diva
 /-- `let util::clamp x lo hi = ...`, with its contract. -/
 def util.clamp₉_fn : RecFun where
   name := ⟨9, "util::clamp"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   rest := [⟨7, "lo"⟩, ⟨8, "hi"⟩]
   body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.var ⟨7, "lo"⟩)) (.var ⟨7, "lo"⟩) (.ite (.binop .gt (.var ⟨6, "x"⟩) (.var ⟨8, "hi"⟩)) (.var ⟨8, "hi"⟩) (.var ⟨6, "x"⟩)))
@@ -37,7 +37,7 @@ theorem util.clamp₉_correct : util.clamp₉_fn.Meets :=
 /-- `let geometry::shapes::side x = ...`, with its contract. -/
 def geometry.shapes.side₁₂_fn : RecFun where
   name := ⟨12, "geometry::shapes::side"⟩
-  f := none
+  recursive := false
   x := ⟨11, "x"⟩
   body := (.app (.app (.app (.var ⟨9, "util::clamp"⟩) (.var ⟨11, "x"⟩)) (.int 0)) (.int 1000))
   ρ := [(⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)]
@@ -64,7 +64,7 @@ theorem geometry.shapes.side₁₂_correct : geometry.shapes.side₁₂_fn.Meets
 /-- `let geometry::doubled x = ...`, with its contract. -/
 def geometry.doubled₁₆_fn : RecFun where
   name := ⟨16, "geometry::doubled"⟩
-  f := none
+  recursive := false
   x := ⟨14, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨14, "x"⟩) (.int 2)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)]
@@ -91,7 +91,7 @@ theorem geometry.doubled₁₆_correct : geometry.doubled₁₆_fn.Meets :=
 /-- `let geometry::shapes::perimeter w h = ...`, with its contract. -/
 def geometry.shapes.perimeter₂₁_fn : RecFun where
   name := ⟨21, "geometry::shapes::perimeter"⟩
-  f := none
+  recursive := false
   x := ⟨18, "w"⟩
   rest := [⟨19, "h"⟩]
   body := (.app (.var ⟨16, "geometry::doubled"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨18, "w"⟩) (.var ⟨19, "h"⟩)) (.letin ⟨20, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))
@@ -119,7 +119,7 @@ theorem geometry.shapes.perimeter₂₁_correct : geometry.shapes.perimeter₂�
 /-- `let util::inner::helper x = ...`, with its contract. -/
 def util.inner.helper₂₄_fn : RecFun where
   name := ⟨24, "util::inner::helper"⟩
-  f := none
+  recursive := false
   x := ⟨23, "x"⟩
   body := (.var ⟨23, "x"⟩)
   ρ := [(⟨21, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₁_fn.clos), (⟨16, "geometry::doubled"⟩, geometry.doubled₁₆_fn.clos), (⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)]
@@ -146,7 +146,7 @@ theorem util.inner.helper₂₄_correct : util.inner.helper₂₄_fn.Meets :=
 /-- `let util::inner::twice x = ...`, with its contract. -/
 def util.inner.twice₂₈_fn : RecFun where
   name := ⟨28, "util::inner::twice"⟩
-  f := none
+  recursive := false
   x := ⟨26, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .mul (.app (.var ⟨24, "util::inner::helper"⟩) (.var ⟨26, "x"⟩)) (.int 2)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨24, "util::inner::helper"⟩, util.inner.helper₂₄_fn.clos), (⟨21, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₁_fn.clos), (⟨16, "geometry::doubled"⟩, geometry.doubled₁₆_fn.clos), (⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)]
@@ -173,7 +173,7 @@ theorem util.inner.twice₂₈_correct : util.inner.twice₂₈_fn.Meets :=
 /-- `let helper x = ...`, with its contract. -/
 def helper₃₂_fn : RecFun where
   name := ⟨32, "helper"⟩
-  f := none
+  recursive := false
   x := ⟨30, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨30, "x"⟩) (.int 1)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨28, "util::inner::twice"⟩, util.inner.twice₂₈_fn.clos), (⟨24, "util::inner::helper"⟩, util.inner.helper₂₄_fn.clos), (⟨21, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₁_fn.clos), (⟨16, "geometry::doubled"⟩, geometry.doubled₁₆_fn.clos), (⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)]

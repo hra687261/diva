@@ -20,7 +20,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let tick _ = ...`, with its contract. -/
 def tick₁₁_fn : RecFun where
   name := ⟨11, "tick"⟩
-  f := none
+  recursive := false
   x := ⟨8, "_"⟩
   body := (.letin ⟨10, "_"⟩ (.assign (.var ⟨6, "count"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "count"⟩)) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit)
   ρ := [(⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
@@ -47,7 +47,7 @@ theorem tick₁₁_correct : tick₁₁_fn.Meets :=
 /-- `let add v = ...`, with its contract. -/
 def add₁₆_fn : RecFun where
   name := ⟨16, "add"⟩
-  f := none
+  recursive := false
   x := ⟨13, "v"⟩
   body := (.letin ⟨15, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨7, "total"⟩)) (.var ⟨13, "v"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.deref (.var ⟨7, "total"⟩)))
   ρ := [(⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
@@ -74,7 +74,7 @@ theorem add₁₆_correct : add₁₆_fn.Meets :=
 /-- `let reset _ = ...`, with its contract. -/
 def reset₂₇_fn : RecFun where
   name := ⟨27, "reset"⟩
-  f := none
+  recursive := false
   x := ⟨18, "_"⟩
   body := (.letrec ⟨21, "%loop"⟩ ⟨22, "_"⟩ (.ite (.binop .ne (.deref (.var ⟨7, "total"⟩)) (.int 0)) (.letin ⟨26, "_"⟩ (.ite (.binop .gt (.deref (.var ⟨7, "total"⟩)) (.int 0)) (.letin ⟨24, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.deref (.var ⟨7, "total"⟩)) (.int 1)) (.letin ⟨23, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit) (.letin ⟨25, "_"⟩ (.assign (.var ⟨7, "total"⟩) (.int 0)) .unit)) (.app (.var ⟨21, "%loop"⟩) .unit)) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨19, "_"⟩ .unit .unit))) (.app (.var ⟨21, "%loop"⟩) .unit))
   ρ := [(⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]
@@ -101,7 +101,7 @@ theorem reset₂₇_correct : reset₂₇_fn.Meets :=
 /-- `let twice _ = ...`, with its contract. -/
 def twice₃₂_fn : RecFun where
   name := ⟨32, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨29, "_"⟩
   body := (.letin ⟨30, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) (.letin ⟨31, "_"⟩ (.app (.var ⟨11, "tick"⟩) .unit) .unit))
   ρ := [(⟨27, "reset"⟩, reset₂₇_fn.clos), (⟨16, "add"⟩, add₁₆_fn.clos), (⟨11, "tick"⟩, tick₁₁_fn.clos), (⟨7, "total"⟩, (.ref 1)), (⟨6, "count"⟩, (.ref 0))]

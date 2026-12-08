@@ -9,7 +9,7 @@ open Diva
 /-- `let inc x = ...`, with its contract. -/
 def inc₈_fn : RecFun where
   name := ⟨8, "inc"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨6, "x"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -37,7 +37,7 @@ theorem inc₈_correct : inc₈_fn.Meets :=
     says that `double` doesn't fail on integers. -/
 def double₁₂_fn : RecFun where
   name := ⟨12, "double"⟩
-  f := none
+  recursive := false
   x := ⟨10, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨10, "x"⟩) (.var ⟨10, "x"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨8, "inc"⟩, inc₈_fn.clos)]
@@ -64,7 +64,7 @@ theorem double₁₂_correct : double₁₂_fn.Meets :=
 /-- `let quad x = ...`, with its contract. -/
 def quad₁₄_fn : RecFun where
   name := ⟨14, "quad"⟩
-  f := none
+  recursive := false
   x := ⟨13, "x"⟩
   body := (.app (.var ⟨12, "double"⟩) (.app (.var ⟨12, "double"⟩) (.app (.var ⟨8, "inc"⟩) (.var ⟨13, "x"⟩))))
   ρ := [(⟨12, "double"⟩, double₁₂_fn.clos), (⟨8, "inc"⟩, inc₈_fn.clos)]

@@ -9,7 +9,7 @@ open Diva
 /-- `let next x = ...`, with its contract. -/
 def next₈_fn : RecFun where
   name := ⟨8, "next"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨6, "x"⟩) (.int 1)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -36,7 +36,7 @@ theorem next₈_correct : next₈_fn.Meets :=
 /-- `let ratio d = ...`, with its contract. -/
 def ratio₁₂_fn : RecFun where
   name := ⟨12, "ratio"⟩
-  f := none
+  recursive := false
   x := ⟨10, "d"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 100) (.var ⟨10, "d"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨8, "next"⟩, next₈_fn.clos)]

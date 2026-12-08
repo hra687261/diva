@@ -25,7 +25,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let halve x = ...`, with its contract. -/
 def halve₁₃_fn : RecFun where
   name := ⟨13, "halve"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letrec ⟨9, "%loop"⟩ ⟨10, "x"⟩ (.ite (.binop .gt (.var ⟨10, "x"⟩) (.int 0)) (.letin ⟨12, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .div (.var ⟨10, "x"⟩) (.int 2)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨9, "%loop"⟩) (.var ⟨12, "x"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨7, "x"⟩ (.var ⟨10, "x"⟩) (.var ⟨7, "x"⟩)))) (.app (.var ⟨9, "%loop"⟩) (.var ⟨6, "x"⟩)))
   ρ := []
@@ -52,7 +52,7 @@ theorem halve₁₃_correct : halve₁₃_fn.Meets :=
 /-- `let grow x = ...`, with its contract. -/
 def grow₂₂_fn : RecFun where
   name := ⟨22, "grow"⟩
-  f := none
+  recursive := false
   x := ⟨15, "x"⟩
   body := (.letrec ⟨18, "%loop"⟩ ⟨19, "x"⟩ (.ite (.ite (.binop .gt (.var ⟨19, "x"⟩) (.int 0)) (.binop .lt (.var ⟨19, "x"⟩) (.int 1000)) (.bool false)) (.letin ⟨21, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨19, "x"⟩) (.int 2)) (.letin ⟨20, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨18, "%loop"⟩) (.var ⟨21, "x"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨16, "x"⟩ (.var ⟨19, "x"⟩) (.var ⟨16, "x"⟩)))) (.app (.var ⟨18, "%loop"⟩) (.var ⟨15, "x"⟩)))
   ρ := [(⟨13, "halve"⟩, halve₁₃_fn.clos)]

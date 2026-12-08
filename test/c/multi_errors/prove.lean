@@ -9,7 +9,7 @@ open Diva
 /-- `let twice x = ...`, with its contract. -/
 def twice₉_fn : RecFun where
   name := ⟨9, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨7, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.var ⟨7, "x"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨6, "total"⟩, (.ref 0))]
@@ -36,7 +36,7 @@ theorem twice₉_correct : twice₉_fn.Meets :=
 /-- `let ratio n d = ...`, with its contract. -/
 def ratio₁₆_fn : RecFun where
   name := ⟨16, "ratio"⟩
-  f := none
+  recursive := false
   x := ⟨11, "n"⟩
   rest := [⟨12, "d"⟩]
   body := (.letin ⟨14, "_"⟩ (.assign (.var ⟨6, "total"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "total"⟩)) (.var ⟨11, "n"⟩)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨4, "%r"⟩ (.binop .div (.var ⟨11, "n"⟩) (.var ⟨12, "d"⟩)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))

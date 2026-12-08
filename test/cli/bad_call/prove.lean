@@ -9,7 +9,7 @@ open Diva
 /-- `let inv x = ...`, with its contract. -/
 def inv₇_fn : RecFun where
   name := ⟨7, "inv"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.binop .div (.int 100) (.var ⟨6, "x"⟩))
   ρ := []

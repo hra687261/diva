@@ -9,7 +9,7 @@ open Diva
 /-- `let twice x = ...`, with its contract. -/
 def twice₈_fn : RecFun where
   name := ⟨8, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨6, "x"⟩) (.int 2)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -36,7 +36,7 @@ theorem twice₈_correct : twice₈_fn.Meets :=
 /-- `let max a b = ...`, with its contract. -/
 def max₁₂_fn : RecFun where
   name := ⟨12, "max"⟩
-  f := none
+  recursive := false
   x := ⟨10, "a"⟩
   rest := [⟨11, "b"⟩]
   body := (.ite (.binop .gt (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩)) (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩))

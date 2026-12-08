@@ -9,7 +9,7 @@ open Diva
 /-- `let add x = ...`, with its contract. -/
 def add₉_fn : RecFun where
   name := ⟨9, "add"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.letin ⟨7, "r"⟩ (.ref 0 (.int 1)) (.letin ⟨8, "_"⟩ (.assign (.var ⟨7, "r"⟩) (.binop .add (.deref (.var ⟨7, "r"⟩)) (.var ⟨6, "x"⟩))) (.deref (.var ⟨7, "r"⟩))))
   ρ := []

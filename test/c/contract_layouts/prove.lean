@@ -9,7 +9,7 @@ open Diva
 /-- `let line_comments y = ...`, with its contract. -/
 def line_comments₈_fn : RecFun where
   name := ⟨8, "line_comments"⟩
-  f := none
+  recursive := false
   x := ⟨6, "y"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨6, "y"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
@@ -36,7 +36,7 @@ theorem line_comments₈_correct : line_comments₈_fn.Meets :=
 /-- `let comment_after z = ...`, with its contract. -/
 def comment_after₁₂_fn : RecFun where
   name := ⟨12, "comment_after"⟩
-  f := none
+  recursive := false
   x := ⟨10, "z"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨10, "z"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨8, "line_comments"⟩, line_comments₈_fn.clos)]
@@ -63,7 +63,7 @@ theorem comment_after₁₂_correct : comment_after₁₂_fn.Meets :=
 /-- `let on_prototype x = ...`, with its contract. -/
 def on_prototype₁₆_fn : RecFun where
   name := ⟨16, "on_prototype"⟩
-  f := none
+  recursive := false
   x := ⟨14, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .div (.int 10) (.var ⟨14, "x"⟩)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨12, "comment_after"⟩, comment_after₁₂_fn.clos), (⟨8, "line_comments"⟩, line_comments₈_fn.clos)]

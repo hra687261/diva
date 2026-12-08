@@ -60,21 +60,20 @@ abbrev Contracts := Var → Option (Env → FunSpec)
 
 /-- No function has a contract. -/
 def Contracts.none : Contracts := fun _ => Option.none
-
 /-- A function named `name`, with the parameters `x` and `rest`, defined in the
-    environment `ρ`, with its contract `spec`. `f` is `some name` for
-    `let rec name x ... = body`, and `none` for `let name x ... = body` (a function
+    environment `ρ`, with its contract `spec`. `recursive` is `true` for
+    `let rec name x ... = body`, and `false` for `let name x ... = body` (a function
     that can't call itself). `let f x y = body` is `let f x = fun y -> body`.
     `group`: the group of the closure (`let rec ... and ...`). -/
 structure RecFun where
   name : Var
-  f : Option Var
+  recursive : Bool
   x : Var
   rest : List Var := []
   body : Expr
   ρ : Env
   spec : FunSpec
-  group : Group := f.toList.map fun f => (f, x, lams rest body)
+  group : Group := if recursive then [(name, x, lams rest body)] else []
 
 /-- The value of the function `g`: its closure. -/
 def RecFun.clos (g : RecFun) : Value := .clos g.group g.x (lams g.rest g.body) g.ρ
@@ -186,7 +185,7 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   -- `e₂` runs with `f` defined. `let rec f x y = b` is `let rec f x = fun y -> b`.
   | Γ, .letrec f x body e₂, K, ρ, μ =>
     ∃ c, S f = some c ∧
-      let g : RecFun := ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩
+      let g : RecFun := ⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩
       (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv [(f, x, body)] x body ρ va) body
         else ∀ μ₁, (c ρ).pre [va] μ₁ →
           wp S (g :: Γ) body (fun c' μ₂ => (c ρ).post [va] μ₁ c'.value μ₂)
@@ -308,10 +307,10 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
 /-- The proof obligation of `let rec f x = body` in `wp` gives `BodyOk` for `f`, as a `RecFun`. -/
 theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : Var} {body : Expr}
     {ρ : Env} {sp : FunSpec}
-    (h : ∀ va, wpBody S (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) sp
+    (h : ∀ va, wpBody S (⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) sp
       [va] (callEnv [(f, x, body)] x body ρ va) body) :
-    RecFun.BodyOk ⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ S
-      (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) := by
+    RecFun.BodyOk ⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ S
+      (⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) := by
   intro v
   simp only [RecFun.env₁, lams_splitLams]
   exact RecFun.bodyFrom_of_wpBody body (h v) rfl
@@ -521,7 +520,7 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     obtain ⟨c, _, hbody, he⟩ := hw
     -- `f` meets its contract, so `Γ` with `f` is verified
     have hv' : Verified S
-        (⟨f, some f, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩ :: Γ) :=
+        (⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩ :: Γ) :=
       Verified.cons hv (RecFun.bodyOk_of_wp hbody)
     exact ih _ K hv' he
   | app _ _ hb ihf iha ihb =>

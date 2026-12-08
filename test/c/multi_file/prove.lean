@@ -9,7 +9,7 @@ open Diva
 /-- `let next x = ...`, with its contract. -/
 def next₉_fn : RecFun where
   name := ⟨9, "next"⟩
-  f := none
+  recursive := false
   x := ⟨7, "x"⟩
   body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := [(⟨6, "count"⟩, (.ref 0))]
@@ -36,7 +36,7 @@ theorem next₉_correct : next₉_fn.Meets :=
 /-- `let tick _ = ...`, with its contract. -/
 def tick₁₄_fn : RecFun where
   name := ⟨14, "tick"⟩
-  f := none
+  recursive := false
   x := ⟨11, "_"⟩
   body := (.letin ⟨13, "_"⟩ (.assign (.var ⟨6, "count"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.deref (.var ⟨6, "count"⟩)) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit)
   ρ := [(⟨9, "next"⟩, next₉_fn.clos), (⟨6, "count"⟩, (.ref 0))]

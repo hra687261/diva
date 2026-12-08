@@ -50,7 +50,7 @@ def loopContracts : Contracts := fun f => match f.id with
 /-- `let count n = ...`, with its contract. -/
 def count₁₄_fn : RecFun where
   name := ⟨14, "count"⟩
-  f := none
+  recursive := false
   x := ⟨6, "n"⟩
   body := (.letin ⟨7, "i"⟩ (.int 0) (.letrec ⟨10, "%loop"⟩ ⟨11, "i"⟩ (.ite (.binop .lt (.var ⟨11, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨13, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "i"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨13, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "i"⟩ (.var ⟨11, "i"⟩) (.var ⟨8, "i"⟩)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨7, "i"⟩))))
   ρ := []
@@ -77,7 +77,7 @@ theorem count₁₄_correct : count₁₄_fn.Meets :=
 /-- `let twice n = ...`, with its contract. -/
 def twice₂₇_fn : RecFun where
   name := ⟨27, "twice"⟩
-  f := none
+  recursive := false
   x := ⟨16, "n"⟩
   body := (.letin ⟨17, "s"⟩ (.int 0) (.letin ⟨20, "%start"⟩ (.int 0) (.letin ⟨21, "%end"⟩ (.var ⟨16, "n"⟩) (.letrec ⟨22, "%loop"⟩ ⟨23, "i"⟩ (.lam ⟨24, "s"⟩ (.ite (.binop .lt (.var ⟨23, "i"⟩) (.var ⟨21, "%end"⟩)) (.letin ⟨26, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨24, "s"⟩) (.int 2)) (.letin ⟨25, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨22, "%loop"⟩) (.binop .add (.var ⟨23, "i"⟩) (.int 1))) (.var ⟨26, "s"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨18, "s"⟩ (.var ⟨24, "s"⟩) (.var ⟨18, "s"⟩))))) (.app (.app (.var ⟨22, "%loop"⟩) (.var ⟨20, "%start"⟩)) (.var ⟨17, "s"⟩))))))
   ρ := [(⟨14, "count"⟩, count₁₄_fn.clos)]
@@ -104,7 +104,7 @@ theorem twice₂₇_correct : twice₂₇_fn.Meets :=
 /-- `let down n = ...`, with its contract. -/
 def down₃₆_fn : RecFun where
   name := ⟨36, "down"⟩
-  f := none
+  recursive := false
   x := ⟨29, "n"⟩
   body := (.letrec ⟨32, "%loop"⟩ ⟨33, "n"⟩ (.ite (.binop .gt (.var ⟨33, "n"⟩) (.int 0)) (.letin ⟨35, "n"⟩ (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨33, "n"⟩) (.int 1)) (.letin ⟨34, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨32, "%loop"⟩) (.var ⟨35, "n"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨30, "n"⟩ (.var ⟨33, "n"⟩) (.var ⟨30, "n"⟩)))) (.app (.var ⟨32, "%loop"⟩) (.var ⟨29, "n"⟩)))
   ρ := [(⟨27, "twice"⟩, twice₂₇_fn.clos), (⟨14, "count"⟩, count₁₄_fn.clos)]
@@ -131,7 +131,7 @@ theorem down₃₆_correct : down₃₆_fn.Meets :=
 /-- `let tens n = ...`, with its contract. -/
 def tens₅₄_fn : RecFun where
   name := ⟨54, "tens"⟩
-  f := none
+  recursive := false
   x := ⟨38, "n"⟩
   body := (.letin ⟨39, "s"⟩ (.int 0) (.letin ⟨42, "%start"⟩ (.int 0) (.letin ⟨43, "%end"⟩ (.var ⟨38, "n"⟩) (.letrec ⟨44, "%loop"⟩ ⟨45, "i"⟩ (.lam ⟨46, "s"⟩ (.ite (.binop .lt (.var ⟨45, "i"⟩) (.var ⟨43, "%end"⟩)) (.letin ⟨47, "%start"⟩ (.int 0) (.letin ⟨48, "%end"⟩ (.int 10) (.letrec ⟨49, "%loop"⟩ ⟨50, "j"⟩ (.lam ⟨51, "s"⟩ (.ite (.binop .lt (.var ⟨50, "j"⟩) (.var ⟨48, "%end"⟩)) (.letin ⟨53, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨51, "s"⟩) (.int 1)) (.letin ⟨52, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨49, "%loop"⟩) (.binop .add (.var ⟨50, "j"⟩) (.int 1))) (.var ⟨53, "s"⟩))) (.app (.app (.var ⟨44, "%loop"⟩) (.binop .add (.var ⟨45, "i"⟩) (.int 1))) (.var ⟨51, "s"⟩)))) (.app (.app (.var ⟨49, "%loop"⟩) (.var ⟨47, "%start"⟩)) (.var ⟨46, "s"⟩))))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨40, "s"⟩ (.var ⟨46, "s"⟩) (.var ⟨40, "s"⟩))))) (.app (.app (.var ⟨44, "%loop"⟩) (.var ⟨42, "%start"⟩)) (.var ⟨39, "s"⟩))))))
   ρ := [(⟨36, "down"⟩, down₃₆_fn.clos), (⟨27, "twice"⟩, twice₂₇_fn.clos), (⟨14, "count"⟩, count₁₄_fn.clos)]
@@ -159,7 +159,7 @@ theorem tens₅₄_correct : tens₅₄_fn.Meets :=
     says that `steps` doesn't fail on integers. -/
 def steps₆₄_fn : RecFun where
   name := ⟨64, "steps"⟩
-  f := none
+  recursive := false
   x := ⟨56, "n"⟩
   body := (.letin ⟨57, "i"⟩ (.int 0) (.letrec ⟨60, "%loop"⟩ ⟨61, "i"⟩ (.ite (.ite (.binop .lt (.var ⟨61, "i"⟩) (.var ⟨56, "n"⟩)) (.binop .lt (.var ⟨61, "i"⟩) (.int 100)) (.bool false)) (.letin ⟨63, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨61, "i"⟩) (.int 1)) (.letin ⟨62, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨60, "%loop"⟩) (.var ⟨63, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨58, "i"⟩ (.var ⟨61, "i"⟩) (.var ⟨58, "i"⟩)))) (.app (.var ⟨60, "%loop"⟩) (.var ⟨57, "i"⟩))))
   ρ := [(⟨54, "tens"⟩, tens₅₄_fn.clos), (⟨36, "down"⟩, down₃₆_fn.clos), (⟨27, "twice"⟩, twice₂₇_fn.clos), (⟨14, "count"⟩, count₁₄_fn.clos)]

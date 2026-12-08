@@ -15,7 +15,7 @@ def ping₆_group : Group := [
 /-- `let rec ping n = ...`, with its contract. -/
 def ping₆_fn : RecFun where
   name := ⟨6, "ping"⟩
-  f := some ⟨6, "ping"⟩
+  recursive := true
   x := ⟨8, "n"⟩
   body := (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨7, "pong"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨8, "n"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩)))))
   ρ := []
@@ -31,7 +31,7 @@ def ping₆_fn : RecFun where
 /-- `let rec pong n = ...`, with its contract. -/
 def pong₇_fn : RecFun where
   name := ⟨7, "pong"⟩
-  f := some ⟨7, "pong"⟩
+  recursive := true
   x := ⟨11, "n"⟩
   body := (.ite (.binop .eq (.var ⟨11, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨6, "ping"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨11, "n"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩)))))
   ρ := []

@@ -9,7 +9,7 @@ open Diva
 /-- `let low x = ...`, with its contract. -/
 def low₈_fn : RecFun where
   name := ⟨8, "low"⟩
-  f := none
+  recursive := false
   x := ⟨7, "x"⟩
   body := (.binop .mod (.binop .add (.binop .mod (.var ⟨7, "x"⟩) (.int 256)) (.int 256)) (.int 256))
   ρ := [(⟨6, "big"⟩, (.ref 0))]

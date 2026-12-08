@@ -15,7 +15,7 @@ def ping₆_group : Group := [
 /-- `let rec ping n = ...`, with its contract. -/
 def ping₆_fn : RecFun where
   name := ⟨6, "ping"⟩
-  f := some ⟨6, "ping"⟩
+  recursive := true
   x := ⟨8, "n"⟩
   body := (.ite (.binop .le (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨7, "pong"⟩) (.binop .sub (.var ⟨8, "n"⟩) (.int 1)))))
   ρ := []
@@ -31,7 +31,7 @@ def ping₆_fn : RecFun where
 /-- `let rec pong n = ...`, with its contract. -/
 def pong₇_fn : RecFun where
   name := ⟨7, "pong"⟩
-  f := some ⟨7, "pong"⟩
+  recursive := true
   x := ⟨10, "n"⟩
   body := (.ite (.binop .le (.var ⟨10, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨6, "ping"⟩) (.binop .sub (.var ⟨10, "n"⟩) (.int 1)))))
   ρ := []

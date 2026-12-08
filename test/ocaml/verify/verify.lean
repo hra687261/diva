@@ -9,7 +9,7 @@ open Diva
 /-- `let abs x = ...`, with its contract. -/
 def abs₈_fn : RecFun where
   name := ⟨8, "abs"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.int 0)) (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.var ⟨6, "x"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨6, "x"⟩))
   ρ := []
@@ -36,7 +36,7 @@ theorem abs₈_correct : abs₈_fn.Meets :=
 /-- `let dist a b = ...`, with its contract. -/
 def dist₁₃_fn : RecFun where
   name := ⟨13, "dist"⟩
-  f := none
+  recursive := false
   x := ⟨10, "a"⟩
   rest := [⟨11, "b"⟩]
   body := (.app (.var ⟨8, "abs"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨10, "a"⟩) (.var ⟨11, "b"⟩)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
@@ -64,7 +64,7 @@ theorem dist₁₃_correct : dist₁₃_fn.Meets :=
 /-- `let close a b d = ...`, with its contract. -/
 def close₁₈_fn : RecFun where
   name := ⟨18, "close"⟩
-  f := none
+  recursive := false
   x := ⟨15, "a"⟩
   rest := [⟨16, "b"⟩, ⟨17, "d"⟩]
   body := (.binop .le (.app (.app (.var ⟨13, "dist"⟩) (.var ⟨15, "a"⟩)) (.var ⟨16, "b"⟩)) (.var ⟨17, "d"⟩))

@@ -9,7 +9,7 @@ open Diva
 /-- `let both a b = ...`, with its contract. -/
 def both₈_fn : RecFun where
   name := ⟨8, "both"⟩
-  f := none
+  recursive := false
   x := ⟨6, "a"⟩
   rest := [⟨7, "b"⟩]
   body := (.ite (.var ⟨6, "a"⟩) (.var ⟨7, "b"⟩) (.bool false))
@@ -39,7 +39,7 @@ theorem both₈_correct : both₈_fn.Meets :=
 /-- `let rec length l = ...`, with its contract. -/
 def length₁₀_fn : RecFun where
   name := ⟨10, "length"⟩
-  f := some ⟨10, "length"⟩
+  recursive := true
   x := ⟨11, "l"⟩
   body := (.matchList (.var ⟨11, "l"⟩) (.int 0) ⟨12, "_"⟩ ⟨13, "t"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.int 1) (.app (.var ⟨10, "length"⟩) (.var ⟨13, "t"⟩))) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
   ρ := [(⟨8, "both"⟩, both₈_fn.clos)]
@@ -67,7 +67,7 @@ theorem length₁₀_correct : length₁₀_fn.Meets :=
 /-- `let has_two l = ...`, with its contract. -/
 def has_two₂₁_fn : RecFun where
   name := ⟨21, "has_two"⟩
-  f := none
+  recursive := false
   x := ⟨16, "l"⟩
   body := (.matchList (.var ⟨16, "l"⟩) (.bool false) ⟨17, "_"⟩ ⟨18, "%t1"⟩ (.matchList (.var ⟨18, "%t1"⟩) (.bool false) ⟨19, "_"⟩ ⟨20, "_"⟩ (.bool true)))
   ρ := [(⟨10, "length"⟩, length₁₀_fn.clos), (⟨8, "both"⟩, both₈_fn.clos)]

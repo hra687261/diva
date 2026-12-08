@@ -443,8 +443,8 @@ structure Fn where
   /-- The Lean name of `f` (`declName`). -/
   n : String
   f : Var
-  /-- `some f` if `f` can call itself. -/
-  recName : Option Var
+  /-- `f` can call itself: it is defined by `let rec`. -/
+  recursive : Bool
   /-- The first parameter of `f`. -/
   x : Var
   /-- The body of `f`, after `x`. -/
@@ -553,7 +553,7 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
   let spec ← funSpec fn.f xs sp (unitResult := givesUnit inner) (gs := st.globals)
     (writes := writes st.fnWrites fn.body)
-  let kw := if fn.recName.isSome then "let rec" else "let"
+  let kw := if fn.recursive then "let rec" else "let"
   let restField := if rest.isEmpty then ""
     else s!"\n  rest := [{", ".intercalate (rest.map Cert.var)}]"
   let groupField := match group with
@@ -567,7 +567,7 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
   return s!"/-- `{kw} {fn.f} {" ".intercalate (xs.map (·.name))} = ...`, {what}. -/
 def {fn.n}_fn : RecFun where
   name := {Cert.var fn.f}
-  f := {match fn.recName with | some s => s!"some {Cert.var s}" | none => "none"}
+  recursive := {fn.recursive}
   x := {Cert.var fn.x}{restField}
   body := {Cert.expr inner}
   ρ := {env}
@@ -605,7 +605,7 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
   let (rest, inner) := splitLams body
   let xs := x :: rest
   let typed := typedSpec sp xs info.params info.result
-  let b : Binding := if fn.recName.isSome then .recFn f x body else .val f (.lam x body)
+  let b : Binding := if fn.recursive then .recFn f x body else .val f (.lam x body)
   let kinds := typed.kindOf
   let parts := (none, Thm.safe f) :: typed.ensures.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
@@ -753,16 +753,16 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
     let text ← fnDef st fn env gname
     return ({ st with out := st.out.push text, defs := (n ++ "_fn") :: st.defs },
       some s!"{n}_fn.clos", some fn)
-  -- the function: its name if it can call itself, its parameter, and its body
-  let fnInfo : Option (Option Var × Var × Expr) := match b with
-    | .recFn f x body | .recAnd f x body => some (some f, x, body)
-    | .val _ (.lam x body) => some (none, x, body)
+  -- the function: whether it can call itself, its parameter, and its body
+  let fnInfo : Option (Bool × Var × Expr) := match b with
+    | .recFn _ x body | .recAnd _ x body => some (true, x, body)
+    | .val _ (.lam x body) => some (false, x, body)
     | .val _ _ => none
   let loops (body : Expr) : Bool := !(cLoops info.loops.unzip.1 body).isEmpty
   match fnInfo, sp with
   | none, some _ => throw s!"`{f}` has a contract but isn't a function"
   | none, none => return (st, sc.value.bind valueTerm, none)
-  | some (recName, x, body), sp =>
+  | some (recursive, x, body), sp =>
     match envTerm before, sp with
     | .error y, some _ =>
       let before := if y.anonymous then "an expression `;; ...` comes before it"
@@ -770,18 +770,18 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
       throw s!"`{f}` has a contract, but {before}: not supported yet"
     | .error _, none => return (st, none, none)
     | .ok env, some sp =>
-      withFn { n, f, recName, x, body, sp, inferred := inferred.contains f, loops := loops body, info }
+      withFn { n, f, recursive, x, body, sp, inferred := inferred.contains f, loops := loops body, info }
         env
     | .ok env, none =>
       if called.contains f || !info.invariants.isEmpty then
-        withFn { n, f, recName, x, body, sp := Spec.empty, empty := true, loops := loops body, info } env
+        withFn { n, f, recursive, x, body, sp := Spec.empty, empty := true, loops := loops body, info } env
       else
         -- the group of the closure: the group of `let rec ... and ...`, or the function
         -- itself if it is recursive
-        let group : String := match gname, recName with
+        let group : String := match gname, recursive with
           | some g, _ => g
-          | none, some s => s!"[({Cert.var s}, {Cert.var x}, {Cert.expr body})]"
-          | none, none => "[]"
+          | none, true => s!"[({Cert.var f}, {Cert.var x}, {Cert.expr body})]"
+          | none, false => "[]"
         let text := s!"/-- `{f}`, which has no contract. -/
 def {n}_val : Value := .clos {group} {Cert.var x} {Cert.expr body} {env}
 "

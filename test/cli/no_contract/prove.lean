@@ -10,7 +10,7 @@ open Diva
     says that `half` doesn't fail on integers. -/
 def half₇_fn : RecFun where
   name := ⟨7, "half"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.binop .div (.var ⟨6, "x"⟩) (.int 2))
   ρ := []
@@ -38,7 +38,7 @@ theorem half₇_correct : half₇_fn.Meets :=
     says that `inv` doesn't fail on integers. -/
 def inv₉_fn : RecFun where
   name := ⟨9, "inv"⟩
-  f := none
+  recursive := false
   x := ⟨8, "x"⟩
   body := (.binop .div (.int 100) (.var ⟨8, "x"⟩))
   ρ := [(⟨7, "half"⟩, half₇_fn.clos)]
@@ -68,7 +68,7 @@ def unused₁₁_val : Value := .clos [] ⟨10, "x"⟩ (.binop .div (.int 1) (.i
 /-- `let f x = ...`, with its contract. -/
 def f₁₃_fn : RecFun where
   name := ⟨13, "f"⟩
-  f := none
+  recursive := false
   x := ⟨12, "x"⟩
   body := (.binop .add (.app (.var ⟨7, "half"⟩) (.var ⟨12, "x"⟩)) (.app (.var ⟨9, "inv"⟩) (.var ⟨12, "x"⟩)))
   ρ := [(⟨11, "unused"⟩, unused₁₁_val), (⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)]

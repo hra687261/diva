@@ -9,7 +9,7 @@ open Diva
 /-- `let clamp x = ...`, with its contract. -/
 def clamp₇_fn : RecFun where
   name := ⟨7, "clamp"⟩
-  f := none
+  recursive := false
   x := ⟨6, "x"⟩
   body := (.ite (.binop .lt (.var ⟨6, "x"⟩) (.int 0)) (.int 0) (.ite (.binop .gt (.var ⟨6, "x"⟩) (.int 100)) (.int 100) (.var ⟨6, "x"⟩)))
   ρ := []
