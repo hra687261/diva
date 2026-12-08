@@ -918,7 +918,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
       match Acsl.parse f names text off with
       | .ok sp =>
         -- a `void` function gives no result
-        if resultType == "void" && (sp.ensures.flatMap TermOf.vars).contains sp.result then
+        if resultType == "void" && (sp.ensures.flatMap (·.term.vars)).contains sp.result then
           throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
         pure (some sp)
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")

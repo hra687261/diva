@@ -80,16 +80,7 @@ and desc =
    ([base]). *)
 type contract = string * int option
 
-(* A top-level item, with its contract, if it has one. *)
-type item =
-  | Let_item of string * expr * contract option
-  | Letrec_item of string * string * expr * contract option
-  | Letand_item of string * string * expr * contract option
-      (** a function of a group of mutually recursive functions. The next items are the
-          rest of the group, up to a [Letrec_item]. *)
-  | Expr_item of expr
-
-(* A type, for DIVA's inference ([Diva/Cli/TypeHints.lean]). *)
+(* A type of the program, as DIVA reads it ([Ty] in [Diva/Frontend/Item.lean]). *)
 type ty =
   | Ty_range of int64 * int64  (** the integers from [lo] to [hi] *)
   | Ty_bool
@@ -102,6 +93,19 @@ type ty =
   | Ty_variant of (string * ty option) list
       (** the constructors, with the type of their argument if they have one *)
   | Ty_any
+
+(* The types of the parameters of a function, and of its result. *)
+type signature = ty list * ty
+
+(* A top-level item, with its contract, if it has one, and its signature, if it is a
+   function. *)
+type item =
+  | Let_item of string * expr * contract option * signature option
+  | Letrec_item of string * string * expr * contract option * signature option
+  | Letand_item of string * string * expr * contract option * signature option
+      (** a function of a group of mutually recursive functions. The next items are the
+          rest of the group, up to a [Letrec_item]. *)
+  | Expr_item of expr
 
 let op_name = function
   | Add -> "add"
@@ -313,15 +317,6 @@ let spec_sexp = function
   | Some (s, None) -> [ Str s ]
   | None -> []
 
-let item_to_sexp = function
-  | Let_item (f, e, spec) ->
-      List ([ Atom "let"; Str f; to_sexp e ] @ spec_sexp spec)
-  | Letrec_item (f, x, b, spec) ->
-      List ([ Atom "letrec"; Str f; Str x; to_sexp b ] @ spec_sexp spec)
-  | Letand_item (f, x, b, spec) ->
-      List ([ Atom "letand"; Str f; Str x; to_sexp b ] @ spec_sexp spec)
-  | Expr_item e -> List [ Atom "expr"; to_sexp e ]
-
 (* [t] as [int], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)], [(ref T)],
    [(tuple T ...)], [(variant ("C") ("D" T))] or [any]. *)
 let rec ty_to_sexp = function
@@ -342,6 +337,30 @@ let rec ty_to_sexp = function
       in
       List (Atom "variant" :: List.map ctor cs)
   | Ty_any -> Atom "any"
+
+(* The signature of a function, as [(info (params TYPE ...) (result TYPE))]. *)
+let info_sexp = function
+  | Some (ps, r) ->
+      [
+        List
+          [
+            Atom "info";
+            List (Atom "params" :: List.map ty_to_sexp ps);
+            List [ Atom "result"; ty_to_sexp r ];
+          ];
+      ]
+  | None -> []
+
+let item_to_sexp = function
+  | Let_item (f, e, spec, sg) ->
+      List ([ Atom "let"; Str f; to_sexp e ] @ spec_sexp spec @ info_sexp sg)
+  | Letrec_item (f, x, b, spec, sg) ->
+      List
+        ([ Atom "letrec"; Str f; Str x; to_sexp b ] @ spec_sexp spec @ info_sexp sg)
+  | Letand_item (f, x, b, spec, sg) ->
+      List
+        ([ Atom "letand"; Str f; Str x; to_sexp b ] @ spec_sexp spec @ info_sexp sg)
+  | Expr_item e -> List [ Atom "expr"; to_sexp e ]
 
 (* The item [(types (START STOP "x" TYPE) ...)] of the types [ts], whose positions are
    bytes of the text of the program (see [base]). *)
@@ -469,6 +488,23 @@ let rec type_of env depth (t : Types.type_expr) =
 (* Records that the parameter [x] of the [Lam] at [loc] has the type [t]. *)
 let record_type loc x env t =
   if not !in_prelude then types := (loc, x, type_of env 3 t) :: !types
+
+(* The number of parameters of [e]: the [Lam]s it starts with. *)
+let rec arity e = match e.desc with Lam (_, b) -> 1 + arity b | _ -> 0
+
+(* The signature of the function [vb], whose translation has [n] parameters. [None] if
+   it has no parameter. *)
+let signature (vb : value_binding) n =
+  let env = vb.vb_expr.exp_env in
+  let rec go n t =
+    if Int.equal n 0 then Some ([], type_of env 3 t)
+    else
+      match Types.get_desc (Ctype.expand_head env t) with
+      | Tarrow (_, a, b, _) ->
+          Option.map (fun (ps, r) -> (type_of env 3 a :: ps, r)) (go (n - 1) b)
+      | _ -> None
+  in
+  if Int.equal n 0 then None else go n vb.vb_expr.exp_type
 
 (**** Library functions ****)
 
@@ -1415,21 +1451,23 @@ let item src comments next (si : structure_item) =
       match simple_name vb.vb_pat with
       (* [let _ = e] and [let () = e] define no name: they are the expression [e] *)
       | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
-      | Some x -> [ Let_item (top x, expr vb.vb_expr, spec (Some x)) ]
+      | Some x ->
+          let e = expr vb.vb_expr in
+          [ Let_item (top x, e, spec (Some x), signature vb (arity e)) ]
       | None ->
           (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test
              of [p] on [v] *)
           let v = fresh () in
           let loc = vb.vb_loc in
           let test ok = pattern vb.vb_pat v ok (match_failure loc) in
-          Let_item (v, expr vb.vb_expr, None)
+          Let_item (v, expr vb.vb_expr, None, None)
           ::
           (match pat_bound_idents vb.vb_pat with
           | [] -> [ Expr_item (test (unit loc)) ]
           | ids ->
               List.map
                 (fun id ->
-                  Let_item (top (Ident.name id), test (var loc (Ident.name id)), None))
+                  Let_item (top (Ident.name id), test (var loc (Ident.name id)), None, None))
                 ids))
   | Tstr_value (Recursive, vbs) ->
       (* [let rec f x = a and g y = b ...]: one item for each function. The contract of
@@ -1439,11 +1477,12 @@ let item src comments next (si : structure_item) =
         | [] -> []
         | [ vb ] ->
             let f, x, b = rec_fun vb in
-            [ Letrec_item (f, x, b, spec (simple_name vb.vb_pat)) ]
+            let sg = signature vb (1 + arity b) in
+            [ Letrec_item (f, x, b, spec (simple_name vb.vb_pat), sg) ]
         | vb :: (vb' :: _ as vbs) ->
             let f, x, b = rec_fun vb in
             let c = spec_at (stop vb) vb'.vb_loc.loc_start.pos_cnum (simple_name vb.vb_pat) in
-            Letand_item (f, x, b, c) :: group vbs
+            Letand_item (f, x, b, c, signature vb (1 + arity b)) :: group vbs
       in
       group vbs
   | Tstr_value _ -> unsupported si.str_loc "`let ... and ...`"
@@ -1478,15 +1517,15 @@ let prelude_fns_of env (str : structure) =
             used := [];
             let item =
               match flag with
-              | Nonrecursive -> Let_item (name, expr vb.vb_expr, None)
+              | Nonrecursive -> Let_item (name, expr vb.vb_expr, None, None)
               | Recursive ->
                   let _, x, b = rec_fun vb in
-                  Letrec_item (name, x, b, None)
+                  Letrec_item (name, x, b, None, None)
             in
             let inline =
               if has_attribute "diva.inline" vb.vb_attributes then
                 match item with
-                | Let_item (_, e, _) -> Some (params e)
+                | Let_item (_, e, _, _) -> Some (params e)
                 | _ ->
                     failwith "the prelude has a `let rec` with [@diva.inline]"
               else None

@@ -48,7 +48,7 @@ def length₁₀_fn : RecFun where
       | [arg0], _ => ∃ (l₁₁ : Diva.Value), arg0 = l₁₁ ∧ l₁₁.isProperList = true ∧ ((Diva.Value.length l₁₁) ≤ 100)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (l₁₁ : Diva.Value) (r₁₅ : Int), arg0 = l₁₁ ∧ l₁₁.isProperList = true ∧ res = .int r₁₅ ∧ (r₁₅ = (Diva.Value.length l₁₁))
+      | [arg0], _, res, _ => ∃ (l₁₁ : Diva.Value) (r₁₅ : Int), arg0 = l₁₁ ∧ l₁₁.isProperList = true ∧ res = .int r₁₅ ∧ ((-4611686018427387904) ≤ r₁₅) ∧ (r₁₅ ≤ 4611686018427387903) ∧ (r₁₅ = (Diva.Value.length l₁₁))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `length`. If the proof fails, write one by hand. -/

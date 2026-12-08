@@ -1,4 +1,4 @@
-import Diva.Verify.Triple
+import Diva.Verify.Hoare
 import Lean.Elab.Tactic.Basic
 import Lean.Meta.Tactic.Assert
 
@@ -17,7 +17,7 @@ one asks for the precondition of `f` and assumes its postcondition. At
 assuming it at the recursive calls. This is sound because `wp_sound` is by induction on
 the run, and a recursive call's run is part of the run of `body`.
 
-To prove `Triple P e Q`, prove that `P` implies `wp S [] e Q` (`triple_of_wp`). For
+To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`). For
 integer programs, `simp [wp]` then `omega` usually does it.
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays and
@@ -826,8 +826,8 @@ macro "split_lists" : tactic =>
 
 /-- A contract holds if its precondition implies the weakest precondition, with the
     contracts `S` of the functions defined by `let rec`. -/
-theorem triple_of_wp (S : Contracts) {P : Pre} {e : Expr} {Q : Post}
-    (h : ∀ ρ μ, P ρ μ → wp S [] e (fun c μ => Q c.value μ) ρ μ) : Triple P e Q := by
+theorem hoareTriple_of_wp (S : Contracts) {P : Pre} {e : Expr} {Q : Post}
+    (h : ∀ ρ μ, P ρ μ → wp S [] e (fun c μ => Q c.value μ) ρ μ) : HoareTriple P e Q := by
   intro ρ μ hp r μ' he
   obtain ⟨c, rc, _, hq⟩ := wp_sound he [] _ .nil (h ρ μ hp)
   exact ⟨c.value, rc, hq⟩

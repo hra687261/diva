@@ -282,8 +282,8 @@ def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
     let mine := failed.filter (·.fn == f)
     if mine.any (·.clause.isNone) then [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
     else mine.flatMap fun c => (c.clause.map fun
-      | (_, some sp) => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`" :: sm.excerpt sp
-      | (t, none) => [s!"`{f}` may not meet `ensures {condText (t.toExpr)}`"]).getD []
+      | { span := some sp, .. } => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`" :: sm.excerpt sp
+      | { term, span := none } => [s!"`{f}` may not meet `ensures {condText (term.toExpr)}`"]).getD []
 
 /-- `diva prove --oracle`: build the Lean file of `sm` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with

@@ -30,32 +30,35 @@ spec_each.ml:13:5-18: `quad` may not meet `ensures r >= 4`
    13 |     ensures r >= 4 *)
       |     ^^^^^^^^^^^^^^
 prove.lean:30:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  a ≥ 4611686018427387903
-where
- a := x₆
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:30:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  a ≤ -4611686018427387906
-where
- a := x₆
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  a ≥ 2305843009213693952
+  2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₉
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  a ≤ -2305843009213693953
+  2305843009213693952 ≤ a ≤ 4611686018427387903
+where
+ a := x₉
+prove.lean:58:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₉
 prove.lean:85:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≤ 3
+  -4611686018427387904 ≤ d ≤ 3
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
   0 ≤ a ≤ 1000
 where
  a := x₁₂
- b := a✝¹
+ b := m✝²
+ c := m✝¹
+ d := m✝
 [exit 1]
 
 $ diva ocaml spec --oracle ./llm.sh --rounds 2 --lean prove.lean -o spec_each.new spec_each.ml
@@ -84,21 +87,28 @@ Lean can't prove the whole program:
 wrote spec_each.new
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  a ≥ 2305843009213693952
+  2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₁₀
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  a ≤ -2305843009213693953
+  2305843009213693952 ≤ a ≤ 4611686018427387903
+where
+ a := x₁₀
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₁₀
 prove.lean:84:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≤ 3
-  0 ≤ a ≤ 1000
+  -4611686018427387904 ≤ c ≤ 3
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  1 ≤ a ≤ 1001
 where
- a := x₁₃
- b := a✝¹
+ a := m✝²
+ b := m✝¹
+ c := m✝
 
 [exit 1]
 

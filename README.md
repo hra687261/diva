@@ -453,7 +453,7 @@ A result of DIVA is correct if the trusted parts are correct:
 - the Lean kernel, which checks every proof;
 - the semantics of the core language ([Ast.lean](Diva/Core/Ast.lean),
   [Semantics.lean](Diva/Core/Semantics.lean)), and the definitions used in the statements
-  of the theorems, such as `Triple` ([Triple.lean](Diva/Verify/Triple.lean));
+  of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
 - the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
   the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
 - [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on

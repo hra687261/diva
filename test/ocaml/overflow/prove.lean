@@ -15,10 +15,10 @@ def sum₆_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))
+      | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ ((-4611686018427387904) ≤ n₇) ∧ (n₇ ≤ 4611686018427387903) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₇ : Int) (r₁₀ : Int), arg0 = .int n₇ ∧ res = .int r₁₀ ∧ ((0 ≤ r₁₀) ∧ (r₁₀ ≤ (1000 * n₇)))
+      | [arg0], _, res, _ => ∃ (n₇ : Int) (r₁₀ : Int), arg0 = .int n₇ ∧ res = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ ((0 ≤ r₁₀) ∧ (r₁₀ ≤ (1000 * n₇)))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/

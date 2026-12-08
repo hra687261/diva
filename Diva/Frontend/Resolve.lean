@@ -258,17 +258,16 @@ def contract (f : String) (xs : List String) (vs : List Var) (refs : Scope) (l :
   let result ← fresh sp.result
   -- the parameters hide the global variables of the same name
   let params := hs.zip vs ++ refs
-  let at_ (spans : List Span) (i : Nat) (msg : String) : Option Span × String :=
-    ((spans[i]?.getD l.span), msg)
-  let requires ← sp.requires.zipIdx.mapM fun (t, i) =>
-    term params (fun y => at_ sp.requiresSpans i <|
+  let at_ (c : ClauseOf String) (msg : String) : Option Span × String :=
+    (c.span.getD l.span, msg)
+  let requires ← sp.requires.mapM fun c => do
+    return { term := ← term params (fun y => at_ c <|
       if y == sp.result then s!"`{y}` can't be in a `requires`: the function hasn't run yet"
-      else s!"`{y}` isn't a parameter of `{f}`") t
-  let ensures ← sp.ensures.zipIdx.mapM fun (t, i) =>
-    term ((sp.result, result) :: params) (fun y => at_ sp.ensuresSpans i <|
-      s!"`{y}` isn't a parameter of `{f}`, or `{sp.result}`") t
-  return { result, requires, ensures, requiresSpans := sp.requiresSpans,
-           ensuresSpans := sp.ensuresSpans }
+      else s!"`{y}` isn't a parameter of `{f}`") c.term, span := c.span }
+  let ensures ← sp.ensures.mapM fun c => do
+    return { term := ← term ((sp.result, result) :: params) (fun y => at_ c <|
+      s!"`{y}` isn't a parameter of `{f}`, or `{sp.result}`") c.term, span := c.span }
+  return { result, requires, ensures }
 
 /-- What the frontend knows about an item, with the `Var`s of the item: its loops and
     join points are binders of the item, which the C frontend names each with a name of

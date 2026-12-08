@@ -17,7 +17,7 @@ private def err (s : String) : String :=
 /-- The `requires` of the contract `s` of `f x y`, as DIVA reads them. -/
 private def reqs (s : String) : List Src.Term :=
   match Acsl.parse "f" ["x", "y"] s with
-  | .ok sp => sp.requires
+  | .ok sp => ClauseOf.terms sp.requires
   | .error _ => []
 
 -- an integer used as a condition is `!= 0`, as in C. So `!x` is `not (x != 0)`
@@ -61,7 +61,7 @@ private def errAt (s : String) : Nat :=
 -- a parameter named `result` and `\result` are two names
 #guard (match Acsl.parse "f" ["result"] "/*@ ensures \\result > result; */" with
   | .ok sp => sp.result == "\\result" &&
-      sp.ensures == [.binop .gt (.var "\\result") (.var "result")]
+      ClauseOf.terms sp.ensures == [.binop .gt (.var "\\result") (.var "result")]
   | .error _ => false)
 
 -- the clauses `loop invariant` of an annotation before a loop, read as conditions

@@ -16,10 +16,10 @@ def abs₈_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ True
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((-4611686018427387904) ≤ x₆) ∧ (x₆ ≤ 4611686018427387903)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₆ : Int) (result₅ : Int), arg0 = .int x₆ ∧ res = .int result₅ ∧ True
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (result₅ : Int), arg0 = .int x₆ ∧ res = .int result₅ ∧ ((-4611686018427387904) ≤ result₅) ∧ (result₅ ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
@@ -44,10 +44,10 @@ def dist₁₂_fn : RecFun where
   ρ := [(⟨8, "abs"⟩, abs₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (a₉ : Int) (b₁₀ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))
+      | [arg0, arg1], _ => ∃ (a₉ : Int) (b₁₀ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ ((-4611686018427387904) ≤ a₉) ∧ (a₉ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₀) ∧ (b₁₀ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (r₁₃ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ res = .int r₁₃ ∧ ((r₁₃ ≥ 0) ∧ ((r₁₃ = (a₉ - b₁₀)) ∨ (r₁₃ = (b₁₀ - a₉))))
+      | [arg0, arg1], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (r₁₃ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ res = .int r₁₃ ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ ((r₁₃ ≥ 0) ∧ ((r₁₃ = (a₉ - b₁₀)) ∨ (r₁₃ = (b₁₀ - a₉))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/

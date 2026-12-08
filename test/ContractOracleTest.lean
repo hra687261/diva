@@ -131,9 +131,10 @@ def twoFiles : SourceMap := .make "int a = 1;\n\nint b = 2;\n" [("a.c", 0), ("b.
   [("a.c", "int a = 1;\n\n"), ("b.c", "/*@ ensures 2; */\nint b = 2;\n")]
 
 -- the theorem that no value meets a `requires`
-#guard (Prove.neverHolds "never0" { requires := [.binop .lt (.var ⟨1, "x"⟩) (.int 0), .binop .lt (.int 0) (.var ⟨1, "x"⟩)] }).map
+#guard (Prove.neverHolds "never0" { Spec.empty with requires := [{ term := .binop .lt (.var ⟨1, "x"⟩) (.int 0) },
+    { term := .binop .lt (.int 0) (.var ⟨1, "x"⟩) }] }).map
     (has · "theorem never0 : ∀ (x₁ : Int), ¬ ((x₁ < 0) ∧ (0 < x₁)) := by") == some true
-#guard Prove.neverHolds "never0" {} == none
+#guard Prove.neverHolds "never0" Spec.empty == none
 
 -- a loop invariant goes on its own line just before its loop, with the same indentation
 def loopSrc := "int f() {\n  while (1) {}\n}"

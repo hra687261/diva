@@ -218,8 +218,9 @@ def spec : List Sexp → Except SrcError (Option Src.Spec)
     -- the bytes of the contract are in its file, which starts at the byte `start`
     let sp ← (spec [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
     let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
-    return sp.map fun sp => { sp with requiresSpans := sp.requiresSpans.map shift,
-                                      ensuresSpans := sp.ensuresSpans.map shift }
+    let shiftAll (cs : List (ClauseOf String)) := cs.map fun c => { c with span := c.span.map shift }
+    return sp.map fun sp =>
+      { sp with requires := shiftAll sp.requires, ensures := shiftAll sp.ensures }
   | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
 
 /-- A type, as the frontend writes it (`Ty`). -/
@@ -274,9 +275,9 @@ partial def term : Sexp → Except String Src.Term
 def contract (r : Sexp) (clauses : List Sexp) : Except String Src.Spec := do
   clauses.foldlM (init := { result := ← name r }) fun sp c => match c with
     | .list [.atom "requires", a, b, t] => return { sp with
-        requires := sp.requires ++ [← term t], requiresSpans := sp.requiresSpans ++ [⟨← nat a, ← nat b⟩] }
+        requires := sp.requires ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
     | .list [.atom "ensures", a, b, t] => return { sp with
-        ensures := sp.ensures ++ [← term t], ensuresSpans := sp.ensuresSpans ++ [⟨← nat a, ← nat b⟩] }
+        ensures := sp.ensures ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
     | x => .error s!"`{x.text}` is not a clause of a contract"
 
 /-- `("l" TYPE ...)`: the function `l` of a loop, with the types of its parameters. -/
@@ -301,12 +302,15 @@ def info : Sexp → Except String Src.ItemInfo
     | x => .error s!"`{x.text}` is not a field of `info`"
   | x => .error s!"`{x.text}` is not the information about an item"
 
-/-- The contract and the information that follow the expression of a declaration. -/
-def extras : List Sexp → Except SrcError (Option Src.Spec × Src.ItemInfo)
-  | [] => return (none, {})
-  | [i@(.list (.atom "info" :: _))] => return (none, ← noPos (info i))
-  | [.list (.atom "contract" :: r :: cs), i] => return (some (← noPos (contract r cs)), ← noPos (info i))
-  | sp => return (← spec sp, {})
+/-- The contract and the information that follow the expression of a declaration. The
+    information (`INFO`) is last, if there is one. -/
+def extras (xs : List Sexp) : Except SrcError (Option Src.Spec × Src.ItemInfo) := do
+  let (sp, i) ← match xs.getLast? with
+    | some i@(.list (.atom "info" :: _)) => pure (xs.dropLast, ← noPos (info i))
+    | _ => pure (xs, {})
+  match sp with
+  | [.list (.atom "contract" :: r :: cs)] => return (some (← noPos (contract r cs)), i)
+  | sp => return (← spec sp, i)
 
 /-- A top-level item, with the positions of its expression. -/
 def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do

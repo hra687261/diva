@@ -48,7 +48,8 @@ def contractOf (H : Hints ItvUnion) (b : Binding) : Option Spec := do
   let ensures := match f with
     | some f => (intTerms Var.result (H.result f)).getD []
     | none => []
-  return { requires := requires.flatten, ensures }
+  let clause (term : Term) : Clause := { term }
+  return { Spec.empty with requires := requires.flatten.map clause, ensures := ensures.map clause }
 
 /-- `items`, where each function without a contract gets a contract, and the names of
     these functions. The contract comes from abstract interpretation:

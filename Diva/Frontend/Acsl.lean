@@ -117,15 +117,20 @@ end
 
 /-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with the span of the clause
     in the text of the contract. `assigns \nothing;` gives `none`: it always holds. -/
-def clause : P (Option (Bool × Src.Term × Span)) := do
+def clause : P (Option (Bool × ClauseOf String)) := do
   let s ← pos
-  (do keyword "requires"; let t ← term; let sp ← spanFrom s; symbol ";"; return (true, t, sp)) <|>
-  (do keyword "ensures"; let t ← term; let sp ← spanFrom s; symbol ";"; return (false, t, sp)) <|>
+  let clause (r : Bool) : P (Bool × ClauseOf String) := do
+    let term ← term
+    let sp ← spanFrom s
+    symbol ";"
+    return (r, { term, span := sp })
+  (do keyword "requires"; some <$> clause true) <|>
+  (do keyword "ensures"; some <$> clause false) <|>
   (do keyword "assigns"; symbol "\\nothing"; symbol ";"; return none)
 
 /-- The clauses of a contract, up to its `*/`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Option (Bool × Src.Term × Span))) :=
+partial def clauses : P (List (Option (Bool × ClauseOf String))) :=
   (do symbol "*/"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
 /-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
@@ -134,10 +139,8 @@ def contract (f : String) (params : List String) : P Src.Spec := do
   symbol "/*@"
   let clauses := (← clauses).filterMap id
   return { result, name := some f, params,
-           requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
-           ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
-           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none,
-           ensuresSpans := clauses.filterMap fun (r, _, sp) => if r then none else some sp }
+           requires := clauses.filterMap fun (r, c) => if r then some c else none,
+           ensures := clauses.filterMap fun (r, c) => if r then none else some c }
 
 /-- `op` compares two values: its result is a condition. -/
 def isCmp : BinOp → Bool
@@ -189,11 +192,11 @@ def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
   | .ok sp => do
     -- an error about the kinds of the terms is at the start of the contract
     let atStart {α} : Except String α → Except (Nat × String) α := (·.mapError (start, ·))
-    let requires ← atStart (sp.requires.mapM asCond)
-    let ensures ← atStart (sp.ensures.mapM asCond)
-    let requiresSpans := sp.requiresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-    let ensuresSpans := sp.ensuresSpans.map fun r => ⟨r.start + start, r.stop + start⟩
-    .ok { sp with requires, ensures, requiresSpans, ensuresSpans }
+    let clause (c : ClauseOf String) : Except String (ClauseOf String) := do
+      return { term := ← asCond c.term, span := c.span.map fun r => ⟨r.start + start, r.stop + start⟩ }
+    let requires ← atStart (sp.requires.mapM clause)
+    let ensures ← atStart (sp.ensures.mapM clause)
+    .ok { sp with requires, ensures }
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 /-- The clauses `loop invariant t;` of an annotation before a loop, up to its `*/`. -/

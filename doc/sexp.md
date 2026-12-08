@@ -26,7 +26,8 @@ FIELD   ::= (params TYPE ...) | (result TYPE)    the types of the parameters and
           | (bareLoops START ...)                the start byte of each loop without invariant
 ```
 
-- A `SPEC` given as terms comes with an `INFO`.
+- The `INFO` of a function gives the types of its parameters and of its result, which
+  `prove` uses. A `SPEC` given as terms comes with an `INFO`.
 - The text of a contract may start with spaces and newlines, so that its positions are
   those of the file.
 

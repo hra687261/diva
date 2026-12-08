@@ -15,10 +15,10 @@ def Lib.twice₈_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((0 ≤ x₆) ∧ (x₆ < 100))
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((-4611686018427387904) ≤ x₆) ∧ (x₆ ≤ 4611686018427387903) ∧ ((0 ≤ x₆) ∧ (x₆ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ (r₉ = (2 * x₆))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (2 * x₆))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.twice`. If the proof fails, write one by hand. -/

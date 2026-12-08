@@ -1,4 +1,5 @@
 import Diva.Core.Ast
+import Diva.Frontend.Contract
 import Diva.Frontend.Item
 import Diva.Frontend.Desugar
 import Diva.Frontend.Overflow
@@ -24,7 +25,7 @@ import Diva.Verify.OptSound
 import Diva.Cli.Commands
 import Diva.Cli.Load
 import Diva.Verify.Cert
-import Diva.Verify.Triple
+import Diva.Verify.Hoare
 import Diva.Verify.Wp
 import Diva.Verify.CheckFile
 import Diva.Oracle.ParseProof

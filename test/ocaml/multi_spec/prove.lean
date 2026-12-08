@@ -15,10 +15,10 @@ def Lib.inc₈_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((0 ≤ x₆) ∧ (x₆ < 100))
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((-4611686018427387904) ≤ x₆) ∧ (x₆ ≤ 4611686018427387903) ∧ ((0 ≤ x₆) ∧ (x₆ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ (r₉ = (x₆ + 1))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (x₆ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.inc`. If the proof fails, write one by hand. -/
@@ -42,10 +42,10 @@ def next₁₁_fn : RecFun where
   ρ := [(⟨8, "Lib.inc"⟩, Lib.inc₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₀ : Int), arg0 = .int x₁₀ ∧ ((0 ≤ x₁₀) ∧ (x₁₀ < 100))
+      | [arg0], _ => ∃ (x₁₀ : Int), arg0 = .int x₁₀ ∧ ((-4611686018427387904) ≤ x₁₀) ∧ (x₁₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₀) ∧ (x₁₀ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₀ : Int) (r₁₂ : Int), arg0 = .int x₁₀ ∧ res = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 1))
+      | [arg0], _, res, _ => ∃ (x₁₀ : Int) (r₁₂ : Int), arg0 = .int x₁₀ ∧ res = .int r₁₂ ∧ ((-4611686018427387904) ≤ r₁₂) ∧ (r₁₂ ≤ 4611686018427387903) ∧ (r₁₂ = (x₁₀ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/

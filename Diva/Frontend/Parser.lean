@@ -580,14 +580,14 @@ def specHeader : P (String × String × List String) := do
   return (r, f, xs.toList)
 
 /-- A clause `requires t` (`true`) or `ensures t` (`false`), with the span of the clause. -/
-def clause : P (Bool × Src.Term × Span) := do
+def clause : P (Bool × ClauseOf String) := do
   let s ← pos
-  (do keyword "requires"; let t ← term; return (true, t, ← spanFrom s)) <|>
-  (do keyword "ensures"; let t ← term; return (false, t, ← spanFrom s))
+  (do keyword "requires"; let term ← term; return (true, { term, span := ← spanFrom s })) <|>
+  (do keyword "ensures"; let term ← term; return (false, { term, span := ← spanFrom s }))
 
 /-- The clauses of a contract, up to its `*)`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Bool × Src.Term × Span)) :=
+partial def clauses : P (List (Bool × ClauseOf String)) :=
   (do symbol "*)"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
 /-- A contract `(*@ r = f x requires ... ensures ... *)`. The header is optional. -/
@@ -599,10 +599,8 @@ def specComment : P Src.Spec := do
     | some (r, f, xs) => (r, some f, xs)
     | none => ("result", none, [])
   return { result, name, params,
-           requires := clauses.filterMap fun (r, t, _) => if r then some t else none,
-           ensures := clauses.filterMap fun (r, t, _) => if r then none else some t,
-           requiresSpans := clauses.filterMap fun (r, _, sp) => if r then some sp else none,
-           ensuresSpans := clauses.filterMap fun (r, _, sp) => if r then none else some sp }
+           requires := clauses.filterMap fun (r, c) => if r then some c else none,
+           ensures := clauses.filterMap fun (r, c) => if r then none else some c }
 
 /-- A declaration, with the contract after it, and the positions of the expression
     that it binds. `let rec f x = e and g y = e ...` gives one item per function, each with

@@ -15,10 +15,10 @@ def abs₈_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ (x₆ > (0 - 10000))
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((-4611686018427387904) ≤ x₆) ∧ (x₆ ≤ 4611686018427387903) ∧ (x₆ > (0 - 10000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ ((r₉ ≥ 0) ∧ ((r₉ = x₆) ∨ (r₉ = (0 - x₆))))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ ((r₉ ≥ 0) ∧ ((r₉ = x₆) ∨ (r₉ = (0 - x₆))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
@@ -43,10 +43,10 @@ def dist₁₃_fn : RecFun where
   ρ := [(⟨8, "abs"⟩, abs₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (a₁₀ : Int) (b₁₁ : Int), arg0 = .int a₁₀ ∧ arg1 = .int b₁₁ ∧ (((0 - 1000) ≤ a₁₀) ∧ ((a₁₀ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₁) ∧ (b₁₁ ≤ 1000))))
+      | [arg0, arg1], _ => ∃ (a₁₀ : Int) (b₁₁ : Int), arg0 = .int a₁₀ ∧ arg1 = .int b₁₁ ∧ ((-4611686018427387904) ≤ a₁₀) ∧ (a₁₀ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₁) ∧ (b₁₁ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₁₀) ∧ ((a₁₀ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₁) ∧ (b₁₁ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₁₀ : Int) (b₁₁ : Int) (r₁₄ : Int), arg0 = .int a₁₀ ∧ arg1 = .int b₁₁ ∧ res = .int r₁₄ ∧ ((r₁₄ ≥ 0) ∧ ((r₁₄ = (a₁₀ - b₁₁)) ∨ (r₁₄ = (b₁₁ - a₁₀))))
+      | [arg0, arg1], _, res, _ => ∃ (a₁₀ : Int) (b₁₁ : Int) (r₁₄ : Int), arg0 = .int a₁₀ ∧ arg1 = .int b₁₁ ∧ res = .int r₁₄ ∧ ((-4611686018427387904) ≤ r₁₄) ∧ (r₁₄ ≤ 4611686018427387903) ∧ ((r₁₄ ≥ 0) ∧ ((r₁₄ = (a₁₀ - b₁₁)) ∨ (r₁₄ = (b₁₁ - a₁₀))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
@@ -71,7 +71,7 @@ def close₁₈_fn : RecFun where
   ρ := [(⟨13, "dist"⟩, dist₁₃_fn.clos), (⟨8, "abs"⟩, abs₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (a₁₅ : Int) (b₁₆ : Int) (d₁₇ : Int), arg0 = .int a₁₅ ∧ arg1 = .int b₁₆ ∧ arg2 = .int d₁₇ ∧ (((0 - 1000) ≤ a₁₅) ∧ ((a₁₅ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₆) ∧ (b₁₆ ≤ 1000))))
+      | [arg0, arg1, arg2], _ => ∃ (a₁₅ : Int) (b₁₆ : Int) (d₁₇ : Int), arg0 = .int a₁₅ ∧ arg1 = .int b₁₆ ∧ arg2 = .int d₁₇ ∧ ((-4611686018427387904) ≤ a₁₅) ∧ (a₁₅ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₆) ∧ (b₁₆ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ d₁₇) ∧ (d₁₇ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₁₅) ∧ ((a₁₅ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₆) ∧ (b₁₆ ≤ 1000))))
       | _, _ => False
     post := fun
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₁₅ : Int) (b₁₆ : Int) (d₁₇ : Int) (r₁₉ : Bool), arg0 = .int a₁₅ ∧ arg1 = .int b₁₆ ∧ arg2 = .int d₁₇ ∧ res = .bool r₁₉ ∧ ((r₁₉ = true) ↔ (((a₁₅ - b₁₆) ≤ d₁₇) ∧ ((b₁₆ - a₁₅) ≤ d₁₇)))

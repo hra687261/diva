@@ -21,10 +21,10 @@ def even₆_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ (n₈ ≥ 0)
+      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ ((-4611686018427387904) ≤ n₈) ∧ (n₈ ≤ 4611686018427387903) ∧ (n₈ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₈ : Int) (result₁₀ : Int), arg0 = .int n₈ ∧ res = .int result₁₀ ∧ True
+      | [arg0], _, res, _ => ∃ (n₈ : Int) (result₁₀ : Bool), arg0 = .int n₈ ∧ res = .bool result₁₀ ∧ True
       | _, _, _, _ => False }
   group := even₆_group
 
@@ -37,10 +37,10 @@ def odd₇_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₁ : Int), arg0 = .int n₁₁ ∧ (n₁₁ ≥ 0)
+      | [arg0], _ => ∃ (n₁₁ : Int), arg0 = .int n₁₁ ∧ ((-4611686018427387904) ≤ n₁₁) ∧ (n₁₁ ≤ 4611686018427387903) ∧ (n₁₁ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₁ : Int) (result₁₃ : Int), arg0 = .int n₁₁ ∧ res = .int result₁₃ ∧ True
+      | [arg0], _, res, _ => ∃ (n₁₁ : Int) (result₁₃ : Bool), arg0 = .int n₁₁ ∧ res = .bool result₁₃ ∧ True
       | _, _, _, _ => False }
   group := even₆_group
 

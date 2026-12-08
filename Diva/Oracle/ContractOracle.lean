@@ -317,7 +317,7 @@ def specOf (items : List Item) (f : Var) : Option Spec :=
 /-- The contract of `i` says nothing about the result: it has no `ensures`, or only
     `ensures true`. -/
 def saysNothing : Src.Item → Bool
-  | .decl _ (some sp) _ => sp.ensures.all (· == .bool true)
+  | .decl _ (some sp) _ => sp.ensures.all (·.term == .bool true)
   | _ => false
 
 

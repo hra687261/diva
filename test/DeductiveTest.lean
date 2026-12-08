@@ -4,7 +4,7 @@ import Diva.Verify.Wp
 /-!
 # Deductive verification: contracts
 
-Each test proves a contract `Triple P e Q` for every input. `triple_of_wp` reduces
+Each test proves a contract `HoareTriple P e Q` for every input. `hoareTriple_of_wp` reduces
 it to "`P` implies `wp S [] e Q`", where `S` gives the contracts of the functions. `simp [wp, ...]` computes `wp` into arithmetic, and
 `omega` proves it. No proof looks at the rules of `Eval`.
 
@@ -30,8 +30,8 @@ def resIs (p : Int → Prop) : Post :=
 
 /-- If `x ≥ 0`, then `x + 1 > 0`. -/
 example :
-    Triple (intIs vx (· ≥ 0)) (.binop .add (.var vx) (.int 1)) (resIs (· > 0)) := by
-  apply triple_of_wp .none
+    HoareTriple (intIs vx (· ≥ 0)) (.binop .add (.var vx) (.int 1)) (resIs (· > 0)) := by
+  apply hoareTriple_of_wp .none
   intro ρ μ ⟨n, hx, hn⟩
   simp [wp, hx, BinOp.denote, resIs]
   omega
@@ -41,8 +41,8 @@ example :
 def absX : Expr :=
   .ite (.binop .lt (.var vx) (.int 0)) (.binop .sub (.int 0) (.var vx)) (.var vx)
 
-example : Triple (intIs vx (fun _ => True)) absX (resIs (· ≥ 0)) := by
-  apply triple_of_wp .none
+example : HoareTriple (intIs vx (fun _ => True)) absX (resIs (· ≥ 0)) := by
+  apply hoareTriple_of_wp .none
   intro ρ μ ⟨n, hx, _⟩
   simp [absX, wp, hx, BinOp.denote, Value.isBool, resIs]
   omega
@@ -51,10 +51,10 @@ example : Triple (intIs vx (fun _ => True)) absX (resIs (· ≥ 0)) := by
     postcondition talks about the inputs, so the contract is stated for all `a`, `b`
     (called logical variables), with `x = a` and `y = b`. -/
 example (a b : Int) :
-    Triple (fun ρ _ => ρ.lookup vx = some (.int a) ∧ ρ.lookup vy = some (.int b))
+    HoareTriple (fun ρ _ => ρ.lookup vx = some (.int a) ∧ ρ.lookup vy = some (.int b))
       (.ite (.binop .lt (.var vx) (.var vy)) (.var vy) (.var vx))
       (resIs (fun m => m ≥ a ∧ m ≥ b)) := by
-  apply triple_of_wp .none
+  apply hoareTriple_of_wp .none
   intro ρ μ ⟨hx, hy⟩
   simp [wp, hx, hy, BinOp.denote, Value.isBool, resIs]
   omega
@@ -62,21 +62,21 @@ example (a b : Int) :
 /-- `let y = x + x in assert (y >= x)`: the `assert` holds when `x ≥ 0`. A contract
     with the postcondition `True` says that the program doesn't fail. -/
 example :
-    Triple (intIs vx (· ≥ 0))
+    HoareTriple (intIs vx (· ≥ 0))
       (.letin vy (.binop .add (.var vx) (.var vx))
         (.assert (.binop .ge (.var vy) (.var vx))))
       (fun _ _ => True) := by
-  apply triple_of_wp .none
+  apply hoareTriple_of_wp .none
   intro ρ μ ⟨n, hx, hn⟩
   simp [wp, hx, BinOp.denote, List.lookup]
   omega
 
 /-- `100 / (if x > 0 then x else 1)` doesn't divide by zero, for every integer `x`. -/
 example :
-    Triple (intIs vx (fun _ => True))
+    HoareTriple (intIs vx (fun _ => True))
       (.binop .div (.int 100) (.ite (.binop .gt (.var vx) (.int 0)) (.var vx) (.int 1)))
       (fun _ _ => True) := by
-  apply triple_of_wp .none
+  apply hoareTriple_of_wp .none
   intro ρ μ ⟨n, hx, _⟩
   simp [wp, hx, BinOp.denote, Value.isBool]
   omega
@@ -86,7 +86,7 @@ example :
 `absX > 0` is wrong: `x = 0` gives `0`. The interpreter's run on `x = 0` is a
 counterexample, and `eval_sound` turns it into a proof that the contract fails. -/
 
-example : ¬ Triple (intIs vx (fun _ => True)) absX (resIs (· > 0)) := by
+example : ¬ HoareTriple (intIs vx (fun _ => True)) absX (resIs (· > 0)) := by
   intro h
   have hrun : Eval [(vx, .int 0)] [] absX (.ok (.int 0)) [] := eval_sound (fuel := 10) rfl
   obtain ⟨v, hv, m, hm, hpos⟩ := h [(vx, .int 0)] [] ⟨0, rfl, trivial⟩ _ _ hrun
@@ -114,15 +114,15 @@ def sumContracts : Contracts := fun f =>
   else none
 
 /-- `sum x ≥ 0`, for every integer `x`. -/
-example : Triple (intIs vx (fun _ => True)) sumX (resIs (· ≥ 0)) := by
-  apply triple_of_wp sumContracts
+example : HoareTriple (intIs vx (fun _ => True)) sumX (resIs (· ≥ 0)) := by
+  apply hoareTriple_of_wp sumContracts
   intro ρ μ ⟨n, hx, _⟩
   simp [sumX, sumContracts, wp, hx, BinOp.denote, Value.isBool, List.lookup, callEnv,
     RecFun.clos, resIs, ExprOf.isLam, splitLams]
   omega
 
 /-- `sum x > 0` is wrong: `x = 0` gives `0`. -/
-example : ¬ Triple (intIs vx (fun _ => True)) sumX (resIs (· > 0)) := by
+example : ¬ HoareTriple (intIs vx (fun _ => True)) sumX (resIs (· > 0)) := by
   intro h
   have hrun : Eval [(vx, .int 0)] [] sumX (.ok (.int 0)) [] := eval_sound (fuel := 10) rfl
   obtain ⟨v, hv, m, hm, hpos⟩ := h [(vx, .int 0)] [] ⟨0, rfl, trivial⟩ _ _ hrun

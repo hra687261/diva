@@ -27,10 +27,10 @@ def fact₂₉_fn : RecFun where
   ρ := [(⟨28, "sum_to"⟩, sum_to₂₈_val), (⟨18, "safe_head"⟩, safe_head₁₈_val), (⟨14, "head"⟩, head₁₄_val), (⟨6, "length"⟩, length₆_val)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₃₀ : Int), arg0 = .int n₃₀ ∧ (n₃₀ ≥ 0)
+      | [arg0], _ => ∃ (n₃₀ : Int), arg0 = .int n₃₀ ∧ ((-4611686018427387904) ≤ n₃₀) ∧ (n₃₀ ≤ 4611686018427387903) ∧ (n₃₀ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₃₀ : Int) (result₃₃ : Int), arg0 = .int n₃₀ ∧ res = .int result₃₃ ∧ True
+      | [arg0], _, res, _ => ∃ (n₃₀ : Int) (result₃₃ : Int), arg0 = .int n₃₀ ∧ res = .int result₃₃ ∧ ((-4611686018427387904) ≤ result₃₃) ∧ (result₃₃ ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `fact`. If the proof fails, write one by hand. -/

@@ -15,10 +15,10 @@ def inc₈_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((0 ≤ x₆) ∧ (x₆ ≤ 1000))
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ ((-4611686018427387904) ≤ x₆) ∧ (x₆ ≤ 4611686018427387903) ∧ ((0 ≤ x₆) ∧ (x₆ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ (r₉ = (x₆ + 1))
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₉ : Int), arg0 = .int x₆ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (x₆ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inc`. If the proof fails, write one by hand. -/
@@ -43,10 +43,10 @@ def double₁₂_fn : RecFun where
   ρ := [(⟨8, "inc"⟩, inc₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₀ : Int), arg0 = .int x₁₀ ∧ True
+      | [arg0], _ => ∃ (x₁₀ : Int), arg0 = .int x₁₀ ∧ ((-4611686018427387904) ≤ x₁₀) ∧ (x₁₀ ≤ 4611686018427387903)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₀ : Int) (result₅ : Int), arg0 = .int x₁₀ ∧ res = .int result₅ ∧ True
+      | [arg0], _, res, _ => ∃ (x₁₀ : Int) (result₅ : Int), arg0 = .int x₁₀ ∧ res = .int result₅ ∧ ((-4611686018427387904) ≤ result₅) ∧ (result₅ ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
@@ -70,10 +70,10 @@ def quad₁₄_fn : RecFun where
   ρ := [(⟨12, "double"⟩, double₁₂_fn.clos), (⟨8, "inc"⟩, inc₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₃ : Int), arg0 = .int x₁₃ ∧ ((0 ≤ x₁₃) ∧ (x₁₃ ≤ 1000))
+      | [arg0], _ => ∃ (x₁₃ : Int), arg0 = .int x₁₃ ∧ ((-4611686018427387904) ≤ x₁₃) ∧ (x₁₃ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₃) ∧ (x₁₃ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₃ : Int) (r₁₅ : Int), arg0 = .int x₁₃ ∧ res = .int r₁₅ ∧ (r₁₅ ≥ 4)
+      | [arg0], _, res, _ => ∃ (x₁₃ : Int) (r₁₅ : Int), arg0 = .int x₁₃ ∧ res = .int r₁₅ ∧ ((-4611686018427387904) ≤ r₁₅) ∧ (r₁₅ ≤ 4611686018427387903) ∧ (r₁₅ ≥ 4)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/

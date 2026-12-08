@@ -15,10 +15,10 @@ def Lib.next₉_fn : RecFun where
   ρ := [(⟨6, "Lib.total"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg0], μ => ∃ (x₇ : Int) («Lib.total₆» : Int), μ[0]? = some [.int «Lib.total₆»] ∧ arg0 = .int x₇ ∧ ((0 ≤ x₇) ∧ (x₇ < 100))
+      | [arg0], μ => ∃ (x₇ : Int) («Lib.total₆» : Int), μ[0]? = some [.int «Lib.total₆»] ∧ arg0 = .int x₇ ∧ ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ < 100))
       | _, _ => False
     post := fun
-      | [arg0], μ, res, μ' => ∃ (x₇ : Int) (r₁₀ : Int) («Lib.total₆» : Int), μ'[0]? = some [.int «Lib.total₆»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₇ ∧ res = .int r₁₀ ∧ (r₁₀ = (x₇ + 1))
+      | [arg0], μ, res, μ' => ∃ (x₇ : Int) (r₁₀ : Int) («Lib.total₆» : Int), μ'[0]? = some [.int «Lib.total₆»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₇ ∧ res = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (x₇ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Lib.next`. If the proof fails, write one by hand. -/
@@ -45,10 +45,10 @@ def twice₁₈_fn : RecFun where
   ρ := [(⟨16, "Lib.add"⟩, Lib.add₁₆_val), (⟨9, "Lib.next"⟩, Lib.next₉_fn.clos), (⟨6, "Lib.total"⟩, (.ref 0))]
   spec := {
     pre := fun
-      | [arg0], μ => ∃ (x₁₇ : Int) («Lib.total₆» : Int), μ[0]? = some [.int «Lib.total₆»] ∧ arg0 = .int x₁₇ ∧ ((0 ≤ x₁₇) ∧ (x₁₇ < 50))
+      | [arg0], μ => ∃ (x₁₇ : Int) («Lib.total₆» : Int), μ[0]? = some [.int «Lib.total₆»] ∧ arg0 = .int x₁₇ ∧ ((-4611686018427387904) ≤ x₁₇) ∧ (x₁₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₇) ∧ (x₁₇ < 50))
       | _, _ => False
     post := fun
-      | [arg0], μ, res, μ' => ∃ (x₁₇ : Int) (r₁₉ : Int) («Lib.total₆» : Int), μ'[0]? = some [.int «Lib.total₆»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₇ ∧ res = .int r₁₉ ∧ (r₁₉ = (x₁₇ + 2))
+      | [arg0], μ, res, μ' => ∃ (x₁₇ : Int) (r₁₉ : Int) («Lib.total₆» : Int), μ'[0]? = some [.int «Lib.total₆»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₇ ∧ res = .int r₁₉ ∧ ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (x₁₇ + 2))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/

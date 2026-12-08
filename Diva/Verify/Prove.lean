@@ -224,7 +224,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
     (gs : List Global := []) (writes : List Var := []) : Except String String := do
   let gvars := gs.map (·.var)
   -- a global variable that `scan` doesn't know, such as one that holds a list
-  for y in (sp.requires ++ sp.ensures).flatMap TermOf.vars do
+  for y in (sp.requiresTerms ++ sp.ensuresTerms).flatMap TermOf.vars do
     if !xs.contains y && !gvars.contains y && y != sp.result then
       throw s!"the contract of `{f}` uses `{y}`, which isn't a parameter or a global variable that holds an integer"
   let (cellsPre, gtypes) := globalCells gs "μ"
@@ -232,7 +232,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let args := argNames xs
   let pattern := "[" ++ ", ".intercalate args ++ "]"
   -- the kind of each name: an `Int`, a `Bool`, or a list, which is the `Value` itself
-  let kinds := kindOf (sp.requires ++ sp.ensures)
+  let kinds := sp.kindOf
   let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
@@ -253,16 +253,16 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let μpost := if fr.isEmpty then "_" else "μ"
   -- a function that gives `()` (a `void` function of C), and whose `ensures` don't name the
   -- result: the post says nothing about it. Otherwise the result has the kind of its name.
-  let post := if !unitResult || (sp.ensures.flatMap TermOf.vars).contains sp.result then
+  let post := if !unitResult || (sp.ensuresTerms.flatMap TermOf.vars).contains sp.result then
       s!"| {pattern}, {μpost}, res, {μ'} => {exists_ (xs' ++ [sp.result] ++ gvars)
-        (cellsPost ++ fr ++ [isArg, isValue "res" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
+        (cellsPost ++ fr ++ [isArg, isValue "res" sp.result, conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else
       s!"| {pattern}, {μpost}, _, {μ'} => {exists_ (xs' ++ gvars)
-        (cellsPost ++ fr ++ [isArg, conj kinds (gtypes ++ sp.ensures)])}"
+        (cellsPost ++ fr ++ [isArg, conj kinds (gtypes ++ sp.ensuresTerms)])}"
   return s!"\{
     pre := fun
       | {pattern}, {μ} => {exists_ (xs' ++ gvars)
-        (cellsPre ++ [isArg, conj kinds (gtypes ++ sp.requires)])}
+        (cellsPre ++ [isArg, conj kinds (gtypes ++ sp.requiresTerms)])}
       | _, _ => False
     post := fun
       {post}
@@ -272,28 +272,32 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
     `∀ x, ¬ requires`. If Lean proves it, no call can meet the `requires`, and the
     contract proves nothing. `none` if `sp` has no `requires`. -/
 def neverHolds (name : String) (sp : Spec) : Option String := do
-  if sp.requires.isEmpty then none
-  let kinds := kindOf sp.requires
+  if sp.requiresTerms.isEmpty then none
+  let kinds := sp.kindOf
   let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
-  let xs := (sp.requires.flatMap TermOf.vars).eraseDups
+  let xs := (sp.requiresTerms.flatMap TermOf.vars).eraseDups
   let forall_ := if xs.isEmpty then "" else s!"∀ {" ".intercalate (xs.map binder)}, "
-  return s!"theorem {name} : {forall_}¬ ({conj kinds sp.requires}) := by
+  return s!"theorem {name} : {forall_}¬ ({conj kinds sp.requiresTerms}) := by
   intros
   omega
 "
 
-/-- The contract `sp` of a function whose parameters are `xs`, with what their types say:
-    the `requires` also say that each parameter has its type in `params`, and the
-    `ensures` that the result has the type `result`. Every value of a C `int` is in the
-    range of `int`, so a caller can prove these `requires`. -/
+/-- The contract `sp` of a function whose parameters are `xs`, with what their types
+    `params` and `result` say: the `requires` say that each parameter has its type, the
+    `ensures` that the result has its type, and `kinds` gives their kinds. Every value of
+    a C `int` is in the range of `int`, so a caller can prove these `requires`. -/
 def typedSpec (sp : Spec) (xs : List Var) (params : List Ty) (result : Option Ty) : Spec :=
   let paramTerms := (xs.zip params).flatMap fun (x, ty) => typeTerms x ty
   let resultTerms := match result with
     | some ty => typeTerms sp.result ty
     | none => []
-  { sp with requires := paramTerms ++ sp.requires, ensures := resultTerms ++ sp.ensures }
+  let clause (term : Term) : Clause := { term }
+  let typed := xs.zip params ++ (result.map (sp.result, ·)).toList
+  let kinds := typed.filterMap fun (x, ty) => ty.kind?.map (x, ·)
+  { sp with requires := paramTerms.map clause ++ sp.requires,
+            ensures := resultTerms.map clause ++ sp.ensures, kinds := kinds ++ sp.kinds }
 
 /-- The contract of a C loop, as a Lean `Env → FunSpec`. The loop is a function `%loop`
     whose parameters `lps` are the locals it changes, inside a function with contract `sp`.
@@ -305,11 +309,11 @@ def typedSpec (sp : Spec) (xs : List Var) (params : List Ty) (result : Option Ty
     Globals `gs`, `writes` and `unitResult` are as in `funSpec`. -/
 def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
     (gs : List Global := []) (writes : List Var := []) : String :=
-  let kinds := kindOf (sp.requires ++ sp.ensures ++ inv)
+  let kinds := sp.kindOf inv
   let gvars := gs.map (·.var)
   let (cellsPre, gtypes) := globalCells gs "μ"
   let (cellsPost, _) := globalCells gs "μ'"
-  let requires := sp.requires.filter fun t => !t.vars.any (lps ++ gvars).contains
+  let requires := sp.requiresTerms.filter fun t => !t.vars.any (lps ++ gvars).contains
   let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
@@ -335,8 +339,8 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let pre := exists_ (lps.filter (!·.anonymous) ++ outerPre ++ gvars)
     (cellsPre ++ isArg ++ outerPre.map inEnv ++ [conj kinds (requires ++ inv ++ gtypes)])
   -- `post`: as in `funSpec`, the result is named only if `ensures` names it
-  let named := !unitResult || (sp.ensures.flatMap TermOf.vars).contains sp.result
-  let outerPost := (sp.ensures.flatMap TermOf.vars).eraseDups.filter
+  let named := !unitResult || (sp.ensuresTerms.flatMap TermOf.vars).contains sp.result
+  let outerPost := (sp.ensuresTerms.flatMap TermOf.vars).eraseDups.filter
     fun y => y != sp.result && !gvars.contains y
   -- the stores are named only if they are read
   let fr := frame gs writes
@@ -344,9 +348,9 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let μpost := if fr.isEmpty then "_" else "μ"
   let post := if named then
       s!"fun _ {μpost} res {μ'} => {exists_ (outerPost ++ [sp.result] ++ gvars)
-        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result, conj kinds (gtypes ++ sp.ensures)])}"
+        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result, conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else s!"fun _ {μpost} _ {μ'} => {exists_ (outerPost ++ gvars)
-      (cellsPost ++ fr ++ outerPost.map inEnv ++ [conj kinds (gtypes ++ sp.ensures)])}"
+      (cellsPost ++ fr ++ outerPost.map inEnv ++ [conj kinds (gtypes ++ sp.ensuresTerms)])}"
   -- `ρ` is named only if it is read
   let env := if outerPre.isEmpty && outerPost.isEmpty then "_" else "ρ"
   s!"fun {env} => \{
@@ -377,10 +381,10 @@ def loopContractsDef (items : List Item) (name : String := "loopContracts")
   let loops := items.zipIdx.flatMap fun (i, k) =>
     -- the code of the item, its contract, and its body after its parameters
     let (e, sp, xs, inner) : Expr × Spec × List Var × Expr := match i with
-      | .decl (.val _ e) sp _ => (e, sp.getD {}, (splitLams e).1, (splitLams e).2)
+      | .decl (.val _ e) sp _ => (e, sp.getD Spec.empty, (splitLams e).1, (splitLams e).2)
       | .decl (.recFn _ x body) sp _ | .decl (.recAnd _ x body) sp _ =>
-        (body, sp.getD {}, x :: (splitLams body).1, (splitLams body).2)
-      | .expr e _ => (e, {}, [], e)
+        (body, sp.getD Spec.empty, x :: (splitLams body).1, (splitLams body).2)
+      | .expr e _ => (e, Spec.empty, [], e)
     -- the contract, with the types of the parameters and of the result
     let sp := typedSpec sp xs i.info.params i.info.result
     (cLoops (loopFns i) e).map fun (ln, x, lb) =>
@@ -391,6 +395,8 @@ def loopContractsDef (items : List Item) (name : String := "loopContracts")
         (i.invariants.lookup ln).getD []
       let gs := gss[k]?.getD []
       let ws := writes (fnss[k]?.getD []) lb
+      let kinds := (lps.zip tys).filterMap fun (y, ty) => ty.kind?.map (y, ·)
+      let sp := { sp with kinds := kinds ++ sp.kinds }
       s!"  | {ln.id} => some <| {loopSpec lps sp inv (givesUnit inner) gs ws}\n"
   if loops.isEmpty then none
   else some s!"/-- The contracts of the loops, by the id of their function `%loop`: the
@@ -429,8 +435,8 @@ def Thm.text : Thm → String
 structure Check where
   thm : Thm
   fn : Var
-  /-- The `ensures` checked, and its span if known. `none`: the body with no `ensures`. -/
-  clause : Option (Term × Option Span)
+  /-- The `ensures` checked. `none`: the body with no `ensures`. -/
+  clause : Option Clause
 
 /-- A top-level function that gets a `RecFun` (`f_fn`). -/
 structure Fn where
@@ -575,7 +581,7 @@ def bodyTheorem (proofs : List (Var × String)) (st : State) (fn : Fn) (gs : Lis
   let xs := fn.x :: (splitLams fn.body).1
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
   let proof := (proofs.lookup fn.f).getD
-    (defaultProof xs (simpsOf st.defs st.loopSimps) (kindOf (sp.requires ++ sp.ensures))
+    (defaultProof xs (simpsOf st.defs st.loopSimps) sp.kindOf
       fn.loops (st.globals.map (·.var)))
   s!"/-- The proof obligation of `{fn.f}`. If the proof fails, write one by hand. -/
 theorem {(Thm.body fn.f).text} : {fn.n}_fn.BodyOk {st.contracts} {gamma gs.flatten} := by
@@ -599,18 +605,16 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
   let (rest, inner) := splitLams body
   let xs := x :: rest
   let typed := typedSpec sp xs info.params info.result
-  -- the types of the result come first in `ensures`, and have no span
-  let nTypes := typed.ensures.length - sp.ensures.length
-  let clauses := typed.ensures.zipIdx.map fun (t, i) =>
-    (t, if i < nTypes then none else sp.ensuresSpans[i - nTypes]?)
   let b : Binding := if fn.recName.isSome then .recFn f x body else .val f (.lam x body)
-  let kinds := kindOf (typed.requires ++ typed.ensures)
-  let parts := (none, Thm.safe f) :: clauses.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
+  let kinds := typed.kindOf
+  let parts := (none, Thm.safe f) :: typed.ensures.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
   let mut checks : Array Check := #[]
   for (c, thm) in parts do
-    let sp' := { sp with ensures := (c.map (·.1)).toList }
-    let spec ← funSpec f xs (typedSpec sp' xs info.params none) (unitResult := givesUnit inner)
+    let sp' := { sp with ensures := c.toList }
+    -- no type terms for the result: `sp'` has only the `ensures` `c`
+    let spec ← funSpec f xs { typedSpec sp' xs info.params none with kinds := typed.kinds }
+      (unitResult := givesUnit inner)
       (gs := st.globals) (writes := writes st.fnWrites body)
     -- the loops of `f` check its `ensures`, so they get contracts with only `sp'.ensures`
     let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm.text ++ "_loops")
@@ -770,7 +774,7 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
         env
     | .ok env, none =>
       if called.contains f || !info.invariants.isEmpty then
-        withFn { n, f, recName, x, body, sp := {}, empty := true, loops := loops body, info } env
+        withFn { n, f, recName, x, body, sp := Spec.empty, empty := true, loops := loops body, info } env
       else
         -- the group of the closure: the group of `let rec ... and ...`, or the function
         -- itself if it is recursive

@@ -81,7 +81,7 @@ def BindingOf.withRequires (b : Binding) (spec : Option Spec) (refs : List Var :
   | none => b
   | some sp =>
     let check (body : Expr) : Expr :=
-      sp.requires.foldr (fun t e => .letin Var.requires (.assert (t.toExpr refs)) e) body
+      sp.requires.foldr (fun c e => .letin Var.requires (.assert (c.term.toExpr refs)) e) body
     match b with
     | .val f e => .val f (insideLams check e)
     | .recFn f x e => .recFn f x (insideLams check e)
@@ -110,14 +110,14 @@ def insideLamsLoc (kl : Loc → Loc) : ExprOf α → Loc → Loc
 
 /-- The positions of `b.withRequires sp`, from the positions `l` of the expression
     bound by `b`. The check of a `requires` gets the span of its clause in the contract,
-    if the contract has its spans (`Spec.requiresSpans`). Otherwise it gets an empty span
+    if it is known (`ClauseOf.span`). Otherwise it gets an empty span
     at the start of the body, where it is added. -/
 def BindingOf.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
   | none => l
   | some sp =>
     let check (bl : Loc) : Loc :=
       let start : Span := ⟨bl.span.start, bl.span.start⟩
-      let spans := sp.requires.zipIdx.map fun (_, i) => sp.requiresSpans.getD i start
+      let spans := sp.requires.map fun c => c.span.getD start
       spans.foldr (fun c r => .node bl.span [.node c [.leaf c], r]) bl
     match b with
     | .val _ e | .recFn _ _ e | .recAnd _ _ e => insideLamsLoc check e l

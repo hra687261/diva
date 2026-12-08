@@ -15,10 +15,10 @@ def Mylib.Util.next₉_fn : RecFun where
   ρ := [(⟨6, "Base.Consts.one"⟩, (.int 1))]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ ((0 ≤ x₇) ∧ (x₇ < 100))
+      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₁₀ : Int), arg0 = .int x₇ ∧ res = .int r₁₀ ∧ (r₁₀ = (x₇ + 1))
+      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₁₀ : Int), arg0 = .int x₇ ∧ res = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (x₇ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Mylib.Util.next`. If the proof fails, write one by hand. -/
@@ -42,10 +42,10 @@ def Mylib.Calc.twice₁₂_fn : RecFun where
   ρ := [(⟨9, "Mylib.Util.next"⟩, Mylib.Util.next₉_fn.clos), (⟨6, "Base.Consts.one"⟩, (.int 1))]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₁ : Int), arg0 = .int x₁₁ ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 50))
+      | [arg0], _ => ∃ (x₁₁ : Int), arg0 = .int x₁₁ ∧ ((-4611686018427387904) ≤ x₁₁) ∧ (x₁₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 50))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₁ : Int) (r₁₃ : Int), arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ (r₁₃ = (x₁₁ + 2))
+      | [arg0], _, res, _ => ∃ (x₁₁ : Int) (r₁₃ : Int), arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `Mylib.Calc.twice`. If the proof fails, write one by hand. -/
