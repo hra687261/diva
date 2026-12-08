@@ -5,7 +5,7 @@ import Diva.Frontend.Acsl
 import Diva.Transform.Inline
 
 /-!
-# The C frontend (untrusted)
+# The C frontend (trusted)
 
 `diva c CMD file.c` runs clang (`clang -Xclang -ast-dump=json -fsyntax-only`), which
 parses and type-checks the file, and prints its tree in JSON. `translate` translates the
@@ -871,13 +871,10 @@ def isStub (src : String) (t : Json) : Bool :=
   let text := String.Pos.Raw.extract src ⟨sp.start⟩ ⟨sp.stop⟩
   String.ofList (text.toList.filter (!·.isWhitespace)) == "{assert(0);}"
 
-/-- The function `t`, as a top-level item: `let f = fun x -> fun y -> body`, or
-    `let f = fun _ -> body` without parameters. Also the types of its parameters, keyed
-    by the span of their `fun`. `contract` is its contract, with its offset in the file
-    (`contractBefore`). `globals` gives the global variables before `t`. A stub
-    (`isStub`) is translated to `assert false`. `src` is the text of the file. `loops`
-    are the names of the loops of the functions before `t`, and the result gives them
-    with those of `t`: each loop of the file gets its own name. -/
+/-- The C function `t` as `let f = fun x -> ... -> body` (`fun _` without parameters),
+    with its parameter types keyed by the span of their `fun`. A stub (`isStub`) becomes
+    `assert false`. `contract`: the contract and its offset (`contractBefore`). `loops`:
+    the loop names used so far, returned with those of `t`, so each loop name is unique. -/
 def function (src : String) (contract : Option (Nat × String)) (fns : List String)
     (globals : Env) (loops : List String) (t : Json) :
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do

@@ -443,27 +443,34 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
 
 ### What is trusted
 
-A result of DIVA is correct if these parts are correct:
-- The Lean kernel, which checks every proof.
-- The semantics of the core language
-  ([Diva/Core/Ast.lean](Diva/Core/Ast.lean) and
-  [Diva/Core/Semantics.lean](Diva/Core/Semantics.lean)). The theorems are about what
-  programs of the core language do.
-- The frontends, which translate OCaml, C (read by clang) and the contracts in Gospel
-  and ACSL into the core language.
+Each module's title says which of these it is:
+- **trusted**: assumed correct. A bug there can make DIVA claim something false.
+- **proved**: proved correct against the semantics, in Lean.
+- **untrusted**: its output is checked, by Lean or by a proved checker. A bug there
+  makes a check fail, or a message wrong, but can't make DIVA claim something false.
 
-Nothing else is trusted:
-- The abstract interpreter, the optimiser and the proof obligations (`wp`) are proved
-  correct against the semantics. The main theorems are in
-  [Diva/Proved.lean](Diva/Proved.lean), and `#print axioms` shows that they use only
-  Lean's standard axioms.
-- Lean checks the hints of the abstract interpreter, the inferred contracts and loop
-  invariants, and everything an oracle writes (contracts, function bodies, proofs).
-- DIVA rejects a Lean file whose proofs use `sorry` or `native_decide`.
+A result of DIVA is correct if the trusted parts are correct:
+- the Lean kernel, which checks every proof;
+- the semantics of the core language ([Ast.lean](Diva/Core/Ast.lean),
+  [Semantics.lean](Diva/Core/Semantics.lean)), and the definitions used in the statements
+  of the theorems, such as `Triple` ([Triple.lean](Diva/Verify/Triple.lean));
+- the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
+  the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
+- [Entries.lean](Diva/Transform/Entries.lean), which makes `check --entry f` check `f` on
+  every argument that satisfies its `requires`;
+- [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
+  and rejects `sorry`.
 
-`check` and `opt` run DIVA's analysis as a compiled program, so their results also trust
-the Lean compiler. `cert --check`, `opt --cert --check` and `prove --check` don't: the
-Lean kernel checks their results.
+The main theorems are in [Proved.lean](Diva/Proved.lean). `#print axioms` shows that they
+use only Lean's standard axioms. DIVA rejects a Lean file that uses `sorry` or
+`native_decide`.
+
+Two caveats:
+- `check` and `opt` run the analysis as a compiled program, so they also trust the Lean
+  compiler. `cert --check`, `opt --cert --check` and `prove --check` don't: the kernel
+  checks their results.
+- The analysis of arrays, refs and exceptions (`aevalExt`) is **unproved**: `check` uses
+  it, and says so when its answer depends on it.
 
 ## Tests
 

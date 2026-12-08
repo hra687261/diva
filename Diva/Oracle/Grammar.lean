@@ -1,5 +1,5 @@
 /-!
-# The grammar in the questions to the LLM
+# The grammar in the questions to the LLM (untrusted)
 
 `grammar` is the text of `doc/grammar.md`: the grammar of the language and of the
 contracts, with the commands that support each rule. The questions to the LLM include

@@ -1,7 +1,7 @@
 import Diva.AbsInt.AevalSound
 
 /-!
-# Possible errors: soundness
+# Possible errors: soundness (proved)
 
 `mayFail H σ e` (in `Aeval.lean`) says whether `e` may end in an error: division by
 zero, a failed `assert`, a type error (like `1 + true`), an unbound variable, or an

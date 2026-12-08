@@ -97,42 +97,17 @@ def BinOp.isCmp : BinOp → Bool
   | .eq | .ne | .lt | .le | .gt | .ge => true
   | _ => false
 
-/-- AST for the currently supported language (`doc/grammar.md` has the whole grammar,
-    and says which commands support each rule). `α` is the type of the names: `String` in
-    the frontends (`Src.Expr`), and `Var` after them (`Expr`).
-```
-e ::= n                                      -- natural number literal
-    | true | false                           -- boolean literals
-    | ()                                     -- unit literal
-    | x                                      -- variable
-    | e e                                    -- application (left-associative)
-    | fun x -> e                             -- lambda
-    | let x = e in e                         -- let binding
-    | let [rec] f x = e in e                 -- [recursive] function
-    | let rec f x = e and g y = e in e       -- mutually recursive functions
-    | if e then e else e                     -- conditional
-    | e op e                                 -- binary operator
-    | [] | e :: e                            -- lists
-    | match e with [] -> e | x :: xs -> e    -- list case match analysis
-    | assert e                               -- runtime check
-    | Array.make e e                         -- new array: length, initial value
-    | e.(e) | e.(e) <- e                     -- array read and write
-    | Array.length e                         -- array length
-    | ref e | !e | e := e                    -- refs
-    | for x = e to e do e done               -- loops, desugared to recursion
-    | while e do e done
-    | E | E e | raise e                      -- exceptions
-    | try e with E x -> e | F -> e | k -> e  -- catch exceptions
-```
--/
+/-- Expressions of the core language. The frontends translate the source language
+    (`doc/grammar.md`) into them. `α` is the type of the names: `String` in the
+    frontends (`Src.Expr`), and `Var` after them (`Expr`). -/
 inductive ExprOf (α : Type) where
   | int   : Int → ExprOf α
   | bool  : Bool → ExprOf α
   | unit  : ExprOf α
   | var   : α → ExprOf α
-  | app   : ExprOf α → ExprOf α → ExprOf α
-  | lam   : α → ExprOf α → ExprOf α
-  | letin : α → ExprOf α → ExprOf α → ExprOf α
+  | app   : ExprOf α → ExprOf α → ExprOf α           -- `f a`
+  | lam   : α → ExprOf α → ExprOf α                  -- `fun x -> e`
+  | letin : α → ExprOf α → ExprOf α → ExprOf α       -- `let x = e1 in e2`
   | letrec : α → α → ExprOf α → ExprOf α → ExprOf α
     -- `let rec f x = e1 in e2`. At the end of a chain of `letand`, the last function of
     -- the group.
@@ -174,14 +149,8 @@ abbrev GroupOf (α : Type) := List (α × α × ExprOf α)
 /-- A group after the frontend. -/
 abbrev Group := GroupOf Var
 
-/-- The group of functions that `e` starts, and the code after the group.
-    - `letand f x b r` is `f`, then the group of `r`. Its code after the group is that
-      of `r`.
-    - `letrec f x b e` is the group `[(f, x, b)]`, and `e` comes after it.
-    - Any other expression `e` is the empty group, and `e` comes after it.
-
-    So `letand f x b e`, where `e` is neither `letand` nor `letrec`, is the group
-    `[(f, x, b)]`, and `e` comes after it. -/
+/-- The group of functions that `e` starts, and the code after the group. Each `letand`
+    at the head of `e`, and the `letrec` that ends them, adds its function. -/
 def ExprOf.group : ExprOf α → GroupOf α × ExprOf α
   | .letand f x b r =>
     let (gs, e) := r.group

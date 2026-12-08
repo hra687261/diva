@@ -6,22 +6,17 @@ import Diva.Oracle.Answer
 /-!
 # LLM oracle (untrusted)
 
-The inferred hints (`inferHints`) can be too wide. For example, `f` always returns
-`-5`, but the inference finds `[-5, +∞]`, so `10 / f 0` may divide by zero. When the
-check fails, an oracle (any LLM) proposes better hints. Works for any domain `A`.
+The inferred hints can be too wide: if `f` always returns `-5` but the inference finds
+`[-5, +∞]`, then `10 / f 0` may divide by zero. When the check fails, an LLM proposes
+better hints, in any domain `A`.
 
-- `prompt` writes the question for the LLM. The question shows the program and the
-  places where the program may fail. It also shows the hints that DIVA uses now. If
-  the previous answer was rejected, the question says why.
-- `parseFacts`: reads the answer, which must be JSON only:
-  `{"facts": [{"about": "$f#0", "holds": "-5 <= v && v <= -4"}]}`.
-  `about` is a parameter (`x`) or the result of a function `f` (`$f`). `holds` is a
-  formula about its value `v` (see `ofFact`).
+- `prompt`: the question. The program, where it may fail, the current hints, and why the
+  previous answer was rejected.
+- `parseFacts`: reads the JSON answer `{"facts": [{"about": "$f#0", "holds": "v <= -4"}]}`.
+  `about` is a parameter `x` or the result `$f` of `f`. `holds` is a fact about `v`.
 - `consult`: asks at most `rounds` times, until the program is safe.
 
-The hints are not trusted. The checker checks them like the inferred ones, and
-replaces a wrong hint by `top` (any value). So a wrong answer can't make an unsafe
-program pass.
+Untrusted: the checker checks these hints like the inferred ones.
 -/
 
 namespace Diva.Oracle

@@ -3,17 +3,14 @@ import Diva.Oracle.ContractOracle
 /-!
 # LLM code from contracts for `diva synth` (untrusted)
 
-The user writes a function without its code, a stub: `let f x = assert false`,
-followed by its contract. An oracle (an LLM) writes the code, and Lean proves that
-it meets the contract.
+The user writes a stub `let f x = assert false` with a contract. An LLM writes the body.
 
-- `stubs` lists the stubs of a program. Each must have a contract.
-- `consult` asks for the bodies, puts each one in place of `assert false`
-  (`bodyEdits`), and checks the result with Lean.
-- `changes` rejects an answer that changes anything else.
+- `stubs`: the stubs of a program. Each must have a contract.
+- `consult`: puts each body in place of `assert false` (`bodyEdits`), and checks the
+  result with Lean.
+- `changes`: rejects an answer that changes anything else.
 
-Here the contracts come from the user. So the proof says that the code does what the
-user asked for.
+Untrusted: Lean proves the body meets the user's contract.
 -/
 
 namespace Diva.SynthOracle

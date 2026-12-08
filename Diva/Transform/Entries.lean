@@ -3,7 +3,7 @@ import Diva.Frontend.Desugar
 import Diva.Frontend.Resolve
 
 /-!
-# Entry points (untrusted)
+# Entry points (trusted)
 
 The check starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
@@ -117,14 +117,10 @@ def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (a : Var) :
     (.ref s c, s', v)
   | t, s => (.var a, s, t.flat)
 
-/-- `e`, then a call of each function of `fs`, with free names as arguments. `σ` gives
-    these names the values of the types `types` of the parameters (from `Resolve`). A
-    parameter that is a ref gets a new ref (`argOf`). `l` has the positions of `e`. The
-    free names get the ids from `next` on: no name of `e` has them.
-
-    A contract says what the callers of the function promise. So the call is made only if
-    the arguments satisfy the `requires` of the function: `if c then f a b else ()`. The
-    analysis then knows `c` in the call. -/
+/-- `e`, then a call of each function of `fs` on free names. `σ` gives these names the
+    values of their parameter types `types` (a ref gets a new ref, `argOf`). The free names
+    get ids from `next` on. Each call is made only if its arguments satisfy the `requires`
+    (`if c then f a b else ()`), since callers promise them. `l` has the positions of `e`. -/
 def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     (types : List (Var × Ty)) (next : Nat) (e : Expr) (l : Loc) :
     Except String (LExpr × AbsInt.AEnv A) := do

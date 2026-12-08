@@ -1,7 +1,7 @@
 import Diva.Core.Semantics
 
 /-!
-# Contracts as triples, and their proof rules
+# Contracts as triples, and their proof rules (trusted)
 
 `Triple P e Q` (a Hoare triple): every run of `e` that starts where the precondition
 `P` holds gives a value, and the postcondition `Q` holds for it. Runs that never end

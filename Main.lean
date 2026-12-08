@@ -2,7 +2,7 @@ import Diva
 import Cli
 import Diva.Cli.Load
 
-/-! The `diva` executable's command-line interface. -/
+/-! The command-line interface of `diva` (untrusted). -/
 
 open Diva Diva.Load Cli
 

@@ -7,23 +7,16 @@ import Diva.Frontend.Desugar
 /-!
 # Diagnostics (untrusted)
 
-Says where a program may fail, and why. `diagnose` follows `mayFailExt`, the analysis
-with arrays, refs and exceptions: the same abstract environments, and only the branches
-that can be taken. At each place where one of its local checks fails, it gives a
-message with the code. `uncaught` gives the top-level items that may raise an exception
-that isn't caught. `mayFailExt` is `mayFail` with the store and exceptions analysed.
-Without arrays, refs, `raise` and `try`, the two are the same.
+Says where a program may fail, and why. `diagnose` walks the program as `mayFailExt` does
+(`mayFail` with arrays, refs and exceptions, unproved). At each part, it knows the same
+values of the names in scope, and it skips the branches that can't be taken. Where a
+local check fails, such as a division by a value that may be `0`, it gives a message.
+`uncaught` gives the top-level items that may raise an uncaught exception.
+`steps` gives the parts that `diagnose` visits. It is the only place that repeats the
+analysis.
 
-Nothing here is proved. The verified answer is `mayFail` (see `safe`). `mayFailExt`
-isn't proved yet.
-
-This is separate from `mayFail` so that the checker stays small: `mayFail` is proved
-and run by the kernel (`decide`), and messages would add strings and printing to
-both. If `mayFailExt` says the program may fail but `diagnose` finds nothing, `report`
-still says "may fail".
-
-`steps` gives the parts of an expression that `diagnose` visits, with the environments of
-`mayFailExt`. It is the only place that repeats the analysis.
+This is apart from `mayFail` so that the checker, run by the kernel, stays small. If
+`mayFailExt` says "may fail" but `diagnose` finds nothing, `report` still says "may fail".
 -/
 
 namespace Diva.Report
@@ -422,19 +415,12 @@ def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
     if acc.any (·.text == m.text) then acc else acc ++ [m]
   once.flatMap fun m => m.text :: excerpt m.span
 
-/-- What `diva check` prints for the program `e`: where `e` may fail, or that it
-    can't fail. `σ` gives the values of the variables that `e` uses without
-    defining them (`[]` for a complete program). `inferHints` infers the hints, but
-    uses the hints of `fixed` unchanged. The report still checks the hints of
-    `fixed`. `l` has the positions of `e`, `place` prints a span (`""` for none), and
-    `code` gives the source text of a span (`""` for none). `excerpt` gives the lines
-    printed under each message (none by default). `inference` holds the settings of `inferHints`,
-    and `fuel` and `joins` those of `unprovedHints`.
-
-    If the checker (`mayFail`) proves that `e` can't fail, the report says so.
-    Otherwise it follows the analysis with arrays, refs and exceptions (`mayFailExt`), which
-    isn't proved yet: the places where it says `e` may fail or raise an exception that
-    isn't caught, or `unprovedSafe`. -/
+/-- What `diva check` prints for `e`. If the checker `mayFail` proves that `e` can't fail,
+    it says so. Otherwise it lists the places where the unproved `mayFailExt` says `e` may
+    fail or raise an uncaught exception, or gives `unprovedSafe`. `σ`: the values of the
+    free names of `e` (`[]` for a program). `fixed`: hints used as they are, but still
+    checked. `place`, `code` and `excerpt` print a span, its text and the lines under a
+    message. `inference` is for `inferHints`, `fuel` and `joins` for `unprovedHints`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
     (inference : InferOptions := {}) (fuel : Option Nat := none) (joins : List Var := [])

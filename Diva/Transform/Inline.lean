@@ -7,19 +7,17 @@ import Diva.Core.Interp
 A function has one summary for all its calls, so a call can be reported because of
 another: in `let f x = if x < 0 then raise E else x in f 1; f (-1)`, `f 1` may raise `E`.
 
-`expand` replaces a call `f a b` of `let f = fun x -> fun y -> e` by
-`let x = a in let y = b in e`, which is analysed with the values of `a` and `b` only.
-Only calls that give all the parameters of a non-recursive `f` are replaced. `f` is dropped
-if all its calls are.
+`expand` replaces a call `f a b` of a non-recursive `let f = fun x -> fun y -> e` that
+gives all the parameters by `let x = a in let y = b in e`, analysed with `a` and `b`
+only. `f` is dropped if all its calls are. Names are unique (`Resolve`), so a copy hides
+no name at the call.
 
-**Calls on literals.** With a fuel (option `--fuel`), a call whose arguments are literals
-(numbers, booleans, `()`, lists of literals, or names bound to them), is run by the
-interpreter and replaced by its result.
-The run sees only the functions and literals defined around the call (`Scope`). If it fails
-or runs out of fuel, the call is kept.
+With a fuel (`--fuel`), a call whose arguments are literals (or names bound to them) is
+run by the interpreter, with the functions and literals around it (`Scope`), and replaced
+by its result. If the run fails or runs out of fuel, the call is kept.
 
-Only the analysis that isn't proved yet uses the copies (`Report.mayFailUnproved`). The
-names are unique (`Resolve`), so that a copy hides no name at the call.
+Untrusted: `check` uses the copies only in the unproved analysis
+(`Report.mayFailUnproved`). `prove` copies the join points of C, and the file shows them.
 
 TODO: one summary per abstract argument (tabulation), so that calls on exact abstract
 values that aren't literals are precise too.
@@ -89,13 +87,11 @@ def copy (sp : Span) (d : Def) (args : List LExpr) : LExpr :=
     ⟨d.body, d.loc⟩
   ⟨.letin Var.call .unit e.expr, .node sp [.leaf sp, e.loc]⟩
 
-/-- `e` with its calls replaced by copies, where `D` gives the functions whose calls can
-    be replaced. With a fuel, the calls on literals are also run, with the fuel and the
-    functions `sc` defined around `e`, and replaced by their results. Without a fuel
-    (`none`), they aren't. The functions of `skip` are never copied: `check` gives the join
-    points of C (`ItemInfo.joins`), and `prove` copies them, since `wp` doesn't go through
-    local functions.
-    `l` has the positions of `e`. -/
+/-- `e` with its calls replaced by copies of the functions of `D`. With a fuel, calls on
+    literals are also run, with the functions `sc` around `e`, and replaced by their
+    results. The functions of `skip` are never copied: `check` skips the join points of C
+    (`ItemInfo.joins`), and `prove` copies them since `wp` doesn't go through local
+    functions. `l` has the positions of `e`. -/
 partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat) (sc : Scope) :
     Expr → Loc → LExpr
   | .letin f a b, l =>

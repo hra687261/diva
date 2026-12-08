@@ -1,7 +1,7 @@
 import Diva.Core.Semantics
 
 /-!
-# Executable interpreter
+# Executable interpreter (proved)
 
 `eval fuel ρ μ e` runs `e` with the store `μ` and returns a value, a runtime
 error, or `outOfFuel` when the fuel (a bound on the recursion depth) ran out.

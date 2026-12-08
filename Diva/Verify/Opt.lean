@@ -1,38 +1,25 @@
 import Diva.AbsInt.Infer
 
 /-!
-# The optimiser
+# The optimiser (proved)
 
-`opt H E σ e` rewrites `e` using the facts of the analysis, in an abstract environment
-`σ` describing the values of the free variables of `e`.
+`opt H E σ e` rewrites `e` with what the analysis knows. `σ` describes the free
+variables of `e`. A part is "safe" when it is pure (`ExprOf.pure`: it ends and doesn't
+change the store) and can't fail (`mayFail`). The rewrites:
+- a safe expression whose value is known becomes that value;
+- `if c then t else e`, with `c` safe and known, becomes `t` or `e`;
+- `assert c`, with `c` safe and known to be `true`, becomes `()`;
+- `let x = e1 in e2` becomes `e2` if `e1` is safe and `x` isn't used;
+- `a + 0`, `a - 0`, `a * 1`, `a / 1`, `0 + b`, `1 * b` become `a` or `b`, if the
+  dropped side is safe;
+- with `E`, `assert c` becomes `()` when `c` is a check (`ExprOf.isCheck`). This is
+  correct only for a program that never fails.
 
-Constant folding: an expression that is pure (`ExprOf.pure`: it terminates and
-doesn't change the store), that can't fail (`mayFail`), and whose value the
-analysis knows exactly, becomes that value.
+In the body of `fun x -> b`, `opt` assumes nothing about `x`. The hint for `x` is checked
+only at the calls the analysis sees, and the function may also be called elsewhere, with
+any argument.
 
-Dead branches: `if c then t else e`, where `c` is pure, can't fail and is
-certainly `true`, becomes `t` (and `e` if `c` is certainly `false`).
-
-Proved assertions: `assert c`, where `c` is pure, can't fail and is certainly
-`true`, becomes `()`.
-
-Unused names: `let x = e1 in e2` becomes `e2` when `e1` is pure, can't fail, and the
-optimised `e2` doesn't use `x`. For example, `assert c; e2` becomes `e2` when `c` is
-certainly `true`.
-
-Erased checks: with `E`, when `c` is a check (`ExprOf.isCheck`), `assert c` becomes `()`,
-and `assert c; e2` becomes `e2`. This is correct only for a program that never fails:
-then `c` gives `true` whenever it is run.
-
-Identities: `a + 0`, `a - 0`, `a * 1` and `a / 1` become `a`, and `0 + b` and `1 * b`
-become `b`. The dropped side must be pure, can't fail and be certainly that integer.
--- TODO: this should ideally use type information to determine neutral values etc
-
-A function's body is optimised with its parameter at `⊤`, not at the hint for the
-parameter. A hint is only checked at the calls the analysis sees, and a closure may
-be called from anywhere.
-
-`optimize_correct` (`OptSound.lean`) states that the result is equivalent.
+`optimize_correct` (`OptSound.lean`) proves the result equivalent.
 -/
 
 namespace Diva.Opt
@@ -57,6 +44,7 @@ def literal (a : AVal A) : Option Expr :=
 def constOf (H : Hints A) (σ : AEnv A) (e : Expr) : Option Expr :=
   if e.pure && !mayFail H σ e then literal (aeval H σ e) else none
 
+-- TODO: use type information to find the units of other operations.
 /-- The integer `n` such that `x op n = x` for every integer `x`. -/
 def _root_.Diva.BinOp.rightUnit : BinOp → Option Int
   | .add | .sub => some 0

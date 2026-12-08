@@ -1,10 +1,10 @@
 import Diva.Core.Ast
 
 /-!
-# Operational semantics (ground truth)
+# Operational semantics (trusted)
 
-The big-step relation `Eval` is the meaning of the IR. Everything else is proved
-correct against it, so `Eval` (plus the Lean kernel) is the entire trusted base.
+The big-step relation `Eval` is the meaning of the core language. The theorems of DIVA
+are about `Eval`.
 -/
 
 namespace Diva

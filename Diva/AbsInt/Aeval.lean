@@ -1,35 +1,24 @@
 import Diva.AbsInt.AVal
 
 /-!
-# Abstract evaluation
+# Abstract evaluation (proved, except the `ext` part)
 
-`aeval H σ e` over-approximates the values `e` can evaluate to (`AVal`), in any
-`NumDomain`. Integers and booleans are tracked by value, the other kinds only by
-kind; what isn't analysed yet (the store, catching exceptions) gives `top`.
+`aeval H σ e` over-approximates the values of `e` (`AVal`), in any `NumDomain`.
+Integers and booleans are tracked by value, other kinds only by kind.
 
-A comparison `l < r` (or `≤`, `>`, `≥`) in an `if` narrows the variables it
-compares in each branch, and a branch that can't be taken is skipped. `l = r`
-narrows only in the branch where it holds, and `l <> r` only in the branch where
-it doesn't: there, both sides keep only the values they share. In the branch where
-`l ≠ r` on integers, a side that is a constant is taken out of the other side's values
-(`assumeNe`). Only
-variables and constants narrow, but a constant added to a side moves to the other
-side: `x + 1 < 5` narrows `x` as `x < 4` does. `x + y < 5` doesn't narrow.
+An `if` narrows the variables that its condition compares (`AEnv.assume`), and skips
+a branch that can't be taken.
 
-Functions are not iterated. The hints `H` claim each parameter's range `P` and each
-recursive function's result `R`. `aeval` only checks these claims.
-- `fun x -> b` gives `⟨P, [], R, fails⟩`: `b`'s result and failure, with `x ∈ P`.
-- `fun x -> fun y -> b` gives `⟨P, [Q], R, fails⟩`, with `Q` for `y`.
-- A call gives `R` if the argument is in `P`, else `⊤`. With more parameters, it
-  gives `⟨Q, [], R, fails⟩`.
-- `let rec f` keeps `R` only if the body stays in `R`, assuming `R` for the
-  recursive calls.
-A wrong claim gives `⊤`.
+Functions are not iterated. The hints `H` claim the range of each parameter and the
+result of each recursive function. `aeval` checks these claims (`apply`, `groupVals`),
+and a wrong claim gives `top` (any value).
 
-`mayFail H σ e` says whether `e` may end in an error. It is defined with `aevalM`,
-because each needs the other: a `fun` needs to know whether its body may fail, and
-`mayFail` needs the values of the parts of `e`. The soundness of `aeval` is in
-`AevalSound.lean`, and that of `mayFail` in `MayFail.lean`.
+`mayFail H σ e` says whether `e` may end in an error. `aeval` and `mayFail` are defined
+together (`aevalM`, `mayFailM`), because each calls the other: a `fun` needs to know
+whether its body may fail, and `mayFail` needs the values of the parts of `e`.
+
+Proofs: `AevalSound.lean` and `MayFail.lean`. The `ext` part (arrays, refs, exceptions)
+is unproved.
 -/
 
 namespace Diva.AbsInt
@@ -274,14 +263,9 @@ def Hints.len [NumDomain A] (H : Hints A) (s : Nat) : Flat A :=
 def Hints.joinAt [NumDomain A] (get : Nat → Flat A) (ss : List Nat) : Flat A :=
   ss.foldl (fun acc s => acc.join (get s)) Flat.bot
 
-/-- The value of a call of `af` on `aa`. `af`'s summary `S` says: for an argument
-    in `S.pre`, the function returns a value in `S.res`, or, if it has more
-    parameters (`S.rest`), a closure for them.
-
-    Normally, the call uses `S` if two checks pass: `af` is certainly a function
-    described by this summary, and `aa` is in `S.pre`. Otherwise it gives `top`.
-
-    With `opt`, which only the inference uses, the checks are skipped. -/
+/-- The value of a call of `af` on `aa`. It is the result of the summary `S` of `af`
+    (or a closure for `S.rest`), if `af` is certainly a function with this summary and
+    `aa` is in `S.pre`, and `top` otherwise. With `opt`, the checks are skipped. -/
 def apply [NumDomain A] (opt : Bool) (af aa : AVal A) : AVal A :=
   match af.sum with
   | some S =>
@@ -334,7 +318,7 @@ def callMayFail [NumDomain A] (af aa : AVal A) : Bool :=
       (!S.rest.isEmpty || !S.fails))
   | none => true
 
-/-! ## The store (untrusted, see `aevalM`) -/
+/-! ## The store (unproved, see `aevalM`) -/
 
 /-- Every value that `a` describes is a ref. -/
 def AVal.refsOnly [NumDomain A] (a : AVal A) : Bool := a.flat.leq { Flat.bot with refs := a.refs }
@@ -352,7 +336,7 @@ def inBounds [NumDomain A] (H : Hints A) (a i : AVal A) : Bool :=
 def fitsAt [NumDomain A] (H : Hints A) (ss : List Nat) (v : AVal A) : Bool :=
   ss.all fun s => v.flat.leq (H.cell s)
 
-/-! ## Constructors and exceptions (untrusted, see `aevalM`)
+/-! ## Constructors and exceptions (unproved, see `aevalM`)
 
 An ADT value `C v` is a constructor `C` applied to an argument `v`: an exception, a
 variant or a tuple. The analysis describes it by `C` (`Flat.ctors`) and `v` (`Flat.args`).
@@ -478,14 +462,10 @@ def groupOk [NumDomain A] (H : Hints A) (σ : AEnv A) (fs : Group)
   let is := info (claimEnv H σ fs F E)
   fs.all fun m => ((infoAt fs is m).map (·.1.leq (H.result m.1))).getD false
 
-/-- The abstract values of the functions of the group `fs`, defined in `σ`.
-    `info σg` gives `bodyInfo` for the body of each function of `fs`, when the functions
-    are bound as in `σg`.
-
-    Each function `m` gets the summary that the hints claim (`groupClaim`), with the
-    exceptions of `groupE` and the flag "may fail" of `groupF`. The result of each body
-    must be in the claimed result (`groupOk`). Otherwise each function of the group is
-    any closure (`fnV`). With `opt`, this isn't checked (see `aevalM`). -/
+/-- The abstract values of the functions of the group `fs`, defined in `σ`. `info σg`
+    gives `bodyInfo` for each body, with the functions bound as in `σg`. Each function
+    gets its claimed summary (`groupClaim`) if every body stays in its claimed result
+    (`groupOk`, skipped with `opt`), and any closure (`fnV`) otherwise. -/
 def groupVals [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) (fs : Group)
     (info : AEnv A → List (Flat A × Bool × Flat A)) : AEnv A :=
   let E := groupE ext H σ fs info
@@ -495,21 +475,13 @@ def groupVals [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) (fs : G
 
 mutual
 
-/-- The analysis, checking the claims of `H`. The checker is `aeval` (`opt = false`).
-
-    With `opt`, a claim is used even if it fails its check: a call gives the
-    summary's result even if the argument isn't in the precondition. This isn't
-    sound. Only the inference uses it, because its first guesses are always wrong:
-    with checking, they would give `top`, and the next guesses would be `top`.
-
-    With `ext`, arrays, refs, exceptions, tuples and the elements of lists are analysed
-    too (`aevalExt`, and `Flat.elem`, `AVal.items`, `Flat.ctors`). This isn't
-    proved yet: the proofs are about the checker, which has no `ext`. Without `ext`, a
-    value read from the store is `top`, and `mayFail` says that a store operation, a
-    `raise` or a `try` may fail.
-
-    With `ext`, an exception that `e` may raise isn't counted by `mayFailM`: `raisesM`
-    gives these exceptions. A summary has both: `fails` and `raises`. -/
+/-- The analysis, checking the claims of `H`. `aeval` is the checker (`opt = false`).
+    - `opt` (inference only, unsound): use a claim even if it fails its check. The first
+      guesses of the inference are wrong, and checking them would give `top`.
+    - `ext` (unproved): also analyse arrays, refs, exceptions, tuples and the elements of
+      lists. Without it, a value read from the store is `top`, and `mayFail` says that a
+      store operation, `raise` or `try` may fail. With it, `raisesM` gives the exceptions,
+      and `mayFailM` doesn't count them. -/
 def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → AVal A
   | .int n => AVal.ofInt (const n)
   | .bool b => AVal.bools b !b
@@ -890,18 +862,17 @@ abbrev aeval [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : AVal A :=
 abbrev mayFail [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   mayFailM false false H σ e
 
-/-- The analysis with arrays, refs, exceptions and the elements of lists (untrusted: not
-    proved yet). `diva check` and the inference use it. -/
+/-- `aeval` with arrays, refs, exceptions and the elements of lists (unproved).
+    `diva check` and the inference use it. -/
 abbrev aevalExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : AVal A :=
   aevalM false true H σ e
 
-/-- The exceptions `e` may raise, with arrays, refs and exceptions analysed (untrusted:
-    not proved yet). -/
+/-- The exceptions `e` may raise, with arrays, refs and exceptions analysed (unproved). -/
 abbrev raisesExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Flat A :=
   raisesM false true H σ e
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, with arrays, refs
-    and exceptions analysed (untrusted: not proved yet). -/
+    and exceptions analysed (unproved). -/
 def mayFailExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   mayFailM false true H σ e || !(raisesExt H σ e).leq Flat.bot
 

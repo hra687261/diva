@@ -1,20 +1,15 @@
 import Lean
 
 /-!
-# Checking a Lean file inside `diva`
+# Checking a Lean file inside `diva` (trusted)
 
-`run` checks a Lean file the way the command `lean` does, but inside `diva`. So `diva`
-also gets the environment of the checked file: the theorems that Lean accepted. Then
-`run` checks the axioms that each theorem uses. A proof with `sorry` uses the axiom
-`sorryAx`, and Lean only prints a warning for it. `run` reports it as an error.
+`run` checks a Lean file as the command `lean` does, but inside `diva`. Running it inside
+`diva` lets `run` look at the theorems that Lean accepted, and reject those that use the
+axiom `sorryAx` (Lean only warns about `sorry`). `imported` imports each list of modules once,
+since importing them again in the same process gives an environment without them.
 
-Importing the same modules a second time in the same process gives an environment
-without them. So `imported` imports each list of modules once, and keeps the result.
-
-TODO: each check runs Lean on the whole file again, even if only one proof changed.
-This is not ideal and could get slow on large files.
-TODO: investigate bisection of lean files (selecting only the subsets that are
-sufficient for checking the proof)
+TODO: each check runs Lean on the whole file again, even if one proof changed. Bisect the
+file, keeping only what a proof needs.
 -/
 
 namespace Diva.CheckFile

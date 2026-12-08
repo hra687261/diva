@@ -6,47 +6,22 @@ import Diva.Frontend.Lang
 /-!
 # Contract files (untrusted)
 
-`diva prove` writes a Lean file. For each top-level function `f` with a contract,
-the file has:
-- `f_fn`: the function, with its contract, as a `RecFun`;
-- `f_body`: the proof obligation of `f` (`RecFun.BodyOk`), proved by `simp` and
-  `split_omega`. If that proof fails, the user writes one by hand in the file;
-- `f_correct`: `f` meets its contract (`RecFun.Meets`), from the proof obligations.
+`diva prove` writes a Lean file. For each top-level function `f` with a contract:
+- `f_fn`: `f` and its contract, as a `RecFun`;
+- `f_body`: its proof obligation (`RecFun.BodyOk`), proved by `simp` and `split_omega`,
+  or by hand in the file;
+- `f_correct`: `f` meets its contract (`RecFun.Meets`).
 
-For the `i`-th top-level expression `;; e` after these functions, the file has:
-- `topi_wp`: the proof obligation of `e`, `wp` with the postcondition `True`. Each call
-  in `e` must get arguments that satisfy `requires`;
-- `topi_safe`: `e` runs without error (`Holds.of_wp`).
+For the `i`-th top-level expression `;; e`:
+- `topi_wp`: its proof obligation. Each call in `e` must satisfy its `requires`;
+- `topi_safe`: `e` runs without error.
 
-The parameters and the result of a function with a contract are integers, booleans or
-lists: their kind comes from how the contract uses them (`kindOf`). A function
-without a contract that a function with a contract calls gets the empty contract: no
-`requires` and no `ensures`. Its proof says that it doesn't fail. The other functions
-without a contract are written as values (`f_val`), because the functions defined
-after them can call them.
+Functions without a contract get the empty contract (no `requires`, no `ensures`) if a
+function with a contract calls them, or if they have loops with invariants. The others
+are written as values (`f_val`). Loop contracts are in `loopContracts`.
 
-The contracts also say what the types say (`typedSpec`): with the types that the
-frontend gives (`ItemInfo`), each parameter of type `int` of C is in the range of `int`
-in `requires`, and so is the result in `ensures`. The same goes for the parameters of
-the loops. A caller can prove these `requires`: each value of type `int` comes from a
-literal, a parameter, a call or an operation that checks for overflow.
-
-A loop of C is a function `%loop` defined by `let rec` inside its function. If there is a
-loop, the file starts with `loopContracts`, the contracts of the loops, by the id of their
-function (`loopSpec`). A loop without a `loop invariant` gets the invariant `True`, with
-the types of its parameters. The proof obligations `f_body` then use `loopContracts`
-instead of `.none`.
-A function without a contract whose loops have invariants gets the empty contract, so
-that its loops are proved. A top-level expression whose loops have invariants (the body
-of `main` in C) gets `topi_wp` even if no function has a contract.
-
-A name of the program is a Lean name: its name in the source followed by its id, in
-subscript digits (`leanName`). So two names of the program are two Lean names. The names
-that the file adds, such as `arg0`, `res` or `μ`, don't end with a subscript digit, so they
-are other Lean names.
-
-Nothing here is trusted. Reading `f_fn` and the theorem `f_correct` in the file is
-enough to know what is proved.
+Untrusted: Lean checks the file. Reading `f_fn` and `f_correct` is enough to know what
+is proved.
 -/
 
 namespace Diva.Prove
@@ -61,8 +36,8 @@ def subscript (i : Nat) : String :=
   String.map (fun c => Char.ofNat (c.toNat - '0'.toNat + '₀'.toNat)) (toString i)
 
 /-- The name `x` as a Lean name: its name in the source, then its id in subscript digits,
-    such as `n₇`. A name with other characters than letters, digits, `_` and `'` is
-    written in `«»`. -/
+    such as `n₇`. The names that the file adds (`arg0`, `res`, ...) don't end with a
+    subscript, so they differ. Other characters than letters, digits, `_`, `'` need `«»`. -/
 def leanName (x : Var) : String :=
   let s := x.name ++ subscript x.id
   if x.name.all fun c => c.isAlphanum || c == '_' || c == '\'' then s else "«" ++ s ++ "»"
@@ -241,15 +216,10 @@ def globalCells (gs : List Global) (μ : String) : List String × List Term :=
 def frame (gs : List Global) (writes : List Var) : List String :=
   (gs.filter (!writes.contains ·.var)).map fun g => s!"μ'[{g.loc}]? = μ[{g.loc}]?"
 
-/-- The contract `sp` of the function `f` as a Lean term of type `FunSpec`. `xs` are the
-    parameters of `f`. Every name of `sp` must be one of `xs`, a global variable of `gs`,
-    or the result in `ensures`. The arguments and the result are `arg0`, `arg1`, ... and
-    `res`. `unitResult` says that the function gives `()` (`givesUnit`).
-
-    With global variables, `pre` and `post` also say that the store holds them, with values
-    of their types. In `requires`, a global is its value before the call. In `ensures`, it is
-    its value after the call. `post` also says that the globals that `f` doesn't write (they
-    aren't in `writes`) keep their values (`frame`). -/
+/-- The contract `sp` of `f`, with parameters `xs`, as a Lean `FunSpec`. The arguments are
+    `arg0`, `arg1`, ... and the result `res`. With global variables `gs`, `pre` and `post`
+    say that the store holds them (before and after the call), and `post` that those not
+    in `writes` keep their values (`frame`). `unitResult`: `f` gives `()`. -/
 def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
     (gs : List Global := []) (writes : List Var := []) : Except String String := do
   let gvars := gs.map (·.var)
@@ -325,20 +295,14 @@ def typedSpec (sp : Spec) (xs : List Var) (params : List Ty) (result : Option Ty
     | none => []
   { sp with requires := paramTerms ++ sp.requires, ensures := resultTerms ++ sp.ensures }
 
-/-- The contract of a loop of C, as a Lean term of type `Env → FunSpec`. The C frontend
-    makes the loop a function `%loop` defined by `let rec`, whose parameters `lps` are the
-    locals that the loop changes. The loop is in a function with the contract `sp`. `ρ`
-    is the environment where `%loop` is defined: it gives the other names.
-    - `pre`: the invariants `inv`, and the `requires` of `sp` that don't name a local
-      that the loop changes.
-    - `post`: the `ensures` of `sp`. The code after the loop is in the body of `%loop`,
-      so the result of `%loop` is the result of the function.
+/-- The contract of a C loop, as a Lean `Env → FunSpec`. The loop is a function `%loop`
+    whose parameters `lps` are the locals it changes, inside a function with contract `sp`.
+    The `Env` gives the other names.
+    - `pre`: the invariants `inv`, and the `requires` of `sp` that name neither `lps` nor
+      a global variable.
+    - `post`: the `ensures` of `sp`, since the code after the loop is in `%loop`.
 
-    `unitResult` says that the function gives `()` (`givesUnit`). With the global variables
-    `gs`, `pre` and `post` also say that the store holds them (`globalCells`). The loop may
-    change them, so `pre` drops the `requires` that name them. `post` also says that the
-    globals that the loop doesn't write (they aren't in `writes`) keep their values
-    (`frame`). -/
+    Globals `gs`, `writes` and `unitResult` are as in `funSpec`. -/
 def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
     (gs : List Global := []) (writes : List Var := []) : String :=
   let kinds := kindOf (sp.requires ++ sp.ensures ++ inv)
@@ -671,11 +635,8 @@ def storeTerm (μ : Store) : Option String := do
 
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
-    contract defined so far. `loops` says that `e` has loops.
-
-    With global variables, `e` runs from the store `start` if it is known. Otherwise,
-    `topi_globals μ` says that the store `μ` holds the globals, with values of their types:
-    `e` assumes it, and must keep it. -/
+    contract defined so far. `loops`: `e` has loops. `e` runs from the store `start` if
+    known. Otherwise `e` assumes and keeps `topi_globals μ`: `μ` holds the globals. -/
 def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
     (start : Option Store := none) : String :=
   let wpName := (Thm.topWp i).text

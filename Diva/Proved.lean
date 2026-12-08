@@ -6,13 +6,9 @@ import Diva.Verify.Wp
 /-!
 # What DIVA proves
 
-This file restates the main theorems of DIVA, with their full statements, so that they
-can be read in one place. Each theorem is about `Eval`, the semantics of the core
-language. So the trusted part is `Core/Ast.lean`, `Core/Semantics.lean` and Lean's
-kernel. The rest is either proved against `Eval`, or writes Lean files that Lean checks.
-
-The `#print axioms` lines print, at build time, the axioms that each proof uses. A
-`sorryAx` there would mean that the proof isn't finished.
+The main theorems of DIVA, with their full statements, in one place. Each one is about
+`Eval`, the semantics of the core language. The `#print axioms` lines show, at build time,
+the axioms each proof uses. A `sorryAx` there means that the proof isn't finished.
 -/
 
 namespace Diva.Proved

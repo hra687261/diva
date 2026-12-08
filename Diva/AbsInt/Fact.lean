@@ -2,7 +2,7 @@ import Diva.AbsInt.AVal
 import Diva.Frontend.Item
 
 /-!
-# Facts
+# Facts (untrusted)
 
 A fact is a formula of the contract language about one value, named `v`. For
 example, `-5 <= v && v <= -4`. An LLM gives hints as facts. `ofFact` turns a fact

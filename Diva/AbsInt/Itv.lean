@@ -1,7 +1,7 @@
 import Diva.Core.Semantics
 
 /-!
-# Integer intervals
+# Integer intervals (proved)
 
 An interval `[lo, hi]` over-approximates a set of integers. Its bounds are
 integers or `±∞` (`Bound`), and `bot` is the empty interval. Every operation is

@@ -1,7 +1,7 @@
 import Diva.AbsInt.Domain
 import Diva.AbsInt.Itv
 
-/-! # Soundness of the interval operations
+/-! # Soundness of the interval operations (proved)
 
 Each operation over-approximates its concrete counterpart: for example `mem_add`,
 `n ∈ i → m ∈ j → n + m ∈ i.add j`. At the end, intervals as a `NumDomain`. -/

@@ -1,25 +1,18 @@
 import Diva.Frontend.Parser
 
 /-!
-# Contracts of C functions (ACSL, untrusted)
+# Contracts of C functions (ACSL, trusted)
 
-A contract of a C function is written in a comment `/*@ ... */` just before the function,
-in a small part of ACSL, the specification language of Frama-C:
-```
-/*@ requires x > 0;
-    ensures \result >= 1; */
-int f(int x) { ... }
-```
-The C frontend finds the comment in the text of the file (`contractBefore` in
-`Diva/Frontend/C.lean`): clang doesn't keep comments in its tree. So a contract isn't preprocessed.
+A contract is a comment `/*@ requires ...; ensures ...; */` just before the function, in
+a small part of ACSL (the specification language of Frama-C). Clang drops comments, so
+the C frontend reads it from the text (`contractBefore` in `C.lean`), unpreprocessed.
 
-The terms: integers, `\true`, `\false`, the parameters, `\result`, `+`, `-`, `*`, `/`, `%`,
-the comparisons `==`, `!=`, `<`, `<=`, `>`, `>=`, chained as in `0 <= x < n`, and `&&`, `||`,
-`!`, `==>`, `<==>`. The clauses are `requires`, `ensures`, and `assigns \nothing`, which
-always holds: the functions that DIVA reads change only their locals.
-
-Just before a loop, an annotation `/*@ loop invariant t; ... */` gives the invariants of
-the loop (`parseInvariants`). They may name the locals in scope at the loop.
+- Terms: integers, `\true`, `\false`, the parameters, `\result`, `+ - * / %`, comparisons
+  (chained, as in `0 <= x < n`), `&&`, `||`, `!`, `==>`, `<==>`.
+- Clauses: `requires`, `ensures`, and `assigns \nothing`, which always holds: DIVA's C
+  functions change only their locals.
+- `/*@ loop invariant t; */` just before a loop gives its invariants (`parseInvariants`).
+  They may name the locals in scope at the loop.
 -/
 
 namespace Diva.Acsl

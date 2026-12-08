@@ -1,7 +1,7 @@
 import Diva.AbsInt.Aeval
 
 /-!
-# What abstract values describe
+# What abstract values describe (proved)
 
 `AVal.mem a v`: the abstract value `a` describes the value `v`. For a closure, the summary
 of `a` must hold for its body, checked with `aeval`. `AEnv.Bound σ ρ`: every name of `σ`
@@ -64,13 +64,10 @@ theorem GroupChecked.single [NumDomain A] {H : Hints A} {f x : Var} {b : Expr}
   simp only [List.mem_singleton] at hm
   subst hm
   exact hchk
-/-- Concretisation: the values `a` describes.
 
-    A closure is described by `a`'s summary `S` if its body was checked against a
-    summary `S₀` that promises at least as much, in an abstract environment `σ`
-    describing the closure's own. This records the checks rather than stating `Sat`
-    directly: soundness can then be proved by induction on the evaluation, and `Sat`
-    follows (`letrec_sat`). -/
+/-- Concretisation: the values `a` describes. A closure is described by the summary `S`
+    of `a` if its body was checked against a summary that promises at least what `S`
+    promises, in an abstract environment that describes the closure's environment. -/
 inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
   -- a value described by the flags and the integers of `a`
   | flat {a : AVal A} {v : Value} : a.toFlat.mem v → AVal.mem a v

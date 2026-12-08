@@ -1,7 +1,7 @@
 import Lean
 
 /-!
-# Checking a proof from an LLM with Lean's parser
+# Checking a proof from an LLM with Lean's parser (untrusted)
 
 `diva prove` writes a proof from an LLM after `:= by`. Before that, `check` parses
 the proof with Lean's parser, in the environment of the file (`Diva.Wp` and the

@@ -15,26 +15,21 @@ import Diva.Oracle.SynthOracle
 /-!
 # Command-line commands (untrusted)
 
-Each command takes the source of a program and gives what `diva` prints. They are
-pure functions, so that tests can check them. `Main` parses the arguments, reads
-the file and prints.
+Each command takes the source of a program and gives what `diva` prints. They are pure,
+so tests can check them. `Main` parses the arguments, reads the file and prints.
 
 - `run`: evaluate the program and print its value.
-- `check`: say where the program may fail, or that it can't fail. With an oracle
-  (`checkOracle`), if the check fails, an LLM is told where, and proposes hints.
-- `opt`: print the optimised program. With `--cert` (`optCert`), print a Lean file
-  stating that the optimised program is equivalent to the program.
-- `hints`: print the hints inferred for the program, one per line.
-- `cert`: print a certificate, a Lean file stating that the program can't fail.
-- `prove`: print a Lean file stating that the functions meet their contracts. With an
-  oracle (`proveOracle`), an LLM completes the proofs that Lean doesn't accept.
-- `spec`: an LLM writes the contracts of the functions called by the functions with a
-  contract (or of all the functions, if none has one), and Lean checks the file of `prove` (`specOracle`).
-- `synth`: an LLM writes the code of the functions whose body is `assert false`, and
-  Lean proves that it meets their contracts (`synthOracle`).
+- `check`: where the program may fail. With an LLM (`checkOracle`), it proposes hints.
+- `opt`: the optimised program. With `--cert` (`optCert`), a Lean proof that it is
+  equivalent.
+- `hints`: the inferred hints.
+- `cert`: a Lean proof that the program can't fail.
+- `prove`: a Lean proof that the functions meet their contracts. With an LLM
+  (`proveOracle`), it completes the proofs that Lean rejects.
+- `spec` (`specOracle`): an LLM writes the missing contracts.
+- `synth` (`synthOracle`): an LLM writes the bodies of the stubs (`assert false`).
 
-The commands that infer hints take `inference`: the settings of the inference
-(`InferOptions`).
+`inference` holds the settings of the hint inference (`InferOptions`).
 -/
 
 namespace Diva.Commands
@@ -108,13 +103,10 @@ def readEntries (read : Reader) (sm : SourceMap)
     | .ok (le, σ) => .ok (le, σ, p.joins)
     | .error msg => .error { err := [msg], code := 1 }
 
-/-- `diva check`: parse the program `sm`, and print the places where the analysis
-    says it may fail, with their positions in `sm` (see `Report.report`). Exit with
-    code 0 if the program can't fail, and 1 if it may. Code 0 may come from the analysis
-    of arrays, refs, exceptions and the elements of lists (`mayFailExt`), which isn't
-    proved yet. The message then says so. The functions of `entries` are checked for all
-    the arguments of their types (`readEntries`). With a fuel, the calls on literals are
-    run (`Inline.expand`). -/
+/-- `diva check`: print where the program `sm` may fail (`Report.report`). Exit code 0 if
+    it can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and the
+    message then says so. The functions of `entries` are checked for all arguments of
+    their types (`readEntries`). With a fuel, calls on literals are run (`Inline.expand`). -/
 def check (sm : SourceMap)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (inference : InferOptions := {}) (fuel : Option Nat := none) : Result :=
@@ -188,13 +180,10 @@ def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : So
     let fails := Report.mayFailUnproved σ e fixed inference fuel joins
     return { out := shown ++ msgs, code := if mayFail H σ e && fails then 1 else 0 }
 
-/-- `diva opt`: parse the program `sm`, optimise it using what the analysis knows
-    about its values, and print the optimised program. With `infer`, each function
-    without a contract first gets the contract that the analysis infers
-    (`SpecOfHints.inferContracts`). Its `requires` is then checked at the start of the
-    function, as for the contracts in the source. In the body, after that check, the
-    optimiser knows the precondition. If the analysis proves that the program never
-    fails, the checks (`assert`) are erased: they always hold. -/
+/-- `diva opt`: print the program `sm` optimised with what the analysis knows. With
+    `infer`, functions without a contract get the inferred one, checked at their start
+    like a source contract. If the analysis proves that the program never fails, the
+    checks (`assert`) are erased. -/
 def opt (sm : SourceMap) (infer : Bool := false)
     (read : Reader := parseItemsLoc) (inference : InferOptions := {}) : Result :=
   match read.items sm.text with
@@ -257,13 +246,10 @@ def proveItems (src : String) (infer : Bool) (read : Reader) (inference : InferO
   let items := if infer then SpecOfHints.inferInvariants items p.next inference else items
   return (items, inferred)
 
-/-- `diva prove`: parse the program `sm`, and print the Lean file (`Prove.file`) that
-    states and proves that its functions meet their contracts. If the program doesn't
-    parse, has no contract, or has a contract that isn't supported, print why and exit
-    with code 1. With `infer`, each function without a contract gets the contract that
-    the analysis infers (`SpecOfHints.inferContracts`), and each loop without a
-    `loop invariant` gets the intervals that the analysis infers for its locals
-    (`SpecOfHints.inferInvariants`). -/
+/-- `diva prove`: print the Lean file (`Prove.file`) that proves that the functions of
+    `sm` meet their contracts, or why there is none (exit code 1). With `infer`, functions
+    without a contract get the inferred one (`SpecOfHints.inferContracts`), and loops
+    without a `loop invariant` get the inferred intervals (`inferInvariants`). -/
 def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
     (read : Reader := parseItemsLoc) (inference : InferOptions := {}) : Result :=
   match proveItems sm.text infer read inference with
@@ -316,15 +302,11 @@ def proveOracle [Monad m] (l : Lang) (oracle : String → m String) (lean : Stri
     | .ok ⟨log, some errors⟩ => return { out := log, err := [errors], code := 1 }
 
 /-- `diva spec --oracle`: ask `oracle` for the missing contracts of `sm`
-    (`ContractOracle.consult`), and print each round.
-    - `lean`: Lean's errors on the file of `prove`, or `none`.
-    - `lang`: the language of `sm`.
-    - `reread`: reads the edited program, in the language of `sm`. It has the files of
-      `sm`.
-    - `save`: saves the accepted program, and gives the lines to print. By default, the
-      program.
-    Exit code 1 if a function is left without a contract, or if Lean can't prove the
-    program. -/
+    (`ContractOracle.consult`), and print each round. `lean` gives Lean's errors on the
+    file of `prove`. `lang` is the language of `sm`. `reread` reads the edited program,
+    with the files of `sm`. `save` saves the accepted program and gives the lines to
+    print. Exit code 1 if a function is left without a contract, or if Lean can't prove
+    the program. -/
 def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)

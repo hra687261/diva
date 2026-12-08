@@ -3,35 +3,26 @@ import Lean.Elab.Tactic.Basic
 import Lean.Meta.Tactic.Assert
 
 /-!
-# Weakest preconditions
+# Weakest preconditions (proved)
 
-`wp S Γ e K` (the weakest precondition) is a property of the environment and the
-store. If it holds before `e` runs, then every run of `e` gives a value, and `K`
-holds after the run (`wp_sound`).
+`wp S Γ e K` is a property of the environment and the store. If it holds before `e`,
+every run of `e` gives a value, and `K` holds after it (`wp_sound`).
+- `S`: the contracts of the functions defined by `let rec` inside `e`, by name.
+- `Γ`: the functions with a contract that `e` can call.
 
-- `S` gives the contracts of the functions defined by `let rec` inside `e`, by name.
-- `Γ` lists the functions with a contract that `e` can call, with their contracts.
-
-`K` is about a `Callee`, not only a value: the value of `e`, or a function of `Γ`
-after its first arguments. This is how `wp` handles a call `f a₁ ... aₙ` of a
-function with `n` parameters. Functions are curried: `f a₁ a₂` is `(f a₁) a₂`, and
-`f a₁` gives a closure.
-- At the name `f`, `wp` finds `f` in `Γ` by its name: `.start g`.
-- Each argument gives the next `Callee`. The last one runs the body: `wp` asks for
-  the precondition of `g` on all the arguments, and then assumes its postcondition.
-- At `let rec f x = body`, `wp` asks for a proof that `body` meets `f`'s contract.
-  The recursive calls in `body` assume that contract.
-
-Assuming a contract at recursive calls is sound because `wp_sound` is proved by
-induction on the run: the run of a recursive call is a part of the run of `body`.
+`K` is about a `Callee`: the value of `e`, or a function of `Γ` after its first
+arguments. So a curried call `f a₁ ... aₙ` is handled one argument at a time. The last
+one asks for the precondition of `f` and assumes its postcondition. At
+`let rec f x = body`, `wp` asks for a proof that `body` meets the contract of `f`,
+assuming it at the recursive calls. This is sound because `wp_sound` is by induction on
+the run, and a recursive call's run is part of the run of `body`.
 
 To prove `Triple P e Q`, prove that `P` implies `wp S [] e Q` (`triple_of_wp`). For
 integer programs, `simp [wp]` then `omega` usually does it.
 
-Supported: literals, names, binary operators, `if`, `let`, `assert`, lists (`[]`, `::`
-and `match`), arrays and refs, calls of the functions of `Γ` with all their arguments, and
-`let rec` with a contract in `S`. On any other construct, `wp` is `False`. A contract
-reads the store before and after the call.
+Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays and
+refs, full calls of the functions of `Γ`, and `let rec` with a contract in `S`. Anything
+else gives `False`. A contract reads the store before and after the call.
 -/
 
 namespace Diva
@@ -806,11 +797,10 @@ elab "intro_store" : tactic => withMainContext do
     throwError "not a fact about the store"
   evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
-/-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as the goals that
-    `simp [wp]` leaves: introduce the hypotheses and the names, split each `∧`, then
-    run `omega` on each part. `repeat'` splits every goal, not only the first one. Each
-    division and remainder gets facts from `div_facts`. A fact about the store simplifies the
-    goal (`intro_store`). -/
+/-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
+    leaves: introduce, split each `∧` (in every goal: `repeat'`), and run `omega`. Each
+    division and remainder gets facts from `div_facts`. A fact about the store simplifies
+    the goal (`intro_store`). -/
 macro "split_omega" : tactic =>
   `(tactic| (repeat' (first | intro_store | (intro) | (apply And.intro))) <;> omega_store)
 
@@ -822,15 +812,10 @@ macro "split_subst_omega" : tactic =>
     (apply And.intro))) <;>
     omega_store)
 
-/-- Prove a goal about lists and integers, such as the goals that `simp [wp]` leaves for a
-    function on lists. As `split_omega`, and also:
-    - an equation `t = h :: r` that `intro` gives is substituted, then the hypotheses are
-      simplified;
-    - a `match` on a value is split into one goal per case, each one simplified;
-    - a part that isn't arithmetic, such as `l.isProperList = true` from a hypothesis, is
-      proved by `simp_all`.
-
-    The simplifications know the lengths of lists (`Value.lengthNat`). -/
+/-- Prove a goal about lists and integers, such as what `simp [wp]` leaves for a function
+    on lists. As `split_omega`, and also: substitute an equation `t = h :: r`, split a
+    `match` into its cases, and prove the parts that aren't arithmetic by `simp_all`,
+    which knows the lengths of lists (`Value.lengthNat`). -/
 macro "split_lists" : tactic =>
   `(tactic| (repeat' (first
       | (intro h; subst h; try simp_all [Value.lengthNat, Value.isList, Value.isProperList])

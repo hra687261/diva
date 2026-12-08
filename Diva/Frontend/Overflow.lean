@@ -1,22 +1,14 @@
 import Diva.Frontend.Loc
 
 /-!
-# Overflow checks (untrusted)
+# Overflow checks (trusted)
 
-In DIVA's semantics (`Eval`), integers have no bound. But most programming
-languages use machine integers, which have a fixed number of bits, and usually
-wrap around on overflow.
+`Eval` has unbounded integers, but most languages use machine integers. With an integer
+type `t` (`IntType`), each `+`, `-`, `*` and `/` checks that its result fits in `t`:
+`a + b` becomes `let %r = a + b in assert (t.min <= %r && %r <= t.max); %r`.
 
-With an integer type `t` (`IntType`), each `+`, `-`, `*` and `/` checks that its result
-fits in `t`: `a + b` becomes
-
-```
-let %r = a + b in assert (t.min <= %r && %r <= t.max); %r
-```
-
-So a program that DIVA proves never fails never overflows, and its results are those
-of `t`. `mod` never overflows. `/` overflows only for `t.min / -1`. Contracts keep
-integers without bound.
+So a program that DIVA proves never fails never overflows. `mod` never overflows, and `/`
+only for `t.min / -1`. Contracts keep unbounded integers.
 -/
 
 namespace Diva

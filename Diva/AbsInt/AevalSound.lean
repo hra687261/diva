@@ -1,7 +1,7 @@
 import Diva.AbsInt.Concrete
 
 /-!
-# Soundness of the abstract evaluation
+# Soundness of the abstract evaluation (proved)
 
 `aeval_sound`: if `σ` describes `ρ` and `e` runs to the value `v`, then `aeval H σ e`
 describes `v`.

@@ -8,22 +8,20 @@ import Diva.Oracle.ProveOracle
 /-!
 # LLM contracts for `diva spec` (untrusted)
 
-The user writes the contract of a function `f`. To prove it, `diva prove` needs the
-contracts of the functions that `f` calls. Here an oracle (an LLM) writes them.
+To prove the contract of `f`, `diva prove` needs contracts for the functions `f` calls.
+An LLM writes them.
 
-- `calledWithoutContract` lists the functions without a contract that need one: those called by a
-  function with a contract, or by a function in that list. If no function has a
-  contract, all the functions need one (`functions`).
-- `prompt` is the question: the program, the functions that need a contract, and
-  why the previous answer was rejected.
-- `consult` asks for all the missing contracts, adds them to the source
-  (`contractEdits`), and checks each one with Lean (`checkContracts`). In C and Rust, it
-  also asks for the invariants of the loops that Lean needs (`invariantEdits`). It keeps
-  each contract that Lean proves, and asks again for the others, at most `rounds` times. It
-  rejects a `requires` that no value meets, when Lean proves it (`Prove.neverHolds`).
+- `calledWithoutContract`: the functions that need one, called (maybe indirectly) by a
+  function with a contract. All functions if none has a contract.
+- `prompt`: the program, the functions that need a contract, and why the previous
+  answer was rejected.
+- `consult`: adds the contracts (`contractEdits`), and in C and Rust the loop invariants
+  (`invariantEdits`), and checks them with Lean (`checkContracts`). It keeps the proved
+  contracts and asks again for the others, at most `rounds` times. It rejects a
+  `requires` that Lean proves no value meets (`Prove.neverHolds`).
 
-`changes` rejects an answer that changes the code or the user's contracts. So Lean
-still proves the user's contracts. The new contracts only help.
+Untrusted: `changes` rejects an answer that changes the code or the user's contracts, so
+Lean still proves the user's contracts.
 
 TODO: allow for hints/suggestions, when generating intermediary-function contracts
 is not enough to prove the program, the llm should give the user hints on what
@@ -254,16 +252,14 @@ where
     | .topWp _ | .topSafe _ => "a top-level expression: a call may break a `requires`"
     | t => s!"`{t.text}`"
 
-/-- Ask `oracle` until Lean accepts the program, at most `rounds` times.
-    - `read`: reads a program, in the language of the file: its items as in the source,
-      and after the frontend (`Reader.both`).
-    - `ask`: the question, given the previous answer and why it was rejected.
-    - `edit`: the texts of an answer, by function, and the program with them.
-    - `changes`: why a program is rejected before Lean runs, from its items in the source.
-    - `lean`: Lean's errors on a file, or `none`.
-    - `blocks`: whether an error in this theorem rejects the answer, given the items after
-      the frontend. By default, every error does. An error outside every theorem always
-      does. -/
+/-- Ask `oracle` until Lean accepts the program, at most `rounds` times. Each round:
+    - `ask`: gives the question. It takes the previous answer and why it was rejected.
+    - `edit`: parses the answer, and gives the program with the answer's texts inserted.
+    - `read`: parses that program, into its items before and after the frontend.
+    - `changes`: gives why that program is rejected before Lean runs (`none`: it isn't).
+    - `lean`: checks the file of `prove` for that program, and gives Lean's errors.
+    - `blocks`: says whether a theorem that Lean rejects also rejects the answer. By
+      default, it does. An error outside every theorem always rejects it. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
     (ask : Option (String × String) → String)

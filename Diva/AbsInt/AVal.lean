@@ -2,7 +2,7 @@ import Diva.AbsInt.Domain
 import Diva.Core.Semantics
 
 /-!
-# Abstract values
+# Abstract values (proved)
 
 A `Flat A` describes a set of values of any kind: the integers by the numeric domain
 `A`, booleans by value (`tt`, `ff`), and every other kind by a flag saying whether
@@ -19,14 +19,10 @@ namespace Diva.AbsInt
 
 open AbsDomain NumDomain
 
-/-- A product (one component per kind) rather than one constructor per kind, because
-    a value may be of several kinds: the core language is untyped.
-
-    The last three fields describe the parts of lists and of ADT values (values of
-    algebraic data types: `C v`, the constructor `C` applied to `v`), each by a
-    `Flat`. `mem` ignores them: for `mem`, a `Flat` with `list` describes every list,
-    whatever its elements, and with `ctor` every ADT value, whatever its argument. So
-    only the analysis that isn't proved yet uses them (see `aevalM`). -/
+/-- An abstract value, without function summaries (see `AVal`). One field per kind, since
+    the values it describes may be of several kinds (in `let id x = x in id 1; id []`,
+    `x` is an integer or a list). The fields after `ctor` describe the parts
+    of values. Only the unproved analysis uses them (`mem` ignores them). -/
 structure Flat (A : Type) where
   int  : A      -- the integers it may be (`bot`: none)
   tt   : Bool   -- may be `true`
@@ -36,17 +32,11 @@ structure Flat (A : Type) where
   fn   : Bool   -- may be a closure
   loc  : Bool   -- may be an array or a ref
   ctor : Bool   -- may be a constructor applied to an argument (an exception, ...)
-  /-- The allocation sites of the refs it may be, for the analysis of the store (see
-      `aevalM`). `mem` ignores them: for `mem`, a `Flat` with `loc` describes every
-      array and ref, whatever its site. So only the analysis that isn't proved yet uses
-      them. -/
+  /-- The allocation sites of the refs it may be. -/
   refs : List Nat := []
-  /-- The allocation sites of the arrays it may be, as `refs`. -/
+  /-- The allocation sites of the arrays it may be. -/
   arrs : List Nat := []
-  /-- The constructors `C` of the values `C v` it may be, for the analysis of exceptions
-      and constructors (see `aevalM`). `mem` ignores them: for `mem`, a `Flat` with
-      `ctor` describes every value `C v`, whatever its constructor. So only the analysis
-      that isn't proved yet uses them. -/
+  /-- The constructors `C` of the values `C v` it may be. -/
   ctors : List String := []
   /-- The elements of the lists it may be, if `list`. `none`: any elements. -/
   elem : Option (Flat A) := none
@@ -56,8 +46,7 @@ structure Flat (A : Type) where
   /-- The arguments `v` of the values `C v`, for the constructors `C` of `ctors`. A
       constructor without an entry may have any argument. -/
   args : List (String × Flat A) := []
-  /-- The lengths of the lists it may be (`bot` if it may be none). Only the analysis
-      that isn't proved yet uses them, as the parts above. -/
+  /-- The lengths of the lists it may be (`bot` if it may be none). -/
   len : A
   deriving Inhabited
 

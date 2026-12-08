@@ -3,31 +3,13 @@ import Diva.AbsInt.Aeval
 /-!
 # Hint inference (untrusted)
 
-Finds the hints that `aeval` checks: each parameter's precondition and each
-recursive function's result. Nothing here is proved: `aeval` checks every hint, so a
-wrong one only costs precision.
+Finds the hints that `aeval` checks: the range of each parameter and the result of
+each recursive function. Untrusted: `aeval` checks every hint, so a wrong one only
+costs precision. Hints are keyed by `Var`, so each name has its own hint (`Resolve`).
 
-`claims ext H σ e` lists what each hint must cover, in one pass of the optimistic
-analysis under `H`. With `ext`, this analysis is the one of `aevalExt`, which also
-analyses arrays, refs, exceptions and the elements of lists. Without `ext`, it is the
-one of the checker `aeval`, so the hints are those that the checker can confirm: `cert`
-and `opt` use them. The claims are:
-- `(x, a)`: an argument `a` passed to a function of parameter `x`;
-- `($f, r)`: the result `r` of the body of `f`, assuming `H`'s claims;
-- `(!s, v)`: a value `v` written to a ref or an array of the allocation site `s`, and
-  `(!s.length, n)`: the length `n` of an array created at `s`.
-
-`up` grows the hints from `⊥`, with widening, until they cover all their claims.
-`down` then shrinks them back to their claims, as long as they still cover them,
+`claims` lists what each hint must cover. `up` grows the hints from `⊥`, with widening,
+until they cover their claims. `down` then shrinks them while they still cover them,
 which recovers some of what widening lost.
-
-Hints are keyed by `Var`. The frontend gives every name its own `Var` (`Resolve`), so
-each parameter and each recursive function gets its own hint.
-
-For a call `f a`, `a` becomes a claim on the parameter of the function called, when
-the code shows that function (`callee`). In `g b a`, `b` is a claim on `g`'s first
-parameter and `a` on its second. Otherwise `a` is not recorded, and the checker
-gives `top` for the call if `a` is not in the precondition.
 -/
 
 namespace Diva.AbsInt
@@ -64,8 +46,13 @@ def lastResOpt (ext : Bool) (H : Hints A) (σ : AEnv A) (b : Expr) : Flat A :=
 
 mutual
 
-/-- What each hint must cover, in one pass over `e`. It goes where the optimistic
-    analysis goes, with the same environments. -/
+/-- What each hint must cover, in one pass over `e` of the optimistic analysis (`opt`).
+    With `ext`, the analysis of `aevalExt`. Without it, that of the checker `aeval`, so
+    `cert` and `opt` get hints that the checker confirms. The claims:
+    - `(x, a)`: an argument `a` passed to the parameter `x` (found by `callee`)
+    - `($f, r)`: the result `r` of the body of `f`, assuming the claims of `H`
+    - `(!s, v)`: a value `v` written to a ref or an array of the allocation site `s`
+    - `(!s.length, n)`: the length `n` of an array created at `s` -/
 def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → List (HintKey × Flat A)
   | .binop _ a b | .cons a b => claims ext H C σ a ++ claims ext H C σ b
   | .matchList s n x xs c =>
@@ -193,16 +180,11 @@ def covers (ext : Bool) (fixed H : Hints A) (σ : AEnv A) (e : Expr) (keep : Boo
   (collect ext H σ e keep).all fun (k, a) =>
     (fixed.lookup k).isSome || a.leq ((H.lookup k).getD Flat.top)
 
-/-- Grow `H` until it covers its claims (or `n` rounds pass): by joins in the first `delay`
-    rounds, then with widening. The joins find the hints of claims that depend on each
-    other, such as those of `x` and `y` for `f x = g (x + 1)` and `g y = f y`, before
-    widening makes them `top`. The parts of the hints deeper than `depth` levels are
-    forgotten, so that the hints stay finite.
-
-    A key without claims keeps its hint: the code that would claim something on it may
-    not be reached yet, because the hints of the code around it are still too small. For
-    example, the parameter of a loop inside another loop gets claims only once the
-    parameter of the outer loop has some values. -/
+/-- Grow `H` until it covers its claims, or `n` rounds pass. The first `delay` rounds join,
+    so that claims that depend on each other (`f x = g (x + 1)`, `g y = f y`) are found
+    before widening makes them `top`. Then widening. Parts deeper than `depth` levels are
+    forgotten, so the hints stay finite. A key without claims keeps its hint: its code may
+    not be reached yet, such as an inner loop before the outer loop has values. -/
 def up (ext : Bool) (fixed : Hints A) (σ : AEnv A) (e : Expr) (depth delay : Nat) : Nat → Hints A → Hints A
   | 0, H => H
   | n + 1, H =>

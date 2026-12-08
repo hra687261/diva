@@ -1,7 +1,7 @@
 import Lean.Data.Json
 
 /-!
-# Answers of an LLM
+# Answers of an LLM (untrusted)
 
 Every answer of an LLM to DIVA is in JSON, in a format that the question gives.
 DIVA reads the answer and checks it before using it. Any other answer is rejected.

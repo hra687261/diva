@@ -1,5 +1,5 @@
 /-!
-# The languages that DIVA reads
+# The languages that DIVA reads (trusted)
 
 Each command is built for one language (`diva CMD`, `diva ocaml CMD`, `diva c CMD`,
 `diva rust CMD`), and reads the file with the frontend of that language.

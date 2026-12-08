@@ -1,7 +1,7 @@
 import Diva.AbsInt.ItvSound
 
 /-!
-# Unions of intervals
+# Unions of intervals (proved)
 
 An `ItvUnion` is an interval, its `hull`, with holes, its `gaps`. It describes the integers
 of the hull that are in no gap. After `x ≠ 0`, `x` is `[-∞, -1] ∪ [1, +∞]`: the hull

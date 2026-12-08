@@ -1,5 +1,5 @@
 /-!
-# Abstract domains, with their soundness obligations
+# Abstract domains, with their soundness obligations (proved)
 
 A domain gives its operations *and* a concretisation `γ` (which concrete values
 an abstract value describes), with one soundness obligation per operation. An

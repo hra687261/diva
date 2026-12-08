@@ -5,25 +5,19 @@ import Diva.Oracle.ParseProof
 /-!
 # LLM proofs for `diva prove` (untrusted)
 
-When Lean rejects the proof of a proof obligation `f_body` in the file of `diva prove`,
-an oracle (an LLM) writes another proof. Lean checks it.
+When Lean rejects the proof of `f_body`, an LLM writes another one.
 
-- `failing` finds the proof obligations whose proof Lean rejects, from Lean's errors.
-- `prompt` is the question: the file, the proof obligation, and Lean's errors.
-- `parseProof` reads the answer, which must be JSON only: `{"proof": ["simp", "omega"]}`,
-  one tactic per line.
-- `check` (given by `diva`, see `ParseProof.check`) parses the proof with Lean's
-  parser. It rejects a proof that isn't only tactics, or that uses a keyword that
-  could make Lean accept a false theorem, or run code: `sorry`, `native_decide`,
-  `set_option`, `run_tac`, ...
-- `lean` (given by `diva`, see `CheckFile.run`) checks the file, and then the axioms
-  of its theorems. A proof that uses `sorry` or another axiom is an error. This catches
+- `failing`: the proof obligations that Lean rejects, from its errors.
+- `prompt`: the file, the proof obligation, and Lean's errors.
+- `parseProof`: reads the JSON answer `{"proof": ["simp", "omega"]}`, one tactic per line.
+- `check` (`ParseProof.check`): rejects a proof that isn't only tactics, or uses a keyword
+  such as `sorry`, `native_decide`, `set_option`, `run_tac`.
+- `lean` (`CheckFile.run`): checks the file and the axioms of its theorems, which catches
   what `check` misses, such as `exact sorryAx _ false`.
-- `consult` asks the oracle, at most `rounds` times, until Lean accepts the file.
+- `consult`: asks at most `rounds` times, until Lean accepts the file.
 
-Only the proofs come from the oracle. The statements (`f_fn`, `f_body`,
-`f_correct`) are written by `diva prove`, so a proof from the oracle can't change
-what is proved.
+Untrusted: `diva prove` writes the statements, so the LLM's proofs can't change what is
+proved.
 -/
 
 namespace Diva.ProveOracle

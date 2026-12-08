@@ -2,24 +2,16 @@ import Diva.Verify.Opt
 import Diva.AbsInt.MayFail
 
 /-!
-# Correctness of the optimiser
+# Correctness of the optimiser (proved)
 
-A program and its optimised version give related outcomes and related stores.
-Related values are equal, except closures: the optimised closure's body is the
-optimised body (`opt` rewrites under `fun`), so the relation is not equality.
+A program and its optimised version give related outcomes and stores. Related values
+are equal, except closures: an optimised closure has the optimised body. Addresses
+stay the same, since `opt` adds and removes no allocation.
 
-The optimiser adds and removes no allocation, so addresses stay the same.
-
-The proof has two parts, both by induction on `Eval`. Forward (`sim_fwd`): if the
-source program gives an outcome, the optimised program gives a related outcome.
-Backward (`sim_bwd`): if the optimised program gives an outcome, the source program
-gives a related outcome. An expression that is replaced by its value is pure: it
-terminates and leaves the store unchanged.
-
-Both parts are needed because a looping program has no `Eval` derivation. The
-forward part alone would allow `opt` to make a looping program terminate.
-CompCert and CakeML prove only the forward part, because their semantics also
-describe programs that run forever.
+Two proofs, by induction on `Eval`:
+- `sim_fwd`: if the program gives an outcome, the optimised one gives a related one.
+- `sim_bwd`: the converse. A looping program has no `Eval` derivation, so without
+  `sim_bwd`, `opt` could make a looping program end.
 
 TODO: switch to small step semantics or add fuel to `Eval`.
 -/
@@ -48,36 +40,34 @@ theorem afterAssert_sound {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e1 : Expr} 
 
 mutual
 /-- `e'` is an optimised version of `e`, in the abstract environment `σ`. `opt H E σ e`
-    is one (`optimizes_opt`). Stating it as a relation lets the proofs use `cases` on
-    the optimised expression. Either `e` is replaced by its value `c` (`fold`), or
-    `if` is replaced by the branch that its condition selects (`iteT`, `iteF`), or
-    an assertion that certainly holds is replaced by `()` (`assertT`), or
-    with `E`, an assertion whose condition is a check is replaced by `()`
-    (`assertErase`), or
-    `let x = e1 in e2` is replaced by `e2`, when `e1` is pure, can't fail (or, with `E`,
-    fails only fatally), and `x` isn't used in the optimised `e2` (`letDrop`), or
-    `a op b` is replaced by one side, the other being a unit of `op` (`identR`,
-    `identL`), or
-    `e` keeps its shape and its sub-expressions are optimised (`step`). -/
+    is one (`optimizes_opt`). As a relation, the proofs can do `cases` on it. -/
 inductive Optimizes (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop where
+  /-- `e` becomes its value `c`. -/
   | fold {σ e c} : constOf H σ e = some c → Optimizes H E σ e c
+  /-- `if` becomes the branch that its condition selects. -/
   | iteT {σ c t t' e} : constOf H σ c = some (.bool true) →
       Optimizes H E ((σ.assume c true).getD σ) t t' → Optimizes H E σ (.ite c t e) t'
   | iteF {σ c t e e'} : constOf H σ c = some (.bool false) →
       Optimizes H E ((σ.assume c false).getD σ) e e' → Optimizes H E σ (.ite c t e) e'
+  /-- `a op b` becomes `a`, when `b` is the unit of `op`. -/
   | identR {σ op a a' b n} : op.rightUnit = some n → constOf H σ b = some (.int n) →
       mayFail H σ (.binop op a b) = false → Optimizes H E σ a a' →
       Optimizes H E σ (.binop op a b) a'
   | identL {σ op a b b' n} : op.leftUnit = some n → constOf H σ a = some (.int n) →
       mayFail H σ (.binop op a b) = false → Optimizes H E σ b b' →
       Optimizes H E σ (.binop op a b) b'
+  /-- An assertion that certainly holds becomes `()`. -/
   | assertT {σ c} : constOf H σ c = some (.bool true) → Optimizes H E σ (.assert c) .unit
+  /-- With `E`, an assertion whose condition is a check becomes `()`. -/
   | assertErase {σ c} : E = true → c.isCheck = true → Optimizes H E σ (.assert c) .unit
+  /-- `let x = e1 in e2` becomes `e2`: `e1` is pure, can't fail (or, with `E`, fails
+      only fatally), and the optimised `e2` doesn't use `x`. -/
   | letDrop {σ x e1 e2 e2'} :
       e1.pure = true → (mayFail H σ e1 = false ∨ E = true ∧ e1.onlyFatal = true) →
       (freeNames [] e2').contains x = false →
       Optimizes H E ((x, aeval H σ e1) :: afterAssert σ e1) e2 e2' →
       Optimizes H E σ (.letin x e1 e2) e2'
+  /-- `e` keeps its shape, and its sub-expressions are optimised. -/
   | step {σ e e'} : OptStep H E σ e e' → Optimizes H E σ e e'
 
 /-- `e'` has the shape of `e`, and each sub-expression of `e'` is an optimised version

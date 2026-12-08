@@ -5,6 +5,14 @@ import Diva.Frontend.Overflow
 open Std
 open ParseIt ParseIt.Char
 
+/-!
+# The parser of DIVA programs (trusted)
+
+Reads the source text into its top-level items (`Src.Item`), with their positions. An
+item is a declaration (`let f = e`, `let rec f x = e`, with its contract) or a top-level
+expression (`;; e`).
+-/
+
 namespace Diva
 
 abbrev P (α : Type) := Parser (Error.Basic CharIterator) CharIterator Char α

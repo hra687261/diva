@@ -1,0 +1,57 @@
+# Programs as S-expressions
+
+The OCaml and Rust frontends (`frontend/ocaml`, `frontend/rust`) print the program as
+S-expressions. `Diva/Frontend/Sexp.lean` reads them.
+
+## Items
+
+```
+PROGRAM ::= (program ITEM ...)
+ITEM    ::= (let "f" EXPR [SPEC] [INFO])         let f = e
+          | (letrec "f" "x" EXPR [SPEC] [INFO])  let rec f x = e
+          | (letand "f" "x" EXPR [SPEC] [INFO])  let rec f x = e and ...: the next items
+                                                 are the rest of the group, up to a `letrec`
+          | (expr EXPR [INFO])                   ;; e
+          | (types (START STOP "x" TYPE) ...)    the types of the parameters (`TypeHint`)
+SPEC    ::= "(*@ ... *)" [START]                 the text of the contract (Gospel)
+          | (contract "r" CLAUSE ...)            a contract whose result is named `r`
+CLAUSE  ::= (requires START STOP TERM) | (ensures START STOP TERM)
+TERM    ::= (int N) | (bool true|false) | (var "x") | (binop OP TERM TERM)
+          | (and TERM TERM) | (or TERM TERM) | (not TERM)
+INFO    ::= (info FIELD ...)                     what the frontend knows about the item
+FIELD   ::= (params TYPE ...) | (result TYPE)    the types of the parameters and the result
+          | (joins "k" ...)                      functions that end the branches of an `if`
+          | (loops ("l" TYPE ...) ...)           the loop functions, with their parameter types
+          | (invariants ("l" TERM ...) ...)      the invariants of the loop `l`
+          | (bareLoops START ...)                the start byte of each loop without invariant
+```
+
+- A `SPEC` given as terms comes with an `INFO`.
+- The text of a contract may start with spaces and newlines, so that its positions are
+  those of the file.
+
+## Expressions
+
+Each `EXPR` is one constructor of `Expr`, with the bytes `START` to `STOP` of the source
+that it comes from. Names are strings.
+
+```
+(int START STOP N)   (bool START STOP true|false)   (unit START STOP)   (nil START STOP)
+(var START STOP "x")   (app START STOP F A)   (lam START STOP "x" B)
+(letin START STOP "x" E1 E2)   (letrec START STOP "f" "x" B E2)
+(letand START STOP "f" "x" B E2)   let rec f x = b and ..., where E2 is the rest of the group
+(ite START STOP C T E)   (binop START STOP OP A B)   (cons START STOP A B)
+(matchList START STOP S N "x" "xs" C)   (assert START STOP C)
+(alloc START STOP N V)   (get START STOP A I)   (set START STOP A I V)   (len START STOP A)
+(listlen START STOP L)
+(ref START STOP V)   (deref START STOP R)   (assign START STOP R V)
+(ctor START STOP "C" V)   (raise START STOP V)   (tryw START STOP A "k" H)
+(ctorCase START STOP S "C" "x" H M)
+(overflow START STOP BITS [unsigned] E)
+OP ::= add | sub | mul | div | mod | eq | ne | lt | le | gt | ge
+```
+
+- `alloc` and `ref` have no allocation site: `Resolve` numbers them.
+- `overflow`: `E` computes an integer of `BITS` bits, signed unless `unsigned`. It is `E`
+  followed by the check that its value fits (`Overflow.wrap`), unless the operation
+  can't overflow (`Overflow.mayOverflow`), such as `mod`.

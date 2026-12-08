@@ -1,7 +1,7 @@
 import Diva.Frontend.Loc
 
 /-!
-# From the items to one expression
+# From the items to one expression (trusted)
 
 `Item.toExpr` turns the top-level items of a program into one expression, for
 `run`, `check` and `opt`. The `requires` of each contract become `assert`s at the

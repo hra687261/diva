@@ -1,28 +1,22 @@
 import Diva.Frontend.Parser
 
 /-!
-# Names (untrusted)
+# Names (trusted)
 
-The frontends give the program with the names of the source, as strings (`Src.Item`).
-`Resolve` gives each symbol of the program its own `Var`, whose `id` no other symbol has.
-It is the only pass that looks at scopes: after it, two `Var`s with the same `id` are the
-same symbol, and two symbols with the same name in the source are two `Var`s.
+The frontends give the names of the source as strings (`Src.Item`). `Resolve` gives each
+symbol its own `Var`, with an `id` no other symbol has. It is the only pass that looks at
+scopes.
 
-- Each binder (`fun x`, `let x`, `let rec f x`, `match ... with x :: xs`, `try ... with k`,
-  `E x`, and each top-level declaration) gets a new `Var`.
-- A name is the `Var` of the innermost binder of that name around it. A name without a
-  binder gets one new `Var` for all its uses: running it gives the error `unbound`.
-- The names that the frontends add, `%r` and `%rem`, are the `Var`s `Var.overflow` and
-  `Var.rem`, so that the passes after the frontend recognize them. Each `_` gets its own
-  `Var`, like the other binders (`Var.anonymous`).
-- The allocation sites (`Array.make`, `ref`) are numbered 0, 1, 2, ... in source order.
-- The names of a contract are those of the function: its parameters, the global variables
-  defined before it (top-level `let x = ref v`), and in `ensures`, the result. The header
-  `r = f x y` gives the names of the result and of the parameters. A contract that names
-  anything else is an error.
-- The names of a loop invariant of C are those in scope in the body of the loop.
-- The types of the parameters that a frontend gives (`TypeHint`) are keyed by the `Var` of
-  each parameter.
+- Each binder (`fun x`, `let`, `let rec f x`, `x :: xs`, `try ... with k`, `E x`, each
+  top-level declaration, each `_`) gets a new `Var`.
+- A name is the `Var` of the innermost binder of that name. An unbound name gets one new
+  `Var` for all its uses: running it gives the error `unbound`.
+- The names that the frontends add, `%r` and `%rem`, become `Var.overflow` and `Var.rem`.
+- Allocation sites (`Array.make`, `ref`) are numbered 0, 1, 2, ... in source order.
+- A contract may name the parameters, the globals defined before (`let x = ref v`), and in
+  `ensures` the result. The header `r = f x y` names them. Any other name is an error.
+- A C loop invariant may name what is in scope in the loop body.
+- The parameter types from a frontend (`TypeHint`) are keyed by the `Var` of each parameter.
 -/
 
 namespace Diva
