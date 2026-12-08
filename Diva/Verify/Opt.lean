@@ -4,7 +4,7 @@ import Diva.AbsInt.Infer
 # The optimiser (proved)
 
 `opt H E σ e` rewrites `e` with what the analysis knows. `σ` describes the free
-variables of `e`. A part is "safe" when it is pure (`ExprOf.pure`: it ends and doesn't
+variables of `e`. A part is "safe" when it is pure (`Expr.pure`: it ends and doesn't
 change the store) and can't fail (`mayFail`). The rewrites:
 - a safe expression whose value is known becomes that value;
 - `if c then t else e`, with `c` safe and known, becomes `t` or `e`;
@@ -12,7 +12,7 @@ change the store) and can't fail (`mayFail`). The rewrites:
 - `let x = e1 in e2` becomes `e2` if `e1` is safe and `x` isn't used;
 - `a + 0`, `a - 0`, `a * 1`, `a / 1`, `0 + b`, `1 * b` become `a` or `b`, if the
   dropped side is safe;
-- with `E`, `assert c` becomes `()` when `c` is a check (`ExprOf.isCheck`). This is
+- with `E`, `assert c` becomes `()` when `c` is a check (`Expr.isCheck`). This is
   correct only for a program that never fails.
 
 In the body of `fun x -> b`, `opt` assumes nothing about `x`. The hint for `x` is checked
@@ -87,14 +87,14 @@ def bodyEnv (H : Hints A) (σ : AEnv A) (s : Option Var) (x : Var) (b : Expr) :
 
 /-- `e` is a check: made of literals, names, operators and `if`. A check finishes,
     doesn't change the store, and its errors are not exceptions. -/
-def _root_.Diva.ExprOf.isCheck : Expr → Bool
+def _root_.Diva.Expr.isCheck : Expr → Bool
   | .int _ | .bool _ | .unit | .var _ | .nil => true
   | .binop _ a b => a.isCheck && b.isCheck
   | .ite c t e => c.isCheck && t.isCheck && e.isCheck
   | _ => false
 
 /-- The errors of `e` are fatal: `e` is a check, or `assert c` where `c` is a check. -/
-def _root_.Diva.ExprOf.onlyFatal : Expr → Bool
+def _root_.Diva.Expr.onlyFatal : Expr → Bool
   | .assert c => c.isCheck
   | e => e.isCheck
 
@@ -107,7 +107,7 @@ def afterAssert (σ : AEnv A) : Expr → AEnv A
 
 /-- `e` optimised. The environments are those of `aeval`, except for function
     bodies (`bodyEnv`). With `E` (erase), every `assert c` where `c` is a check
-    (`ExprOf.isCheck`) becomes `()`. This is correct only for a program that never fails
+    (`Expr.isCheck`) becomes `()`. This is correct only for a program that never fails
     (`opt_erase_correct`). -/
 def opt (H : Hints A) (E : Bool) (σ : AEnv A) (e : Expr) : Expr :=
   match constOf H σ e with

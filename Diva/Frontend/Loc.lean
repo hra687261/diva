@@ -33,17 +33,15 @@ def Loc.kid (l : Loc) (i : Nat) : Loc :=
     parser adds. -/
 def Loc.leaf (s : Span) : Loc := .node s []
 
-/-- An expression with its positions. `α` is the type of the names, as in `ExprOf`. -/
-structure LExprOf (α : Type) where
-  expr : ExprOf α
+/-- An expression with its positions. `α` is the type of the names, as in `Expr`. -/
+structure LExpr (α : Type := Var) where
+  expr : Expr α
   loc : Loc
   deriving Inhabited
 
-/-- An expression after the frontend, with its positions. -/
-abbrev LExpr := LExprOf Var
-
 /-- An expression of a frontend, with its positions. -/
-abbrev Src.LExpr := LExprOf String
+abbrev Src.LExpr := Diva.LExpr String
+
 /-- The line and the column of the byte `off` of the file whose lines are indexed by `fm`
     (`Lean.FileMap.ofString`). Both start at 1, as in clang and editors. The column counts
     characters. -/

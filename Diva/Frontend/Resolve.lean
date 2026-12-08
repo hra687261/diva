@@ -272,7 +272,7 @@ def contract (f : String) (xs : List String) (vs : List Var) (refs : Scope) (l :
   let result ← fresh sp.result
   -- the parameters hide the global variables of the same name
   let params := hs.zip vs ++ refs
-  let at_ (c : ClauseOf String) (msg : String) : Option Span × String :=
+  let at_ (c : Clause String) (msg : String) : Option Span × String :=
     (c.span.getD l.span, msg)
   let requires ← sp.requires.mapM fun c => do
     return { term := ← term params (fun y => at_ c <|
@@ -322,15 +322,15 @@ def item (types : List TypeHint) (sc refs grp : Scope) :
       | .val f e => do
         let e' ← expr ctx sc e l
         let fv ← bind f
-        pure (BindingOf.val fv e', f, (splitLams e).1, (splitLams e').1)
+        pure (Binding.val fv e', f, (splitLams e).1, (splitLams e').1)
       | .recFn f x e => do
         let fv ← fnVar f
         let (xv, e') ← recBody ctx (grp ++ (f, fv) :: sc) f fv x e l
-        pure (BindingOf.recFn fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
+        pure (Binding.recFn fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
       | .recAnd f x e => do
         let fv ← fnVar f
         let (xv, e') ← recBody ctx (grp ++ (f, fv) :: sc) f fv x e l
-        pure (BindingOf.recAnd fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
+        pure (Binding.recAnd fv xv e', f, x :: (splitLams e).1, xv :: (splitLams e').1)
     let spec ← sp.mapM (contract f xs vs refs l)
     let refs := match b, b' with
       | .val x (.ref ..), .val v _ => (x, v) :: refs

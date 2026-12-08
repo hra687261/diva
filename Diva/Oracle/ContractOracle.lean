@@ -46,19 +46,19 @@ def code (i : Src.Item) : Src.Item :=
   | .expr e info => .expr e { info with invariants := [] }
 
 /-- The item `i` has a contract. -/
-def hasContract : ItemOf α S → Bool
+def hasContract : Item α S → Bool
   | .decl _ sp _ => sp.isSome
   | .expr _ _ => false
 
 /-- The functions of `items`: the declarations `let rec f x = ...` and `let f x = ...`. -/
-def functions (items : List (ItemOf α S)) : List α :=
+def functions (items : List (Item α S)) : List α :=
   items.filterMap fun
     | .decl (.recFn f _ _) _ _ | .decl (.recAnd f _ _) _ _ | .decl (.val f (.lam ..)) _ _ =>
       some f
     | _ => none
 
 /-- No item of `items` has a contract. -/
-def noContract (items : List (ItemOf α S)) : Bool :=
+def noContract (items : List (Item α S)) : Bool :=
   items.all fun | .decl _ sp _ => sp.isNone | .expr _ _ => true
 
 /-- The functions of `items` that need a contract: `calledWithoutContract`, or all the functions if no
@@ -305,7 +305,7 @@ def callees (items : List Item) (f : Var) : List Var :=
     | .expr _ _ => []
 
 /-- The items of `items` that define functions, in the same order as `functions`. -/
-def functionItems (items : List (ItemOf α S)) : List (ItemOf α S) :=
+def functionItems (items : List (Item α S)) : List (Item α S) :=
   items.filter fun i => !(functions [i]).isEmpty
 
 /-- The contract of the function `f` in `items`, if it has one. -/

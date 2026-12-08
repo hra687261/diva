@@ -100,7 +100,7 @@ def bodyStep (H : Hints A) (σ : AEnv A) (x : Var) (b : Expr) (l : Loc) : List (
   if (H.param x).leq Flat.bot then [] else [.part ((x, AVal.ofFlat (H.param x)) :: σ) b l none]
 
 /-- The steps of the other functions of a group, whose chain goes on with `e`
-    (`ExprOf.group`), then that of the code after the group. The bodies are analyzed in
+    (`Expr.group`), then that of the code after the group. The bodies are analyzed in
     `σb`, and the code after the group in `σ`. -/
 def chainSteps (H : Hints A) (call : Option Span) (σb σ : AEnv A) : Expr → Loc → List (Step A)
   | .letand _ y c r, l => bodyStep H σb y c (l.kid 0) ++ chainSteps H call σb σ r (l.kid 1)
@@ -131,7 +131,7 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
     let after (call : Option Span) : List (Step A) :=
       ((σ.afterAssert e1).map fun σ' => [.part ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
     match e1 with
-    -- a `requires` check (`BindingOf.withRequires`): reported at the call that breaks it
+    -- a `requires` check (`Binding.withRequires`): reported at the call that breaks it
     | .assert c =>
       if x == Var.requires then
         let vc := aevalExt H σ c
@@ -191,7 +191,7 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
      .msgs (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
        else [])]
   | σ, .letand f x b r, l =>
-    let fs := (ExprOf.letand f x b r).group.1
+    let fs := (Expr.letand f x b r).group.1
     let σg := letandEnv false true H σ f x b r
     -- the bodies, assuming that the functions of the group don't fail (as in `mayFail`)
     let σb := noFails fs σg
@@ -370,7 +370,7 @@ def uncaught (H : Hints A) (place code : Span → String) :
   | σ, e, l => uncaughtItem H place code σ e l
 
 /-- `uncaught` on the code after a group, whose chain goes on with `e`
-    (`ExprOf.group`). `σ` has the functions of the group. -/
+    (`Expr.group`). `σ` has the functions of the group. -/
 def uncaughtAfter (H : Hints A) (place code : Span → String) (σ : AEnv A) :
     Expr → Loc → List Msg
   | .letand _ _ _ r, l => uncaughtAfter H place code σ r (l.kid 1)

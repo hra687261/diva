@@ -75,7 +75,7 @@ private def typed := "(program
 #guard ((Sexp.types typed).toOption.getD []).map (·.name) == ["b", "x"]
 #guard ((Sexp.types typed).toOption.getD []).map
     -- each constructor gets the id 0: the names here are only printed
-    (fun (t : TypeHint) => toString (TyOf.flat (A := AbsInt.Itv) (t.ty.mapM (m := Id) (⟨0, ·⟩)))) ==
+    (fun (t : TypeHint) => toString (Ty.flat (A := AbsInt.Itv) (t.ty.mapM (m := Id) (⟨0, ·⟩)))) ==
   ["bool", "None | Some ([-∞, +∞], [0, 255])"]
 
 -- a contract given as terms, with the types of the parameter and of the result

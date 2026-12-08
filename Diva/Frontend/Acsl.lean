@@ -105,11 +105,11 @@ partial def mulRest (a : Src.Term) : P Src.Term :=
 
 /-- An integer, `\true`, `\false`, `\result`, `!t`, a name, `( t )`, or `-t`. -/
 partial def atomTerm : P Src.Term :=
-  (TermOf.int <$> intTok) <|>
-  (symbol "\\true" *> pure (TermOf.bool true)) <|> (symbol "\\false" *> pure (TermOf.bool false)) <|>
-  (symbol "\\result" *> pure (TermOf.var result)) <|>
+  (Term.int <$> intTok) <|>
+  (symbol "\\true" *> pure (Term.bool true)) <|> (symbol "\\false" *> pure (Term.bool false)) <|>
+  (symbol "\\result" *> pure (Term.var result)) <|>
   (do symbol "!"; return .not (← atomTerm)) <|>
-  (TermOf.var <$> ident) <|>
+  (Term.var <$> ident) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
   (do symbol "-"; let t ← atomTerm; return .binop .sub (.int 0) t)
 
@@ -117,9 +117,9 @@ end
 
 /-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with the span of the clause
     in the text of the contract. `assigns \nothing;` gives `none`: it always holds. -/
-def clause : P (Option (Bool × ClauseOf String)) := do
+def clause : P (Option (Bool × Clause String)) := do
   let s ← pos
-  let clause (r : Bool) : P (Bool × ClauseOf String) := do
+  let clause (r : Bool) : P (Bool × Clause String) := do
     let term ← term
     let sp ← spanFrom s
     symbol ";"
@@ -130,7 +130,7 @@ def clause : P (Option (Bool × ClauseOf String)) := do
 
 /-- The clauses of a contract, up to its `*/`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Option (Bool × ClauseOf String))) :=
+partial def clauses : P (List (Option (Bool × Clause String))) :=
   (do symbol "*/"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
 /-- The contract `/*@ ... */` of the function `f` of parameters `params`. The spans of its
@@ -192,7 +192,7 @@ def parse (f : String) (params : List String) (s : String) (start : Nat := 0) :
   | .ok sp => do
     -- an error about the kinds of the terms is at the start of the contract
     let atStart {α} : Except String α → Except (Nat × String) α := (·.mapError (start, ·))
-    let clause (c : ClauseOf String) : Except String (ClauseOf String) := do
+    let clause (c : Clause String) : Except String (Clause String) := do
       return { term := ← asCond c.term, span := c.span.map fun r => ⟨r.start + start, r.stop + start⟩ }
     let requires ← atStart (sp.requires.mapM clause)
     let ensures ← atStart (sp.ensures.mapM clause)

@@ -36,7 +36,7 @@ def sum₁₇_fn : RecFun where
 theorem sum₁₇_body : sum₁₇_fn.BodyOk loopContracts [sum₁₇_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [sum₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [sum₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -48,7 +48,7 @@ theorem sum₁₇_correct : sum₁₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [sum₁₇_fn] (.app (.var ⟨17, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨17, "sum"⟩, sum₁₇_fn.clos)] μ := by
-  simp [sum₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams]
+  simp [sum₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(sum 10)` runs without error. -/

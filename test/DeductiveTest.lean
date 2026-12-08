@@ -118,7 +118,7 @@ example : HoareTriple (intIs vx (fun _ => True)) sumX (resIs (· ≥ 0)) := by
   apply hoareTriple_of_wp sumContracts
   intro ρ μ ⟨n, hx, _⟩
   simp [sumX, sumContracts, wp, hx, BinOp.denote, Value.isBool, List.lookup, callEnv,
-    RecFun.clos, resIs, ExprOf.isLam, splitLams]
+    RecFun.clos, resIs, Expr.isLam, splitLams]
   omega
 
 /-- `sum x > 0` is wrong: `x = 0` gives `0`. -/

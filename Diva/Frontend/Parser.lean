@@ -192,7 +192,7 @@ partial def andFn : P (String × String × Src.Expr × Loc) := do
 
 /-- `let x = e1 in e2`, or `let rec f x = e1 and g y = e2 ... in e3`. The functions of a
     `let rec ... and ...` are mutually recursive: they make a chain of `letand` that ends with a
-    `letrec` (`ExprOf.group`). -/
+    `letrec` (`Expr.group`). -/
 partial def letinxpr : P Src.LExpr := do
   let s ← pos
   let (b, bl) ← binding
@@ -277,8 +277,8 @@ partial def forExpr : P Src.LExpr := do
   keyword "do"
   let e ← seqExpr
   keyword "done"
-  let next := ExprOf.app (.var "%for") (.binop .add (.var i) (.int 1))
-  let loop := ExprOf.letrec "%for" i
+  let next := Expr.app (.var "%for") (.binop .add (.var i) (.int 1))
+  let loop := Expr.letrec "%for" i
     (.ite (.binop .le (.var i) (.var "%hi")) (.letin "_" e.expr next) .unit)
     (.app (.var "%for") (.var "%lo"))
   let sp ← spanFrom s
@@ -296,7 +296,7 @@ partial def whileExpr : P Src.LExpr := do
   keyword "do"
   let e ← seqExpr
   keyword "done"
-  let next := ExprOf.app (.var "%while") .unit
+  let next := Expr.app (.var "%while") .unit
   let sp ← spanFrom s
   let g := Loc.leaf sp
   return ⟨.letrec "%while" "_" (.ite c.expr (.letin "_" e.expr next) .unit) next,
@@ -309,7 +309,7 @@ partial def assignExpr : P Src.LExpr := do
   let assignRef := do
     symbol ":="
     let v ← expr
-    return ⟨ExprOf.assign lhs.expr v.expr, .node (← spanFrom s) [lhs.loc, v.loc]⟩
+    return ⟨Expr.assign lhs.expr v.expr, .node (← spanFrom s) [lhs.loc, v.loc]⟩
   match lhs.expr with
   | .get a i =>
     (do
@@ -560,11 +560,11 @@ partial def mulRest (a : Src.Term) : P Src.Term :=
 /-- An integer, `true`, `false`, `not t`, `length t` (also written `List.length t`), a
     name, `( t )`, or `-t` (`0 - t`). -/
 partial def atomTerm : P Src.Term :=
-  (TermOf.int <$> intTok) <|>
-  (keyword "true" *> pure (TermOf.bool true)) <|> (keyword "false" *> pure (TermOf.bool false)) <|>
+  (Term.int <$> intTok) <|>
+  (keyword "true" *> pure (Term.bool true)) <|> (keyword "false" *> pure (Term.bool false)) <|>
   (do keyword "not"; return .not (← atomTerm)) <|>
   (do (symbol "List.length" <|> keyword "length"); return .length (← atomTerm)) <|>
-  (TermOf.var <$> specIdent) <|>
+  (Term.var <$> specIdent) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
   (do symbol "-"; let t ← atomTerm; return .binop .sub (.int 0) t)
 
@@ -580,14 +580,14 @@ def specHeader : P (String × String × List String) := do
   return (r, f, xs.toList)
 
 /-- A clause `requires t` (`true`) or `ensures t` (`false`), with the span of the clause. -/
-def clause : P (Bool × ClauseOf String) := do
+def clause : P (Bool × Clause String) := do
   let s ← pos
   (do keyword "requires"; let term ← term; return (true, { term, span := ← spanFrom s })) <|>
   (do keyword "ensures"; let term ← term; return (false, { term, span := ← spanFrom s }))
 
 /-- The clauses of a contract, up to its `*)`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Bool × ClauseOf String)) :=
+partial def clauses : P (List (Bool × Clause String)) :=
   (do symbol "*)"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
 /-- A contract `(*@ r = f x requires ... ensures ... *)`. The header is optional. -/
@@ -613,9 +613,9 @@ def declItems : P (List (Src.Item × Loc)) := do
   | none => return [(.decl b s {}, l)]
   | some last =>
     let first := match b with
-      | .recFn f x e => ((ItemOf.decl (.recAnd f x e) s {} : Src.Item), l)
+      | .recFn f x e => ((Item.decl (.recAnd f x e) s {} : Src.Item), l)
       | _ => (.decl b s {}, l)
-    let mid := more.dropLast.map fun (f, x, e, l, s) => ((ItemOf.decl (.recAnd f x e) s {} : Src.Item), l)
+    let mid := more.dropLast.map fun (f, x, e, l, s) => ((Item.decl (.recAnd f x e) s {} : Src.Item), l)
     let (f, x, e, l, s) := last
     return first :: mid ++ [(.decl (.recFn f x e) s {}, l)]
 where
@@ -626,9 +626,9 @@ where
 
 /-- A top-level item, with its positions. A group `let rec ... and ...` gives several. -/
 def item : P (List (Src.Item × Loc)) :=
-  (do let e ← letinxpr; return [(ItemOf.expr e.expr {}, e.loc)]) <|>
+  (do let e ← letinxpr; return [(Item.expr e.expr {}, e.loc)]) <|>
   declItems <|>
-  (do let e ← seqExpr; return [(ItemOf.expr e.expr {}, e.loc)])
+  (do let e ← seqExpr; return [(Item.expr e.expr {}, e.loc)])
 
 /-- The top-level items of a program.
     As in OCaml, `;;` is optional between declarations but required before an

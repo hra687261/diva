@@ -36,7 +36,7 @@ def twice₁₇_fn : RecFun where
 theorem twice₁₇_body : twice₁₇_fn.BodyOk loopContracts [twice₁₇_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [twice₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [twice₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -48,7 +48,7 @@ theorem twice₁₇_correct : twice₁₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [twice₁₇_fn] (.app (.var ⟨17, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨17, "twice"⟩, twice₁₇_fn.clos)] μ := by
-  simp [twice₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams]
+  simp [twice₁₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/

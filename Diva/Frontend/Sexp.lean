@@ -218,7 +218,7 @@ def spec : List Sexp → Except SrcError (Option Src.Spec)
     -- the bytes of the contract are in its file, which starts at the byte `start`
     let sp ← (spec [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
     let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
-    let shiftAll (cs : List (ClauseOf String)) := cs.map fun c => { c with span := c.span.map shift }
+    let shiftAll (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map shift }
     return sp.map fun sp =>
       { sp with requires := shiftAll sp.requires, ensures := shiftAll sp.ensures }
   | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }

@@ -36,7 +36,7 @@ def eval : Nat → Env → Store → Expr → Result
     | .letrec f x e1 e2 =>
       eval fuel ((f, .clos [(f, x, e1)] x e1 ρ) :: ρ) μ e2
     | .letand f x e1 r =>
-      let g := (ExprOf.letand f x e1 r).group
+      let g := (Expr.letand f x e1 r).group
       eval fuel (groupEnv g.1 ρ) μ g.2
     | .app f a =>
       match eval fuel ρ μ f with

@@ -166,10 +166,10 @@ theorem mayFailAfter_true {H : Hints A} {σ : AEnv A} (r : Expr)
   induction r
   case letand _ _ _ r _ ih =>
     rw [mayFailAfterM]
-    exact ih (by simpa [ExprOf.group] using h)
+    exact ih (by simpa [Expr.group] using h)
   case letrec =>
     rw [mayFailAfterM]
-    simpa [ExprOf.group] using h
+    simpa [Expr.group] using h
   all_goals simp only [mayFailAfterM]
 
 theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
@@ -306,7 +306,7 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     intro H σ k hσ hB hr
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
     rw [mayFail, mayFailM_letand]
-    exact mayFailAfter_true rest (by simpa [ExprOf.group] using ih2 hd hb hr)
+    exact mayFailAfter_true rest (by simpa [Expr.group] using ih2 hd hb hr)
   -- the expressions not analyzed yet: `mayFail` says `true`
   | _ =>
     intro H σ k hσ hB hr

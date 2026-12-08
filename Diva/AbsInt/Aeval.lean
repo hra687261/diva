@@ -391,7 +391,7 @@ def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c : Var) (x : V
 /-! ## Mutually recursive functions
 
 A group `let rec f x = b and g y = c ...` is a chain of `letand` that ends with a `letrec`
-(`ExprOf.group`). The analysis checks the bodies of all the functions of the group
+(`Expr.group`). The analysis checks the bodies of all the functions of the group
 together. Each function `m = (g, y, c)` of the group is bound to the summary that the
 hints claim for it (`groupClaim`), and each body is checked against its own summary.
 
@@ -537,7 +537,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     aevalM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
     -- the functions of the group, then the code after the group (`groupVals`)
-    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+    let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
         (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
@@ -643,7 +643,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     mayFailM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
     -- the functions of the group, then the code after the group (`groupVals`)
-    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+    let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
         (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
@@ -761,7 +761,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     raisesM opt ext H ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
     -- the functions of the group, then the code after the group (`groupVals`)
-    let σg := groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+    let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
         (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ
@@ -796,7 +796,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b => raisesM opt ext H σ b
 
 
-/-- `bodyInfo` for each function of the chain `e` of a group (`ExprOf.group`), with the
+/-- `bodyInfo` for each function of the chain `e` of a group (`Expr.group`), with the
     functions of the group bound as in `σ`. -/
 def chainInfoM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
     Expr → List (Flat A × Bool × Flat A)
@@ -810,7 +810,7 @@ def chainInfoM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
       (if ext then raisesM opt ext H σb c else Flat.bot)]
   | _ => []
 
-/-- `aevalM` on the code after a group, whose chain goes on with `r` (`ExprOf.group`), with
+/-- `aevalM` on the code after a group, whose chain goes on with `r` (`Expr.group`), with
     the functions of the group bound as in `σ`. A chain that doesn't end with a `letrec`
     isn't analyzed: `top`. The frontends don't make such chains. -/
 def aevalAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → AVal A
@@ -836,7 +836,7 @@ end
     functions of the group (`groupVals`), then `σ`. -/
 def letandEnv [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) (f x : Var)
     (b r : Expr) : AEnv A :=
-  groupVals opt ext H σ (ExprOf.letand f x b r).group.1 (fun σ' =>
+  groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
     let σb := (x, AVal.ofFlat (H.param x)) :: σ'
     bodyInfo ext b (aevalM opt ext H σb b) (mayFailM opt ext H σb b)
       (if ext then raisesM opt ext H σb b else Flat.bot) :: chainInfoM opt ext H σ' r) ++ σ

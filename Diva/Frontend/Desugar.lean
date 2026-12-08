@@ -13,12 +13,12 @@ or of the result. So the clauses go into the body as they are.
 namespace Diva
 
 /-- `not e`, as the parser reads it. -/
-def notExpr (e : ExprOf α) : ExprOf α := .ite e (.bool false) (.bool true)
+def notExpr (e : Expr α) : Expr α := .ite e (.bool false) (.bool true)
 
 /-- The term `t` of a contract as an expression. `a && b` is `if a then b else false`,
     as the parser reads `&&`, and `a || b` is `if a then true else b`. `length l` is the
     primitive `List.length l`. A global variable `x` of `refs` is `!x`. -/
-def TermOf.toExpr (refs : List Var := []) : Term → Expr
+def Term.toExpr (refs : List Var := []) : Term → Expr
   | .int n => .int n
   | .bool b => .bool b
   | .var x => if refs.contains x then .deref (.var x) else .var x
@@ -31,7 +31,7 @@ def TermOf.toExpr (refs : List Var := []) : Term → Expr
     let e := a.toExpr refs
     .ite (.binop .le (.int t.min) e) (.binop .le e (.int t.max)) (.bool false)
 
-/-- The condition `e` of a `requires` check, as the contract writes it: `TermOf.toExpr`
+/-- The condition `e` of a `requires` check, as the contract writes it: `Term.toExpr`
     backwards. `if a then b else false` is `a && b`, and `if a then true else b` is
     `a || b`. -/
 def condText : Expr → String
@@ -75,7 +75,7 @@ def lamParams : Expr → List Var
     `let %requires = assert t in` (`Var.requires`). So in the body, after the checks, the
     precondition holds. A call that breaks the precondition fails, as in Eiffel or SPARK.
     `ensures` isn't checked. `refs` are the global variables (`Item.toExpr`). -/
-def BindingOf.withRequires (b : Binding) (spec : Option Spec) (refs : List Var := []) :
+def Binding.withRequires (b : Binding) (spec : Option Spec) (refs : List Var := []) :
     Binding :=
   match spec with
   | none => b
@@ -88,7 +88,7 @@ def BindingOf.withRequires (b : Binding) (spec : Option Spec) (refs : List Var :
     | .recAnd f x e => .recAnd f x (insideLams check e)
 
 /-- A program is nested `let`s ending in the value of its last item. The `requires` of
-    the contracts are checked at run time (`BindingOf.withRequires`). `refs` are the global
+    the contracts are checked at run time (`Binding.withRequires`). `refs` are the global
     variables so far: the names defined by a top-level `let x = ref v`. -/
 def Item.toExpr (items : List Item) (refs : List Var := []) : Expr :=
   match items with
@@ -104,15 +104,15 @@ def Item.toExpr (items : List Item) (refs : List Var := []) : Expr :=
 
 /-- The positions of `insideLams k e`, from the positions `l` of `e`. `kl` gives the
     positions of `k b` from those of `b`. -/
-def insideLamsLoc (kl : Loc → Loc) : ExprOf α → Loc → Loc
+def insideLamsLoc (kl : Loc → Loc) : Expr α → Loc → Loc
   | .lam _ b, l => .node l.span [insideLamsLoc kl b (l.kid 0)]
   | _, l => kl l
 
 /-- The positions of `b.withRequires sp`, from the positions `l` of the expression
     bound by `b`. The check of a `requires` gets the span of its clause in the contract,
-    if it is known (`ClauseOf.span`). Otherwise it gets an empty span
+    if it is known (`Clause.span`). Otherwise it gets an empty span
     at the start of the body, where it is added. -/
-def BindingOf.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
+def Binding.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
   | none => l
   | some sp =>
     let check (bl : Loc) : Loc :=

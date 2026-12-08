@@ -183,9 +183,9 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
   | lam  : Eval ρ μ (.lam x body) (.ok (.clos [] x body ρ)) μ
   | letrec {f x e1 ρ μ e2 r μ'} :
     Eval ((f, .clos [(f, x, e1)] x e1 ρ) :: ρ) μ e2 r μ' → Eval ρ μ (.letrec f x e1 e2) r μ'
-  -- the whole group that the chain starts, then the code after it (`ExprOf.group`)
+  -- the whole group that the chain starts, then the code after it (`Expr.group`)
   | letand {f x e1 rest ρ μ r μ'} :
-    Eval (groupEnv (ExprOf.letand f x e1 rest).group.1 ρ) μ (ExprOf.letand f x e1 rest).group.2
+    Eval (groupEnv (Expr.letand f x e1 rest).group.1 ρ) μ (Expr.letand f x e1 rest).group.2
       r μ' →
     Eval ρ μ (.letand f x e1 rest) r μ'
   | app  :

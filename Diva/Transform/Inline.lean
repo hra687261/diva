@@ -102,7 +102,7 @@ partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat)
       else (f, ⟨xs, body, lb⟩) :: D
     -- a function or a literal is in the scope of `b`, another value isn't
     let isFn := !(lamsOf a (l.kid 0)).1.isEmpty
-    let sc' := if isFn || isLiteral a then sc ++ [BindingOf.val f a] else sc
+    let sc' := if isFn || isLiteral a then sc ++ [Binding.val f a] else sc
     let b' := expand skip D' fuel sc' b (l.kid 1)
     -- `f` is dropped if it was called, and all its calls were replaced
     if !xs.isEmpty && (freeNames [] b).contains f && !(freeNames [] b'.expr).contains f then b'
@@ -130,7 +130,7 @@ partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat)
     | none => two .app (expand skip D fuel sc f (l.kid 0)) (expand skip D fuel sc a (l.kid 1)) l
   | .lam x b, l => one (.lam x) (expand skip D fuel sc b (l.kid 0)) l
   | .letrec f x b e, l =>
-    let sc' := sc ++ [BindingOf.recFn f x b]
+    let sc' := sc ++ [Binding.recFn f x b]
     two (.letrec f x) (expand skip D fuel sc' b (l.kid 0))
       (expand skip D fuel sc' e (l.kid 1)) l
   -- mutually recursive functions: not in the scope, so their calls aren't

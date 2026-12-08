@@ -66,7 +66,7 @@ def count₁₄_fn : RecFun where
 theorem count₁₄_body : count₁₄_fn.BodyOk loopContracts [count₁₄_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -93,7 +93,7 @@ def twice₂₇_fn : RecFun where
 theorem twice₂₇_body : twice₂₇_fn.BodyOk loopContracts [twice₂₇_fn, count₁₄_fn] := by
   intro va μ ⟨n₁₆, hva, hpre⟩
   subst hva
-  simp [twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -120,7 +120,7 @@ def down₃₆_fn : RecFun where
 theorem down₃₆_body : down₃₆_fn.BodyOk loopContracts [down₃₆_fn, twice₂₇_fn, count₁₄_fn] := by
   intro va μ ⟨n₂₉, hva, hpre⟩
   subst hva
-  simp [down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `down` meets its contract: every call of `down` on arguments that satisfy
@@ -147,7 +147,7 @@ def tens₅₄_fn : RecFun where
 theorem tens₅₄_body : tens₅₄_fn.BodyOk loopContracts [tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn] := by
   intro va μ ⟨n₃₈, hva, hpre⟩
   subst hva
-  simp [tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `tens` meets its contract: every call of `tens` on arguments that satisfy
@@ -175,7 +175,7 @@ def steps₆₄_fn : RecFun where
 theorem steps₆₄_body : steps₆₄_fn.BodyOk loopContracts [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn] := by
   intro va μ ⟨n₅₆, hva, hpre⟩
   subst hva
-  simp [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams] at hpre ⊢
+  simp [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `steps` meets its contract: every call of `steps` on arguments that satisfy
@@ -187,7 +187,7 @@ theorem steps₆₄_correct : steps₆₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn] (.letin ⟨65, "_"⟩ (.app (.var ⟨64, "steps"⟩) (.int 7)) (.letin ⟨66, "s"⟩ (.int 0) (.letin ⟨73, "%start"⟩ (.int 0) (.letin ⟨74, "%end"⟩ (.int 5) (.letrec ⟨75, "%loop"⟩ ⟨76, "k"⟩ (.lam ⟨77, "s"⟩ (.ite (.binop .lt (.var ⟨76, "k"⟩) (.var ⟨74, "%end"⟩)) (.letin ⟨79, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨77, "s"⟩) (.int 3)) (.letin ⟨78, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨75, "%loop"⟩) (.binop .add (.var ⟨76, "k"⟩) (.int 1))) (.var ⟨79, "s"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨67, "s"⟩ (.var ⟨77, "s"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨14, "count"⟩) (.int 3)) (.app (.var ⟨27, "twice"⟩) (.int 4))) (.letin ⟨68, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨36, "down"⟩) (.int 5))) (.letin ⟨69, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨54, "tens"⟩) (.int 2))) (.letin ⟨70, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨67, "s"⟩)) (.letin ⟨71, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))))) (.app (.app (.var ⟨75, "%loop"⟩) (.var ⟨73, "%start"⟩)) (.var ⟨66, "s"⟩))))))) (fun _ _ => True) [(⟨64, "steps"⟩, steps₆₄_fn.clos), (⟨54, "tens"⟩, tens₅₄_fn.clos), (⟨36, "down"⟩, down₃₆_fn.clos), (⟨27, "twice"⟩, twice₂₇_fn.clos), (⟨14, "count"⟩, count₁₄_fn.clos)] μ := by
-  simp [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, ExprOf.isLam, splitLams]
+  simp [steps₆₄_fn, tens₅₄_fn, down₃₆_fn, twice₂₇_fn, count₁₄_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_subst_omega
 
 /-- The top-level expression `(let _ = (steps 7) in (let s = 0 in (let %start = 0 in (let %end = 5 in (let rec %loop k = (fun s -> (if (k < %end) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (k + 1)) s)) else (let %call = () in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in ((%loop %start) s))))))` runs without error. -/

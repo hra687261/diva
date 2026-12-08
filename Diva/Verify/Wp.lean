@@ -299,7 +299,7 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
     exact ih hv hbody
   | _ =>
     intro vs E h hbody
-    simp only [wpBody, ExprOf.isLam] at h
+    simp only [wpBody, Expr.isLam] at h
     simp only [splitLams] at hbody ⊢
     intro μ hpre
     rw [← hbody]

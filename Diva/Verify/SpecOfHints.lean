@@ -25,8 +25,8 @@ open AbsInt
 def boundTerms (x : Var) : Itv → Option (List Term)
   | .bot => none
   | .range lo hi =>
-    let low := match lo with | .fin n => [TermOf.binop .ge (.var x) (.int n)] | _ => []
-    let high := match hi with | .fin n => [TermOf.binop .le (.var x) (.int n)] | _ => []
+    let low := match lo with | .fin n => [Term.binop .ge (.var x) (.int n)] | _ => []
+    let high := match hi with | .fin n => [Term.binop .le (.var x) (.int n)] | _ => []
     some (low ++ high)
 
 /-- The terms that say that `x` is in `a`, if `a` contains only integers. `none` if
@@ -61,7 +61,7 @@ def inferContracts (items : List Item) (inference : InferOptions := {}) : List I
     match i with
     | .decl b none info =>
       match contractOf H b with
-      | some sp => (ItemOf.decl b (some sp) info, [b.name])
+      | some sp => (Item.decl b (some sp) info, [b.name])
       | none => (i, [])
     | _ => (i, [])
   (pairs.map (·.1), pairs.flatMap (·.2))
@@ -69,7 +69,7 @@ def inferContracts (items : List Item) (inference : InferOptions := {}) : List I
 /-- A call of the function of the item `i` on each argument of the types of its
     parameters, and the values of these arguments. The arguments are free names
     `%f.0`, `%f.1`, ..., with the ids from `next` on, and their values are those of the
-    types (`TyOf.flat`). Also gives the next free id. `none` if the types of the
+    types (`Ty.flat`). Also gives the next free id. `none` if the types of the
     parameters aren't known. -/
 def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv ItvUnion × Nat) :=
   match i with
@@ -79,8 +79,8 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv ItvUnion × Nat) :=
       let args := info.params.zipIdx.map fun (ty, k) =>
         let a : Var := ⟨next + k, s!"%{b.name.name}.{k}"⟩
         match ty with
-        | .unit => (ExprOf.unit, [])
-        | ty => (ExprOf.var a, [(a, AVal.ofFlat (ty.flat : Flat ItvUnion))])
+        | .unit => (Expr.unit, [])
+        | ty => (Expr.var a, [(a, AVal.ofFlat (ty.flat : Flat ItvUnion))])
       some (args.foldl (fun f (a, _) => .app f a) (.var b.name), args.flatMap (·.2),
         next + info.params.length)
   | .expr .. => none
@@ -93,7 +93,7 @@ def inferInvariants (items : List Item) (next : Nat) (inference : InferOptions :
   let (entries, _) := items.foldl (fun (acc, n) i => match entryCall n i with
     | some (c, σ, n') => (acc ++ [(c, σ)], n')
     | none => (acc, n)) (([] : List (Expr × AEnv ItvUnion)), next)
-  let program := items ++ entries.map fun (c, _) => ItemOf.expr c {}
+  let program := items ++ entries.map fun (c, _) => Item.expr c {}
   let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program) (inference := inference)
   items.map fun i =>
     let code := match i with

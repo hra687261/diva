@@ -898,45 +898,45 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
   | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV | letand
   | set | setErrA | setErrI | setErrV | ref | refErr | assign | assignErrR | assignErrV =>
     intro hi
-    simp [ExprOf.pure] at hi
+    simp [Expr.pure] at hi
   | letin _ _ ih1 ih2 =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ih2 hi.2, ih1 hi.1]
   | letinErr _ ih =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     exact ih hi.1
   | ifT _ _ ihc iht =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [iht hi.1.2, ihc hi.1.1]
   | ifF _ _ ihc ihe =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihe hi.2, ihc hi.1.1]
   | ifNotBool _ _ ihc | ifErr _ ihc | matchNotList _ _ ihc | matchErr _ ihc
   | ctorCaseNotCtor _ _ ihc | ctorCaseErr _ ihc =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     exact ihc hi.1.1
   | binop _ _ iha ihb | binopErrR _ _ iha ihb | cons _ _ _ iha ihb
   | consNotList _ _ _ iha ihb | consErrR _ _ iha ihb | get _ _ iha ihb
   | getErrI _ _ iha ihb | tryCatch _ _ iha ihb =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihb hi.2, iha hi.1]
   | binopErrL _ iha | consErrL _ iha | getErrA _ iha | tryOk _ iha | tryErr _ _ iha =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     exact iha hi.1
   | matchNil _ _ ihs ihn | ctorHit _ _ ihs ihn =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihn hi.1.2, ihs hi.1.1]
   | matchCons _ _ ihs ihc | ctorMiss _ _ _ ihs ihc =>
     intro hi
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihc hi.2, ihs hi.1.1]
   | assert _ ih | assertF _ ih | assertNotBool _ _ ih | assertErr _ ih | len _ ih
   | lenErr _ ih | listLen _ _ ih | listLenNotList _ _ ih | listLenErr _ ih | deref _ ih | derefErr _ ih | ctor _ ih | ctorErr _ ih | raise _ _ ih
@@ -959,14 +959,14 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
     case some v => exact ⟨_, _, .var hx⟩
   | app | alloc | set | ref | assign | letand =>
     intro hi
-    simp [ExprOf.pure] at hi
+    simp [Expr.pure] at hi
   | letrec f x b e2 _ ih =>
     intro hi ρ μ
     obtain ⟨r, μ₁, h⟩ := ih hi _ μ
     exact ⟨_, _, .letrec h⟩
   | letin x e1 e2 ih1 ih2 =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨r1, μ₁, h1⟩ := ih1 hi.1 ρ μ
     cases r1 with
     | err k => exact ⟨_, _, .letinErr h1⟩
@@ -975,7 +975,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       exact ⟨_, _, .letin h1 h2⟩
   | ite c t e ihc iht ihe =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨rc, μ₁, hc⟩ := ihc hi.1.1 ρ μ
     cases rc with
     | err k => exact ⟨_, _, .ifErr hc⟩
@@ -993,7 +993,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
           exact ⟨_, _, .ifF hc he⟩
   | binop op a b iha ihb =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .binopErrL ha⟩
@@ -1004,7 +1004,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       | ok vb => exact ⟨_, _, .binop ha hb⟩
   | cons a b iha ihb =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .consErrL ha⟩
@@ -1018,7 +1018,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         case false => exact ⟨_, _, .consNotList ha hb hl⟩
   | matchList s n x xs c ihs ihn ihc =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨rs, μ₁, hs⟩ := ihs hi.1.1 ρ μ
     cases rs with
     | err k => exact ⟨_, _, .matchErr hs⟩
@@ -1046,7 +1046,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         case false => exact ⟨_, _, .assertF hc⟩
   | get a i iha ihi =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | err k => exact ⟨_, _, .getErrA ha⟩
@@ -1093,7 +1093,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       case false => exact ⟨_, _, .raiseNotCtor hv hx⟩
   | tryw a k h iha ihh =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
     cases ra with
     | ok v => exact ⟨_, _, .tryOk ha⟩
@@ -1106,7 +1106,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
         exact ⟨_, _, .tryCatch ha hh⟩
   | ctorCase s t x h m ihs ihh ihm =>
     intro hi ρ μ
-    simp only [ExprOf.pure, Bool.and_eq_true] at hi
+    simp only [Expr.pure, Bool.and_eq_true] at hi
     obtain ⟨rs, μ₁, hs⟩ := ihs hi.1.1 ρ μ
     cases rs with
     | err k => exact ⟨_, _, .ctorCaseErr hs⟩
@@ -1357,13 +1357,13 @@ theorem denote_err_not_exn {op : BinOp} {va vb : Value} {k : Err}
 theorem isCheck_pure {e : Expr} (h : e.isCheck = true) : e.pure = true := by
   induction e with
   | binop op a b iha ihb =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at h
-    simp [ExprOf.pure, iha h.1, ihb h.2]
+    simp only [Expr.isCheck, Bool.and_eq_true] at h
+    simp [Expr.pure, iha h.1, ihb h.2]
   | ite c t e ihc iht ihe =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at h
-    simp [ExprOf.pure, ihc h.1.1, iht h.1.2, ihe h.2]
+    simp only [Expr.isCheck, Bool.and_eq_true] at h
+    simp [Expr.pure, ihc h.1.1, iht h.1.2, ihe h.2]
   | int | bool | unit | var | nil => rfl
-  | _ => simp [ExprOf.isCheck] at h
+  | _ => simp [Expr.isCheck] at h
 
 /-- A check fails only with errors that are not exceptions. -/
 theorem isCheck_err {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
@@ -1374,22 +1374,22 @@ theorem isCheck_err {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     have := denote_err_not_exn hv
     simp [Err.isExn] at this
   | binopErrL _ ih =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
+    simp only [Expr.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1
   | binopErrR _ _ _ ih =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
+    simp only [Expr.isCheck, Bool.and_eq_true] at hc
     exact ih hc.2
   | ifT _ _ _ ih =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
+    simp only [Expr.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1.2
   | ifF _ _ _ ih =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
+    simp only [Expr.isCheck, Bool.and_eq_true] at hc
     exact ih hc.2
   | ifErr _ ih =>
-    simp only [ExprOf.isCheck, Bool.and_eq_true] at hc
+    simp only [Expr.isCheck, Bool.and_eq_true] at hc
     exact ih hc.1.1
   -- the other expressions are not checks
-  | _ => simp_all [ExprOf.isCheck]
+  | _ => simp_all [Expr.isCheck]
 
 /-- An error of a check is fatal. -/
 theorem isCheck_fatal {ρ : Env} {μ μ₁ : Store} {e : Expr} {k : Err}
@@ -1609,7 +1609,7 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
     | letand =>
       -- `opt` keeps the group: its functions are bound to related closures
       obtain ⟨hs, hN2⟩ := group_names hN
-      let g := (ExprOf.letand f x b rest).group.1
+      let g := (Expr.letand f x b rest).group.1
       obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
         lift_fwd h2 ih2 (describes_fns hσ g) (bound_fns hB g) (Optimizes.refl H _ _)
           (EnvRel.group hρ hσ hB hs g fun _ h => h) hμ hN2
@@ -2386,7 +2386,7 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
     | letand =>
       -- `opt` keeps the group: its functions are bound to related closures
       obtain ⟨hs, hN2⟩ := group_names hN
-      let g := (ExprOf.letand f x b rest).group.1
+      let g := (Expr.letand f x b rest).group.1
       obtain ⟨r', μ₁', h2', hr, hμ₁⟩ :=
         lift_bwd h2 ih2 (describes_fns hσ g) (bound_fns hB g) (Optimizes.refl H _ _)
           (EnvRel.group hρ hσ hB hs g fun _ h => h) hμ hN2

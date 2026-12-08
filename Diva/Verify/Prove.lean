@@ -224,7 +224,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
     (gs : List Global := []) (writes : List Var := []) : Except String String := do
   let gvars := gs.map (·.var)
   -- a global variable that `scan` doesn't know, such as one that holds a list
-  for y in (sp.requiresTerms ++ sp.ensuresTerms).flatMap TermOf.vars do
+  for y in (sp.requiresTerms ++ sp.ensuresTerms).flatMap Term.vars do
     if !xs.contains y && !gvars.contains y && y != sp.result then
       throw s!"the contract of `{f}` uses `{y}`, which isn't a parameter or a global variable that holds an integer"
   let (cellsPre, gtypes) := globalCells gs "μ"
@@ -253,7 +253,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let μpost := if fr.isEmpty then "_" else "μ"
   -- a function that gives `()` (a `void` function of C), and whose `ensures` don't name the
   -- result: the post says nothing about it. Otherwise the result has the kind of its name.
-  let post := if !unitResult || (sp.ensuresTerms.flatMap TermOf.vars).contains sp.result then
+  let post := if !unitResult || (sp.ensuresTerms.flatMap Term.vars).contains sp.result then
       s!"| {pattern}, {μpost}, res, {μ'} => {exists_ (xs' ++ [sp.result] ++ gvars)
         (cellsPost ++ fr ++ [isArg, isValue "res" sp.result, conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else
@@ -277,7 +277,7 @@ def neverHolds (name : String) (sp : Spec) : Option String := do
   let binder (x : Var) : String := match kinds x with
     | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
     | .list => s!"({leanName x} : Diva.Value)"
-  let xs := (sp.requiresTerms.flatMap TermOf.vars).eraseDups
+  let xs := (sp.requiresTerms.flatMap Term.vars).eraseDups
   let forall_ := if xs.isEmpty then "" else s!"∀ {" ".intercalate (xs.map binder)}, "
   return s!"theorem {name} : {forall_}¬ ({conj kinds sp.requiresTerms}) := by
   intros
@@ -334,13 +334,13 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let args := argNames lps
   let isArg := (args.zip lps).map fun (a, x) =>
     if x.anonymous then s!"{a} = .unit" else isValue a x
-  let outerPre := ((requires ++ inv).flatMap TermOf.vars).eraseDups.filter
+  let outerPre := ((requires ++ inv).flatMap Term.vars).eraseDups.filter
     fun y => !lps.contains y && !gvars.contains y
   let pre := exists_ (lps.filter (!·.anonymous) ++ outerPre ++ gvars)
     (cellsPre ++ isArg ++ outerPre.map inEnv ++ [conj kinds (requires ++ inv ++ gtypes)])
   -- `post`: as in `funSpec`, the result is named only if `ensures` names it
-  let named := !unitResult || (sp.ensuresTerms.flatMap TermOf.vars).contains sp.result
-  let outerPost := (sp.ensuresTerms.flatMap TermOf.vars).eraseDups.filter
+  let named := !unitResult || (sp.ensuresTerms.flatMap Term.vars).contains sp.result
+  let outerPost := (sp.ensuresTerms.flatMap Term.vars).eraseDups.filter
     fun y => y != sp.result && !gvars.contains y
   -- the stores are named only if they are read
   let fr := frame gs writes
@@ -620,7 +620,7 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
     let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm.text ++ "_loops")
       [st.globals] [st.fnWrites]
     let (contracts, loopSimps) := match loops with
-      | some _ => (thm.text ++ "_loops", [thm.text ++ "_loops", "wpFun", "ExprOf.isLam", "splitLams"])
+      | some _ => (thm.text ++ "_loops", [thm.text ++ "_loops", "wpFun", "Expr.isLam", "splitLams"])
       | none => (st.contracts, st.loopSimps)
     texts := texts ++ loops.toArray
     texts := texts.push s!"theorem {thm.text} : {fn.n}_fn.BodyOkPost {contracts} {gamma gs.flatten} ({spec} : FunSpec).post := by
@@ -882,7 +882,7 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     (fnss := scans.map (·.fnWrites))
   let init : State := match loopDef with
     | some d => { out := #[d], contracts := "loopContracts",
-                  loopSimps := ["loopContracts", "wpFun", "ExprOf.isLam", "splitLams"] }
+                  loopSimps := ["loopContracts", "wpFun", "Expr.isLam", "splitLams"] }
     | none => {}
   let called := calledWithoutContract items
   let step (st : State) : Block → Except String State

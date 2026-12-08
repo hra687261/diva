@@ -702,7 +702,7 @@ theorem aeval_lam_body [NumDomain A] {H : Hints A} {σ : AEnv A} {x : Var} {b : 
   · -- `b` isn't a `fun`
     intro y c h
     subst h
-    simp [ExprOf.isLam] at hb
+    simp [Expr.isLam] at hb
 
 /-- `fun x -> b` gets a summary `S` whose preconditions are the hints for `x` and for
     the parameters of the `fun`s `b` starts with. `b` passes `Checked` against `S`. -/
@@ -733,12 +733,12 @@ theorem checked_last [NumDomain A] {H : Hints A} {σ : AEnv A} {b : Expr} :
   cases b
   case lam y b' =>
     obtain ⟨T, hT, hpre, hrest, hchk⟩ := lam_checked (H := H) b' (σ := σ) (x := y)
-    simp only [lastRes, lastFails, lastResOf, lastFailsOf, ExprOf.isLam, hT, Option.map_some, Option.getD_some,
+    simp only [lastRes, lastFails, lastResOf, lastFailsOf, Expr.isLam, hT, Option.map_some, Option.getD_some,
       ↓reduceIte, restPres]
     rw [← hpre, ← hrest]
     exact hchk
   all_goals
-    simp only [lastRes, lastFails, lastResOf, lastFailsOf, ExprOf.isLam, restPres, Bool.false_eq_true, ↓reduceIte]
+    simp only [lastRes, lastFails, lastResOf, lastFailsOf, Expr.isLam, restPres, Bool.false_eq_true, ↓reduceIte]
     exact ⟨Flat.sub_refl _, id⟩
 
 /-- `apply` describes the value of a call whose body evaluates to `v` (`hev`).
@@ -847,11 +847,11 @@ theorem chainInfo_eq [NumDomain A] {H : Hints A} {σ : AEnv A} (r : Expr) :
   induction r
   case letand g y c r _ ih =>
     rw [chainInfoM, ih]
-    simp [ExprOf.group, memberInfo]
+    simp [Expr.group, memberInfo]
   case letrec =>
     rw [chainInfoM]
-    simp [ExprOf.group, memberInfo]
-  all_goals simp [chainInfoM, ExprOf.group]
+    simp [Expr.group, memberInfo]
+  all_goals simp [chainInfoM, Expr.group]
 
 /-- `infoAt` finds the element of each function of the group. -/
 theorem infoAt_map {α : Type} (g : Var × Var × Expr → α) :
@@ -937,15 +937,15 @@ theorem letand_info [NumDomain A] {H : Hints A} {f x : Var} {b r : Expr} (σ' : 
      bodyInfo false b (aevalM false false H σb b) (mayFailM false false H σb b)
        (if false = true then raisesM false false H σb b else Flat.bot) ::
        chainInfoM false false H σ' r) =
-      (ExprOf.letand f x b r).group.1.map (memberInfo H σ') := by
-  simp [chainInfo_eq, ExprOf.group, memberInfo]
+      (Expr.letand f x b r).group.1.map (memberInfo H σ') := by
+  simp [chainInfo_eq, Expr.group, memberInfo]
 
 /-- The environment of the code after a group describes the environment of its
     evaluation (`Eval.letand`). -/
 theorem letandEnv_describes [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b r : Expr} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
-    (letandEnv false false H σ f x b r).Describes (groupEnv (ExprOf.letand f x b r).group.1 ρ) ∧
-      (letandEnv false false H σ f x b r).Bound (groupEnv (ExprOf.letand f x b r).group.1 ρ) :=
+    (letandEnv false false H σ f x b r).Describes (groupEnv (Expr.letand f x b r).group.1 ρ) ∧
+      (letandEnv false false H σ f x b r).Bound (groupEnv (Expr.letand f x b r).group.1 ρ) :=
   ⟨groupVals_describes hσ hB letand_info, groupVals_bound hB⟩
 
 /-- The code after a group: `aevalAfterM` describes its values. A chain that doesn't end
@@ -955,10 +955,10 @@ theorem aevalAfter_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {v : Value} (r 
   induction r
   case letand _ _ _ r _ ih =>
     rw [aevalAfterM]
-    exact ih (by simpa [ExprOf.group] using h)
+    exact ih (by simpa [Expr.group] using h)
   case letrec =>
     rw [aevalAfterM]
-    simpa [ExprOf.group] using h
+    simpa [Expr.group] using h
   all_goals
     simp only [aevalAfterM]
     exact AVal.mem_top _
@@ -1044,7 +1044,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     intro H σ v hσ hB hr
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
     rw [aeval, aevalM_letand]
-    exact aevalAfter_mem rest (by simpa [ExprOf.group] using ih2 hd hb hr)
+    exact aevalAfter_mem rest (by simpa [Expr.group] using ih2 hd hb hr)
   | _ => intro H σ v hσ hB hr; exact AVal.mem_top _
 
 /-- **Soundness**: if `e` evaluates to `v`, `aeval` describes `v`, whatever the

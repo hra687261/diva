@@ -440,7 +440,7 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
   let off := a.start
   -- each name of C, as the innermost local of that name
   let mut ts := a.invariants
-  for x in (ts.flatMap TermOf.vars).eraseDups do
+  for x in (ts.flatMap Term.vars).eraseDups do
     match env.locals.find? (cName ·.2.name == x) with
     | some (_, y) => ts := ts.map (Acsl.rename x y.name)
     | none =>
@@ -613,7 +613,7 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
     its parameters are recorded. -/
 def recCall (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
-  let tys := if ls.isEmpty then [TyOf.unit] else ls.map fun l => .machine (l.ty.getD .int32)
+  let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => .machine (l.ty.getD .int32)
   let xs := ls.map (·.name)
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
@@ -707,7 +707,7 @@ partial def ifValues (env : Env) (s c t : Json) (e : Option Json) (xs : List Str
   let c ← cond env c
   -- the value of `x` after the branch `b` (`()` without `x`), or before, without `else`
   let after (b : Option Json) (x : Option String) : S Src.LExpr :=
-    let v : Src.LExpr := ⟨(x.map ExprOf.var).getD .unit, .leaf (span s)⟩
+    let v : Src.LExpr := ⟨(x.map Expr.var).getD .unit, .leaf (span s)⟩
     match b with
     | some b => stmt none env b fun _ => pure v
     | none => pure v
@@ -862,7 +862,7 @@ def loopAnnots (src : String) (t : Json) : M (List Annot) := do
 /-- The names of the functions that `e` calls. -/
 partial def calls : Src.Expr → List String
   | .app (.var f) a => f :: calls a
-  | e => (ExprOf.kids e).flatMap calls
+  | e => (Expr.kids e).flatMap calls
 
 /-- The function body `t` is `{ assert(0); }`, up to spaces, in the file text `src`. Such
     a function is a stub: `diva synth` asks an LLM for its body. -/
@@ -926,7 +926,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
     bareLoops := rec_.bareLoops,
-    params := if types.isEmpty then [TyOf.unit] else types.map fun (_, ty) => .machine ty,
+    params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => .machine ty,
     result := some result }
   let sp := span t
   let hint (s : Span) (x : String) (ty : IntType) : TypeHint :=
@@ -1154,7 +1154,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) :
       -- an array: zeros, then the values of its list
       if let some n := arrayLength (qualType d) then
         let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
-        vars := vars.push (x, ItemOf.decl (.val x e.expr) none {}, e.loc)
+        vars := vars.push (x, Item.decl (.val x e.expr) none {}, e.loc)
         globals := { globals with locals := (id, ⟨x, none⟩) :: globals.locals }
       -- an integer: a ref
       else if let some ty := intType? (qualType d) then
@@ -1162,12 +1162,12 @@ def translate (tus : List (String × Nat × Json)) (src : String) :
           | [e] => expr {} e
           | _ => pure (int d 0)
         let e := node d (.ref 0 v.expr) [v]
-        vars := vars.push (x, ItemOf.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
+        vars := vars.push (x, Item.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
       else unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
     | _ => unsupported d "this declaration (only functions and global variables)"
   let program := match main with
-    | some (b, info) => [(ItemOf.expr b.expr info, b.loc)]
+    | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
   return (vars.toList.map (·.2) ++ (← order items.toList) ++ program, types.toList)
 

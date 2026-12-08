@@ -114,14 +114,14 @@ def claims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) : Expr → Lis
   | .letand f x b r =>
     -- the functions of the group, as the analysis binds them, and their parameters
     let σg := letandEnv true ext H σ f x b r
-    let Cg := (ExprOf.letand f x b r).group.1.map (fun (g, y, c) => (g, y :: lamParams c)) ++ C
+    let Cg := (Expr.letand f x b r).group.1.map (fun (g, y, c) => (g, y :: lamParams c)) ++ C
     let σb := (x, AVal.ofFlat (H.param x)) :: σg
     (.result f, lastResOpt ext H σb b) :: claims ext H ((x, []) :: Cg) σb b ++
       chainClaims ext H Cg σg r
   | .int _ | .bool _ | .unit | .var _ | .nil => []
 
 /-- The claims of the other functions of a group, whose chain goes on with `e`
-    (`ExprOf.group`), then those of the code after the group. `C` and `σ` have the
+    (`Expr.group`), then those of the code after the group. `C` and `σ` have the
     functions of the group. -/
 def chainClaims (ext : Bool) (H : Hints A) (C : Callees) (σ : AEnv A) :
     Expr → List (HintKey × Flat A)

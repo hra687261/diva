@@ -7,10 +7,10 @@ import Diva.Frontend.Resolve
 
 The analysis starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
-parameters' types (`TyOf.flat`), which trusts the frontend's types.
+parameters' types (`Ty.flat`), which trusts the frontend's types.
 -/
 
-namespace Diva.TyOf
+namespace Diva.Ty
 
 open AbsInt AbsDomain NumDomain
 
@@ -43,26 +43,26 @@ partial def flat [Inhabited A] : Ty → Flat A
       args := cs.map fun (c, t) => (c, (t.map flat).getD Flat.unitV) }
   | .any => Flat.top
 
-end Diva.TyOf
+end Diva.Ty
 
 namespace Diva
 
 /-- The first allocation site that `e` doesn't use: after those of its refs and arrays. -/
-partial def ExprOf.sitesEnd (e : ExprOf α) : Nat :=
+partial def Expr.sitesEnd (e : Expr α) : Nat :=
   let here := match e with
     | .ref s _ | .alloc s _ _ => s + 1
     | _ => 0
   e.kids.foldl (fun n k => max n k.sitesEnd) here
 
 /-- The conditions of the `requires` of the function `a` (`fun x -> ... -> body`): the
-    checks `let %requires = assert c in` at the start of its body (`BindingOf.withRequires`). -/
+    checks `let %requires = assert c in` at the start of its body (`Binding.withRequires`). -/
 def requiresOf : Expr → List Expr
   | .lam _ b => requiresOf b
   | .letin x (.assert c) r => if x == Var.requires then c :: requiresOf r else []
   | _ => []
 
 /-- The condition `c` of a `requires`, where the names of `m` are replaced by the names that
-    `m` gives them. Such a condition binds no name (`TermOf.toExpr`). -/
+    `m` gives them. Such a condition binds no name (`Term.toExpr`). -/
 def renameIn (m : List (Var × Var)) : Expr → Expr
   | .var x => .var ((m.lookup x).getD x)
   | .deref a => .deref (renameIn m a)
@@ -133,7 +133,7 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     -- comes from the command line, so it is a name of the source.
     let some (f, xs, _, reqs) := (fns.filter (·.1.name == name)).getLast?
       | throw s!"no top-level function `{name}`"
-    let mut call := ExprOf.var f
+    let mut call := Expr.var f
     -- the parameters whose argument is a name: the `requires` may name them
     let mut names : List (Var × Var) := []
     for (x, i) in xs.zipIdx do
