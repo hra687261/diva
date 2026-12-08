@@ -224,7 +224,7 @@ def spec : List Sexp → Except SrcError (Option Src.Spec)
   | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
 
 /-- A type, as the frontend writes it (`Ty`). -/
-partial def ty : Sexp → Except String Ty
+partial def ty : Sexp → Except String Src.Ty
   | .atom "int" => .ok .int
   | .atom "bool" => .ok .bool
   | .atom "unit" => .ok .unit
@@ -237,11 +237,12 @@ partial def ty : Sexp → Except String Ty
     return .machine { bits := ← nat bits, signed := false }
   | .list [.atom "list", t] => return .list (← ty t)
   | .list [.atom "ref", t] => return .ref (← ty t)
-  | .list (.atom "tuple" :: ts) => return .tuple (← ts.mapM ty)
+  -- `%n` is the constructor of the tuples of `n` components, as in the code (`tuple_ctor`)
+  | .list (.atom "tuple" :: ts) => return .tuple s!"%{ts.length}" (← ts.mapM ty)
   | .list (.atom "variant" :: cs) => return .variant (← cs.mapM ctor)
   | x => .error s!"`{x.text}` is not a type"
 where
-  ctor : Sexp → Except String (String × Option Ty)
+  ctor : Sexp → Except String (String × Option Src.Ty)
     | .list [c] => return (← name c, none)
     | .list [c, t] => return (← name c, some (← ty t))
     | x => .error s!"`{x.text}` is not a constructor with its type"
@@ -281,7 +282,7 @@ def contract (r : Sexp) (clauses : List Sexp) : Except String Src.Spec := do
     | x => .error s!"`{x.text}` is not a clause of a contract"
 
 /-- `("l" TYPE ...)`: the function `l` of a loop, with the types of its parameters. -/
-def loop : Sexp → Except String (String × List Ty)
+def loop : Sexp → Except String (String × List Src.Ty)
   | .list (l :: ts) => return (← name l, ← ts.mapM ty)
   | x => .error s!"`{x.text}` is not a loop"
 

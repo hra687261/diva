@@ -367,7 +367,7 @@ inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
   | cons {a a' b b' : Value} : VR H E a a' → VR H E b b' → VR H E (.cons a b) (.cons a' b')
   | arr {l : Nat} : VR H E (.arr l) (.arr l)
   | ref {l : Nat} : VR H E (.ref l) (.ref l)
-  | ctor {t : String} {a a' : Value} : VR H E a a' → VR H E (.ctor t a) (.ctor t a')
+  | ctor {t : Var} {a a' : Value} : VR H E a a' → VR H E (.ctor t a) (.ctor t a')
   -- the optimised closure comes from the source closure by `GroupOpt`, and has an
   -- environment related on the names `N`. The free names of the optimised body are in
   -- `N`, or are its parameter `x`, or a function of its group. `σ` describes the source

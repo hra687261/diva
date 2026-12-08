@@ -12,6 +12,8 @@ scopes.
 - A name is the `Var` of the innermost binder of that name. An unbound name gets one new
   `Var` for all its uses: running it gives the error `unbound`.
 - The names that the frontends add, `%r` and `%rem`, become `Var.overflow` and `Var.rem`.
+- A constructor gets one `Var` for all its uses, in the code and in the types. The
+  frontends reject two constructors with the same name.
 - Allocation sites (`Array.make`, `ref`) are numbered 0, 1, 2, ... in source order.
 - A contract may name the parameters, the globals defined before (`let x = ref v`), and in
   `ensures` the result. The header `r = f x y` names them. Any other name is an error.
@@ -28,7 +30,7 @@ structure TypeHint where
   start : Nat
   stop : Nat
   name : String
-  ty : Ty
+  ty : Src.Ty
   deriving Inhabited, Repr
 
 /-- The program after the frontend: its top-level items, with their positions. -/
@@ -86,6 +88,8 @@ structure State where
   free : List (String × Var) := []
   /-- The binders of the current item, innermost first. -/
   binders : List (String × Var) := []
+  /-- The constructors seen so far, with their `Var`s. -/
+  ctors : List (String × Var) := []
   /-- The invariants of the loops of the current item. -/
   invariants : Array (Var × List Term) := #[]
 
@@ -111,11 +115,21 @@ def ref (sc : Scope) (x : String) : M Var := do
   modify fun s => { s with free := (x, v) :: s.free }
   return v
 
+/-- The `Var` of the constructor `c`: the same `Var` for every use of `c`, in every item.
+    A constructor has no scope: the frontends reject two constructors with the same name. -/
+def ctor (c : String) : M Var := do
+  if let some v := (← get).ctors.lookup c then return v
+  let v ← fresh c
+  modify fun s => { s with ctors := (c, v) :: s.ctors }
+  return v
+
 /-- Records the type of the parameter `x` of `Var` `v`, if the frontend gives it: a type
     hint with the span `sp` and the name `x`. -/
 def hint (ctx : Ctx) (sp : Span) (x : String) (v : Var) : M Unit :=
   match ctx.types.find? fun t => t.start == sp.start && t.stop == sp.stop && t.name == x with
-  | some t => modify fun s => { s with types := s.types.push (v, t.ty) }
+  | some t => do
+    let ty ← t.ty.mapM ctor
+    modify fun s => { s with types := s.types.push (v, ty) }
   | none => pure ()
 
 /-- A new allocation site. -/
@@ -166,7 +180,7 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
     let s ← expr ctx sc s (l.kid 0)
     let xv ← bind x
     let h ← expr ctx ((x, xv) :: sc) h (l.kid 1)
-    return .ctorCase s c xv h (← expr ctx sc m (l.kid 2))
+    return .ctorCase s (← ctor c) xv h (← expr ctx sc m (l.kid 2))
   | .alloc _ n v, l => do
     let s ← site
     return .alloc s (← expr ctx sc n (l.kid 0)) (← expr ctx sc v (l.kid 1))
@@ -190,7 +204,7 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
   | .listLen a, l => return .listLen (← expr ctx sc a (l.kid 0))
   | .deref r, l => return .deref (← expr ctx sc r (l.kid 0))
   | .assign r v, l => return .assign (← expr ctx sc r (l.kid 0)) (← expr ctx sc v (l.kid 1))
-  | .ctor c v, l => return .ctor c (← expr ctx sc v (l.kid 0))
+  | .ctor c v, l => return .ctor (← ctor c) (← expr ctx sc v (l.kid 0))
   | .raise v, l => return .raise (← expr ctx sc v (l.kid 0))
 
 /-- The chain `e` of a group of functions, in the scope `sc` that has them all. `vs` are
@@ -277,9 +291,12 @@ def itemInfo (info : Src.ItemInfo) : M ItemInfo := do
   let get? (x : String) : Option Var := s.binders.lookup x
   return {
     invariants := s.invariants.toList
-    params := info.params
-    result := info.result
-    loops := info.loops.filterMap fun (x, tys) => (get? x).map (·, tys)
+    params := ← info.params.mapM (·.mapM ctor)
+    result := ← info.result.mapM (·.mapM ctor)
+    loops := ← info.loops.filterMapM fun (x, tys) => do
+      match get? x with
+      | some v => return some (v, ← tys.mapM (·.mapM ctor))
+      | none => return none
     joins := info.joins.filterMap get? }
 
 /-- The top-level item `i`, with its positions `l`, in the scope `sc`. `refs` are the global

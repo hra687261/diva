@@ -22,7 +22,7 @@ inductive Value where
   | cons : Value → Value → Value
   | arr  : Nat → Value  -- the address of an array in the store
   | ref  : Nat → Value  -- the address of a ref in the store
-  | ctor : String → Value → Value  -- `C v`: the constructor `C` applied to `v`
+  | ctor : Var → Value → Value  -- `C v`: the constructor `C` applied to `v`
   deriving Repr, Inhabited
 
 /-- Variable environment. -/

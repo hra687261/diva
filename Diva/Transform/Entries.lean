@@ -7,10 +7,10 @@ import Diva.Frontend.Resolve
 
 The analysis starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
-parameters' types (`Ty.flat`), which trusts the frontend's types.
+parameters' types (`TyOf.flat`), which trusts the frontend's types.
 -/
 
-namespace Diva.Ty
+namespace Diva.TyOf
 
 open AbsInt AbsDomain NumDomain
 
@@ -29,9 +29,8 @@ partial def flat [Inhabited A] : Ty → Flat A
   | .ctor => Flat.ctorV
   | .fn => Flat.fnV
   | .list t => { Flat.listV with elem := some t.flat }
-  | .tuple ts =>
+  | .tuple tag ts =>
     let ws := ts.map flat
-    let tag := s!"%{ts.length}"
     let elem := ws.foldl Flat.join Flat.bot
     let comps : Flat A := { Flat.listV with
       items := some ws
@@ -44,7 +43,7 @@ partial def flat [Inhabited A] : Ty → Flat A
       args := cs.map fun (c, t) => (c, (t.map flat).getD Flat.unitV) }
   | .any => Flat.top
 
-end Diva.Ty
+end Diva.TyOf
 
 namespace Diva
 

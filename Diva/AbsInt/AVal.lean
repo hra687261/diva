@@ -37,7 +37,7 @@ structure Flat (A : Type) where
   /-- The allocation sites of the arrays it may be. -/
   arrs : List Nat := []
   /-- The constructors `C` of the values `C v` it may be. -/
-  ctors : List String := []
+  ctors : List Var := []
   /-- The elements of the lists it may be, if `list`. `none`: any elements. -/
   elem : Option (Flat A) := none
   /-- The lists it may be, element by element, if they all have this length: a tuple's
@@ -45,7 +45,7 @@ structure Flat (A : Type) where
   items : Option (List (Flat A)) := none
   /-- The arguments `v` of the values `C v`, for the constructors `C` of `ctors`. A
       constructor without an entry may have any argument. -/
-  args : List (String × Flat A) := []
+  args : List (Var × Flat A) := []
   /-- The lengths of the lists it may be (`bot` if it may be none). -/
   len : A
   deriving Inhabited
@@ -128,8 +128,8 @@ termination_by structural xs _ => xs
 /-- The arguments of the values `C v` of `a` or `b`, from whether they may be any
     value `C v` (`xa`, `xb`), their constructors (`ta`, `tb`) and their arguments (`aa`,
     `ab`). A constructor gets any argument if one side may have any argument for it. -/
-def joinArgs (xa xb : Bool) (ta tb : List String) :
-    List (String × Flat A) → List (String × Flat A) → List (String × Flat A)
+def joinArgs (xa xb : Bool) (ta tb : List Var) :
+    List (Var × Flat A) → List (Var × Flat A) → List (Var × Flat A)
   | (c, x) :: xs, ys =>
     let rest := joinArgs xa xb ta tb xs ys
     match ys.lookup c with
@@ -206,7 +206,7 @@ termination_by structural xs _ => xs
 
 /-- Each argument of `aa` is in the argument of the same constructor in `ab`, if `ab`
     has one. -/
-def leqArgs (ab : List (String × Flat A)) : List (String × Flat A) → Bool
+def leqArgs (ab : List (Var × Flat A)) : List (Var × Flat A) → Bool
   | (c, x) :: xs => (match ab.lookup c with | some y => leq x y | none => true) && leqArgs ab xs
   | [] => true
 termination_by structural xs => xs
@@ -250,7 +250,7 @@ def widenList : List (Flat A) → List (Flat A) → List (Flat A)
   | _, ys => ys
 termination_by structural xs _ => xs
 
-def widenArgs : List (String × Flat A) → List (String × Flat A) → List (String × Flat A)
+def widenArgs : List (Var × Flat A) → List (Var × Flat A) → List (Var × Flat A)
   | (c, x) :: xs, js => widenArgs xs (js.map fun (d, y) => if d == c then (d, widen x y) else (d, y))
   | [], js => js
 termination_by structural xs _ => xs
@@ -386,14 +386,14 @@ def str [ToString A] : Nat → Flat A → String
       | true, some ws, _ => [s!"[{"; ".intercalate (ws.map sub)}]"]
       | true, none, some e => [s!"list of {sub e}{length}"]
       | true, none, none => [s!"list{length}"]
-    let tag (c : String) : String :=
+    let tag (c : Var) : String :=
       match a.args.lookup c with
       -- a constructor without argument has the argument `()`
-      | some x => if x.leq unitV then c else
-        match c.startsWith "%", x.items with
+      | some x => if x.leq unitV then c.name else
+        match c.name.startsWith "%", x.items with
         | true, some ws => s!"({", ".intercalate (ws.map sub)})"
         | _, _ => s!"{c} {sub x}"
-      | none => c
+      | none => c.name
     let parts :=
       (if AbsDomain.leq a.int AbsDomain.bot then [] else [toString a.int]) ++
       (match a.tt, a.ff with

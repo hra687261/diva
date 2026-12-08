@@ -137,6 +137,10 @@ private def resolved (s : String) : Option String :=
 -- every name gets an id of its own
 #guard resolved "(fun y -> y) (fun y -> y)" = some "((fun y#6 -> y#6) (fun y#7 -> y#7))"
 #guard resolved "fun y -> fun y -> y" = some "(fun y#6 -> (fun y#7 -> y#7))"
+-- a constructor gets one id for all its uses: `E#6` in `raise` and in the handler
+#guard resolved "try raise (E 1) with E x -> x | F -> 0" = some ("(try (raise (E#6 1)) with " ++
+  "%exn#7 -> (match %exn#7 with E#6 x#8 -> x#8 | _ -> (match %exn#7 with F#10 _#9 -> 0 | " ++
+  "_ -> (raise %exn#7))))")
 #guard resolved "let rec f y = f y in let rec f y = f (y + 1) in f 0" =
   some "(let rec f#6 y#7 = (f#6 y#7) in (let rec f#8 y#9 = (f#8 (y#9 + 1)) in (f#8 0)))"
 #guard resolved "let y = 1 in fun y -> y" = some "(let y#6 = 1 in (fun y#7 -> y#7))"

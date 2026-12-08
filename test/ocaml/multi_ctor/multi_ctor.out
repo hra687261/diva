@@ -12,7 +12,7 @@ $ diva ocaml opt shape.ml multi_ctor.ml
 
 $ diva ocaml hints shape.ml multi_ctor.ml
 s#6 : Circle 2
-s#13 : Square 4
+s#16 : Square 4
 [exit 0]
 
 $ diva ocaml cert --check shape.ml multi_ctor.ml

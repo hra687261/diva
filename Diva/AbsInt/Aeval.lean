@@ -352,20 +352,20 @@ def AVal.ctorPart [NumDomain A] (a : AVal A) : Flat A :=
 def AVal.ctorsOnly [NumDomain A] (a : AVal A) : Bool := a.flat.leq a.ctorPart
 
 /-- `a` may be a value `c v`. -/
-def AVal.mayBeCtor [NumDomain A] (a : AVal A) (c : String) : Bool := a.ctor || a.ctors.contains c
+def AVal.mayBeCtor [NumDomain A] (a : AVal A) (c : Var) : Bool := a.ctor || a.ctors.contains c
 
 /-- `a` may be a value `C v` with another constructor `C` than `c`. -/
-def AVal.mayBeOtherCtor [NumDomain A] (a : AVal A) (c : String) : Bool :=
+def AVal.mayBeOtherCtor [NumDomain A] (a : AVal A) (c : Var) : Bool :=
   a.ctor || a.ctors.any (· != c)
 
 /-- `a`, except the values `c v`. If `a` may be any value `C v` (`a.ctor`),
     the result still may be a value `c v`. -/
-def AVal.withoutCtor [NumDomain A] (a : AVal A) (c : String) : AVal A :=
+def AVal.withoutCtor [NumDomain A] (a : AVal A) (c : Var) : AVal A :=
   AVal.ofFlat { a.flat with ctors := a.ctors.erase c, args := a.args.filter (·.1 != c) }
 
 /-- The argument `v` of a value `c v` that `a` describes, or any value if `a` may be
     any value `C v`. -/
-def ctorArg [NumDomain A] (a : AVal A) (c : String) : AVal A :=
+def ctorArg [NumDomain A] (a : AVal A) (c : Var) : AVal A :=
   if a.ctor then AVal.top else AVal.ofFlat ((a.args.lookup c).getD Flat.top)
 
 /-- The exceptions a call of `af` on `aa` may raise: those of the summary of `af`, or
@@ -383,7 +383,7 @@ def callRaises [NumDomain A] (opt : Bool) (af aa : AVal A) : Flat A :=
 /-- The environment of the branch `C x -> h` of `match s with C x -> h | _ -> m`, where
     `vs` describes `s`: `x` is the argument of `C`, and `s`, if it is a name, is a
     value `C v`. -/
-def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c : String) (x : Var) :
+def hitEnv [NumDomain A] (σ : AEnv A) (s : Expr) (vs : AVal A) (c : Var) (x : Var) :
     AEnv A :=
   (x, ctorArg vs c) ::
     σ.bind s (AVal.ofFlat { Flat.bot with ctors := [c], args := vs.args.filter (·.1 == c) })

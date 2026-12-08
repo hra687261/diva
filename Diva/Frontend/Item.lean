@@ -9,26 +9,47 @@ in `Contract`) and the types of their parameters (`Ty`).
 
 namespace Diva
 
-/-- A type of the source language (OCaml or C), as the frontend gives it. -/
-inductive Ty where
+/-- A type of the source language (OCaml or C), as the frontend gives it. `α` is the type of
+    the names of the constructors, as in `ExprOf`. -/
+inductive TyOf (α : Type) where
   | int
   /-- The integers from `lo` to `hi`: `int` of C, `char`, `Int32.t`, `Int64.t` of OCaml. -/
   | range (lo hi : Int)
   /-- A type of machine integers, such as `int` of C. -/
   | machine (t : IntType)
   | bool | unit | ctor | fn
-  | list (t : Ty)
+  | list (t : TyOf α)
   /-- A ref, with the type of its contents. -/
-  | ref (t : Ty)
-  | tuple (ts : List Ty)
+  | ref (t : TyOf α)
+  /-- A tuple: the constructor `c` of the tuples of its size, applied to the list of the
+      components. -/
+  | tuple (c : α) (ts : List (TyOf α))
   /-- A variant type: its constructors, each with the type of its argument, if any. -/
-  | variant (cs : List (String × Option Ty))
+  | variant (cs : List (α × Option (TyOf α)))
   /-- Any value: a type variable, or a type that DIVA doesn't describe. -/
   | any
   deriving Inhabited, Repr, BEq
 
+/-- A type after the frontend: each constructor is a `Var`. -/
+abbrev Ty := TyOf Var
+
+/-- `t` with each constructor `c` replaced by `f c`. -/
+partial def TyOf.mapM [Monad m] [Inhabited (m (TyOf β))] (f : α → m β) : TyOf α → m (TyOf β)
+  | .int => pure .int
+  | .range lo hi => pure (.range lo hi)
+  | .machine t => pure (.machine t)
+  | .bool => pure .bool
+  | .unit => pure .unit
+  | .ctor => pure .ctor
+  | .fn => pure .fn
+  | .list t => return .list (← t.mapM f)
+  | .ref t => return .ref (← t.mapM f)
+  | .tuple c ts => return .tuple (← f c) (← ts.mapM (·.mapM f))
+  | .variant cs => return .variant (← cs.mapM fun (c, t) => return (← f c, ← t.mapM (·.mapM f)))
+  | .any => pure .any
+
 /-- The kind of the values of the type `t`, if they have one. -/
-def Ty.kind? : Ty → Option Kind
+def TyOf.kind? : TyOf α → Option Kind
   | .int | .range .. | .machine _ => some .int
   | .bool => some .bool
   | .list _ => some .list
@@ -75,13 +96,13 @@ abbrev Invariants := InvariantsOf Var
 structure ItemInfoOf (α : Type) where
   invariants : InvariantsOf α := []
   /-- The types of the parameters of the function, in order. Empty if they aren't known. -/
-  params : List Ty := []
+  params : List (TyOf α) := []
   /-- The type of the result of the function, of the top-level expression, or of the value
       of a global variable, if known. -/
-  result : Option Ty := none
+  result : Option (TyOf α) := none
   /-- The loops of C and Rust in the item: the name of the function `%loop` of each loop,
       with the types of its parameters, in order. -/
-  loops : List (α × List Ty) := []
+  loops : List (α × List (TyOf α)) := []
   /-- The join points of C and Rust in the item: the functions `%join` that end the
       branches of an `if` (`C.join`). -/
   joins : List α := []
@@ -133,6 +154,9 @@ abbrev Invariants := InvariantsOf String
 
 /-- What a frontend knows about a top-level item. -/
 abbrev ItemInfo := ItemInfoOf String
+
+/-- A type of a frontend: its constructors are strings. -/
+abbrev Ty := TyOf String
 
 abbrev Item := ItemOf String Spec
 

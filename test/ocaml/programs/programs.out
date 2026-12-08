@@ -14,13 +14,13 @@ $ diva ocaml hints programs.ml
 %t1#7 : list of [1, 3] (length [0, 3])
 $length#6 : [0, 4611686018427387903]
 l#11 : []
-l#15 : []
-n#19 : 4
+l#16 : []
+n#20 : 4
 !0 : [0, 4611686018427387903]
-i#24 : [1, 5]
-$%for#23 : ()
-n#30 : [1, 5]
-$fact#29 : [1, 4611686018427387903]
+i#25 : [1, 5]
+$%for#24 : ()
+n#31 : [1, 5]
+$fact#30 : [1, 4611686018427387903]
 [exit 0]
 
 $ diva ocaml cert --check programs.ml
@@ -38,27 +38,27 @@ a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₀
+ a := n₃₁
  b := m✝
- c := n₃₀ * m✝
+ c := n₃₁ * m✝
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₀
+ a := n₃₁
  b := m✝
- c := n₃₀ * m✝
+ c := n₃₁ * m✝
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -4611686018427387905
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₀
+ a := n₃₁
  b := m✝
- c := n₃₀ * m✝
+ c := n₃₁ * m✝
 prove.lean:53:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903

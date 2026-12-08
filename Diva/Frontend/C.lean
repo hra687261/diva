@@ -408,7 +408,7 @@ structure Names where
   annotsUsed : List Nat := []
   /-- The types of the parameters of the loops so far, by the name of the function `%loop`
       of each loop. -/
-  loopTypes : List (String × List Ty) := []
+  loopTypes : List (String × List Src.Ty) := []
   /-- The names of the join points so far (`join`). -/
   joins : List String := []
   /-- The loops so far that have no `loop invariant`: the byte where each one starts. -/
@@ -613,7 +613,7 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
     its parameters are recorded. -/
 def recCall (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
-  let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => .machine (l.ty.getD .int32)
+  let tys := if ls.isEmpty then [TyOf.unit] else ls.map fun l => .machine (l.ty.getD .int32)
   let xs := ls.map (·.name)
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
@@ -880,7 +880,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   let resultType := ((qualType t).splitOn " (").headD ""
-  let result : Ty ← if resultType == "void" then pure .unit else
+  let result : Src.Ty ← if resultType == "void" then pure .unit else
     match intType? resultType with
     | some ty => pure (.machine ty)
     | none => unsupported t s!"the type `{qualType t}` (only functions that return `void` or an integer)"
@@ -926,7 +926,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
     bareLoops := rec_.bareLoops,
-    params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => .machine ty,
+    params := if types.isEmpty then [TyOf.unit] else types.map fun (_, ty) => .machine ty,
     result := some result }
   let sp := span t
   let hint (s : Span) (x : String) (ty : IntType) : TypeHint :=

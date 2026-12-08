@@ -131,11 +131,11 @@ inductive ExprOf (α : Type) where
     -- `ref v`, the Nat is the id of the allocation site
   | deref : ExprOf α → ExprOf α                 -- `!r`
   | assign : ExprOf α → ExprOf α → ExprOf α         -- `r := v`
-  | ctor  : String → ExprOf α → ExprOf α        -- `C v`: the constructor `C` applied to `v`
+  | ctor  : α → ExprOf α → ExprOf α             -- `C v`: the constructor `C` applied to `v`
   | raise : ExprOf α → ExprOf α                 -- `raise e`
   | tryw  : ExprOf α → α → ExprOf α → ExprOf α
     -- `try e with k -> h`: catch any exception as `k`
-  | ctorCase : ExprOf α → String → α → ExprOf α → ExprOf α → ExprOf α
+  | ctorCase : ExprOf α → α → α → ExprOf α → ExprOf α → ExprOf α
     -- `match e1 with C x -> e2 | _ -> e3`: test the constructor of `e1`
   deriving Inhabited, BEq, DecidableEq
 
@@ -212,7 +212,7 @@ def ppExpr [ToString α] : ExprOf α → String
   | .ref _ v       => s!"(ref {ppExpr v})"
   | .deref r       => s!"!{ppExpr r}"
   | .assign r v    => s!"({ppExpr r} := {ppExpr v})"
-  | .ctor c .unit   => c
+  | .ctor c .unit   => toString c
   | .ctor c v       => s!"({c} {ppExpr v})"
   | .raise e       => s!"(raise {ppExpr e})"
   | .tryw e k h     => s!"(try {ppExpr e} with {k} -> {ppExpr h})"

@@ -69,7 +69,7 @@ def inferContracts (items : List Item) (inference : InferOptions := {}) : List I
 /-- A call of the function of the item `i` on each argument of the types of its
     parameters, and the values of these arguments. The arguments are free names
     `%f.0`, `%f.1`, ..., with the ids from `next` on, and their values are those of the
-    types (`Ty.flat`). Also gives the next free id. `none` if the types of the
+    types (`TyOf.flat`). Also gives the next free id. `none` if the types of the
     parameters aren't known. -/
 def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv ItvUnion × Nat) :=
   match i with

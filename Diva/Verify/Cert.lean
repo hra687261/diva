@@ -58,10 +58,10 @@ def expr : Expr → String
   | .ref site v => s!"(.ref {site} {expr v})"
   | .deref r => s!"(.deref {expr r})"
   | .assign r v => s!"(.assign {expr r} {expr v})"
-  | .ctor t v => s!"(.ctor {str t} {expr v})"
+  | .ctor t v => s!"(.ctor {var t} {expr v})"
   | .raise v => s!"(.raise {expr v})"
   | .tryw a k h => s!"(.tryw {expr a} {var k} {expr h})"
-  | .ctorCase s t x h m => s!"(.ctorCase {expr s} {str t} {var x} {expr h} {expr m})"
+  | .ctorCase s t x h m => s!"(.ctorCase {expr s} {var t} {var x} {expr h} {expr m})"
 
 def bound : Bound → String
   | .negInf => ".negInf"

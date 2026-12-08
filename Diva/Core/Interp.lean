@@ -493,7 +493,7 @@ def ppValue : Value → String
   | .cons a b => s!"({ppValue a} :: {ppValue b})"
   | .arr l => s!"<array {l}>"
   | .ref l => s!"<ref {l}>"
-  | .ctor c .unit => c
+  | .ctor c .unit => c.name
   | .ctor c v => s!"({c} {ppValue v})"
 
 instance : ToString Value := ⟨ppValue⟩
