@@ -186,6 +186,18 @@ private def mayFailI (s : String) : Option Bool :=
 #guard mayFailH [("y#6", itv 1 10)] "(fun y -> 10 / y) x"                 = some true  -- `x` ∉ [1, 10]
 #guard mayFailH [("y#6", itv 0 10)] "(fun y -> 10 / y) (x + 1)"           = some true  -- the body may fail
 #guard mayFailH [("y#6", itv 1 10)] "let f = fun y -> 10 / y in f 3 + f 5" = some false
+-- several preconditions for `y`: one summary each. A call uses the first one that contains
+-- its argument.
+private def twoCalls := "let f = fun y -> 10 / y in f (0 - 1) + f 1"
+#guard mayFailH [("y#6", itv (-1) 1)] twoCalls                       = some true  -- `y` may be `0`
+#guard mayFailH [("y#6", itv (-1) (-1)), ("y#6", itv 1 1)] twoCalls = some false
+-- no precondition contains `0`
+private def zeroCall := "let f = fun y -> 10 / y in f 0"
+#guard mayFailH [("y#6", itv (-1) (-1)), ("y#6", itv 1 1)] zeroCall = some true
+-- each call gets the result of its own summary: `f 10 - 1` is `9`, never `0`
+private def resultCalls := "let f = fun y -> y in 10 / (f 10 - 1) + f 0"
+#guard mayFailH [("y#6", itv 0 0), ("y#6", itv 10 10)] resultCalls = some false
+#guard mayFailH [("y#6", itv 0 10)] resultCalls                     = some true
 #guard mayFailS "1 2"                                                     = some true  -- not a function
 -- recursive functions: the body is checked assuming the recursive calls don't fail
 #guard mayFailH [("y#7", itv 0 10), ("$f#6", itv 0 0)] countdown = some false

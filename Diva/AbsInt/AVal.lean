@@ -437,6 +437,10 @@ def Sat [NumDomain A] (S : Summary A) (s : Group) (x : Var) (b : Expr)
     The lists described by `elems` may be `[]` only if `mayNil` is `true`. -/
 structure AVal (A : Type) extends Flat A where
   sum : Option (Summary A)
+  /-- More summaries that the closures of `sum` also satisfy: one per precondition of the
+      parameter, after the first one. A call uses the first summary whose precondition
+      contains the argument (`apply`). -/
+  more : List (Summary A) := []
   elems : Option (Flat A) := none
   mayNil : Bool := true
   deriving Inhabited
@@ -589,7 +593,8 @@ instance [ToString A] : ToString (AVal A) where
       (if a.toFlat.leq Flat.bot then [] else [toString a.toFlat]) ++
       (match a.sum with
         | none => []
-        | some S => [s!"fun {" -> ".intercalate ((S.pre :: S.rest).map toString)} -> {S.res}"]) ++
+        | some S => (S :: a.more).map fun S =>
+          s!"fun {" -> ".intercalate ((S.pre :: S.rest).map toString)} -> {S.res}") ++
       (match a.items, a.elems with
         | some ws, _ => [s!"[{"; ".intercalate (ws.map toString)}]"]
         | none, none => []
