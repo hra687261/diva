@@ -10,7 +10,7 @@ bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e
       |           ^^^^^
 [exit 1]
 
-$ diva rust check bad_ensures.rs
+$ diva rust analyze bad_ensures.rs
 bad_ensures.rs:5:11-15: DIVA doesn't support this `ensures` (only `ensures(|r| e)`)
     5 | #[ensures(x > 0)]
       |           ^^^^^

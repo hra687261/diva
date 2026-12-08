@@ -2,7 +2,7 @@ $ diva ocaml run verify.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva ocaml check verify.ml
+$ diva ocaml analyze verify.ml
 verify.ml:12:19-30: `assert false` may fail (in the call `close 3 5 2`)
    12 | let close a b d = assert false
       |                   ^^^^^^^^^^^^
@@ -25,7 +25,7 @@ d#16 : 2
 [exit 0]
 
 $ diva ocaml cert --check verify.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean verify.ml

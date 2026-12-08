@@ -6,7 +6,7 @@ $ diva rust print weak_invariant.rs
 (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let s = 0 in (let %join = (fun s -> s) in (let %start = 0 in (let %end = n in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop %start) s)))))))) in (twice 5))
 [exit 0]
 
-$ diva rust check weak_invariant.rs
+$ diva rust analyze weak_invariant.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -23,7 +23,7 @@ s#14 : [0, 2147483647]
 [exit 0]
 
 $ diva rust cert --check weak_invariant.rs
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean weak_invariant.rs

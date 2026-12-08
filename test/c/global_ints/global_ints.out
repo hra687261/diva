@@ -2,7 +2,7 @@ $ diva c run global_ints.c
 136
 [exit 0]
 
-$ diva c check global_ints.c
+$ diva c analyze global_ints.c
 global_ints.c:8:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
     8 |   count++;
       |   ^^^^^^^
@@ -32,7 +32,7 @@ $%loop#23 : [100, 2147483647]
 [exit 0]
 
 $ diva c cert --check global_ints.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean global_ints.c

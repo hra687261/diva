@@ -4,7 +4,7 @@ lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
       |       ^^
 [exit 1]
 
-$ diva ocaml check lib.ml multi_unsupported.ml
+$ diva ocaml analyze lib.ml multi_unsupported.ml
 lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
     4 | let f ~x = x
       |       ^^

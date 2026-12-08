@@ -1,5 +1,5 @@
 // rdiff: `run` checks the `requires` of `twice`, which Rust doesn't
-// `twice` requires `x <= 1000`, and `main` calls `twice(2000)`. `check` reports the
+// `twice` requires `x <= 1000`, and `main` calls `twice(2000)`. `analyze` reports the
 // call, and `prove` proves `twice`, but not `main`.
 
 use diva_contracts::{ensures, requires};

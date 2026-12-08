@@ -4,7 +4,7 @@ two_contracts.ml:6:1-7:24: a function has only one contract
       | ^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva ocaml check two_contracts.ml
+$ diva ocaml analyze two_contracts.ml
 two_contracts.ml:6:1-7:24: a function has only one contract
     6 | (*@ r = twice x
       | ^^^^^^^^^^^^^^^

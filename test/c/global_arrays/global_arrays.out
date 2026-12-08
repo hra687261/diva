@@ -2,7 +2,7 @@ $ diva c run global_arrays.c
 16
 [exit 0]
 
-$ diva c check global_arrays.c
+$ diva c analyze global_arrays.c
 global_arrays.c:8:3-12: `a[i] += 10`: may overflow 32-bit integers (result: [10, 2147483657]) (in the call `bump(1)`)
     8 |   a[i] += 10;
       |   ^^^^^^^^^^
@@ -36,7 +36,7 @@ s#26 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check global_arrays.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean global_arrays.c

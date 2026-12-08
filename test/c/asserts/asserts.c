@@ -1,5 +1,5 @@
 /* `assert(c)` of <assert.h> is DIVA's `assert c`. After it, `c` holds. So `10 / x` can't
-   divide by zero after `assert(x > 0)`. After `assert(x != 0)`, `check` still says that it
+   divide by zero after `assert(x > 0)`. After `assert(x != 0)`, `analyze` still says that it
    may: `x` gets one interval, and `x != 0` doesn't make it smaller. */
 #include <assert.h>
 

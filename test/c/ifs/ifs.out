@@ -2,7 +2,7 @@ $ diva c run ifs.c
 110
 [exit 0]
 
-$ diva c check ifs.c
+$ diva c analyze ifs.c
 no runtime error is possible
 [exit 0]
 
@@ -26,7 +26,7 @@ $ diva c prove --check -o prove.lean ifs.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry clamp ifs.c
+$ diva c analyze --entry clamp ifs.c
 no runtime error is possible
 [exit 0]
 

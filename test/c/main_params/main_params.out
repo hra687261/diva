@@ -4,7 +4,7 @@ main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is t
       | ^
 [exit 1]
 
-$ diva c check main_params.c
+$ diva c analyze main_params.c
 main_params.c:2:1: DIVA doesn't support `main` with parameters (the program is the body of `main`, which nothing calls)
     2 | int main(int argc) { return argc; }
       | ^

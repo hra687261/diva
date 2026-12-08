@@ -38,4 +38,4 @@ done
 [ "$fails" -eq 0 ] && echo "all agree" || { echo "$fails disagree"; exit 1; }
 
 # TODO: use dune or something else to run the tests
-# TODO: run check/prove etc on these tests as well
+# TODO: run analyze/prove etc on these tests as well

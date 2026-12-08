@@ -6,7 +6,7 @@ $ diva rust print mutual.rs
 (let rec ping n = (let %requires = (assert (n >= 0)) in (if (n = 0) then 0 else (pong (let %r = (n - 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))) and pong n = (let %requires = (assert (n >= 0)) in (if (n = 0) then 1 else (ping (let %r = (n - 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))) in (let _ = (assert ((ping 4) <= 1)) in ()))
 [exit 0]
 
-$ diva rust check mutual.rs
+$ diva rust analyze mutual.rs
 no runtime error is possible
 [exit 0]
 

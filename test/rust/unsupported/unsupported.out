@@ -10,7 +10,7 @@ unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
       |                        ^^^^^^^^
 [exit 1]
 
-$ diva rust check unsupported.rs
+$ diva rust analyze unsupported.rs
 unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
     5 |     std::process::exit(x as i32);
       |                        ^^^^^^^^

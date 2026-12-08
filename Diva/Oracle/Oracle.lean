@@ -7,8 +7,8 @@ import Diva.Oracle.Answer
 # LLM oracle (untrusted)
 
 The inferred hints can be too wide: if `f` always returns `-5` but the inference finds
-`[-5, +∞]`, then `10 / f 0` may divide by zero. When the check fails, an LLM proposes
-better hints, in any domain `A`.
+`[-5, +∞]`, then `10 / f 0` may divide by zero. When the analysis finds a possible
+failure, an LLM proposes better hints, in any domain `A`.
 
 - `prompt`: the question. The program, where it may fail, the current hints, and why the
   previous answer was rejected.

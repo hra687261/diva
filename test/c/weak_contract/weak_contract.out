@@ -2,7 +2,7 @@ $ diva c run weak_contract.c
 14
 [exit 0]
 
-$ diva c check weak_contract.c
+$ diva c analyze weak_contract.c
 no runtime error is possible
 [exit 0]
 

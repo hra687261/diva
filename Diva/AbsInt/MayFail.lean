@@ -307,7 +307,7 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
     rw [mayFail, mayFailM_letand]
     exact mayFailAfter_true rest (by simpa [ExprOf.group] using ih2 hd hb hr)
-  -- the expressions not analysed yet: `mayFail` says `true`
+  -- the expressions not analyzed yet: `mayFail` says `true`
   | _ =>
     intro H σ k hσ hB hr
     rfl

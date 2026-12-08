@@ -2,7 +2,7 @@ $ diva ocaml run dune
 ()
 [exit 0]
 
-$ diva ocaml check dune
+$ diva ocaml analyze dune
 no runtime error is possible
 [exit 0]
 

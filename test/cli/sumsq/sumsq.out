@@ -2,7 +2,7 @@ $ diva run sumsq.ml
 385
 [exit 0]
 
-$ diva check sumsq.ml
+$ diva analyze sumsq.ml
 no runtime error is possible
 [exit 0]
 

@@ -2,7 +2,7 @@ $ diva ocaml run lists.ml
 10
 [exit 0]
 
-$ diva ocaml check lists.ml
+$ diva ocaml analyze lists.ml
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -19,7 +19,7 @@ _#21 : ()
 [exit 0]
 
 $ diva ocaml cert --check lists.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lists.ml

@@ -2,7 +2,7 @@ $ diva c run acsl_more.c
 20
 [exit 0]
 
-$ diva c check acsl_more.c
+$ diva c analyze acsl_more.c
 no runtime error is possible
 [exit 0]
 

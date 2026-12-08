@@ -4,7 +4,7 @@ misplaced_contract.ml:4:1-5:22: a contract must come just after its function
       | ^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva ocaml check misplaced_contract.ml
+$ diva ocaml analyze misplaced_contract.ml
 misplaced_contract.ml:4:1-5:22: a contract must come just after its function
     4 | (*@ r = twice x
       | ^^^^^^^^^^^^^^^

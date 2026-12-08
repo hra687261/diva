@@ -2,7 +2,7 @@ $ diva run abs.ml
 7
 [exit 0]
 
-$ diva check abs.ml
+$ diva analyze abs.ml
 no runtime error is possible
 [exit 0]
 

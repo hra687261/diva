@@ -677,7 +677,7 @@ theorem Checked.mono [NumDomain A] {H : Hints A} {R R' : Flat A} {F F' : Bool}
     -- any other body: `Checked` is `False`
     all_goals simp only [Checked] at h
 
-/-- What `aeval` does on `fun x -> fun y -> b`. It analyses `fun y -> b` with `x` in
+/-- What `aeval` does on `fun x -> fun y -> b`. It analyzes `fun y -> b` with `x` in
     its precondition. Then it puts the precondition of `x` in front of the
     preconditions of the summary of `fun y -> b`. -/
 theorem aeval_lam_lam [NumDomain A] {H : Hints A} {σ : AEnv A} {x y : Var}
@@ -1039,7 +1039,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | listLenNotList | listLenErr =>
     intro H σ v hσ hB hr
     cases hr
-  -- the expressions not analysed yet: `top`
+  -- the expressions not analyzed yet: `top`
   | @letand f x b rest _ _ _ _ _ ih2 =>
     intro H σ v hσ hB hr
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
@@ -1056,7 +1056,7 @@ theorem aeval_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ'
 
 /-- If the analysis says that `c` is never `true`, then `assert c` always fails: every run
     of `assert c` from an environment that `σ` describes ends in an error. For a later
-    "`assert` always fails" message of `check`. -/
+    "`assert` always fails" message of `analyze`. -/
 theorem assert_always_fails [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env}
     {μ μ' : Store} {c : Expr} {r : Outcome} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
     (htt : (aeval H σ c).tt = false) (h : Eval ρ μ (.assert c) r μ') : ∃ k, r = .err k := by

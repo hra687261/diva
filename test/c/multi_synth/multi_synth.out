@@ -2,7 +2,7 @@ $ diva c run multi_synth.c lib.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check multi_synth.c lib.c
+$ diva c analyze multi_synth.c lib.c
 lib.c:7:18-31: `{ assert(0); }` may fail (in the call `twice(4)`)
     7 | int twice(int x) { assert(0); }
       |                  ^^^^^^^^^^^^^^
@@ -17,7 +17,7 @@ x#6 : 4
 [exit 0]
 
 $ diva c cert --check multi_synth.c lib.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean multi_synth.c lib.c

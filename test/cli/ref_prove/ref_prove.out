@@ -2,7 +2,7 @@ $ diva run ref_prove.ml
 nothing to run: the program has no top-level expression (`;; e`)
 [exit 1]
 
-$ diva check ref_prove.ml
+$ diva analyze ref_prove.ml
 no runtime error is possible
 [exit 0]
 

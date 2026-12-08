@@ -2,7 +2,7 @@ $ diva c run expr.c
 19
 [exit 0]
 
-$ diva c check expr.c
+$ diva c analyze expr.c
 no runtime error is possible
 [exit 0]
 

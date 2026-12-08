@@ -1,7 +1,7 @@
 (* Arrays and refs. The analysis knows the contents of each allocation site (the hints
    `!0`, `!1`, ...), and the length of each array (`!1.length`). It finds the access
    `a.(10)` out of bounds. Without the line `let y = a.(10)`, the program has no error,
-   but this analysis isn't proved yet: `check` says so, and `cert` gives no certificate. *)
+   but this analysis isn't proved yet: `analyze` says so, and `cert` gives no certificate. *)
 
 let sum_to n =
   let s = ref 0 in

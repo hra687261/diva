@@ -2,7 +2,7 @@ $ diva c run no_invariant.c
 1536
 [exit 0]
 
-$ diva c check no_invariant.c
+$ diva c analyze no_invariant.c
 no runtime error is possible
 [exit 0]
 

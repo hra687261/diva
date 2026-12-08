@@ -8,7 +8,7 @@ A function has one summary for all its calls, so a call can be reported because 
 another: in `let f x = if x < 0 then raise E else x in f 1; f (-1)`, `f 1` may raise `E`.
 
 `expand` replaces a call `f a b` of a non-recursive `let f = fun x -> fun y -> e` that
-gives all the parameters by `let x = a in let y = b in e`, analysed with `a` and `b`
+gives all the parameters by `let x = a in let y = b in e`, analyzed with `a` and `b`
 only. `f` is dropped if all its calls are. Names are unique (`Resolve`), so a copy hides
 no name at the call.
 
@@ -16,7 +16,7 @@ With a fuel (`--fuel`), a call whose arguments are literals (or names bound to t
 run by the interpreter, with the functions and literals around it (`Scope`), and replaced
 by its result. If the run fails or runs out of fuel, the call is kept.
 
-Untrusted: `check` uses the copies only in the unproved analysis
+Untrusted: `analyze` uses the copies only in the unproved analysis
 (`Report.mayFailUnproved`). `prove` copies the join points of C, and the file shows them.
 
 TODO: one summary per abstract argument (tabulation), so that calls on exact abstract
@@ -89,7 +89,7 @@ def copy (sp : Span) (d : Def) (args : List LExpr) : LExpr :=
 
 /-- `e` with its calls replaced by copies of the functions of `D`. With a fuel, calls on
     literals are also run, with the functions `sc` around `e`, and replaced by their
-    results. The functions of `skip` are never copied: `check` skips the join points of C
+    results. The functions of `skip` are never copied: `analyze` skips the join points of C
     (`ItemInfo.joins`), and `prove` copies them since `wp` doesn't go through local
     functions. `l` has the positions of `e`. -/
 partial def expand (skip : List Var) (D : List (Var × Def)) (fuel : Option Nat) (sc : Scope) :

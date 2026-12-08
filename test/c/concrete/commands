@@ -1,2 +1,2 @@
-check --entry twice
-check --fuel 0
+analyze --entry twice
+analyze --fuel 0

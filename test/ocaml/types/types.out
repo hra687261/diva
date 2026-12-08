@@ -2,7 +2,7 @@ $ diva ocaml run types.ml
 runtime error: division by zero
 [exit 1]
 
-$ diva ocaml check types.ml
+$ diva ocaml analyze types.ml
 types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
    29 | let z = 10 / 0
       |         ^^^^^^
@@ -29,14 +29,14 @@ r#44 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check types.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean types.ml
 no function has a contract: write one in a `(*@ ... *)` comment after the function
 [exit 1]
 
-$ diva ocaml check --entry negate,area,first,code types.ml
+$ diva ocaml analyze --entry negate,area,first,code types.ml
 types.ml:10:38-42: `x + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
    10 | let first l = match l with x :: _ -> x + 1 | [] -> 0
       |                                      ^^^^^
@@ -64,7 +64,7 @@ r#44 : ⊥
 !1 : 0
 [exit 0]
 
-$ diva ocaml check --entry quad,half types.ml
+$ diva ocaml analyze --entry quad,half types.ml
 types.ml:14:39-54: `1 + div2 (n - 2)`: may overflow 63-bit integers (result: [1, 4611686018427387904])
    14 | let rec div2 n = if n < 2 then 0 else 1 + div2 (n - 2)
       |                                       ^^^^^^^^^^^^^^^^
@@ -82,7 +82,7 @@ types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
       |         ^^^^^^
 [exit 1]
 
-$ diva ocaml check --entry inv types.ml
+$ diva ocaml analyze --entry inv types.ml
 types.ml:21:13-18: `x / !r`: possible division by zero (divisor: [0, 1])
    21 | let inv x = x / !r
       |             ^^^^^^
@@ -91,11 +91,11 @@ types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
       |         ^^^^^^
 [exit 1]
 
-$ diva ocaml check --entry nope types.ml
+$ diva ocaml analyze --entry nope types.ml
 no top-level function `nope`
 [exit 1]
 
-$ diva ocaml check --entry bump2 types.ml
+$ diva ocaml analyze --entry bump2 types.ml
 types.ml:25:37-45: `!(!r) + 1`: may overflow 63-bit integers (result: [-4611686018427387903, 4611686018427387904])
    25 | let bump2 (r : int ref ref) = !r := !(!r) + 1
       |                                     ^^^^^^^^^

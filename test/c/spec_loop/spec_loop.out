@@ -2,7 +2,7 @@ $ diva c run spec_loop.c
 5
 [exit 0]
 
-$ diva c check spec_loop.c
+$ diva c analyze spec_loop.c
 no runtime error is possible
 [exit 0]
 

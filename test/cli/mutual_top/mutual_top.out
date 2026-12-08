@@ -2,7 +2,7 @@ $ diva run mutual_top.ml
 ()
 [exit 0]
 
-$ diva check mutual_top.ml
+$ diva analyze mutual_top.ml
 no runtime error is possible
 [exit 0]
 

@@ -2,7 +2,7 @@ $ diva run wrong_contract.ml
 55
 [exit 0]
 
-$ diva check wrong_contract.ml
+$ diva analyze wrong_contract.ml
 no runtime error is possible
 [exit 0]
 

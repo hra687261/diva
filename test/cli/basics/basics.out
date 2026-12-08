@@ -2,7 +2,7 @@ $ diva run basics.ml
 3628800
 [exit 0]
 
-$ diva check basics.ml
+$ diva analyze basics.ml
 basics.ml:9:54-56: `f x`: calls a function the analysis knows nothing about
     9 | let rec map f l = match l with [] -> [] | x :: xs -> f x :: map f xs
       |                                                      ^^^
@@ -44,7 +44,7 @@ x#24 : ⊥
 [exit 0]
 
 $ diva cert --check basics.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean basics.ml

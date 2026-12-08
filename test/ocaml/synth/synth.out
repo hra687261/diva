@@ -2,7 +2,7 @@ $ diva ocaml run synth.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva ocaml check synth.ml
+$ diva ocaml analyze synth.ml
 synth.ml:3:15-26: `assert false` may fail (in the call `(max 3 4)`)
     3 | let max a b = assert false
       |               ^^^^^^^^^^^^
@@ -18,7 +18,7 @@ b#7 : 4
 [exit 0]
 
 $ diva ocaml cert --check synth.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean synth.ml

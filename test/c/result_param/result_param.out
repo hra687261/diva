@@ -2,7 +2,7 @@ $ diva c run result_param.c
 4
 [exit 0]
 
-$ diva c check result_param.c
+$ diva c analyze result_param.c
 no runtime error is possible
 [exit 0]
 

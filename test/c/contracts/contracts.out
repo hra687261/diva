@@ -2,7 +2,7 @@ $ diva c run contracts.c
 8
 [exit 0]
 
-$ diva c check contracts.c
+$ diva c analyze contracts.c
 no runtime error is possible
 [exit 0]
 

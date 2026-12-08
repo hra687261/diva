@@ -2,7 +2,7 @@ $ diva c run entry_requires.c
 nothing to run: the program has no `main`
 [exit 1]
 
-$ diva c check entry_requires.c
+$ diva c analyze entry_requires.c
 no runtime error is possible
 [exit 0]
 
@@ -26,7 +26,7 @@ wrote prove.lean
 checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
 [exit 0]
 
-$ diva c check --entry twice entry_requires.c
+$ diva c analyze --entry twice entry_requires.c
 no runtime error is possible
 [exit 0]
 

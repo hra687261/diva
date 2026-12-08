@@ -22,7 +22,7 @@ def runWith' (l : Lang) (cmd : SourceMap → IO Commands.Result) (p : Parsed) : 
   return r.code
 
 /-- The value of the flag `--fuel`: how deep a run may go, for `run`, and for the calls on
-    literals that `check` computes (100000 by default, see `Inline.expand`). -/
+    literals that `analyze` computes (100000 by default, see `Inline.expand`). -/
 def fuel (p : Parsed) : Nat :=
   (p.flag? "fuel").map (·.as! Nat) |>.getD 100000
 
@@ -88,17 +88,18 @@ def oracleOf (p : Parsed) (cmd : String) : IO (String → IO String) := do
     log p s!"asking the oracle `{cmd}` (question {← asked.get})"
     askCommand cmd ((p.flag? "timeout").map (·.as! Nat)) question
 
-/-- `diva check`. With `--oracle CMD`, the shell command `CMD` (an LLM, for example)
-    is asked for hints when the check fails. `diva` checks them. -/
-def runCheck (l : Lang) (p : Parsed) : IO UInt32 :=
+/-- `diva analyze`. With `--oracle CMD`, the shell command `CMD` (an LLM, for example)
+    is asked for hints when the analysis finds a possible failure. The checker checks
+    them. -/
+def runAnalyze (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
   | none => do
     let (read, types) ← fileReader l p
-    runWith l (Commands.check (inference := inferOptions p) (fuel := some (fuel p))
+    runWith l (Commands.analyze (inference := inferOptions p) (fuel := some (fuel p))
       (read := read) (types := types) (entries := ← entries l p)) p
   | some cmd => do
     let (read, types) ← fileReader l p
-    runWith' l (Commands.checkOracle (← oracleOf p (cmd.as! String)) (rounds p)
+    runWith' l (Commands.analyzeOracle (← oracleOf p (cmd.as! String)) (rounds p)
       (inference := inferOptions p) (fuel := some (fuel p)) (read := read)
       (types := types) (entries := ← entries l p)) p
 
@@ -207,7 +208,7 @@ def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
     With `--oracle CMD`, the command `CMD` completes the proofs that Lean doesn't accept.
-    If Lean rejects the file, the calls that `check` says may break a `requires`, and the
+    If Lean rejects the file, the calls that `analyze` says may break a `requires`, and the
     functions with a contract and a loop, are printed before Lean's errors. -/
 def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   match p.flag? "oracle" with
@@ -300,7 +301,7 @@ def printResult (r : Commands.Result) : IO Unit := do
 /-- `diva verify`: run the commands that apply to the file, then print a summary.
     1. With `--oracle CMD`: `synth` writes the code of the stubs, then `spec` writes the
        missing contracts. Each one updates the file, as the command does.
-    2. `check` looks for runtime errors.
+    2. `analyze` looks for runtime errors.
     3. If a function has a contract, `prove` proves the contracts with Lean.
     Exit code 1 if a step fails. -/
 def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
@@ -342,16 +343,16 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
         if need.isEmpty then
           summary := summary.push "the oracle wrote the loop invariants that Lean needed, and Lean proved them"
         file := target
-  -- 2. `check`
+  -- 2. `analyze`
   let (sm, read, types) ← program l p file
-  let r := Commands.check sm (read := read) (types := types)
+  let r := Commands.analyze sm (read := read) (types := types)
     (entries := ← entries l p) (inference := inferOptions p) (fuel := some (fuel p))
   printResult r
   let mut ok := r.code == 0
-  -- `check` says whether the absence of runtime errors is proved
-  summary := summary.push (if !ok then "the program may fail: see the messages of `check` above"
+  -- `analyze` says whether the absence of runtime errors is proved
+  summary := summary.push (if !ok then "the program may fail: see the messages of `analyze` above"
     else if r.out == ["no runtime error is possible"] then "no runtime error is possible"
-    else "no runtime error found, but not proved: see the message of `check` above")
+    else "no runtime error found, but not proved: see the message of `analyze` above")
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items sm.text).toOption.getD []) then
     let r := Commands.prove l sm (read := read) (inference := inferOptions p)
@@ -424,10 +425,10 @@ def widenAfterDoc :=
   "The rounds of the inference of hints that join the values found, before it widens them (3 by default). Widening makes the hints converge, but loses precision: a bound that keeps moving becomes infinite."
 
 def fuelDoc :=
-  "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it. `check` runs each call whose arguments are literals and uses its result if the run ends within the fuel."
+  "How deep a run may go: how many calls, one inside the other (100000 by default). `run` stops with `out of fuel` beyond it. `analyze` runs each call whose arguments are literals and uses its result if the run ends within the fuel."
 
 def entryDoc :=
-  "Functions that other code may call, as in a library, separated by commas: after the top-level code, each one is checked for all the arguments of its OCaml type (with `diva ocaml`), or for any argument. Without it, a function that nothing calls never runs, so it can't fail."
+  "Functions that other code may call, as in a library, separated by commas: after the top-level code, each one is analyzed for all the arguments of its OCaml type (with `diva ocaml`), or for any argument. Without it, a function that nothing calls never runs, so it can't fail."
 
 def timeoutDoc :=
   "How many seconds to wait for each answer of the oracle (no limit by default). If the time is up, the oracle is stopped, and `diva` stops with an error."
@@ -468,15 +469,15 @@ def runCmd (l : Lang) : Cmd :=
     ...more : String; moreHelp
 ]
 
-def checkOracleDoc := oracleDoc ++ " It proposes hints, which are checked."
+def analyzeOracleDoc := oracleDoc ++ " It proposes hints, which are checked."
 
-/-- `check`, for a file in the language `l`. -/
-def checkCmd (l : Lang) : Cmd :=
-  let go := runCheck l
+/-- `analyze`, for a file in the language `l`. -/
+def analyzeCmd (l : Lang) : Cmd :=
+  let go := runAnalyze l
   let fileHelp := fileDoc l
   let moreHelp := moreDoc l
   `[Cli|
-  check VIA go;
+  analyze VIA go;
   "Say where the program may fail. Exits with 1 if it may fail."
   FLAGS:
     entry : Array String; entryDoc
@@ -484,7 +485,7 @@ def checkCmd (l : Lang) : Cmd :=
     "hint-rounds" : Nat; hintRoundsDoc
     "widen-after" : Nat; widenAfterDoc
     fuel : Nat; fuelDoc
-    oracle : String; checkOracleDoc
+    oracle : String; analyzeOracleDoc
     rounds : Nat; roundsDoc
     timeout : Nat; timeoutDoc
     quiet; quietDoc
@@ -655,7 +656,7 @@ def verifyCmd (l : Lang) : Cmd :=
   `[Cli|
   verify VIA go;
   "Run the commands that apply to the program, then print a summary: with `--oracle`, \
-   `synth` and `spec` (which update the file), then `check`, then `prove` if a function \
+   `synth` and `spec` (which update the file), then `analyze`, then `prove` if a function \
    has a contract. Exits with 1 if a step fails."
   FLAGS:
     entry : Array String; entryDoc
@@ -677,8 +678,8 @@ def verifyCmd (l : Lang) : Cmd :=
 ]
 
 def ocamlCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
-    printCmd .ocaml, checkCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
+  let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
+    printCmd .ocaml, analyzeCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
     specCmd .ocaml, synthCmd .ocaml, proveCmd .ocaml)
   let verify := verifyCmd .ocaml
   `[Cli|
@@ -688,7 +689,7 @@ def ocamlCmd : Cmd :=
   SUBCOMMANDS:
     run;
     print;
-    check;
+    analyze;
     opt;
     hints;
     cert;
@@ -699,8 +700,8 @@ def ocamlCmd : Cmd :=
 ]
 
 def cCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .c,
-    printCmd .c, checkCmd .c, optCmd .c, hintsCmd .c, certCmd .c, specCmd .c,
+  let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .c,
+    printCmd .c, analyzeCmd .c, optCmd .c, hintsCmd .c, certCmd .c, specCmd .c,
     synthCmd .c, proveCmd .c)
   let verify := verifyCmd .c
   `[Cli|
@@ -710,7 +711,7 @@ def cCmd : Cmd :=
   SUBCOMMANDS:
     run;
     print;
-    check;
+    analyze;
     opt;
     hints;
     cert;
@@ -721,8 +722,8 @@ def cCmd : Cmd :=
 ]
 
 def rustCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .rust,
-    printCmd .rust, checkCmd .rust, optCmd .rust, hintsCmd .rust, certCmd .rust,
+  let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .rust,
+    printCmd .rust, analyzeCmd .rust, optCmd .rust, hintsCmd .rust, certCmd .rust,
     specCmd .rust, synthCmd .rust, proveCmd .rust)
   let verify := verifyCmd .rust
   `[Cli|
@@ -732,7 +733,7 @@ def rustCmd : Cmd :=
   SUBCOMMANDS:
     run;
     print;
-    check;
+    analyze;
     opt;
     hints;
     cert;
@@ -743,8 +744,8 @@ def rustCmd : Cmd :=
 ]
 
 def divaCmd : Cmd :=
-  let (run, print, check, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
-    printCmd .diva, checkCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
+  let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
+    printCmd .diva, analyzeCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
     specCmd .diva, synthCmd .diva, proveCmd .diva)
   let verify := verifyCmd .diva
   `[Cli|
@@ -753,7 +754,7 @@ def divaCmd : Cmd :=
   SUBCOMMANDS:
     run;
     print;
-    check;
+    analyze;
     opt;
     hints;
     cert;

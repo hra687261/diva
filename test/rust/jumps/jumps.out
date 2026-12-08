@@ -6,7 +6,7 @@ $ diva rust print jumps.rs
 (let smallest_divisor = (fun n -> (let %join = (fun _ -> n) in (let %start = 2 in (let %end = n in (let rec %loop d = (if (d < %end) then (if ((let %a = n in (let %b = d in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) = 0) then d else (%loop (d + 1))) else (%join ())) in (%loop %start)))))) in (let odd = 0 in (let %join = (fun odd -> (let k = 0 in (let %join = (fun k -> (let j = 0 in (let %join = (fun j -> (let %r = ((let %r = ((let %r = ((let %r = (odd * 10000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (k * 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + j) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (smallest_divisor 91)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop j = (if (j < 100) then (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join = (fun _ -> (%join j)) in (if (j < 3) then (%loop j) else (%join ())))) else (%join j)) in (%loop j))))) in (let rec %loop k = (if true then (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if ((let %r = (k * k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) > 50) then (%join k) else (%loop k))) else (%join k)) in (%loop k))))) in (let %start = 0 in (let %end = 10 in (let rec %loop i = (fun odd -> (if (i < %end) then (let %join = (fun _ -> (let odd = (let %r = (odd + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (i + 1)) odd))) in (if ((let %a = i in (let %b = 2 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) = 0) then ((%loop (i + 1)) odd) else (%join ()))) else (%join odd))) in ((%loop %start) odd)))))))
 [exit 0]
 
-$ diva rust check jumps.rs
+$ diva rust analyze jumps.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -34,14 +34,14 @@ _#48 : ()
 [exit 0]
 
 $ diva rust cert --check jumps.rs
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean jumps.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]
 
-$ diva rust check --entry smallest_divisor jumps.rs
+$ diva rust analyze --entry smallest_divisor jumps.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 

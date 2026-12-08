@@ -2,7 +2,7 @@ $ diva run mutual_wrong.ml
 nothing to run: the program has no top-level expression (`;; e`)
 [exit 1]
 
-$ diva check mutual_wrong.ml
+$ diva analyze mutual_wrong.ml
 no runtime error is possible
 [exit 0]
 

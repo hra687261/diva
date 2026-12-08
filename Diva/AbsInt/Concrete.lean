@@ -29,11 +29,11 @@ theorem bodyEnv_self [NumDomain A] (f x : Var) (b : Expr) (S : Summary A) (σ : 
       (x, AVal.ofFlat S.pre) :: (f, AVal.summary S) :: σ := by
   simp [bodyEnv, groupAEnv]
 
-/-- The checks of a closure's body `b`, analysed in `σ`, against the preconditions
+/-- The checks of a closure's body `b`, analyzed in `σ`, against the preconditions
     `Ps` of its other parameters, the result `R` and `F` (whether it may fail).
 
     `b` must start with one `fun` per precondition in `Ps`. Each parameter is
-    analysed in its precondition. The last body's result must be in `R`, and if
+    analyzed in its precondition. The last body's result must be in `R`, and if
     `F` is `false`, the last body must not fail. -/
 def Checked [NumDomain A] (H : Hints A) :
     AEnv A → Expr → List (Flat A) → Flat A → Bool → Prop

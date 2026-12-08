@@ -22,7 +22,7 @@ flowchart TD
   d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
   core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
   core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
-  core --> absint["<center>Abstract interpreter<br/><code>check</code>, <code>cert</code></center>"]
+  core --> absint["<center>Abstract interpreter<br/><code>analyze</code>, <code>cert</code></center>"]
   absint -- "inferred contracts<br/>(<code>prove --infer</code>)" --> wp
   absint -- "proved values" --> opt["<center>Optimiser<br/><code>opt</code></center>"]
   oracle(["<center>Oracle<br>(e.g. an LLM)</center>"]) -. "hints" .-> absint
@@ -70,7 +70,7 @@ a + b
 ```
 After `make`:
 ```
-$ .lake/build/bin/diva check test/cli/buggy/buggy.ml
+$ .lake/build/bin/diva analyze test/cli/buggy/buggy.ml
 test/cli/buggy/buggy.ml:7:17-31: `sum l / count l`: possible division by zero (divisor: 0) (in the call `average []`)
     7 | let average l = sum l / count l
       |                 ^^^^^^^^^^^^^^^
@@ -137,7 +137,7 @@ fn main() {
 }
 ```
 ```
-$ .lake/build/bin/diva rust check test/rust/bad_call/bad_call.rs
+$ .lake/build/bin/diva rust analyze test/rust/bad_call/bad_call.rs
 test/rust/bad_call/bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at test/rust/bad_call/bad_call.rs:7:12-30 (x: 2000)
    14 |     twice(2000);
       |     ^^^^^^^^^^^
@@ -275,7 +275,7 @@ let quad x = double (double x)
     ensures r >= 0 *)
 ```
 
-`verify` runs `synth` and `spec` with the oracle, then `check` and `prove`, and prints a
+`verify` runs `synth` and `spec` with the oracle, then `analyze` and `prove`, and prints a
 summary. In [verify.ml](test/ocaml/verify/verify.ml), `close` has a contract but no code.
 It calls `dist`, which calls `abs`, which has no contract:
 ```ocaml
@@ -342,8 +342,8 @@ let close a b d = dist a b <= d
 
 A C or OCaml program may have several files. List them, in any order:
 ```bash
-diva c check main.c lib.c
-diva ocaml check main.ml lib.ml
+diva c analyze main.c lib.c
+diva ocaml analyze main.ml lib.ml
 ```
 
 Or give the folder of the project's build description, and DIVA finds the files:
@@ -353,13 +353,13 @@ Or give the folder of the project's build description, and DIVA finds the files:
   [Bear](https://github.com/rizsotto/Bear) writes it for any build, such as `make`:
   ```bash
   cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # or: bear -- make
-  diva c check build
+  diva c analyze build
   ```
 - OCaml: the folder of the `dune` file of an executable. dune gives its modules,
   and the libraries of the project that it uses (`Mylib.Calc`). Libraries from opam aren't
   supported.
   ```bash
-  diva ocaml check bin
+  diva ocaml analyze bin
   ```
 
 In OCaml, the contract of a function can also be in the `.mli` file, just after its `val`.
@@ -385,24 +385,24 @@ int inc(int x);
 |---|---|
 | `diva run FILE` | evaluate the program and print its value |
 | `diva print FILE` | print the program as DIVA reads it |
-| `diva check FILE` | prove that the program can't fail, or say where it may |
+| `diva analyze FILE` | prove that the program can't fail, or say where it may |
 | `diva hints FILE` | print the hints the analysis infers: the values of parameters and results |
 | `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
 | `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts and loop invariants, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
-| `diva verify FILE` | run `check`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
+| `diva verify FILE` | run `analyze`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts) |
 
-Options of `check`:
-- `--entry f,g`: also check `f` and `g` for all the arguments of their types, as functions
+Options of `analyze`:
+- `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
   of a library;
-- `--oracle CMD`: ask a command (such as an LLM), for hints when the check fails;
+- `--oracle CMD`: ask a command (such as an LLM), for hints when the analysis finds a possible failure;
 - `--depth N`: how deep the hints describe nested data;
-- `--fuel N`: how deep a run may go (also for `run`). `check` runs the calls whose
+- `--fuel N`: how deep a run may go (also for `run`). `analyze` runs the calls whose
   arguments are literals, such as `count [1; 2; 3]`, and uses their results.
 
 `--oracle CMD` runs the shell command `CMD` (such as an LLM) with a question on its standard
@@ -431,7 +431,7 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
 - **Abstract interpretation** ([AbsInt/](Diva/AbsInt)): an untrusted inference finds
   hints (intervals, kinds of values, function summaries). A checker, proved sound,
   checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
-  lists and ADT values are analysed too, but that part isn't proved yet.
+  lists and ADT values are analyzed too, but that part isn't proved yet.
 - **Deductive verification** ([Wp.lean](Diva/Verify/Wp.lean), [Prove.lean](Diva/Verify/Prove.lean)):
   a weakest-precondition calculus proves that each function with a contract, called on
   arguments that satisfy its `requires`, gives a result that satisfies its `ensures`.
@@ -456,7 +456,7 @@ A result of DIVA is correct if the trusted parts are correct:
   of the theorems, such as `Triple` ([Triple.lean](Diva/Verify/Triple.lean));
 - the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
   the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
-- [Entries.lean](Diva/Transform/Entries.lean), which makes `check --entry f` check `f` on
+- [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on
   every argument that satisfies its `requires`;
 - [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
   and rejects `sorry`.
@@ -466,10 +466,10 @@ use only Lean's standard axioms. DIVA rejects a Lean file that uses `sorry` or
 `native_decide`.
 
 Two caveats:
-- `check` and `opt` run the analysis as a compiled program, so they also trust the Lean
+- `analyze` and `opt` run the analysis as a compiled program, so they also trust the Lean
   compiler. `cert --check`, `opt --cert --check` and `prove --check` don't: the kernel
   checks their results.
-- The analysis of arrays, refs and exceptions (`aevalExt`) is **unproved**: `check` uses
+- The analysis of arrays, refs and exceptions (`aevalExt`) is **unproved**: `analyze` uses
   it, and says so when its answer depends on it.
 
 ## Tests
@@ -487,9 +487,9 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
-- `check`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and
+- `analyze`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and
   relations between variables (`a != b ==> a - b != 0`).
-- `check`: say that an `assert` always fails, instead of may fail, once the analysis
+- `analyze`: say that an `assert` always fails, instead of may fail, once the analysis
   behind its messages is proved.
 - Messages: underline the condition of an `assert` (`x != 0` in `assert(x != 0)`), not
   the name `assert`.

@@ -2,7 +2,7 @@ $ diva ocaml run arrays.ml
 51
 [exit 0]
 
-$ diva ocaml check arrays.ml
+$ diva ocaml analyze arrays.ml
 arrays.ml:12:10-19: `!s + t.(i)`: may overflow 63-bit integers (result: [2, 4611686018427387911]) (in the call `sum a`)
    12 |     s := !s + t.(i)
       |          ^^^^^^^^^^
@@ -30,7 +30,7 @@ $%for#21 : ()
 [exit 0]
 
 $ diva ocaml cert --check arrays.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean arrays.ml

@@ -2,7 +2,7 @@ $ diva run safe_div.ml
 63
 [exit 0]
 
-$ diva check safe_div.ml
+$ diva analyze safe_div.ml
 no runtime error is possible
 [exit 0]
 

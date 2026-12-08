@@ -2,7 +2,7 @@ $ diva run optimize.ml
 163
 [exit 0]
 
-$ diva check optimize.ml
+$ diva analyze optimize.ml
 no runtime error is possible
 [exit 0]
 

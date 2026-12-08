@@ -6,7 +6,7 @@ $ diva rust print synth.rs
 (let max = (fun a -> (fun b -> (assert false))) in ((max 3) 4))
 [exit 0]
 
-$ diva rust check synth.rs
+$ diva rust analyze synth.rs
 synth.rs:9:5-11: `todo!()` may fail (in the call `max(3, 4)`)
     9 |     todo!()
       |     ^^^^^^^
@@ -22,7 +22,7 @@ b#7 : 4
 [exit 0]
 
 $ diva rust cert --check synth.rs
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean synth.rs

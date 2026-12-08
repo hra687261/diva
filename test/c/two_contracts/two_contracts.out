@@ -4,7 +4,7 @@ two_contracts.c:5:1: a function has only one contract
       | ^
 [exit 1]
 
-$ diva c check two_contracts.c
+$ diva c analyze two_contracts.c
 two_contracts.c:5:1: a function has only one contract
     5 | /*@ requires x > 1; */
       | ^

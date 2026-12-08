@@ -4,7 +4,7 @@ same_name.ml:7:10-12: DIVA doesn't support two constructors named `A`: it tells 
       |          ^^^
 [exit 1]
 
-$ diva ocaml check same_name.ml
+$ diva ocaml analyze same_name.ml
 same_name.ml:7:10-12: DIVA doesn't support two constructors named `A`: it tells constructors apart by their names only
     7 | let y = (A 1 : a)
       |          ^^^

@@ -2,7 +2,7 @@ $ diva run calls.ml
 12
 [exit 0]
 
-$ diva check calls.ml
+$ diva analyze calls.ml
 no runtime error is possible
 [exit 0]
 

@@ -6,7 +6,7 @@ $ diva rust print Cargo.toml
 (let lib::inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (lib::inc x))) in (next 3)))
 [exit 0]
 
-$ diva rust check Cargo.toml
+$ diva rust analyze Cargo.toml
 no runtime error is possible
 [exit 0]
 

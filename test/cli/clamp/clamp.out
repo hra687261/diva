@@ -2,7 +2,7 @@ $ diva run clamp.ml
 100
 [exit 0]
 
-$ diva check clamp.ml
+$ diva analyze clamp.ml
 no runtime error is possible
 [exit 0]
 

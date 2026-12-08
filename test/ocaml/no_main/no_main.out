@@ -2,7 +2,7 @@ $ diva ocaml run no_main.ml
 nothing to run: the program has no top-level expression (`let () = ...` or `;; e`)
 [exit 1]
 
-$ diva ocaml check no_main.ml
+$ diva ocaml analyze no_main.ml
 no runtime error is possible
 [exit 0]
 

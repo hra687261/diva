@@ -4,7 +4,7 @@ extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defin
       | ^
 [exit 1]
 
-$ diva c check extern_missing.c
+$ diva c analyze extern_missing.c
 extern_missing.c:2:1: `n` is declared `extern`, but no file of the program defines it
     2 | extern int n;
       | ^

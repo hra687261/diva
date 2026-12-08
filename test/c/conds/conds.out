@@ -2,7 +2,7 @@ $ diva c run conds.c
 191
 [exit 0]
 
-$ diva c check conds.c
+$ diva c analyze conds.c
 no runtime error is possible
 [exit 0]
 
@@ -28,7 +28,7 @@ $ diva c prove --check -o prove.lean conds.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry big,max,sign conds.c
+$ diva c analyze --entry big,max,sign conds.c
 no runtime error is possible
 [exit 0]
 

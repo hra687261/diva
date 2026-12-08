@@ -20,7 +20,7 @@ theorem run_sound {fuel : Nat} {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outco
     (h : eval fuel ρ μ e = some (r, μ')) : Eval ρ μ e r μ' :=
   eval_sound h
 
-/-- `diva check` and `diva cert`: if the checker `mayFail` accepts the program `e` with
+/-- `diva analyze` and `diva cert`: if the checker `mayFail` accepts the program `e` with
     the hints `H`, no run of `e` ends in an error, whatever `H` is. -/
 theorem check_sound {H : Hints ItvUnion} {e : Expr} {μ μ' : Store} {k : Err}
     (h : mayFail H [] e = false) : ¬ Eval [] μ e (.err k) μ' :=

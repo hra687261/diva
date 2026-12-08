@@ -2,7 +2,7 @@ $ diva run square.ml
 9
 [exit 0]
 
-$ diva check square.ml
+$ diva analyze square.ml
 no runtime error is possible
 [exit 0]
 

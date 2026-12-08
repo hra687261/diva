@@ -2,7 +2,7 @@ $ diva ocaml run lib.ml multi_errors.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva ocaml check lib.ml multi_errors.ml
+$ diva ocaml analyze lib.ml multi_errors.ml
 multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` at lib.ml:4:17-41 (x: 12)
     5 |   let a = Lib.twice 12 in
       |           ^^^^^^^^^^^^
@@ -19,7 +19,7 @@ d#11 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_errors.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lib.ml multi_errors.ml

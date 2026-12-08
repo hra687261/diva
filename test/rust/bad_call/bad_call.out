@@ -6,7 +6,7 @@ $ diva rust print bad_call.rs
 (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (twice 2000) in ()))
 [exit 0]
 
-$ diva rust check bad_call.rs
+$ diva rust analyze bad_call.rs
 bad_call.rs:14:5-15: `twice(2000)`: may break `0 <= x && x <= 1000` at bad_call.rs:7:12-30 (x: 2000)
    14 |     twice(2000);
       |     ^^^^^^^^^^^
@@ -21,7 +21,7 @@ x#6 : 2000
 [exit 0]
 
 $ diva rust cert --check bad_call.rs
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean bad_call.rs

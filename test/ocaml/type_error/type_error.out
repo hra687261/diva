@@ -4,7 +4,7 @@ type_error.ml:2:13-16: The constructor true has type bool but an expression was 
       |             ^^^^
 [exit 1]
 
-$ diva ocaml check type_error.ml
+$ diva ocaml analyze type_error.ml
 type_error.ml:2:13-16: The constructor true has type bool but an expression was expected of type int
     2 | let x = 1 + true
       |             ^^^^

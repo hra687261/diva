@@ -1,7 +1,7 @@
-check --entry negate,area,first,code
+analyze --entry negate,area,first,code
 hints --entry negate,area,first,code
-check --entry quad,half
-check --entry inv
-check --entry nope
-check --entry bump2
+analyze --entry quad,half
+analyze --entry inv
+analyze --entry nope
+analyze --entry bump2
 hints --entry bump2,reset

@@ -1,4 +1,4 @@
-// `panic!`, `assert!` and `unreachable!` are runtime errors. `check` finds where they may
+// `panic!`, `assert!` and `unreachable!` are runtime errors. `analyze` finds where they may
 // fail: here `div` may divide by zero, and `digit` may panic.
 
 fn div(a: i32, b: i32) -> i32 {

@@ -2,7 +2,7 @@ $ diva c run needed_files.c lib.c unused.c
 4
 [exit 0]
 
-$ diva c check needed_files.c lib.c unused.c
+$ diva c analyze needed_files.c lib.c unused.c
 no runtime error is possible
 [exit 0]
 

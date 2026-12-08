@@ -6,7 +6,7 @@ $ diva rust print weak_recursion.rs
 (let rec sum n = (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun _ -> (let %r = (n + (sum (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (if (n = 0) then 0 else (%join ())))) in (sum 10))
 [exit 0]
 
-$ diva rust check weak_recursion.rs
+$ diva rust analyze weak_recursion.rs
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -21,7 +21,7 @@ _#8 : ()
 [exit 0]
 
 $ diva rust cert --check weak_recursion.rs
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean weak_recursion.rs

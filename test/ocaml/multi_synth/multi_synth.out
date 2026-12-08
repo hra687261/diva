@@ -2,7 +2,7 @@ $ diva ocaml run lib.ml multi_synth.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva ocaml check lib.ml multi_synth.ml
+$ diva ocaml analyze lib.ml multi_synth.ml
 lib.ml:4:15-26: `assert false` may fail (in the call `(Lib.twice 4)`)
     4 | let twice x = assert false
       |               ^^^^^^^^^^^^
@@ -17,7 +17,7 @@ x#6 : 4
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_synth.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lib.ml multi_synth.ml

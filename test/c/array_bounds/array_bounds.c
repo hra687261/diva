@@ -1,5 +1,5 @@
 /* `a[i]` out of bounds is undefined behaviour in C. In DIVA it is a runtime error, and
-   `check` finds it: the loop reads `a[5]`. */
+   `analyze` finds it: the loop reads `a[5]`. */
 int main(void) {
   int a[5] = {1, 2, 3, 4, 5};
   int s = 0;

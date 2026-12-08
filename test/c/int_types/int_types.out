@@ -2,7 +2,7 @@ $ diva c run int_types.c
 348
 [exit 0]
 
-$ diva c check int_types.c
+$ diva c analyze int_types.c
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -16,7 +16,7 @@ x#7 : [-1, 300]
 [exit 0]
 
 $ diva c cert --check int_types.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean int_types.c

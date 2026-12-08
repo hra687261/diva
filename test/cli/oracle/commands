@@ -1,2 +1,2 @@
-check --oracle ./llm.sh
-check --oracle ./slow.sh --timeout 1
+analyze --oracle ./llm.sh
+analyze --oracle ./slow.sh --timeout 1

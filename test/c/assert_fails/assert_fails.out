@@ -2,7 +2,7 @@ $ diva c run assert_fails.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check assert_fails.c
+$ diva c analyze assert_fails.c
 assert_fails.c:6:3-8: `assert` may fail (in the call `f(7)`)
     6 |   assert(x < 5);
       |   ^^^^^^
@@ -17,7 +17,7 @@ x#6 : 7
 [exit 0]
 
 $ diva c cert --check assert_fails.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean assert_fails.c

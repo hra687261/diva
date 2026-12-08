@@ -6,7 +6,7 @@ $ diva rust print mutable.rs
 (let sum_to = (fun n -> (let s = 0 in (let %join = (fun s -> (let s = (let %r = (s + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let n = (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let s = (let %r = (s + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in s)))) in (if (n > 3) then (let s = (let %r = (s + 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join s)) else (%join s))))) in (let x = 10 in (let x = (let %r = (x * 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let x = (let %a = x in (let %b = 7 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) in (let %r = ((sum_to 5) + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))
 [exit 0]
 
-$ diva rust check mutable.rs
+$ diva rust analyze mutable.rs
 no runtime error is possible
 [exit 0]
 

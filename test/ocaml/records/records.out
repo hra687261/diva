@@ -2,7 +2,7 @@ $ diva ocaml run records.ml
 821
 [exit 0]
 
-$ diva ocaml check records.ml
+$ diva ocaml analyze records.ml
 records.ml:28:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 4611686018427387904])
    28 | let () = c.count <- c.count + 1
       |                     ^^^^^^^^^^^
@@ -34,7 +34,7 @@ r#150 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check records.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean records.ml
@@ -50,7 +50,7 @@ x#6 : [-4611686018427387904, 4611686018427387903]
 r#150 : ⊥
 [exit 0]
 
-$ diva ocaml check --entry manhattan records.ml
+$ diva ocaml analyze --entry manhattan records.ml
 records.ml:28:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 4611686018427387904])
    28 | let () = c.count <- c.count + 1
       |                     ^^^^^^^^^^^
@@ -73,7 +73,7 @@ records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts`: m
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva ocaml check --entry bump records.ml
+$ diva ocaml analyze --entry bump records.ml
 records.ml:28:21-31: `c.count + 1`: may overflow 63-bit integers (result: [1, 4611686018427387904])
    28 | let () = c.count <- c.count + 1
       |                     ^^^^^^^^^^^

@@ -368,7 +368,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
   let mains := indices.filter (defines "main")
   if chosen.isEmpty && mains.length > 1 then
     let names := ", ".intercalate (mains.map fun i => (files.getD i {path := ""}).path)
-    throw (IO.userError s!"several files define `main`: {names}. Give the one to check after the project, as in `diva c check build main.c`")
+    throw (IO.userError s!"several files define `main`: {names}. Give the one to check after the project, as in `diva c analyze build main.c`")
   let starts := if !chosen.isEmpty then chosen
     else indices.filter fun i => defines "main" i || entries.any (defines · i)
   let needed := if starts.isEmpty then tus.toList

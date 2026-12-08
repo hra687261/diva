@@ -17,66 +17,66 @@ private def σx (e : Expr) : AEnv Itv :=
 private def keyed (e : Expr) (H : List (String × Itv)) : Hints Itv :=
   H.filterMap fun (k, i) => ((hintKeys e).find? (·.text == k)).map (·, Flat.ofInt i)
 
-/-- Analyse `s` with `x ∈ [0, 10]`. -/
-private def analyse (s : String) : Option String :=
+/-- Analyze `s` with `x ∈ [0, 10]`. -/
+private def analyze (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e => toString (aeval [] (σx e) e)
 
-#guard analyse "x + 1"                         = some "[1, 11]"
-#guard analyse "2 * x - 3"                     = some "[-3, 17]"
-#guard analyse "let y = x * x in y + 1"        = some "[1, 101]"
-#guard analyse "x / 2"                         = some "[0, 5]"
-#guard analyse "x mod 3"                       = some "[0, 2]"
-#guard analyse "if x < 5 then 0 else 100"      = some "[0, 100]"
-#guard analyse "y"                             = some "⊤"         -- unknown variable
-#guard analyse "let x = 7 in x"                = some "7"         -- shadowing
-#guard analyse "(fun y -> y) 3"                = some "⊤"         -- no precondition on `y`
+#guard analyze "x + 1"                         = some "[1, 11]"
+#guard analyze "2 * x - 3"                     = some "[-3, 17]"
+#guard analyze "let y = x * x in y + 1"        = some "[1, 101]"
+#guard analyze "x / 2"                         = some "[0, 5]"
+#guard analyze "x mod 3"                       = some "[0, 2]"
+#guard analyze "if x < 5 then 0 else 100"      = some "[0, 100]"
+#guard analyze "y"                             = some "⊤"         -- unknown variable
+#guard analyze "let x = 7 in x"                = some "7"         -- shadowing
+#guard analyze "(fun y -> y) 3"                = some "⊤"         -- no precondition on `y`
 
 -- branch refinement: `x < 5` narrows `x` in each branch
-#guard analyse "if x < 5 then x else 0"          = some "[0, 4]" -- join of both branches
-#guard analyse "if x < 5 then 0 else x"          = some "[0, 10]"
-#guard analyse "if x < 5 then 0 else x - 5"      = some "[0, 5]"
-#guard analyse "if 3 <= x then x else 3"         = some "[3, 10]"
-#guard analyse "if x > 7 then x else 7"          = some "[7, 10]"
-#guard analyse "if x >= 7 then 0 else x"         = some "[0, 6]"
-#guard analyse "if x < 20 then x else 100"       = some "[0, 10]"  -- else is dead
-#guard analyse "if x > 10 then 1 else 2"         = some "2"        -- then is dead
+#guard analyze "if x < 5 then x else 0"          = some "[0, 4]" -- join of both branches
+#guard analyze "if x < 5 then 0 else x"          = some "[0, 10]"
+#guard analyze "if x < 5 then 0 else x - 5"      = some "[0, 5]"
+#guard analyze "if 3 <= x then x else 3"         = some "[3, 10]"
+#guard analyze "if x > 7 then x else 7"          = some "[7, 10]"
+#guard analyze "if x >= 7 then 0 else x"         = some "[0, 6]"
+#guard analyze "if x < 20 then x else 100"       = some "[0, 10]"  -- else is dead
+#guard analyze "if x > 10 then 1 else 2"         = some "2"        -- then is dead
 -- a constant added to a side moves to the other side: `x + 1 < 5` is `x < 4`
-#guard analyse "if x + 1 < 5 then x else 0"      = some "[0, 3]"
-#guard analyse "if 1 + x < 5 then x else 0"      = some "[0, 3]"
-#guard analyse "if x - 1 <= 5 then x else 0"     = some "[0, 6]"
-#guard analyse "if 8 < x + 2 then x else 7"     = some "[7, 10]"
-#guard analyse "if x < 0 - 5 + 9 then x else 0"  = some "[0, 3]"  -- `0 - 5 + 9` is `4`
-#guard analyse "if x + x < 5 then x else 0"      = some "[0, 10]" -- `x` isn't a constant
-#guard analyse "let y = x in if y < x then y else 0" = some "[0, 9]"
+#guard analyze "if x + 1 < 5 then x else 0"      = some "[0, 3]"
+#guard analyze "if 1 + x < 5 then x else 0"      = some "[0, 3]"
+#guard analyze "if x - 1 <= 5 then x else 0"     = some "[0, 6]"
+#guard analyze "if 8 < x + 2 then x else 7"     = some "[7, 10]"
+#guard analyze "if x < 0 - 5 + 9 then x else 0"  = some "[0, 3]"  -- `0 - 5 + 9` is `4`
+#guard analyze "if x + x < 5 then x else 0"      = some "[0, 10]" -- `x` isn't a constant
+#guard analyze "let y = x in if y < x then y else 0" = some "[0, 9]"
 
 -- other kinds of values
-#guard analyse "true"                            = some "true"
-#guard analyse "()"                              = some "()"
-#guard analyse "[1; 2]"                          = some "non-empty list of [1, 2]"
-#guard analyse "fun y -> y"                      = some "fun ⊤ -> ⊤"
-#guard analyse "let rec f y = y in f"            = some "fun ⊤ -> ⊤"
-#guard analyse "E 1"                             = some "ctor"
-#guard analyse "x < 5"                           = some "bool"
-#guard analyse "x < 20"                          = some "true"
-#guard analyse "x = 3"                           = some "bool"
-#guard analyse "if x < 5 then true else ()"      = some "true | ()"
-#guard analyse "raise E"                         = some "⊥"        -- never gives a value
-#guard analyse "if x > 20 then raise E else 1"   = some "1"
-#guard analyse "if 1 then 2 else 3"              = some "⊥"        -- not a boolean: an error
-#guard analyse "let b = x < 20 in if b then 1 else 2" = some "1"   -- `b` is surely true
+#guard analyze "true"                            = some "true"
+#guard analyze "()"                              = some "()"
+#guard analyze "[1; 2]"                          = some "non-empty list of [1, 2]"
+#guard analyze "fun y -> y"                      = some "fun ⊤ -> ⊤"
+#guard analyze "let rec f y = y in f"            = some "fun ⊤ -> ⊤"
+#guard analyze "E 1"                             = some "ctor"
+#guard analyze "x < 5"                           = some "bool"
+#guard analyze "x < 20"                          = some "true"
+#guard analyze "x = 3"                           = some "bool"
+#guard analyze "if x < 5 then true else ()"      = some "true | ()"
+#guard analyze "raise E"                         = some "⊥"        -- never gives a value
+#guard analyze "if x > 20 then raise E else 1"   = some "1"
+#guard analyze "if 1 then 2 else 3"              = some "⊥"        -- not a boolean: an error
+#guard analyze "let b = x < 20 in if b then 1 else 2" = some "1"   -- `b` is surely true
 
 -- `=` and `<>`: a boolean, and `=` narrows both sides in its `then` branch
-#guard analyse "x = 20"                          = some "false"
-#guard analyse "x <> 20"                         = some "true"
-#guard analyse "true = true"                     = some "true"
-#guard analyse "() = ()"                         = some "true"
-#guard analyse "if x = 3 then x else 0"          = some "[0, 3]"
-#guard analyse "if x = 3 then x + 1 else 4"      = some "4"
-#guard analyse "if x <> 3 then 0 else x"         = some "[0, 3]"
-#guard analyse "if x = 20 then 1 else 2"         = some "2"        -- then is dead
-#guard analyse "let y = x in if y = 3 then y else 3" = some "3"
+#guard analyze "x = 20"                          = some "false"
+#guard analyze "x <> 20"                         = some "true"
+#guard analyze "true = true"                     = some "true"
+#guard analyze "() = ()"                         = some "true"
+#guard analyze "if x = 3 then x else 0"          = some "[0, 3]"
+#guard analyze "if x = 3 then x + 1 else 4"      = some "4"
+#guard analyze "if x <> 3 then 0 else x"         = some "[0, 3]"
+#guard analyze "if x = 20 then 1 else 2"         = some "2"        -- then is dead
+#guard analyze "let y = x in if y = 3 then y else 3" = some "3"
 
-/-- Analyse `s` with `x ∈ [0, 10]` and the hints `H`. -/
+/-- Analyze `s` with `x ∈ [0, 10]` and the hints `H`. -/
 private def analyseH (H : List (String × Itv)) (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e =>
     toString (aeval (keyed e H) (σx e) e)
@@ -111,7 +111,7 @@ private def hintsOf (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e =>
     toString ((inferHints (σx e) e).map fun (k, a) => s!"{k}: {a}")
 
-/-- Analyse `s` with the hints inferred for it. -/
+/-- Analyze `s` with the hints inferred for it. -/
 private def analyseI (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e => toString (aeval (inferHints (σx e) e) (σx e) e)
 
@@ -229,14 +229,14 @@ private def countAcc := "let rec f n acc = if n <= 0 then acc else f (n - 1) (ac
 #guard analyseI countAcc = some "[0, +∞]"
 #guard mayFailI countAcc = some false
 -- lists: described by their elements
-#guard analyse "[]"                                   = some "list of ⊥"
-#guard analyse "x :: [3]"                             = some "non-empty list of [0, 10]"
-#guard analyse "if x < 5 then [1] else [2]"           = some "non-empty list of [1, 2]"
-#guard analyse "match [x; 3] with [] -> 0 | h :: t -> h + 1" = some "[1, 11]"  -- never `[]`
-#guard analyse "match [x] with [] -> [] | h :: t -> t"       = some "list of [0, 10]"
-#guard analyse "match y with [] -> 0 | h :: t -> h"          = some "⊤"  -- `y` unknown
-#guard analyse "match [] with [] -> 0 | h :: t -> h"         = some "0"  -- always `[]`
-#guard analyse "match (if x < 5 then [] else [x]) with [] -> 0 | h :: t -> h" = some "[0, 10]"
+#guard analyze "[]"                                   = some "list of ⊥"
+#guard analyze "x :: [3]"                             = some "non-empty list of [0, 10]"
+#guard analyze "if x < 5 then [1] else [2]"           = some "non-empty list of [1, 2]"
+#guard analyze "match [x; 3] with [] -> 0 | h :: t -> h + 1" = some "[1, 11]"  -- never `[]`
+#guard analyze "match [x] with [] -> [] | h :: t -> t"       = some "list of [0, 10]"
+#guard analyze "match y with [] -> 0 | h :: t -> h"          = some "⊤"  -- `y` unknown
+#guard analyze "match [] with [] -> 0 | h :: t -> h"         = some "0"  -- always `[]`
+#guard analyze "match (if x < 5 then [] else [x]) with [] -> 0 | h :: t -> h" = some "[0, 10]"
 -- the inference looks inside `match`
 #guard analyseI "let f = fun y -> y + 1 in match [x] with [] -> 0 | h :: t -> f h"
   = some "[1, 11]"

@@ -2,7 +2,7 @@ $ diva ocaml run prelude.ml
 ()
 [exit 0]
 
-$ diva ocaml check prelude.ml
+$ diva ocaml analyze prelude.ml
 prelude.ml:7:24-28: `( + )`: may overflow 63-bit integers (result: [1, 4611686018427387906])
     7 | let s = List.fold_left ( + ) 0 l
       |                        ^^^^^
@@ -70,7 +70,7 @@ $map#84 : list of [2, 6]
 [exit 0]
 
 $ diva ocaml cert --check prelude.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean prelude.ml

@@ -2,7 +2,7 @@ $ diva run no_main.ml
 nothing to run: the program has no top-level expression (`;; e`)
 [exit 1]
 
-$ diva check no_main.ml
+$ diva analyze no_main.ml
 no runtime error is possible
 [exit 0]
 

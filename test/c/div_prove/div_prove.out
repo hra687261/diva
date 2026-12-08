@@ -2,7 +2,7 @@ $ diva c run div_prove.c
 25
 [exit 0]
 
-$ diva c check div_prove.c
+$ diva c analyze div_prove.c
 no runtime error is possible
 [exit 0]
 

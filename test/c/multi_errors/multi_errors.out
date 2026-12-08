@@ -2,7 +2,7 @@ $ diva c run multi_errors.c lib.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check multi_errors.c lib.c
+$ diva c analyze multi_errors.c lib.c
 multi_errors.c:8:11-19: `twice(12)`: may break `requires 0 <= x && x < 10` at lib.c:5:5-29 (x: 12)
     8 |   int a = twice(12);
       |           ^^^^^^^^^
@@ -20,7 +20,7 @@ d#12 : ⊥
 [exit 0]
 
 $ diva c cert --check multi_errors.c lib.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean multi_errors.c lib.c

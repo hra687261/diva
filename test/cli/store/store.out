@@ -2,7 +2,7 @@ $ diva run store.ml
 runtime error: index out of bounds
 [exit 1]
 
-$ diva check store.ml
+$ diva analyze store.ml
 store.ml:16:9-14: `a.(10)`: the index (10) may be out of bounds (length: 10)
    16 | let y = a.(10)
       |         ^^^^^^
@@ -24,7 +24,7 @@ $%for#18 : ()
 [exit 0]
 
 $ diva cert --check store.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean store.ml

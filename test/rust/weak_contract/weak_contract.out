@@ -6,7 +6,7 @@ $ diva rust print weak_contract.rs
 (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let %r = ((twice 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
 [exit 0]
 
-$ diva rust check weak_contract.rs
+$ diva rust analyze weak_contract.rs
 no runtime error is possible
 [exit 0]
 

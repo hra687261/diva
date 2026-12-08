@@ -6,7 +6,7 @@ $ diva rust print arith.rs
 (let sign = (fun x -> (if (x < 0) then (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) else (if (x = 0) then 0 else 1))) in (let between = (fun lo -> (fun x -> (fun hi -> (if (if (lo <= x) then (x <= hi) else false) then true else (if (lo <= hi) then false else true))))) in (let a = (let %r = ((let %r = ((let %r = (0 - 7) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = ((let %a = (let %r = (0 - 7) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %b = 2 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let b = (let %r = (250 / 3) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) in (let c = (if (if (((between 1) 5) 9) then (b = 83) else false) then (sign a) else 2) in (let %r = ((let %r = (a + c) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))
 [exit 0]
 
-$ diva rust check arith.rs
+$ diva rust analyze arith.rs
 no runtime error is possible
 [exit 0]
 

@@ -2,7 +2,7 @@ $ diva run sorry_ax.ml
 9
 [exit 0]
 
-$ diva check sorry_ax.ml
+$ diva analyze sorry_ax.ml
 no runtime error is possible
 [exit 0]
 

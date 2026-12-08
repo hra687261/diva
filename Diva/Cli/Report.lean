@@ -77,7 +77,7 @@ def opReason (op : BinOp) (a b : AVal A) : String :=
   | _ => s!"the operands may not be integers ({a} and {b})"
 
 /-- `σ`, with each function of the group `fs` bound to its summary in `σ`, changed to say
-    that the function doesn't fail. The bodies of a group are analysed so, as in
+    that the function doesn't fail. The bodies of a group are analyzed so, as in
     `mayFail`. -/
 def noFails (fs : Group) (σ : AEnv A) : AEnv A :=
   fs.map (fun m =>
@@ -86,7 +86,7 @@ def noFails (fs : Group) (σ : AEnv A) : AEnv A :=
       | some S => AVal.summary { S with fails := false }
       | none => a)) ++ σ
 
-/-- A step of `diagnose` at an expression: the messages of one of its parts, analysed in the
+/-- A step of `diagnose` at an expression: the messages of one of its parts, analyzed in the
     environment `σ`, or messages about the expression itself. -/
 inductive Step (A : Type) where
   /-- The part `e`, at the positions `l`. `call`: as in `diagnose`. -/
@@ -94,13 +94,13 @@ inductive Step (A : Type) where
   /-- Messages about the expression itself. -/
   | msgs (ms : List Msg)
 
-/-- The body `b` of a function with the parameter `x`, analysed in `σ`. A body that no call
+/-- The body `b` of a function with the parameter `x`, analyzed in `σ`. A body that no call
     reaches (its parameter has no value) can't fail. -/
 def bodyStep (H : Hints A) (σ : AEnv A) (x : Var) (b : Expr) (l : Loc) : List (Step A) :=
   if (H.param x).leq Flat.bot then [] else [.part ((x, AVal.ofFlat (H.param x)) :: σ) b l none]
 
 /-- The steps of the other functions of a group, whose chain goes on with `e`
-    (`ExprOf.group`), then that of the code after the group. The bodies are analysed in
+    (`ExprOf.group`), then that of the code after the group. The bodies are analyzed in
     `σb`, and the code after the group in `σ`. -/
 def chainSteps (H : Hints A) (call : Option Span) (σb σ : AEnv A) : Expr → Loc → List (Step A)
   | .letand _ y c r, l => bodyStep H σb y c (l.kid 0) ++ chainSteps H call σb σ r (l.kid 1)
@@ -154,7 +154,7 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
                  | s => s!"`{s}`"
                atSpan sp s!"{what}: may break {req} ({values})" .requires
              -- The check isn't in a copy of the function at a call. It is in the body of a
-             -- recursive function, analysed once with the values of all its calls, which
+             -- recursive function, analyzed once with the values of all its calls, which
              -- the summary joins (`n` in [-1, 10] for `sum(10)` and `sum(n - 1)`). No call
              -- is known to break the `requires`. So the message has the kind `.other`, and
              -- `prove` doesn't print it.
@@ -319,7 +319,7 @@ where
     else [msg l s!"{snippet code e l}: the index ({i}) may be out of bounds (length: \
       {Hints.joinAt H.len a.arrs})"]
 
-/-- The messages for `e`, analysed in `σ` with the hints `H`. `l` has the positions of
+/-- The messages for `e`, analyzed in `σ` with the hints `H`. `l` has the positions of
     `e`, `place` prints a span (`""` for none), and `code` gives the source text of a
     span (`""` for none). If `e` is in a copy of a function at a call (`Inline.copy`),
     `call` is the span of the innermost such call. A `requires` check that may fail is
@@ -386,7 +386,7 @@ def unprovedParts : String :=
   "the inlining of function calls, the calls on literals that are run, and the analysis \
     of arrays, refs, exceptions and the elements of lists, aren't proved yet"
 
-/-- What `diva check` says when the program can't fail, but only the parts of the
+/-- What `diva analyze` says when the program can't fail, but only the parts of the
     analysis that aren't proved yet (`unprovedParts`) show it. -/
 def unprovedSafe : String := s!"no runtime error found, but not proved: {unprovedParts}"
 
@@ -415,7 +415,7 @@ def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
     if acc.any (·.text == m.text) then acc else acc ++ [m]
   once.flatMap fun m => m.text :: excerpt m.span
 
-/-- What `diva check` prints for `e`. If the checker `mayFail` proves that `e` can't fail,
+/-- What `diva analyze` prints for `e`. If the checker `mayFail` proves that `e` can't fail,
     it says so. Otherwise it lists the places where the unproved `mayFailExt` says `e` may
     fail or raise an uncaught exception, or gives `unprovedSafe`. `σ`: the values of the
     free names of `e` (`[]` for a program). `fixed`: hints used as they are, but still

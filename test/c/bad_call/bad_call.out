@@ -2,7 +2,7 @@ $ diva c run bad_call.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check bad_call.c
+$ diva c analyze bad_call.c
 bad_call.c:9:25-35: `twice(2000)`: may break `requires 0 <= x && x <= 1000` at bad_call.c:5:5-32 (x: 2000)
     9 | int main(void) { return twice(2000); }
       |                         ^^^^^^^^^^^
@@ -17,7 +17,7 @@ x#6 : 2000
 [exit 0]
 
 $ diva c cert --check bad_call.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean bad_call.c

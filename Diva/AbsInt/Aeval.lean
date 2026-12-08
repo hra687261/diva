@@ -478,7 +478,7 @@ mutual
 /-- The analysis, checking the claims of `H`. `aeval` is the checker (`opt = false`).
     - `opt` (inference only, unsound): use a claim even if it fails its check. The first
       guesses of the inference are wrong, and checking them would give `top`.
-    - `ext` (unproved): also analyse arrays, refs, exceptions, tuples and the elements of
+    - `ext` (unproved): also analyze arrays, refs, exceptions, tuples and the elements of
       lists. Without it, a value read from the store is `top`, and `mayFail` says that a
       store operation, `raise` or `try` may fail. With it, `raisesM` gives the exceptions,
       and `mayFailM` doesn't count them. -/
@@ -498,7 +498,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     | some σ' => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
-    -- the body, analysed with `x` in its precondition
+    -- the body, analyzed with `x` in its precondition
     let P := H.param x
     let σb := (x, AVal.ofFlat P) :: σ
     match b with
@@ -812,7 +812,7 @@ def chainInfoM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
 
 /-- `aevalM` on the code after a group, whose chain goes on with `r` (`ExprOf.group`), with
     the functions of the group bound as in `σ`. A chain that doesn't end with a `letrec`
-    isn't analysed: `top`. The frontends don't make such chains. -/
+    isn't analyzed: `top`. The frontends don't make such chains. -/
 def aevalAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → AVal A
   | .letand _ _ _ r => aevalAfterM opt ext H σ r
   | .letrec _ _ _ e2 => aevalM opt ext H σ e2
@@ -863,16 +863,16 @@ abbrev mayFail [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   mayFailM false false H σ e
 
 /-- `aeval` with arrays, refs, exceptions and the elements of lists (unproved).
-    `diva check` and the inference use it. -/
+    `diva analyze` and the inference use it. -/
 abbrev aevalExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : AVal A :=
   aevalM false true H σ e
 
-/-- The exceptions `e` may raise, with arrays, refs and exceptions analysed (unproved). -/
+/-- The exceptions `e` may raise, with arrays, refs and exceptions analyzed (unproved). -/
 abbrev raisesExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Flat A :=
   raisesM false true H σ e
 
 /-- Whether `e` may fail, or raise an exception that it doesn't catch, with arrays, refs
-    and exceptions analysed (unproved). -/
+    and exceptions analyzed (unproved). -/
 def mayFailExt [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   mayFailM false true H σ e || !(raisesExt H σ e).leq Flat.bot
 

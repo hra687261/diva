@@ -2,7 +2,7 @@ $ diva c run nonzero.c
 3
 [exit 0]
 
-$ diva c check nonzero.c
+$ diva c analyze nonzero.c
 no runtime error is possible
 [exit 0]
 
@@ -25,7 +25,7 @@ $ diva c prove --check -o prove.lean nonzero.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry safe_div nonzero.c
+$ diva c analyze --entry safe_div nonzero.c
 nonzero.c:5:10-14: `a / b`: may overflow 32-bit integers (result: [-2147483648, 2147483648])
     5 |   return a / b;
       |          ^^^^^

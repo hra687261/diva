@@ -2,7 +2,7 @@ $ diva c run locals.c
 10106
 [exit 0]
 
-$ diva c check locals.c
+$ diva c analyze locals.c
 no runtime error is possible
 [exit 0]
 

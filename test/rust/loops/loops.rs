@@ -1,6 +1,6 @@
 // Loops: a loop is a recursive function of the locals that it assigns. Each iteration
 // calls it again with their values, and the loop ends by calling the code after it.
-// `check` reports the overflow of the sums: the intervals of a loop are widened, and
+// `analyze` reports the overflow of the sums: the intervals of a loop are widened, and
 // nothing bounds a sum. Relations between the locals, such as `s <= i * i * i`, would be
 // needed.
 

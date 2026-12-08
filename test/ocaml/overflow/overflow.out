@@ -2,7 +2,7 @@ $ diva ocaml run overflow.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva ocaml check overflow.ml
+$ diva ocaml analyze overflow.ml
 overflow.ml:11:26-39: `Int32.add x 1l`: may overflow 32-bit integers (result: 2147483648) (in the call `(next32 Int32.max_int)`)
    11 | let next32 (x : int32) = Int32.add x 1l
       |                          ^^^^^^^^^^^^^^
@@ -19,7 +19,7 @@ x#11 : 2147483647
 [exit 0]
 
 $ diva ocaml cert --check overflow.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean overflow.ml

@@ -2,7 +2,7 @@ $ diva run sum.ml
 55
 [exit 0]
 
-$ diva check sum.ml
+$ diva analyze sum.ml
 no runtime error is possible
 [exit 0]
 

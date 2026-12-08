@@ -2,7 +2,7 @@ $ diva run no_contract.ml
 34
 [exit 0]
 
-$ diva check no_contract.ml
+$ diva analyze no_contract.ml
 no runtime error is possible
 [exit 0]
 

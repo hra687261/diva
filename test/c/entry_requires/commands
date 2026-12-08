@@ -1,1 +1,1 @@
-check --entry twice
+analyze --entry twice

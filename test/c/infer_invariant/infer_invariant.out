@@ -2,7 +2,7 @@ $ diva c run infer_invariant.c
 3
 [exit 0]
 
-$ diva c check infer_invariant.c
+$ diva c analyze infer_invariant.c
 no runtime error is possible
 [exit 0]
 

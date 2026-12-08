@@ -2,7 +2,7 @@ $ diva c run many_ifs.c
 60
 [exit 0]
 
-$ diva c check many_ifs.c
+$ diva c analyze many_ifs.c
 no runtime error is possible
 [exit 0]
 

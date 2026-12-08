@@ -1,6 +1,6 @@
 /* Calls between functions: `f(a, b)` is `f a b`. A function is defined before its calls,
    and a function that calls itself is a recursive function of the core language.
-   `check` reports the analysis' limits, not errors: intervals divide (`/`, `%`) only by
+   `analyze` reports the analysis' limits, not errors: intervals divide (`/`, `%`) only by
    constants, so `b` in `gcd` becomes any integer, and the result of `fact` is widened to
    `+∞`, so `n * fact(n - 1)` may overflow. */
 int gcd(int a, int b) {

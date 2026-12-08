@@ -10,7 +10,7 @@ let area s = match s with Circle r -> r | Rect (w, h) -> w * h
 let first l = match l with x :: _ -> x + 1 | [] -> 0
 let code c = Char.code c + 1
 
-(* `quad` and `half` both use `div2`, which is analysed once, by its summary *)
+(* `quad` and `half` both use `div2`, which is analyzed once, by its summary *)
 let rec div2 n = if n < 2 then 0 else 1 + div2 (n - 2)
 let quad n = div2 n * 4
 let half n = div2 n

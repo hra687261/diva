@@ -2,7 +2,7 @@ $ diva run bad_call.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva check bad_call.ml
+$ diva analyze bad_call.ml
 bad_call.ml:7:4-8: `inv 0`: may break `requires x <> 0` at bad_call.ml:5:5-19 (x: 0)
     7 | ;; inv 0
       |    ^^^^^
@@ -17,7 +17,7 @@ x#6 : 0
 [exit 0]
 
 $ diva cert --check bad_call.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean bad_call.ml

@@ -2,7 +2,7 @@ $ diva c run void_contract.c
 0
 [exit 0]
 
-$ diva c check void_contract.c
+$ diva c analyze void_contract.c
 no runtime error is possible
 [exit 0]
 

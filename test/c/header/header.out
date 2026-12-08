@@ -2,7 +2,7 @@ $ diva c run header.c lib.c
 42
 [exit 0]
 
-$ diva c check header.c lib.c
+$ diva c analyze header.c lib.c
 no runtime error is possible
 [exit 0]
 

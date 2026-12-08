@@ -43,11 +43,11 @@ def src := "let rec f n = if n >= 100 then n - 105 else f (n + 2) in 10 / f 0"
 def always (answer : String) : String → Id String := fun _ => answer
 
 -- no fact: the oracle is asked once
-#guard (Commands.checkOracle (always (facts [])) 3 src).out ==
+#guard (Commands.analyzeOracle (always (facts [])) 3 src).out ==
   ["round 1: the oracle proposes", "  nothing", "rejected",
    "`10 / f 0`: possible division by zero (divisor: [-5, +∞])"]
 -- a safe program: the oracle isn't asked
-#guard (Commands.checkOracle (always "") 3 "10 / 2").out == ["no runtime error is possible"]
+#guard (Commands.analyzeOracle (always "") 3 "10 / 2").out == ["no runtime error is possible"]
 
 -- with the source, the question shows it, and the places where the program may fail
 -- have their positions in it

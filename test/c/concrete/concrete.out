@@ -2,7 +2,7 @@ $ diva c run concrete.c
 1000
 [exit 0]
 
-$ diva c check concrete.c
+$ diva c analyze concrete.c
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -22,14 +22,14 @@ s#18 : 0
 [exit 0]
 
 $ diva c cert --check concrete.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean concrete.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry twice concrete.c
+$ diva c analyze --entry twice concrete.c
 concrete.c:6:59-64: `s += 2`: may overflow 32-bit integers (result: [2, 2147483649])
     6 | int twice(int n) { int s = 0; for (int i = 0; i < n; i++) s += 2; return s; }
       |                                                           ^^^^^^
@@ -38,7 +38,7 @@ concrete.c:6:31-64: `for (int i = 0; i < n; i++) s += 2`: the function called ma
       |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva c check --fuel 0 concrete.c
+$ diva c analyze --fuel 0 concrete.c
 concrete.c:5:55-59: `n - 1`: may overflow 32-bit integers (result: [-2147483649, 9])
     5 | int sum(int n) { if (n == 0) return 0; return n + sum(n - 1); }
       |                                                       ^^^^^

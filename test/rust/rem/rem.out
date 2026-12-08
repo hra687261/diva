@@ -6,7 +6,7 @@ $ diva rust print rem.rs
 (let rem = (fun a -> (fun b -> (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))))) in (let min = (let %r = ((let %r = (0 - 2147483647) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((rem min) (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
 [exit 0]
 
-$ diva rust check rem.rs
+$ diva rust analyze rem.rs
 rem.rs:4:5-9: `a % b`: may overflow 32-bit integers (result: 2147483648) (in the call `rem(min, -1)`)
     4 |     a % b
       |     ^^^^^
@@ -22,7 +22,7 @@ b#7 : -1
 [exit 0]
 
 $ diva rust cert --check rem.rs
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean rem.rs

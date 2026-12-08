@@ -2,7 +2,7 @@ $ diva c run call_later.c
 7
 [exit 0]
 
-$ diva c check call_later.c
+$ diva c analyze call_later.c
 no runtime error is possible
 [exit 0]
 

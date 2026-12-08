@@ -15,38 +15,38 @@ open Diva Commands
 #guard run (fuel := 1000) "let f x = x * 2\n;; fun x -> x" == { out := ["<fun>"] }
 #guard run (fuel := 1000) "let x = 3 + 4" == { out := ["7"] }
 
--- `check`: exit code 1 if the program may fail
-#guard check "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }
+-- `analyze`: exit code 1 if the program may fail
+#guard analyze "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }
 -- a message about the copy of a function at a call names the call
-#guard check "let f y = 10 / y in f 0" == {
+#guard analyze "let f y = 10 / y in f 0" == {
   out := ["`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
   code := 1 }
 -- with a file name, each message starts with its position: `file:line:col-col`, with
 -- lines and columns from 1, as in clang. Under it, as in clang: the line of the code,
 -- with `^` under the code.
-#guard check (.ofFile "f.ml" "let f y =\n  10 / y\n;; f 0") == {
+#guard analyze (.ofFile "f.ml" "let f y =\n  10 / y\n;; f 0") == {
   out := ["f.ml:2:3-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    2 |   10 / y",
     "      |   ^^^^^^"],
   code := 1 }
 -- code over several lines: its first line, with `^` up to the end of that line
-#guard check (.ofFile "f.ml" "let f y = (10\n  / y) in f 0") == {
+#guard analyze (.ofFile "f.ml" "let f y = (10\n  / y) in f 0") == {
   out := ["f.ml:1:12-2:5: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    1 | let f y = (10",
     "      |            ^^"],
   code := 1 }
 
 -- a message shows the source text, on one line
-#guard (check "let f y = (10\n  / y) in f 0").out.head? ==
+#guard (analyze "let f y = (10\n  / y) in f 0").out.head? ==
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters.
 -- `f 0` always breaks it, so `100 / x` after it gets no message.
-#guard (check (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
+#guard (analyze (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
   ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)",
     "    3 | ;; f 0",
     "      |    ^^^"]
 -- a comment after an expression isn't in its span
-#guard check (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0") == {
+#guard analyze (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0") == {
   out := ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    1 | let f y = 10 / y (* y = 0 *)",
     "      |           ^^^^^^"],
@@ -71,7 +71,7 @@ open Diva Commands
 -- `cert`: a Lean file stating that the program can't fail, or nothing if it may fail
 #guard ((cert "10 / 2").out.head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"
 #guard cert "10 / 0" == {
-  err := ["the program may fail, so there is no certificate (see `diva check`)"], code := 1 }
+  err := ["the program may fail, so there is no certificate (see `diva analyze`)"], code := 1 }
 
 -- programs and hints as Lean terms
 #guard Cert.expr (.letin ⟨6, "x"⟩ (.int (-5)) (.var ⟨6, "x"⟩)) =

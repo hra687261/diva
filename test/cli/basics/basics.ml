@@ -1,5 +1,5 @@
 (* Basics: top-level definitions, recursion, lists, higher-order functions.
-   `diva check` can't verify it yet: the analysis doesn't know that the parameter
+   `diva analyze` can't verify it yet: the analysis doesn't know that the parameter
    `l` of the recursive functions is always a list. *)
 
 let rec fact n = if n <= 1 then 1 else n * fact (n - 1)

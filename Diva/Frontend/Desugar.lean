@@ -4,7 +4,7 @@ import Diva.Frontend.Loc
 # From the items to one expression (trusted)
 
 `Item.toExpr` turns the top-level items of a program into one expression, for
-`run`, `check` and `opt`. The `requires` of each contract become `assert`s at the
+`run`, `analyze` and `opt`. The `requires` of each contract become `assert`s at the
 start of the function's body. The items come from the frontend (`Resolve`). Each name
 in a contract is already the `Var` of a parameter of the function, of a global variable,
 or of the result. So the clauses go into the body as they are.

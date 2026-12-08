@@ -2,7 +2,7 @@ $ diva c run compile_commands.json
 11
 [exit 0]
 
-$ diva c check compile_commands.json
+$ diva c analyze compile_commands.json
 no runtime error is possible
 [exit 0]
 

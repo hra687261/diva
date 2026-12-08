@@ -26,20 +26,20 @@ def checked (bits : Nat) (s : String) : String :=
 #guard checked 4 "let f x = x\n(*@ requires x + 1 > 0 *)" ==
   "(let f = (fun x -> (let %requires = (assert ((x + 1) > 0)) in x)) in f)"
 
--- `7 + 1` doesn't fit in 4 bits: `run` fails, and `check` says why
+-- `7 + 1` doesn't fit in 4 bits: `run` fails, and `analyze` says why
 #guard run (fuel := 1000) "7 + 1" (read := bitsReader 4) == { err := ["runtime error: assertion failed"], code := 1 }
-#guard (check "7 + 1" (read := bitsReader 4)).out == ["`7 + 1`: may overflow 4-bit integers (result: 8)"]
-#guard (check "7 + 1" (read := bitsReader 5)).out == ["no runtime error is possible"]
+#guard (analyze "7 + 1" (read := bitsReader 4)).out == ["`7 + 1`: may overflow 4-bit integers (result: 8)"]
+#guard (analyze "7 + 1" (read := bitsReader 5)).out == ["no runtime error is possible"]
 -- `min / -1` is the only `/` that overflows
-#guard (check "let x = 0 - 8 in let y = 0 - 1 in x / y" (read := bitsReader 4)).out ==
+#guard (analyze "let x = 0 - 8 in let y = 0 - 1 in x / y" (read := bitsReader 4)).out ==
   ["`x / y`: may overflow 4-bit integers (result: 8)"]
 -- once the analysis proves the checks, `opt` erases them
 #guard (opt "let x = 3 in x * x" (read := bitsReader 63)).out == ["9"]
 
 -- an integer literal that doesn't fit is an error, with its position
-#guard check "1 +\n  4611686018427387904" (read := bitsReader 63) ==
+#guard analyze "1 +\n  4611686018427387904" (read := bitsReader 63) ==
   { err := ["2:3: the integer 4611686018427387904 doesn't fit in 63-bit integers"], code := 1 }
-#guard (check "-9" (read := bitsReader 4)).err ==
+#guard (analyze "-9" (read := bitsReader 4)).err ==
   ["1:2: the integer 9 doesn't fit in 4-bit integers"]
 -- `-n` may be the smallest integer: `-8` fits in 4 bits
-#guard (check "-8" (read := bitsReader 4)).out == ["no runtime error is possible"]
+#guard (analyze "-8" (read := bitsReader 4)).out == ["no runtime error is possible"]

@@ -2,7 +2,7 @@ $ diva run max.ml
 2
 [exit 0]
 
-$ diva check max.ml
+$ diva analyze max.ml
 no runtime error is possible
 [exit 0]
 

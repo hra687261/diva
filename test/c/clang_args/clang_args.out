@@ -5,7 +5,7 @@ clang_args.c:3:25: error: use of undeclared identifier 'N'
 1 error generated.
 [exit 1]
 
-$ diva c check clang_args.c
+$ diva c analyze clang_args.c
 clang_args.c:3:25: error: use of undeclared identifier 'N'
     3 | int main(void) { return N * 2; }
       |                         ^
@@ -44,7 +44,7 @@ $ diva c run --clang-args -DN=5 clang_args.c
 10
 [exit 0]
 
-$ diva c check --clang-args -DN=5 clang_args.c
+$ diva c analyze --clang-args -DN=5 clang_args.c
 no runtime error is possible
 [exit 0]
 

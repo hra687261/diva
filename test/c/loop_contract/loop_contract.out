@@ -2,7 +2,7 @@ $ diva c run loop_contract.c
 45
 [exit 0]
 
-$ diva c check loop_contract.c
+$ diva c analyze loop_contract.c
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -20,7 +20,7 @@ s#14 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check loop_contract.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean loop_contract.c

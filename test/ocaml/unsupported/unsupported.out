@@ -4,7 +4,7 @@ unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
       |           ^^^
 [exit 1]
 
-$ diva ocaml check unsupported.ml
+$ diva ocaml analyze unsupported.ml
 unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
     7 | let shift ~dx q = { q with x = q.x + dx }
       |           ^^^

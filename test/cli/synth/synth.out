@@ -2,7 +2,7 @@ $ diva run synth.ml
 runtime error: assertion failed
 [exit 1]
 
-$ diva check synth.ml
+$ diva analyze synth.ml
 synth.ml:3:13-24: `assert false` may fail (in the call `abs (0 - 7)`)
     3 | let abs x = assert false
       |             ^^^^^^^^^^^^
@@ -17,7 +17,7 @@ x#6 : -7
 [exit 0]
 
 $ diva cert --check synth.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean synth.ml

@@ -2,7 +2,7 @@ $ diva c run big_literal.c
 -2147483648
 [exit 0]
 
-$ diva c check big_literal.c
+$ diva c analyze big_literal.c
 no runtime error is possible
 [exit 0]
 

@@ -4,7 +4,7 @@ invariant_error.c:7:24: the loop invariant can't be read: parse error
       |                        ^
 [exit 1]
 
-$ diva c check invariant_error.c
+$ diva c analyze invariant_error.c
 invariant_error.c:7:24: the loop invariant can't be read: parse error
     7 |   /*@ loop invariant i >> 0; */
       |                        ^

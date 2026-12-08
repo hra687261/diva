@@ -2,7 +2,7 @@ $ diva c run overflow.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check overflow.c
+$ diva c analyze overflow.c
 overflow.c:17:25-38: `2147483647 + 1`: may overflow 32-bit integers (result: 2147483648)
    17 | int main(void) { return 2147483647 + 1; }
       |                         ^^^^^^^^^^^^^^
@@ -25,14 +25,14 @@ x#28 : ⊥
 [exit 0]
 
 $ diva c cert --check overflow.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean overflow.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry avg,half,neg overflow.c
+$ diva c analyze --entry avg,half,neg overflow.c
 overflow.c:6:25-26: `-x`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
     6 | int neg(int x) { return -x; }
       |                         ^^
@@ -44,7 +44,7 @@ overflow.c:17:25-38: `2147483647 + 1`: may overflow 32-bit integers (result: 214
       |                         ^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva c check --entry rem,rem10,rem_assign overflow.c
+$ diva c analyze --entry rem,rem10,rem_assign overflow.c
 overflow.c:12:3-8: `x %= y`: may be `INT_MIN % -1`, whose quotient doesn't fit in an `int` (undefined in C)
    12 |   x %= y;
       |   ^^^^^^

@@ -5,7 +5,7 @@ import Diva.Frontend.Resolve
 /-!
 # Entry points (trusted)
 
-The check starts from the top-level code, which OCaml always runs. With `--entry f,g`,
+The analysis starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
 parameters' types (`Ty.flat`), which trusts the frontend's types.
 -/

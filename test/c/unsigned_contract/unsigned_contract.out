@@ -2,7 +2,7 @@ $ diva c run unsigned_contract.c
 5
 [exit 0]
 
-$ diva c check unsigned_contract.c
+$ diva c analyze unsigned_contract.c
 no runtime error is possible
 [exit 0]
 

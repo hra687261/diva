@@ -2,7 +2,7 @@ $ diva c run array_bounds.c
 runtime error: index out of bounds
 [exit 1]
 
-$ diva c check array_bounds.c
+$ diva c analyze array_bounds.c
 array_bounds.c:7:10-13: `a[i]`: the index ([0, 5]) may be out of bounds (length: 5)
     7 |     s += a[i];
       |          ^^^^
@@ -29,7 +29,7 @@ s#19 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check array_bounds.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean array_bounds.c

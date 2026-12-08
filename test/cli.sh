@@ -52,7 +52,7 @@ if command -v dune >/dev/null; then frontend/ocaml/build.sh || exit 1; fi
 # `test/rust/` are skipped.
 if command -v cargo >/dev/null; then frontend/rust/build.sh || exit 1; fi
 diva=$PWD/.lake/build/bin/diva
-commands=(run check opt hints "cert --check" "prove --check -o prove.lean")
+commands=(run analyze opt hints "cert --check" "prove --check -o prove.lean")
 fails=0
 
 # The output of each command on the program $1, run from its folder. $2 is put before

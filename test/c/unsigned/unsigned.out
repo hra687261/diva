@@ -2,7 +2,7 @@ $ diva c run unsigned.c
 93
 [exit 0]
 
-$ diva c check unsigned.c
+$ diva c analyze unsigned.c
 unsigned.c:19:12-19: `back * 2`: may overflow 32-bit integers (result: [-4294967296, 4294967294])
    19 |     back = back * 2;
       |            ^^^^^^^^
@@ -25,7 +25,7 @@ $%loop#27 : [-2147483648, 2147483647]
 [exit 0]
 
 $ diva c cert --check unsigned.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean unsigned.c

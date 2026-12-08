@@ -1,1 +1,1 @@
-check --entry pos,nonzero
+analyze --entry pos,nonzero

@@ -2,7 +2,7 @@ $ diva c run div_zero.c
 runtime error: division by zero
 [exit 1]
 
-$ diva c check div_zero.c
+$ diva c analyze div_zero.c
 div_zero.c:2:25-36: `10 / (3 - 3)`: possible division by zero (divisor: 0)
     2 | int main(void) { return 10 / (3 - 3); }
       |                         ^^^^^^^^^^^^
@@ -16,7 +16,7 @@ $ diva c hints div_zero.c
 [exit 0]
 
 $ diva c cert --check div_zero.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean div_zero.c

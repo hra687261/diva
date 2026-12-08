@@ -11,7 +11,7 @@ private def check (s : String) : Option (List String) :=
 #guard check "1 + 2" = some ["no runtime error is possible"]
 #guard check "let f y = 10 / y in f 3" = some ["no runtime error is possible"]
 
--- division by zero. The analysis that isn't proved yet analyses a copy of `f` at each
+-- division by zero. The analysis that isn't proved yet analyzes a copy of `f` at each
 -- call (`Inline.expand`): only the copy for `f 0` divides by zero
 #guard check "let f y = 10 / y in f 0 + f 3" = some [
   "`(10 / y)`: possible division by zero (divisor: 0)"]
@@ -46,7 +46,7 @@ private def checkRun (s : String) : Option (List String) :=
 -- a run that doesn't end runs out of fuel: the call is kept
 #guard checkRun "let rec f x = f x in 10 / f 1" = some ["no runtime error is possible"]
 -- the run sees only the functions and the literals around the call: `g` uses `n`, which
--- isn't a literal, so `g 3` isn't run, and its copy is analysed
+-- isn't a literal, so `g 3` isn't run, and its copy is analyzed
 #guard checkRun "let n = 1 + 2 in let g x = x - n in 10 / g 3" = some [
   "`(10 / (let %call = () in (let x = 3 in (x - n))))`: possible division by zero (divisor: 0)"]
 

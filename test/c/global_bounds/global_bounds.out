@@ -2,7 +2,7 @@ $ diva c run global_bounds.c
 runtime error: index out of bounds
 [exit 1]
 
-$ diva c check global_bounds.c
+$ diva c analyze global_bounds.c
 global_bounds.c:5:10-13: `a[i]`: the index (2) may be out of bounds (length: 2) (in the call `get(2)`)
     5 |   return a[i];
       |          ^^^^
@@ -19,7 +19,7 @@ i#10 : 2
 [exit 0]
 
 $ diva c cert --check global_bounds.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean global_bounds.c

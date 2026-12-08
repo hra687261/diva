@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stand-in for an LLM, for `diva check --oracle ./llm.sh`. It reads the question on
+# A stand-in for an LLM, for `diva analyze --oracle ./llm.sh`. It reads the question on
 # its standard input. It runs once per question, so it learns what happened from the
 # question only:
 # - first, it answers with text, which isn't in the format, so `diva` rejects it

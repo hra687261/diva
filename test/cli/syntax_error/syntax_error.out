@@ -4,7 +4,7 @@ syntax_error.ml:2:5: parse error
       |     ^
 [exit 1]
 
-$ diva check syntax_error.ml
+$ diva analyze syntax_error.ml
 syntax_error.ml:2:5: parse error
     2 |   x +
       |     ^

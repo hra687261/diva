@@ -2,7 +2,7 @@ $ diva run mutual_fails.ml
 runtime error: division by zero
 [exit 1]
 
-$ diva check mutual_fails.ml
+$ diva analyze mutual_fails.ml
 mutual_fails.ml:4:38-44: `100 / d`: possible division by zero (divisor: 0)
     4 | and half n d = if n <= 0 then 0 else 100 / d + twice (n - 1) d
       |                                      ^^^^^^^
@@ -25,7 +25,7 @@ d#11 : 0
 [exit 0]
 
 $ diva cert --check mutual_fails.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean mutual_fails.ml

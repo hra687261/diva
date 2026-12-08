@@ -2,7 +2,7 @@ $ diva ocaml run uncaught.ml
 runtime error: uncaught exception (Neg -2)
 [exit 1]
 
-$ diva ocaml check uncaught.ml
+$ diva ocaml analyze uncaught.ml
 uncaught.ml:10:11-20: `check (-2)`: may raise an exception that isn't caught (Neg -2)
    10 | let bad = check (-2)
       |           ^^^^^^^^^^
@@ -20,7 +20,7 @@ x#6 : [-2, -1]
 [exit 0]
 
 $ diva ocaml cert --check uncaught.ml
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean uncaught.ml

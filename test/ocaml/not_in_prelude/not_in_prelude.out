@@ -4,7 +4,7 @@ not_in_prelude.ml:2:9-37: DIVA doesn't support the library function `Stdlib.List
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva ocaml check not_in_prelude.ml
+$ diva ocaml analyze not_in_prelude.ml
 not_in_prelude.ml:2:9-37: DIVA doesn't support the library function `Stdlib.List.sort`
     2 | let l = List.sort compare [ 3; 1; 2 ]
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,6 +1,6 @@
 // A contract may be written on the prototype, in `//@` lines, or with ordinary comments
 // and preprocessor lines between it and the function. Each `requires` here is broken by a
-// call in `main`, and `check` reports it.
+// call in `main`, and `analyze` reports it.
 
 /*@ requires x > 0; */
 int on_prototype(int x);

@@ -6,7 +6,7 @@ $ diva rust print unsigned_contract.rs
 (let digit = (fun x -> (x mod 10)) in (let dec = (fun x -> (let %requires = (assert (x > 0)) in (let %r = (x - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)))) in (if ((digit (dec 0)) = 9) then 9 else ())))
 [exit 0]
 
-$ diva rust check unsigned_contract.rs
+$ diva rust analyze unsigned_contract.rs
 unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
    18 |     if digit(dec(0)) == 9 {
       |              ^^^^^^
@@ -22,7 +22,7 @@ x#9 : 0
 [exit 0]
 
 $ diva rust cert --check unsigned_contract.rs
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsigned_contract.rs

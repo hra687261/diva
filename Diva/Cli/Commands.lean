@@ -19,7 +19,7 @@ Each command takes the source of a program and gives what `diva` prints. They ar
 so tests can check them. `Main` parses the arguments, reads the file and prints.
 
 - `run`: evaluate the program and print its value.
-- `check`: where the program may fail. With an LLM (`checkOracle`), it proposes hints.
+- `analyze`: where the program may fail. With an LLM (`analyzeOracle`), it proposes hints.
 - `opt`: the optimised program. With `--cert` (`optCert`), a Lean proof that it is
   equivalent.
 - `hints`: the inferred hints.
@@ -103,11 +103,11 @@ def readEntries (read : Reader) (sm : SourceMap)
     | .ok (le, σ) => .ok (le, σ, p.joins)
     | .error msg => .error { err := [msg], code := 1 }
 
-/-- `diva check`: print where the program `sm` may fail (`Report.report`). Exit code 0 if
+/-- `diva analyze`: print where the program `sm` may fail (`Report.report`). Exit code 0 if
     it can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and the
-    message then says so. The functions of `entries` are checked for all arguments of
+    message then says so. The functions of `entries` are analyzed for all arguments of
     their types (`readEntries`). With a fuel, calls on literals are run (`Inline.expand`). -/
-def check (sm : SourceMap)
+def analyze (sm : SourceMap)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (inference : InferOptions := {}) (fuel : Option Nat := none) : Result :=
   match readEntries read sm types entries with
@@ -143,8 +143,8 @@ def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
         some (note "the program")
       else none
 
-/-- The messages of `check` about the calls of the program `sm` that may break a
-    `requires` (`Report.brokenRequires`), without the other messages of `check`.
+/-- The messages of `analyze` about the calls of the program `sm` that may break a
+    `requires` (`Report.brokenRequires`), without the other messages of `analyze`.
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
     of the top-level expressions fail. -/
 def brokenRequires (sm : SourceMap)
@@ -156,10 +156,10 @@ def brokenRequires (sm : SourceMap)
     Report.brokenRequires σ e (l := l) (place := sm.format) (code := sm.code)
       (excerpt := sm.excerpt) (inference := inference) (fuel := fuel) (joins := joins)
 
-/-- `diva check --oracle`: parse the program `sm`, and ask `oracle` for hints, at most
+/-- `diva analyze --oracle`: parse the program `sm`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
-    round, then what `check` prints with the last hints, with the positions in `sm`. -/
-def checkOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : SourceMap)
+    round, then what `analyze` prints with the last hints, with the positions in `sm`. -/
+def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
     (types : List TypeHint := []) (entries : List String := []) (inference : InferOptions := {})
     (fuel : Option Nat := none) : m Result :=
@@ -210,7 +210,7 @@ def optCert (sm : SourceMap) (infer : Bool := false)
     line, as `name : values`. A hint gives the values that a function parameter can
     take, or that a function can return: `$f` is the result of the function `f`.
     Each name is followed by `#` and its id, which makes it unique (`HintKey.text`).
-    With `entries`, as for `check`. -/
+    With `entries`, as for `analyze`. -/
 def hints (sm : SourceMap)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (inference : InferOptions := {}) : Result :=
@@ -234,7 +234,7 @@ def cert (sm : SourceMap)
       let fails := Report.mayFailUnproved ([] : AEnv ItvUnion) e (inference := inference) (fuel := fuel)
       let why := if fails then "the program may fail"
         else Report.unprovedParts
-      { err := [s!"{why}, so there is no certificate (see `diva check`)"], code := 1 }
+      { err := [s!"{why}, so there is no certificate (see `diva analyze`)"], code := 1 }
 
 /-- The items of `src` for `prove`, and the functions whose contract the analysis inferred
     (`SpecOfHints`, with `infer`). -/

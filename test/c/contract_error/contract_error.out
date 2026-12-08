@@ -4,7 +4,7 @@ contract_error.c:4:21: the contract can't be read: parse error
       |                     ^
 [exit 1]
 
-$ diva c check contract_error.c
+$ diva c analyze contract_error.c
 contract_error.c:4:21: the contract can't be read: parse error
     4 |     ensures \result >> 0; */
       |                     ^

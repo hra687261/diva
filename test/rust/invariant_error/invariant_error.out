@@ -10,7 +10,7 @@ invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (f
       |                    ^^^^^^
 [exit 1]
 
-$ diva rust check invariant_error.rs
+$ diva rust analyze invariant_error.rs
 invariant_error.rs:11:20-25: DIVA doesn't support this operator in a contract (for now)
    11 |         invariant!(i >> 0);
       |                    ^^^^^^

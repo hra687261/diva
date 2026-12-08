@@ -2,7 +2,7 @@ $ diva run params.ml
 15
 [exit 0]
 
-$ diva check params.ml
+$ diva analyze params.ml
 no runtime error is possible
 [exit 0]
 

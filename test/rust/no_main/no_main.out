@@ -6,7 +6,7 @@ $ diva rust print no_main.rs
 (let twice = (fun x -> (let %r = (2 * x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in twice)
 [exit 0]
 
-$ diva rust check no_main.rs
+$ diva rust analyze no_main.rs
 no runtime error is possible
 [exit 0]
 

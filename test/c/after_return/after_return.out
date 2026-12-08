@@ -4,7 +4,7 @@ after_return.c:3:28: DIVA doesn't support the type `int *`
       |                            ^
 [exit 1]
 
-$ diva c check after_return.c
+$ diva c analyze after_return.c
 after_return.c:3:28: DIVA doesn't support the type `int *`
     3 | int main(void) { return 1; int *p = 0; }
       |                            ^

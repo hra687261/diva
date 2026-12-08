@@ -2,7 +2,7 @@ $ diva c run asserts.c
 7
 [exit 0]
 
-$ diva c check asserts.c
+$ diva c analyze asserts.c
 no runtime error is possible
 [exit 0]
 
@@ -25,7 +25,7 @@ $ diva c prove --check -o prove.lean asserts.c
 no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 
-$ diva c check --entry pos,nonzero asserts.c
+$ diva c analyze --entry pos,nonzero asserts.c
 asserts.c:12:3-8: `assert` may fail
    12 |   assert(x != 0);
       |   ^^^^^^

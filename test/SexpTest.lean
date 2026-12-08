@@ -20,7 +20,7 @@ private def read (s : String) : Reader := fun _ => Sexp.items s
 -- the commands work on the program read, with the positions in `src`
 #guard run (fuel := 1000) src (read := read sexp) ==
   { err := ["runtime error: division by zero"], code := 1 }
-#guard check (.ofFile "f.ml" src) (read := read sexp) ==
+#guard analyze (.ofFile "f.ml" src) (read := read sexp) ==
   { out := ["f.ml:1:11-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)",
       "    1 | let f x = 10 / x",
       "      |           ^^^^^^"],
@@ -54,7 +54,7 @@ private def err (s : String) : String :=
   | .ok _ => false)
 
 -- `(overflow START STOP BITS E)`: the frontend checks that `E` fits in `BITS` bits
-#guard (check "" (read := read "(program
+#guard (analyze "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 127) (int 4 5 1)))))")).out ==
   ["`(127 + 1)`: may overflow 8-bit integers (result: 128)"]
 #guard run (fuel := 1000) "" (read := read "(program

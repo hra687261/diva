@@ -2,7 +2,7 @@ $ diva c run synth.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check synth.c
+$ diva c analyze synth.c
 synth.c:7:23-36: `{ assert(0); }` may fail (in the call `max(3, 4)`)
     7 | int max(int a, int b) { assert(0); }
       |                       ^^^^^^^^^^^^^^
@@ -18,7 +18,7 @@ b#7 : 4
 [exit 0]
 
 $ diva c cert --check synth.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean synth.c

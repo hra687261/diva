@@ -4,7 +4,7 @@ unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
       |     ^^^^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva ocaml check unknown_name.ml
+$ diva ocaml analyze unknown_name.ml
 unknown_name.ml:7:5: `y` isn't a parameter of `f`, or `r`
     7 |     ensures r > y + zz *)
       |     ^^^^^^^^^^^^^^^^^^

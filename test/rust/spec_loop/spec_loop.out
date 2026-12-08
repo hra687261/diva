@@ -6,7 +6,7 @@ $ diva rust print spec_loop.rs
 (let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let i = 0 in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i)) else (%join i)) in (%loop i)))))) in (count 5))
 [exit 0]
 
-$ diva rust check spec_loop.rs
+$ diva rust analyze spec_loop.rs
 no runtime error is possible
 [exit 0]
 

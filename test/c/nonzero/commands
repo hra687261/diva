@@ -1,1 +1,1 @@
-check --entry safe_div
+analyze --entry safe_div

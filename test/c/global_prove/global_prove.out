@@ -2,7 +2,7 @@ $ diva c run global_prove.c
 11
 [exit 0]
 
-$ diva c check global_prove.c
+$ diva c analyze global_prove.c
 global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
    41 |   tick();
       |   ^^^^^^
@@ -28,7 +28,7 @@ _#29 : ⊥
 [exit 0]
 
 $ diva c cert --check global_prove.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean global_prove.c

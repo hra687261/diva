@@ -2,7 +2,7 @@ $ diva c run mutual.c
 1
 [exit 0]
 
-$ diva c check mutual.c
+$ diva c analyze mutual.c
 no runtime error is possible
 [exit 0]
 

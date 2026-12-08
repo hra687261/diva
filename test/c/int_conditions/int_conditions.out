@@ -2,7 +2,7 @@ $ diva c run int_conditions.c
 runtime error: assertion failed
 [exit 1]
 
-$ diva c check int_conditions.c
+$ diva c analyze int_conditions.c
 int_conditions.c:9:34-39: `inv(0)`: may break `requires d` at int_conditions.c:3:5-14 (d: 0)
     9 | int main(void) { return one(0) + inv(0); }
       |                                  ^^^^^^
@@ -18,7 +18,7 @@ z#10 : 0
 [exit 0]
 
 $ diva c cert --check int_conditions.c
-the program may fail, so there is no certificate (see `diva check`)
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean int_conditions.c

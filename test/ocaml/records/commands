@@ -1,4 +1,4 @@
 hints --entry manhattan,on_axis
-check --entry manhattan
-check --entry bump
+analyze --entry manhattan
+analyze --entry bump
 hints --entry bump

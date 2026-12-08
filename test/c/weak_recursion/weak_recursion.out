@@ -2,7 +2,7 @@ $ diva c run weak_recursion.c
 55
 [exit 0]
 
-$ diva c check weak_recursion.c
+$ diva c analyze weak_recursion.c
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -16,7 +16,7 @@ $sum#6 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_recursion.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean weak_recursion.c

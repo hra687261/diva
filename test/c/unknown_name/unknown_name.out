@@ -4,7 +4,7 @@ unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
       |     ^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
-$ diva c check unknown_name.c
+$ diva c analyze unknown_name.c
 unknown_name.c:4:5: `y` isn't a parameter of `f`, or `\result`
     4 |     ensures \result > y + zz; */
       |     ^^^^^^^^^^^^^^^^^^^^^^^^

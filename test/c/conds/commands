@@ -1,2 +1,2 @@
-check --entry big,max,sign
+analyze --entry big,max,sign
 hints --entry big,max,sign

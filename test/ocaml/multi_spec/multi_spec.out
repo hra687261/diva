@@ -2,7 +2,7 @@ $ diva ocaml run lib.ml multi_spec.ml
 ()
 [exit 0]
 
-$ diva ocaml check lib.ml multi_spec.ml
+$ diva ocaml analyze lib.ml multi_spec.ml
 no runtime error is possible
 [exit 0]
 

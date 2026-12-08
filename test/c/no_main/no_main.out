@@ -2,7 +2,7 @@ $ diva c run no_main.c
 nothing to run: the program has no `main`
 [exit 1]
 
-$ diva c check no_main.c
+$ diva c analyze no_main.c
 no runtime error is possible
 [exit 0]
 

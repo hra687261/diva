@@ -1,5 +1,5 @@
 // `ping` and `pong` are mutually recursive: DIVA puts them in a group `let rec ... and ...`,
-// in the order of the file. `check` proves that the program doesn't fail, and `prove` proves
+// in the order of the file. `analyze` proves that the program doesn't fail, and `prove` proves
 // the contracts.
 
 use diva_contracts::{ensures, requires};

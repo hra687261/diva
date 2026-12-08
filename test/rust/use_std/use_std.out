@@ -10,7 +10,7 @@ use_std.rs:3:15-17: DIVA doesn't support this `use` (only the modules of the cra
       |               ^^^
 [exit 1]
 
-$ diva rust check use_std.rs
+$ diva rust analyze use_std.rs
 use_std.rs:3:15-17: DIVA doesn't support this `use` (only the modules of the crate and `diva_contracts`)
     3 | use std::cmp::max;
       |               ^^^

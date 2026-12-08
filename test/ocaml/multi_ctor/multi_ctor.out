@@ -2,7 +2,7 @@ $ diva ocaml run shape.ml multi_ctor.ml
 ()
 [exit 0]
 
-$ diva ocaml check shape.ml multi_ctor.ml
+$ diva ocaml analyze shape.ml multi_ctor.ml
 no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
@@ -16,7 +16,7 @@ s#13 : Square 4
 [exit 0]
 
 $ diva ocaml cert --check shape.ml multi_ctor.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva check`)
+the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean shape.ml multi_ctor.ml

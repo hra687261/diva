@@ -1,4 +1,4 @@
-// A library: its entry points are its `pub` functions in `pub` modules. `check` calls each
+// A library: its entry points are its `pub` functions in `pub` modules. `analyze` calls each
 // one with any arguments, as with `--entry`. `private::div` isn't an entry point: it is
 // checked only in the call of `safe_div`, where `b > 0`.
 
