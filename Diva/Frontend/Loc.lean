@@ -61,24 +61,25 @@ def trimEnd (src : String) (start stop : Nat) : Nat := Id.run do
   let mut last := start
   -- `last` before the latest `(`, in case the `(` starts a comment
   let mut beforeParen := start
-  let mut i := 0
+  -- the byte after `c`
+  let mut i := start
   let mut inComment := false
   let mut prev := ' '
-  for c in src.toList do
-    if i ≥ stop then break
+  -- only the characters of the span: reading the whole file for each span would make
+  -- the messages of a long file slow
+  for c in (String.Pos.Raw.extract src ⟨start⟩ ⟨stop⟩).toList do
     i := i + c.utf8Size
-    if i > start then
-      if inComment then
-        if prev == '*' && c == ')' then
-          inComment := false
-          prev := ' '
-          continue
-      else if prev == '(' && c == '*' then
-        inComment := true
-        last := beforeParen
-      else if !c.isWhitespace then
-        if c == '(' then beforeParen := last
-        last := i
+    if inComment then
+      if prev == '*' && c == ')' then
+        inComment := false
+        prev := ' '
+        continue
+    else if prev == '(' && c == '*' then
+      inComment := true
+      last := beforeParen
+    else if !c.isWhitespace then
+      if c == '(' then beforeParen := last
+      last := i
     prev := c
   return max start last
 
@@ -95,7 +96,7 @@ def Span.inPrelude (s : Span) : Bool := s.stop < s.start
 def Span.text (src : String) (s : Span) : String :=
   if s.inPrelude then "" else
   let stop := trimEnd src s.start s.stop
-  let t := (String.fromUTF8? (src.toUTF8.extract s.start stop)).getD ""
+  let t := String.Pos.Raw.extract src ⟨s.start⟩ ⟨stop⟩
   -- `space`: a space comes before the next character
   let (out, _) := t.toList.foldl (init := ("", false)) fun (acc, space) c =>
     if c.isWhitespace then (acc, true)

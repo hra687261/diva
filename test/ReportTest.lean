@@ -95,3 +95,10 @@ private def checkRun (s : String) : Option (List String) :=
 #guard check "let rec sum l = match l with [] -> 0 | x :: xs -> 10 / x + sum xs in sum [1; 0]" =
   some ["`(10 / x)`: possible division by zero (divisor: [0, 1])",
     "`(sum (1 :: (0 :: [])))`: the function called may fail"]
+
+-- the code of a span (`Span.text`): without the spaces and comments that end it, on one
+-- line. A span that doesn't start at byte 0 counts its bytes from the start of the file.
+#guard trimEnd "let y = (a + b)  (* c *)  in y" 8 26 == 15
+#guard Span.text "let y = (a +\n  b)  (* c *)  in y" ⟨8, 28⟩ == "(a + b)"
+-- `é` takes two bytes
+#guard Span.text "é = x + 1 (* z *) ;;" ⟨5, 19⟩ == "x + 1"
