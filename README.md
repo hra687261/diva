@@ -3,18 +3,22 @@
 DIVA is a prototype verification platform written in Lean 4. Its frontends
 translate each language into one core language, whose semantics is defined in
 Lean. Its analyses work on that core, and their results are theorems about that
-semantics, checked by the Lean kernel. Currently, it supports subsets of C, OCaml
-and Rust, but more frontends are planned, such as C++, Python and Ada.
-It runs programs, proves that they can't crash (runtime errors: division by
-zero, failed `assert`, type errors, uncaught exceptions, integer overflow),
-proves that functions meet their contracts, and optimises programs and proves
-the validity of the optimizations.
-Its outputs are Lean files that the Lean kernel checks.
+semantics, in Lean files checked by the Lean kernel.
 
-Contracts are written in a subset of
-[Gospel](https://ocaml-gospel.github.io/gospel/) for OCaml contracts and a
-subset of [ACSL](https://frama-c.com/html/acsl.html) for C programs, and
-attributes of the crate `diva-contracts` for Rust.
+Currently, DIVA supports subsets of C, OCaml and Rust. More frontends are
+planned, such as C++, Python and Ada.
+
+DIVA can:
+- run programs;
+- prove the absence of runtime errors (division by zero, failed `assert`, type
+  errors, uncaught exceptions, integer overflow);
+- prove that functions meet their contracts;
+- optimise programs, and prove that the optimised program is equivalent to the
+  original.
+
+Contracts are written in a subset of [ACSL](https://frama-c.com/html/acsl.html)
+for C, a subset of [Gospel](https://ocaml-gospel.github.io/gospel/) for OCaml,
+and attributes of the crate `diva-contracts` for Rust.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400}}}%%
