@@ -222,48 +222,6 @@ theorem leq_eq (a b : Flat A) :
   cases b
   rfl
 
-mutual
-
-/-- Widening: the integers of `a` and `b` are widened, and so are the integers of their
-    parts (`elem`, `items`, `args`) and the lengths of their lists. The other components
-    are joined: they are finite. -/
-def widen : Flat A → Flat A → Flat A
-  | a@⟨ia, _, _, _, _, _, _, _, _, _, _, ea, isa, aa, na⟩, b =>
-    let j := a.join b
-    { j with
-      int := AbsDomain.widen ia b.int, len := AbsDomain.widen na b.len,
-      elem := widenOpt ea j.elem, items := widenItems isa j.items, args := widenArgs aa j.args }
-termination_by structural a _ => a
-
-def widenOpt : Option (Flat A) → Option (Flat A) → Option (Flat A)
-  | some x, some y => some (widen x y)
-  | _, y => y
-termination_by structural ea _ => ea
-
-def widenItems : Option (List (Flat A)) → Option (List (Flat A)) → Option (List (Flat A))
-  | some xs, some ys => some (widenList xs ys)
-  | _, ys => ys
-termination_by structural ia _ => ia
-
-def widenList : List (Flat A) → List (Flat A) → List (Flat A)
-  | x :: xs, y :: ys => widen x y :: widenList xs ys
-  | _, ys => ys
-termination_by structural xs _ => xs
-
-def widenArgs : List (Var × Flat A) → List (Var × Flat A) → List (Var × Flat A)
-  | (c, x) :: xs, js => widenArgs xs (js.map fun (d, y) => if d == c then (d, widen x y) else (d, y))
-  | [], js => js
-termination_by structural xs _ => xs
-
-end
-
-/-- `a`, with the parts deeper than `n` levels forgotten: any elements and any arguments.
-    The inference uses it to keep its hints finite. -/
-def trunc : Nat → Flat A → Flat A
-  | 0, a => { a with elem := none, items := none, args := [] }
-  | n + 1, a =>
-    { a with elem := a.elem.map (trunc n), items := a.items.map (·.map (trunc n)),
-             args := a.args.map fun (c, x) => (c, trunc n x) }
 
 /-- Concretisation: the values `a` describes. -/
 def mem (a : Flat A) : Value → Prop

@@ -63,8 +63,9 @@ open Diva Commands
 #guard opt "let f x = x + 1\n(*@ r = f x\n    requires x >= 0 *)\n;; f (0 - 1)" ==
   { out := ["(let f = (fun x -> (let %requires = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
 
--- `hints`: one line per hint, each name with its id after `#`, `$f` for results
-#guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#6 : [3, 7]"] }
+-- `hints`: one line per hint, each name with its id after `#`, `$f` for results. A function
+-- that isn't recursive has one hint per context.
+#guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#6 : 3", "y#6 : 7"] }
 #guard hints "let rec g n = if n <= 0 then 0 else g (n - 1) in g 5" ==
   { out := ["n#7 : [0, 5]", "$g#6 : 0"] }
 

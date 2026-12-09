@@ -48,6 +48,12 @@ class NumDomain (A : Type) extends AbsDomain A Int where
   assumeLe : A → A → A × A
   /-- Narrow both sides assuming `x ≠ y`. -/
   assumeNe : A → A → A × A
+  /-- Widening with thresholds, for the inference only: a bound that grows stops at the
+      next threshold of `ts`, else at `±∞`. -/
+  widenWith : List Int → A → A → A := fun _ => widen
+  /-- Narrowing, for the inference only: the bounds of `a` that are infinite or in `ts` move
+      to those of `b`, if they are tighter. -/
+  narrow : List Int → A → A → A := fun _ a _ => a
   const_sound : ∀ n, γ (const n) n
   asConst_sound : ∀ {a n m}, asConst a = some n → γ a m → m = n
   add_sound : ∀ {a b n m}, γ a n → γ b m → γ (add a b) (n + m)

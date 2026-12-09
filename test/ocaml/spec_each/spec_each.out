@@ -3,22 +3,25 @@ $ diva ocaml run spec_each.ml
 [exit 0]
 
 $ diva ocaml analyze spec_each.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva ocaml opt spec_each.ml
-(let inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let double = (fun x -> (let %r = (x + x) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let quad = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (double (double (inc x))))) in (let _ = (quad 3) in ()))))
+(let inc = (fun x -> (let %r = (x + 1) in %r)) in (let double = (fun x -> (let %r = (x + x) in %r)) in (let quad = (fun x -> (double (double (inc x)))) in (let _ = (quad 3) in ()))))
 [exit 0]
 
 $ diva ocaml hints spec_each.ml
 x#6 : 3
-x#9 : [4, 4611686018427387903]
+x#9 : 4
+x#9 : 8
 x#12 : 3
 [exit 0]
 
 $ diva ocaml cert --check spec_each.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on spec_each.lean
+wrote spec_each.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva ocaml prove --check -o prove.lean spec_each.ml
 [diva] running Lean on prove.lean

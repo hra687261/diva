@@ -13,11 +13,11 @@ def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
   (.param ⟨6, "x"⟩, { int := (.ofItv (.range (.fin 37) (.fin 37))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨7, "x"⟩, { int := (.ofItv (.range (.fin 0) (.fin 0))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨10, "x"⟩, { int := (.ofItv (.range (.fin 0) (.fin 37))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨9, "%loop"⟩, { int := (.ofItv (.range .negInf (.fin 0))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨9, "%loop"⟩, { int := (.ofItv (.range (.fin 0) (.fin 0))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨15, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨16, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 1998))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨19, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 1998))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨18, "%loop"⟩, { int := (.ofItv (.range (.fin 3) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+  (.result ⟨18, "%loop"⟩, { int := (.ofItv (.range (.fin 3) (.fin 2147483646))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

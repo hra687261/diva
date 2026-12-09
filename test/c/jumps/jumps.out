@@ -3,7 +3,7 @@ $ diva c run jumps.c
 [exit 0]
 
 $ diva c analyze jumps.c
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva c opt jumps.c
@@ -16,7 +16,7 @@ d#8 : ⊥
 d#11 : 2
 $%loop#10 : ⊥
 i#19 : 10
-odd#20 : [0, +∞]
+odd#20 : [0, 2147483647]
 k#22 : [1, 2147483647]
 j#24 : 3
 j#31 : [0, 2]
@@ -25,11 +25,11 @@ k#36 : [0, 2147483647]
 $%loop#35 : [103, 2147483647]
 i#42 : [0, 10]
 $%loop#41 : [103, 2147483647]
-odd#43 : [0, +∞]
+odd#43 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check jumps.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean jumps.c
@@ -37,6 +37,6 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 [exit 1]
 
 $ diva c analyze --entry smallest_divisor jumps.c
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 

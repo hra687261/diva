@@ -12,7 +12,7 @@ global_arrays.c:14:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 
 global_arrays.c:13:3-15:3: `for (int i = 0; i < 4; i++) { s += a[i]; }`: the function called may fail (in the call `sum()`)
    13 |   for (int i = 0; i < 4; i++) {
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-global_arrays.c:22:10-20: `b[0] + b[1]`: may overflow 32-bit integers (result: [0, +∞])
+global_arrays.c:22:10-20: `b[0] + b[1]`: may overflow 32-bit integers (result: [0, 4294967294])
    22 |   return b[0] + b[1];
       |          ^^^^^^^^^^^
 [exit 1]
@@ -24,14 +24,14 @@ $ diva c opt global_arrays.c
 $ diva c hints global_arrays.c
 !0 : [0, 2147483647]
 !0.length : 4
-!1 : [0, +∞]
+!1 : [0, 2147483647]
 !1.length : 2
 i#13 : 1
 _#18 : ()
 i#21 : 4
 s#22 : [0, 2147483647]
 i#25 : [0, 4]
-$%loop#24 : [0, +∞]
+$%loop#24 : [0, 2147483647]
 s#26 : [0, 2147483647]
 [exit 0]
 

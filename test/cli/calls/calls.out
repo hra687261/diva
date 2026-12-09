@@ -11,7 +11,8 @@ $ diva opt calls.ml
 [exit 0]
 
 $ diva hints calls.ml
-x#6 : [3, +∞]
+x#6 : 3
+x#6 : 6
 x#8 : 3
 [exit 0]
 

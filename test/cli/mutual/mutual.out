@@ -11,9 +11,9 @@ $ diva opt mutual.ml
 [exit 0]
 
 $ diva hints mutual.ml
-n#8 : [-∞, 10]
+n#8 : [0, 10]
 $even#6 : bool
-n#9 : [-∞, 9]
+n#9 : [0, 9]
 $odd#7 : bool
 [exit 0]
 

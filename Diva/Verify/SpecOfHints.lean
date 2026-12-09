@@ -54,9 +54,9 @@ def contractOf (H : Hints ItvUnion) (b : Binding) : Option Spec := do
 /-- `items`, where each function without a contract gets a contract, and the names of
     these functions. The contract comes from abstract interpretation:
     the intervals that `inferHints` (`diva hints`) infers for the parameters and the
-    result become `requires` and `ensures`. `inference` holds the settings of `inferHints`. -/
-def inferContracts (items : List Item) (inference : InferOptions := {}) : List Item × List Var :=
-  let H := inferHints ([] : AEnv ItvUnion) (Item.toExpr items) (inference := inference)
+    result become `requires` and `ensures`. -/
+def inferContracts (items : List Item) : List Item × List Var :=
+  let H := inferHints ([] : AEnv ItvUnion) (Item.toExpr items)
   let pairs := items.map fun i =>
     match i with
     | .decl b none info =>
@@ -89,12 +89,12 @@ def entryCall (next : Nat) (i : Item) : Option (Expr × AEnv ItvUnion × Nat) :=
     `inferHints` infers for its locals. Each function is also called on all the values of
     its parameter types (`entryCall`), so the intervals hold for every call that satisfies
     the `requires`. `next` is the first id that no name of `items` has. -/
-def inferInvariants (items : List Item) (next : Nat) (inference : InferOptions := {}) : List Item :=
+def inferInvariants (items : List Item) (next : Nat) : List Item :=
   let (entries, _) := items.foldl (fun (acc, n) i => match entryCall n i with
     | some (c, σ, n') => (acc ++ [(c, σ)], n')
     | none => (acc, n)) (([] : List (Expr × AEnv ItvUnion)), next)
   let program := items ++ entries.map fun (c, _) => Item.expr c {}
-  let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program) (inference := inference)
+  let H := inferHints (entries.flatMap (·.2)) (Item.toExpr program)
   items.map fun i =>
     let code := match i with
       | .decl (.val _ e) _ _ | .decl (.recFn _ _ e) _ _ | .decl (.recAnd _ _ e) _ _

@@ -14,7 +14,7 @@ $ diva c hints infer_invariant.c
 n#6 : 3
 i#8 : 3
 i#11 : [0, 3]
-$%loop#10 : [3, +∞]
+$%loop#10 : 3
 [exit 0]
 
 $ diva c cert --check infer_invariant.c

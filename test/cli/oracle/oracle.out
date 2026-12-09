@@ -1,22 +1,22 @@
 $ diva run oracle.ml
--2
+-3
 [exit 0]
 
 $ diva analyze oracle.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva opt oracle.ml
-(let rec f n = (if (n >= 100) then (n - 105) else (f (n + 2))) in (10 / (f 0)))
+(let rec f n = (if (n < 10) then (f (n + 3)) else n) in (10 / ((f 0) - 15)))
 [exit 0]
 
 $ diva hints oracle.ml
-n#7 : [0, 101]
-$f#6 : [-5, +∞]
+n#7 : [0, 12]
+$f#6 : [10, +∞]
 [exit 0]
 
 $ diva cert --check oracle.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean oracle.ml
@@ -31,10 +31,10 @@ round 1: the oracle proposes
   an answer that isn't in the format: the answer is not only JSON
 rejected
 round 2: the oracle proposes
-  $f#6 : [-4, -1]
+  $f#6 : [10, 11]
 rejected
 round 3: the oracle proposes
-  $f#6 : [-5, -4]
+  $f#6 : [10, 12]
 accepted
 no runtime error is possible
 [exit 0]

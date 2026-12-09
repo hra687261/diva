@@ -27,7 +27,7 @@ i#28 : 3
 %v#29 : 3
 i#33 : 3
 i#37 : [0, 3]
-$%loop#36 : [29, 2147483647]
+$%loop#36 : 29
 [exit 0]
 
 $ diva rust cert --check effect_in_expr.rs

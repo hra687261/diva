@@ -11,15 +11,18 @@ no runtime error is possible
 [exit 0]
 
 $ diva rust opt Cargo.toml
-(let util::clamp = (fun x -> (fun lo -> (fun hi -> (if (x < lo) then lo else (if (x > hi) then hi else x))))) in (let geometry::shapes::side = (fun x -> (((util::clamp x) 0) 1000)) in (let geometry::doubled = (fun x -> (let %r = (x * 2) in %r)) in (let geometry::shapes::perimeter = (fun w -> (fun h -> (geometry::doubled (let %r = (w + h) in %r)))) in (let util::inner::helper = (fun x -> x) in (let util::inner::twice = (fun x -> (let %r = ((util::inner::helper x) * 2) in %r)) in (let helper = (fun x -> (let %r = (x + 1) in %r)) in (let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in %r) + s) in %r)) 0) 100) + (util::inner::twice (helper 1))) in %r)))))))))))
+(let util::clamp = (fun x -> (fun lo -> (fun hi -> (if (x < lo) then lo else (if (x > hi) then hi else x))))) in (let geometry::shapes::side = (fun x -> (((util::clamp x) 0) 1000)) in (let geometry::doubled = (fun x -> (let %r = (x * 2) in %r)) in (let geometry::shapes::perimeter = (fun w -> (fun h -> (geometry::doubled (let %r = (w + h) in %r)))) in (let util::inner::helper = (fun x -> x) in (let util::inner::twice = (fun x -> (let %r = ((util::inner::helper x) * 2) in %r)) in (let helper = (fun x -> (let %r = (x + 1) in %r)) in (let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled 12) in (let %r = ((((util::clamp 50) 0) 100) + (util::inner::twice (helper 1))) in 54)))))))))))
 [exit 0]
 
 $ diva rust hints Cargo.toml
-x#6 : [12, 5000]
+x#6 : 12
+x#6 : 50
 lo#7 : 0
-hi#8 : [100, 1000]
+hi#8 : 1000
+hi#8 : 100
 x#11 : 12
-x#14 : [7, 1000]
+x#14 : 7
+x#14 : 12
 w#18 : 3
 h#19 : 4
 x#23 : 2

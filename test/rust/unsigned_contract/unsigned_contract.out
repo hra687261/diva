@@ -7,7 +7,7 @@ $ diva rust print unsigned_contract.rs
 [exit 0]
 
 $ diva rust analyze unsigned_contract.rs
-unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0)
    18 |     if digit(dec(0)) == 9 {
       |              ^^^^^^
 [exit 1]
@@ -28,7 +28,7 @@ the program may fail, so there is no certificate (see `diva analyze`)
 $ diva rust prove --check -o prove.lean unsigned_contract.rs
 [diva] running Lean on prove.lean
 wrote prove.lean
-unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0) (in the call `digit(dec(0))`)
+unsigned_contract.rs:18:14-19: `dec(0)`: may break `x > 0` at unsigned_contract.rs:11:12-16 (x: 0)
    18 |     if digit(dec(0)) == 9 {
       |              ^^^^^^
 prove.lean:68:12: error: omega could not prove the goal:

@@ -7,7 +7,7 @@ $ diva rust print loops.rs
 [exit 0]
 
 $ diva rust analyze loops.rs
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva rust opt loops.rs
@@ -18,7 +18,7 @@ $ diva rust hints loops.rs
 n#6 : 3
 s#8 : [1, 2147483647]
 i#13 : [1, 3]
-$%loop#12 : [1, +∞]
+$%loop#12 : [1, 2147483647]
 s#14 : [0, 2147483647]
 n#18 : 7
 n#20 : 7
@@ -43,7 +43,7 @@ i#66 : [0, 4]
 [exit 0]
 
 $ diva rust cert --check loops.rs
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean loops.rs

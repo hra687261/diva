@@ -86,8 +86,10 @@ theorem opMayFail_sound {op : BinOp} {a b : AVal A} {va vb : Value} {k : Err}
 theorem callMayFail_notFn {af aa : AVal A} {vf : Value} (hf : af.mem vf)
     (hv : vf.isClos = false) : callMayFail af aa = true := by
   unfold callMayFail
-  cases hc : af.toFlat.leq Flat.bot && af.elems.isNone &&
-      af.sums.any fun S => aa.flat.leq S.pre && (!S.rest.isEmpty || !S.fails)
+  cases hc : (af.toFlat.leq Flat.bot && af.elems.isNone &&
+      match af.sums.find? fun S => aa.flat.leq S.pre with
+      | some S => !S.rest.isEmpty || !S.fails
+      | none => false)
   · rfl
   · simp only [Bool.and_eq_true] at hc
     cases hf with
@@ -110,44 +112,53 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
       σ.Bound (callEnv s x b ρ' va) → mayFail H σ b = true) :
     callMayFail af aa = true := by
   unfold callMayFail
-  cases hc : af.toFlat.leq Flat.bot && af.elems.isNone &&
-      af.sums.any fun S => aa.flat.leq S.pre && (!S.rest.isEmpty || !S.fails)
+  cases hc : (af.toFlat.leq Flat.bot && af.elems.isNone &&
+      match af.sums.find? fun S => aa.flat.leq S.pre with
+      | some S => !S.rest.isEmpty || !S.fails
+      | none => false)
   · rfl
-  · -- the checks pass for a summary `S`
-    simp only [Bool.and_eq_true, List.any_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hc
-    obtain ⟨⟨hbot, _⟩, S, hS, hpre, hmore⟩ := hc
-    have hflat : af.toFlat.mem (.clos s x b ρ') → False := fun h =>
-      absurd (Flat.mem_leq h hbot) Flat.not_mem_bot
-    obtain ⟨H, σ, G, ⟨S₀, hP, hPs, _, hF', hchk⟩, hd, hB, hgrp⟩ := AVal.mem_promises hf hflat hS
-    have hv := hP va (Flat.mem_leq (AVal.mem_flat ha) hpre)
-    cases hrest : S.rest with
-    | cons P Ps =>
-      -- more parameters: `S₀` has them too, so the body is a `fun`, which
-      -- can't fail
-      rw [hrest] at hPs
-      cases h0 : S₀.rest with
-      | nil => rw [h0] at hPs; exact hPs.elim
-      | cons P₀ Ps₀ =>
-        rw [h0] at hchk
-        cases b
-        case lam => cases hev
-        all_goals simp only [Checked] at hchk
-    | nil =>
-      -- no more parameters: the body was checked not to fail
-      have hF : S.fails = false := by simpa [hrest] using hmore
-      have h0 : S₀.rest = [] := by
+  · -- the checks pass for the summary `S` that the call uses
+    simp only [Bool.and_eq_true] at hc
+    obtain ⟨⟨hbot, _⟩, hcall⟩ := hc
+    split at hcall
+    next S hfind =>
+      have hpre : aa.flat.leq S.pre = true := by simpa using List.find?_some hfind
+      have hmore : (!S.rest.isEmpty || !S.fails) = true := hcall
+      simp only [Bool.or_eq_true, Bool.not_eq_true'] at hmore
+      have hflat : af.toFlat.mem (.clos s x b ρ') → False := fun h =>
+        absurd (Flat.mem_leq h hbot) Flat.not_mem_bot
+      obtain ⟨H, G, hall⟩ := AVal.mem_promises hf hflat
+      obtain ⟨σ, ⟨S₀, hP, hPs, _, hF', hchk⟩, hd, hB, hgrp⟩ :=
+        hall S (List.mem_of_find?_eq_some hfind)
+      have hv := hP va (Flat.mem_leq (AVal.mem_flat ha) hpre)
+      cases hrest : S.rest with
+      | cons P Ps =>
+        -- more parameters: `S₀` has them too, so the body is a `fun`, which
+        -- can't fail
         rw [hrest] at hPs
-        cases h : S₀.rest with
-        | nil => rfl
-        | cons _ _ => rw [h] at hPs; exact hPs.elim
-      have hchk' := hchk
-      rw [h0] at hchk'
-      simp only [Checked] at hchk'
-      have hok := hchk'.2 (hF' hF)
-      -- but it fails
-      have hfail := hb H _ (AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv)
-        (AEnv.Bound.body hB)
-      simp [hok] at hfail
+        cases h0 : S₀.rest with
+        | nil => rw [h0] at hPs; exact hPs.elim
+        | cons P₀ Ps₀ =>
+          rw [h0] at hchk
+          cases b
+          case lam => cases hev
+          all_goals simp only [Checked] at hchk
+      | nil =>
+        -- no more parameters: the body was checked not to fail
+        have hF : S.fails = false := by simpa [hrest] using hmore
+        have h0 : S₀.rest = [] := by
+          rw [hrest] at hPs
+          cases h : S₀.rest with
+          | nil => rfl
+          | cons _ _ => rw [h] at hPs; exact hPs.elim
+        rw [h0] at hchk
+        simp only [Checked] at hchk
+        have hok := hchk.2 (hF' hF)
+        -- but it fails
+        have hfail := hb H _ (AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv)
+          (AEnv.Bound.body hB)
+        simp [hok] at hfail
+    next => cases hcall   -- no summary contains the argument: the checks don't pass
 
 /-- The code after a group: if it fails, `mayFailAfterM` says it may. A chain that doesn't
     end with a `letrec` may fail. -/

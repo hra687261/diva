@@ -3,7 +3,7 @@ $ diva ocaml run exceptions.ml
 [exit 0]
 
 $ diva ocaml analyze exceptions.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva ocaml opt exceptions.ml
@@ -11,15 +11,22 @@ $ diva ocaml opt exceptions.ml
 [exit 0]
 
 $ diva ocaml hints exceptions.ml
-x#6 : [-5, 500]
-x#10 : [-5, 500]
+x#6 : 500
+x#6 : 50
+x#6 : -5
+x#6 : -3
+x#10 : 500
+x#10 : 50
+x#10 : -5
 x#15 : -3
-x#21 : [7, 8]
-x#25 : [7, 8]
+x#21 : 8
+x#21 : 7
+x#25 : 8
+x#25 : 7
 [exit 0]
 
 $ diva ocaml cert --check exceptions.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean exceptions.ml

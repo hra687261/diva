@@ -36,8 +36,9 @@ def fact (holds : String) : String := facts [("$f#0", holds)]
 
 -- The rounds are tested in `test/cli/oracle`. Two more cases:
 
-/-- `f 0` is -5. The inference finds that `f` returns a value in `[-5, +∞]`. -/
-def src := "let rec f n = if n >= 100 then n - 105 else f (n + 2) in 10 / f 0"
+/-- `f 0` is -1, since `n` stays even. The inference finds that `f` returns a value in
+    `[-1, 0]`: intervals don't know that `n` is even. -/
+def src := "let rec f n = if n >= 100 then n - 101 else f (n + 2) in 10 / f 0"
 
 /-- An oracle that always gives `answer`, without IO. -/
 def always (answer : String) : String → Id String := fun _ => answer
@@ -45,17 +46,17 @@ def always (answer : String) : String → Id String := fun _ => answer
 -- no fact: the oracle is asked once
 #guard (Commands.analyzeOracle (always (facts [])) 3 src).out ==
   ["round 1: the oracle proposes", "  nothing", "rejected",
-   "`10 / f 0`: possible division by zero (divisor: [-5, +∞])"]
+   "`10 / f 0`: possible division by zero (divisor: [-1, 0])"]
 -- a safe program: the oracle isn't asked
 #guard (Commands.analyzeOracle (always "") 3 "10 / 2").out == ["no runtime error is possible"]
 
 -- with the source, the question shows it, and the places where the program may fail
 -- have their positions in it
 #guard
-  let src := "let rec f n = if n >= 100 then n - 105 else f (n + 2)\n;; 10 / f 0"
+  let src := "let rec f n = if n >= 100 then n - 101 else f (n + 2)\n;; 10 / f 0"
   match parseLoc src with
   | .ok ⟨e, l⟩ =>
     let lines := (prompt ([] : AEnv Itv) e [] none (some ⟨.ofFile "f.ml" src, l⟩)).splitOn "\n"
     lines.contains "  ;; 10 / f 0" &&
-      lines.contains "  f.ml:2:4-11: `10 / f 0`: possible division by zero (divisor: [-5, +∞])"
+      lines.contains "  f.ml:2:4-11: `10 / f 0`: possible division by zero (divisor: [-1, 0])"
   | .error _ => false

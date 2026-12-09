@@ -7,7 +7,7 @@ $ diva rust print weak_invariant.rs
 [exit 0]
 
 $ diva rust analyze weak_invariant.rs
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva rust opt weak_invariant.rs
@@ -18,12 +18,12 @@ $ diva rust hints weak_invariant.rs
 n#6 : 5
 s#8 : [0, 2147483647]
 i#13 : [0, 5]
-$%loop#12 : [0, +∞]
+$%loop#12 : [0, 2147483647]
 s#14 : [0, 2147483647]
 [exit 0]
 
 $ diva rust cert --check weak_invariant.rs
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva rust prove --check -o prove.lean weak_invariant.rs

@@ -401,7 +401,6 @@ Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
   of a library;
 - `--oracle CMD`: ask a command (such as an LLM), for hints when the analysis finds a possible failure;
-- `--depth N`: how deep the hints describe nested data;
 - `--fuel N`: how deep a run may go (also for `run`). `analyze` runs the calls whose
   arguments are literals, such as `count [1; 2; 3]`, and uses their results.
 

@@ -870,7 +870,7 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     (inferred : List Var := []) (diagnose : List Var := [])
     (l : Lang := .diva) : Except String Output := do
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
-  let copy (e : Expr) : Expr := (Inline.expand [] [] none [] e default).expr
+  let copy (e : Expr) : Expr := (Inline.expand .all [] [] none [] e default).expr
   let items := items.map fun
     | .decl (.val f e) sp info => .decl (.val f (copy e)) sp info
     | .decl (.recFn f x e) sp info => .decl (.recFn f x (copy e)) sp info

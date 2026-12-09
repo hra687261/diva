@@ -3,52 +3,52 @@ $ diva c run invariants.c
 [exit 0]
 
 $ diva c analyze invariants.c
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva c opt invariants.c
-(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (let down = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun n -> n) in (let rec %loop n = (if (n > 0) then (let n = (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%loop n)) else (%join n)) in (%loop n))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let %join = (fun j -> (fun s -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s)))) in (let rec %loop j = (fun s -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop j) s))) else ((%join j) s))) in ((%loop 0) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (let steps = (fun n -> (let %join = (fun i -> i) in (let rec %loop i = (if (if (i < n) then (i < 100) else false) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0)))) in (let _ = (steps 7) in (let %join = (fun k -> (fun s -> (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop k) s))) else ((%join k) s))) in ((%loop 0) 0)))))))))
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (let down = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun n -> n) in (let rec %loop n = (if (n > 0) then (let n = (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%loop n)) else (%join n)) in (%loop n))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let %join = (fun j -> (fun s -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s)))) in (let rec %loop j = (fun s -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop j) s))) else ((%join j) s))) in ((%loop 0) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (let steps = (fun n -> (let %join = (fun i -> i) in (let rec %loop i = (if (if (i < n) then (i < 100) else false) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0)))) in (let _ = (steps 7) in (let %join = (fun k -> (fun s -> (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (down 5)) in %r) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop k = (fun s -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop k) s))) else ((%join k) s))) in ((%loop 0) 0)))))))))
 [exit 0]
 
 $ diva c hints invariants.c
 n#6 : 3
 i#8 : 3
 i#11 : [0, 3]
-$%loop#10 : [3, +∞]
+$%loop#10 : 3
 n#16 : 4
 i#19 : 4
 s#20 : [0, 2147483647]
 i#23 : [0, 4]
-$%loop#22 : [0, +∞]
+$%loop#22 : [0, 2147483647]
 s#24 : [0, 2147483647]
 n#31 : 5
 n#32 : 0
 n#35 : [0, 5]
-$%loop#34 : [-∞, 0]
+$%loop#34 : 0
 n#40 : 2
 i#43 : 2
-s#44 : [0, +∞]
+s#44 : [0, 2147483647]
 i#47 : [0, 2]
-$%loop#46 : [0, +∞]
-s#48 : [0, +∞]
+$%loop#46 : [0, 2147483647]
+s#48 : [0, 2147483647]
 j#50 : 10
-s#51 : [0, +∞]
+s#51 : [0, 2147483647]
 j#56 : [0, 10]
-$%loop#55 : [0, +∞]
-s#57 : [0, +∞]
+$%loop#55 : [0, 2147483647]
+s#57 : [0, 2147483647]
 n#64 : 7
 i#66 : [0, 7]
 i#69 : [0, 7]
-$%loop#68 : [0, +∞]
+$%loop#68 : [0, 7]
 k#76 : 5
 s#77 : [0, 2147483647]
 k#84 : [0, 5]
-$%loop#83 : [-2147483648, 2147483647]
+$%loop#83 : [3, 2147483647]
 s#85 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check invariants.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean invariants.c

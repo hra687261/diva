@@ -3,7 +3,7 @@ $ diva c run weak_invariant.c
 [exit 0]
 
 $ diva c analyze weak_invariant.c
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva c opt weak_invariant.c
@@ -15,12 +15,12 @@ n#6 : 5
 i#9 : 5
 s#10 : [0, 2147483647]
 i#13 : [0, 5]
-$%loop#12 : [0, +∞]
+$%loop#12 : [0, 2147483647]
 s#14 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_invariant.c
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean weak_invariant.c

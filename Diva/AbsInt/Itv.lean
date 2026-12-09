@@ -106,6 +106,28 @@ def widen : Itv → Itv → Itv
   | bot, i | i, bot => i
   | range a b, range c d => range (if a ≤ c then a else negInf) (if d ≤ b then b else posInf)
 
+/-- The largest threshold of `ts` at or below `c`, else `-∞`. -/
+def below (ts : List Int) (c : Bound) : Bound :=
+  ts.foldl (fun acc t => if fin t ≤ c && acc ≤ fin t then fin t else acc) negInf
+
+/-- The smallest threshold of `ts` at or above `d`, else `+∞`. -/
+def above (ts : List Int) (d : Bound) : Bound :=
+  ts.foldl (fun acc t => if d ≤ fin t && fin t ≤ acc then fin t else acc) posInf
+
+/-- Widening with the thresholds `ts`: a bound that grows stops at the next threshold. -/
+def widenWith (ts : List Int) : Itv → Itv → Itv
+  | bot, i | i, bot => i
+  | range a b, range c d =>
+    range (if a ≤ c then a else below ts c) (if d ≤ b then b else above ts d)
+
+/-- Narrowing: a bound of the first interval that is infinite or a threshold of `ts` (a bound
+    that widening chose) moves to the bound of the second, if that one is tighter. -/
+def narrow (ts : List Int) : Itv → Itv → Itv
+  | range a b, range c d =>
+    let chosen (x : Bound) := x == negInf || x == posInf || ts.any (fin · == x)
+    range (if chosen a && a ≤ c then c else a) (if chosen b && d ≤ b then d else b)
+  | _, _ => bot
+
 def add : Itv → Itv → Itv
   | range a b, range c d => range (a + c) (b + d)
   | _, _ => bot

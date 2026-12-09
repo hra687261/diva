@@ -3,21 +3,24 @@ $ diva ocaml run mli.ml
 [exit 0]
 
 $ diva ocaml analyze mli.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva ocaml opt mli.ml
-(let inc = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let %r = (x + 1) in %r))) in (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 50) else false)) in (inc (inc x)))) in (let _ = (twice 3) in ())))
+(let inc = (fun x -> (let %r = (x + 1) in %r)) in (let twice = (fun x -> (inc (inc x))) in (let _ = (twice 3) in ())))
 [exit 0]
 
 $ diva ocaml hints mli.ml
-x#6 : [3, 100]
+x#6 : 3
+x#6 : 4
 x#10 : 3
 [exit 0]
 
 $ diva ocaml cert --check mli.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on mli.lean
+wrote mli.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva ocaml prove --check -o prove.lean mli.ml
 [diva] running Lean on prove.lean

@@ -16,7 +16,7 @@ def sumsq₆_fn : RecFun where
   ρ := []
   spec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (n₇ : Int) (acc₈ : Int), arg0 = .int n₇ ∧ arg1 = .int acc₈ ∧ (n₇ ≤ 10) ∧ (acc₈ ≥ 0)
+      | [arg0, arg1], _ => ∃ (n₇ : Int) (acc₈ : Int), arg0 = .int n₇ ∧ arg1 = .int acc₈ ∧ (n₇ ≥ 0) ∧ (n₇ ≤ 10) ∧ (acc₈ ≥ 0)
       | _, _ => False
     post := fun
       | [arg0, arg1], _, res, _ => ∃ (n₇ : Int) (acc₈ : Int) (result₅ : Int), arg0 = .int n₇ ∧ arg1 = .int acc₈ ∧ res = .int result₅ ∧ (result₅ ≥ 0)

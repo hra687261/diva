@@ -115,14 +115,17 @@ private def hintsOf (s : String) : Option String :=
 private def analyseI (s : String) : Option String :=
   (Diva.parse s).toOption.map fun e => toString (aeval (inferHints (σx e) e) (σx e) e)
 
--- preconditions: the join of the arguments
+-- preconditions: the join of the arguments, for a function called once
 #guard hintsOf "let f = fun y -> y + 1 in f x"          = some "[y#6: [0, 10]]"
 #guard analyseI "let f = fun y -> y + 1 in f x"         = some "[1, 11]"
-#guard hintsOf "let f = fun y -> y / 2 in f (f x)"      = some "[y#6: [0, 10]]"
-#guard analyseI "let f = fun y -> y / 2 in f (f x)"     = some "[0, 5]"
--- `y` must cover `y + 1`: widened to `+∞`
-#guard hintsOf "let f = fun y -> y + 1 in f (f x)"      = some "[y#6: [0, +∞]]"
-#guard analyseI "let f = fun y -> y + 1 in f (f x)"     = some "[1, +∞]"
+-- a function that isn't recursive gets one precondition per context: the argument of each
+-- call. The inner call `f x` has `y` in `[0, 10]`, the outer one in `[0, 5]`.
+#guard hintsOf "let f = fun y -> y / 2 in f (f x)"      = some "[y#6: [0, 5], y#6: [0, 10]]"
+#guard analyseI "let f = fun y -> y / 2 in f (f x)"     = some "[0, 2]"
+#guard hintsOf "let f = fun y -> y + 1 in f (f x)"      = some "[y#6: [0, 10], y#6: [1, 11]]"
+#guard analyseI "let f = fun y -> y + 1 in f (f x)"     = some "[2, 12]"
+-- a recursive function gets one precondition, which covers the argument `y + 1` of its call
+#guard hintsOf "let rec f y = if y < 5 then f (y + 1) else y in f x" = some "[y#7: [0, 10], $f#6: [5, 10]]"
 -- a function reached through another variable
 #guard analyseI "let g = fun y -> y in let h = g in h 3" = some "3"
 -- a parameter that no call reaches: no value (the body never runs)
@@ -134,6 +137,12 @@ private def analyseI (s : String) : Option String :=
 private def count := "let rec f y = if y <= 0 then 0 else 1 + f (y - 1) in f x"
 #guard hintsOf count                                    = some "[y#7: [0, 10], $f#6: [0, +∞]]"
 #guard analyseI count                                   = some "[0, +∞]"
+-- widening stops at a constant of the program: `y` stays in [0, 100], 100 is in the test
+#guard hintsOf "let rec f y = if y < 100 then f (y + 1) else y in f 0" =
+  some "[y#7: [0, 100], $f#6: 100]"
+-- the inference ends on a list that nests one level deeper at each call
+#guard hintsOf "let rec f y = if x < 3 then f [y] else 0 in f 1" =
+  some "[y#7: 1 | list of 1 | list (length [1, +∞]) (length [1, +∞]), $f#6: 0]"
 -- never returns
 #guard analyseI "let rec f y = f y in f x"              = some "⊥"
 -- mutually recursive functions: the hints of both functions of the group

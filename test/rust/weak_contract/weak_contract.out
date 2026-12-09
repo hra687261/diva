@@ -11,11 +11,12 @@ no runtime error is possible
 [exit 0]
 
 $ diva rust opt weak_contract.rs
-(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let %r = ((twice 3) + (twice 4)) in %r))
+(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let %r = ((twice 3) + (twice 4)) in 14))
 [exit 0]
 
 $ diva rust hints weak_contract.rs
-x#6 : [3, 4]
+x#6 : 3
+x#6 : 4
 [exit 0]
 
 $ diva rust cert --check weak_contract.rs

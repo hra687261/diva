@@ -3,7 +3,7 @@ $ diva ocaml run patterns.ml
 [exit 0]
 
 $ diva ocaml analyze patterns.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva ocaml opt patterns.ml
@@ -11,21 +11,27 @@ $ diva ocaml opt patterns.ml
 [exit 0]
 
 $ diva ocaml hints patterns.ml
-s#6 : Empty | Square 5 | Rect (3, 4)
+s#6 : Empty
+s#6 : Square 5
+s#6 : Rect (3, 4)
 %t4#22 : (1, 2)
 p#29 : (10, 20)
-l#38 : [[-1, 0]; [-2, 5]]
+l#38 : [-1; -2]
+l#38 : [0; 5]
 _#39 : ()
-d#50 : [0, 7]
-o#51 : Some [1, 5] | None
-n#54 : [1, 5]
+d#50 : 7
+d#50 : 0
+o#51 : None
+o#51 : Some 5
+n#54 : 1
+n#54 : 5
 l1#57 : list of [1, 2] (length [0, 2])
 $zip#56 : list of ([1, 2], 3)
 l2#58 : list of 3 (length [0, 1])
 [exit 0]
 
 $ diva ocaml cert --check patterns.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean patterns.ml

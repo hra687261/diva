@@ -6,11 +6,11 @@ that `optimized` is equivalent to `source`. -/
 
 /-- The program. -/
 def source : Diva.Expr :=
-  (.letrec ⟨6, "sumsq"⟩ ⟨7, "n"⟩ (.lam ⟨8, "acc"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .le (.var ⟨7, "n"⟩) (.int 10))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨8, "acc"⟩) (.int 0))) (.ite (.binop .eq (.var ⟨7, "n"⟩) (.int 0)) (.var ⟨8, "acc"⟩) (.letin ⟨9, "acc"⟩ (.binop .add (.var ⟨8, "acc"⟩) (.binop .mul (.var ⟨7, "n"⟩) (.var ⟨7, "n"⟩))) (.ite (.binop .lt (.var ⟨9, "acc"⟩) (.int 0)) (.int 0) (.app (.app (.var ⟨6, "sumsq"⟩) (.binop .sub (.var ⟨7, "n"⟩) (.int 1))) (.var ⟨9, "acc"⟩)))))))) (.app (.app (.var ⟨6, "sumsq"⟩) (.int 10)) (.int 0)))
+  (.letrec ⟨6, "sumsq"⟩ ⟨7, "n"⟩ (.lam ⟨8, "acc"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨7, "n"⟩) (.int 0))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .le (.var ⟨7, "n"⟩) (.int 10))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨8, "acc"⟩) (.int 0))) (.ite (.binop .eq (.var ⟨7, "n"⟩) (.int 0)) (.var ⟨8, "acc"⟩) (.letin ⟨9, "acc"⟩ (.binop .add (.var ⟨8, "acc"⟩) (.binop .mul (.var ⟨7, "n"⟩) (.var ⟨7, "n"⟩))) (.ite (.binop .lt (.var ⟨9, "acc"⟩) (.int 0)) (.int 0) (.app (.app (.var ⟨6, "sumsq"⟩) (.binop .sub (.var ⟨7, "n"⟩) (.int 1))) (.var ⟨9, "acc"⟩))))))))) (.app (.app (.var ⟨6, "sumsq"⟩) (.int 10)) (.int 0)))
 
 /-- The hints of the analysis. `opt` uses them to choose what to rewrite. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨7, "n"⟩, { int := (.ofItv (.range .negInf (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨7, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.result ⟨6, "sumsq"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨8, "acc"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 

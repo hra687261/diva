@@ -16,9 +16,9 @@ $ diva rust opt mutual.rs
 
 $ diva rust hints mutual.rs
 n#8 : [0, 4]
-$ping#6 : [-∞, 1]
+$ping#6 : [0, 1]
 n#11 : [0, 3]
-$pong#7 : [-∞, 1]
+$pong#7 : [0, 1]
 [exit 0]
 
 $ diva rust cert --check mutual.rs

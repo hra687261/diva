@@ -11,11 +11,11 @@ private def check (s : String) : Option (List String) :=
 #guard check "1 + 2" = some ["no runtime error is possible"]
 #guard check "let f y = 10 / y in f 3" = some ["no runtime error is possible"]
 
--- division by zero. The analysis that isn't proved yet analyzes a copy of `f` at each
--- call (`Inline.expand`): only the copy for `f 0` divides by zero
+-- division by zero. `f` isn't recursive: it has one summary per context (the value of
+-- `y`), and only the body for `y = 0` divides by zero
 #guard check "let f y = 10 / y in f 0 + f 3" = some [
   "`(10 / y)`: possible division by zero (divisor: 0)"]
--- a recursive function isn't copied: one summary for all its calls, so `f 3` is
+-- a recursive function has one summary for all its calls, so `f 3` is
 -- reported too
 #guard check "let rec f y = 10 / y in f 3 + f 0" = some [
   "`(10 / y)`: possible division by zero (divisor: [0, 3])",
@@ -46,9 +46,9 @@ private def checkRun (s : String) : Option (List String) :=
 -- a run that doesn't end runs out of fuel: the call is kept
 #guard checkRun "let rec f x = f x in 10 / f 1" = some ["no runtime error is possible"]
 -- the run sees only the functions and the literals around the call: `g` uses `n`, which
--- isn't a literal, so `g 3` isn't run, and its copy is analyzed
+-- isn't a literal, so `g 3` isn't run, and its body is analyzed for `x = 3`
 #guard checkRun "let n = 1 + 2 in let g x = x - n in 10 / g 3" = some [
-  "`(10 / (let %call = () in (let x = 3 in (x - n))))`: possible division by zero (divisor: 0)"]
+  "`(10 / (g 3))`: possible division by zero (divisor: 0)"]
 
 -- type errors
 #guard check "1 + true" = some ["`(1 + true)`: the operands may not be integers (1 and true)"]
@@ -60,16 +60,29 @@ private def checkRun (s : String) : Option (List String) :=
 
 -- `assert`
 #guard check "assert (1 < 2)" = some ["no runtime error is possible"]
--- each call has its copy: only the one for `f 7` fails
+-- one summary per context: only the body for `y = 7` fails
 #guard check "let f y = assert (y < 5) in f 3; f 7" = some ["`(assert (y < 5))` may fail"]
 
 -- dead branches are not reported
 #guard check "if 1 < 2 then 0 else 1 / 0" = some ["no runtime error is possible"]
 #guard check "match [1] with [] -> 1 / 0 | h :: t -> h" = some ["no runtime error is possible"]
 
--- a function given as an argument: in the copy of `g`, `f` is that function
+-- a function given as an argument: a context can't describe it, so the call of `g` is
+-- replaced by a copy of `g`, where `f` is that function (`Inline.Copies.fnArgs`)
 #guard check "let g f = f 1 in g (fun x -> x + 1)" = some [Report.unprovedSafe]
--- without a copy, the analysis knows nothing about a function given as an argument. No
+-- the copy of `h` gives `f` to `g`: the call of `g` is copied too, and the body of
+-- `fun x -> ...` is diagnosed at its call `f 1`, for `x = 1`
+#guard check "let g f = f 1 in let h f = g f in h (fun x -> 10 / (x - 1))" = some [
+  "`(10 / (x - 1))`: possible division by zero (divisor: 0)"]
+-- a call through a name defined as another name: `k` is `f`, so `k 0` uses the summary
+-- of `f` for `y = 0`
+#guard check "let f y = 10 / y in let k = f in k 3 + k 0" = some [
+  "`(10 / y)`: possible division by zero (divisor: 0)"]
+-- a call inside a body: the body of `f` is diagnosed in the context `x = 0`, which only
+-- `g 1` gives
+#guard check "let f x = 10 / x in let g y = f (y - 1) in g 1 + g 5" = some [
+  "`(10 / x)`: possible division by zero (divisor: 0)"]
+-- a recursive function isn't copied: the analysis knows nothing about `f`. No
 -- call of `fun x -> ...` is known, so its body isn't reported, but `f 1` is
 #guard check "let rec g f = f 1 in g (fun x -> x + 1)" = some [
   "`(f 1)`: calls a function the analysis knows nothing about",

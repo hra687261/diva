@@ -7,11 +7,12 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt weak_contract.c
-(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let %r = ((twice 3) + (twice 4)) in %r))
+(let twice = (fun x -> (let %r = (x * 2) in %r)) in (let %r = ((twice 3) + (twice 4)) in 14))
 [exit 0]
 
 $ diva c hints weak_contract.c
-x#6 : [3, 4]
+x#6 : 3
+x#6 : 4
 [exit 0]
 
 $ diva c cert --check weak_contract.c

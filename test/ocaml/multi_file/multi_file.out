@@ -3,22 +3,24 @@ $ diva ocaml run lib.ml multi_file.ml
 [exit 0]
 
 $ diva ocaml analyze lib.ml multi_file.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva ocaml opt lib.ml multi_file.ml
-(let Lib.total = (ref 0) in (let Lib.next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let %r = (x + 1) in %r))) in (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 50) else false)) in (Lib.next (Lib.next x)))) in (let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()))))
+(let Lib.total = (ref 0) in (let Lib.next = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let %r = (x + 1) in %r))) in (let twice = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 50) else false)) in (Lib.next (Lib.next x)))) in (let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (6 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ()))))
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_file.ml
-!0 : [0, 4611686018427387903]
-x#7 : [4, 100]
+!0 : 0
+x#7 : ⊥
+x#7 : 5
+x#7 : 4
 x#11 : ⊥
 x#17 : 4
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_file.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lib.ml multi_file.ml

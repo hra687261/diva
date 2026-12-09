@@ -471,6 +471,8 @@ instance : NumDomain Itv where
   join := Itv.join
   meet := Itv.meet
   widen := Itv.widen
+  widenWith := Itv.widenWith
+  narrow := Itv.narrow
   const := Itv.singleton
   asConst := Itv.asConst
   add := Itv.add

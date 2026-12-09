@@ -8,9 +8,9 @@
 # - when told that the checker rejected its fact, it gives the right fact.
 question=$(cat)
 if grep -q "the checker rejected" <<<"$question"; then
-  echo '{"facts": [{"about": "$f#6", "holds": "-5 <= v && v <= -4"}]}'
+  echo '{"facts": [{"about": "$f#6", "holds": "10 <= v && v <= 12"}]}'
 elif grep -q "isn't in the format" <<<"$question"; then
-  echo '{"facts": [{"about": "$f#6", "holds": "-4 <= v && v <= -1"}]}'
+  echo '{"facts": [{"about": "$f#6", "holds": "10 <= v && v <= 11"}]}'
 else
-  echo 'I think `f` returns a value between -4 and -1.'
+  echo 'I think `f` returns a value between 10 and 11.'
 fi

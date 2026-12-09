@@ -83,7 +83,8 @@ inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
   -- a closure described by the summary `a.sum`. `G` gives the summary of each function
   -- of the closure's group `s`.
   | sum {a : AVal A} {S S₀ : Summary A} {s : Group} {x : Var} {b : Expr}
-      {ρ : Env} (H : Hints A) (σ : AEnv A) (G : Var × Var × Expr → Summary A) :
+      {ρ : Env} {σm : Summary A → AEnv A} (H : Hints A) (σ : AEnv A)
+      (G : Var × Var × Expr → Summary A) :
       a.sum = some S →
       -- `S₀` promises at least as much as `S`: it accepts at least the same
       -- arguments, returns at most the same values, and fails only if `S` may
@@ -94,8 +95,11 @@ inductive AVal.mem {A : Type} [NumDomain A] : AVal A → Value → Prop where
       -- the body was checked against `S₀`, and each function of the group against its
       -- summary
       Checked H (bodyEnv s G x S₀.pre σ) b S₀.rest S₀.res S₀.fails → GroupChecked H s G σ →
-      -- the closure also keeps the promises of the other summaries of `a`
-      (∀ T ∈ a.more, Promises H σ G s x b T) →
+      -- the closure also keeps the promises of the other summaries `T` of `a`. Each one was
+      -- checked in its own abstract environment `σm T`, which describes `ρ`.
+      (∀ T ∈ a.more, Promises H (σm T) G s x b T) →
+      (∀ T ∈ a.more, ∀ y w, ρ.lookup y = some w → AVal.mem ((σm T).get y) w) →
+      (∀ T ∈ a.more, (σm T).Bound ρ) → (∀ T ∈ a.more, GroupChecked H s G (σm T)) →
       AVal.mem a (.clos s x b ρ)
   -- a list whose elements are in `a.elems`, and that is `[]` only if `a.mayNil`
   | list {a : AVal A} {e : Flat A} {v : Value} :
@@ -105,29 +109,35 @@ namespace AVal
 
 variable {A : Type} [NumDomain A]
 
-/-- A closure that `a` describes, but not by its flags (`hflat`), keeps the promises of each
-    summary of `a` (`AVal.sums`). -/
-theorem mem_promises {a : AVal A} {T : Summary A} {s : Group} {x : Var} {b : Expr}
-    {ρ : Env} (h : a.mem (.clos s x b ρ)) (hflat : a.toFlat.mem (.clos s x b ρ) → False)
-    (hT : T ∈ a.sums) :
-    ∃ (H : Hints A) (σ : AEnv A) (G : Var × Var × Expr → Summary A), Promises H σ G s x b T ∧
-      (∀ y w, ρ.lookup y = some w → (σ.get y).mem w) ∧ σ.Bound ρ ∧ GroupChecked H s G σ := by
+/-- A closure in `a`, not through its flags (`hflat`), keeps the promises of each summary
+    of `a`. -/
+theorem mem_promises {a : AVal A} {s : Group} {x : Var} {b : Expr} {ρ : Env}
+    (h : a.mem (.clos s x b ρ)) (hflat : a.toFlat.mem (.clos s x b ρ) → False) :
+    ∃ (H : Hints A) (G : Var × Var × Expr → Summary A), ∀ T ∈ a.sums, ∃ σ : AEnv A,
+      Promises H σ G s x b T ∧ (∀ y w, ρ.lookup y = some w → (σ.get y).mem w) ∧
+      σ.Bound ρ ∧ GroupChecked H s G σ := by
   cases h with
   | flat hf => exact (hflat hf).elim
   | list _ hm _ => exact hm.elim   -- a closure is not a list
-  | @sum _ S S₀ _ _ _ _ H σ G hS hP hPs hR hF hd hB hchk hgrp hmore =>
-    refine ⟨H, σ, G, ?_, hd, hB, hgrp⟩
+  | @sum _ S S₀ _ _ _ _ σm H σ G hS hP hPs hR hF hd hB hchk hgrp hmore hmd hmB hmg =>
+    refine ⟨H, G, fun T hT => ?_⟩
     simp only [sums, hS] at hT
     cases hT with
     | head =>
       -- the first summary
-      exact ⟨S₀, hP, hPs, hR, hF, hchk⟩
-    | tail _ hT => exact hmore T hT
+      exact ⟨σ, ⟨S₀, hP, hPs, hR, hF, hchk⟩, hd, hB, hgrp⟩
+    | tail _ hT => exact ⟨σm T, hmore T hT, hmd T hT, hmB T hT, hmg T hT⟩
 
-/-- A single summary has no other summaries (`AVal.more`). -/
-theorem summary_no_more {S : Summary A} {P : Summary A → Prop} :
-    ∀ T ∈ (summary S).more, P T := by
-  simp [summary]
+/-- The closure of a summary `S` alone (`AVal.summary`), checked as `AVal.mem.sum` says. -/
+theorem mem_summary {S S₀ : Summary A} {s : Group} {x : Var} {b : Expr} {ρ : Env}
+    (H : Hints A) (σ : AEnv A) (G : Var × Var × Expr → Summary A)
+    (hP : S.pre.sub S₀.pre) (hPs : Flat.subs S.rest S₀.rest) (hR : S₀.res.sub S.res)
+    (hF : S.fails = false → S₀.fails = false)
+    (hd : ∀ y w, ρ.lookup y = some w → (σ.get y).mem w) (hB : σ.Bound ρ)
+    (hchk : Checked H (bodyEnv s G x S₀.pre σ) b S₀.rest S₀.res S₀.fails)
+    (hgrp : GroupChecked H s G σ) : (summary S).mem (.clos s x b ρ) :=
+  .sum (σm := fun _ => σ) H σ G rfl hP hPs hR hF hd hB hchk hgrp (by simp [summary])
+    (by simp [summary]) (by simp [summary]) (by simp [summary])
 
 theorem mem_ofFlat {f : Flat A} {v : Value} (h : f.mem v) : (ofFlat f).mem v := .flat h
 
@@ -220,8 +230,8 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
         rw [hS] at hS'
         cases hS'
         -- Same preconditions. A result in `S.res` is also in `S.res ⊔ T.res`.
-        refine .sum H σ G rfl hP hPs (fun w hw => Flat.mem_join_l (hR w hw)) ?_ hd hB hchk
-          hgrp (by simp)
+        refine .sum (σm := fun _ => σ) H σ G rfl hP hPs (fun w hw => Flat.mem_join_l (hR w hw)) ?_ hd hB hchk
+          hgrp (by simp) (by simp) (by simp) (by simp)
         -- If `S.fails || T.fails` is `false`, then `S.fails` is `false`.
         intro h
         simp only [Bool.or_eq_false_iff] at h
@@ -234,7 +244,7 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
     | sum H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept
       rw [hS] at hS'
-      exact .sum H σ G hS' hP hPs hR hF hd hB hchk hgrp (by simp)
+      exact .sum (σm := fun _ => σ) H σ G hS' hP hPs hR hF hd hB hchk hgrp (by simp) (by simp) (by simp) (by simp)
   next _ _ hS =>
     cases h with
     | flat h => exact .flat (Flat.mem_join_l h)
@@ -264,8 +274,8 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
         -- `T.res` is also in `S.res ⊔ T.res`.
         have hP' : S.pre.sub _ := fun w hw => hP w (Flat.mem_leq hw hpre.1.1.1)
         have hPs' := Flat.subs_of_leqs _ _ _ hpre.1.2 hPs
-        refine .sum H σ G rfl hP' hPs' (fun w hw => Flat.mem_join_r (hR w hw)) ?_ hd hB hchk
-          hgrp (by simp)
+        refine .sum (σm := fun _ => σ) H σ G rfl hP' hPs' (fun w hw => Flat.mem_join_r (hR w hw)) ?_ hd hB hchk
+          hgrp (by simp) (by simp) (by simp) (by simp)
         -- If `S.fails || T.fails` is `false`, then `T.fails` is `false`.
         intro h
         simp only [Bool.or_eq_false_iff] at h
@@ -285,7 +295,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
     | list hE hm hn => exact mem_elems_r hE hm hn
     | sum H σ G hT' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept
-      exact .sum H σ G hT' hP hPs hR hF hd hB hchk hgrp (by simp)
+      exact .sum (σm := fun _ => σ) H σ G hT' hP hPs hR hF hd hB hchk hgrp (by simp) (by simp) (by simp) (by simp)
 
 /-! ### Lists -/
 

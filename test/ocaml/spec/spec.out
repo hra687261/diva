@@ -3,21 +3,24 @@ $ diva ocaml run spec.ml
 [exit 0]
 
 $ diva ocaml analyze spec.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva ocaml opt spec.ml
-(let double = (fun x -> (let %r = (x + x) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let quad = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (double (double x)))) in (let _ = (quad 3) in ())))
+(let double = (fun x -> (let %r = (x + x) in %r)) in (let quad = (fun x -> (double (double x))) in (let _ = (quad 3) in ())))
 [exit 0]
 
 $ diva ocaml hints spec.ml
-x#6 : [3, 4611686018427387903]
+x#6 : 3
+x#6 : 6
 x#9 : 3
 [exit 0]
 
 $ diva ocaml cert --check spec.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on spec.lean
+wrote spec.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva ocaml prove --check -o prove.lean spec.ml
 [diva] running Lean on prove.lean
@@ -95,12 +98,12 @@ accepted: `double`
 Lean proves the whole program.
 
 wrote verify.new
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [diva] running Lean on verify.lean
 
 summary:
   the oracle wrote the contracts of `double`, and Lean proved them
-  no runtime error found, but not proved: see the message of `analyze` above
+  no runtime error is possible
   Lean proved that the functions meet their contracts
 [exit 0]
 

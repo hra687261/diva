@@ -86,6 +86,15 @@ def meet (a b : ItvUnion) : ItvUnion := norm ⟨a.hull.meet b.hull, a.gaps ++ b.
 /-- The gaps of `a` that hold no integer of `b`. -/
 def widen (a b : ItvUnion) : ItvUnion := ⟨a.hull.widen b.hull, a.gaps.filter (outside b)⟩
 
+/-- `widen`, with the thresholds `ts` for the hull (`Itv.widenWith`). -/
+def widenWith (ts : List Int) (a b : ItvUnion) : ItvUnion :=
+  ⟨a.hull.widenWith ts b.hull, a.gaps.filter (outside b)⟩
+
+/-- Narrowing of the hull, with the thresholds `ts` (`Itv.narrow`). The gaps are those of `a`, or those of `b` if `a`
+    has none: the gaps change at most once, so narrowing ends. -/
+def narrow (ts : List Int) (a b : ItvUnion) : ItvUnion :=
+  norm ⟨a.hull.narrow ts b.hull, if a.gaps.isEmpty then b.gaps else a.gaps⟩
+
 def add (a b : ItvUnion) : ItvUnion := ofItv (a.hull.add b.hull)
 def sub (a b : ItvUnion) : ItvUnion := ofItv (a.hull.sub b.hull)
 def mul (a b : ItvUnion) : ItvUnion := ofItv (a.hull.mul b.hull)
@@ -369,6 +378,8 @@ instance : NumDomain ItvUnion where
   join := ItvUnion.join
   meet := ItvUnion.meet
   widen := ItvUnion.widen
+  widenWith := ItvUnion.widenWith
+  narrow := ItvUnion.narrow
   const := ItvUnion.const
   asConst := ItvUnion.asConst
   add := ItvUnion.add

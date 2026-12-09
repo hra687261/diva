@@ -274,18 +274,31 @@ def AVal.sums [NumDomain A] (a : AVal A) : List (Summary A) :=
   | some S => S :: a.more
   | none => []
 
-/-- The value of a call of `af` on `aa`. It is the result of the first summary `S` of `af`
-    (`AVal.sums`) whose precondition `S.pre` contains `aa` (or a closure for `S.rest`), if
-    `af` is certainly a function with these summaries. Otherwise `top`. With `opt`, the
-    checks are skipped, and the first summary is used. -/
+/-- `T` after one argument: without its first precondition. `none` if `T` has one parameter. -/
+def Summary.next [NumDomain A] (T : Summary A) : Option (Summary A) :=
+  match T.rest with
+  | [] => none
+  | P :: Ps => some ⟨P, Ps, T.res, T.fails, T.raises⟩
+
+/-- The summaries of `af` whose precondition contains `aa`. With `opt`, all of them if none
+    does. -/
+def AVal.usedSums [NumDomain A] (opt : Bool) (af aa : AVal A) : List (Summary A) :=
+  let used := af.sums.filter fun S => aa.flat.leq S.pre
+  match opt with
+  | true => if used.isEmpty then af.sums else used
+  | false => used
+
+/-- A call of `af` on `aa`: the result of the first summary used (`AVal.usedSums`), or `top`.
+    A curried function gives the closure for the next parameters. -/
 def apply [NumDomain A] (opt : Bool) (af aa : AVal A) : AVal A :=
-  match af.sums.find? fun S => opt || (!af.fn && aa.flat.leq S.pre) with
-  | some S =>
+  match if opt || !af.fn then af.usedSums opt aa else [] with
+  | S :: Ss =>
     match S.rest with
     | [] => AVal.ofFlat S.res
     -- a curried function: the closure for the next parameters
-    | P :: Ps => AVal.summary ⟨P, Ps, S.res, S.fails, S.raises⟩
-  | none => AVal.top
+    | P :: Ps =>
+      { AVal.summary ⟨P, Ps, S.res, S.fails, S.raises⟩ with more := Ss.filterMap Summary.next }
+  | [] => AVal.top
 
 /-- The preconditions of the parameters of the `fun`s that `b` starts with: for
     `fun y -> fun z -> e`, those of `y` and `z`. -/
@@ -317,12 +330,13 @@ def opMayFail [NumDomain A] : BinOp → AVal A → AVal A → Bool
     !((a.within Flat.ints && b.within Flat.ints) ||
       (a.within Flat.anyBool && b.within Flat.anyBool))
 
-/-- Whether a call of `af` on `aa` may fail. It can't if `af` is only closures described
-    by its summaries, and one summary `S` (`AVal.sums`) has `aa` in `S.pre` and either has
-    more parameters (the call only builds a closure) or says that the body doesn't fail. -/
+/-- Whether a call of `af` on `aa` may fail. Not if `af` is only closures and the first
+    summary that contains `aa` takes more parameters or doesn't fail. -/
 def callMayFail [NumDomain A] (af aa : AVal A) : Bool :=
   !(af.toFlat.leq Flat.bot && af.elems.isNone &&
-    af.sums.any fun S => aa.flat.leq S.pre && (!S.rest.isEmpty || !S.fails))
+    match af.sums.find? fun S => aa.flat.leq S.pre with
+    | some S => !S.rest.isEmpty || !S.fails
+    | none => false)
 
 /-! ## The store (unproved, see `aevalM`) -/
 
@@ -374,12 +388,10 @@ def AVal.withoutCtor [NumDomain A] (a : AVal A) (c : Var) : AVal A :=
 def ctorArg [NumDomain A] (a : AVal A) (c : Var) : AVal A :=
   if a.ctor then AVal.top else AVal.ofFlat ((a.args.lookup c).getD Flat.top)
 
-/-- The exceptions a call of `af` on `aa` may raise: those of the summary of `af`, or
-    any exception if the call isn't known (`af` may be any closure, or `aa` isn't in the
-    precondition). A call that only builds a closure raises none. The summary is the first
-    one whose precondition contains `aa`. With `opt`, it is the first one, as in `apply`. -/
+/-- The exceptions a call of `af` on `aa` may raise: those of the first summary used, or
+    any exception if the call isn't known. -/
 def callRaises [NumDomain A] (opt : Bool) (af aa : AVal A) : Flat A :=
-  let known := match af.sum, af.sums.find? fun S => opt || aa.flat.leq S.pre with
+  let known := match af.sum, (af.usedSums opt aa).head? with
     | some _, some S => if S.rest.isEmpty then S.raises else Flat.bot
     | some _, none => Flat.ctorV
     | none, _ => Flat.bot
@@ -503,21 +515,21 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     | some σ' => aevalM opt ext H ((x, aevalM opt ext H σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
-    -- the summary for the precondition `P` of `x`: the body, analyzed with `x` in `P`
-    let summ (P : Flat A) : Option (Summary A) :=
+    -- the summaries for the precondition `P` of `x`: the body, analyzed with `x` in `P`
+    let summs (P : Flat A) : List (Summary A) :=
       let σb := (x, AVal.ofFlat P) :: σ
       match b with
       | .lam _ _ =>
-        -- a curried function: `x`, then the parameters of the inner function. The inner
-        -- `fun` always has a summary.
-        (aevalM opt ext H σb b).sum.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
+        -- a curried function: `x`, then the parameters of the inner function, for each
+        -- summary of the inner function
+        (aevalM opt ext H σb b).sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
       | _ =>
-        some ⟨P, [], (aevalM opt ext H σb b).flat, mayFailM opt ext H σb b,
-          if ext then raisesM opt ext H σb b else Flat.bot⟩
-    -- one summary for each precondition of `x` that the hints give
-    match summ (H.param x) with
-    | some S => { AVal.summary S with more := (H.moreParams x).filterMap summ }
-    | none => AVal.fnV
+        [⟨P, [], (aevalM opt ext H σb b).flat, mayFailM opt ext H σb b,
+          if ext then raisesM opt ext H σb b else Flat.bot⟩]
+    -- the summaries for each precondition of `x` that the hints give
+    match (H.param x :: H.moreParams x).flatMap summs with
+    | S :: Ss => { AVal.summary S with more := Ss }
+    | [] => AVal.fnV
   | .app f a => apply opt (aevalM opt ext H σ f) (aevalM opt ext H σ a)
   | .letrec f x b e2 =>
     -- the claimed summary, checked against the body (which may call `f`)

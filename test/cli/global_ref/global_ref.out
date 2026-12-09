@@ -3,7 +3,7 @@ $ diva run global_ref.ml
 [exit 0]
 
 $ diva analyze global_ref.ml
-no runtime error found, but not proved: the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
 $ diva opt global_ref.ml
@@ -12,12 +12,13 @@ $ diva opt global_ref.ml
 
 $ diva hints global_ref.ml
 !0 : [0, +∞]
-x#7 : [1, 5]
+x#7 : 5
+x#7 : 1
 x#11 : 3
 [exit 0]
 
 $ diva cert --check global_ref.ml
-the inlining of function calls, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva prove --check -o prove.lean global_ref.ml
