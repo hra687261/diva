@@ -3,17 +3,18 @@ import Diva.AbsInt.MayFail
 import Diva.Verify.Opt
 
 /-!
-# Certificates (untrusted)
+# Certificates (trusted)
 
 A certificate is a Lean file that states, as a theorem, that a program never fails.
 It contains the program and the hints of the analysis, as Lean terms. The
 proof is `safe`: the kernel runs `mayFail` on the program with these hints
 (`decide +kernel`), and `safe` turns its answer into the theorem.
 
-Nothing here is trusted. If the printing were wrong, the theorem would be about
-another program, or Lean would reject the proof. Reading the theorem and the program
-in the file is enough to know what is proved. The kernel checks the hints again, so
-the inference (`inferHints`) isn't trusted either.
+Trusted: the printing of the program into Lean. The theorem is about the printed program,
+so a wrong printing gives a theorem about another program.
+
+Not trusted: the hints and the inference (`inferHints`). The kernel checks the hints
+again.
 -/
 
 namespace Diva.Cert

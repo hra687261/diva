@@ -2,7 +2,12 @@ import Diva
 import Cli
 import Diva.Cli.Load
 
-/-! The command-line interface of `diva` (untrusted). -/
+/-!
+The command-line interface of `diva` (untrusted).
+
+Trusted: with `--check`, `writeAndCheck` prints "checked by Lean" only when Lean accepts
+the file and its theorems use only the standard axioms (`runLean`).
+-/
 
 open Diva Diva.Load Cli
 

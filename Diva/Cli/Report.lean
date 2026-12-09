@@ -17,6 +17,9 @@ analysis.
 
 This is apart from `mayFail` so that the checker, run by the kernel, stays small. If
 `mayFailExt` says "may fail" but `diagnose` finds nothing, `report` still says "may fail".
+
+Trusted: `report` prints "no runtime error is possible" only when the proved checker
+`mayFail` finds no possible failure.
 -/
 
 namespace Diva.Report

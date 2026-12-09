@@ -4,10 +4,13 @@ import Diva.Frontend.Sexp
 import Diva.Frontend.C
 
 /-!
-# Loading a program (untrusted)
+# Loading a program (trusted)
 
 From the files given on the command line to the program: find the files of the project
 (dune, cargo, `compile_commands.json`), then run the frontend of the language on them.
+
+Trusted, like the frontends. It chooses the files that make up the program. If it reads a
+wrong file, or leaves one out, the theorems are about a program that isn't the user's.
 -/
 
 namespace Diva.Load

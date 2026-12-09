@@ -4,7 +4,7 @@ import Diva.Transform.Inline
 import Diva.Frontend.Lang
 
 /-!
-# Contract files (untrusted)
+# Contract files (trusted)
 
 `diva prove` writes a Lean file. For each top-level function `f` with a contract:
 - `f_fn`: `f` and its contract, as a `RecFun`;
@@ -20,8 +20,11 @@ Functions without a contract get the empty contract (no `requires`, no `ensures`
 function with a contract calls them, or if they have loops with invariants. The others
 are written as values (`f_val`). Loop contracts are in `loopContracts`.
 
-Untrusted: Lean checks the file. Reading `f_fn` and `f_correct` is enough to know what
-is proved.
+Trusted: the printing of the program and of the contracts into Lean. The theorems are
+about the printed program and contracts, so a wrong printing gives theorems about another
+program.
+
+Not trusted: the proofs. Lean checks them.
 -/
 
 namespace Diva.Prove

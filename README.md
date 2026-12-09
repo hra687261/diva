@@ -458,9 +458,13 @@ A result of DIVA is correct if the trusted parts are correct:
   of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
 - the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
   the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
-- [Load.lean](Diva/Cli/Load.lean), which finds the files of the project and runs the frontend;
-- [Commands.lean](Diva/Cli/Commands.lean), which chooses between "proved" and "not proved";
-- with `--check`, the printing of the program and contracts into Lean (`Cert`, `Prove`);
+- [Load.lean](Diva/Cli/Load.lean), which chooses the files of the program and runs the
+  frontend on them;
+- the messages that say a result is proved
+  ([Report.lean](Diva/Cli/Report.lean), [Main.lean](Main.lean));
+- the printing of the program and of its contracts into Lean
+  ([Cert.lean](Diva/Verify/Cert.lean), [Prove.lean](Diva/Verify/Prove.lean)): the
+  theorems are about the printed program;
 - [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on
   every argument that satisfies its `requires`;
 - [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
