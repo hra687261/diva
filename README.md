@@ -1,7 +1,10 @@
 # DIVA
 
-DIVA is a (protoype) program verification and analysis tool for a subset of C,
-OCaml and Rust, written in Lean4.
+DIVA is a prototype verification platform written in Lean 4. Its frontends
+translate each language into one core language, whose semantics is defined in
+Lean. Its analyses work on that core, and their results are theorems about that
+semantics, checked by the Lean kernel. Currently, it supports subsets of C, OCaml
+and Rust, but more frontends are planned, such as C++, Python and Ada.
 It runs programs, proves that they can't crash (runtime errors: division by
 zero, failed `assert`, type errors, uncaught exceptions, integer overflow),
 proves that functions meet their contracts, and optimises programs and proves
@@ -455,6 +458,9 @@ A result of DIVA is correct if the trusted parts are correct:
   of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
 - the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
   the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
+- [Load.lean](Diva/Cli/Load.lean), which finds the files of the project and runs the frontend;
+- [Commands.lean](Diva/Cli/Commands.lean), which chooses between "proved" and "not proved";
+- with `--check`, the printing of the program and contracts into Lean (`Cert`, `Prove`);
 - [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on
   every argument that satisfies its `requires`;
 - [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
@@ -505,6 +511,9 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `diva repair`: when Lean can't prove a contract because the code is wrong, the oracle
   proposes a fix of the code. DIVA keeps it only if Lean then proves the contract.
 - Use `lean-fmt` (and/or other tools) to format source code
+- Records (structs, objects) in the core language.
+- New frontends: Python (dicts, objects), Go (records, a memory model), C++ (records, from
+  the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
 
 ## License
 
