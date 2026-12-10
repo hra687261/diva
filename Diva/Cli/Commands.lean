@@ -12,6 +12,7 @@ import Diva.Transform.Equiv
 import Diva.Oracle.ProveOracle
 import Diva.Oracle.ContractOracle
 import Diva.Oracle.SynthOracle
+import Diva.Oracle.PortOracle
 
 /-!
 # Command-line commands (untrusted)
@@ -30,6 +31,8 @@ so tests can check them. `Main` parses the arguments, reads the file and prints.
 - `equiv`: a Lean proof that a function gives the same results in two programs.
 - `spec` (`specOracle`): an LLM writes the missing contracts.
 - `synth` (`synthOracle`): an LLM writes the bodies of the stubs (`assert false`).
+- `port` (`runPort` in `Main.lean`, `PortOracle.consult`): an LLM writes the Rust version
+  of a C function, checked as `equiv` does.
 
 -/
 

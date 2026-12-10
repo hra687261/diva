@@ -39,6 +39,7 @@ import Diva.Oracle.ProveOracle
 import Diva.Oracle.Grammar
 import Diva.Oracle.ContractOracle
 import Diva.Oracle.SynthOracle
+import Diva.Oracle.PortOracle
 import Diva.Frontend.C
 import Diva.Frontend.Acsl
 import Diva.Proved

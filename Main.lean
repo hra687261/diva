@@ -263,6 +263,45 @@ def leanChecker (p : Parsed) : IO (String → IO (Option String)) := do
     IO.FS.writeFile output file
     runLean p output
 
+/-- `diva c port`: ask the oracle for the Rust version of the function `--fn` of the file
+    (`PortOracle.consult`). Each answer is checked as `equiv` does, with the original
+    program first. Only an answer that Lean accepts is written, to `-o`. -/
+def runPort (p : Parsed) : IO UInt32 := do
+  let some fn := (p.flag? "fn").map (·.as! String)
+    | do IO.eprintln "error: `port` needs the function to port: `--fn f`"; return 1
+  let some cmd := (p.flag? "oracle").map (·.as! String)
+    | do IO.eprintln "error: `port` needs `--oracle CMD`"; return 1
+  let (l, smA, readA) ← fileProgram p (p.positionalArg! "file" |>.as! String)
+  let output := ((p.flag? "output").map (·.as! String)).getD s!"{fn}.rs"
+  -- each answer goes to a temporary folder, with the Lean file of `equiv`
+  let dir ← IO.FS.createTempDir
+  let rsPath := (dir / s!"{fn}.rs").toString
+  let lean ← leanChecker p
+  let check (text : String) : IO (Option (List String × String)) := do
+    IO.FS.writeFile rsPath text
+    match ← rustReader [rsPath] with
+    | .error msg => return some ([s!"DIVA can't read the Rust file: {msg.trimAscii}"], "")
+    | .ok (readB, _) =>
+      match Commands.equivFile fn (smA, readA) (.ofFile rsPath text, readB) l with
+      | .error r => return some (r.err, "")
+      | .ok (o, prod) =>
+        match ← lean o.text with
+        | none => return none
+        | some errors => return some (Commands.equivNotes fn o prod errors, errors)
+  let r ← PortOracle.consult (← oracleOf p cmd) check
+    (PortOracle.prompt l smA fn) (rounds p)
+  IO.FS.removeDirAll dir
+  for line in r.log do IO.println line
+  match r.rust with
+  | some text =>
+    IO.FS.writeFile output text
+    IO.println s!"wrote {output}"
+    IO.println s!"checked by Lean: `{fn}` gives the same results in both programs"
+    return 0
+  | none =>
+    IO.eprintln r.errors
+    return 1
+
 /-- Write `text` to `target`: first to a temporary file, then renamed, so that a crash
     never leaves half a file. -/
 def writeFile (target text : String) : IO Unit := do
@@ -718,6 +757,28 @@ def equivCmd : Cmd := `[Cli|
     second : String; "The second program."
 ]
 
+/-- `port`, for a C file. -/
+def portCmd : Cmd := `[Cli|
+  port VIA runPort;
+  "Ask an LLM for the Rust version of the function `--fn`, and prove with Lean that it \
+   gives the same results, as `equiv` does. If Lean rejects it, ask again with Lean's \
+   errors. Write the Rust file only if Lean accepts it. Exits with 1 if no answer is \
+   accepted."
+  FLAGS:
+    fn : String; "The function to port (required)."
+    oracle : String; "The shell command to ask (such as an LLM). Required."
+    rounds : Nat; roundsDoc
+    timeout : Nat; timeoutDoc
+    o, output : String; "The Rust file to write. By default `f.rs` for `--fn f`."
+    lean : String; "The Lean file of the last proof (by default, in a temporary folder)."
+    quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
+  ARGS:
+    file : String; "The C file."
+]
+
 def ocamlCmd : Cmd :=
   let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
     printCmd .ocaml, analyzeCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
@@ -745,6 +806,7 @@ def cCmd : Cmd :=
     printCmd .c, analyzeCmd .c, optCmd .c, hintsCmd .c, certCmd .c, specCmd .c,
     synthCmd .c, proveCmd .c)
   let verify := verifyCmd .c
+  let port := portCmd
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
@@ -759,7 +821,8 @@ def cCmd : Cmd :=
     prove;
     spec;
     synth;
-    verify
+    verify;
+    port
 ]
 
 def rustCmd : Cmd :=
