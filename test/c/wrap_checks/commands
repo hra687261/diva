@@ -1,0 +1,3 @@
+run --unsigned-overflow-check
+run --conversion-check
+analyze --unsigned-overflow-check --conversion-check

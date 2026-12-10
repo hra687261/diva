@@ -1,0 +1,42 @@
+$ diva c run wrap_checks.c
+44
+[exit 0]
+
+$ diva c analyze wrap_checks.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt wrap_checks.c
+(let u = (((4294967295 + (4294967297 mod 4294967296)) + 4294967296) mod 4294967296) in (let c = (let %c = (((300 mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256))) in (let %c = (((u + ((c + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))
+[exit 0]
+
+$ diva c hints wrap_checks.c
+[exit 0]
+
+$ diva c cert --check wrap_checks.c
+[diva] running Lean on wrap_checks.lean
+wrote wrap_checks.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean wrap_checks.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c run --unsigned-overflow-check wrap_checks.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c run --conversion-check wrap_checks.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c analyze --unsigned-overflow-check --conversion-check wrap_checks.c
+wrap_checks.c:6:7-11: `u + 1`: may overflow 32-bit unsigned integers (result: 4294967296)
+    6 |   u = u + 1;             // an `unsigned` overflow: `u` is 0
+      |       ^^^^^
+wrap_checks.c:8:19-21: `big`: may overflow 8-bit integers (result: 300)
+    8 |   signed char c = big;   // a conversion where 300 doesn't fit: `c` is 44
+      |                   ^^^
+[exit 1]
+

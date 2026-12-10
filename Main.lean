@@ -418,6 +418,12 @@ def oracleDoc :=
 
 def quietDoc := "Don't print the lines `[diva] ...` that say what diva is doing."
 
+def unsignedDoc :=
+  "With `diva c`: an `unsigned` overflow is a failure, instead of wrapping around."
+
+def conversionDoc :=
+  "With `diva c`: a conversion to an integer type where the value doesn't fit is a failure."
+
 def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
 
@@ -460,6 +466,8 @@ def printCmd (l : Lang) : Cmd :=
   FLAGS:
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -477,6 +485,8 @@ def runCmd (l : Lang) : Cmd :=
     fuel : Nat; fuelDoc
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -500,6 +510,8 @@ def analyzeCmd (l : Lang) : Cmd :=
     timeout : Nat; timeoutDoc
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -520,6 +532,8 @@ def optCmd (l : Lang) : Cmd :=
     o, output : String; "With `--cert`, the certificate file to write. By default `<name>.lean` for `<name>.ml`, `opt.lean` for `-`."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -537,6 +551,8 @@ def hintsCmd (l : Lang) : Cmd :=
     entry : Array String; entryDoc
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -557,6 +573,8 @@ def certCmd (l : Lang) : Cmd :=
     o, output : String; "The certificate file to write. By default `<name>.lean` for `<name>.ml`, `cert.lean` for `-`."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -584,6 +602,8 @@ def proveCmd (l : Lang) : Cmd :=
     timeout : Nat; timeoutDoc
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -610,6 +630,8 @@ def specCmd (l : Lang) : Cmd :=
     lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -636,6 +658,8 @@ def synthCmd (l : Lang) : Cmd :=
     lean : String; "The Lean file of the proof to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -667,6 +691,8 @@ def verifyCmd (l : Lang) : Cmd :=
     lean : String; "The Lean file of the proofs to write (by default, in a temporary folder)."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     file : String; verifyFileHelp
     ...more : String; moreHelp
@@ -685,6 +711,8 @@ def equivCmd : Cmd := `[Cli|
     o, output : String; "The file to write. By default `equiv.lean`."
     quiet; quietDoc
     "clang-args" : String; clangArgsDoc
+    "unsigned-overflow-check"; unsignedDoc
+    "conversion-check"; conversionDoc
   ARGS:
     first : String; "The first program."
     second : String; "The second program."

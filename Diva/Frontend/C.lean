@@ -14,8 +14,9 @@ does. The program is the functions of the file, then the body of `main`.
 
 The C that is supported, so far: functions on integers, locals, global
 variables, arrays of `int`s, assignments, `if`, loops, `return`, `break`, `continue`, and
-integer expressions. A signed overflow is a runtime error, and unsigned integers wrap
-around. Anything else is rejected, with its position.
+integer expressions. A signed overflow is a runtime error. Unsigned integers wrap around,
+and so do conversions, unless `Checks` asks to check them. Anything else is rejected,
+with its position.
 -/
 
 namespace Diva.C
@@ -118,8 +119,17 @@ structure Local where
   name : String
   ty : Option IntType
 
+/-- The checks of operations that C defines but that are often bugs. Off by default. -/
+structure Checks where
+  /-- `--unsigned-overflow-check`: an `unsigned` overflow fails, instead of wrapping. -/
+  unsigned : Bool := false
+  /-- `--conversion-check`: a conversion to a type where the value doesn't fit fails. -/
+  conversion : Bool := false
+
 /-- What the code can refer to. -/
 structure Env where
+  /-- The checks asked for on the command line. -/
+  checks : Checks := {}
   /-- The locals and the global arrays in scope, by the id of their declaration. -/
   locals : List (DeclId × Local) := []
   /-- The global variables other than arrays, by id, with their name. The global variable
@@ -140,7 +150,7 @@ def arith : String → Option BinOp
   | _ => none
 
 /-- `e`, the operation `op` of the node `t`, with the check that its result fits in the
-    signed type `ty` (`Overflow.wrap`): a signed overflow is undefined behaviour in C. -/
+    type `ty` (`Overflow.wrap`): a signed overflow is undefined behaviour in C. -/
 def checked (t : Json) (ty : IntType) (op : BinOp) (e : Src.LExpr) : Src.LExpr :=
   if Overflow.mayOverflow op then Overflow.wrap ty e (span t) else e
 
@@ -237,19 +247,24 @@ def modulo (t : Json) (n : Nat) (lo : Int) (e : Src.LExpr) : Src.LExpr :=
   let sum := node t (.binop .add e.expr m.expr) [e, m]
   node t (.binop .mod sum.expr m.expr) [sum, m]
 
-/-- `a op b` in the type `ty`: checked if `ty` is signed, else modulo `2^n`. -/
-def arithOp (t : Json) (ty : IntType) (op : BinOp) (a b : Src.LExpr) : Src.LExpr :=
+/-- `a op b` in the type `ty`: checked if `ty` is signed or `checks.unsigned`, else modulo
+    `2^n`. -/
+def arithOp (checks : Checks) (t : Json) (ty : IntType) (op : BinOp) (a b : Src.LExpr) :
+    Src.LExpr :=
   let e := node t (.binop op a.expr b.expr) [a, b]
   if ty.signed then
     if op == .mod then remChecked t ty a b else checked t ty op e
   else if op == .div || op == .mod then e
+  else if checks.unsigned then checked t ty op e
   else modulo t ty.bits (-ty.max) e
 
-/-- `e` converted from `src` to `dst`: modulo `2^n`, then, if `dst` is signed, a value above
+/-- `e` converted from `src` to `dst`. With `checks.conversion`, a value that doesn't fit in
+    `dst` fails. Else it is taken modulo `2^n`, then, if `dst` is signed, a value above
     its `max` is `e - 2^n`, as in clang and gcc. -/
-def convert (t : Json) (src dst : IntType) (e : Src.LExpr) : Src.LExpr :=
+def convert (checks : Checks) (t : Json) (src dst : IntType) (e : Src.LExpr) : Src.LExpr :=
   -- every value of `src` fits in `dst`
   if dst.min ≤ src.min && src.max ≤ dst.max then e
+  else if checks.conversion then Overflow.wrap dst e (span t)
   else
     let m : Int := 2 ^ dst.bits
     let u := if 0 ≤ src.min && src.max < m then e else modulo t dst.bits src.min e
@@ -324,16 +339,16 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     let src := intType? (qualType a)
     match str t "castKind", src with
     | some "LValueToRValue", _ | some "NoOp", _ => expr env a
-    | some "IntegralCast", some src => return convert t src ty (← expr env a)
+    | some "IntegralCast", some src => return convert env.checks t src ty (← expr env a)
     | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
   | "BinaryOperator", [a, b] =>
     match arith ((str t "opcode").getD "") with
-    | some op => return arithOp t ty op (← expr env a) (← expr env b)
+    | some op => return arithOp env.checks t ty op (← expr env a) (← expr env b)
     | none => unsupported t s!"the operator `{(str t "opcode").getD ""}`"
   | "UnaryOperator", [a] =>
     match str t "opcode" with
     | some "+" => expr env a
-    | some "-" => return arithOp t ty .sub (int t 0) (← expr env a)
+    | some "-" => return arithOp env.checks t ty .sub (int t 0) (← expr env a)
     | op => unsupported t s!"the operator `{op.getD ""}`"
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
@@ -501,12 +516,13 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
     let lt ← typeOf (qualType l)
     let ct ← typeOf (((field t "computeResultType").bind (str · "qualType")).getD "")
     let r ← expr env r
-    assign l fun v => convert t ct lt (arithOp t ct o (convert t lt ct v) r)
+    assign l fun v =>
+      convert env.checks t ct lt (arithOp env.checks t ct o (convert env.checks t lt ct v) r)
   | "UnaryOperator", some op, [l] =>
     if op == "++" || op == "--" then
       let o := if op == "++" then BinOp.add else .sub
       let lt ← typeOf (qualType l)
-      assign l fun v => arithOp t lt o v (int t 1)
+      assign l fun v => arithOp env.checks t lt o v (int t 1)
     else return letin t "_" (← expr env t) (← k env)
   | "CallExpr", _, _ => return letin t "_" (← call env t) (← k env)
   | _, _, _ => return letin t "_" (← expr env t) (← k env)
@@ -1074,13 +1090,14 @@ where
     `--entry`). The global variables, the functions, then the body of `main` if there is
     one. `main` is the program, not a function, so that `prove` proves that its body
     doesn't fail. Each file of the program is given by its name, the byte of `src` where it
-    starts, and its clang tree. `src` is the text of the program, for the contracts. -/
-def translate (tus : List (String × Nat × Json)) (src : String) :
+    starts, and its clang tree. `src` is the text of the program, for the contracts.
+    `checks` are the checks asked for on the command line. -/
+def translate (tus : List (String × Nat × Json)) (src : String) (checks : Checks := {}) :
     M (List (Src.Item × Loc) × List TypeHint) := do
   let mut items := #[]
   -- the global variables, as items, and as names in scope
   let mut vars := #[]
-  let mut globals : Env := {}
+  let mut globals : Env := { checks }
   let mut types := #[]
   let mut main : Option (Src.LExpr × Src.ItemInfo) := none
   -- the declarations of each file, with the byte where the file starts

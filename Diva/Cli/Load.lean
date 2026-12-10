@@ -335,12 +335,19 @@ def entries (l : Lang) (p : Parsed) : IO (List String) := do
     if c.library then return c.entries
   return []
 
+/-- The checks of the C frontend that the flags `--unsigned-overflow-check` and
+    `--conversion-check` ask for. -/
+def cChecks (p : Parsed) : C.Checks :=
+  { unsigned := p.hasFlag "unsigned-overflow-check", conversion := p.hasFlag "conversion-check" }
+
 /-- The C program of the files `files`, read by clang, then translated by DIVA's C
     frontend (`C.translate`). clang reads each file separately, with its flags. `extra` are
     more arguments for clang (`--clang-args`). A translation error is given as a reader that fails, so
-    that it has the position of the code in the file. -/
+    that it has the position of the code in the file. `checks` are the checks of
+    `--unsigned-overflow-check` and `--conversion-check` (`cChecks`). -/
 def cReader (files : List CFile) (extra : List String := []) (entries : List String := [])
-    (chosen : List Nat := []) : IO (Except String (Reader × List TypeHint)) := do
+    (chosen : List Nat := []) (checks : C.Checks := {}) :
+    IO (Except String (Reader × List TypeHint)) := do
   if files.any (·.path == "-") then throw (IO.userError "`diva c` needs a file, not `-`")
   let noClang := IO.userError
     "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
@@ -376,7 +383,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     else indices.filter fun i => defines "main" i || entries.any (defines · i)
   let needed := if starts.isEmpty then tus.toList
     else (C.neededFiles trees starts).filterMap (tus[·]?)
-  match C.translate needed sm.text with
+  match C.translate needed sm.text checks with
   | .ok (items, types) => return .ok (fun _ => .ok items, types)
   | .error (sp, msg) => return .ok (fun _ => .error { pos := some sp.start, msg }, [])
 
@@ -425,6 +432,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     let files := paths.zipWith (fun path f => { f with path }) fs
     let chosen ← if (← projectFile .c p).isSome then chosenFiles p fs else pure []
     cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (← entries .c p) chosen
+      (cChecks p)
   | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
 
 /-- How the commands read the files `paths` (`readerAt`). An error of the frontend stops
@@ -491,7 +499,7 @@ def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) 
   let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
   let r ← match l with
     | .diva => pure (.ok (parseItemsLoc, []))
-    | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty))
+    | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty)) (checks := cChecks p)
     | .ocaml => ocamlReader [{ path }]
     | .rust => rustReader [path]
   match r with
