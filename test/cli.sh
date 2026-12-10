@@ -8,7 +8,8 @@
 # `<name>.out` is created. `--update` rewrites all of them.
 #
 # A test's folder may also have a file `commands`, with more commands to run, one per
-# line, and scripts `*.sh` that these commands use. In `test/c/`, the other `.c` files of
+# line, and scripts `*.sh` and Rust files `*.rs` that these commands use, such as the
+# second program of `equiv`. In `test/c/`, the other `.c` files of
 # the folder are more files of the program: each command gets them after `<name>.c`. The
 # headers `*.h` of the folder are copied too. DIVA reads the header `x.h` of each file
 # `x.c`. If the folder has a `compile_commands.json`, each command gets it instead of the
@@ -118,7 +119,7 @@ one() {
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
   if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/*.mli "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
   if [ "$prefix" = "rust " ]; then cp "$dir"/*.rs "$dir"/Cargo.toml "$work" 2>/dev/null; fi
-  cp "$dir"/commands "$dir"/*.sh "$work" 2>/dev/null
+  cp "$dir"/commands "$dir"/*.sh "$dir"/*.rs "$work" 2>/dev/null
   # the subfolders: the libraries of a dune project, or the modules of a crate
   for d in "$dir"/*/; do if [ -d "$d" ]; then cp -r "$d" "$work"; fi; done
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"

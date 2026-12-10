@@ -5,8 +5,8 @@ import Diva.Cli.Load
 /-!
 The command-line interface of `diva` (untrusted).
 
-Trusted: with `--check`, `writeAndCheck` prints "checked by Lean" only when Lean accepts
-the file and its theorems use only the standard axioms (`runLean`).
+Trusted: with `--check`, `writeAndCheck` and `runEquiv` print "checked by Lean" only when
+Lean accepts the file and its theorems use only the standard axioms (`runLean`).
 -/
 
 open Diva Diva.Load Cli
@@ -227,6 +227,28 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     let check := ParseProof.check (← proofEnv)
     runWith' l (Commands.proveOracle l (← oracleOf p (cmd.as! String)) lean check (rounds p)
       (read := ← reader l p)) p
+
+/-- `diva equiv`: write a Lean file stating that the function `--fn` gives the same
+    results in the two programs. With `--check`, also run Lean on it. -/
+def runEquiv (p : Parsed) : IO UInt32 := do
+  let some fn := (p.flag? "fn").map (·.as! String)
+    | do IO.eprintln "error: `equiv` needs the function to compare: `--fn f`"; return 1
+  let (l, smA, readA) ← fileProgram p (p.positionalArg! "first" |>.as! String)
+  let (_, smB, readB) ← fileProgram p (p.positionalArg! "second" |>.as! String)
+  let r := Commands.equiv fn (smA, readA) (smB, readB) l
+  for line in r.err do IO.eprintln line
+  if r.code != 0 then return r.code
+  let output := ((p.flag? "output").map (·.as! String)).getD "equiv.lean"
+  IO.FS.writeFile output ("\n".intercalate r.out)
+  IO.println s!"wrote {output}"
+  if !p.hasFlag "check" then return 0
+  match ← runLean p output with
+  | none =>
+    IO.println s!"checked by Lean: `{fn}` gives the same results in both programs"
+    return 0
+  | some errors =>
+    IO.print errors
+    return 1
 
 /-- For `spec` and `synth`: write the file of `diva prove` to `--lean`, or to a
     temporary folder, and run Lean on it. -/
@@ -647,6 +669,24 @@ def verifyCmd (l : Lang) : Cmd :=
     ...more : String; moreHelp
 ]
 
+/-- `equiv`: two programs, each in the language of its extension (`langOf`). -/
+def equivCmd : Cmd := `[Cli|
+  equiv VIA runEquiv;
+  "Write a Lean file stating that the function `--fn` gives the same results in both \
+   programs: their `requires` are equivalent, and on these arguments neither fails and the \
+   results are equal. The language of each file comes from its extension. The function \
+   can't be recursive."
+  FLAGS:
+    fn : String; "The function to compare (required)."
+    check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
+    o, output : String; "The file to write. By default `equiv.lean`."
+    quiet; quietDoc
+    "clang-args" : String; clangArgsDoc
+  ARGS:
+    first : String; "The first program."
+    second : String; "The second program."
+]
+
 def ocamlCmd : Cmd :=
   let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .ocaml,
     printCmd .ocaml, analyzeCmd .ocaml, optCmd .ocaml, hintsCmd .ocaml, certCmd .ocaml,
@@ -732,6 +772,7 @@ def divaCmd : Cmd :=
     spec;
     synth;
     verify;
+    equivCmd;
     ocamlCmd;
     cCmd;
     rustCmd

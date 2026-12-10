@@ -397,6 +397,7 @@ int inc(int x);
 | `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
 | `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
+| `diva equiv --fn f A B` | write a Lean file proving that `f` gives the same results in the programs `A` and `B`, such as a C function and its Rust port: both accept the same arguments (their `requires` are equivalent), and on these arguments neither fails and the results are equal. The language of each file comes from its extension. `f` can't be recursive yet |
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts and loop invariants, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
 | `diva verify FILE` | run `analyze`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
@@ -469,6 +470,8 @@ A result of DIVA is correct if the trusted parts are correct:
 - the printing of the program and of its contracts into Lean
   ([Cert.lean](Diva/Verify/Cert.lean), [Prove.lean](Diva/Verify/Prove.lean)): the
   theorems are about the printed program;
+- [Equiv.lean](Diva/Transform/Equiv.lean), which builds the function that `equiv` proves:
+  it compares the two bodies;
 - [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on
   every argument that satisfies its `requires`;
 - [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
@@ -520,8 +523,11 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   proposes a fix of the code. DIVA keeps it only if Lean then proves the contract.
 - Use `lean-fmt` (and/or other tools) to format source code
 - Records (structs, objects) in the core language.
+- `diva equiv`: recursive functions and loops (relational contracts and invariants), calls
+  of functions without a contract in the two bodies, and whole programs.
 - New frontends: Python (dicts, objects), Go (records, a memory model), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
+- Verify/Analyze programs using multiple languages.
 
 ## License
 

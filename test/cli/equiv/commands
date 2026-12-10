@@ -1,0 +1,3 @@
+equiv --fn clamp --check -o equiv_clamp.lean clamp.rs
+equiv --fn clamp --check -o equiv_unchecked.lean unchecked.rs
+equiv --fn nope clamp.rs

@@ -8,6 +8,7 @@ import Diva.Verify.Prove
 import Diva.Verify.SpecOfHints
 import Diva.Oracle.Oracle
 import Diva.Transform.Entries
+import Diva.Transform.Equiv
 import Diva.Oracle.ProveOracle
 import Diva.Oracle.ContractOracle
 import Diva.Oracle.SynthOracle
@@ -26,6 +27,7 @@ so tests can check them. `Main` parses the arguments, reads the file and prints.
 - `cert`: a Lean proof that the program can't fail.
 - `prove`: a Lean proof that the functions meet their contracts. With an LLM
   (`proveOracle`), it completes the proofs that Lean rejects.
+- `equiv`: a Lean proof that a function gives the same results in two programs.
 - `spec` (`specOracle`): an LLM writes the missing contracts.
 - `synth` (`synthOracle`): an LLM writes the bodies of the stubs (`assert false`).
 
@@ -257,6 +259,23 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
     match Prove.file items (inferred := inferred) (l := l) with
     | .ok o => { out := [o.text] }
     | .error msg => { err := [msg], code := 1 }
+
+/-- The Lean file of `equiv`, or the error to print. -/
+def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) : Except Result String := do
+  let fail (msg : String) : Result := { err := [msg], code := 1 }
+  let isA ← (a.2 a.1.text).mapError (parseError a.1)
+  let isB ← (b.2 b.1.text).mapError (parseError b.1)
+  let p ← (programOf (isA ++ isB)).mapError (fail ·.msg)
+  let items ← (Equiv.product fn isA.length p).mapError fail
+  return (← (Prove.file items (l := l)).mapError fail).text
+
+/-- `diva equiv`: the Lean file that proves that the function `fn` gives the same results
+    in the programs `a` and `b`, each read by its reader (`Equiv.product`). `l` is the
+    language of `a`, for the messages. -/
+def equiv (fn : String) (a b : SourceMap × Reader) (l : Lang := .diva) : Result :=
+  match equivFile fn a b l with
+  | .ok text => { out := [text] }
+  | .error r => r
 
 /-- When Lean rejects the file of `prove` with `errors`: the file of the
     `Prove.clauseChecks` of the functions whose proof fails. -/

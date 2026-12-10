@@ -101,3 +101,15 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
 #guard run (fuel := 1000) "let f x = x\n(*@ r = f y\n    requires y >= 0 *)\n;; f (0 - 1)" ==
   { err := ["runtime error: assertion failed"], code := 1 }
 #guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f 2" == { out := ["2"] }
+
+-- `equiv`: the product `f_equiv` compares the two bodies, with the `requires` of the
+-- first program. Lean checks it (`test/cli/equiv`).
+#guard (equiv "f" ("let f x = x + x\n(*@ requires x >= 0 *)", parseItemsLoc)
+  ("let f y = 2 * y", parseItemsLoc)).code == 0
+#guard equiv "g" ("let f x = x", parseItemsLoc) ("let f y = y", parseItemsLoc) ==
+  { err := ["the first program has no function `g` that isn't recursive"], code := 1 }
+#guard equiv "f" ("let f x = x", parseItemsLoc) ("let rec f y = f y", parseItemsLoc) ==
+  { err := ["the second program has no function `f` that isn't recursive"], code := 1 }
+#guard equiv "f" ("let f x = x", parseItemsLoc) ("let f x y = x", parseItemsLoc) == {
+  err := ["`f` doesn't have the same number of parameters in the two programs: 1 in the first, 2 in the second"],
+  code := 1 }

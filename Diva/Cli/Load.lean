@@ -475,4 +475,27 @@ def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     integers have no bound. -/
 def reader (l : Lang) (p : Parsed) : IO Reader := return (← fileReader l p).1
 
+/-- The language of the file `path`, from its extension: `.c`, `.ml`, `.rs`, else DIVA's
+    syntax. -/
+def langOf (path : String) : Lang :=
+  match (System.FilePath.mk path).extension with
+  | some "c" => .c
+  | some "ml" => .ocaml
+  | some "rs" => .rust
+  | _ => .diva
+
+/-- The file `path` alone, as a program in its language (`langOf`): its language, its
+    text and its reader. For `equiv`, which reads two programs. -/
+def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) := do
+  let l := langOf path
+  let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
+  let r ← match l with
+    | .diva => pure (.ok (parseItemsLoc, []))
+    | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty))
+    | .ocaml => ocamlReader [{ path }]
+    | .rust => rustReader [path]
+  match r with
+  | .ok (read, _) => return (l, .ofFile path (← readSource path), read)
+  | .error msg => frontendExit msg
+
 end Diva.Load
