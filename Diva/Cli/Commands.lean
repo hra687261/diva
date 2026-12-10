@@ -261,20 +261,31 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
     | .error msg => { err := [msg], code := 1 }
 
 /-- The Lean file of `equiv`, or the error to print. -/
-def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) : Except Result String := do
+def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) :
+    Except Result (Prove.Output × Equiv.Product) := do
   let fail (msg : String) : Result := { err := [msg], code := 1 }
   let isA ← (a.2 a.1.text).mapError (parseError a.1)
   let isB ← (b.2 b.1.text).mapError (parseError b.1)
   let p ← (programOf (isA ++ isB)).mapError (fail ·.msg)
-  let items ← (Equiv.product fn isA.length p).mapError fail
-  return (← (Prove.file items (l := l)).mapError fail).text
+  let prod ← (Equiv.product fn isA.length p).mapError fail
+  return (← (Prove.file prod.items (l := l)).mapError fail, prod)
+
+/-- The lines printed before Lean's `errors` on the file `o` of `equiv`: what each
+    function of `prod` with an error means. -/
+def equivNotes (fn : String) (o : Prove.Output) (prod : Equiv.Product) (errors : String) :
+    List String :=
+  let failing := ProveOracle.failing o errors
+  (if failing.contains prod.equiv then
+    [s!"`{fn}` may fail or give different results in the two programs"] else []) ++
+  (if prod.requires.any failing.contains then
+    ["the `requires` of the two programs differ"] else [])
 
 /-- `diva equiv`: the Lean file that proves that the function `fn` gives the same results
     in the programs `a` and `b`, each read by its reader (`Equiv.product`). `l` is the
     language of `a`, for the messages. -/
 def equiv (fn : String) (a b : SourceMap × Reader) (l : Lang := .diva) : Result :=
   match equivFile fn a b l with
-  | .ok text => { out := [text] }
+  | .ok (o, _) => { out := [o.text] }
   | .error r => r
 
 /-- When Lean rejects the file of `prove` with `errors`: the file of the

@@ -235,11 +235,13 @@ def runEquiv (p : Parsed) : IO UInt32 := do
     | do IO.eprintln "error: `equiv` needs the function to compare: `--fn f`"; return 1
   let (l, smA, readA) ← fileProgram p (p.positionalArg! "first" |>.as! String)
   let (_, smB, readB) ← fileProgram p (p.positionalArg! "second" |>.as! String)
-  let r := Commands.equiv fn (smA, readA) (smB, readB) l
-  for line in r.err do IO.eprintln line
-  if r.code != 0 then return r.code
+  let (o, prod) ← match Commands.equivFile fn (smA, readA) (smB, readB) l with
+    | .ok r => pure r
+    | .error r => do
+      for line in r.err do IO.eprintln line
+      return r.code
   let output := ((p.flag? "output").map (·.as! String)).getD "equiv.lean"
-  IO.FS.writeFile output ("\n".intercalate r.out)
+  IO.FS.writeFile output o.text
   IO.println s!"wrote {output}"
   if !p.hasFlag "check" then return 0
   match ← runLean p output with
@@ -247,6 +249,7 @@ def runEquiv (p : Parsed) : IO UInt32 := do
     IO.println s!"checked by Lean: `{fn}` gives the same results in both programs"
     return 0
   | some errors =>
+    for line in Commands.equivNotes fn o prod errors do IO.println line
     IO.print errors
     return 1
 

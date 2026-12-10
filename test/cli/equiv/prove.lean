@@ -34,13 +34,16 @@ theorem clamp₉_body : clamp₉_fn.BodyOk .none [clamp₉_fn] := by
 theorem clamp₉_correct : clamp₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp₉_fn]) (.cons .nil clamp₉_body) (by simp)
 
+/-- `twice`, which has no contract. -/
+def twice₁₂_val : Value := .clos [] ⟨11, "x"⟩ (.binop .add (.var ⟨11, "x"⟩) (.var ⟨11, "x"⟩)) [(⟨9, "clamp"⟩, clamp₉_fn.clos)]
+
 /-- The proof obligation of the top-level expression `(((clamp 5) 0) 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [clamp₉_fn] (.app (.app (.app (.var ⟨9, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨9, "clamp"⟩, clamp₉_fn.clos)] μ := by
-  simp [clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+    wp .none [clamp₉_fn] (.app (.app (.app (.var ⟨9, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨12, "twice"⟩, twice₁₂_val), (⟨9, "clamp"⟩, clamp₉_fn.clos)] μ := by
+  simp [twice₁₂_val, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(((clamp 5) 0) 10)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.app (.app (.var ⟨9, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨9, "clamp"⟩, clamp₉_fn.clos)] μ :=
+theorem top1_safe (μ : Store) : Holds (.app (.app (.app (.var ⟨9, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨12, "twice"⟩, twice₁₂_val), (⟨9, "clamp"⟩, clamp₉_fn.clos)] μ :=
   Holds.of_wp (S := .none) (Γ := [clamp₉_fn]) (.cons .nil clamp₉_body) (top1_wp μ)

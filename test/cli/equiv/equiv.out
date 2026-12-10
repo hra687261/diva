@@ -14,6 +14,7 @@ $ diva hints equiv.ml
 x#6 : 5
 lo#7 : 0
 hi#8 : 10
+x#11 : ⊥
 [exit 0]
 
 $ diva cert --check equiv.ml
@@ -37,7 +38,9 @@ checked by Lean: `clamp` gives the same results in both programs
 $ diva equiv --fn clamp --check -o equiv_unchecked.lean unchecked.rs equiv.ml
 [diva] running Lean on equiv_unchecked.lean
 wrote equiv_unchecked.lean
-equiv_unchecked.lean:61:12: error: omega could not prove the goal:
+`clamp` may fail or give different results in the two programs
+the `requires` of the two programs differ
+equiv_unchecked.lean:64:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -49,7 +52,7 @@ where
  a := x₆
  b := lo₇
  c := hi₈
-equiv_unchecked.lean:89:12: error: omega could not prove the goal:
+equiv_unchecked.lean:92:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -63,5 +66,31 @@ where
 
 $ diva equiv --fn nope clamp.rs equiv.ml
 the first program has no function `nope` that isn't recursive
+[exit 1]
+
+$ diva equiv --fn twice --check -o equiv_twice.lean twice.rs equiv.ml
+[diva] running Lean on equiv_twice.lean
+wrote equiv_twice.lean
+`twice` may fail or give different results in the two programs
+equiv_twice.lean:63:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  4611686018427387904 ≤ a ≤ 9223372036854775807
+where
+ a := x₆
+equiv_twice.lean:63:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  2305843009213693952 ≤ a ≤ 9223372036854775807
+where
+ a := x₆
+equiv_twice.lean:63:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ a ≤ -2305843009213693953
+where
+ a := x₆
+equiv_twice.lean:63:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ a ≤ -4611686018427387905
+where
+ a := x₆
 [exit 1]
 

@@ -16,6 +16,12 @@ contracts:
 
 The `ensures` aren't needed: equal results say more.
 
+On the arguments that satisfy the `requires` of `A`:
+- Neither body fails. Two failures don't count as equal results.
+- A body that never returns proves nothing (partial correctness).
+- An overflow is a failure, at the bound of each side.
+- `B` runs in the store that `A` leaves.
+
 Trusted: the product. A wrong product gives a theorem about other functions.
 
 `f` can't be recursive yet: `prove` would use its contract, not its body.
@@ -32,9 +38,15 @@ def findFn (fn : String) (items : List Item) :
       if f.name == fn && !xs.isEmpty then some (f, xs, body, sp, info) else none
     | _ => none
 
+/-- The items given to `prove`, and the names of the three functions that `product` adds. -/
+structure Product where
+  items : List Item
+  equiv : Var
+  requires : List Var
+
 /-- The functions of `p` with the three functions of the top of the file added. The first
     `nA` items of `p` are those of `A`, the rest those of `B`. -/
-def product (fn : String) (nA : Nat) (p : Program) : Except String (List Item) := do
+def product (fn : String) (nA : Nat) (p : Program) : Except String Product := do
   let items := p.items.map (·.1)
   let some (_, xs, bodyA, spA, infoA) := findFn fn (items.take nA)
     | throw s!"the first program has no function `{fn}` that isn't recursive"
@@ -70,7 +82,10 @@ def product (fn : String) (nA : Nat) (p : Program) : Except String (List Item) :
       (some { result := r, requires := src, ensures := dst, kinds })
       { infoA with result := none, invariants := [], loops := [], joins := [], bareLoops := [] }
   let decls := items.filter fun | .decl .. => true | .expr .. => false
-  return decls ++ [equiv, implies 2 s!"{fn}_requires_a_b" reqA reqB,
-    implies 3 s!"{fn}_requires_b_a" reqB reqA]
+  return {
+    items := decls ++ [equiv, implies 2 s!"{fn}_requires_a_b" reqA reqB,
+      implies 3 s!"{fn}_requires_b_a" reqB reqA]
+    equiv := fresh 1 s!"{fn}_equiv"
+    requires := [fresh 2 s!"{fn}_requires_a_b", fresh 3 s!"{fn}_requires_b_a"] }
 
 end Diva.Equiv
