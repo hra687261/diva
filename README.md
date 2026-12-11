@@ -435,7 +435,7 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   In C, each `int` operation checks that its result fits in 32 bits, locals and loops
   are translated in continuation-passing style, and contracts are read by
   [Acsl.lean](Diva/Frontend/Acsl.lean). It supports functions on integers, with `if`, loops,
-  calls, recursion, global variables and arrays: no pointers or structs yet.
+  calls, recursion, global variables, arrays and structs: no pointers yet.
 - **Abstract interpretation** ([AbsInt/](Diva/AbsInt)): an untrusted inference finds
   hints (intervals, kinds of values, function summaries). A checker, proved sound,
   checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
@@ -499,7 +499,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 
 ## TODO
 
-- C: array parameters, pointers, structs, `switch`.
+- C: array parameters, pointers, global structs, `switch`.
 - C: mutual recursion.
 - C: bitwise operators and shifts (`&`, `|`, `^`, `~`, `<<`, `>>`) and `typedefs`.
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays

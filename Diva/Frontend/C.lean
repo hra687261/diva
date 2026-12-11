@@ -85,7 +85,8 @@ partial def relocate (n base : Nat) : Json → Json
   | .obj kvs => Json.mkObj (kvs.toList.map fun (k, v) => (k,
     match k, v.getNat?.toOption, v.getStr?.toOption.bind hexNat? with
     | "offset", some off, _ => .num (off + base)
-    | "id", _, some id => .str ("0x" ++ String.ofList (Nat.toDigits 16 (relocateId n id)))
+    | "id", _, some id | "referencedMemberDecl", _, some id =>
+      .str ("0x" ++ String.ofList (Nat.toDigits 16 (relocateId n id)))
     | _, _, _ => relocate n base v))
   | .arr ts => .arr (ts.map (relocate n base))
   | t => t
@@ -113,11 +114,16 @@ structure Annot where
   /-- The invariants of the annotation. -/
   invariants : List Src.Term
 
-/-- A local or a global array: its name in the core language, and its type (`none` for an
-    array). -/
+/-- The type of a local (integer, array of `int`s, or a struct). -/
+inductive CType where
+  | int (t : IntType)
+  | array
+  | struct
+
+/-- A local or a global array: its name in the core language, and its type. -/
 structure Local where
   name : String
-  ty : Option IntType
+  ty : CType
 
 /-- The checks of operations that C defines but that are often bugs. Off by default. -/
 structure Checks where
@@ -141,6 +147,8 @@ structure Env where
   fns : List String := []
   /-- The annotations in the body of the function (`loopAnnots`). -/
   annots : List Annot := []
+  /-- The fields of each struct, by struct type (`struct P`): their id and their type. -/
+  structs : List (String × List (DeclId × String)) := []
 -- TODO: list should probably be replaced by maps/patricia-trees
 
 /-- The operator of the C operator `op`, on `int`s. -/
@@ -309,6 +317,63 @@ def deref (t : Json) (x : String) : Src.LExpr :=
   let r : Src.LExpr := ⟨.var x, .leaf (span t)⟩
   node t (.deref r.expr) [r]
 
+/-! ## Structs
+
+A struct is a tuple of its fields, as in the OCaml frontend: `{1, 2}` is `%2 [1; 2]`.
+`p.y = v;` is `let p = %2 [p.x; v]`. -/
+
+/-- The index of the field `id`, and the number of fields of its struct. -/
+def Env.field? (env : Env) (id : DeclId) : Option (Nat × Nat) :=
+  env.structs.findSome? fun (_, fs) => (fs.findIdx? (·.1 == id)).map (·, fs.length)
+
+/-- The index of the field read by `t` (`e.a`), and the number of fields of its struct. -/
+def member? (env : Env) (t : Json) : M (Nat × Nat) := do
+  if (field t "isArrow").bind (·.getBool?.toOption) == some true then
+    unsupported t "`->` (no pointers yet)"
+  match ((str t "referencedMemberDecl").bind hexNat?).bind env.field? with
+  | some f => return f
+  | none => unsupported t "this field"
+
+/-- The struct with the fields `vs`. -/
+def tuple (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
+  let nil : Src.LExpr := ⟨.nil, .leaf (span t)⟩
+  let l := vs.foldr (fun v l => node t (.cons v.expr l.expr) [v, l]) nil
+  node t (.ctor s!"%{vs.length}" l.expr) [l]
+
+/-- The field `i` of the struct `v` of `n` fields. The `assert false` cases never run. -/
+def fieldOf (t : Json) (v : Src.LExpr) (i n : Nat) : Src.LExpr :=
+  let bad := node t (.assert (.bool false)) []
+  let l : Src.LExpr := ⟨.var "%l", .leaf (span t)⟩
+  -- the element `j` of `%l`
+  let rec nth : Nat → Src.LExpr
+    | 0 => node t (.matchList l.expr bad.expr "%h" "_" (.var "%h")) [l, bad, ⟨.var "%h", .leaf (span t)⟩]
+    | j + 1 => let r := nth j; node t (.matchList l.expr bad.expr "_" "%l" r.expr) [l, bad, r]
+  let get := nth i
+  node t (.ctorCase v.expr s!"%{n}" "%l" get.expr bad.expr) [v, get, bad]
+
+/-- The default value of the type `ty`: `0`, or a struct of zeros. -/
+partial def zeroOf (env : Env) (t : Json) (ty : String) : M Src.LExpr := do
+  if (intType? ty).isSome then return int t 0
+  match env.structs.lookup ty with
+  | some fs => return tuple t (← fs.mapM fun (_, fty) => zeroOf env t fty)
+  | none => unsupported t s!"the type `{ty}`"
+
+/-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
+partial def memberPath (env : Env) (l : Json) : M (Json × List (Nat × Nat)) := do
+  match kind l, inner l with
+  | "MemberExpr", [a] =>
+    let f ← member? env l
+    let (x, fs) ← memberPath env a
+    return (x, f :: fs)
+  | "ParenExpr", [a] => memberPath env a
+  | _, _ => return (l, [])
+
+/-- The struct `v` with `f v.a.b` in place of `v.a.b`, for the fields `fs` of `memberPath`. -/
+def setPath (t : Json) (f : Src.LExpr → Src.LExpr) : List (Nat × Nat) → Src.LExpr → Src.LExpr
+  | [], v => f v
+  | (i, n) :: fs, v => setPath t (fun s => tuple t ((List.range n).map fun j =>
+      if j == i then f (fieldOf t s j n) else fieldOf t s j n)) fs v
+
 mutual
 
 /-- The expression `t`, of type `int` or `unsigned int`. `env` gives the names in scope. -/
@@ -327,6 +392,11 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | some v => return int t v
     | none => unsupported t "this character"
   | "ParenExpr", [a] => expr env a
+  | "ExprWithCleanups", [a] => expr env a
+  -- `e.a`, a field of the struct `e`
+  | "MemberExpr", [a] =>
+    let (i, n) ← member? env t
+    return fieldOf t (← sexpr env a) i n
   | "DeclRefExpr", [] =>
     match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
     | some x => return ⟨.var x, .leaf (span t)⟩
@@ -369,8 +439,34 @@ partial def call (env : Env) (t : Json) : M Src.LExpr := do
   let some f := calleeName callee | unsupported callee "a call of this (only of a function)"
   unless env.fns.contains f do
     unsupported callee s!"a call of `{f}`, which isn't defined in the file"
-  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (expr env)
+  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (value env)
   return args.foldl (fun g a => node t (.app g.expr a.expr) [g, a]) ⟨.var f, .leaf (span callee)⟩
+
+/-- The expression `t`, whose type is a struct (`Env.structs`). -/
+partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
+  match kind t, inner t with
+  | "ParenExpr", [a] | "ExprWithCleanups", [a] | "MaterializeTemporaryExpr", [a] => sexpr env a
+  | "ImplicitCastExpr", [a] =>
+    match str t "castKind" with
+    | some "LValueToRValue" | some "NoOp" => sexpr env a
+    | _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
+  | "DeclRefExpr", [] =>
+    match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
+    | some x => return ⟨.var x, .leaf (span t)⟩
+    | none => unsupported t "this struct (only a local or a parameter)"
+  | "MemberExpr", [a] =>
+    let (i, n) ← member? env t
+    return fieldOf t (← sexpr env a) i n
+  | "CallExpr", _ => call env t
+  -- `{1, 2}`: clang gives every field, in order
+  | "InitListExpr", es => return tuple t (← es.mapM (value env))
+  | "ImplicitValueInitExpr", [] => zeroOf env t (qualType t)
+  | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← sexpr env a) (← sexpr env b)
+  | k, _ => unsupported t s!"this expression ({k})"
+
+/-- The expression `t`: a struct (`sexpr`) or an integer (`expr`). -/
+partial def value (env : Env) (t : Json) : M Src.LExpr :=
+  if (env.structs.lookup (qualType t)).isSome then sexpr env t else expr env t
 
 /-- The condition `t` as a boolean: a comparison, `&&` and `||` (which compute their right
     side only if they need it), `!`, or an `int` that holds if it isn't `0`. -/
@@ -487,7 +583,10 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
   -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
   -- `let x = f x in ...`. For a global variable `x`, it is `x := f !x; ...`. For `a[i]`, it
   -- is `(let %i = i in a.(%i) <- f a.(%i)); ...`: `i` is computed once.
+  -- `x.a.b = v` gives `x` a new struct
   let assign (l : Json) (f : Src.LExpr → Src.LExpr) : S Src.LExpr := do
+    let (l, fs) ← memberPath env l
+    let f := setPath t f fs
     if let some x := local? env l then
       return letin t x (f ⟨.var x, .leaf (span t)⟩) (← k env)
     if let some x := globalRef? env l then
@@ -508,7 +607,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
     return letin t "_" (node t (.assert c.expr) [c]) (← k env)
   match kind t, str t "opcode", inner t with
   | "BinaryOperator", some "=", [l, r] =>
-    let r ← expr env r
+    let r ← value env r
     assign l fun _ => r
   -- `l op= r` computes in the type `computeResultType`
   | "CompoundAssignOperator", some op, [l, r] =>
@@ -568,10 +667,17 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
     let some x := str d "name" | unsupported d "a declaration without a name"
     let y ← fresh x
     if let some n := arrayLength (qualType d) then
-      let env' := { env with locals := (id, ⟨y, none⟩) :: env.locals }
+      let env' := { env with locals := (id, ⟨y, .array⟩) :: env.locals }
       return ← array env d y n (← decls env' ds k)
+    -- a struct: the value of the declaration, or zeros
+    if (env.structs.lookup (qualType d)).isSome then
+      let rest ← decls { env with locals := (id, ⟨y, .struct⟩) :: env.locals } ds k
+      let e ← match inner d with
+        | [e] => sexpr env e
+        | _ => zeroOf env d (qualType d)
+      return letin d y e rest
     let some ty := intType? (qualType d) | unsupported d s!"the type `{qualType d}`"
-    let rest ← decls { env with locals := (id, ⟨y, some ty⟩) :: env.locals } ds k
+    let rest ← decls { env with locals := (id, ⟨y, .int ty⟩) :: env.locals } ds k
     let e ← match inner d with
       | [e] => expr env e
       | _ => pure (int d 0)
@@ -590,6 +696,7 @@ where
     match kind t, inner t with
     | "DeclRefExpr", _ => (refId? t).toList
     | "ParenExpr", [a] => declId a
+    | "MemberExpr", [a] => declId a
     | _, _ => []
 
 /-- The statement `t` has a `return`, a `break` or a `continue`. -/
@@ -629,7 +736,10 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
     its parameters are recorded. -/
 def recCall (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
-  let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => .machine (l.ty.getD .int32)
+  let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => match l.ty with
+    | .int t => .machine t
+    | .array => .machine .int32
+    | .struct => .any
   let xs := ls.map (·.name)
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
@@ -662,7 +772,7 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S Sr
   | "DeclStmt", ds => decls env ds k
   -- the code after `return`, `break` and `continue` never runs. It is translated anyway,
   -- and dropped, so that code that isn't supported there is rejected too.
-  | "ReturnStmt", [e] => do let _ ← k env; expr env e
+  | "ReturnStmt", [e] => do let _ ← k env; value env e
   | "ReturnStmt", [] => do let _ ← k env; return ⟨.unit, .leaf (span s)⟩
   -- `if`: both branches end with the call of the join point of the code after the `if`
   | "IfStmt", c :: t :: e =>
@@ -887,6 +997,20 @@ def isStub (src : String) (t : Json) : Bool :=
   let text := String.Pos.Raw.extract src ⟨sp.start⟩ ⟨sp.stop⟩
   String.ofList (text.toList.filter (!·.isWhitespace)) == "{assert(0);}"
 
+/-- The type of a parameter: for the local, and for `analyze --entry` (a struct is a tuple). -/
+partial def paramType (env : Env) (ty : String) : Option (CType × Src.Ty) :=
+  match intType? ty, env.structs.lookup ty with
+  | some t, _ => some (.int t, .machine t)
+  | none, some fs => do
+    let ts ← fs.mapM fun (_, fty) => (paramType env fty).map (·.2)
+    return (.struct, .tuple s!"%{ts.length}" ts)
+  | none, none => none
+
+/-- The type of a parameter for `prove`, which knows nothing of structs. -/
+def proveType : Src.Ty → Src.Ty
+  | .tuple .. => .any
+  | ty => ty
+
 /-- The C function `t` as `let f = fun x -> ... -> body` (`fun _` without parameters),
     with its parameter types keyed by the span of their `fun`. A stub (`isStub`) becomes
     `assert false`. `contract`: the contract and its offset (`contractBefore`). `loops`:
@@ -896,18 +1020,21 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   let resultType := ((qualType t).splitOn " (").headD ""
+  -- `prove` knows nothing of structs
   let result : Src.Ty ← if resultType == "void" then pure .unit else
     match intType? resultType with
     | some ty => pure (.machine ty)
-    | none => unsupported t s!"the type `{qualType t}` (only functions that return `void` or an integer)"
+    | none =>
+      if (globals.structs.lookup resultType).isSome then pure .any
+      else unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
   let params := (inner t).filter (kind · == "ParmVarDecl")
   let params ← params.mapM fun p => do
-    let some ty := intType? (qualType p) | unsupported p s!"the type `{qualType p}`"
+    let some ty := paramType globals (qualType p) | unsupported p s!"the type `{qualType p}`"
     let some id := declId? p | unsupported p "a parameter without an id"
     let some x := str p "name" | unsupported p "a parameter without a name"
     return (id, x, ty)
-  let locals := params.map fun (id, x, ty) => (id, ({ name := x, ty := some ty } : Local))
-  let types := params.map fun (_, x, ty) => (x, ty)
+  let locals := params.map fun (id, x, (ty, _)) => (id, ({ name := x, ty } : Local))
+  let types := params.map fun (_, x, (_, ty)) => (x, ty)
   let some b := (inner t).getLast? | unsupported t "a function without a body"
   let names := types.map (·.1)
   -- `main` is the program, not a function: nothing gives it arguments
@@ -942,11 +1069,11 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
     bareLoops := rec_.bareLoops,
-    params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => .machine ty,
+    params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => proveType ty,
     result := some result }
   let sp := span t
-  let hint (s : Span) (x : String) (ty : IntType) : TypeHint :=
-    { start := s.start, stop := s.stop, name := x, ty := .machine ty }
+  let hint (s : Span) (x : String) (ty : Src.Ty) : TypeHint :=
+    { start := s.start, stop := s.stop, name := x, ty }
   let lams (xs : List String) := xs.foldr (fun x b => node t (.lam x b.expr) [b]) b
   -- a function that calls itself: `let rec f x = fun y -> body`
   if (calls b.expr).contains f then
@@ -1117,6 +1244,15 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
   -- the global variables that the files define, not only declare with `extern`
   let defined := decls.filterMap fun (_, d) =>
     if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name" else none
+  -- the structs of each file and its headers (ids moved as in `relocate`)
+  for ((_, _, tu), n) in tus.zipIdx do
+    for d in inner tu do
+      let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
+      if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
+      let some x := str d "name" | continue
+      let fs := (inner d).filterMap fun f =>
+        if kind f == "FieldDecl" then (declId? f).map fun id => (relocateId n id, qualType f) else none
+      globals := { globals with structs := globals.structs ++ [(s!"struct {x}", fs)] }
   -- each `extern` declaration of a defined variable, in a file or in a header, names it
   for ((_, _, tu), n) in tus.zipIdx do
     for d in inner tu do
@@ -1125,7 +1261,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       if kind d != "VarDecl" || str d "storageClass" != some "extern" || !defined.contains x then
         continue
       if (arrayLength (qualType d)).isSome then
-        globals := { globals with locals := (relocateId n id, ⟨x, none⟩) :: globals.locals }
+        globals := { globals with locals := (relocateId n id, ⟨x, .array⟩) :: globals.locals }
       else if (intType? (qualType d)).isSome then
         globals := { globals with refs := (relocateId n id, x) :: globals.refs }
   for (base, d) in decls do
@@ -1172,7 +1308,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       if let some n := arrayLength (qualType d) then
         let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
         vars := vars.push (x, Item.decl (.val x e.expr) none {}, e.loc)
-        globals := { globals with locals := (id, ⟨x, none⟩) :: globals.locals }
+        globals := { globals with locals := (id, ⟨x, .array⟩) :: globals.locals }
       -- an integer: a ref
       else if let some ty := intType? (qualType d) then
         let v ← match inner d with
@@ -1182,7 +1318,11 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
         vars := vars.push (x, Item.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
       else unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
-    | _ => unsupported d "this declaration (only functions and global variables)"
+    -- a struct: recorded above
+    | "RecordDecl" =>
+      if str d "tagUsed" != some "struct" then unsupported d "unions"
+      prevEnd := (span d).stop
+    | _ => unsupported d "this declaration (only functions, global variables and structs)"
   let program := match main with
     | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
