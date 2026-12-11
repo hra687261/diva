@@ -525,6 +525,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   proposes a fix of the code. DIVA keeps it only if Lean then proves the contract.
 - Use `lean-fmt` (and/or other tools) to format source code
 - Records (structs, objects) in the core language.
+- `prove`: a type for records, so that it can prove that reading a field of a record
+  parameter doesn't fail, and fields in contracts (`r.x`).
 - `diva equiv`: recursive functions and loops (relational contracts and invariants), calls
   of functions without a contract in the two bodies, and whole programs.
 - `diva equiv`/`port`: whole files and projects.

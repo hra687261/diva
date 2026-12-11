@@ -81,6 +81,11 @@ pub enum Kind {
     /// `x += e`, and the other operators
     Update(Arith, LocalId, Box<Expr>, Ty),
     Call(FnId, Vec<Expr>),
+    /// `S { a: e1, b: e2 }`: the fields in the order of the code, each with its index. `n`
+    /// fields in all.
+    Struct { fields: Vec<(usize, Expr)>, n: usize },
+    /// `e.a`: the field `i` of the struct `e` of `n` fields.
+    Field(Box<Expr>, usize, usize),
     /// `std::process::exit(e)`
     Exit(Box<Expr>),
     /// `assert!(e)`. `panic!()` is `assert!(false)`.
@@ -119,6 +124,8 @@ impl Expr {
                 add(b);
             }
             Kind::Call(_, args) => args.iter().for_each(add),
+            Kind::Struct { fields, .. } => fields.iter().for_each(|(_, e)| add(e)),
+            Kind::Field(e, _, _) => add(e),
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);
@@ -238,6 +245,8 @@ pub struct Function {
 
 pub struct File {
     pub functions: Vec<Function>,
+    /// The fields of each struct, in order, with their types.
+    pub structs: Vec<Vec<(String, Ty)>>,
     pub main: Option<FnId>,
     /// The byte where each file starts, in the text of all the files (`modules::Source`).
     pub bases: Vec<usize>,

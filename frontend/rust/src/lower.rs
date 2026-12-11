@@ -13,26 +13,51 @@ use crate::ir::{
     Arith, Block, Cmp, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt,
     Term, error, unsupported,
 };
-use crate::modules::{Crate, Def, ModId};
+use crate::modules::{Crate, Def, ModId, StructDef};
 use crate::types::{IntTy, Ty, Types};
 
-const TYPES: &str = "this type (only integers, `bool` and `()`)";
+const TYPES: &str = "this type (only integers, `bool`, `()` and the structs of the crate)";
 
-/// The type named by `ty`.
-fn type_of(ty: &syn::Type) -> Result<Ty> {
+/// The type named by `ty`, in the module `m` of the crate `c`.
+fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
     match ty {
         syn::Type::Tuple(t) if t.elems.is_empty() => Ok(Ty::Unit),
-        syn::Type::Paren(p) => type_of(&p.elem),
-        syn::Type::Path(p) if p.qself.is_none() => match p.path.get_ident() {
-            Some(id) if id == "bool" => Ok(Ty::Bool),
-            Some(id) => match IntTy::named(&id.to_string()) {
-                Some(t) => Ok(Ty::Int(t)),
-                None => unsupported(ty.span(), TYPES),
-            },
-            None => unsupported(ty.span(), TYPES),
-        },
+        syn::Type::Paren(p) => type_of(c, m, &p.elem),
+        syn::Type::Path(p) if p.qself.is_none() => {
+            if let Some(id) = p.path.get_ident() {
+                if id == "bool" {
+                    return Ok(Ty::Bool);
+                }
+                if let Some(t) = IntTy::named(&id.to_string()) {
+                    return Ok(Ty::Int(t));
+                }
+            }
+            match c.path(m, &p.path) {
+                Some(Def::Struct(s)) => Ok(Ty::Struct(s)),
+                _ => unsupported(ty.span(), TYPES),
+            }
+        }
         _ => unsupported(ty.span(), TYPES),
     }
+}
+
+/// The fields of the struct `s`, in order, with their types.
+fn struct_fields(c: &Crate, s: &StructDef) -> Result<Vec<(String, Ty)>> {
+    let item = s.item;
+    if !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
+        return unsupported(item.generics.span(), "generic structs (for now)");
+    }
+    let syn::Fields::Named(fields) = &item.fields else {
+        return unsupported(item.span(), "this struct (only structs with named fields, for now)");
+    };
+    fields
+        .named
+        .iter()
+        .map(|f| {
+            let name = f.ident.as_ref().expect("a named field has a name").to_string();
+            Ok((name, type_of(c, s.module, &f.ty)?))
+        })
+        .collect()
 }
 
 /// The name defined by `p`, which is a name or `_`, and whether it is `mut`.
@@ -146,7 +171,7 @@ struct Signature {
 
 /// The signature of `f`. Only functions without generics, whose parameters are names,
 /// are supported.
-fn signature(f: &syn::ItemFn) -> Result<Signature> {
+fn signature(c: &Crate, m: ModId, f: &syn::ItemFn) -> Result<Signature> {
     let sig = &f.sig;
     if sig.constness.is_some() || sig.asyncness.is_some() || sig.abi.is_some() {
         return unsupported(sig.span(), "`const`, `async` and `extern` functions");
@@ -162,14 +187,14 @@ fn signature(f: &syn::ItemFn) -> Result<Signature> {
         match input {
             syn::FnArg::Typed(p) => {
                 let (name, mutable) = pattern(&p.pat)?;
-                params.push(Local { name, mutable, ty: type_of(&p.ty)? });
+                params.push(Local { name, mutable, ty: type_of(c, m, &p.ty)? });
             }
             syn::FnArg::Receiver(r) => return unsupported(r.span(), "`self` (for now)"),
         }
     }
     let result = match &sig.output {
         syn::ReturnType::Default => Ty::Unit,
-        syn::ReturnType::Type(_, t) => type_of(t)?,
+        syn::ReturnType::Type(_, t) => type_of(c, m, t)?,
     };
     Ok(Signature { params, result })
 }
@@ -180,6 +205,8 @@ struct Lower<'a> {
     /// The module of the function: names are resolved there.
     module: ModId,
     signatures: &'a [Signature],
+    /// The fields of each struct, with their types.
+    structs: &'a [Vec<(String, Ty)>],
     /// The type of the result of the function.
     result: Ty,
     types: Types,
@@ -224,8 +251,76 @@ impl Lower<'_> {
         };
         match x {
             Some(x) if self.locals[x].mutable => Ok(x),
-            _ => unsupported(e.span(), "this left side of `=` (only a `mut` local)"),
+            _ => unsupported(e.span(), "this left side of `=` (only a `mut` local or its fields)"),
         }
+    }
+
+    /// The index of the field `m` of the struct type `t`, the number of fields, and the
+    /// type of the field.
+    fn field(&self, at: Span, t: Ty, m: &syn::Member) -> Result<(usize, usize, Ty)> {
+        let Ty::Struct(s) = self.types.resolve(t) else {
+            return unsupported(at, "this field: DIVA can't find the type of the struct");
+        };
+        let syn::Member::Named(x) = m else { return unsupported(at, "fields without names (for now)") };
+        let fields = &self.structs[s];
+        match fields.iter().position(|(f, _)| x == f) {
+            Some(i) => Ok((i, fields.len(), fields[i].1)),
+            None => unsupported(at, "this field"),
+        }
+    }
+
+    /// `S { a: e1, b: e2 }`, or `S { a: e1, ..x }` for a local `x`.
+    fn struct_value(&mut self, s: &syn::ExprStruct) -> Result<(Kind, Ty)> {
+        let sid = match self.krate.path(self.module, &s.path) {
+            Some(Def::Struct(sid)) if s.qself.is_none() => sid,
+            _ => return unsupported(s.path.span(), "this struct (only the structs of the crate)"),
+        };
+        let ty = Ty::Struct(sid);
+        let n = self.structs[sid].len();
+        let mut fields = Vec::new();
+        for f in &s.fields {
+            let (i, _, tf) = self.field(f.span(), ty, &f.member)?;
+            let (v, t) = self.expr(&f.expr)?;
+            self.unify(f.expr.span(), t, tf)?;
+            fields.push((i, v));
+        }
+        if let Some(rest) = &s.rest {
+            let base = match &**rest {
+                syn::Expr::Path(p) => single_name(p).and_then(|x| self.local(x)),
+                _ => None,
+            };
+            let Some(base) = base else {
+                return unsupported(rest.span(), "this `..` (only `..x` for a local `x`, for now)");
+            };
+            self.unify(rest.span(), self.locals[base].ty, ty)?;
+            for i in 0..n {
+                if !fields.iter().any(|(j, _)| *j == i) {
+                    let x = Expr::new(rest.span(), Kind::Local(base));
+                    fields.push((i, Expr::new(rest.span(), Kind::Field(Box::new(x), i, n))));
+                }
+            }
+        }
+        Ok((Kind::Struct { fields, n }, ty))
+    }
+
+    /// `place = v`, where `v` has the type `t`. `x.a.b = v` gives `x` a new struct. `v` is
+    /// computed first, as in Rust.
+    fn assign(&mut self, place: &syn::Expr, v: Expr, t: Ty) -> Result<Kind> {
+        let at = place.span();
+        let syn::Expr::Field(f) = place else {
+            let x = self.assigned(place)?;
+            self.unify(at, self.locals[x].ty, t)?;
+            return Ok(Kind::Assign(x, Box::new(v)));
+        };
+        let (_, tb) = self.expr(&f.base)?;
+        let (i, n, tf) = self.field(at, tb, &f.member)?;
+        self.unify(at, tf, t)?;
+        let mut fields = vec![(i, v)];
+        for j in (0..n).filter(|&j| j != i) {
+            let (b, _) = self.expr(&f.base)?;
+            fields.push((j, Expr::new(at, Kind::Field(Box::new(b), j, n))));
+        }
+        self.assign(&f.base, Expr::new(at, Kind::Struct { fields, n }), tb)
     }
 
     /// `e` and its type.
@@ -275,10 +370,14 @@ impl Lower<'_> {
             }
             syn::Expr::Binary(b) => self.binary(b)?,
             syn::Expr::Assign(a) => {
-                let x = self.assigned(&a.left)?;
                 let (v, t) = self.expr(&a.right)?;
-                self.unify(at, self.locals[x].ty, t)?;
-                (Kind::Assign(x, Box::new(v)), Ty::Unit)
+                (self.assign(&a.left, v, t)?, Ty::Unit)
+            }
+            syn::Expr::Struct(s) => self.struct_value(s)?,
+            syn::Expr::Field(f) => {
+                let (base, t) = self.expr(&f.base)?;
+                let (i, n, ty) = self.field(at, t, &f.member)?;
+                (Kind::Field(Box::new(base), i, n), ty)
             }
             syn::Expr::Call(c) if is_exit(&c.func) => {
                 let Some(a) = c.args.first() else { return unsupported(at, "this call") };
@@ -343,6 +442,18 @@ impl Lower<'_> {
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {
         let at = b.span();
         if let Some(op) = update_op(&b.op) {
+            if let syn::Expr::Field(_) = &*b.left {
+                // `x.a += v` is `x.a = x.a + v`
+                let (v, tv) = self.expr(&b.right)?;
+                if v.effects {
+                    return unsupported(b.right.span(), "an assignment, a jump or a loop in the right side of `+=` on a field (for now)");
+                }
+                let (old, t) = self.expr(&b.left)?;
+                self.unify(at, t, tv)?;
+                self.integer(at, t)?;
+                let new = Expr::new(at, Kind::Arith(op, Box::new(old), Box::new(v), t));
+                return Ok((self.assign(&b.left, new, t)?, Ty::Unit));
+            }
             let x = self.assigned(&b.left)?;
             let t = self.locals[x].ty;
             let (v, tv) = self.expr(&b.right)?;
@@ -361,6 +472,9 @@ impl Lower<'_> {
             }
             Op::Cmp(op) => {
                 self.unify(at, tl, tr)?;
+                if let Ty::Struct(_) = self.types.resolve(tl) {
+                    return unsupported(at, "comparisons of structs (for now)");
+                }
                 (Kind::Cmp(op, Box::new(l), Box::new(r)), Ty::Bool)
             }
             // `a && b` is `if a { b } else { false }`, and `a || b` is `if a { true } else { b }`
@@ -513,7 +627,7 @@ impl Lower<'_> {
 
     fn let_(&mut self, l: &syn::Local) -> Result<Stmt> {
         let (pat, annotation) = match &l.pat {
-            Pat::Type(p) => (&*p.pat, Some(type_of(&p.ty)?)),
+            Pat::Type(p) => (&*p.pat, Some(type_of(self.krate, self.module, &p.ty)?)),
             p => (p, None),
         };
         let (name, mutable) = pattern(pat)?;
@@ -536,25 +650,38 @@ impl Lower<'_> {
 /// The functions of the crate `c`. The function `main` of the root is the program.
 pub fn krate(c: &Crate) -> std::result::Result<File, FileError> {
     let in_file = |f: usize| move |error| FileError { file: c.modules[c.functions[f].module].file, error };
+    let structs = c
+        .structs
+        .iter()
+        .map(|s| struct_fields(c, s).map_err(|error| FileError { file: c.modules[s.module].file, error }))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
     let signatures = (0..c.functions.len())
-        .map(|f| signature(c.functions[f].item).map_err(in_file(f)))
+        .map(|f| signature(c, c.functions[f].module, c.functions[f].item).map_err(in_file(f)))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let main = c.functions.iter().position(|f| f.module == 0 && f.item.sig.ident == "main");
     let mut lowered = Vec::new();
     for (id, sig) in signatures.iter().enumerate() {
-        lowered.push(function(c, id, sig, main, &signatures).map_err(in_file(id))?);
+        lowered.push(function(c, id, sig, main, &signatures, &structs).map_err(in_file(id))?);
     }
-    Ok(File { functions: lowered, main, bases: c.sources.iter().map(|s| s.base).collect() })
+    Ok(File { functions: lowered, structs, main, bases: c.sources.iter().map(|s| s.base).collect() })
 }
 
 /// The function `id` of the crate `c`, whose signature is `sig`.
-fn function(c: &Crate, id: FnId, sig: &Signature, main: Option<FnId>, signatures: &[Signature]) -> Result<Function> {
+fn function(
+    c: &Crate,
+    id: FnId,
+    sig: &Signature,
+    main: Option<FnId>,
+    signatures: &[Signature],
+    structs: &[Vec<(String, Ty)>],
+) -> Result<Function> {
     let def = &c.functions[id];
     let f = def.item;
     let mut l = Lower {
         krate: c,
         module: def.module,
         signatures,
+        structs,
         result: sig.result,
         types: Types::default(),
         locals: sig.params.clone(),

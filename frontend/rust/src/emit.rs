@@ -137,17 +137,34 @@ fn machine_type(t: Ty) -> Sexp {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
         Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
         Ty::Bool => Sexp::atom("bool"),
+        // `prove` knows nothing of structs
+        Ty::Struct(_) => Sexp::atom("any"),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
     }
 }
 
-/// The type `t` of a parameter, for its type hint.
-fn type_sexp(t: Ty) -> Sexp {
+/// The type `t` of a parameter, for its type hint (a struct is a tuple).
+fn type_sexp(file: &File, t: Ty) -> Sexp {
     match t {
         Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
+        Ty::Struct(s) => list("tuple", file.structs[s].iter().map(|(_, t)| type_sexp(file, *t))),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
     }
+}
+
+/// The constructor of a struct of `n` fields. A struct is a tuple of its fields, as in the
+/// OCaml frontend: `Point { x: 1, y: 2 }` is `%2 [1; 2]`.
+fn tuple_ctor(n: usize) -> String {
+    format!("%{n}")
+}
+
+/// The struct of `n` fields with the values `fields`, each with its index.
+fn struct_value(at: At, n: usize, fields: Vec<(usize, Sexp)>) -> Sexp {
+    let mut fields = fields;
+    fields.sort_by_key(|(i, _)| *i);
+    let l = fields.into_iter().rev().fold(node("nil", at, vec![]), |l, (_, v)| node("cons", at, vec![v, l]));
+    node("ctor", at, vec![Sexp::str(&tuple_ctor(n)), l])
 }
 
 /// What comes after the code of an expression. Its code is small, so it may be copied in
@@ -290,6 +307,26 @@ impl<'a> Emit<'a> {
         letin(at, &x, a, letin(at, &y, b, seq(at, check, rem)))
     }
 
+    /// The element `i` of the list `l`. The `assert false` cases never run.
+    fn nth(&mut self, at: At, l: &str, i: usize) -> Sexp {
+        let bad = node("assert", at, vec![bool_(at, false)]);
+        if i == 0 {
+            let h = self.fresh("%h");
+            return node("matchList", at, vec![var(at, l), bad, Sexp::str(&h), Sexp::str("_"), var(at, &h)]);
+        }
+        let t = self.fresh("%t");
+        let rest = self.nth(at, &t, i - 1);
+        node("matchList", at, vec![var(at, l), bad, Sexp::str("_"), Sexp::str(&t), rest])
+    }
+
+    /// The field `i` of the struct `v` of `n` fields.
+    fn field(&mut self, at: At, v: Sexp, i: usize, n: usize) -> Sexp {
+        let l = self.fresh("%l");
+        let get = self.nth(at, &l, i);
+        let bad = node("assert", at, vec![bool_(at, false)]);
+        node("ctorCase", at, vec![v, Sexp::str(&tuple_ctor(n)), Sexp::str(&l), get, bad])
+    }
+
     /// The code of `e`, which has no assignment, no jump and no loop: its value.
     fn direct(&mut self, e: &Expr) -> Result<Sexp> {
         if e.effects {
@@ -314,6 +351,14 @@ impl<'a> Emit<'a> {
                     let args = args.iter().map(|a| self.direct(a)).collect::<Result<Vec<_>>>()?;
                     apps(at, f, args)
                 }
+            }
+            Kind::Struct { fields, n } => {
+                let vs = fields.iter().map(|(i, e)| Ok((*i, self.direct(e)?))).collect::<Result<Vec<_>>>()?;
+                struct_value(at, *n, vs)
+            }
+            Kind::Field(e, i, n) => {
+                let v = self.direct(e)?;
+                self.field(at, v, *i, *n)
             }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
@@ -380,6 +425,15 @@ impl<'a> Emit<'a> {
                 self.operands(at, &args, |_, v| Ok(next.give(at, apps(at, f, v))))?
             }
             Kind::Assert(c) => self.operands(at, &[c], |_, v| Ok(next.give(at, node("assert", at, v))))?,
+            Kind::Struct { fields, n } => {
+                let es: Vec<&Expr> = fields.iter().map(|(_, e)| e).collect();
+                let indices: Vec<usize> = fields.iter().map(|(i, _)| *i).collect();
+                self.operands(at, &es, |_, v| Ok(next.give(at, struct_value(at, *n, indices.into_iter().zip(v).collect()))))?
+            }
+            Kind::Field(e, i, n) => self.operands(at, &[e], |s, v| {
+                let f = s.field(at, v[0].clone(), *i, *n);
+                Ok(next.give(at, f))
+            })?,
             Kind::Return(v) => match v {
                 Some(v) => self.operands(at, &[v], |_, v| Ok(v[0].clone()))?,
                 None => unit(at),
@@ -631,7 +685,7 @@ fn function(file: &File, id: FnId, binding: Binding) -> Result<(Sexp, Vec<Sexp>)
     let at = emit.at(f.span);
     let names = emit.names(0..f.params);
     let hint = |at: At, i: usize| {
-        let ty = type_sexp(f.locals[i].ty);
+        let ty = type_sexp(file, f.locals[i].ty);
         Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), Sexp::str(&names[i]), ty])
     };
     let mut hints = Vec::new();

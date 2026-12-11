@@ -51,6 +51,8 @@ pub enum Ty {
     Int(IntTy),
     Bool,
     Unit,
+    /// A struct of the crate (`modules::StructId`).
+    Struct(usize),
     Var(usize),
 }
 

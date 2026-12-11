@@ -131,6 +131,7 @@ pub type ModId = usize;
 #[derive(Clone, Copy)]
 pub enum Def {
     Fn(FnId),
+    Struct(StructId),
     Mod(ModId),
     /// The crate `diva_contracts`
     Contracts,
@@ -142,8 +143,17 @@ pub struct Module {
     pub parent: Option<ModId>,
     /// The file where the module is written.
     pub file: usize,
-    /// The functions and the modules that it defines, and the names that it imports.
+    /// The functions, the structs and the modules that it defines, and the names that it imports.
     pub names: HashMap<Ident, Def>,
+}
+
+/// A struct of the crate: its index in `Crate::structs`.
+pub type StructId = usize;
+
+/// A struct of the crate.
+pub struct StructDef<'a> {
+    pub module: ModId,
+    pub item: &'a syn::ItemStruct,
 }
 
 /// A function of the crate.
@@ -160,6 +170,7 @@ pub struct Crate<'a> {
     pub sources: &'a [Source],
     pub modules: Vec<Module>,
     pub functions: Vec<FnDef<'a>>,
+    pub structs: Vec<StructDef<'a>>,
 }
 
 /// A name that `use` imports: `use path;`, `use path as name;` or `use path::*;`.
@@ -176,7 +187,7 @@ impl<'a> Crate<'a> {
     /// The modules and the functions of the files `sources`, from `load`, and the names
     /// that each module imports.
     pub fn new(sources: &'a [Source]) -> std::result::Result<Crate<'a>, FileError> {
-        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new() };
+        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new(), structs: Vec::new() };
         let mut b = Builder { crate_, next: 0, imports: Vec::new() };
         b.file(0, None, String::new(), true)?;
         b.imports()?;
@@ -206,7 +217,7 @@ impl<'a> Crate<'a> {
                 Def::Mod(k) if *x == "super" => Def::Mod(self.modules[k].parent?),
                 Def::Mod(k) => *self.modules[k].names.get(*x)?,
                 Def::Contracts => Def::Contract(ContractItem::named(x)?),
-                Def::Fn(_) | Def::Contract(_) => return None,
+                Def::Fn(_) | Def::Struct(_) | Def::Contract(_) => return None,
             };
         }
         Some(d)
@@ -274,6 +285,12 @@ impl<'a> Builder<'a> {
                     c.functions.push(FnDef { module: id, item: f, name, public });
                     c.modules[id].names.insert(f.sig.ident.clone(), Def::Fn(fid));
                 }
+                syn::Item::Struct(s) => {
+                    let c = &mut self.crate_;
+                    let sid = c.structs.len();
+                    c.structs.push(StructDef { module: id, item: s });
+                    c.modules[id].names.insert(s.ident.clone(), Def::Struct(sid));
+                }
                 syn::Item::Mod(m) if is_test(&m.attrs) => {}
                 syn::Item::Mod(m) => {
                     if let Some(a) = m.attrs.first() {
@@ -295,7 +312,7 @@ impl<'a> Builder<'a> {
                     flatten(id, &u.tree, leading_colon, &mut Vec::new(), &mut self.imports)
                         .map_err(|error| FileError { file, error })?;
                 }
-                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, modules and `use`)")),
+                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, structs, modules and `use`)")),
             }
         }
         Ok(id)
@@ -349,7 +366,7 @@ impl<'a> Builder<'a> {
                 .iter()
                 .map(|(x, item)| (Ident::new(x, proc_macro2::Span::call_site()), Def::Contract(*item)))
                 .collect(),
-            Def::Fn(_) | Def::Contract(_) => Vec::new(),
+            Def::Fn(_) | Def::Struct(_) | Def::Contract(_) => Vec::new(),
         };
         let mut added = false;
         for (x, d) in names {
