@@ -25,7 +25,7 @@ def twice₈_fn : RecFun where
 theorem twice₈_body : twice₈_fn.BodyOk .none [twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem twice₈_correct : twice₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice₈_fn] (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨8, "twice"⟩) (.int 3)) (.app (.var ⟨8, "twice"⟩) (.int 4))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨8, "twice"⟩, twice₈_fn.clos)] μ := by
-  simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

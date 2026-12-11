@@ -41,7 +41,7 @@ def halve₁₃_fn : RecFun where
 theorem halve₁₃_body : halve₁₃_fn.BodyOk loopContracts [halve₁₃_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `halve` meets its contract: every call of `halve` on arguments that satisfy
@@ -68,7 +68,7 @@ def grow₂₂_fn : RecFun where
 theorem grow₂₂_body : grow₂₂_fn.BodyOk loopContracts [grow₂₂_fn, halve₁₃_fn] := by
   intro va μ ⟨x₁₅, hva, hpre⟩
   subst hva
-  simp [grow₂₂_fn, halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [grow₂₂_fn, halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `grow` meets its contract: every call of `grow` on arguments that satisfy
@@ -80,7 +80,7 @@ theorem grow₂₂_correct : grow₂₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [grow₂₂_fn, halve₁₃_fn] (.letin ⟨24, "_"⟩ (.app (.var ⟨13, "halve"⟩) (.int 37)) (.app (.var ⟨22, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨22, "grow"⟩, grow₂₂_fn.clos), (⟨13, "halve"⟩, halve₁₃_fn.clos)] μ := by
-  simp [grow₂₂_fn, halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [grow₂₂_fn, halve₁₃_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (halve 37) in (grow 3))` runs without error. -/

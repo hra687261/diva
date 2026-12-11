@@ -25,7 +25,7 @@ def inv₇_fn : RecFun where
 theorem inv₇_body : inv₇_fn.BodyOk .none [inv₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [inv₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inv₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem inv₇_correct : inv₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inv₇_fn] (.app (.var ⟨7, "inv"⟩) (.int 0)) (fun _ _ => True) [(⟨7, "inv"⟩, inv₇_fn.clos)] μ := by
-  simp [inv₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [inv₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(inv 0)` runs without error. -/

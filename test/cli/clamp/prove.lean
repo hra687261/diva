@@ -25,7 +25,7 @@ def clamp₇_fn : RecFun where
 theorem clamp₇_body : clamp₇_fn.BodyOk .none [clamp₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [clamp₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem clamp₇_correct : clamp₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [clamp₇_fn] (.app (.var ⟨7, "clamp"⟩) (.int 150)) (fun _ _ => True) [(⟨7, "clamp"⟩, clamp₇_fn.clos)] μ := by
-  simp [clamp₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [clamp₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(clamp 150)` runs without error. -/

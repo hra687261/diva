@@ -25,7 +25,7 @@ def Util.next₈_fn : RecFun where
 theorem Util.next₈_body : Util.next₈_fn.BodyOk .none [Util.next₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [Util.next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [Util.next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `Util.next` meets its contract: every call of `Util.next` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem Util.next₈_correct : Util.next₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Util.next₈_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "Util.next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "Util.next"⟩, Util.next₈_fn.clos)] μ := by
-  simp [Util.next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [Util.next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Util.next 3) in ())` runs without error. -/

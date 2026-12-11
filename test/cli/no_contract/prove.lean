@@ -26,7 +26,7 @@ def half₇_fn : RecFun where
 theorem half₇_body : half₇_fn.BodyOk .none [half₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
@@ -54,7 +54,7 @@ def inv₉_fn : RecFun where
 theorem inv₉_body : inv₉_fn.BodyOk .none [inv₉_fn, half₇_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -84,7 +84,7 @@ def f₁₃_fn : RecFun where
 theorem f₁₃_body : f₁₃_fn.BodyOk .none [f₁₃_fn, inv₉_fn, half₇_fn] := by
   intro va μ ⟨x₁₂, hva, hpre⟩
   subst hva
-  simp [f₁₃_fn, unused₁₁_val, inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [f₁₃_fn, unused₁₁_val, inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `f` meets its contract: every call of `f` on arguments that satisfy
@@ -96,7 +96,7 @@ theorem f₁₃_correct : f₁₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₁₃_fn, inv₉_fn, half₇_fn] (.app (.var ⟨13, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "f"⟩, f₁₃_fn.clos), (⟨11, "unused"⟩, unused₁₁_val), (⟨9, "inv"⟩, inv₉_fn.clos), (⟨7, "half"⟩, half₇_fn.clos)] μ := by
-  simp [f₁₃_fn, unused₁₁_val, inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [f₁₃_fn, unused₁₁_val, inv₉_fn, half₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(f 3)` runs without error. -/

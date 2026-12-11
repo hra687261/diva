@@ -26,7 +26,7 @@ def max₈_fn : RecFun where
 theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn] := by
   intro va0 va1 μ ⟨a₆, b₇, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [max₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [max₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -38,7 +38,7 @@ theorem max₈_correct : max₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₈_fn] (.letin ⟨10, "_"⟩ (.app (.app (.var ⟨8, "max"⟩) (.int 3)) (.int 4)) .unit) (fun _ _ => True) [(⟨8, "max"⟩, max₈_fn.clos)] μ := by
-  simp [max₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [max₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = ((max 3) 4) in ())` runs without error. -/

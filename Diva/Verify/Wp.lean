@@ -20,9 +20,9 @@ the run, and a recursive call's run is part of the run of `body`.
 To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`). For
 integer programs, `simp [wp]` then `omega` usually does it.
 
-Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays and
-refs, full calls of the functions of `Γ`, and `let rec` with a contract in `S`. Anything
-else gives `False`. A contract reads the store before and after the call.
+Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays, refs,
+constructors, full calls of the functions of `Γ`, and `let rec` with a contract in `S`.
+Anything else gives `False`. A contract reads the store before and after the call.
 -/
 
 namespace Diva
@@ -140,6 +140,14 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
     wp S Γ s (fun cs μ₁ => cs.value.isList = true ∧
       (cs.value = .nil → wp S Γ n K ρ μ₁) ∧
       (∀ vh vt, cs.value = .cons vh vt → wp S Γ c K ((xs, vt) :: (x, vh) :: ρ) μ₁)) ρ μ
+  -- `C v`: the constructor `C` applied to the value of `e`
+  | Γ, .ctor c e, K, ρ, μ =>
+    wp S Γ e (fun ce μ₁ => K (.val (.ctor c ce.value)) μ₁) ρ μ
+  -- `match s with C x -> hit | _ -> miss`: `s` gives a constructor applied to a value
+  | Γ, .ctorCase s c x hit miss, K, ρ, μ =>
+    wp S Γ s (fun cs μ₁ => cs.value.isCtor = true ∧
+      (∀ v, cs.value = .ctor c v → wp S Γ hit K ((x, v) :: ρ) μ₁) ∧
+      (∀ c' v, cs.value = .ctor c' v → c' ≠ c → wp S Γ miss K ρ μ₁)) ρ μ
   -- a function of `Γ`, found by its name, or any other value
   | Γ, .var x, K, ρ, μ =>
     match Γ.find? (·.name == x) with
@@ -155,6 +163,8 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
       (cc.value = .bool false → wp S Γ e K ρ μ₁)) ρ μ
   | Γ, .letin x a b, K, ρ, μ =>
     wp S Γ a (fun ca μ₁ => wp S Γ b K ((x, ca.value) :: ρ) μ₁) ρ μ
+  -- `assert false` fails: `False`, without `K`, so that `simp` doesn't simplify `K` there
+  | _, .assert (.bool false), _, _, _ => False
   | Γ, .assert c, K, ρ, μ =>
     wp S Γ c (fun cc μ₁ => cc.value = .bool true ∧ K (.val .unit) μ₁) ρ μ
   -- the store operations: each one must give a value, and `K` holds in the new store
@@ -351,6 +361,21 @@ theorem Callee.value_of_ok {v : Value} {c : Callee} (h : Outcome.ok v = .ok c.va
   injection h with h
   exact h.symm
 
+/-- `wp` of `assert c`, as for any `c`: `c` gives `true`, then `K` holds. For
+    `assert false`, `wp` is `False`, which gives it too. -/
+theorem wp_assert {S : Contracts} {Γ : List RecFun} {c : Expr} {K : CPost} {ρ : Env}
+    {μ : Store} (h : wp S Γ (.assert c) K ρ μ) :
+    wp S Γ c (fun cc μ₁ => cc.value = .bool true ∧ K (.val .unit) μ₁) ρ μ := by
+  by_cases hc : c = .bool false
+  case pos =>
+    subst hc
+    simp [wp] at h
+  case neg =>
+    -- the general rule of `wp`, which needs `c` not to be `false`
+    rw [wp] at h
+    case x_5 => exact hc
+    exact h
+
 /-- **`wp` is sound**: if `wp S Γ e K ρ μ` holds and the functions of `Γ` meet their
     contracts, the run of `e` gives a value, and `K` holds for a `Callee` of that
     value. By induction on the run, so the run of a recursive call is covered by the
@@ -498,22 +523,22 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     cases rs
   | assert _ ihc =>
     intro Γ K hv hw
-    obtain ⟨_, _, _, _, hq⟩ := ihc Γ _ hv hw
+    obtain ⟨_, _, _, _, hq⟩ := ihc Γ _ hv (wp_assert hw)
     exact ⟨.val .unit, rfl, trivial, hq⟩
   | assertF _ ihc =>
     intro Γ K hv hw
-    obtain ⟨cc, rc, _, ht, _⟩ := ihc Γ _ hv hw
+    obtain ⟨cc, rc, _, ht, _⟩ := ihc Γ _ hv (wp_assert hw)
     rw [Callee.value_of_ok rc] at ht
     cases ht
   | assertNotBool _ hnb ihc =>
     intro Γ K hv hw
-    obtain ⟨cc, rc, _, ht, _⟩ := ihc Γ _ hv hw
+    obtain ⟨cc, rc, _, ht, _⟩ := ihc Γ _ hv (wp_assert hw)
     rw [Callee.value_of_ok rc] at ht
     rw [ht] at hnb
     cases hnb
   | assertErr _ ihc =>
     intro Γ K hv hw
-    obtain ⟨_, rc, _⟩ := ihc Γ _ hv hw
+    obtain ⟨_, rc, _⟩ := ihc Γ _ hv (wp_assert hw)
     cases rc
   | @letrec f x body ρ _ _ _ _ _ ih =>
     intro Γ K hv hw
@@ -668,6 +693,34 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     cases rr
     obtain ⟨_, re, _⟩ := ihe Γ _ hv he
     cases re
+  | ctor _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _, hq⟩ := ihe Γ _ hv hw
+    cases re
+    exact ⟨.val _, rfl, trivial, hq⟩
+  | ctorErr _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv hw
+    cases re
+  | ctorHit _ _ ihs ihh =>
+    intro Γ K hv hw
+    obtain ⟨_, rs, _, _, hh, _⟩ := ihs Γ _ hv hw
+    exact ihh Γ K hv (hh _ (Callee.value_of_ok rs))
+  | ctorMiss _ hne _ ihs ihm =>
+    intro Γ K hv hw
+    obtain ⟨_, rs, _, _, _, hm⟩ := ihs Γ _ hv hw
+    exact ihm Γ K hv (hm _ _ (Callee.value_of_ok rs) hne)
+  | ctorCaseNotCtor _ hnc ihs =>
+    intro Γ K hv hw
+    obtain ⟨_, rs, _, hc, _⟩ := ihs Γ _ hv hw
+    -- `s` gave a constructor, by `wp`, and a value that isn't one, by the run
+    rw [Callee.value_of_ok rs] at hc
+    rw [hc] at hnc
+    cases hnc
+  | ctorCaseErr _ ihs =>
+    intro Γ K hv hw
+    obtain ⟨_, rs, _⟩ := ihs Γ _ hv hw
+    cases rs
   | _ =>
     intro Γ K _ hw
     simp [wp] at hw

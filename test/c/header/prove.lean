@@ -25,7 +25,7 @@ def inc₈_fn : RecFun where
 theorem inc₈_body : inc₈_fn.BodyOk .none [inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem inc₈_correct : inc₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inc₈_fn] (.app (.var ⟨8, "inc"⟩) (.int 41)) (fun _ _ => True) [(⟨8, "inc"⟩, inc₈_fn.clos)] μ := by
-  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(inc 41)` runs without error. -/

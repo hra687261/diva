@@ -25,7 +25,7 @@ def lib.inc₈_fn : RecFun where
 theorem lib.inc₈_body : lib.inc₈_fn.BodyOk .none [lib.inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `lib::inc` meets its contract: every call of `lib::inc` on arguments that satisfy
@@ -52,7 +52,7 @@ def next₁₁_fn : RecFun where
 theorem next₁₁_body : next₁₁_fn.BodyOk .none [next₁₁_fn, lib.inc₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  simp [next₁₁_fn, lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [next₁₁_fn, lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem next₁₁_correct : next₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₁₁_fn, lib.inc₈_fn] (.app (.var ⟨11, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨11, "next"⟩, next₁₁_fn.clos), (⟨8, "lib::inc"⟩, lib.inc₈_fn.clos)] μ := by
-  simp [next₁₁_fn, lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [next₁₁_fn, lib.inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(next 3)` runs without error. -/

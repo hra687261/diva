@@ -25,7 +25,7 @@ def abs₇_fn : RecFun where
 theorem abs₇_body : abs₇_fn.BodyOk .none [abs₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem abs₇_correct : abs₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [abs₇_fn] (.app (.var ⟨7, "abs"⟩) (.binop .sub (.int 0) (.int 7))) (fun _ _ => True) [(⟨7, "abs"⟩, abs₇_fn.clos)] μ := by
-  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(abs (0 - 7))` runs without error. -/

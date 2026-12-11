@@ -48,14 +48,14 @@ def pong₇_fn : RecFun where
 theorem ping₆_body : ping₆_fn.BodyOk .none [ping₆_fn, pong₇_fn] := by
   intro va μ ⟨n₈, hva, hpre⟩
   subst hva
-  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `pong`. If the proof fails, write one by hand. -/
 theorem pong₇_body : pong₇_fn.BodyOk .none [ping₆_fn, pong₇_fn] := by
   intro va μ ⟨n₁₀, hva, hpre⟩
   subst hva
-  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `ping` meets its contract: every call of `ping` on arguments that satisfy
@@ -72,7 +72,7 @@ theorem pong₇_correct : pong₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ping₆_fn, pong₇_fn] (.assert (.binop .le (.app (.var ⟨6, "ping"⟩) (.int 4)) (.int 8))) (fun _ _ => True) [(⟨6, "ping"⟩, ping₆_fn.clos), (⟨7, "pong"⟩, pong₇_fn.clos)] μ := by
-  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [pong₇_fn, ping₆_fn, ping₆_group, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(assert ((ping 4) <= 8))` runs without error. -/

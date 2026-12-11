@@ -25,7 +25,7 @@ def Lib.twice₈_fn : RecFun where
 theorem Lib.twice₈_body : Lib.twice₈_fn.BodyOk .none [Lib.twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `Lib.twice` meets its contract: every call of `Lib.twice` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem Lib.twice₈_correct : Lib.twice₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.twice₈_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "Lib.twice"⟩) (.int 4)) .unit) (fun _ _ => True) [(⟨8, "Lib.twice"⟩, Lib.twice₈_fn.clos)] μ := by
-  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Lib.twice 4) in ())` runs without error. -/

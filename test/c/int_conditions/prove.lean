@@ -25,7 +25,7 @@ def inv₈_fn : RecFun where
 theorem inv₈_body : inv₈_fn.BodyOk .none [inv₈_fn] := by
   intro va μ ⟨d₆, hva, hpre⟩
   subst hva
-  simp [inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -52,7 +52,7 @@ def one₁₂_fn : RecFun where
 theorem one₁₂_body : one₁₂_fn.BodyOk .none [one₁₂_fn, inv₈_fn] := by
   intro va μ ⟨z₁₀, hva, hpre⟩
   subst hva
-  simp [one₁₂_fn, inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [one₁₂_fn, inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `one` meets its contract: every call of `one` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem one₁₂_correct : one₁₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [one₁₂_fn, inv₈_fn] (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨12, "one"⟩) (.int 0)) (.app (.var ⟨8, "inv"⟩) (.int 0))) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨12, "one"⟩, one₁₂_fn.clos), (⟨8, "inv"⟩, inv₈_fn.clos)] μ := by
-  simp [one₁₂_fn, inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [one₁₂_fn, inv₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((one 0) + (inv 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

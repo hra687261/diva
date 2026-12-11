@@ -25,7 +25,7 @@ def sum₆_fn : RecFun where
 theorem sum₆_body : sum₆_fn.BodyOk .none [sum₆_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  simp [sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -40,7 +40,7 @@ def next32₁₃_val : Value := .clos [] ⟨11, "x"⟩ (.letin ⟨4, "%r"⟩ (.b
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum₆_fn] (.letin ⟨14, "%t2"⟩ (.app (.var ⟨13, "next32"⟩) (.int 2147483647)) (.letin ⟨15, "%t1"⟩ (.app (.var ⟨6, "sum"⟩) (.int 10)) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨15, "%t1"⟩) (.var ⟨14, "%t2"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨13, "next32"⟩, next32₁₃_val), (⟨6, "sum"⟩, sum₆_fn.clos)] μ := by
-  simp [next32₁₃_val, sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [next32₁₃_val, sum₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %t2 = (next32 2147483647) in (let %t1 = (sum 10) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))` runs without error. -/

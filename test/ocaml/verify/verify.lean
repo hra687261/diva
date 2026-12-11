@@ -25,7 +25,7 @@ def abs₈_fn : RecFun where
 theorem abs₈_body : abs₈_fn.BodyOk .none [abs₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -53,7 +53,7 @@ def dist₁₃_fn : RecFun where
 theorem dist₁₃_body : dist₁₃_fn.BodyOk .none [dist₁₃_fn, abs₈_fn] := by
   intro va0 va1 μ ⟨a₁₀, b₁₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -81,7 +81,7 @@ def close₁₈_fn : RecFun where
 theorem close₁₈_body : close₁₈_fn.BodyOk .none [close₁₈_fn, dist₁₃_fn, abs₈_fn] := by
   intro va0 va1 va2 μ ⟨a₁₅, b₁₆, d₁₇, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [close₁₈_fn, dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [close₁₈_fn, dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy
@@ -93,7 +93,7 @@ theorem close₁₈_correct : close₁₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₈_fn, dist₁₃_fn, abs₈_fn] (.letin ⟨20, "_"⟩ (.ite (.app (.app (.app (.var ⟨18, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨18, "close"⟩, close₁₈_fn.clos), (⟨13, "dist"⟩, dist₁₃_fn.clos), (⟨8, "abs"⟩, abs₈_fn.clos)] μ := by
-  simp [close₁₈_fn, dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [close₁₈_fn, dist₁₃_fn, abs₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/

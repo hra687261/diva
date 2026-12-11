@@ -25,7 +25,7 @@ def share₉_fn : RecFun where
 theorem share₉_body : share₉_fn.BodyOk .none [share₉_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem share₉_correct : share₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [share₉_fn] (.app (.var ⟨9, "share"⟩) (.int 3)) (fun _ _ => True) [(⟨9, "share"⟩, share₉_fn.clos)] μ := by
-  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [share₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(share 3)` runs without error. -/

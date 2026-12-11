@@ -25,7 +25,7 @@ def next₈_fn : RecFun where
 theorem next₈_body : next₈_fn.BodyOk .none [next₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -52,7 +52,7 @@ def ratio₁₂_fn : RecFun where
 theorem ratio₁₂_body : ratio₁₂_fn.BodyOk .none [ratio₁₂_fn, next₈_fn] := by
   intro va μ ⟨d₁₀, hva, hpre⟩
   subst hva
-  simp [ratio₁₂_fn, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [ratio₁₂_fn, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `ratio` meets its contract: every call of `ratio` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem ratio₁₂_correct : ratio₁₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ratio₁₂_fn, next₈_fn] (.letin ⟨14, "_"⟩ (.app (.var ⟨8, "next"⟩) (.int 3)) (.letin ⟨16, "_"⟩ (.app (.var ⟨12, "ratio"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.int 3)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0))) (fun _ _ => True) [(⟨12, "ratio"⟩, ratio₁₂_fn.clos), (⟨8, "next"⟩, next₈_fn.clos)] μ := by
-  simp [ratio₁₂_fn, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [ratio₁₂_fn, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (next 3) in (let _ = (ratio (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in 0))` runs without error. -/

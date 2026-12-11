@@ -25,7 +25,7 @@ def inc₈_fn : RecFun where
 theorem inc₈_body : inc₈_fn.BodyOk .none [inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
@@ -53,7 +53,7 @@ def double₁₂_fn : RecFun where
 theorem double₁₂_body : double₁₂_fn.BodyOk .none [double₁₂_fn, inc₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  simp [double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -80,7 +80,7 @@ def quad₁₄_fn : RecFun where
 theorem quad₁₄_body : quad₁₄_fn.BodyOk .none [quad₁₄_fn, double₁₂_fn, inc₈_fn] := by
   intro va μ ⟨x₁₃, hva, hpre⟩
   subst hva
-  simp [quad₁₄_fn, double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [quad₁₄_fn, double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -92,7 +92,7 @@ theorem quad₁₄_correct : quad₁₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₁₄_fn, double₁₂_fn, inc₈_fn] (.letin ⟨16, "_"⟩ (.app (.var ⟨14, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨14, "quad"⟩, quad₁₄_fn.clos), (⟨12, "double"⟩, double₁₂_fn.clos), (⟨8, "inc"⟩, inc₈_fn.clos)] μ := by
-  simp [quad₁₄_fn, double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [quad₁₄_fn, double₁₂_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (quad 3) in ())` runs without error. -/

@@ -25,7 +25,7 @@ def dec₈_fn : RecFun where
 theorem dec₈_body : dec₈_fn.BodyOk .none [dec₈_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
@@ -75,14 +75,14 @@ def odd₁₁_fn : RecFun where
 theorem even₁₀_body : even₁₀_fn.BodyOk .none [even₁₀_fn, odd₁₁_fn, dec₈_fn] := by
   intro va μ ⟨n₁₂, hva, hpre⟩
   subst hva
-  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `odd`. If the proof fails, write one by hand. -/
 theorem odd₁₁_body : odd₁₁_fn.BodyOk .none [even₁₀_fn, odd₁₁_fn, dec₈_fn] := by
   intro va μ ⟨n₁₄, hva, hpre⟩
   subst hva
-  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `even` meets its contract: every call of `even` on arguments that satisfy
@@ -99,7 +99,7 @@ theorem odd₁₁_correct : odd₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [even₁₀_fn, odd₁₁_fn, dec₈_fn] (.app (.var ⟨10, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨10, "even"⟩, even₁₀_fn.clos), (⟨11, "odd"⟩, odd₁₁_fn.clos), (⟨8, "dec"⟩, dec₈_fn.clos)] μ := by
-  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [odd₁₁_fn, even₁₀_fn, even₁₀_group, dec₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(even 4)` runs without error. -/

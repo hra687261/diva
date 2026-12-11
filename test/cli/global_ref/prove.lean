@@ -25,7 +25,7 @@ def add₉_fn : RecFun where
 theorem add₉_body : add₉_fn.BodyOk .none [add₉_fn] := by
   intro va μ ⟨x₇, total₆, hg0, hva, hpre⟩
   subst hva
-  simp [add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
+  simp [add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
@@ -52,7 +52,7 @@ def double₁₂_fn : RecFun where
 theorem double₁₂_body : double₁₂_fn.BodyOk .none [double₁₂_fn, add₉_fn] := by
   intro va μ ⟨x₁₁, total₆, hg0, hva, hpre⟩
   subst hva
-  simp [double₁₂_fn, add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
+  simp [double₁₂_fn, add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -65,7 +65,7 @@ theorem double₁₂_correct : double₁₂_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [double₁₂_fn, add₉_fn] (.letin ⟨14, "_"⟩ (.app (.var ⟨9, "add"⟩) (.int 5)) (.letin ⟨15, "_"⟩ (.app (.var ⟨12, "double"⟩) (.int 3)) (.app (.var ⟨9, "add"⟩) (.int 1)))) (fun _ _ => True) [(⟨12, "double"⟩, double₁₂_fn.clos), (⟨9, "add"⟩, add₉_fn.clos), (⟨6, "total"⟩, (.ref 0))] [[(.int 0)]] := by
-  simp [double₁₂_fn, add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [double₁₂_fn, add₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (add 5) in (let _ = (double 3) in (add 1)))` runs without error. -/

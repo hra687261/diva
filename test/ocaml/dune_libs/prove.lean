@@ -25,7 +25,7 @@ def Mylib.Util.next₉_fn : RecFun where
 theorem Mylib.Util.next₉_body : Mylib.Util.next₉_fn.BodyOk .none [Mylib.Util.next₉_fn] := by
   intro va μ ⟨x₇, hva, hpre⟩
   subst hva
-  simp [Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `Mylib.Util.next` meets its contract: every call of `Mylib.Util.next` on arguments that satisfy
@@ -52,7 +52,7 @@ def Mylib.Calc.twice₁₂_fn : RecFun where
 theorem Mylib.Calc.twice₁₂_body : Mylib.Calc.twice₁₂_fn.BodyOk .none [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn] := by
   intro va μ ⟨x₁₁, hva, hpre⟩
   subst hva
-  simp [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `Mylib.Calc.twice` meets its contract: every call of `Mylib.Calc.twice` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem Mylib.Calc.twice₁₂_correct : Mylib.Calc.twice₁₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn] (.letin ⟨14, "_"⟩ (.app (.var ⟨12, "Mylib.Calc.twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨12, "Mylib.Calc.twice"⟩, Mylib.Calc.twice₁₂_fn.clos), (⟨9, "Mylib.Util.next"⟩, Mylib.Util.next₉_fn.clos), (⟨6, "Base.Consts.one"⟩, (.int 1))] μ := by
-  simp [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [Mylib.Calc.twice₁₂_fn, Mylib.Util.next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Mylib.Calc.twice 3) in ())` runs without error. -/

@@ -25,7 +25,7 @@ def abs₇_fn : RecFun where
 theorem abs₇_body : abs₇_fn.BodyOk .none [abs₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -52,7 +52,7 @@ def dist₁₀_fn : RecFun where
 theorem dist₁₀_body : dist₁₀_fn.BodyOk .none [dist₁₀_fn, abs₇_fn] := by
   intro va μ ⟨a₉, hva, hpre⟩
   subst hva
-  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem dist₁₀_correct : dist₁₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dist₁₀_fn, abs₇_fn] (.app (.var ⟨10, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨10, "dist"⟩, dist₁₀_fn.clos), (⟨7, "abs"⟩, abs₇_fn.clos)] μ := by
-  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [dist₁₀_fn, abs₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(dist 3)` runs without error. -/

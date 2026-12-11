@@ -26,7 +26,7 @@ def sumsq₆_fn : RecFun where
 theorem sumsq₆_body : sumsq₆_fn.BodyOk .none [sumsq₆_fn] := by
   intro va0 va1 μ ⟨n₇, acc₈, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [sumsq₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [sumsq₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy
@@ -38,7 +38,7 @@ theorem sumsq₆_correct : sumsq₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sumsq₆_fn] (.app (.app (.var ⟨6, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨6, "sumsq"⟩, sumsq₆_fn.clos)] μ := by
-  simp [sumsq₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [sumsq₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `((sumsq 10) 0)` runs without error. -/

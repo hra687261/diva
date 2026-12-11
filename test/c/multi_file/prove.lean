@@ -25,7 +25,7 @@ def next₉_fn : RecFun where
 theorem next₉_body : next₉_fn.BodyOk .none [next₉_fn] := by
   intro va μ ⟨x₇, count₆, hg0, hva, hpre⟩
   subst hva
-  simp [next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
+  simp [next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -52,7 +52,7 @@ def tick₁₄_fn : RecFun where
 theorem tick₁₄_body : tick₁₄_fn.BodyOk .none [tick₁₄_fn, next₉_fn] := by
   intro va μ ⟨count₆, hg0, hva, hpre⟩
   subst hva
-  simp [tick₁₄_fn, next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
+  simp [tick₁₄_fn, next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `tick` meets its contract: every call of `tick` on arguments that satisfy
@@ -65,7 +65,7 @@ theorem tick₁₄_correct : tick₁₄_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [tick₁₄_fn, next₉_fn] (.letin ⟨16, "_"⟩ (.app (.var ⟨14, "tick"⟩) .unit) (.app (.var ⟨9, "next"⟩) (.deref (.var ⟨6, "count"⟩)))) (fun _ _ => True) [(⟨14, "tick"⟩, tick₁₄_fn.clos), (⟨9, "next"⟩, next₉_fn.clos), (⟨6, "count"⟩, (.ref 0))] [[(.int 10)]] := by
-  simp [tick₁₄_fn, next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [tick₁₄_fn, next₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (next !count))` runs without error. -/

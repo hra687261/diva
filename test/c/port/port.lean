@@ -26,7 +26,7 @@ def clamp₉_fn : RecFun where
 theorem clamp₉_body : clamp₉_fn.BodyOk .none [clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
@@ -54,7 +54,7 @@ def clamp₁₄_fn : RecFun where
 theorem clamp₁₄_body : clamp₁₄_fn.BodyOk .none [clamp₁₄_fn, clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₁₁, lo₁₂, hi₁₃, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
@@ -82,7 +82,7 @@ def clamp_equiv₁₇_fn : RecFun where
 theorem clamp_equiv₁₇_body : clamp_equiv₁₇_fn.BodyOk .none [clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_equiv` meets its contract: every call of `clamp_equiv` on arguments that satisfy
@@ -110,7 +110,7 @@ def clamp_requires_a_b₁₈_fn : RecFun where
 theorem clamp_requires_a_b₁₈_body : clamp_requires_a_b₁₈_fn.BodyOk .none [clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_a_b` meets its contract: every call of `clamp_requires_a_b` on arguments that satisfy
@@ -138,7 +138,7 @@ def clamp_requires_b_a₁₉_fn : RecFun where
 theorem clamp_requires_b_a₁₉_body : clamp_requires_b_a₁₉_fn.BodyOk .none [clamp_requires_b_a₁₉_fn, clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_b_a₁₉_fn, clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [clamp_requires_b_a₁₉_fn, clamp_requires_a_b₁₈_fn, clamp_equiv₁₇_fn, clamp₁₄_fn, clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_b_a` meets its contract: every call of `clamp_requires_b_a` on arguments that satisfy

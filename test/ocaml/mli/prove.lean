@@ -25,7 +25,7 @@ def inc₈_fn : RecFun where
 theorem inc₈_body : inc₈_fn.BodyOk .none [inc₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
@@ -52,7 +52,7 @@ def twice₁₁_fn : RecFun where
 theorem twice₁₁_body : twice₁₁_fn.BodyOk .none [twice₁₁_fn, inc₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  simp [twice₁₁_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [twice₁₁_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem twice₁₁_correct : twice₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice₁₁_fn, inc₈_fn] (.letin ⟨13, "_"⟩ (.app (.var ⟨11, "twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨11, "twice"⟩, twice₁₁_fn.clos), (⟨8, "inc"⟩, inc₈_fn.clos)] μ := by
-  simp [twice₁₁_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [twice₁₁_fn, inc₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (twice 3) in ())` runs without error. -/

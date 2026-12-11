@@ -26,7 +26,7 @@ def mul₆_fn : RecFun where
 theorem mul₆_body : mul₆_fn.BodyOk .none [mul₆_fn] := by
   intro va0 va1 μ ⟨a₇, b₈, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `mul` meets its contract: every call of `mul` on arguments that satisfy
@@ -54,7 +54,7 @@ def max₁₂_fn : RecFun where
 theorem max₁₂_body : max₁₂_fn.BodyOk .none [max₁₂_fn, mul₆_fn] := by
   intro va0 va1 μ ⟨a₁₀, b₁₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -82,7 +82,7 @@ def max3₁₇_fn : RecFun where
 theorem max3₁₇_body : max3₁₇_fn.BodyOk .none [max3₁₇_fn, max₁₂_fn, mul₆_fn] := by
   intro va0 va1 va2 μ ⟨a₁₄, b₁₅, c₁₆, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `max3` meets its contract: every call of `max3` on arguments that satisfy
@@ -110,7 +110,7 @@ def area₂₁_fn : RecFun where
 theorem area₂₁_body : area₂₁_fn.BodyOk .none [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn] := by
   intro va0 va1 μ ⟨w₁₉, h₂₀, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `area` meets its contract: every call of `area` on arguments that satisfy
@@ -122,7 +122,7 @@ theorem area₂₁_correct : area₂₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn] (.app (.app (.var ⟨21, "area"⟩) (.app (.app (.app (.var ⟨17, "max3"⟩) (.int 1)) (.int 5)) (.int 2))) (.int 3)) (fun _ _ => True) [(⟨21, "area"⟩, area₂₁_fn.clos), (⟨17, "max3"⟩, max3₁₇_fn.clos), (⟨12, "max"⟩, max₁₂_fn.clos), (⟨6, "mul"⟩, mul₆_fn.clos)] μ := by
-  simp [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [area₂₁_fn, max3₁₇_fn, max₁₂_fn, mul₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `((area (((max3 1) 5) 2)) 3)` runs without error. -/

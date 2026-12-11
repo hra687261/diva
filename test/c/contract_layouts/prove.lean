@@ -25,7 +25,7 @@ def line_comments₈_fn : RecFun where
 theorem line_comments₈_body : line_comments₈_fn.BodyOk .none [line_comments₈_fn] := by
   intro va μ ⟨y₆, hva, hpre⟩
   subst hva
-  simp [line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `line_comments` meets its contract: every call of `line_comments` on arguments that satisfy
@@ -52,7 +52,7 @@ def comment_after₁₂_fn : RecFun where
 theorem comment_after₁₂_body : comment_after₁₂_fn.BodyOk .none [comment_after₁₂_fn, line_comments₈_fn] := by
   intro va μ ⟨z₁₀, hva, hpre⟩
   subst hva
-  simp [comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `comment_after` meets its contract: every call of `comment_after` on arguments that satisfy
@@ -79,7 +79,7 @@ def on_prototype₁₆_fn : RecFun where
 theorem on_prototype₁₆_body : on_prototype₁₆_fn.BodyOk .none [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn] := by
   intro va μ ⟨x₁₄, hva, hpre⟩
   subst hva
-  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `on_prototype` meets its contract: every call of `on_prototype` on arguments that satisfy
@@ -91,7 +91,7 @@ theorem on_prototype₁₆_correct : on_prototype₁₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn] (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨16, "on_prototype"⟩) (.int 0)) (.app (.var ⟨8, "line_comments"⟩) (.int 0))) (.letin ⟨18, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨12, "comment_after"⟩) (.int 0))) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨16, "on_prototype"⟩, on_prototype₁₆_fn.clos), (⟨12, "comment_after"⟩, comment_after₁₂_fn.clos), (⟨8, "line_comments"⟩, line_comments₈_fn.clos)] μ := by
-  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [on_prototype₁₆_fn, comment_after₁₂_fn, line_comments₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

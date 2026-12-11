@@ -25,7 +25,7 @@ def Lib.twice₈_fn : RecFun where
 theorem Lib.twice₈_body : Lib.twice₈_fn.BodyOk .none [Lib.twice₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `Lib.twice` meets its contract: every call of `Lib.twice` on arguments that satisfy
@@ -40,7 +40,7 @@ def Lib.ratio₁₃_val : Value := .clos [] ⟨10, "n"⟩ (.lam ⟨11, "d"⟩ (.
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.twice₈_fn] (.letin ⟨14, "a"⟩ (.app (.var ⟨8, "Lib.twice"⟩) (.int 12)) (.letin ⟨16, "_"⟩ (.app (.app (.var ⟨13, "Lib.ratio"⟩) (.var ⟨14, "a"⟩)) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨14, "a"⟩) (.int 24)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))) .unit)) (fun _ _ => True) [(⟨13, "Lib.ratio"⟩, Lib.ratio₁₃_val), (⟨8, "Lib.twice"⟩, Lib.twice₈_fn.clos)] μ := by
-  simp [Lib.ratio₁₃_val, Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [Lib.ratio₁₃_val, Lib.twice₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (Lib.twice 12) in (let _ = ((Lib.ratio a) (let %r = (a - 24) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in ()))` runs without error. -/

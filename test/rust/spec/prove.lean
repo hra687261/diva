@@ -25,7 +25,7 @@ def count₆_fn : RecFun where
 theorem count₆_body : count₆_fn.BodyOk .none [count₆_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  simp [count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -52,7 +52,7 @@ def sum2₁₅_fn : RecFun where
 theorem sum2₁₅_body : sum2₁₅_fn.BodyOk .none [sum2₁₅_fn, count₆_fn] := by
   intro va μ ⟨n₁₃, hva, hpre⟩
   subst hva
-  simp [sum2₁₅_fn, count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [sum2₁₅_fn, count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem sum2₁₅_correct : sum2₁₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum2₁₅_fn, count₆_fn] (.app (.var ⟨15, "sum2"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "sum2"⟩, sum2₁₅_fn.clos), (⟨6, "count"⟩, count₆_fn.clos)] μ := by
-  simp [sum2₁₅_fn, count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [sum2₁₅_fn, count₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(sum2 3)` runs without error. -/

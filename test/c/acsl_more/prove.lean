@@ -25,7 +25,7 @@ def fold₈_fn : RecFun where
 theorem fold₈_body : fold₈_fn.BodyOk .none [fold₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [fold₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [fold₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `fold` meets its contract: every call of `fold` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem fold₈_correct : fold₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold₈_fn] (.app (.var ⟨8, "fold"⟩) (.int 70)) (fun _ _ => True) [(⟨8, "fold"⟩, fold₈_fn.clos)] μ := by
-  simp [fold₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [fold₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(fold 70)` runs without error. -/

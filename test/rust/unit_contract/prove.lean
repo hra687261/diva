@@ -25,7 +25,7 @@ def check_range₁₀_fn : RecFun where
 theorem check_range₁₀_body : check_range₁₀_fn.BodyOk .none [check_range₁₀_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [check_range₁₀_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [check_range₁₀_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `check_range` meets its contract: every call of `check_range` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem check_range₁₀_correct : check_range₁₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [check_range₁₀_fn] (.letin ⟨12, "_"⟩ (.app (.var ⟨10, "check_range"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨10, "check_range"⟩, check_range₁₀_fn.clos)] μ := by
-  simp [check_range₁₀_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [check_range₁₀_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (check_range 3) in ())` runs without error. -/

@@ -25,7 +25,7 @@ def digit₇_fn : RecFun where
 theorem digit₇_body : digit₇_fn.BodyOk .none [digit₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `digit` meets its contract: every call of `digit` on arguments that satisfy
@@ -52,7 +52,7 @@ def dec₁₀_fn : RecFun where
 theorem dec₁₀_body : dec₁₀_fn.BodyOk .none [dec₁₀_fn, digit₇_fn] := by
   intro va μ ⟨x₉, hva, hpre⟩
   subst hva
-  simp [dec₁₀_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dec₁₀_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem dec₁₀_correct : dec₁₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₁₀_fn, digit₇_fn] (.letin ⟨12, "%c"⟩ (.app (.var ⟨7, "digit"⟩) (.app (.var ⟨10, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨12, "%c"⟩) (.int 2147483647)) (.var ⟨12, "%c"⟩) (.binop .sub (.var ⟨12, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨10, "dec"⟩, dec₁₀_fn.clos), (⟨7, "digit"⟩, digit₇_fn.clos)] μ := by
-  simp [dec₁₀_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [dec₁₀_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))` runs without error. -/

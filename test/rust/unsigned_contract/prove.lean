@@ -25,7 +25,7 @@ def digit₇_fn : RecFun where
 theorem digit₇_body : digit₇_fn.BodyOk .none [digit₇_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `digit` meets its contract: every call of `digit` on arguments that satisfy
@@ -52,7 +52,7 @@ def dec₁₁_fn : RecFun where
 theorem dec₁₁_body : dec₁₁_fn.BodyOk .none [dec₁₁_fn, digit₇_fn] := by
   intro va μ ⟨x₉, hva, hpre⟩
   subst hva
-  simp [dec₁₁_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [dec₁₁_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem dec₁₁_correct : dec₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₁₁_fn, digit₇_fn] (.ite (.binop .eq (.app (.var ⟨7, "digit"⟩) (.app (.var ⟨11, "dec"⟩) (.int 0))) (.int 9)) (.int 9) .unit) (fun _ _ => True) [(⟨11, "dec"⟩, dec₁₁_fn.clos), (⟨7, "digit"⟩, digit₇_fn.clos)] μ := by
-  simp [dec₁₁_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [dec₁₁_fn, digit₇_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(if ((digit (dec 0)) = 9) then 9 else ())` runs without error. -/

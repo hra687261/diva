@@ -25,7 +25,7 @@ def double₈_fn : RecFun where
 theorem double₈_body : double₈_fn.BodyOk .none [double₈_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -52,7 +52,7 @@ def quad₁₁_fn : RecFun where
 theorem quad₁₁_body : quad₁₁_fn.BodyOk .none [quad₁₁_fn, double₈_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  simp [quad₁₁_fn, double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [quad₁₁_fn, double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem quad₁₁_correct : quad₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₁₁_fn, double₈_fn] (.letin ⟨13, "_"⟩ (.app (.var ⟨11, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨11, "quad"⟩, quad₁₁_fn.clos), (⟨8, "double"⟩, double₈_fn.clos)] μ := by
-  simp [quad₁₁_fn, double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [quad₁₁_fn, double₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (quad 3) in ())` runs without error. -/

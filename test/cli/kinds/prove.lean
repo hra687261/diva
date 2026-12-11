@@ -27,7 +27,7 @@ theorem pick₉_body : pick₉_fn.BodyOk .none [pick₉_fn] := by
   intro va0 va1 va2 μ ⟨b₆, x₇, y₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   cases b₆
-  all_goals simp [pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
+  all_goals simp [pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_omega
 
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
@@ -55,7 +55,7 @@ theorem negate₁₂_body : negate₁₂_fn.BodyOk .none [negate₁₂_fn, pick�
   intro va μ ⟨b₁₁, hva, hpre⟩
   subst hva
   cases b₁₁
-  all_goals simp [negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
+  all_goals simp [negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_omega
 
 /-- `negate` meets its contract: every call of `negate` on arguments that satisfy
@@ -83,7 +83,7 @@ theorem is_empty₁₇_body : is_empty₁₇_fn.BodyOk .none [is_empty₁₇_fn,
   intro va μ ⟨l₁₄, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
+  all_goals simp [is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_lists
 
 /-- `is_empty` meets its contract: every call of `is_empty` on arguments that satisfy
@@ -111,7 +111,7 @@ theorem at_least_two₂₄_body : at_least_two₂₄_fn.BodyOk .none [at_least_t
   intro va μ ⟨l₁₉, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
+  all_goals simp [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at *
   all_goals split_lists
 
 /-- `at_least_two` meets its contract: every call of `at_least_two` on arguments that satisfy
@@ -123,7 +123,7 @@ theorem at_least_two₂₄_correct : at_least_two₂₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn] (.binop .add (.binop .add (.app (.app (.app (.var ⟨9, "pick"⟩) (.app (.var ⟨12, "negate"⟩) (.bool false))) (.int 1)) (.int 2)) (.app (.var ⟨24, "at_least_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.ite (.app (.var ⟨17, "is_empty"⟩) .nil) (.int 1) (.int 0))) (fun _ _ => True) [(⟨24, "at_least_two"⟩, at_least_two₂₄_fn.clos), (⟨17, "is_empty"⟩, is_empty₁₇_fn.clos), (⟨12, "negate"⟩, negate₁₂_fn.clos), (⟨9, "pick"⟩, pick₉_fn.clos)] μ := by
-  simp [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [at_least_two₂₄_fn, is_empty₁₇_fn, negate₁₂_fn, pick₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))` runs without error. -/

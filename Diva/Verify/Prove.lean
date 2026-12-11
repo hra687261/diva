@@ -514,7 +514,7 @@ def verified : List (List Var) → String
 def simpsOf (defs loopSimps : List String) : String :=
   ", ".intercalate (defs ++
     ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
-     "Value.isProperList", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
+     "Value.isProperList", "Value.isCtor", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
      "lenV", "derefV", "assignV"] ++ loopSimps)
 
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,

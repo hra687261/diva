@@ -26,7 +26,7 @@ def util.clamp₉_fn : RecFun where
 theorem util.clamp₉_body : util.clamp₉_fn.BodyOk .none [util.clamp₉_fn] := by
   intro va0 va1 va2 μ ⟨x₆, lo₇, hi₈, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `util::clamp` meets its contract: every call of `util::clamp` on arguments that satisfy
@@ -53,7 +53,7 @@ def geometry.shapes.side₁₂_fn : RecFun where
 theorem geometry.shapes.side₁₂_body : geometry.shapes.side₁₂_fn.BodyOk .none [geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₁₁, hva, hpre⟩
   subst hva
-  simp [geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::side` meets its contract: every call of `geometry::shapes::side` on arguments that satisfy
@@ -80,7 +80,7 @@ def geometry.doubled₁₆_fn : RecFun where
 theorem geometry.doubled₁₆_body : geometry.doubled₁₆_fn.BodyOk .none [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₁₄, hva, hpre⟩
   subst hva
-  simp [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::doubled` meets its contract: every call of `geometry::doubled` on arguments that satisfy
@@ -108,7 +108,7 @@ def geometry.shapes.perimeter₂₁_fn : RecFun where
 theorem geometry.shapes.perimeter₂₁_body : geometry.shapes.perimeter₂₁_fn.BodyOk .none [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va0 va1 μ ⟨w₁₈, h₁₉, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::perimeter` meets its contract: every call of `geometry::shapes::perimeter` on arguments that satisfy
@@ -135,7 +135,7 @@ def util.inner.helper₂₄_fn : RecFun where
 theorem util.inner.helper₂₄_body : util.inner.helper₂₄_fn.BodyOk .none [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₂₃, hva, hpre⟩
   subst hva
-  simp [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::helper` meets its contract: every call of `util::inner::helper` on arguments that satisfy
@@ -162,7 +162,7 @@ def util.inner.twice₂₈_fn : RecFun where
 theorem util.inner.twice₂₈_body : util.inner.twice₂₈_fn.BodyOk .none [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₂₆, hva, hpre⟩
   subst hva
-  simp [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::twice` meets its contract: every call of `util::inner::twice` on arguments that satisfy
@@ -189,7 +189,7 @@ def helper₃₂_fn : RecFun where
 theorem helper₃₂_body : helper₃₂_fn.BodyOk .none [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] := by
   intro va μ ⟨x₃₀, hva, hpre⟩
   subst hva
-  simp [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
   all_goals split_omega
 
 /-- `helper` meets its contract: every call of `helper` on arguments that satisfy
@@ -201,7 +201,7 @@ theorem helper₃₂_correct : helper₃₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn] (.letin ⟨34, "a"⟩ (.app (.var ⟨12, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨35, "p"⟩ (.app (.app (.var ⟨21, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨36, "s"⟩ (.app (.var ⟨16, "geometry::doubled"⟩) (.var ⟨34, "a"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨9, "util::clamp"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨34, "a"⟩) (.var ⟨35, "p"⟩)) (.letin ⟨37, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨36, "s"⟩)) (.letin ⟨38, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨28, "util::inner::twice"⟩) (.app (.var ⟨32, "helper"⟩) (.int 1)))) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (fun _ _ => True) [(⟨32, "helper"⟩, helper₃₂_fn.clos), (⟨28, "util::inner::twice"⟩, util.inner.twice₂₈_fn.clos), (⟨24, "util::inner::helper"⟩, util.inner.helper₂₄_fn.clos), (⟨21, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₁_fn.clos), (⟨16, "geometry::doubled"⟩, geometry.doubled₁₆_fn.clos), (⟨12, "geometry::shapes::side"⟩, geometry.shapes.side₁₂_fn.clos), (⟨9, "util::clamp"⟩, util.clamp₉_fn.clos)] μ := by
-  simp [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [helper₃₂_fn, util.inner.twice₂₈_fn, util.inner.helper₂₄_fn, geometry.shapes.perimeter₂₁_fn, geometry.doubled₁₆_fn, geometry.shapes.side₁₂_fn, util.clamp₉_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))` runs without error. -/
