@@ -18,6 +18,9 @@ use crate::types::{IntTy, Ty, Types};
 
 const TYPES: &str = "this type (only integers, `bool`, `char`, `()` and the structs of the crate)";
 
+/// `u32`, the type of the code of a `char`.
+const U32: IntTy = IntTy { bits: 32, signed: false };
+
 /// The type named by `ty`, in the module `m` of the crate `c`.
 fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
     match ty {
@@ -79,10 +82,10 @@ fn single_name(p: &syn::ExprPath) -> Option<&Ident> {
     if p.qself.is_some() { None } else { p.path.get_ident() }
 }
 
-/// `e` is `std::process::exit`.
-fn is_exit(e: &syn::Expr) -> bool {
+/// `e` is the function `path` of the standard library, written in full, such as
+/// `std::process::exit`.
+fn is_std(e: &syn::Expr, path: [&str; 3]) -> bool {
     let syn::Expr::Path(p) = e else { return false };
-    let path = ["std", "process", "exit"];
     p.qself.is_none()
         && p.path.leading_colon.is_none()
         && p.path.segments.len() == path.len()
@@ -346,7 +349,8 @@ impl Lower<'_> {
                 Lit::Bool(b) => (Kind::Bool(b.value), Ty::Bool),
                 // a `char` is its code
                 Lit::Char(c) => (Kind::Int(u32::from(c.value()).to_string()), Ty::Char),
-                _ => return unsupported(at, "this literal (only integers, booleans and `char`s)"),
+                Lit::Byte(b) => (Kind::Int(b.value().to_string()), Ty::Int(IntTy { bits: 8, signed: false })),
+                _ => return unsupported(at, "this literal (only integers, booleans, `char`s and bytes)"),
             },
             syn::Expr::Tuple(t) if t.elems.is_empty() => (Kind::Unit, Ty::Unit),
             syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
@@ -384,13 +388,23 @@ impl Lower<'_> {
                 let (i, n, ty) = self.field(at, t, &f.member)?;
                 (Kind::Field(Box::new(base), i, n), ty)
             }
-            syn::Expr::Call(c) if is_exit(&c.func) => {
+            syn::Expr::Call(c) if is_std(&c.func, ["std", "process", "exit"]) => {
                 let Some(a) = c.args.first() else { return unsupported(at, "this call") };
                 let (v, t) = self.expr(a)?;
                 self.unify(a.span(), t, Ty::Int(IntTy::I32))?;
                 (Kind::Exit(Box::new(v)), self.types.fresh())
             }
+            // `std::cmp::min(a, b)` is `a.min(b)`
+            syn::Expr::Call(c)
+                if c.args.len() == 2
+                    && (is_std(&c.func, ["std", "cmp", "min"]) || is_std(&c.func, ["std", "cmp", "max"])) =>
+            {
+                let syn::Expr::Path(p) = &*c.func else { unreachable!("`is_std` checks a path") };
+                let args: Vec<&syn::Expr> = c.args.iter().collect();
+                self.method(at, &p.path.segments[2].ident, args[0], &args[1..])?
+            }
             syn::Expr::Call(c) => self.call(c)?,
+            syn::Expr::MethodCall(m) => self.method_call(m)?,
             syn::Expr::If(i) => {
                 let (c, tc) = self.expr(&i.cond)?;
                 self.unify(i.cond.span(), tc, Ty::Bool)?;
@@ -456,6 +470,116 @@ impl Lower<'_> {
             }
             _ => unsupported(c.ty.span(), "casts to a type that isn't an integer type or `char` (for now)"),
         }
+    }
+
+    /// `r.f(args)`, for a method `f` of the integer types or of `char`.
+    fn method_call(&mut self, m: &syn::ExprMethodCall) -> Result<(Kind, Ty)> {
+        if m.turbofish.is_some() {
+            return unsupported(m.span(), "this method (for now)");
+        }
+        let args: Vec<&syn::Expr> = m.args.iter().collect();
+        self.method(m.span(), &m.method, &m.receiver, &args)
+    }
+
+    /// `receiver.name(args)` at `at`, for a method `name` of the integer types or of `char`.
+    /// The call is replaced by the code of the method, on a local `%self` set to `receiver`,
+    /// and a local `%other` set to the argument. The exponent of `pow` must be a literal.
+    fn method(&mut self, at: Span, name: &Ident, receiver: &syn::Expr, args: &[&syn::Expr]) -> Result<(Kind, Ty)> {
+        let exponent = match (name.to_string().as_str(), args) {
+            ("pow", [syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(n), .. })]) => Some(n.base10_parse::<u32>().or_else(|_| unsupported(n.span(), "this exponent"))?),
+            ("pow", _) => return unsupported(at, "`pow` with an exponent that isn't a literal (for now)"),
+            _ => None,
+        };
+        if args.len() > 1 {
+            return unsupported(at, "this method (for now)");
+        }
+        let (r, tr) = self.expr(receiver)?;
+        let scope = self.scope.len();
+        let me = self.define(Local { name: "%self".to_string(), mutable: false, ty: tr });
+        let mut stmts = vec![Stmt::Let { span: receiver.span(), local: me, value: r }];
+        let other = match args.first() {
+            Some(_) if exponent.is_some() => None,
+            Some(a) => {
+                let (v, t) = self.expr(a)?;
+                self.unify(a.span(), t, tr)?;
+                let x = self.define(Local { name: "%other".to_string(), mutable: false, ty: tr });
+                stmts.push(Stmt::Let { span: a.span(), local: x, value: v });
+                Some(x)
+            }
+            None => None,
+        };
+        self.scope.truncate(scope);
+        let x = || Expr::new(at, Kind::Local(me));
+        let int = |n: &str| Expr::new(at, Kind::Int(n.to_string()));
+        let cmp = |op, a, b| Expr::new(at, Kind::Cmp(op, Box::new(a), Box::new(b)));
+        let ite = |c, a, b| Expr::new(at, if_else(c, a, b));
+        let and = |a, b| ite(a, b, boolean(at, false));
+        let or = |a, b| ite(a, boolean(at, true), b);
+        // `lo <= self && self <= hi`, for the ASCII methods
+        let within = |lo: char, hi: char| {
+            let (lo, hi) = (u32::from(lo).to_string(), u32::from(hi).to_string());
+            and(cmp(Cmp::Le, int(&lo), x()), cmp(Cmp::Le, x(), int(&hi)))
+        };
+        let t = self.types.resolve(tr);
+        let ascii = matches!(t, Ty::Char | Ty::Int(IntTy { bits: 8, signed: false }));
+        let (value, ty) = match (name.to_string().as_str(), t, other) {
+            ("abs", Ty::Int(i), None) if i.signed => {
+                let neg = Expr::new(at, Kind::Arith(Arith::Sub, Box::new(int("0")), Box::new(x()), tr));
+                (ite(cmp(Cmp::Lt, x(), int("0")), neg, x()), tr)
+            }
+            ("signum", Ty::Int(i), None) if i.signed => {
+                let rest = ite(cmp(Cmp::Eq, x(), int("0")), int("0"), int("1"));
+                (ite(cmp(Cmp::Lt, x(), int("0")), int("-1"), rest), tr)
+            }
+            ("is_positive", Ty::Int(i), None) if i.signed => (cmp(Cmp::Gt, x(), int("0")), Ty::Bool),
+            ("is_negative", Ty::Int(i), None) if i.signed => (cmp(Cmp::Lt, x(), int("0")), Ty::Bool),
+            ("min", Ty::Int(_), Some(y)) => {
+                let y = || Expr::new(at, Kind::Local(y));
+                (ite(cmp(Cmp::Le, x(), y()), x(), y()), tr)
+            }
+            ("max", Ty::Int(_), Some(y)) => {
+                let y = || Expr::new(at, Kind::Local(y));
+                (ite(cmp(Cmp::Le, x(), y()), y(), x()), tr)
+            }
+            // `x * x * ... * x`, with the check of each product. A product of fewer factors is
+            // smaller, so it overflows only if the result does.
+            ("pow", Ty::Int(_), None) => {
+                let n = exponent.expect("the exponent of `pow` is a literal");
+                let mut p = if n == 0 { int("1") } else { x() };
+                for _ in 1..n {
+                    p = Expr::new(at, Kind::Arith(Arith::Mul, Box::new(p), Box::new(x()), tr));
+                }
+                (p, tr)
+            }
+            ("wrapping_add" | "wrapping_sub" | "wrapping_mul", Ty::Int(i), Some(y)) => {
+                let op = match name.to_string().as_str() {
+                    "wrapping_add" => Arith::Add,
+                    "wrapping_sub" => Arith::Sub,
+                    _ => Arith::Mul,
+                };
+                let y = Expr::new(at, Kind::Local(y));
+                (Expr::new(at, Kind::Wrapping(op, Box::new(x()), Box::new(y), i)), tr)
+            }
+            ("is_ascii", _, None) if ascii => (cmp(Cmp::Le, x(), int("127")), Ty::Bool),
+            ("is_ascii_digit", _, None) if ascii => (within('0', '9'), Ty::Bool),
+            ("is_ascii_lowercase", _, None) if ascii => (within('a', 'z'), Ty::Bool),
+            ("is_ascii_uppercase", _, None) if ascii => (within('A', 'Z'), Ty::Bool),
+            ("is_ascii_alphabetic", _, None) if ascii => (or(within('a', 'z'), within('A', 'Z')), Ty::Bool),
+            ("is_ascii_alphanumeric", _, None) if ascii => {
+                (or(within('0', '9'), or(within('a', 'z'), within('A', 'Z'))), Ty::Bool)
+            }
+            // a lowercase letter is 32 after its uppercase letter
+            ("to_ascii_uppercase", _, None) if ascii => {
+                let up = Expr::new(at, Kind::Arith(Arith::Sub, Box::new(x()), Box::new(int("32")), Ty::Int(U32)));
+                (ite(within('a', 'z'), up, x()), tr)
+            }
+            ("to_ascii_lowercase", _, None) if ascii => {
+                let low = Expr::new(at, Kind::Arith(Arith::Add, Box::new(x()), Box::new(int("32")), Ty::Int(U32)));
+                (ite(within('A', 'Z'), low, x()), tr)
+            }
+            _ => return unsupported(name.span(), "this method (for now)"),
+        };
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), ty))
     }
 
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {

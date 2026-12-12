@@ -337,27 +337,42 @@ impl<'a> Emit<'a> {
             args.push(v);
             return Ok(node("overflow", at, args));
         }
+        // which of the steps of `wrap` the values of `from` need
+        let in_range = from.min() >= 0 && (to.bits == 128 || from.max() < 1u128 << to.bits);
+        let above = to.bits >= 127 || from.min() >= -(1i128 << to.bits);
+        Ok(self.wrap(at, to, v, in_range, above))
+    }
+
+    /// `a op b` modulo `2^bits`, as a value of `t`: `a.wrapping_add(b)`, ... `op` is `+`,
+    /// `-` or `*`. A sum or a difference of two values of `t` is at least `-2^bits`.
+    fn wrapping(&mut self, at: At, op: Arith, t: IntTy, a: Sexp, b: Sexp) -> Sexp {
+        let above = !matches!(op, Arith::Mul);
+        self.wrap(at, t, binop(at, arith_name(op), a, b), false, above)
+    }
+
+    /// `v` modulo `2^bits`, as a value of `to`. `in_range`: `v` is already from `0` to
+    /// `2^bits - 1`. `above`: `v` is at least `-2^bits`.
+    fn wrap(&mut self, at: At, to: IntTy, v: Sexp, in_range: bool, above: bool) -> Sexp {
         // `m` is `2^bits`, and `u` is `v` modulo `m`, from `0` to `m - 1`
         let m = if to.bits == 128 { "340282366920938463463374607431768211456".to_string() } else { (1u128 << to.bits).to_string() };
         let m = || node("int", at, vec![Sexp::atom(&m)]);
-        let below_m = to.bits == 128 || from.max() < 1u128 << to.bits;
-        let u = if from.min() >= 0 && below_m {
+        let u = if in_range {
             v
         } else {
             // `mod` has the sign of `v`, so `(v mod m) + m` is from `1` to `2m - 1`. Without
             // the first `mod` when `v` is at least `-m`.
-            let v = if to.bits >= 127 || from.min() >= -(1i128 << to.bits) { v } else { binop(at, "mod", v, m()) };
+            let v = if above { v } else { binop(at, "mod", v, m()) };
             binop(at, "mod", binop(at, "add", v, m()), m())
         };
         if !to.signed {
-            return Ok(u);
+            return u;
         }
         // `let %c = u in if %c <= max then %c else %c - m`
         let c = self.fresh("%c");
         let max = node("int", at, vec![Sexp::atom(to.max())]);
         let small = binop(at, "le", var(at, &c), max);
         let big = binop(at, "sub", var(at, &c), m());
-        Ok(letin(at, &c, u, ite(at, small, var(at, &c), big)))
+        letin(at, &c, u, ite(at, small, var(at, &c), big))
     }
 
     /// The element `i` of the list `l`. The `assert false` cases never run.
@@ -416,6 +431,10 @@ impl<'a> Emit<'a> {
             Kind::Cast(c, from, to) => {
                 let v = self.direct(c)?;
                 self.cast(at, e.span, *from, *to, v)?
+            }
+            Kind::Wrapping(op, a, b, t) => {
+                let (a, b) = (self.direct(a)?, self.direct(b)?);
+                self.wrapping(at, *op, *t, a, b)
             }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
@@ -493,6 +512,10 @@ impl<'a> Emit<'a> {
             })?,
             Kind::Cast(c, from, to) => self.operands(at, &[c], |s, v| {
                 let r = s.cast(at, e.span, *from, *to, v[0].clone())?;
+                Ok(next.give(at, r))
+            })?,
+            Kind::Wrapping(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
+                let r = s.wrapping(at, *op, *t, v[0].clone(), v[1].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Return(v) => match v {

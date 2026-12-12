@@ -1,0 +1,57 @@
+$ diva rust run methods.rs
+217
+[exit 0]
+
+$ diva rust print methods.rs
+(let dist = (fun a -> (fun b -> (let %self = (let %r = (a - b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (%self < 0) then (let %r = (0 - %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) else %self)))) in (let clamp = (fun x -> (fun lo -> (fun hi -> (let %self = (let %self = x in (let %other = lo in (if (%self <= %other) then %other else %self))) in (let %other = hi in (if (%self <= %other) then %self else %other)))))) in (let score = (fun c -> (let s = 0 in (let %join = (fun s -> (let %join = (fun s -> (let %join = (fun s -> (let %r = (s + (let %self = c in (if (if (97 <= %self) then (%self <= 122) else false) then (let %r = (%self - 32) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) else %self))) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r))) in (if (let %self = c in (if (65 <= %self) then (%self <= 90) else false)) then (let s = (let %r = (s + 100) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (%join s)) else (%join s)))) in (if (let %self = c in (if (if (97 <= %self) then (%self <= 122) else false) then true else (if (65 <= %self) then (%self <= 90) else false))) then (let s = (let %r = (s + 10) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (%join s)) else (%join s)))) in (if (let %self = c in (if (48 <= %self) then (%self <= 57) else false)) then (let s = (let %r = (s + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (%join s)) else (%join s))))) in (let a = (let %r = ((let %r = (((dist 3) 10) + (let %self = (let %r = (0 - 5) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (%self < 0) then -1 else (if (%self = 0) then 0 else 1)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %self = 7 in (if (%self < 0) then -1 else (if (%self = 0) then 0 else 1)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let b = (let %r = ((((clamp 50) 0) 10) + (((clamp (let %r = (0 - 4) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) 0) 10)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let c = (let %r = ((let %r = ((let %r = ((let %r = ((score 55) + (score 113)) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) + (score 81)) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) + (score 233)) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) - 380) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (let d = (let %r = ((let %r = ((let %self = 97 in (if (if (97 <= %self) then (%self <= 122) else false) then (let %r = (%self - 32) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) else %self)) + (let %self = 90 in (if (if (65 <= %self) then (%self <= 90) else false) then (let %r = (%self + 32) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) else %self))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 180) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = ((let %r = ((if (let %self = (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%self < 0)) then 1 else 0) + (if (let %self = 3 in (%self > 0)) then 1 else 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (if (let %self = 233 in (%self <= 127)) then 1 else 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %r = ((let %r = ((let %r = ((let %r = (a + (let %c = (((b mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %c = c in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))))
+[exit 0]
+
+$ diva rust analyze methods.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt methods.rs
+(let dist = (fun a -> (fun b -> (let %self = (let %r = (a - b) in %r) in (if (%self < 0) then (let %r = (0 - %self) in %r) else %self)))) in (let clamp = (fun x -> (fun lo -> (fun hi -> (let %self = (let %self = x in (let %other = lo in (if (%self <= %other) then %other else %self))) in (let %other = hi in (if (%self <= %other) then %self else %other)))))) in (let score = (fun c -> (let %join = (fun s -> (let %join = (fun s -> (let %join = (fun s -> (let %r = (s + (let %self = c in (if (if (97 <= %self) then (%self <= 122) else false) then (let %r = (%self - 32) in %r) else %self))) in %r)) in (if (let %self = c in (if (65 <= %self) then (%self <= 90) else false)) then (let s = (let %r = (s + 100) in %r) in (%join s)) else (%join s)))) in (if (let %self = c in (if (if (97 <= %self) then (%self <= 122) else false) then true else (if (65 <= %self) then (%self <= 90) else false))) then (let s = (let %r = (s + 10) in %r) in (%join s)) else (%join s)))) in (if (let %self = c in (if (48 <= %self) then (%self <= 57) else false)) then (%join 1) else (%join 0)))) in (let a = (let %r = ((let %r = (((dist 3) 10) + -1) in 6) + 1) in 7) in (let b = (let %r = ((((clamp 50) 0) 10) + (((clamp -4) 0) 10)) in 10) in (let c = (let %r = ((let %r = ((let %r = ((let %r = ((score 55) + (score 113)) in 147) + (score 81)) in 338) + (score 233)) in 571) - 380) in 191) in 217))))))
+[exit 0]
+
+$ diva rust hints methods.rs
+a#6 : 3
+b#7 : 10
+x#12 : 50
+x#12 : -4
+lo#13 : 0
+hi#14 : 10
+c#20 : 55
+c#20 : 113
+c#20 : 81
+c#20 : 233
+s#22 : 1
+s#22 : 0
+s#23 : 1
+s#23 : 10
+s#23 : 0
+s#24 : 1
+s#24 : 10
+s#24 : 110
+s#24 : 0
+[exit 0]
+
+$ diva rust cert --check methods.rs
+[diva] running Lean on methods.lean
+wrote methods.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean methods.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+
+$ diva rust analyze --entry dist,clamp,score methods.rs
+methods.rs:5:6-10: `a - b`: may overflow 32-bit integers (result: [-4294967295, 4294967295])
+    5 |     (a - b).abs()
+      |      ^^^^^
+methods.rs:5:5-17: `(a - b).abs()`: may overflow 32-bit integers (result: [1, 2147483648])
+    5 |     (a - b).abs()
+      |     ^^^^^^^^^^^^^
+[exit 1]
+

@@ -1,0 +1,47 @@
+$ diva rust run more_methods.rs
+66
+[exit 0]
+
+$ diva rust print more_methods.rs
+(let cube = (fun x -> (let %self = x in (let %r = ((let %r = (%self * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let hash = (fun h -> (fun c -> (let %self = (let %self = h in (let %other = 31 in ((((%self * %other) mod 4294967296) + 4294967296) mod 4294967296))) in (let %other = c in (((%self + %other) + 4294967296) mod 4294967296))))) in (let clamp = (fun x -> (fun lo -> (fun hi -> (let %self = (let %self = x in (let %other = lo in (if (%self <= %other) then %other else %self))) in (let %other = hi in (if (%self <= %other) then %self else %other)))))) in (let a = (let %r = ((let %r = ((let %r = ((cube (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) + (let %self = 2 in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (%self * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * %self) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %self = 5 in 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 1290) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let h = (((hash ((hash 4000000000) 7)) 9) mod 100) in (let b = (let %r = ((let %r = ((let %self = 200 in (let %other = 100 in (((%self + %other) + 256) mod 256))) + (let %self = 3 in (let %other = 5 in (((%self - %other) + 256) mod 256)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %self = 100 in (let %other = 3 in (let %c = ((((%self * %other) mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256)))))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let c = (let %r = ((((clamp 50) 0) 10) + (((clamp (let %r = (0 - 4) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 10)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %r = ((let %r = ((let %r = (a + (let %c = h in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + c) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))
+[exit 0]
+
+$ diva rust analyze more_methods.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt more_methods.rs
+(let cube = (fun x -> (let %self = x in (let %r = ((let %r = (%self * %self) in %r) * %self) in %r))) in (let hash = (fun h -> (fun c -> (let %self = (let %self = h in ((((%self * 31) mod 4294967296) + 4294967296) mod 4294967296)) in (let %other = c in (((%self + %other) + 4294967296) mod 4294967296))))) in (let clamp = (fun x -> (fun lo -> (fun hi -> (let %self = (let %self = x in (let %other = lo in (if (%self <= %other) then %other else %self))) in (let %other = hi in (if (%self <= %other) then %self else %other)))))) in (let a = (let %r = ((let %r = ((let %r = ((cube -3) + 1024) in 997) + 1) in 998) - 1290) in -292) in (let h = (((hash ((hash 4000000000) 7)) 9) mod 100) in (let c = (let %r = ((((clamp 50) 0) 10) + (((clamp -4) 0) 10)) in 10) in 66))))))
+[exit 0]
+
+$ diva rust hints more_methods.rs
+x#6 : -3
+h#11 : 4000000000
+h#11 : 3740915719
+c#12 : 9
+c#12 : 7
+x#18 : 50
+x#18 : -4
+lo#19 : 0
+hi#20 : 10
+[exit 0]
+
+$ diva rust cert --check more_methods.rs
+[diva] running Lean on more_methods.lean
+wrote more_methods.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean more_methods.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+
+$ diva rust analyze --entry cube,hash,clamp more_methods.rs
+more_methods.rs:5:5-12: `x.pow(3)`: may overflow 32-bit integers (result: [0, 4611686018427387904])
+    5 |     x.pow(3)
+      |     ^^^^^^^^
+more_methods.rs:5:5-12: `x.pow(3)`: may overflow 32-bit integers (result: [-4611686016279904256, 4611686014132420609])
+    5 |     x.pow(3)
+      |     ^^^^^^^^
+[exit 1]
+

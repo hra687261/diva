@@ -1,0 +1,40 @@
+$ diva c run abs.c
+27
+[exit 0]
+
+$ diva c analyze abs.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt abs.c
+(let dist = (fun a -> (fun b -> (let %abs = (let %r = (a - b) in %r) in (if (%abs < 0) then (let %r = (0 - %abs) in %r) else %abs)))) in (let ldist = (fun a -> (fun b -> (let %abs = (let %r = (a - b) in %r) in (if (%abs < 0) then (let %r = (0 - %abs) in %r) else %abs)))) in (let %r = ((let %r = ((let %r = (((dist 3) 10) + ((dist -4) -1)) in 10) + (let %c = (((((ldist 5000000000) 4999999990) mod 4294967296) + 4294967296) mod 4294967296) in 10)) in 20) + 7) in 27)))
+[exit 0]
+
+$ diva c hints abs.c
+a#6 : 3
+a#6 : -4
+b#7 : 10
+b#7 : -1
+a#12 : 5000000000
+b#13 : 4999999990
+[exit 0]
+
+$ diva c cert --check abs.c
+[diva] running Lean on abs.lean
+wrote abs.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean abs.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c analyze --entry dist abs.c
+abs.c:5:37-41: `a - b`: may overflow 32-bit integers (result: [-4294967295, 4294967295])
+    5 | int dist(int a, int b) { return abs(a - b); }
+      |                                     ^^^^^
+abs.c:5:33-42: `abs(a - b)`: may overflow 32-bit integers (result: [1, 2147483648])
+    5 | int dist(int a, int b) { return abs(a - b); }
+      |                                 ^^^^^^^^^^
+[exit 1]
+

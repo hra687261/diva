@@ -86,6 +86,8 @@ pub enum Kind {
     Struct { fields: Vec<(usize, Expr)>, n: usize },
     /// `e.a`: the field `i` of the struct `e` of `n` fields.
     Field(Box<Expr>, usize, usize),
+    /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
+    Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
     /// `e as t`: `e` has the type `from`, an integer type or `bool`, and `t` is an integer type.
     Cast(Box<Expr>, Ty, IntTy),
     /// `std::process::exit(e)`
@@ -121,7 +123,7 @@ impl Expr {
         match &kind {
             Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) | Kind::Break | Kind::Continue => {}
             Kind::Assign(_, a) | Kind::Update(_, _, a, _) | Kind::Exit(a) | Kind::Assert(a) => add(a),
-            Kind::Arith(_, a, b, _) | Kind::Cmp(_, a, b) => {
+            Kind::Arith(_, a, b, _) | Kind::Wrapping(_, a, b, _) | Kind::Cmp(_, a, b) => {
                 add(a);
                 add(b);
             }

@@ -252,6 +252,13 @@ def intType? : String → Option IntType
   | "unsigned long" | "unsigned long long" => some { bits := 64, signed := false }
   | _ => none
 
+/-- The integer type of the result of `f`, if `f` is `abs`, `labs` or `llabs` of
+    `<stdlib.h>`. -/
+def absType? : String → Option IntType
+  | "abs" => some .int32
+  | "labs" | "llabs" => some .int64
+  | _ => none
+
 /-- `e` modulo `2^n`, from `0` to `2^n - 1`, where `lo` is the smallest value of `e`:
     `(e + 2^n) mod 2^n` if `lo` is at least `-2^n`, else `((e mod 2^n) + 2^n) mod 2^n`
     (`mod` has the sign of `e`). -/
@@ -443,6 +450,16 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
 partial def call (env : Env) (t : Json) : M Src.LExpr := do
   let callee :: args := inner t | unsupported t "this call"
   let some f := calleeName callee | unsupported callee "a call of this (only of a function)"
+  -- `abs`, `labs` and `llabs` of `<stdlib.h>`, if the program doesn't define them:
+  -- `let %abs = a in %abs < 0 ? 0 - %abs : %abs`. `0 - %abs` has the overflow check of
+  -- its type, because `abs(INT_MIN)` is undefined.
+  if let (false, some ty, [a]) := (env.fns.contains f, absType? f, args) then
+    let v ← expr env a
+    let x : Src.LExpr := ⟨.var "%abs", .leaf (span t)⟩
+    let zero := int t 0
+    let isNeg := node t (.binop .lt x.expr zero.expr) [x, zero]
+    let body := ite t isNeg (arithOp env.checks t ty .sub zero x) x
+    return node t (.letin "%abs" v.expr body.expr) [v, body]
   unless env.fns.contains f do
     unsupported callee s!"a call of `{f}`, which isn't defined in the file"
   let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (value env)

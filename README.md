@@ -516,6 +516,8 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
+- Rust: more methods of the integer types and `char`: `pow` with an exponent that isn't a
+  literal, `checked_add`, ..., and the Unicode ones, such as `c.is_alphabetic()`.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

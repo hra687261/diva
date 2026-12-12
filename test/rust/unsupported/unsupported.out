@@ -1,42 +1,42 @@
 $ diva rust run unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust print unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust analyze unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust opt unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust hints unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust cert --check unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsupported.rs
-unsupported.rs:5:24-30: DIVA doesn't support this expression (for now)
-    5 |     std::process::exit(x.abs());
-      |                        ^^^^^^^
+unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
+    7 |     std::process::exit(x.pow(n));
+      |                        ^^^^^^^^
 [exit 1]
 

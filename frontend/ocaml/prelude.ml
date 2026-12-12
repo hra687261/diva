@@ -97,6 +97,85 @@ module List = struct
   let rec assoc x = function
     | [] -> raise Not_found
     | (a, b) :: l -> if a = x then b else assoc x l
+
+  let rec nth_opt_aux l n =
+    match l with
+    | [] -> None
+    | a :: l -> if n = 0 then Some a else nth_opt_aux l ((n - 1) [@diva.unchecked])
+
+  let nth_opt l n = if n < 0 then invalid_arg "List.nth" else nth_opt_aux l n
+  let rec flatten = function [] -> [] | l :: r -> append l (flatten r)
+  let concat l = flatten l
+
+  let[@diva.inline] init len f =
+    let rec init i = if i >= len then [] else let r = f i in r :: init ((i + 1) [@diva.unchecked]) in
+    if len < 0 then invalid_arg "List.init" else init 0
+
+  let[@diva.inline] mapi f l =
+    let rec mapi i = function
+      | [] -> []
+      | a :: l ->
+          let r = f i a in
+          r :: mapi ((i + 1) [@diva.unchecked]) l
+    in
+    mapi 0 l
+
+  let[@diva.inline] iteri f l =
+    let rec iteri i = function
+      | [] -> ()
+      | a :: l ->
+          f i a;
+          iteri ((i + 1) [@diva.unchecked]) l
+    in
+    iteri 0 l
+
+  let[@diva.inline] rev_map f l =
+    let rec rmap accu = function [] -> accu | a :: l -> rmap (f a :: accu) l in
+    rmap [] l
+
+  let[@diva.inline] filter_map f l =
+    let rec aux accu = function
+      | [] -> rev accu
+      | x :: l -> ( match f x with None -> aux accu l | Some v -> aux (v :: accu) l)
+    in
+    aux [] l
+
+  let[@diva.inline] find_opt p l =
+    let rec find = function [] -> None | x :: l -> if p x then Some x else find l in
+    find l
+
+  let[@diva.inline] partition p l =
+    let rec part yes no = function
+      | [] -> (rev yes, rev no)
+      | x :: l -> if p x then part (x :: yes) no l else part yes (x :: no) l
+    in
+    part [] [] l
+
+  let rec assoc_opt x = function
+    | [] -> None
+    | (a, b) :: l -> if a = x then Some b else assoc_opt x l
+
+  let rec mem_assoc x = function
+    | [] -> false
+    | (a, _) :: l -> a = x || mem_assoc x l
+end
+
+module Int = struct
+  let neg x = -x
+  let abs x = if x >= 0 then x else -x
+  let succ x = x + 1
+  let pred x = x - 1
+  let equal (x : int) y = x = y
+  let compare (x : int) y = if x < y then -1 else if x > y then 1 else 0
+  let min (x : int) y = if x <= y then x else y
+  let max (x : int) y = if x >= y then x else y
+end
+
+module Fun = struct
+  let id x = x
+  let const c _ = c
+  let[@diva.inline] flip f x y = f y x
+  let[@diva.inline] negate p v = not (p v)
 end
 
 module Char = struct
@@ -110,4 +189,9 @@ module Option = struct
   let is_some = function None -> false | Some _ -> true
   let is_none = function None -> true | Some _ -> false
   let[@diva.inline] map f o = match o with None -> None | Some v -> Some (f v)
+  let some v = Some v
+  let join = function Some o -> o | None -> None
+  let[@diva.inline] bind o f = match o with None -> None | Some v -> f v
+  let[@diva.inline] iter f o = match o with None -> () | Some v -> f v
+  let to_list = function None -> [] | Some v -> [ v ]
 end
