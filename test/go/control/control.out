@@ -1,0 +1,50 @@
+$ diva go run control.go
+73
+[exit 0]
+
+$ diva go print control.go
+(let days = (fun m -> (let %t = m in (if (%t = 2) then 28 else (if (if (%t = 4) then true else (if (%t = 6) then true else (if (%t = 9) then true else (%t = 11)))) then 30 else 31)))) in (let sign = (fun x -> (if (x < 0) then -1 else (if (x = 0) then 0 else 1))) in (let fib = (fun n -> (let %v = 0 in (let %v = 1 in (let a = %v in (let b = %v in (let i = 0 in (let %k = (fun a -> (fun b -> (fun i -> a))) in (let rec %loop a = (fun b -> (fun i -> (if (i < n) then (let %v = b in (let %v = (let %r = (a + b) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let a = %v in (let b = %v in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (((%loop a) b) i)))))) else (((%k a) b) i)))) in (((%loop a) b) i))))))))) in (let pairs = (fun n -> (let c = 0 in (let i = 0 in (let %k = (fun c -> (fun i -> c)) in (let rec %loop c = (fun i -> (if (i < n) then (let j = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %k = (fun c -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) i)))) in (let rec %loop c = (fun j -> (if (j < n) then (let %k = (fun c -> (let j = (let %r = (j + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) j))) in (if ((let %r = (i + j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) >= n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) i)) else (if (j = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) then (let c = (let %r = (c + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k c)) else (let c = (let %r = (c + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k c))))) else ((%k c) j))) in ((%loop c) j)))) else ((%k c) i))) in ((%loop c) i)))))) in (let r = 0 in (let d = (let %r = ((let %r = ((days 2) + (days 4)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (days 5)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %k = (fun r -> (let r = (let %r = (r + (let %r = ((let %r = ((sign -5) + (sign 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (sign 7)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let r = (let %r = (r + (fib 10)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let r = (let %r = (r + (pairs 6)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in r)))) in (if (d > 80) then (let r = (let %r = (d - 80) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k r)) else (%k r)))))))))
+[exit 0]
+
+$ diva go analyze control.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt control.go
+(let days = (fun m -> (let %t = m in (if (%t = 2) then 28 else (if (if (%t = 4) then true else (if (%t = 6) then true else (if (%t = 9) then true else (%t = 11)))) then 30 else 31)))) in (let sign = (fun x -> (if (x < 0) then -1 else (if (x = 0) then 0 else 1))) in (let fib = (fun n -> (let %k = (fun a -> (fun b -> (fun i -> a))) in (let rec %loop a = (fun b -> (fun i -> (if (i < n) then (let %v = b in (let %v = (let %r = (a + b) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let a = %v in (let b = %v in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (((%loop a) b) i)))))) else (((%k a) b) i)))) in (((%loop 0) 1) 0)))) in (let pairs = (fun n -> (let %k = (fun c -> (fun i -> c)) in (let rec %loop c = (fun i -> (if (i < n) then (let j = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %k = (fun c -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) i)))) in (let rec %loop c = (fun j -> (if (j < n) then (let %k = (fun c -> (let j = (let %r = (j + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) j))) in (if ((let %r = (i + j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) >= n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop c) i)) else (if (j = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) then (let c = (let %r = (c + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k c)) else (let c = (let %r = (c + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k c))))) else ((%k c) j))) in ((%loop c) j)))) else ((%k c) i))) in ((%loop 0) 0)))) in (let d = (let %r = ((let %r = ((days 2) + (days 4)) in 58) + (days 5)) in 89) in (let %k = (fun r -> (let r = (let %r = (r + (let %r = ((let %r = ((sign -5) + (sign 0)) in -1) + (sign 7)) in 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let r = (let %r = (r + (fib 10)) in (let _ = (assert (%r <= 9223372036854775807)) in %r)) in (let r = (let %r = (r + (pairs 6)) in (let _ = (assert (%r <= 9223372036854775807)) in %r)) in r)))) in (%k 9)))))))
+[exit 0]
+
+$ diva go hints control.go
+m#6 : 2
+m#6 : 4
+m#6 : 5
+x#9 : -5
+x#9 : 0
+x#9 : 7
+n#11 : 10
+a#17 : [0, 9223372036854775807]
+b#18 : [1, 9223372036854775807]
+i#19 : 10
+a#22 : [0, 9223372036854775807]
+$%loop#21 : [0, 9223372036854775807]
+b#23 : [1, 9223372036854775807]
+i#24 : [0, 10]
+n#33 : 6
+c#36 : [0, 9223372036854775807]
+i#37 : 6
+c#40 : [0, 9223372036854775807]
+$%loop#39 : [0, 9223372036854775807]
+i#41 : [0, 6]
+c#44 : [0, 9223372036854775807]
+j#45 : 6
+c#50 : [0, 9223372036854775807]
+$%loop#49 : [0, 9223372036854775807]
+j#51 : [1, 6]
+c#52 : [1, 9223372036854775807]
+r#69 : 9
+[exit 0]
+
+$ diva go cert --check control.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+

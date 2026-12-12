@@ -54,12 +54,19 @@ type function struct {
 	// the name in DIVA of each local
 	names map[types.Object]string
 	used  map[string]int
-	// the code of `break` and `continue` in the loops around the code
+	// the code of `break` and `continue` in the loops and `switch`es around the code
 	loops []loopJumps
 	main  bool
 }
 
-type loopJumps struct{ brk, cont string }
+// loopJumps is the code of `break` and `continue` in a loop or a `switch`. `label` is the
+// label of the loop, if it has one. `loop` is false for a `switch`, which `continue`
+// doesn't leave.
+type loopJumps struct {
+	brk, cont string
+	label     types.Object
+	loop      bool
+}
 
 // at is the bytes of the node `n`: `START STOP`.
 func (t *translator) at(n ast.Node) string {
@@ -487,60 +494,195 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 		unsupported(s, "several results (for now)")
 	case *ast.IfStmt:
 		if s.Init != nil {
-			unsupported(s.Init, "a statement before the condition of `if` (for now)")
+			// `if x := e; c { ... }` is `x := e`, then the `if`
+			c := *s
+			c.Init = nil
+			return f.stmts(append([]ast.Stmt{s.Init, &c}, rest...), k)
 		}
-		thenEnds := f.ends(s.Body)
-		elseEnds := s.Else != nil && f.ends(s.Else)
-		if thenEnds || elseEnds {
-			// A branch that always ends never runs the code after the `if`. So that code
-			// goes in the other branch, without a join, and the analysis knows the
-			// condition there. `unit` is the continuation of a branch that ends: it is
-			// never used.
-			c := f.expr(s.Cond)
-			then, els := f.unit(s), f.unit(s)
-			if thenEnds {
-				then = f.stmts(s.Body.List, f.unit(s))
-			}
-			if elseEnds {
-				els = f.stmts([]ast.Stmt{s.Else}, f.unit(s))
-			}
-			if !thenEnds {
-				then = f.stmts(s.Body.List, next())
-			} else if !elseEnds {
-				els = next()
-				if s.Else != nil {
-					els = f.stmts([]ast.Stmt{s.Else}, els)
-				}
-			}
-			return f.ite(s, c, then, els)
+		bs := []branch{{s, f.expr(s.Cond), s.Body.List}, {s, "", nil}}
+		if s.Else != nil {
+			bs[1].body = []ast.Stmt{s.Else}
 		}
-		vars := f.assigned(s.Body.Pos(), s.Body, s.Else)
-		return f.join(s, vars, next, func(k string) string {
-			c := f.expr(s.Cond)
-			then := f.stmts(s.Body.List, k)
-			els := k
-			if s.Else != nil {
-				els = f.stmts([]ast.Stmt{s.Else}, k)
-			}
-			return f.ite(s, c, then, els)
-		})
+		return f.branches(s, s.Body.Pos(), bs, false, next)
+	case *ast.SwitchStmt:
+		if s.Init != nil {
+			c := *s
+			c.Init = nil
+			return f.stmts(append([]ast.Stmt{s.Init, &c}, rest...), k)
+		}
+		return f.switchStmt(s, next)
 	case *ast.ForStmt:
-		return f.forLoop(s, next)
+		return f.forLoop(s, nil, next)
+	case *ast.LabeledStmt:
+		loop, ok := s.Stmt.(*ast.ForStmt)
+		if !ok {
+			unsupported(s, "a label on this statement (only on `for`, for now)")
+		}
+		return f.forLoop(loop, f.info.Defs[s.Label], next)
 	case *ast.BranchStmt:
-		if s.Label != nil || len(f.loops) == 0 {
-			unsupported(s, "this jump (for now)")
-		}
-		l := f.loops[len(f.loops)-1]
-		switch s.Tok {
-		case token.BREAK:
+		l := f.target(s)
+		if s.Tok == token.BREAK {
 			return l.brk
-		case token.CONTINUE:
-			return l.cont
 		}
-		unsupported(s, "this jump (for now)")
+		return l.cont
 	}
 	unsupported(s, "this statement (for now)")
 	return ""
+}
+
+// target is the loop or the `switch` that the jump `s` leaves: `break` leaves the
+// innermost one, `continue` the innermost loop, and a jump with a label the loop with
+// this label.
+func (f *function) target(s *ast.BranchStmt) loopJumps {
+	if s.Tok != token.BREAK && s.Tok != token.CONTINUE {
+		unsupported(s, "this jump (for now)")
+	}
+	for i := len(f.loops) - 1; i >= 0; i-- {
+		l := f.loops[i]
+		if s.Label != nil {
+			if l.label != nil && l.label == f.info.Uses[s.Label] {
+				return l
+			}
+		} else if s.Tok == token.BREAK || l.loop {
+			return l
+		}
+	}
+	unsupported(s, "this jump (for now)")
+	return loopJumps{}
+}
+
+// branch is a branch of an `if` or a `switch`: its condition, and its statements. The
+// last branch, `else` or `default`, has no condition: `""`.
+type branch struct {
+	node ast.Node
+	cond string
+	body []ast.Stmt
+}
+
+// branches is the code of `if c1 then b1 else if c2 then b2 ... else bn`, then of `next`.
+// `start` is where the body of the `if` or the `switch` starts: the locals defined before
+// it are the ones that a join may get. `isSwitch` is true for a `switch`, where `break`
+// leaves the `switch`.
+func (f *function) branches(all ast.Node, start token.Pos, bs []branch, isSwitch bool, next func() string) string {
+	// a `break` out of the `switch` runs `next`, even in a branch that ends
+	breaks := isSwitch && breaksOut(bs)
+	// the branches that may run `next`
+	var open []int
+	for i, b := range bs {
+		if breaks || !f.ends(&ast.BlockStmt{List: b.body}) {
+			open = append(open, i)
+		}
+	}
+	chain := func(bodies []string) string {
+		code := bodies[len(bs)-1]
+		for i := len(bs) - 2; i >= 0; i-- {
+			code = f.ite(bs[i].node, bs[i].cond, bodies[i], code)
+		}
+		return code
+	}
+	if len(open) <= 1 {
+		// The branches that end never run `next`. So `next` goes in the other branch,
+		// without a join, and the analysis knows the conditions there. `unit` is the
+		// continuation of a branch that ends: it is never used.
+		bodies := make([]string, len(bs))
+		for i, b := range bs {
+			k := f.unit(all)
+			if len(open) == 1 && open[0] == i {
+				k = next()
+			}
+			bodies[i] = f.stmts(b.body, k)
+		}
+		return chain(bodies)
+	}
+	var nodes []ast.Node
+	for _, b := range bs {
+		for _, s := range b.body {
+			nodes = append(nodes, s)
+		}
+	}
+	vars := f.assigned(start, nodes...)
+	return f.join(all, vars, next, func(k string) string {
+		if breaks {
+			f.loops = append(f.loops, loopJumps{brk: k, cont: f.innerCont()})
+			defer func() { f.loops = f.loops[:len(f.loops)-1] }()
+		}
+		bodies := make([]string, len(bs))
+		for i, b := range bs {
+			bodies[i] = f.stmts(b.body, k)
+		}
+		return chain(bodies)
+	})
+}
+
+// innerCont is the code of `continue` in the innermost loop, or `""` outside loops.
+func (f *function) innerCont() string {
+	for i := len(f.loops) - 1; i >= 0; i-- {
+		if f.loops[i].loop {
+			return f.loops[i].cont
+		}
+	}
+	return ""
+}
+
+// breaksOut is true if a branch of `bs` has a `break` without a label that leaves the
+// `switch` of the branches: one that isn't in a loop or a `switch` inside them.
+func breaksOut(bs []branch) bool {
+	found := false
+	for _, b := range bs {
+		for _, s := range b.body {
+			ast.Inspect(s, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt, *ast.FuncLit:
+					return false
+				case *ast.BranchStmt:
+					if n.Tok == token.BREAK && n.Label == nil {
+						found = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	return found
+}
+
+// switchStmt is the code of the `switch` `s`, then of `next`: a chain of `if`s. The value
+// of `switch e` is computed once, in `%t`. `default` goes last.
+func (f *function) switchStmt(s *ast.SwitchStmt, next func() string) string {
+	tag := ""
+	if s.Tag != nil {
+		tag = f.fresh("%t")
+	}
+	var bs []branch
+	def := branch{s, "", nil}
+	for _, c := range s.Body.List {
+		c := c.(*ast.CaseClause)
+		if c.List == nil {
+			def = branch{c, "", c.Body}
+			continue
+		}
+		// `case a, b` is `a || b`, or `%t == a || %t == b`
+		cond := ""
+		for i := len(c.List) - 1; i >= 0; i-- {
+			e := c.List[i]
+			test := f.expr(e)
+			if tag != "" {
+				test = f.binop(e, "eq", f.varRef(s.Tag, tag), test)
+			}
+			if cond == "" {
+				cond = test
+			} else {
+				cond = f.ite(c, test, f.node("bool", c, "true"), cond)
+			}
+		}
+		bs = append(bs, branch{c, cond, c.Body})
+	}
+	bs = append(bs, def)
+	code := f.branches(s, s.Body.Pos(), bs, true, next)
+	if tag != "" {
+		return f.letin(s.Tag, tag, f.expr(s.Tag), code)
+	}
+	return code
 }
 
 // nest is the code of the definitions `defs`, one inside the other, then of `body`.
@@ -586,73 +728,66 @@ var assignOps = map[token.Token]token.Token{
 	token.QUO_ASSIGN: token.QUO, token.REM_ASSIGN: token.REM,
 }
 
-// assign is the code of `x := e`, `x = e` or `x op= e`, then of `next`.
+// assign is the code of `x := e`, `x = e`, `a, b = e1, e2` or `x op= e`, then of `next`.
 func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 	if len(s.Lhs) != len(s.Rhs) {
 		unsupported(s, "this assignment (for now)")
 	}
-	if s.Tok == token.DEFINE {
-		// the values are computed before the names are defined: `x := x + 1` reads the
-		// `x` outside
-		values := make([]string, len(s.Rhs))
+	if op, ok := assignOps[s.Tok]; ok {
+		x := f.lvalue(s.Lhs[0])
+		v := f.binop(s, arith[op], f.varRef(s.Lhs[0], x), f.expr(s.Rhs[0]))
+		if op != token.REM {
+			v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
+		}
+		return f.letin(s, x, v, next())
+	}
+	if s.Tok != token.ASSIGN && s.Tok != token.DEFINE {
+		unsupported(s, "this operator (for now)")
+	}
+	// the values are computed before the assignments: `x := x + 1` reads the `x` outside
+	values := make([]string, len(s.Rhs))
+	for i, r := range s.Rhs {
+		values[i] = f.expr(r)
+	}
+	var defs []func(func() string) string
+	if len(values) > 1 {
+		// `a, b = b, a`: the values go to new names first, so that the second value
+		// doesn't read the new `a`
 		for i, r := range s.Rhs {
-			values[i] = f.expr(r)
-		}
-		var defs []func(func() string) string
-		if len(values) > 1 {
-			// `a, b := b, a`: the values go to new names first, so that the second value
-			// doesn't read the new `a`
-			for i, r := range s.Rhs {
-				tmp := f.fresh("%v")
-				v := values[i]
-				defs = append(defs, func(body func() string) string {
-					return f.letin(r, tmp, v, body())
-				})
-				values[i] = f.varRef(r, tmp)
-			}
-		}
-		for i, l := range s.Lhs {
-			id := l.(*ast.Ident)
+			tmp := f.fresh("%v")
 			v := values[i]
-			if id.Name == "_" {
-				continue
-			}
-			if f.info.Defs[id] == nil {
-				// `:=` may assign a local defined before
-				x := f.local(id)
-				defs = append(defs, func(body func() string) string {
-					return f.letin(id, x, v, body())
-				})
-				continue
-			}
+			defs = append(defs, func(body func() string) string {
+				return f.letin(r, tmp, v, body())
+			})
+			values[i] = f.varRef(r, tmp)
+		}
+	}
+	for i, l := range s.Lhs {
+		v := values[i]
+		if id, ok := l.(*ast.Ident); ok && id.Name == "_" {
+			continue
+		}
+		if id, ok := l.(*ast.Ident); ok && s.Tok == token.DEFINE && f.info.Defs[id] != nil {
 			defs = append(defs, func(body func() string) string {
 				x := f.define(id)
 				return f.letin(id, x, v, body())
 			})
+			continue
 		}
-		return f.nest(defs, next)
+		// `=`, or `:=` on a local defined before
+		x := f.lvalue(l)
+		defs = append(defs, func(body func() string) string {
+			return f.letin(l, x, v, body())
+		})
 	}
-	if len(s.Lhs) != 1 {
-		unsupported(s, "this assignment (for now)")
-	}
-	x := f.lvalue(s.Lhs[0])
-	v := f.expr(s.Rhs[0])
-	if op, ok := assignOps[s.Tok]; ok {
-		v = f.binop(s, arith[op], f.varRef(s.Lhs[0], x), v)
-		if op != token.REM {
-			v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
-		}
-	} else if s.Tok != token.ASSIGN {
-		unsupported(s, "this operator (for now)")
-	}
-	return f.letin(s, x, v, next())
+	return f.nest(defs, next)
 }
 
 // forLoop is the code of the loop `s`, then of `next`:
 // `init; let %k = fun xs -> next in let rec %loop xs = if c then body else %k xs in
 // %loop xs`, where `xs` are the locals that the loop assigns. The body ends with the
 // post statement, then `%loop xs`.
-func (f *function) forLoop(s *ast.ForStmt, next func() string) string {
+func (f *function) forLoop(s *ast.ForStmt, label types.Object, next func() string) string {
 	var init []ast.Stmt
 	if s.Init != nil {
 		init = []ast.Stmt{s.Init}
@@ -667,7 +802,7 @@ func (f *function) forLoop(s *ast.ForStmt, next func() string) string {
 			if s.Post != nil {
 				cont = f.stmts([]ast.Stmt{s.Post}, again)
 			}
-			f.loops = append(f.loops, loopJumps{brk: after, cont: cont})
+			f.loops = append(f.loops, loopJumps{brk: after, cont: cont, label: label, loop: true})
 			body := f.stmts(s.Body.List, cont)
 			f.loops = f.loops[:len(f.loops)-1]
 			if s.Cond != nil {
