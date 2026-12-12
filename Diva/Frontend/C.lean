@@ -58,8 +58,12 @@ def declId? (t : Json) : Option DeclId := (str t "id").bind hexNat?
 /-- The id of the declaration that `t` refers to, if `t` is a name (`DeclRefExpr`). -/
 def refId? (t : Json) : Option DeclId := (field t "referencedDecl").bind declId?
 
-/-- The C type of `t`, as clang writes it: `int`, or `int (int, int)` for a function. -/
-def qualType (t : Json) : String := ((field t "type").bind (str · "qualType")).getD ""
+/-- The C type of `t`, as clang writes it: `int`, or `int (int, int)` for a function. A
+    typedef is replaced by its type (`desugaredQualType`). clang keeps the typedefs in the
+    type of a function. -/
+def qualType (t : Json) : String :=
+  let ty := field t "type"
+  ((ty.bind (str · "desugaredQualType")).orElse fun _ => ty.bind (str · "qualType")).getD ""
 
 /-- The position `p` of clang, or, for a position in a macro, where the macro is used
     (`expansionLoc`, not `spellingLoc`, where it is defined). -/
@@ -149,6 +153,8 @@ structure Env where
   annots : List Annot := []
   /-- The fields of each struct, by struct type (`struct P`): their id and their type. -/
   structs : List (String × List (DeclId × String)) := []
+  /-- The type of each typedef, by its name (`qualType`). -/
+  typedefs : List (String × String) := []
 -- TODO: list should probably be replaced by maps/patricia-trees
 
 /-- The operator of the C operator `op`, on `int`s. -/
@@ -1020,6 +1026,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
   let resultType := ((qualType t).splitOn " (").headD ""
+  let resultType := (globals.typedefs.lookup resultType).getD resultType
   -- `prove` knows nothing of structs
   let result : Src.Ty ← if resultType == "void" then pure .unit else
     match intType? resultType with
@@ -1244,9 +1251,12 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
   -- the global variables that the files define, not only declare with `extern`
   let defined := decls.filterMap fun (_, d) =>
     if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name" else none
-  -- the structs of each file and its headers (ids moved as in `relocate`)
+  -- the typedefs and structs of each file and its headers (ids moved as in `relocate`)
   for ((_, _, tu), n) in tus.zipIdx do
     for d in inner tu do
+      if kind d == "TypedefDecl" then
+        if let some x := str d "name" then
+          globals := { globals with typedefs := (x, qualType d) :: globals.typedefs }
       let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
       if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
       let some x := str d "name" | continue
@@ -1322,7 +1332,9 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
     | "RecordDecl" =>
       if str d "tagUsed" != some "struct" then unsupported d "unions"
       prevEnd := (span d).stop
-    | _ => unsupported d "this declaration (only functions, global variables and structs)"
+    -- a typedef: recorded above
+    | "TypedefDecl" => prevEnd := (span d).stop
+    | _ => unsupported d "this declaration (only functions, global variables, structs and typedefs)"
   let program := match main with
     | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []
