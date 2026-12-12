@@ -16,7 +16,7 @@ use crate::ir::{
 use crate::modules::{Crate, Def, ModId, StructDef};
 use crate::types::{IntTy, Ty, Types};
 
-const TYPES: &str = "this type (only integers, `bool`, `()` and the structs of the crate)";
+const TYPES: &str = "this type (only integers, `bool`, `char`, `()` and the structs of the crate)";
 
 /// The type named by `ty`, in the module `m` of the crate `c`.
 fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
@@ -27,6 +27,9 @@ fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
             if let Some(id) = p.path.get_ident() {
                 if id == "bool" {
                     return Ok(Ty::Bool);
+                }
+                if id == "char" {
+                    return Ok(Ty::Char);
                 }
                 if let Some(t) = IntTy::named(&id.to_string()) {
                     return Ok(Ty::Int(t));
@@ -341,7 +344,9 @@ impl Lower<'_> {
                     (Kind::Int(i.base10_digits().to_string()), ty)
                 }
                 Lit::Bool(b) => (Kind::Bool(b.value), Ty::Bool),
-                _ => return unsupported(at, "this literal (only integers and booleans)"),
+                // a `char` is its code
+                Lit::Char(c) => (Kind::Int(u32::from(c.value()).to_string()), Ty::Char),
+                _ => return unsupported(at, "this literal (only integers, booleans and `char`s)"),
             },
             syn::Expr::Tuple(t) if t.elems.is_empty() => (Kind::Unit, Ty::Unit),
             syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
@@ -439,13 +444,18 @@ impl Lower<'_> {
         Ok((Expr::new(at, kind), ty))
     }
 
-    /// `e as t`, where `t` is an integer type.
+    /// `e as t`, where `t` is an integer type or `char`.
     fn cast(&mut self, c: &syn::ExprCast) -> Result<(Kind, Ty)> {
-        let Ty::Int(to) = type_of(self.krate, self.module, &c.ty)? else {
-            return unsupported(c.ty.span(), "casts to a type that isn't an integer type (for now)");
-        };
         let (e, from) = self.expr(&c.expr)?;
-        Ok((Kind::Cast(Box::new(e), from, to), Ty::Int(to)))
+        match type_of(self.krate, self.module, &c.ty)? {
+            Ty::Int(to) => Ok((Kind::Cast(Box::new(e), from, to), Ty::Int(to))),
+            // rustc only casts a `u8` to a `char`. The code stays the same.
+            Ty::Char => {
+                self.unify(c.span(), from, Ty::Int(IntTy { bits: 8, signed: false }))?;
+                Ok((e.kind, Ty::Char))
+            }
+            _ => unsupported(c.ty.span(), "casts to a type that isn't an integer type or `char` (for now)"),
+        }
     }
 
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {

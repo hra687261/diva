@@ -1,0 +1,32 @@
+$ diva ocaml run chars.ml
+4
+[exit 0]
+
+$ diva ocaml analyze chars.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt chars.ml
+(let Stdlib.Char.chr = (fun n -> (if (if (n < 0) then true else (n > 255)) then (raise Invalid_argument) else n)) in (let next = (fun c -> (Stdlib.Char.chr (let %r = (c + 1) in %r))) in (let r = (let %t4 = (Stdlib.Char.chr 3) in (let %t3 = (let %t1 = (next 97) in 1) in 4)) in 4)))
+[exit 0]
+
+$ diva ocaml hints chars.ml
+n#6 : 98
+n#6 : 3
+c#9 : 97
+[exit 0]
+
+$ diva ocaml cert --check chars.ml
+[diva] running Lean on chars.lean
+wrote chars.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean chars.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry next chars.ml
+prelude: `(next %next.0)`: may raise an exception that isn't caught (Invalid_argument)
+[exit 1]
+

@@ -50,6 +50,8 @@ impl IntTy {
 pub enum Ty {
     Int(IntTy),
     Bool,
+    /// A `char`: its code, from `0` to `char::MAX` (`0x10FFFF`).
+    Char,
     Unit,
     /// A struct of the crate (`modules::StructId`).
     Struct(usize),

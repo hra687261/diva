@@ -151,7 +151,8 @@ type library_fn =
   | Ignore
   | Output
       (** [print_int], ...: DIVA computes the argument and prints nothing *)
-  | Char_code
+  | Same
+      (** [Char.code] and [Char.unsafe_chr]: the value itself. A [char] is its code. *)
   | Int_op of int * op
       (** [Int32.add], ...: an operation on integers of [bits] bits *)
   | Int_neg of int
@@ -561,7 +562,8 @@ let library_names =
     ("print_endline", Output);
     ("print_newline", Output);
     ("print_char", Output);
-    ("Char.code", Char_code);
+    ("Char.code", Same);
+    ("Char.unsafe_chr", Same);
     ("Array.make", Array_make);
     ("Array.length", Array_length);
     ("List.length", List_length);
@@ -1116,7 +1118,7 @@ and apply ?(checked = true) loc f args =
       mk loc (Raise (mk loc (Ctor (c, arg s))))
   | Some Ignore, [ a ] -> seq loc (expr a) (unit loc)
   | Some Output, [ a ] -> seq loc (arg a) (unit loc)
-  | Some Char_code, [ a ] -> expr a
+  | Some Same, [ a ] -> expr a
   | Some (Int_op (bits, op)), [ a; b ] ->
       ordered2 loc a b (fun a b -> arith loc bits op a b)
   | Some (Int_neg bits), [ a ] -> neg loc bits (expr a)

@@ -516,8 +516,6 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
-- Rust and OCaml: `char`, and conversions between `char` and the integer types (`x as char`
-  in Rust, `Char.chr` and `Char.code` in OCaml). C already has `char`, as an 8-bit integer.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

@@ -1,0 +1,37 @@
+$ diva rust run chars.rs
+42
+[exit 0]
+
+$ diva rust print chars.rs
+(let next = (fun c -> (let %r = (c + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r))) in (let upper = (fun b -> (let %r = (b - 32) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r))) in (let a = 97 in (let big = ((233 + 256) mod 256) in (let z = (if (if ((upper 122) = 90) then (a < 98) else false) then 1 else 0) in (let %r = ((let %r = ((let %r = ((let %r = ((let %c = (next a) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) - 90) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + big) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 200) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + z) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))
+[exit 0]
+
+$ diva rust analyze chars.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt chars.rs
+(let next = (fun c -> (let %r = (c + 1) in %r)) in (let upper = (fun b -> (let %r = (b - 32) in %r)) in (let z = (if (if ((upper 122) = 90) then true else false) then 1 else 0) in (let %r = ((let %r = ((let %r = ((let %r = ((let %c = (next 97) in 98) - 90) in 8) + 233) in 241) - 200) in 41) + 1) in 42))))
+[exit 0]
+
+$ diva rust hints chars.rs
+c#6 : 97
+b#9 : 122
+[exit 0]
+
+$ diva rust cert --check chars.rs
+[diva] running Lean on chars.lean
+wrote chars.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean chars.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+
+$ diva rust analyze --entry next,upper chars.rs
+chars.rs:8:5-20: `(b - 32) as char`: may overflow 8-bit unsigned integers (result: [-32, 223])
+    8 |     (b - 32) as char
+      |     ^^^^^^^^^^^^^^^^
+[exit 1]
+

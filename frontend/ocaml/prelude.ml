@@ -99,6 +99,10 @@ module List = struct
     | (a, b) :: l -> if a = x then b else assoc x l
 end
 
+module Char = struct
+  let chr n = if n < 0 || n > 255 then invalid_arg "Char.chr" else Char.unsafe_chr n
+end
+
 let ( @ ) l1 l2 = List.append l1 l2
 
 module Option = struct

@@ -131,12 +131,18 @@ fn cmp_name(op: Cmp) -> &'static str {
 /// The name of the result in a contract. It can't be a name of the program.
 const RESULT: &str = "%result";
 
+/// The codes of the `char`s, from `0` to `char::MAX`.
+fn char_range() -> Sexp {
+    list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
+}
+
 /// The type `t`, for `prove`: an integer type is a machine type.
 fn machine_type(t: Ty) -> Sexp {
     match t {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
         Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
         Ty::Bool => Sexp::atom("bool"),
+        Ty::Char => char_range(),
         // `prove` knows nothing of structs
         Ty::Struct(_) => Sexp::atom("any"),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
@@ -148,6 +154,7 @@ fn type_sexp(file: &File, t: Ty) -> Sexp {
     match t {
         Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
+        Ty::Char => char_range(),
         Ty::Struct(s) => list("tuple", file.structs[s].iter().map(|(_, t)| type_sexp(file, *t))),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
     }
@@ -314,6 +321,8 @@ impl<'a> Emit<'a> {
         let from = match self.resolved(from) {
             Ty::Bool => return Ok(ite(at, v, int(at, 1), int(at, 0))),
             Ty::Int(from) => from,
+            // a `char` is its code, which fits in a `u32`
+            Ty::Char => IntTy { bits: 32, signed: false },
             _ => return unsupported(span, "casts of a value that isn't an integer or a `bool` (for now)"),
         };
         // every value of `from` fits in `to`
