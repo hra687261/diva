@@ -472,6 +472,7 @@ def fileDoc : Lang → String
   | .ocaml => "The program: a `.ml` file, the `dune` file of an executable, or its folder."
   | .c => "The program: a `.c` file, a `compile_commands.json`, or its folder."
   | .rust => "The program: the root file of a crate (such as `main.rs`), a `Cargo.toml`, or its folder."
+  | .go => "The program: a `.go` file of the package `main`."
 
 /-- The help of the other files given as arguments, in the language `l`. -/
 def moreDoc : Lang → String
@@ -479,6 +480,7 @@ def moreDoc : Lang → String
   | .ocaml => "The other `.ml` files of the program, in any order."
   | .c => "The other `.c` files of the program."
   | .rust => "Not used: the files of the modules come from the `mod` items."
+  | .go => "Not used: a Go program has one file, for now."
 
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
@@ -847,6 +849,23 @@ def rustCmd : Cmd :=
     verify
 ]
 
+def goCmd : Cmd :=
+  let (run, print, analyze, opt, hints, cert) := (runCmd .go, printCmd .go, analyzeCmd .go,
+    optCmd .go, hintsCmd .go, certCmd .go)
+  `[Cli|
+  go VIA runDiva;
+  "Run a command on a Go program of one file that the Go compiler accepts: DIVA's Go \
+   frontend translates it (see `frontend/go`). Only a small part of Go is supported, and \
+   no contracts yet. DIVA counts an overflow as a failure, though Go wraps around. (WIP)"
+  SUBCOMMANDS:
+    run;
+    print;
+    analyze;
+    opt;
+    hints;
+    cert
+]
+
 def divaCmd : Cmd :=
   let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .diva,
     printCmd .diva, analyzeCmd .diva, optCmd .diva, hintsCmd .diva, certCmd .diva,
@@ -869,7 +888,8 @@ def divaCmd : Cmd :=
     equivCmd;
     ocamlCmd;
     cCmd;
-    rustCmd
+    rustCmd;
+    goCmd
 ]
 -- TODO: instead of using different commands for different languages, make diva
 -- decide which parser to use by itself

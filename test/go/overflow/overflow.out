@@ -1,0 +1,26 @@
+$ diva go run overflow.go
+runtime error: assertion failed
+[exit 1]
+
+$ diva go print overflow.go
+(let inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-128 <= %r) then (%r <= 127) else false)) in %r))) in (inc 127))
+[exit 0]
+
+$ diva go analyze overflow.go
+overflow.go:7:9-13: `x + 1`: may overflow 8-bit integers (result: 128) (in the call `inc(127)`)
+    7 | 	return x + 1
+      | 	       ^^^^^
+[exit 1]
+
+$ diva go opt overflow.go
+(let inc = (fun x -> (let %r = (x + 1) in (let _ = (assert (if (-128 <= %r) then (%r <= 127) else false)) in %r))) in (inc 127))
+[exit 0]
+
+$ diva go hints overflow.go
+x#6 : 127
+[exit 0]
+
+$ diva go cert --check overflow.go
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+

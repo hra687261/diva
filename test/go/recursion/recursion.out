@@ -1,0 +1,31 @@
+$ diva go run recursion.go
+121
+[exit 0]
+
+$ diva go print recursion.go
+(let rec fact n = (if (n <= 1) then 1 else (let %r = (n * (fact (let %r = (n - 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let rec even n = (if (n = 0) then true else (odd (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) and odd n = (if (n = 0) then false else (even (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) in (let r = (fact 5) in (let %k = (fun r -> r) in (if (even 10) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k r)) else (%k r))))))
+[exit 0]
+
+$ diva go analyze recursion.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt recursion.go
+(let rec fact n = (if (n <= 1) then 1 else (let %r = (n * (fact (let %r = (n - 1) in (let _ = (assert (%r <= 9223372036854775807)) in %r)))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let rec even n = (if (n = 0) then true else (odd (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) and odd n = (if (n = 0) then false else (even (let %r = (n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)))) in (let r = (fact 5) in (let %k = (fun r -> r) in (if (even 10) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k r)) else (%k r))))))
+[exit 0]
+
+$ diva go hints recursion.go
+n#7 : [1, 5]
+$fact#6 : [1, 9223372036854775807]
+n#12 : [0, 10]
+$even#10 : bool
+n#14 : [0, 9]
+$odd#11 : bool
+r#17 : [2, 9223372036854775807]
+r#17 : [1, 9223372036854775807]
+[exit 0]
+
+$ diva go cert --check recursion.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+

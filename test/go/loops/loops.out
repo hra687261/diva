@@ -1,0 +1,43 @@
+$ diva go run loops.go
+42
+[exit 0]
+
+$ diva go print loops.go
+(let sum = (fun n -> (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (if ((i mod 2) = 0) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i)) else (let s = (let %r = (s + i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i)))) else ((%k s) i))) in ((%loop s) i)))))) in (let firstSquareAbove = (fun n -> (let i = 0 in (let %k = (fun i -> i) in (let rec %loop i = (if ((let %r = (i * i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) > n) then (%k i) else (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%loop i))) in (%loop i))))) in (let t = 0 in (let i = 0 in (let %k = (fun t -> (fun i -> (let %r = ((let %r = ((sum 10) + (firstSquareAbove 50)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + t) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))) in (let rec %loop t = (fun i -> (if (i < 3) then (let j = 0 in (let %k = (fun t -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop t) i)))) in (let rec %loop t = (fun j -> (if (j < 3) then (let t = (let %r = (t + (let %r = (i * j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop t) j))) else ((%k t) j))) in ((%loop t) j)))) else ((%k t) i))) in ((%loop t) i)))))))
+[exit 0]
+
+$ diva go analyze loops.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt loops.go
+(let sum = (fun n -> (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (if ((i mod 2) = 0) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i)) else (let s = (let %r = (s + i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i)))) else ((%k s) i))) in ((%loop 0) 0)))) in (let firstSquareAbove = (fun n -> (let %k = (fun i -> i) in (let rec %loop i = (if ((let %r = (i * i) in (let _ = (assert (%r <= 9223372036854775807)) in %r)) > n) then (%k i) else (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%loop i))) in (%loop 0)))) in (let %k = (fun t -> (fun i -> (let %r = ((let %r = ((sum 10) + (firstSquareAbove 50)) in (let _ = (assert (%r <= 9223372036854775807)) in %r)) + t) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))) in (let rec %loop t = (fun i -> (if (i < 3) then (let %k = (fun t -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then true else false)) in %r)) in ((%loop t) i)))) in (let rec %loop t = (fun j -> (if (j < 3) then (let t = (let %r = (t + (let %r = (i * j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then true else false)) in %r)) in ((%loop t) j))) else ((%k t) j))) in ((%loop t) 0))) else ((%k t) i))) in ((%loop 0) 0)))))
+[exit 0]
+
+$ diva go hints loops.go
+n#6 : 10
+s#9 : [0, 9223372036854775807]
+i#10 : 10
+s#13 : [0, 9223372036854775807]
+$%loop#12 : [0, 9223372036854775807]
+i#14 : [0, 10]
+n#22 : 50
+i#24 : [0, 9223372036854775807]
+i#27 : [0, 9223372036854775807]
+$%loop#26 : [0, 9223372036854775807]
+t#34 : [0, 9223372036854775807]
+i#35 : 3
+t#40 : [0, 9223372036854775807]
+$%loop#39 : [0, 9223372036854775807]
+i#41 : [0, 3]
+t#43 : [0, 9223372036854775807]
+j#44 : 3
+t#49 : [0, 9223372036854775807]
+$%loop#48 : [0, 9223372036854775807]
+j#50 : [0, 3]
+[exit 0]
+
+$ diva go cert --check loops.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+

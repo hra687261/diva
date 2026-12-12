@@ -5,7 +5,7 @@ translate each language into one core language, whose semantics is defined in
 Lean. Its analyses work on that core, and their results are theorems about that
 semantics, in Lean files checked by the Lean kernel.
 
-Currently, DIVA supports subsets of C, OCaml and Rust. More frontends are
+Currently, DIVA supports subsets of C, OCaml, Rust and Go. More frontends are
 planned, such as C++, Python and Ada.
 
 DIVA can:
@@ -26,6 +26,7 @@ flowchart TD
   ml["<center>OCaml files</center>"] -- "OCaml frontend" --> core
   c["<center>C files</center>"] -- "clang, <code>C.lean</code>" --> core
   rs["<center>Rust files</center>"] -- "Rust frontend (syn)" --> core
+  go["<center>Go files</center>"] -- "Go frontend (go/types)" --> core
   d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
   core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
   core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
@@ -46,20 +47,20 @@ flowchart TD
 ## Build
 
 First, once, with [Nix](https://nixos.org/download/) installed: download the tools that
-DIVA needs (Lean, its libraries, OCaml, dune, clang and Rust), and open a shell with them.
+DIVA needs (Lean, its libraries, OCaml, dune, clang, Rust and Go), and open a shell with them.
 ```bash
 make init
 ```
 
-Then, in the shell, build `diva`, in `.lake/build/bin/diva`, and the OCaml and Rust
-frontends that `diva ocaml` and `diva rust` use.
+Then, in the shell, build `diva`, in `.lake/build/bin/diva`, and the OCaml, Rust and Go
+frontends that `diva ocaml`, `diva rust` and `diva go` use.
 ```bash
 make
 ```
 
 Without Nix, install [`elan`](https://github.com/leanprover/elan) (it installs Lean), OCaml 5.4,
 `dune` (for example with [`opam`](https://opam.ocaml.org/doc/Install.html)), `clang`, and
-Rust (`cargo`).
+Rust (`cargo`) and Go.
 Then run `make`.
 
 ## Example
@@ -405,6 +406,7 @@ int inc(int x);
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
+| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints` and `cert` on a Go program of one file, read by the Go frontend (see [frontend/go](frontend/go)): functions on integers and `bool`, with `if`, `for`, `break`, `continue` and recursion. Go has no contracts yet, so there is no `prove`, `spec`, `synth` or `verify`. An overflow is a failure, though Go wraps around |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
@@ -462,7 +464,7 @@ A result of DIVA is correct if the trusted parts are correct:
 - the semantics of the core language ([Ast.lean](Diva/Core/Ast.lean),
   [Semantics.lean](Diva/Core/Semantics.lean)), and the definitions used in the statements
   of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
-- the frontends, which translate OCaml, C, Rust and their contracts (Gospel, ACSL) into
+- the frontends, which translate OCaml, C, Rust, Go and their contracts (Gospel, ACSL) into
   the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
 - [Load.lean](Diva/Cli/Load.lean), which chooses the files of the program and runs the
   frontend on them;
@@ -537,7 +539,9 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.
-- New frontends: Python (dicts, objects), Go (records, a memory model), C++ (records, from
+- Go: structs, slices, pointers, methods, strings, `switch`, contracts, and overflow that
+  wraps around (DIVA counts an overflow as a failure for now).
+- New frontends: Python (dicts, objects), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
 - Verify/Analyze programs using multiple languages.
 

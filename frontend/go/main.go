@@ -1,0 +1,969 @@
+// The Go frontend of DIVA (trusted). `go-frontend FILE.go` type-checks a Go file and
+// prints it as S-expressions for `Diva/Frontend/Sexp.lean`.
+//
+// - An assignment `x = v` is `let x = v in ...`, as in the C frontend.
+// - The code after an `if` or a loop is a function `%k` of the locals they assign.
+// - A loop is a recursive function `%loop` of the locals it assigns.
+// - An overflow is a failure, though Go wraps around.
+// - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"math/big"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// unsupportedError is a construct that DIVA doesn't support, at a position of the file.
+type unsupportedError struct {
+	pos token.Pos
+	msg string
+}
+
+func unsupported(n ast.Node, msg string) {
+	panic(unsupportedError{n.Pos(), "DIVA doesn't support " + msg})
+}
+
+// The S-expressions, as text.
+
+func atom(x any) string        { return fmt.Sprint(x) }
+func str(s string) string      { return strconv.Quote(s) }
+func list(xs ...string) string { return "(" + strings.Join(xs, " ") + ")" }
+
+// translator holds what the translation of the file needs.
+type translator struct {
+	fset  *token.FileSet
+	info  *types.Info
+	funcs map[*types.Func]*ast.FuncDecl
+	// the calls of each function, for the groups of recursive functions
+	calls map[*ast.FuncDecl][]*ast.FuncDecl
+}
+
+// function holds what the translation of one function needs.
+type function struct {
+	*translator
+	decl *ast.FuncDecl
+	// the name in DIVA of each local
+	names map[types.Object]string
+	used  map[string]int
+	// the code of `break` and `continue` in the loops around the code
+	loops []loopJumps
+	main  bool
+}
+
+type loopJumps struct{ brk, cont string }
+
+// at is the bytes of the node `n`: `START STOP`.
+func (t *translator) at(n ast.Node) string {
+	return atom(t.fset.Position(n.Pos()).Offset) + " " + atom(t.fset.Position(n.End()).Offset)
+}
+
+// node is `(KIND START STOP args...)`.
+func (t *translator) node(kind string, n ast.Node, args ...string) string {
+	return list(append([]string{kind, t.at(n)}, args...)...)
+}
+
+func (t *translator) unit(n ast.Node) string { return t.node("unit", n) }
+func (t *translator) varRef(n ast.Node, x string) string {
+	return t.node("var", n, str(x))
+}
+func (t *translator) letin(n ast.Node, x, a, b string) string {
+	return t.node("letin", n, str(x), a, b)
+}
+func (t *translator) app(n ast.Node, f, a string) string { return t.node("app", n, f, a) }
+func (t *translator) lam(n ast.Node, x, b string) string { return t.node("lam", n, str(x), b) }
+func (t *translator) ite(n ast.Node, c, a, b string) string {
+	return t.node("ite", n, c, a, b)
+}
+func (t *translator) binop(n ast.Node, op, a, b string) string {
+	return t.node("binop", n, op, a, b)
+}
+func (t *translator) fail(n ast.Node) string {
+	return t.node("assert", n, t.node("bool", n, "false"))
+}
+
+// intType is the width and the sign of the integer type `ty`, if it is one.
+func intType(ty types.Type) (bits int, signed bool, ok bool) {
+	b, isBasic := ty.Underlying().(*types.Basic)
+	if !isBasic {
+		return 0, false, false
+	}
+	switch b.Kind() {
+	case types.Int, types.Int64:
+		return 64, true, true
+	case types.Int8:
+		return 8, true, true
+	case types.Int16:
+		return 16, true, true
+	case types.Int32:
+		return 32, true, true
+	case types.Uint, types.Uint64:
+		return 64, false, true
+	case types.Uint8:
+		return 8, false, true
+	case types.Uint16:
+		return 16, false, true
+	case types.Uint32:
+		return 32, false, true
+	}
+	return 0, false, false
+}
+
+func isBool(ty types.Type) bool {
+	b, ok := ty.Underlying().(*types.Basic)
+	return ok && b.Info()&types.IsBoolean != 0
+}
+
+// typeSexp is the type `ty` of a parameter, for its hint: the range of an integer type.
+func typeSexp(n ast.Node, ty types.Type) string {
+	if isBool(ty) {
+		return "bool"
+	}
+	bits, signed, ok := intType(ty)
+	if !ok {
+		unsupported(n, "this type (only integers and `bool`, for now)")
+	}
+	one := big.NewInt(1)
+	if signed {
+		// from `-2^(bits-1)` to `2^(bits-1) - 1`
+		half := new(big.Int).Lsh(one, uint(bits-1))
+		return list("range", new(big.Int).Neg(half).String(), new(big.Int).Sub(half, one).String())
+	}
+	// from `0` to `2^bits - 1`
+	return list("range", "0", new(big.Int).Sub(new(big.Int).Lsh(one, uint(bits)), one).String())
+}
+
+// machineType is the type `ty`, for `prove`.
+func machineType(n ast.Node, ty types.Type) string {
+	if ty == nil {
+		return "unit"
+	}
+	if isBool(ty) {
+		return "bool"
+	}
+	bits, signed, ok := intType(ty)
+	if !ok {
+		unsupported(n, "this type (only integers and `bool`, for now)")
+	}
+	if signed {
+		return list("machine", atom(bits))
+	}
+	return list("machine", atom(bits), "unsigned")
+}
+
+// overflow is `e`, followed by the check that its value fits in `ty`.
+func (t *translator) overflow(n ast.Node, ty types.Type, e string) string {
+	bits, signed, ok := intType(ty)
+	if !ok {
+		unsupported(n, "this operation (only on integers, for now)")
+	}
+	if signed {
+		return t.node("overflow", n, atom(bits), e)
+	}
+	return t.node("overflow", n, atom(bits), "unsigned", e)
+}
+
+// fresh is a new name, from `x`: `x`, then `x%2`, ...
+func (f *function) fresh(x string) string {
+	f.used[x]++
+	if f.used[x] == 1 {
+		return x
+	}
+	return fmt.Sprintf("%s%%%d", x, f.used[x])
+}
+
+// local is the name of the local `id`.
+func (f *function) local(id *ast.Ident) string {
+	obj := f.info.ObjectOf(id)
+	x, ok := f.names[obj]
+	if !ok {
+		unsupported(id, "this name")
+	}
+	return x
+}
+
+// define gives a name to the local that `id` defines.
+func (f *function) define(id *ast.Ident) string {
+	obj := f.info.Defs[id]
+	if obj == nil {
+		unsupported(id, "this name")
+	}
+	x := f.fresh(id.Name)
+	f.names[obj] = x
+	return x
+}
+
+var arith = map[token.Token]string{token.ADD: "add", token.SUB: "sub", token.MUL: "mul", token.QUO: "div", token.REM: "mod"}
+var cmp = map[token.Token]string{token.EQL: "eq", token.NEQ: "ne", token.LSS: "lt", token.LEQ: "le", token.GTR: "gt", token.GEQ: "ge"}
+
+// expr is the code of the expression `e`.
+func (f *function) expr(e ast.Expr) string {
+	tv := f.info.Types[e]
+	// a constant, such as `3`, `1 << 4` or the name of a `const`
+	if tv.Value != nil {
+		switch tv.Value.Kind() {
+		case constant.Int:
+			return f.node("int", e, tv.Value.ExactString())
+		case constant.Bool:
+			return f.node("bool", e, atom(constant.BoolVal(tv.Value)))
+		}
+		unsupported(e, "this constant (only integers and booleans, for now)")
+	}
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return f.expr(e.X)
+	case *ast.Ident:
+		return f.varRef(e, f.local(e))
+	case *ast.UnaryExpr:
+		a := f.expr(e.X)
+		switch e.Op {
+		case token.ADD:
+			return a
+		case token.SUB:
+			return f.overflow(e, tv.Type, f.binop(e, "sub", f.node("int", e, "0"), a))
+		case token.NOT:
+			return f.ite(e, a, f.node("bool", e, "false"), f.node("bool", e, "true"))
+		}
+		unsupported(e, "this operator (for now)")
+	case *ast.BinaryExpr:
+		a, b := f.expr(e.X), f.expr(e.Y)
+		switch e.Op {
+		case token.LAND:
+			return f.ite(e, a, b, f.node("bool", e, "false"))
+		case token.LOR:
+			return f.ite(e, a, f.node("bool", e, "true"), b)
+		}
+		if op, ok := cmp[e.Op]; ok {
+			return f.binop(e, op, a, b)
+		}
+		if op, ok := arith[e.Op]; ok {
+			// `a % b` never overflows: Go gives `0` for `MinInt % -1`
+			if e.Op == token.REM {
+				return f.binop(e, op, a, b)
+			}
+			return f.overflow(e, tv.Type, f.binop(e, op, a, b))
+		}
+		unsupported(e, "this operator (for now)")
+	case *ast.CallExpr:
+		return f.call(e)
+	}
+	unsupported(e, "this expression (for now)")
+	return ""
+}
+
+// callee is the function of the file that `c` calls, if it calls one.
+func (f *function) callee(c *ast.CallExpr) *ast.FuncDecl {
+	id, ok := c.Fun.(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	fn, ok := f.info.Uses[id].(*types.Func)
+	if !ok {
+		return nil
+	}
+	return f.funcs[fn]
+}
+
+// call is the code of the call `c` of a function of the file, or of a conversion.
+func (f *function) call(c *ast.CallExpr) string {
+	// a conversion `T(e)`: only when every value of `e` fits in `T`
+	if tv := f.info.Types[c.Fun]; tv.IsType() {
+		if len(c.Args) != 1 {
+			unsupported(c, "this conversion")
+		}
+		to := f.info.Types[c].Type
+		from := f.info.Types[c.Args[0]].Type
+		tb, ts, ok1 := intType(to)
+		fb, fs, ok2 := intType(from)
+		fits := ok1 && ok2 && ((ts == fs && tb >= fb) || (ts && !fs && tb > fb))
+		if !fits {
+			unsupported(c, "this conversion (only to a type where every value fits, for now)")
+		}
+		return f.expr(c.Args[0])
+	}
+	d := f.callee(c)
+	if d == nil {
+		unsupported(c.Fun, "this function (only the functions of the file, for now)")
+	}
+	if d.Name.Name == "main" {
+		unsupported(c, "a call of `main`")
+	}
+	code := f.varRef(c.Fun, d.Name.Name)
+	if len(c.Args) == 0 {
+		return f.app(c, code, f.unit(c))
+	}
+	for _, a := range c.Args {
+		code = f.app(c, code, f.expr(a))
+	}
+	return code
+}
+
+// isBuiltin is `c` a call of the builtin function `name`, such as `panic`?
+func (f *function) isBuiltin(c *ast.CallExpr, name string) bool {
+	id, ok := c.Fun.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	b, ok := f.info.Uses[id].(*types.Builtin)
+	return ok && b.Name() == name
+}
+
+// isExit is `c` a call of `os.Exit`?
+func (f *function) isExit(c *ast.CallExpr) bool {
+	sel, ok := c.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	fn, ok := f.info.Uses[sel.Sel].(*types.Func)
+	return ok && fn.Pkg() != nil && fn.Pkg().Path() == "os" && fn.Name() == "Exit"
+}
+
+// assigned is the locals that the nodes `ns` assign, and that are defined before `start`,
+// in the order of their definitions.
+func (f *function) assigned(start token.Pos, ns ...ast.Node) []types.Object {
+	seen := map[types.Object]bool{}
+	var objs []types.Object
+	add := func(e ast.Expr) {
+		id, ok := e.(*ast.Ident)
+		if !ok {
+			return
+		}
+		obj := f.info.ObjectOf(id)
+		if _, local := f.names[obj]; obj == nil || !local || seen[obj] || obj.Pos() >= start {
+			return
+		}
+		seen[obj] = true
+		objs = append(objs, obj)
+	}
+	for _, n := range ns {
+		if n == nil {
+			continue
+		}
+		ast.Inspect(n, func(n ast.Node) bool {
+			switch s := n.(type) {
+			case *ast.AssignStmt:
+				for _, l := range s.Lhs {
+					add(l)
+				}
+			case *ast.IncDecStmt:
+				add(s.X)
+			}
+			return true
+		})
+	}
+	sort.Slice(objs, func(a, b int) bool { return objs[a].Pos() < objs[b].Pos() })
+	return objs
+}
+
+// params is the names of the locals `vars`, or `_` if there are none: the parameters of
+// a function that gets them.
+func (f *function) params(vars []types.Object) []string {
+	if len(vars) == 0 {
+		return []string{"_"}
+	}
+	xs := make([]string, len(vars))
+	for i, v := range vars {
+		xs[i] = f.names[v]
+	}
+	return xs
+}
+
+// lams is `fun x1 -> ... fun xn -> body`.
+func (f *function) lams(n ast.Node, xs []string, body string) string {
+	for i := len(xs) - 1; i >= 0; i-- {
+		body = f.lam(n, xs[i], body)
+	}
+	return body
+}
+
+// callWith is the call of the function `name` on the locals `vars`, or on `()` if there
+// are none.
+func (f *function) callWith(n ast.Node, name string, vars []types.Object) string {
+	code := f.varRef(n, name)
+	if len(vars) == 0 {
+		return f.app(n, code, f.unit(n))
+	}
+	for _, v := range vars {
+		code = f.app(n, code, f.varRef(n, f.names[v]))
+	}
+	return code
+}
+
+// join is the code `let %k = fun x1 -> ... fun xn -> next in code(jump)`. `x1`, ...,
+// `xn` are the locals `vars`, and `jump` is the call `%k x1 ... xn`. So the code of
+// `next` isn't copied when several branches end with it.
+func (f *function) join(n ast.Node, vars []types.Object, next func() string, code func(jump string) string) string {
+	name := f.fresh("%k")
+	k := f.lams(n, f.params(vars), next())
+	return f.letin(n, name, k, code(f.callWith(n, name, vars)))
+}
+
+// stmts is the code of the statements `ss`, then of `k`. `k` is the continuation: the
+// code to run after them.
+func (f *function) stmts(ss []ast.Stmt, k string) string {
+	if len(ss) == 0 {
+		return k
+	}
+	s, rest := ss[0], ss[1:]
+	// the code of `rest`, then of `k`
+	next := func() string { return f.stmts(rest, k) }
+	switch s := s.(type) {
+	case *ast.BlockStmt:
+		return f.stmts(append(append([]ast.Stmt{}, s.List...), rest...), k)
+	case *ast.EmptyStmt:
+		return next()
+	case *ast.DeclStmt:
+		g, ok := s.Decl.(*ast.GenDecl)
+		if !ok || g.Tok != token.VAR {
+			if ok && g.Tok == token.CONST {
+				// the constants are replaced by their values (`expr`)
+				return next()
+			}
+			unsupported(s, "this declaration (for now)")
+		}
+		var defs []func(func() string) string
+		for _, spec := range g.Specs {
+			v := spec.(*ast.ValueSpec)
+			if len(v.Values) != 0 && len(v.Values) != len(v.Names) {
+				unsupported(v, "this declaration (for now)")
+			}
+			for i, id := range v.Names {
+				var init string
+				if len(v.Values) > 0 {
+					init = f.expr(v.Values[i])
+				} else {
+					init = f.zero(id, f.info.Defs[id].Type())
+				}
+				id := id
+				defs = append(defs, func(body func() string) string {
+					x := f.define(id)
+					return f.letin(id, x, init, body())
+				})
+			}
+		}
+		return f.nest(defs, next)
+	case *ast.AssignStmt:
+		return f.assign(s, next)
+	case *ast.IncDecStmt:
+		op := token.ADD
+		if s.Tok == token.DEC {
+			op = token.SUB
+		}
+		x := f.lvalue(s.X)
+		old := f.varRef(s.X, x)
+		v := f.overflow(s, f.info.Types[s.X].Type, f.binop(s, arith[op], old, f.node("int", s, "1")))
+		return f.letin(s, x, v, next())
+	case *ast.ExprStmt:
+		c, ok := s.X.(*ast.CallExpr)
+		if !ok {
+			unsupported(s, "this statement (for now)")
+		}
+		if f.isBuiltin(c, "panic") {
+			return f.letin(s, "_", f.fail(c), next())
+		}
+		if f.isExit(c) {
+			if !f.main {
+				unsupported(c, "`os.Exit` outside `main` (for now)")
+			}
+			// the program ends: the code after the call never runs
+			return f.expr(c.Args[0])
+		}
+		return f.letin(s, "_", f.expr(c), next())
+	case *ast.ReturnStmt:
+		switch len(s.Results) {
+		case 0:
+			return f.unit(s)
+		case 1:
+			return f.expr(s.Results[0])
+		}
+		unsupported(s, "several results (for now)")
+	case *ast.IfStmt:
+		if s.Init != nil {
+			unsupported(s.Init, "a statement before the condition of `if` (for now)")
+		}
+		thenEnds := f.ends(s.Body)
+		elseEnds := s.Else != nil && f.ends(s.Else)
+		if thenEnds || elseEnds {
+			// A branch that always ends never runs the code after the `if`. So that code
+			// goes in the other branch, without a join, and the analysis knows the
+			// condition there. `unit` is the continuation of a branch that ends: it is
+			// never used.
+			c := f.expr(s.Cond)
+			then, els := f.unit(s), f.unit(s)
+			if thenEnds {
+				then = f.stmts(s.Body.List, f.unit(s))
+			}
+			if elseEnds {
+				els = f.stmts([]ast.Stmt{s.Else}, f.unit(s))
+			}
+			if !thenEnds {
+				then = f.stmts(s.Body.List, next())
+			} else if !elseEnds {
+				els = next()
+				if s.Else != nil {
+					els = f.stmts([]ast.Stmt{s.Else}, els)
+				}
+			}
+			return f.ite(s, c, then, els)
+		}
+		vars := f.assigned(s.Body.Pos(), s.Body, s.Else)
+		return f.join(s, vars, next, func(k string) string {
+			c := f.expr(s.Cond)
+			then := f.stmts(s.Body.List, k)
+			els := k
+			if s.Else != nil {
+				els = f.stmts([]ast.Stmt{s.Else}, k)
+			}
+			return f.ite(s, c, then, els)
+		})
+	case *ast.ForStmt:
+		return f.forLoop(s, next)
+	case *ast.BranchStmt:
+		if s.Label != nil || len(f.loops) == 0 {
+			unsupported(s, "this jump (for now)")
+		}
+		l := f.loops[len(f.loops)-1]
+		switch s.Tok {
+		case token.BREAK:
+			return l.brk
+		case token.CONTINUE:
+			return l.cont
+		}
+		unsupported(s, "this jump (for now)")
+	}
+	unsupported(s, "this statement (for now)")
+	return ""
+}
+
+// nest is the code of the definitions `defs`, one inside the other, then of `body`.
+// `body` is translated after the definitions, so that it sees their names.
+func (f *function) nest(defs []func(func() string) string, body func() string) string {
+	if len(defs) == 0 {
+		return body()
+	}
+	// each definition names its local before the next ones are translated
+	var build func(i int) string
+	build = func(i int) string {
+		if i == len(defs) {
+			return body()
+		}
+		return defs[i](func() string { return build(i + 1) })
+	}
+	return build(0)
+}
+
+// zero is the value of a `var` without a value: `0` or `false`.
+func (f *function) zero(n ast.Node, ty types.Type) string {
+	if isBool(ty) {
+		return f.node("bool", n, "false")
+	}
+	if _, _, ok := intType(ty); ok {
+		return f.node("int", n, "0")
+	}
+	unsupported(n, "this type (only integers and `bool`, for now)")
+	return ""
+}
+
+// lvalue is the name of the local that `e`, the left side of `=`, names.
+func (f *function) lvalue(e ast.Expr) string {
+	id, ok := e.(*ast.Ident)
+	if !ok {
+		unsupported(e, "this left side of `=` (only a local, for now)")
+	}
+	return f.local(id)
+}
+
+var assignOps = map[token.Token]token.Token{
+	token.ADD_ASSIGN: token.ADD, token.SUB_ASSIGN: token.SUB, token.MUL_ASSIGN: token.MUL,
+	token.QUO_ASSIGN: token.QUO, token.REM_ASSIGN: token.REM,
+}
+
+// assign is the code of `x := e`, `x = e` or `x op= e`, then of `next`.
+func (f *function) assign(s *ast.AssignStmt, next func() string) string {
+	if len(s.Lhs) != len(s.Rhs) {
+		unsupported(s, "this assignment (for now)")
+	}
+	if s.Tok == token.DEFINE {
+		// the values are computed before the names are defined: `x := x + 1` reads the
+		// `x` outside
+		values := make([]string, len(s.Rhs))
+		for i, r := range s.Rhs {
+			values[i] = f.expr(r)
+		}
+		var defs []func(func() string) string
+		if len(values) > 1 {
+			// `a, b := b, a`: the values go to new names first, so that the second value
+			// doesn't read the new `a`
+			for i, r := range s.Rhs {
+				tmp := f.fresh("%v")
+				v := values[i]
+				defs = append(defs, func(body func() string) string {
+					return f.letin(r, tmp, v, body())
+				})
+				values[i] = f.varRef(r, tmp)
+			}
+		}
+		for i, l := range s.Lhs {
+			id := l.(*ast.Ident)
+			v := values[i]
+			if id.Name == "_" {
+				continue
+			}
+			if f.info.Defs[id] == nil {
+				// `:=` may assign a local defined before
+				x := f.local(id)
+				defs = append(defs, func(body func() string) string {
+					return f.letin(id, x, v, body())
+				})
+				continue
+			}
+			defs = append(defs, func(body func() string) string {
+				x := f.define(id)
+				return f.letin(id, x, v, body())
+			})
+		}
+		return f.nest(defs, next)
+	}
+	if len(s.Lhs) != 1 {
+		unsupported(s, "this assignment (for now)")
+	}
+	x := f.lvalue(s.Lhs[0])
+	v := f.expr(s.Rhs[0])
+	if op, ok := assignOps[s.Tok]; ok {
+		v = f.binop(s, arith[op], f.varRef(s.Lhs[0], x), v)
+		if op != token.REM {
+			v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
+		}
+	} else if s.Tok != token.ASSIGN {
+		unsupported(s, "this operator (for now)")
+	}
+	return f.letin(s, x, v, next())
+}
+
+// forLoop is the code of the loop `s`, then of `next`:
+// `init; let %k = fun xs -> next in let rec %loop xs = if c then body else %k xs in
+// %loop xs`, where `xs` are the locals that the loop assigns. The body ends with the
+// post statement, then `%loop xs`.
+func (f *function) forLoop(s *ast.ForStmt, next func() string) string {
+	var init []ast.Stmt
+	if s.Init != nil {
+		init = []ast.Stmt{s.Init}
+	}
+	// the code of the loop, after `init`
+	loop := func() string {
+		vars := f.assigned(s.Body.Pos(), s.Body, s.Post)
+		return f.join(s, vars, next, func(after string) string {
+			name := f.fresh("%loop")
+			again := f.callWith(s, name, vars)
+			cont := again
+			if s.Post != nil {
+				cont = f.stmts([]ast.Stmt{s.Post}, again)
+			}
+			f.loops = append(f.loops, loopJumps{brk: after, cont: cont})
+			body := f.stmts(s.Body.List, cont)
+			f.loops = f.loops[:len(f.loops)-1]
+			if s.Cond != nil {
+				body = f.ite(s, f.expr(s.Cond), body, after)
+			}
+			ps := f.params(vars)
+			return f.node("letrec", s, str(name), str(ps[0]), f.lams(s, ps[1:], body), again)
+		})
+	}
+	if len(init) == 0 {
+		return loop()
+	}
+	// `init` defines the locals of the loop: the loop is its continuation
+	return f.stmtsThen(init, loop)
+}
+
+// stmtsThen is the code of the simple statements `ss`, then of `k`, which is translated
+// after them, so that it sees the locals that they define.
+func (f *function) stmtsThen(ss []ast.Stmt, k func() string) string {
+	if len(ss) == 0 {
+		return k()
+	}
+	switch s := ss[0].(type) {
+	case *ast.AssignStmt:
+		return f.assign(s, func() string { return f.stmtsThen(ss[1:], k) })
+	}
+	unsupported(ss[0], "this statement (for now)")
+	return ""
+}
+
+// translateFunc is the item of the function `d`, and the hints of its parameters.
+func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []string) {
+	f := &function{translator: t, decl: d, names: map[types.Object]string{}, used: map[string]int{}}
+	sig := t.info.Defs[d.Name].(*types.Func).Type().(*types.Signature)
+	if sig.Results().Len() > 1 {
+		unsupported(d.Type.Results, "several results (for now)")
+	}
+	if d.Type.TypeParams != nil {
+		unsupported(d.Type.TypeParams, "generic functions (for now)")
+	}
+	var params []*ast.Ident
+	for _, field := range d.Type.Params.List {
+		if len(field.Names) == 0 {
+			unsupported(field, "a parameter without a name")
+		}
+		params = append(params, field.Names...)
+	}
+	names := make([]string, len(params))
+	for i, p := range params {
+		names[i] = f.define(p)
+	}
+	// a function without a result ends with `()`
+	code := f.stmts(d.Body.List, t.unit(d.Body))
+	var hints []string
+	var paramTypes []string
+	for i := len(params) - 1; i >= 1; i-- {
+		code = t.lam(d, names[i], code)
+	}
+	for i, p := range params {
+		ty := t.info.Defs[p].Type()
+		hints = append(hints, list(t.at(d), str(names[i]), typeSexp(p, ty)))
+		paramTypes = append(paramTypes, machineType(p, ty))
+	}
+	first := "_"
+	if len(params) > 0 {
+		first = names[0]
+	}
+	var result types.Type
+	if sig.Results().Len() == 1 {
+		result = sig.Results().At(0).Type()
+	}
+	info := list("info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result)))
+	name := str(d.Name.Name)
+	if head == "let" {
+		return list("let", name, t.lam(d, first, code), info), hints
+	}
+	// the code has the bytes of the whole function: the hint of the first parameter is
+	// keyed by them. `code` starts with `(KIND START STOP`.
+	parts := strings.SplitN(code, " ", 4)
+	code = parts[0] + " " + t.at(d) + " " + parts[3]
+	return list(head, name, str(first), code, info), hints
+}
+
+// groups is the groups of mutually recursive functions, each group after the groups whose
+// functions it calls (Tarjan's algorithm). The functions of a group are in the order of
+// the file.
+func (t *translator) groups(decls []*ast.FuncDecl) [][]*ast.FuncDecl {
+	index := map[*ast.FuncDecl]int{}
+	low := map[*ast.FuncDecl]int{}
+	order := map[*ast.FuncDecl]int{}
+	for i, d := range decls {
+		order[d] = i
+	}
+	var stack []*ast.FuncDecl
+	onStack := map[*ast.FuncDecl]bool{}
+	var groups [][]*ast.FuncDecl
+	var visit func(d *ast.FuncDecl)
+	visit = func(d *ast.FuncDecl) {
+		n := len(index)
+		index[d], low[d] = n, n
+		stack = append(stack, d)
+		onStack[d] = true
+		for _, g := range t.calls[d] {
+			if _, seen := index[g]; !seen {
+				visit(g)
+				low[d] = min(low[d], low[g])
+			} else if onStack[g] {
+				low[d] = min(low[d], index[g])
+			}
+		}
+		if low[d] == n {
+			i := len(stack) - 1
+			for stack[i] != d {
+				i--
+			}
+			group := append([]*ast.FuncDecl{}, stack[i:]...)
+			for _, g := range group {
+				onStack[g] = false
+			}
+			stack = stack[:i]
+			sort.Slice(group, func(a, b int) bool { return order[group[a]] < order[group[b]] })
+			groups = append(groups, group)
+		}
+	}
+	for _, d := range decls {
+		if _, seen := index[d]; !seen {
+			visit(d)
+		}
+	}
+	return groups
+}
+
+// osPackage is the package `os`, with only `Exit`: the frontend doesn't read the
+// standard library.
+func osPackage() *types.Package {
+	pkg := types.NewPackage("os", "os")
+	code := types.NewVar(token.NoPos, pkg, "code", types.Typ[types.Int])
+	sig := types.NewSignatureType(nil, nil, nil, types.NewTuple(code), nil, false)
+	pkg.Scope().Insert(types.NewFunc(token.NoPos, pkg, "Exit", sig))
+	pkg.MarkComplete()
+	return pkg
+}
+
+type importer struct{}
+
+func (importer) Import(path string) (*types.Package, error) {
+	if path == "os" {
+		return osPackage(), nil
+	}
+	return nil, fmt.Errorf("DIVA doesn't support the package %q (only `os`, for `os.Exit`)", path)
+}
+
+// program is the S-expression of the program of the file `file`.
+func program(fset *token.FileSet, file *ast.File) string {
+	info := &types.Info{
+		Types: map[ast.Expr]types.TypeAndValue{},
+		Defs:  map[*ast.Ident]types.Object{},
+		Uses:  map[*ast.Ident]types.Object{},
+	}
+	conf := types.Config{Importer: importer{}}
+	if _, err := conf.Check(file.Name.Name, fset, []*ast.File{file}, info); err != nil {
+		if te, ok := err.(types.Error); ok {
+			panic(unsupportedError{te.Pos, te.Msg})
+		}
+		panic(unsupportedError{file.Pos(), err.Error()})
+	}
+	t := &translator{fset: fset, info: info, funcs: map[*types.Func]*ast.FuncDecl{}, calls: map[*ast.FuncDecl][]*ast.FuncDecl{}}
+	var decls []*ast.FuncDecl
+	var main *ast.FuncDecl
+	for _, d := range file.Decls {
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			if d.Recv != nil {
+				unsupported(d, "methods (for now)")
+			}
+			t.funcs[info.Defs[d.Name].(*types.Func)] = d
+			decls = append(decls, d)
+			if d.Name.Name == "main" {
+				main = d
+			}
+		case *ast.GenDecl:
+			if d.Tok != token.IMPORT && d.Tok != token.CONST {
+				unsupported(d, "this declaration (only functions and constants, for now)")
+			}
+		}
+	}
+	// the calls of each function
+	for _, d := range decls {
+		ast.Inspect(d.Body, func(n ast.Node) bool {
+			if c, ok := n.(*ast.CallExpr); ok {
+				if id, ok := c.Fun.(*ast.Ident); ok {
+					if fn, ok := info.Uses[id].(*types.Func); ok && t.funcs[fn] != nil {
+						t.calls[d] = append(t.calls[d], t.funcs[fn])
+					}
+				}
+			}
+			return true
+		})
+	}
+	items := []string{"program"}
+	var hints []string
+	for _, group := range t.groups(decls) {
+		for k, d := range group {
+			if d == main {
+				if len(group) > 1 {
+					unsupported(d.Name, "`main` in mutually recursive functions")
+				}
+				continue
+			}
+			head := "let"
+			if k+1 < len(group) {
+				head = "letand"
+			} else if len(group) > 1 || contains(t.calls[d], d) {
+				head = "letrec"
+			}
+			item, h := t.translateFunc(d, head)
+			items = append(items, item)
+			hints = append(hints, h...)
+		}
+	}
+	items = append(items, list(append([]string{"types"}, hints...)...))
+	if main != nil {
+		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: map[string]int{}, main: true}
+		items = append(items, list("expr", f.stmts(main.Body.List, t.unit(main.Body))))
+	}
+	return list(items...)
+}
+
+func contains(ds []*ast.FuncDecl, d *ast.FuncDecl) bool {
+	for _, e := range ds {
+		if e == d {
+			return true
+		}
+	}
+	return false
+}
+
+// errorMessage is the error `msg` at `pos`, as DIVA prints its messages: `path:line:col:
+// msg`, then the line, and `^` under the column.
+func errorMessage(fset *token.FileSet, text string, pos token.Pos, msg string) string {
+	p := fset.Position(pos)
+	lines := strings.Split(text, "\n")
+	line := ""
+	if p.Line >= 1 && p.Line <= len(lines) {
+		line = lines[p.Line-1]
+	}
+	num := atom(p.Line)
+	width := max(len(num), 4)
+	pad := strings.Repeat(" ", max(p.Column-1, 0))
+	return fmt.Sprintf("%s:%d:%d: %s\n%s%s | %s\n%s| %s^", p.Filename, p.Line, p.Column, msg,
+		strings.Repeat(" ", width+1-len(num)), num, line, strings.Repeat(" ", width+2), pad)
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: go-frontend FILE.go")
+		os.Exit(2)
+	}
+	path := os.Args[1]
+	text, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, text, parser.SkipObjectResolution)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			u, ok := r.(unsupportedError)
+			if !ok {
+				panic(r)
+			}
+			fmt.Fprintln(os.Stderr, errorMessage(fset, string(text), u.pos, u.msg))
+			os.Exit(2)
+		}
+	}()
+	fmt.Println(program(fset, file))
+}
+
+// ends is true if the statement `s` always ends its code: it returns, jumps, or stops the
+// program, so the statements after it never run.
+func (f *function) ends(s ast.Stmt) bool {
+	switch s := s.(type) {
+	case *ast.ReturnStmt, *ast.BranchStmt:
+		return true
+	case *ast.BlockStmt:
+		return len(s.List) > 0 && f.ends(s.List[len(s.List)-1])
+	case *ast.IfStmt:
+		return s.Else != nil && f.ends(s.Body) && f.ends(s.Else)
+	case *ast.ExprStmt:
+		c, ok := s.X.(*ast.CallExpr)
+		return ok && (f.isBuiltin(c, "panic") || f.isExit(c))
+	}
+	return false
+}

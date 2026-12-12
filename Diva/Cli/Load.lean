@@ -77,6 +77,7 @@ def projectFile (l : Lang) (p : Parsed) : IO (Option System.FilePath) := do
     | .c => some "compile_commands.json"
     | .ocaml => some "dune"
     | .rust => some "Cargo.toml"
+    | .go => none
     | .diva => none) | return none
   let path : System.FilePath := p.positionalArg! "file" |>.as! String
   let file := if ← path.isDir then path / name else path
@@ -299,6 +300,7 @@ def paths (l : Lang) (p : Parsed) : IO (List String) := do
   | .c => return (← cFiles p).map (·.path)
   | .ocaml => return (← ocamlFiles p).map (·.path)
   | .rust => return (← rustCrate p).files
+  | .go => pure ()
   | .diva => pure ()
   return argPaths p
 
@@ -403,6 +405,13 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) :
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
+/-- The Go program of the file `path`, translated by the Go frontend (`frontend/go`). -/
+def goReader (path : String) : IO (Except String (Reader × List TypeHint)) := do
+  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := #[path] }
+  if out.exitCode != 0 then return .error out.stderr
+  let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
+  return .ok (fun _ => Sexp.items out.stdout, types)
+
 /-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
     translated by the Rust frontend (`frontend/rust`). With `conversion`, a cast with `as`
     fails when its value doesn't fit in its type (`--conversion-check`). -/
@@ -422,6 +431,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   match l, paths with
   | .diva, [_] => return .ok (parseItemsLoc, [])
   | .rust, _ => rustReader paths (p.hasFlag "conversion-check")
+  | .go, [path] => goReader path
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
@@ -493,6 +503,7 @@ def langOf (path : String) : Lang :=
   | some "c" => .c
   | some "ml" => .ocaml
   | some "rs" => .rust
+  | some "go" => .go
   | _ => .diva
 
 /-- The file `path` alone, as a program in its language (`langOf`): its language, its
@@ -505,6 +516,7 @@ def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) 
     | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty)) (checks := cChecks p)
     | .ocaml => ocamlReader [{ path }]
     | .rust => rustReader [path] (p.hasFlag "conversion-check")
+    | .go => goReader path
   match r with
   | .ok (read, _) => return (l, .ofFile path (← readSource path), read)
   | .error msg => frontendExit msg

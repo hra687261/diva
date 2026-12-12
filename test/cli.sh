@@ -25,11 +25,14 @@
 # they are read by the OCaml frontend. Those in `test/c/` are files `<name>.c`, and every
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Those in
 # `test/rust/` are files `<name>.rs`, and every command is run as `diva rust CMD`, with
-# `print` too: they are read by the Rust frontend. Then
+# `print` too: they are read by the Rust frontend. Those in `test/go/` are files
+# `<name>.go`, and every command is run as `diva go CMD`, with `print` too, but not
+# `prove`: Go has no contracts yet. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
 # compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
 # and UBSan with `diva c run`, and `test/rdiff.sh` compares the programs of `test/rust/`
-# under rustc with `diva rust run`.
+# under rustc with `diva rust run`, and `test/gdiff.sh` compares the programs of `test/go/`
+# under Go with `diva go run`.
 #
 # The tests run in parallel: `-j 4` runs 4 at a time (by default, as many as there are
 # processors).
@@ -52,6 +55,9 @@ if command -v dune >/dev/null; then frontend/ocaml/build.sh || exit 1; fi
 # the Rust frontend, if cargo is installed (`nix develop`). Without it, the tests in
 # `test/rust/` are skipped.
 if command -v cargo >/dev/null; then frontend/rust/build.sh || exit 1; fi
+# the Go frontend, if go is installed (`nix develop`). Without it, the tests in
+# `test/go/` are skipped.
+if command -v go >/dev/null; then frontend/go/build.sh || exit 1; fi
 diva=$PWD/.lake/build/bin/diva
 commands=(run analyze opt hints "cert --check" "prove --check -o prove.lean")
 fails=0
@@ -60,8 +66,11 @@ fails=0
 # each command: `ocaml` or nothing.
 outputs() {
   local all=("${commands[@]}")
-  # `diva rust` also runs `print`: its tests show how the Rust frontend translates a program
+  # `diva rust` and `diva go` also run `print`: their tests show how the frontend
+  # translates a program
   if [ "$2" = "rust " ]; then all=(run print "${commands[@]:1}"); fi
+  # Go has no contracts yet, so no `prove`
+  if [ "$2" = "go " ]; then all=(run print "${commands[@]:1:4}"); fi
   if [ -f "$(dirname "$1")/commands" ]; then
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi
@@ -114,6 +123,13 @@ one() {
       return
     fi
   fi
+  if [ "${test#test/go/}" != "$test" ]; then
+    prefix="go "
+    if [ ! -x .lake/build/bin/go-frontend ]; then
+      echo "skip $test (no Go)"
+      return
+    fi
+  fi
   work=$(mktemp -d)
   cp "$test" "$work"
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
@@ -144,7 +160,7 @@ one() {
 results=$(mktemp -d)
 i=0
 # each test is the file named after its folder
-for test in $(find test/cli test/ocaml test/c test/rust -name "*.ml" -o -name "*.c" -o -name "*.rs" | sort); do
+for test in $(find test/cli test/ocaml test/c test/rust test/go -name "*.ml" -o -name "*.c" -o -name "*.rs" -o -name "*.go" | sort); do
   [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.*}")" ] || continue
   while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
   one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1 &
@@ -180,6 +196,13 @@ if [ -x .lake/build/bin/rust-frontend ] && command -v rustc >/dev/null; then
   test/rdiff.sh || fails=$((fails + 1))
 else
   echo "skip test/rdiff (no Rust)"
+fi
+
+# the differential tests of Go, if go and the Go frontend are installed
+if [ -x .lake/build/bin/go-frontend ] && command -v go >/dev/null; then
+  test/gdiff.sh || fails=$((fails + 1))
+else
+  echo "skip test/gdiff (no Go)"
 fi
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

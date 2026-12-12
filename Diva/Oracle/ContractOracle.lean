@@ -127,6 +127,7 @@ function. `requires` names the parameters, and `ensures` names the result in a c
   #[diva_contracts::requires(x > -1000)]
   #[diva_contracts::ensures(|r| r >= 0 && (r == x || r == -x))]
   fn abs(x: i32) -> i32 { if x < 0 { -x } else { x } }"
+  | .go => "DIVA doesn't support contracts in Go yet."
 
 /-- Where a contract goes in the language `l`: before its function in C and Rust, after it
     otherwise. -/

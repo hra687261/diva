@@ -1,0 +1,28 @@
+$ diva go run arith.go
+4
+[exit 0]
+
+$ diva go print arith.go
+(let abs = (fun x -> (if (x < 0) then (let %r = (0 - x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else x)) in (let clamp = (fun x -> (let %r = (x * 2) in (let _ = (assert (if (-32768 <= %r) then (%r <= 32767) else false)) in %r))) in (let a = (abs -7) in (let b = (let %r = ((a mod 3) + (let %r = (a / 2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let ok = (if (a > b) then (if (b = 0) then false else true) else false) in (let r = (let %r = (10 + b) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %k = (fun r -> r) in (if ok then (let r = (let %r = (r + (clamp -5)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (%k r)) else (%k r)))))))))
+[exit 0]
+
+$ diva go analyze arith.go
+no runtime error is possible
+[exit 0]
+
+$ diva go opt arith.go
+(let abs = (fun x -> (if (x < 0) then (let %r = (0 - x) in %r) else x)) in (let clamp = (fun x -> (let %r = (x * 2) in %r)) in (let a = (abs -7) in (let %k = (fun r -> r) in (let r = (let %r = (14 + (clamp -5)) in 4) in (%k 4))))))
+[exit 0]
+
+$ diva go hints arith.go
+x#6 : -7
+x#9 : -5
+r#19 : 4
+[exit 0]
+
+$ diva go cert --check arith.go
+[diva] running Lean on arith.lean
+wrote arith.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+

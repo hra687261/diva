@@ -1,9 +1,9 @@
 # The tools that are missing from the PATH.
-MISSING := $(strip $(foreach t,lake dune clang cargo,$(if $(shell command -v $(t)),,$(t))))
+MISSING := $(strip $(foreach t,lake dune clang cargo go,$(if $(shell command -v $(t)),,$(t))))
 
 ifneq ($(MAKECMDGOALS),init)
 ifneq ($(MISSING),)
-$(error missing: $(MISSING). Run `make init` first: it opens a shell with the needed deps: Lean, OCaml, dune, clang and Rust)
+$(error missing: $(MISSING). Run `make init` first: it opens a shell with the needed deps: Lean, OCaml, dune, clang, Rust and Go)
 endif
 endif
 
@@ -13,6 +13,7 @@ all:
 	lake build
 	frontend/ocaml/build.sh
 	frontend/rust/build.sh
+	frontend/go/build.sh
 
 JOBS = $(patsubst -j%,-j %,$(filter-out -j,$(filter -j%,$(MAKEFLAGS))))
 

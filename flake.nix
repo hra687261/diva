@@ -15,7 +15,8 @@
           # `git` is needed by Lake to fetch the ParseIt dependency.
           # `clang` gives the typed tree of C files, for `diva c`.
           # `cargo` and `rustc` build the Rust frontend, for `diva rust`.
-          packages = [ pkgs.elan pkgs.git pkgs.clang pkgs.cargo pkgs.rustc ] ++ (with pkgs.ocaml-ng.ocamlPackages_5_4;
+          # `go` builds the Go frontend, for `diva go`.
+          packages = [ pkgs.elan pkgs.git pkgs.clang pkgs.cargo pkgs.rustc pkgs.go ] ++ (with pkgs.ocaml-ng.ocamlPackages_5_4;
             [ ocaml dune_3 ocamlformat ocaml-lsp ]);
           # With `bindnow` Nix's linker resolves every symbol of a shared library
           # when it is loaded.
