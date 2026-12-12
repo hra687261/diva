@@ -516,7 +516,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   the name `assert`.
 - Messages: when the problem is with a function, underline its name or its whole line,
   not only the first character of the line.
-- OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
+- OCaml: a call that leaves out a labelled or optional argument before others, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Rust: more methods of the integer types and `char`: `pow` with an exponent that isn't a

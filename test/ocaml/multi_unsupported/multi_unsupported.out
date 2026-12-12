@@ -1,36 +1,36 @@
 $ diva ocaml run lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 
 $ diva ocaml analyze lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 
 $ diva ocaml opt lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 
 $ diva ocaml hints lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 
 $ diva ocaml cert --check lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean lib.ml multi_unsupported.ml
-lib.ml:4:7-8: DIVA doesn't support labelled and optional parameters
-    4 | let f ~x = x
-      |       ^^
+lib.ml:4:16-22: DIVA doesn't support this constant (only integers and characters)
+    4 | let greeting = "hello"
+      |                ^^^^^^^
 [exit 1]
 

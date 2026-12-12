@@ -1,36 +1,36 @@
 $ diva ocaml run unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 
 $ diva ocaml analyze unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 
 $ diva ocaml opt unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 
 $ diva ocaml hints unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 
 $ diva ocaml cert --check unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 
 $ diva ocaml prove --check -o prove.lean unsupported.ml
-unsupported.ml:7:11-13: DIVA doesn't support labelled and optional parameters
-    7 | let shift ~dx q = { q with x = q.x + dx }
-      |           ^^^
+unsupported.ml:7:12-18: DIVA doesn't support this constant (only integers and characters)
+    7 | let name = "point"
+      |            ^^^^^^^
 [exit 1]
 

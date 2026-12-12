@@ -785,6 +785,28 @@ let neg loc bits a = overflow loc bits (binop loc Sub (int loc 0) a)
 let is_mutable (l : Data_types.label_description) =
   match l.lbl_mut with Mutable -> true | Immutable -> false
 
+(* [e] uses one of the locals [ids] (or a local of the same name). *)
+let uses_names ids (e : expression) =
+  let named id = List.exists (fun i -> String.equal (Ident.name i) (Ident.name id)) ids in
+  let expr self (e : expression) =
+    match e.exp_desc with
+    | Texp_ident (Path.Pident id, _, _) when named id -> raise_notrace Exit
+    | _ -> Tast_iterator.default_iterator.expr self e
+  in
+  let it = { Tast_iterator.default_iterator with expr } in
+  match it.expr it e with () -> false | exception Exit -> true
+
+(* In [let x = a and y = b], the value [b] that uses a name of [x], if there is one: [b]
+   sees the [x] defined before, so [let x = a in let y = b] would be wrong. *)
+let uses_earlier vbs =
+  let rec go seen = function
+    | [] -> None
+    | vb :: rest ->
+        if uses_names seen vb.vb_expr then Some vb
+        else go (seen @ pat_bound_idents vb.vb_pat) rest
+  in
+  go [] vbs
+
 (* The translation of [e]. The sub-expressions are translated from the first to the
    last, with [let]: OCaml computes the arguments of a function from the last to the
    first. So the first construct that isn't supported is the one reported. *)
@@ -813,13 +835,6 @@ let rec expr (e : expression) : expr =
   | Texp_constant _ ->
       unsupported loc "this constant (only integers and characters)"
   | Texp_construct (_, cd, args) -> construct loc cd args
-  | Texp_let (Nonrecursive, [ vb ], body) -> (
-      let a = expr vb.vb_expr in
-      match simple_name vb.vb_pat with
-      | Some x -> letin loc x a (expr body)
-      | None ->
-          let v = fresh () in
-          letin loc v a (pattern vb.vb_pat v (expr body) (match_failure loc)))
   | Texp_let (Recursive, vbs, body) ->
       (* [let rec f x = a and g y = b ... in e]: a chain of [Letand] that ends with a
          [Letrec] *)
@@ -833,12 +848,47 @@ let rec expr (e : expression) : expr =
             mk loc (Letand (f, x, b, group vbs))
       in
       group vbs
-  | Texp_let _ -> unsupported loc "`let ... and ...`"
+  | Texp_let (Nonrecursive, vbs, body) ->
+      (* [let x = a and y = b in e]: [b] doesn't see [x]. So if [b] uses a name that [x]
+         hides, the values go to new names first. The parts are translated in the order
+         of the file. *)
+      let bind pat v rest =
+        match simple_name pat with
+        | Some x -> letin loc x (var loc v) (rest ())
+        | None -> pattern pat v (rest ()) (match_failure loc)
+      in
+      let let_value vb rest =
+        let a = expr vb.vb_expr in
+        match simple_name vb.vb_pat with
+        | Some x -> letin loc x a (rest ())
+        | None ->
+            let v = fresh () in
+            letin loc v a (pattern vb.vb_pat v (rest ()) (match_failure loc))
+      in
+      let rec direct = function
+        | [] -> expr body
+        | vb :: vbs -> let_value vb (fun () -> direct vbs)
+      in
+      let rec binds = function
+        | [] -> expr body
+        | (v, vb) :: vs -> bind vb.vb_pat v (fun () -> binds vs)
+      in
+      let rec values done_ = function
+        | [] -> binds (List.rev done_)
+        | vb :: vbs ->
+            let a = expr vb.vb_expr in
+            let v = fresh () in
+            letin loc v a (values ((v, vb) :: done_) vbs)
+      in
+      if Option.is_none (uses_earlier vbs) then direct vbs else values [] vbs
   | Texp_function (params, body) -> lams loc params body
   | Texp_apply (f, args) ->
+      (* the typer puts the arguments in the order of the parameters, and gives [None] or
+         [Some v] to an optional parameter *)
       let arg = function
-        | Asttypes.Nolabel, Arg a -> a
-        | _ -> unsupported loc "labelled and optional arguments"
+        | _, Arg a -> a
+        | _, Omitted () ->
+            unsupported loc "a call that leaves out an argument before others (for now)"
       in
       (* [[@diva.unchecked]]: no overflow check (in the prelude) *)
       let checked = not (has_attribute "diva.unchecked" e.exp_attributes) in
@@ -989,28 +1039,44 @@ and arg a =
   | Texp_constant (Const_string _) -> unit a.exp_loc
   | _ -> expr a
 
-(* [fun x1 -> ... -> body]. [function cases] adds a parameter, matched by the cases. *)
-and lams loc params body =
+(* [fun x1 -> ... -> body]. [function cases] adds a parameter. [~x] is an ordinary
+   parameter, and [?x] gets an option. [wrap] binds the defaults of [?(x = d)] after the
+   last [fun], so that the [fun]s stay together for the analysis. *)
+and lams ?(wrap = Fun.id) loc params body =
   match params with
   | p :: ps -> (
-      match (p.fp_arg_label, p.fp_kind) with
-      | Nolabel, Tparam_pat pat -> (
+      match p.fp_kind with
+      | Tparam_pat pat -> (
           match simple_name pat with
           | Some x ->
               record_type loc x pat.pat_env pat.pat_type;
-              mk loc (Lam (x, lams loc ps body))
+              mk loc (Lam (x, lams ~wrap loc ps body))
           | None ->
               let v = fresh () in
               record_type loc v pat.pat_env pat.pat_type;
               mk loc
                 (Lam
                    ( v,
-                     pattern pat v (lams loc ps body)
+                     pattern pat v (lams ~wrap loc ps body)
                        (match_failure pat.pat_loc) )))
-      | _ -> unsupported p.fp_loc "labelled and optional parameters")
+      (* [?(x = d)]: the argument is [Some v], or [None] for the default [d] *)
+      | Tparam_optional_default (pat, d) ->
+          let v = fresh () in
+          record_type loc v pat.pat_env (Predef.type_option pat.pat_type);
+          let y = fresh () in
+          let value = mk loc (CtorCase (var loc v, "Some", y, var loc y, expr d)) in
+          let wrap rest =
+            wrap
+              (match simple_name pat with
+              | Some x -> letin loc x value rest
+              | None ->
+                  let w = fresh () in
+                  letin loc w value (pattern pat w rest (match_failure pat.pat_loc)))
+          in
+          mk loc (Lam (v, lams ~wrap loc ps body)))
   | [] -> (
       match body with
-      | Tfunction_body b -> expr b
+      | Tfunction_body b -> wrap (expr b)
       | Tfunction_cases { cases; loc = cloc; partial; _ } ->
           let x = fresh () in
           (match cases with
@@ -1019,8 +1085,9 @@ and lams loc params body =
           mk loc
             (Lam
                ( x,
-                 match_cases ~total:(is_total partial) cloc x cases
-                   (match_failure cloc) )))
+                 wrap
+                   (match_cases ~total:(is_total partial) cloc x cases
+                      (match_failure cloc)) )))
 
 (* [let rec f x = b]: the name of the function, its first parameter, and the rest. *)
 and rec_fun vb =
@@ -1472,30 +1539,51 @@ let item src comments next (si : structure_item) =
             (pat_bound_idents vb.vb_pat))
         vbs
   | _ -> ());
+  (* the items of [let p = e], with the contract [spec x] of the name [x] *)
+  let value_item spec vb =
+    match simple_name vb.vb_pat with
+    (* [let _ = e] and [let () = e] define no name: they are the expression [e] *)
+    | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
+    | Some x ->
+        let e = expr vb.vb_expr in
+        [ Let_item (top x, e, spec (Some x), signature vb (arity e)) ]
+    | None ->
+        (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test
+           of [p] on [v] *)
+        let v = fresh () in
+        let loc = vb.vb_loc in
+        let test ok = pattern vb.vb_pat v ok (match_failure loc) in
+        Let_item (v, expr vb.vb_expr, None, None)
+        ::
+        (match pat_bound_idents vb.vb_pat with
+        | [] -> [ Expr_item (test (unit loc)) ]
+        | ids ->
+            List.map
+              (fun id ->
+                Let_item (top (Ident.name id), test (var loc (Ident.name id)), None, None))
+              ids)
+  in
   match si.str_desc with
   | Tstr_eval (e, _) -> [ Expr_item (expr e) ]
-  | Tstr_value (Nonrecursive, [ vb ]) -> (
-      match simple_name vb.vb_pat with
-      (* [let _ = e] and [let () = e] define no name: they are the expression [e] *)
-      | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
-      | Some x ->
-          let e = expr vb.vb_expr in
-          [ Let_item (top x, e, spec (Some x), signature vb (arity e)) ]
-      | None ->
-          (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test
-             of [p] on [v] *)
-          let v = fresh () in
-          let loc = vb.vb_loc in
-          let test ok = pattern vb.vb_pat v ok (match_failure loc) in
-          Let_item (v, expr vb.vb_expr, None, None)
-          ::
-          (match pat_bound_idents vb.vb_pat with
-          | [] -> [ Expr_item (test (unit loc)) ]
-          | ids ->
-              List.map
-                (fun id ->
-                  Let_item (top (Ident.name id), test (var loc (Ident.name id)), None, None))
-                ids))
+  | Tstr_value (Nonrecursive, vbs) ->
+      (* [let x = a and y = b]: [b] doesn't see [x], so it must not use a name that [x]
+         hides. The contract of [x] is between its end and [y]. *)
+      (match uses_earlier vbs with
+      | Some vb ->
+          unsupported vb.vb_loc
+            "a value of `let ... and ...` that uses a name of the same `let` (for now)"
+      | None -> ());
+      let rec items = function
+        | [] -> []
+        | vb :: rest ->
+            let spec x =
+              match rest with
+              | vb' :: _ -> spec_at vb.vb_loc.loc_end.pos_cnum vb'.vb_loc.loc_start.pos_cnum x
+              | [] -> spec x
+            in
+            value_item spec vb @ items rest
+      in
+      items vbs
   | Tstr_value (Recursive, vbs) ->
       (* [let rec f x = a and g y = b ...]: one item for each function. The contract of
          a function is between its end and the next function. *)
@@ -1512,7 +1600,6 @@ let item src comments next (si : structure_item) =
             Letand_item (f, x, b, c, signature vb (1 + arity b)) :: group vbs
       in
       group vbs
-  | Tstr_value _ -> unsupported si.str_loc "`let ... and ...`"
   (* a constructor of a type is rejected where it is used *)
   | Tstr_exception _ | Tstr_type _ | Tstr_attribute _ -> []
   | _ -> unsupported si.str_loc "this declaration"
