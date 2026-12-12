@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::Span;
 
-use crate::types::{Ty, Types};
+use crate::types::{IntTy, Ty, Types};
 
 /// An error of the frontend, with its position.
 pub struct Error {
@@ -86,6 +86,8 @@ pub enum Kind {
     Struct { fields: Vec<(usize, Expr)>, n: usize },
     /// `e.a`: the field `i` of the struct `e` of `n` fields.
     Field(Box<Expr>, usize, usize),
+    /// `e as t`: `e` has the type `from`, an integer type or `bool`, and `t` is an integer type.
+    Cast(Box<Expr>, Ty, IntTy),
     /// `std::process::exit(e)`
     Exit(Box<Expr>),
     /// `assert!(e)`. `panic!()` is `assert!(false)`.
@@ -125,7 +127,7 @@ impl Expr {
             }
             Kind::Call(_, args) => args.iter().for_each(add),
             Kind::Struct { fields, .. } => fields.iter().for_each(|(_, e)| add(e)),
-            Kind::Field(e, _, _) => add(e),
+            Kind::Field(e, _, _) | Kind::Cast(e, _, _) => add(e),
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);
@@ -244,6 +246,8 @@ pub struct Function {
 }
 
 pub struct File {
+    /// `--conversion-check`: a cast with `as` fails when its value doesn't fit in its type.
+    pub conversion_check: bool,
     pub functions: Vec<Function>,
     /// The fields of each struct, in order, with their types.
     pub structs: Vec<Vec<(String, Ty)>>,

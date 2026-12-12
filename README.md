@@ -404,7 +404,7 @@ int inc(int x);
 | `diva verify FILE` | run `analyze`, then `prove` if a function has a contract, then print a summary. With `--oracle`, run `synth` and `spec` first. With `--infer`, run `prove --infer` |
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)) |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
-| `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts) |
+| `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
@@ -516,7 +516,11 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - OCaml: `let ... and ...`, mutual recursion, labelled and optional arguments, structural
   equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
-- Rust: support `as` (and `--conversion-check` with it)
+- Rust and OCaml: `char`, and conversions between `char` and the integer types (`x as char`
+  in Rust, `Char.chr` and `Char.code` in OCaml). C already has `char`, as an 8-bit integer.
+- `analyze`: a precise `mod` when all the values of an interval have the same quotient.
+  `(50 + 2^32) mod 2^32` is `50`, but `analyze` gives any value from `0` to `2^32 - 1`.
+  A cast that wraps computes such a `mod`.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

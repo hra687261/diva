@@ -1,0 +1,2 @@
+run --conversion-check
+analyze --conversion-check

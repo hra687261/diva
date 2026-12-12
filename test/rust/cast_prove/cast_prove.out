@@ -1,0 +1,32 @@
+$ diva rust run cast_prove.rs
+56
+[exit 0]
+
+$ diva rust print cast_prove.rs
+(let to_i8 = (fun a -> (let %requires = (assert (if (a >= 128) then (a < 256) else false)) in (let %c = (((a mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256))))) in (let %r = (0 - (to_i8 200)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))
+[exit 0]
+
+$ diva rust analyze cast_prove.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt cast_prove.rs
+(let to_i8 = (fun a -> (let %c = (((a mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256)))) in (let %r = (0 - (to_i8 200)) in %r))
+[exit 0]
+
+$ diva rust hints cast_prove.rs
+a#6 : 200
+[exit 0]
+
+$ diva rust cert --check cast_prove.rs
+[diva] running Lean on cast_prove.lean
+wrote cast_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean cast_prove.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

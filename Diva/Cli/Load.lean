@@ -404,9 +404,12 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) :
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
-    translated by the Rust frontend (`frontend/rust`). -/
-def rustReader (paths : List String) : IO (Except String (Reader × List TypeHint)) := do
-  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := paths.toArray }
+    translated by the Rust frontend (`frontend/rust`). With `conversion`, a cast with `as`
+    fails when its value doesn't fit in its type (`--conversion-check`). -/
+def rustReader (paths : List String) (conversion := false) :
+    IO (Except String (Reader × List TypeHint)) := do
+  let flags := if conversion then #["--conversion-check"] else #[]
+  let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
@@ -418,7 +421,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     IO (Except String (Reader × List TypeHint)) := do
   match l, paths with
   | .diva, [_] => return .ok (parseItemsLoc, [])
-  | .rust, _ => rustReader paths
+  | .rust, _ => rustReader paths (p.hasFlag "conversion-check")
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
@@ -501,7 +504,7 @@ def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) 
     | .diva => pure (.ok (parseItemsLoc, []))
     | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty)) (checks := cChecks p)
     | .ocaml => ocamlReader [{ path }]
-    | .rust => rustReader [path]
+    | .rust => rustReader [path] (p.hasFlag "conversion-check")
   match r with
   | .ok (read, _) => return (l, .ofFile path (← readSource path), read)
   | .error msg => frontendExit msg

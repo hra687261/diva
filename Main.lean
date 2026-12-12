@@ -279,7 +279,7 @@ def runPort (p : Parsed) : IO UInt32 := do
   let lean ← leanChecker p
   let check (text : String) : IO (Option (List String × String)) := do
     IO.FS.writeFile rsPath text
-    match ← rustReader [rsPath] with
+    match ← rustReader [rsPath] (p.hasFlag "conversion-check") with
     | .error msg => return some ([s!"DIVA can't read the Rust file: {msg.trimAscii}"], "")
     | .ok (readB, _) =>
       match Commands.equivFile fn (smA, readA) (.ofFile rsPath text, readB) l with
@@ -461,7 +461,7 @@ def unsignedDoc :=
   "With `diva c`: an `unsigned` overflow is a failure, instead of wrapping around."
 
 def conversionDoc :=
-  "With `diva c`: a conversion to an integer type where the value doesn't fit is a failure."
+  "With `diva c` and `diva rust`: a conversion to an integer type where the value doesn't fit is a failure, instead of wrapping around."
 
 def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."

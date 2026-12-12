@@ -17,7 +17,7 @@ use crate::ir::{
     Stmt, Term, unsupported,
 };
 use crate::sexp::{At, Sexp};
-use crate::types::Ty;
+use crate::types::{IntTy, Ty};
 
 /// The bytes of `span` in its file.
 fn bytes(span: Span) -> At {
@@ -307,6 +307,50 @@ impl<'a> Emit<'a> {
         letin(at, &x, a, letin(at, &y, b, seq(at, check, rem)))
     }
 
+    /// `v as to`, where `v` has the type `from`. A `bool` gives `0` or `1`. An integer that
+    /// doesn't fit in `to` wraps modulo `2^bits`, as in Rust. With `--conversion-check`, it
+    /// fails instead.
+    fn cast(&mut self, at: At, span: Span, from: Ty, to: IntTy, v: Sexp) -> Result<Sexp> {
+        let from = match self.resolved(from) {
+            Ty::Bool => return Ok(ite(at, v, int(at, 1), int(at, 0))),
+            Ty::Int(from) => from,
+            _ => return unsupported(span, "casts of a value that isn't an integer or a `bool` (for now)"),
+        };
+        // every value of `from` fits in `to`
+        if to.min() <= from.min() && from.max() <= to.max() {
+            return Ok(v);
+        }
+        if self.file.conversion_check {
+            let mut args = vec![Sexp::atom(to.bits)];
+            if !to.signed {
+                args.push(Sexp::atom("unsigned"));
+            }
+            args.push(v);
+            return Ok(node("overflow", at, args));
+        }
+        // `m` is `2^bits`, and `u` is `v` modulo `m`, from `0` to `m - 1`
+        let m = if to.bits == 128 { "340282366920938463463374607431768211456".to_string() } else { (1u128 << to.bits).to_string() };
+        let m = || node("int", at, vec![Sexp::atom(&m)]);
+        let below_m = to.bits == 128 || from.max() < 1u128 << to.bits;
+        let u = if from.min() >= 0 && below_m {
+            v
+        } else {
+            // `mod` has the sign of `v`, so `(v mod m) + m` is from `1` to `2m - 1`. Without
+            // the first `mod` when `v` is at least `-m`.
+            let v = if to.bits >= 127 || from.min() >= -(1i128 << to.bits) { v } else { binop(at, "mod", v, m()) };
+            binop(at, "mod", binop(at, "add", v, m()), m())
+        };
+        if !to.signed {
+            return Ok(u);
+        }
+        // `let %c = u in if %c <= max then %c else %c - m`
+        let c = self.fresh("%c");
+        let max = node("int", at, vec![Sexp::atom(to.max())]);
+        let small = binop(at, "le", var(at, &c), max);
+        let big = binop(at, "sub", var(at, &c), m());
+        Ok(letin(at, &c, u, ite(at, small, var(at, &c), big)))
+    }
+
     /// The element `i` of the list `l`. The `assert false` cases never run.
     fn nth(&mut self, at: At, l: &str, i: usize) -> Sexp {
         let bad = node("assert", at, vec![bool_(at, false)]);
@@ -359,6 +403,10 @@ impl<'a> Emit<'a> {
             Kind::Field(e, i, n) => {
                 let v = self.direct(e)?;
                 self.field(at, v, *i, *n)
+            }
+            Kind::Cast(c, from, to) => {
+                let v = self.direct(c)?;
+                self.cast(at, e.span, *from, *to, v)?
             }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
@@ -433,6 +481,10 @@ impl<'a> Emit<'a> {
             Kind::Field(e, i, n) => self.operands(at, &[e], |s, v| {
                 let f = s.field(at, v[0].clone(), *i, *n);
                 Ok(next.give(at, f))
+            })?,
+            Kind::Cast(c, from, to) => self.operands(at, &[c], |s, v| {
+                let r = s.cast(at, e.span, *from, *to, v[0].clone())?;
+                Ok(next.give(at, r))
             })?,
             Kind::Return(v) => match v {
                 Some(v) => self.operands(at, &[v], |_, v| Ok(v[0].clone()))?,

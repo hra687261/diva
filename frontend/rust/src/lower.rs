@@ -432,11 +432,20 @@ impl Lower<'_> {
                 return unsupported(at, "labels on loops (for now)");
             }
             syn::Expr::Break(_) => return unsupported(at, "`break` with a label or a value (for now)"),
-            syn::Expr::Cast(_) => return unsupported(at, "casts with `as` (for now)"),
+            syn::Expr::Cast(c) => self.cast(c)?,
             syn::Expr::Macro(m) => self.macro_call(&m.mac)?,
             _ => return unsupported(at, "this expression (for now)"),
         };
         Ok((Expr::new(at, kind), ty))
+    }
+
+    /// `e as t`, where `t` is an integer type.
+    fn cast(&mut self, c: &syn::ExprCast) -> Result<(Kind, Ty)> {
+        let Ty::Int(to) = type_of(self.krate, self.module, &c.ty)? else {
+            return unsupported(c.ty.span(), "casts to a type that isn't an integer type (for now)");
+        };
+        let (e, from) = self.expr(&c.expr)?;
+        Ok((Kind::Cast(Box::new(e), from, to), Ty::Int(to)))
     }
 
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {
@@ -663,7 +672,8 @@ pub fn krate(c: &Crate) -> std::result::Result<File, FileError> {
     for (id, sig) in signatures.iter().enumerate() {
         lowered.push(function(c, id, sig, main, &signatures, &structs).map_err(in_file(id))?);
     }
-    Ok(File { functions: lowered, structs, main, bases: c.sources.iter().map(|s| s.base).collect() })
+    let bases = c.sources.iter().map(|s| s.base).collect();
+    Ok(File { conversion_check: false, functions: lowered, structs, main, bases })
 }
 
 /// The function `id` of the crate `c`, whose signature is `sig`.

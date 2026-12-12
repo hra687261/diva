@@ -1,42 +1,29 @@
 $ diva rust run unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+3
+[exit 0]
 
 $ diva rust print unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+(let x = 3 in x)
+[exit 0]
 
 $ diva rust analyze unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva rust opt unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+3
+[exit 0]
 
 $ diva rust hints unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+[exit 0]
 
 $ diva rust cert --check unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
-[exit 1]
+[diva] running Lean on unsupported.lean
+wrote unsupported.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva rust prove --check -o prove.lean unsupported.rs
-unsupported.rs:5:24-31: DIVA doesn't support casts with `as` (for now)
-    5 |     std::process::exit(x as i32);
-      |                        ^^^^^^^^
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
 [exit 1]
 

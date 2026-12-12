@@ -7,7 +7,8 @@
 //!
 //! `rust-frontend --crate ROOT.rs` prints the files of the crate and its entry points
 //! (`crate_info`). `rust-frontend ROOT.rs FILE.rs ...` reads these files as the files of
-//! the modules, in the same order: DIVA gives copies of the files.
+//! the modules, in the same order: DIVA gives copies of the files. With
+//! `--conversion-check` first, a cast with `as` fails when its value doesn't fit in its type.
 //!
 //! Build: `frontend/rust/build.sh`.
 
@@ -69,12 +70,16 @@ fn crate_info(c: &modules::Crate) -> Sexp {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let conversion_check = args.first().is_some_and(|a| a == "--conversion-check");
+    if conversion_check {
+        args.remove(0);
+    }
     let (info, files) = match args.as_slice() {
         [flag, root] if flag == "--crate" => (true, std::slice::from_ref(root)),
         [root, ..] if !root.starts_with("--") => (false, args.as_slice()),
         _ => {
-            eprintln!("usage: rust-frontend --crate ROOT.rs | rust-frontend ROOT.rs [FILE.rs ...]");
+            eprintln!("usage: rust-frontend --crate ROOT.rs | rust-frontend [--conversion-check] ROOT.rs [FILE.rs ...]");
             return ExitCode::from(2);
         }
     };
@@ -95,7 +100,10 @@ fn main() -> ExitCode {
         if info {
             return Ok(crate_info(&c));
         }
-        lower::krate(&c).and_then(|f| emit::program(&f))
+        lower::krate(&c).and_then(|mut f| {
+            f.conversion_check = conversion_check;
+            emit::program(&f)
+        })
     });
     match result {
         Ok(out) => {
