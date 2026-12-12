@@ -1,0 +1,29 @@
+$ diva c run array_param_bounds.c
+runtime error: index out of bounds
+[exit 1]
+
+$ diva c analyze array_param_bounds.c
+array_param_bounds.c:2:35-38: `a[n]`: the index (2) may be out of bounds (length: 2) (in the call `last(a, 2)`)
+    2 | int last(int a[], int n) { return a[n]; }
+      |                                   ^^^^
+[exit 1]
+
+$ diva c opt array_param_bounds.c
+(let last = (fun a -> (fun n -> a.(n))) in (let a = (Array.make 2 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in ((last a) 2)))))
+[exit 0]
+
+$ diva c hints array_param_bounds.c
+a#6 : array !0
+n#7 : 2
+!0 : [0, 2]
+!0.length : 2
+[exit 0]
+
+$ diva c cert --check array_param_bounds.c
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean array_param_bounds.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

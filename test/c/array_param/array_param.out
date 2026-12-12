@@ -1,36 +1,48 @@
 $ diva c run array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
-[exit 1]
+12
+[exit 0]
 
 $ diva c analyze array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
+array_param.c:10:31-39: `a[i] *= 2`: may overflow 32-bit integers (result: [0, 4294967294]) (in the call `twice(a, 3)`)
+   10 |   for (int i = 0; i < n; i++) a[i] *= 2;
+      |                               ^^^^^^^^^
+array_param.c:10:3-39: `for (int i = 0; i < n; i++) a[i] *= 2`: the function called may fail (in the call `twice(a, 3)`)
+   10 |   for (int i = 0; i < n; i++) a[i] *= 2;
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+array_param.c:5:31-39: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294]) (in the call `sum(a, 3)`)
+    5 |   for (int i = 0; i < n; i++) s += a[i];
+      |                               ^^^^^^^^^
+array_param.c:5:3-39: `for (int i = 0; i < n; i++) s += a[i]`: the function called may fail (in the call `sum(a, 3)`)
+    5 |   for (int i = 0; i < n; i++) s += a[i];
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
-[exit 1]
+(let sum = (fun a -> (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + a.(i)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))) in (let twice = (fun a -> (fun n -> (let %join = (fun i -> ()) in (let rec %loop i = (if (i < n) then (let _ = (let %i = i in (a.(%i) <- (let %r = (a.(%i) * 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i))) else (%join i)) in (%loop 0))))) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (let _ = (a.(2) <- 3) in (let _ = ((twice a) 3) in ((sum a) 3))))))))
+[exit 0]
 
 $ diva c hints array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
-[exit 1]
+a#6 : array !0
+n#7 : 3
+i#10 : 3
+s#11 : [0, 2147483647]
+i#14 : [0, 3]
+$%loop#13 : [0, 2147483647]
+s#15 : [0, 2147483647]
+a#21 : array !0
+n#22 : 3
+i#24 : 3
+i#27 : [0, 3]
+$%loop#26 : ()
+!0 : [0, 2147483647]
+!0.length : 3
+[exit 0]
 
 $ diva c cert --check array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
+the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
 $ diva c prove --check -o prove.lean array_param.c
-array_param.c:2:11: DIVA doesn't support the type `int *`
-    2 | int first(int a[]) { return a[0]; }
-      |           ^
+no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 

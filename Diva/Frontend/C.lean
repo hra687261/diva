@@ -338,15 +338,18 @@ def arrayLength (ty : String) : Option Nat :=
     ((ty.drop 4).dropEnd 1).toString.toNat?
   else none
 
-/-- The name in the core language of the local or global array that `t` refers to. In
-    `a[i]`, clang writes `a` as a pointer to its first element (`ArrayToPointerDecay`). -/
+/-- The name in the core language of the local array, global array, or array parameter
+    that `t` refers to. In `a[i]`, clang writes `a` as a pointer to its first element
+    (`ArrayToPointerDecay`). For an array parameter, `a` is the value of the parameter
+    (`LValueToRValue`). -/
 partial def arrayLocal? (env : Env) (t : Json) : Option String :=
   match kind t, str t "castKind", inner t with
   | "ImplicitCastExpr", some "ArrayToPointerDecay", [a] => arrayLocal? env a
+  | "ImplicitCastExpr", some "LValueToRValue", [a] => arrayLocal? env a
   | "ParenExpr", _, [a] => arrayLocal? env a
-  | "DeclRefExpr", _, [] =>
-    if (arrayLength (qualType t)).isNone then none
-    else ((refId? t).bind (List.lookup · env.locals)).map (·.name)
+  | "DeclRefExpr", _, [] => do
+    let l ← (refId? t).bind (List.lookup · env.locals)
+    if let .array := l.ty then some l.name else none
   | _, _, _ => none
 
 /-- The name in the core language of the global variable that `t` refers to (`Env.refs`). -/
@@ -505,7 +508,11 @@ partial def call (env : Env) (t : Json) : M Src.LExpr := do
     return node t (.letin "%abs" v.expr body.expr) [v, body]
   unless env.fns.contains f do
     unsupported callee s!"a call of `{f}`, which isn't defined in the file"
-  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM (value env)
+  -- an array is given by reference: the function sees its writes
+  let arg (a : Json) : M Src.LExpr := match arrayLocal? env a with
+    | some x => pure ⟨.var x, .leaf (span a)⟩
+    | none => value env a
+  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM arg
   return args.foldl (fun g a => node t (.app g.expr a.expr) [g, a]) ⟨.var f, .leaf (span callee)⟩
 
 /-- The expression `t`, whose type is a struct (`Env.structs`). -/
@@ -1131,8 +1138,10 @@ def isStub (src : String) (t : Json) : Bool :=
   let text := String.Pos.Raw.extract src ⟨sp.start⟩ ⟨sp.stop⟩
   String.ofList (text.toList.filter (!·.isWhitespace)) == "{assert(0);}"
 
-/-- The type of a parameter: for the local, and for `analyze --entry` (a struct is a tuple). -/
+/-- The type of a parameter: for the local, and for `analyze --entry` (a struct is a tuple).
+    A parameter `int a[]` or `int *a` is an array of `int`s, which the caller gives. -/
 partial def paramType (env : Env) (ty : String) : Option (CType × Src.Ty) :=
+  if ty == "int *" || ty == "const int *" then some (.array, .any) else
   match intType? ty, env.structs.lookup ty with
   | some t, _ => some (.int t, .machine t)
   | none, some fs => do
