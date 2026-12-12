@@ -26,8 +26,7 @@
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Those in
 # `test/rust/` are files `<name>.rs`, and every command is run as `diva rust CMD`, with
 # `print` too: they are read by the Rust frontend. Those in `test/go/` are files
-# `<name>.go`, and every command is run as `diva go CMD`, with `print` too, but not
-# `prove`: Go has no contracts yet. Then
+# `<name>.go`, and every command is run as `diva go CMD`, with `print` too. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
 # compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
 # and UBSan with `diva c run`, and `test/rdiff.sh` compares the programs of `test/rust/`
@@ -68,9 +67,7 @@ outputs() {
   local all=("${commands[@]}")
   # `diva rust` and `diva go` also run `print`: their tests show how the frontend
   # translates a program
-  if [ "$2" = "rust " ]; then all=(run print "${commands[@]:1}"); fi
-  # Go has no contracts yet, so no `prove`
-  if [ "$2" = "go " ]; then all=(run print "${commands[@]:1:4}"); fi
+  if [ "$2" = "rust " ] || [ "$2" = "go " ]; then all=(run print "${commands[@]:1}"); fi
   if [ -f "$(dirname "$1")/commands" ]; then
     mapfile -t -O "${#all[@]}" all <"$(dirname "$1")/commands"
   fi

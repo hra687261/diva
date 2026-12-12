@@ -865,20 +865,22 @@ def rustCmd : Cmd :=
 ]
 
 def goCmd : Cmd :=
-  let (run, print, analyze, opt, hints, cert) := (runCmd .go, printCmd .go, analyzeCmd .go,
-    optCmd .go, hintsCmd .go, certCmd .go)
+  let (run, print, analyze, opt, hints, cert, prove) := (runCmd .go, printCmd .go,
+    analyzeCmd .go, optCmd .go, hintsCmd .go, certCmd .go, proveCmd .go)
   `[Cli|
   go VIA runDiva;
   "Run a command on a Go program of one file that the Go compiler accepts: DIVA's Go \
-   frontend translates it (see `frontend/go`). Only a small part of Go is supported, and \
-   no contracts yet. DIVA counts an overflow as a failure, unless `--wrap`. (WIP)"
+   frontend translates it (see `frontend/go`). Only a small part of Go is supported. The \
+   contracts are comments `//@ requires e` and `//@ ensures e` before a function. DIVA \
+   counts an overflow as a failure, unless `--wrap`. (WIP)"
   SUBCOMMANDS:
     run;
     print;
     analyze;
     opt;
     hints;
-    cert
+    cert;
+    prove
 ]
 
 def divaCmd : Cmd :=

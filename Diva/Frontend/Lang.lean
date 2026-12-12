@@ -25,7 +25,7 @@ def Lang.contractPlace : Lang → String
   | .diva | .ocaml => "in a `(*@ ... *)` comment after the function"
   | .c => "in a `/*@ ... */` comment before the function"
   | .rust => "in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function"
-  | .go => "(contracts aren't supported in Go yet)"
+  | .go => "in comments `//@ requires ...` and `//@ ensures ...` before the function"
 
 
 /-- The error of `run` on a program with nothing to run, in the language `l`. -/

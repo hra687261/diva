@@ -41,3 +41,7 @@ $ diva go cert --check loops.go
 the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
 [exit 1]
 
+$ diva go prove --check -o prove.lean loops.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+

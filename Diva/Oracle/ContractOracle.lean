@@ -127,7 +127,14 @@ function. `requires` names the parameters, and `ensures` names the result in a c
   #[diva_contracts::requires(x > -1000)]
   #[diva_contracts::ensures(|r| r >= 0 && (r == x || r == -x))]
   fn abs(x: i32) -> i32 { if x < 0 { -x } else { x } }"
-  | .go => "DIVA doesn't support contracts in Go yet."
+  | .go => "DIVA proves that Go functions meet their contracts. It supports a small part
+of Go: functions on integers and booleans, with `if`, loops, calls and recursion. A
+contract is a list of comments `//@ requires e` and `//@ ensures e` just before its
+function. In an `ensures`, `result` is the result of the function:
+
+  //@ requires x > -1000
+  //@ ensures result >= 0 && (result == x || result == -x)
+  func abs(x int32) int32 { if x < 0 { return -x }; return x }"
 
 /-- Where a contract goes in the language `l`: before its function in C and Rust, after it
     otherwise. -/

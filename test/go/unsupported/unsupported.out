@@ -34,3 +34,9 @@ unsupported.go:5:7: DIVA doesn't support this expression (for now)
       |       ^
 [exit 1]
 
+$ diva go prove --check -o prove.lean unsupported.go
+unsupported.go:5:7: DIVA doesn't support this expression (for now)
+    5 | 	s := []int{1, 2, 3}
+      |       ^
+[exit 1]
+

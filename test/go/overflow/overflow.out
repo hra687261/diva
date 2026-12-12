@@ -24,6 +24,10 @@ $ diva go cert --check overflow.go
 the program may fail, so there is no certificate (see `diva analyze`)
 [exit 1]
 
+$ diva go prove --check -o prove.lean overflow.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+
 $ diva go run --wrap overflow.go
 -128
 [exit 0]

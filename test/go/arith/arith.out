@@ -26,3 +26,7 @@ wrote arith.lean
 certificate checked by Lean: the program never fails
 [exit 0]
 
+$ diva go prove --check -o prove.lean arith.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+

@@ -406,7 +406,7 @@ int inc(int x);
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)). An overflow is a failure, though OCaml wraps around, unless `--wrap` makes it wrap around |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
-| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints` and `cert` on a Go program of one file, read by the Go frontend (see [frontend/go](frontend/go)): functions on integers and `bool`, with `if`, `switch`, `for`, `break`, `continue`, labels and recursion. Go has no contracts yet, so there is no `prove`, `spec`, `synth` or `verify`. An overflow is a failure, though Go wraps around, unless `--wrap` makes it wrap around |
+| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert` and `prove` on a Go program of one file, read by the Go frontend (see [frontend/go](frontend/go)): functions on integers and `bool`, with `if`, `switch`, `for`, `break`, `continue`, labels and recursion. The contracts are comments `//@ requires e` and `//@ ensures e` before a function, where `result` is the result. There is no `spec`, `synth` or `verify` yet. An overflow is a failure, though Go wraps around, unless `--wrap` makes it wrap around |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
@@ -536,7 +536,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.
-- Go: structs, slices, pointers, methods, strings and contracts.
+- Go: structs, slices, pointers, methods, strings, loop invariants, and `spec`, `synth` and `verify`.
 - New frontends: Python (dicts, objects), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
 - Verify/Analyze programs using multiple languages.

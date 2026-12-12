@@ -6,6 +6,7 @@
 // - A loop is a recursive function `%loop` of the locals it assigns.
 // - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
 // - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
+// - A contract is `//@ requires e` and `//@ ensures e` before a function (`contract.go`).
 package main
 
 import (
@@ -900,16 +901,25 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	if sig.Results().Len() == 1 {
 		result = sig.Results().At(0).Type()
 	}
-	info := list("info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result)))
+	// the contract, then the information about the function
+	byName := map[string]string{}
+	for i, p := range params {
+		byName[p.Name] = names[i]
+	}
+	var extras []string
+	if c, ok := t.contract(d, byName); ok {
+		extras = append(extras, c)
+	}
+	extras = append(extras, list("info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))))
 	name := str(d.Name.Name)
 	if head == "let" {
-		return list("let", name, t.lam(d, first, code), info), hints
+		return list(append([]string{"let", name, t.lam(d, first, code)}, extras...)...), hints
 	}
 	// the code has the bytes of the whole function: the hint of the first parameter is
 	// keyed by them. `code` starts with `(KIND START STOP`.
 	parts := strings.SplitN(code, " ", 4)
 	code = parts[0] + " " + t.at(d) + " " + parts[3]
-	return list(head, name, str(first), code, info), hints
+	return list(append([]string{head, name, str(first), code}, extras...)...), hints
 }
 
 // groups is the groups of mutually recursive functions, each group after the groups whose
@@ -1099,7 +1109,7 @@ func main() {
 		os.Exit(2)
 	}
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, path, text, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(fset, path, text, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
