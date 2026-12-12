@@ -350,6 +350,38 @@ impl<'a> Emit<'a> {
         self.wrap(at, t, binop(at, arith_name(op), a, b), false, above)
     }
 
+    /// `!a` on the integer type `t`: `-1 - a`, or `max - a` if `t` is unsigned. It never
+    /// overflows.
+    fn bit_not(&mut self, at: At, t: Ty, a: Sexp) -> Sexp {
+        let t = self.f.types.int(t).expect("`lower` gives an integer type to `!` on integers");
+        let all = if t.signed { "-1".to_string() } else { t.max().to_string() };
+        binop(at, "sub", node("int", at, vec![Sexp::atom(&all)]), a)
+    }
+
+    /// `a << k` (`left`) or `a >> k` on the integer type `t`. As in Rust, `k` must be less
+    /// than the number of bits of `t`, and the bits shifted out of `a << k` are lost.
+    /// `a >> k` rounds down, also for a negative `a`.
+    fn shift(&mut self, at: At, left: bool, k: u32, t: Ty, a: Sexp) -> Sexp {
+        let t = self.f.types.int(t).expect("`lower` gives an integer type to a shift");
+        if k >= t.bits {
+            return node("assert", at, vec![bool_(at, false)]);
+        }
+        let m = || node("int", at, vec![Sexp::atom(1u128 << k)]);
+        if left {
+            return self.wrapping(at, Arith::Mul, t, a, m());
+        }
+        if !t.signed {
+            return binop(at, "div", a, m());
+        }
+        // `/` rounds toward `0`. For `%s < 0`, `(%s - (2^k - 1)) / 2^k` rounds down.
+        let s = self.fresh("%s");
+        let nonneg = binop(at, "le", int(at, 0), var(at, &s));
+        let down = node("int", at, vec![Sexp::atom((1u128 << k) - 1)]);
+        let neg = binop(at, "div", binop(at, "sub", var(at, &s), down), m());
+        let pos = binop(at, "div", var(at, &s), m());
+        letin(at, &s, a, ite(at, nonneg, pos, neg))
+    }
+
     /// `v` modulo `2^bits`, as a value of `to`. `in_range`: `v` is already from `0` to
     /// `2^bits - 1`. `above`: `v` is at least `-2^bits`.
     fn wrap(&mut self, at: At, to: IntTy, v: Sexp, in_range: bool, above: bool) -> Sexp {
@@ -436,6 +468,14 @@ impl<'a> Emit<'a> {
                 let (a, b) = (self.direct(a)?, self.direct(b)?);
                 self.wrapping(at, *op, *t, a, b)
             }
+            Kind::BitNot(a, t) => {
+                let a = self.direct(a)?;
+                self.bit_not(at, *t, a)
+            }
+            Kind::Shift { left, e, k, t } => {
+                let a = self.direct(e)?;
+                self.shift(at, *left, *k, *t, a)
+            }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
                 let c = self.direct(c)?;
@@ -516,6 +556,14 @@ impl<'a> Emit<'a> {
             })?,
             Kind::Wrapping(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
                 let r = s.wrapping(at, *op, *t, v[0].clone(), v[1].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::BitNot(a, t) => self.operands(at, &[a], |s, v| {
+                let r = s.bit_not(at, *t, v[0].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::Shift { left, e: a, k, t } => self.operands(at, &[a], |s, v| {
+                let r = s.shift(at, *left, *k, *t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Return(v) => match v {

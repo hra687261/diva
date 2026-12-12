@@ -370,9 +370,11 @@ impl Lower<'_> {
                     }
                     UnOp::Not(_) => {
                         if self.types.unify(t, Ty::Bool).is_err() {
-                            return unsupported(at, "`!` on integers (for now)");
+                            self.integer(at, t)?;
+                            (Kind::BitNot(Box::new(a), t), t)
+                        } else {
+                            (if_else(a, boolean(at, false), boolean(at, true)), Ty::Bool)
                         }
-                        (if_else(a, boolean(at, false), boolean(at, true)), Ty::Bool)
                     }
                     _ => return unsupported(at, "`*` (for now)"),
                 }
@@ -582,8 +584,28 @@ impl Lower<'_> {
         Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), ty))
     }
 
+    /// `a << k` (`left`) or `a >> k`, where `k` is the literal `amount`.
+    fn shift(&mut self, at: Span, left: bool, a: &syn::Expr, amount: &syn::Expr) -> Result<(Kind, Ty)> {
+        let syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(k), .. }) = amount else {
+            return unsupported(amount.span(), "a shift by an amount that isn't a literal (for now)");
+        };
+        let k = k.base10_parse::<u32>().or_else(|_| unsupported(k.span(), "this shift amount"))?;
+        let (e, t) = self.expr(a)?;
+        self.integer(at, t)?;
+        Ok((Kind::Shift { left, e: Box::new(e), k, t }, t))
+    }
+
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {
         let at = b.span();
+        match b.op {
+            BinOp::Shl(_) | BinOp::Shr(_) => return self.shift(at, matches!(b.op, BinOp::Shl(_)), &b.left, &b.right),
+            // `a <<= k` is `a = a << k`
+            BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => {
+                let (new, t) = self.shift(at, matches!(b.op, BinOp::ShlAssign(_)), &b.left, &b.right)?;
+                return Ok((self.assign(&b.left, Expr::new(at, new), t)?, Ty::Unit));
+            }
+            _ => {}
+        }
         if let Some(op) = update_op(&b.op) {
             if let syn::Expr::Field(_) = &*b.left {
                 // `x.a += v` is `x.a = x.a + v`

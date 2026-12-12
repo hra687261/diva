@@ -1,0 +1,39 @@
+$ diva c run shifts.c
+62
+[exit 0]
+
+$ diva c analyze shifts.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt shifts.c
+(let bits = (fun a -> (let %r = ((let %s = a in (let %r = (%s * 8) in %r)) + (let %s = a in (if (0 <= %s) then (%s / 2) else ((%s - 1) / 2)))) in %r)) in (let mask = (fun u -> ((4294967295 - u) / 268435456)) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((bits 5) + -3) in 39) + 8) in 47) + -3) in 44) + (let %c = (mask 0) in 15)) in 59) + 3) in 62)))
+[exit 0]
+
+$ diva c hints shifts.c
+a#6 : 5
+u#13 : 0
+[exit 0]
+
+$ diva c cert --check shifts.c
+[diva] running Lean on shifts.lean
+wrote shifts.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean shifts.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c analyze --entry bits shifts.c
+shifts.c:4:27-32: `a << 3` may fail
+    4 | int bits(int a) { return (a << 3) + (a >> 1); }
+      |                           ^^^^^^
+shifts.c:4:27-32: `a << 3`: may overflow 32-bit integers (result: [0, 17179869176])
+    4 | int bits(int a) { return (a << 3) + (a >> 1); }
+      |                           ^^^^^^
+shifts.c:4:26-44: `(a << 3) + (a >> 1)`: may overflow 32-bit integers (result: [-1073741824, 3221225470])
+    4 | int bits(int a) { return (a << 3) + (a >> 1); }
+      |                          ^^^^^^^^^^^^^^^^^^^
+[exit 1]
+

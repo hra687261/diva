@@ -88,6 +88,10 @@ pub enum Kind {
     Field(Box<Expr>, usize, usize),
     /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
     Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
+    /// `!e` on the integer type `t`.
+    BitNot(Box<Expr>, Ty),
+    /// `e << k` (`left`) or `e >> k`, on the integer type `t`, for a literal `k`.
+    Shift { left: bool, e: Box<Expr>, k: u32, t: Ty },
     /// `e as t`: `e` has the type `from`, an integer type or `bool`, and `t` is an integer type.
     Cast(Box<Expr>, Ty, IntTy),
     /// `std::process::exit(e)`
@@ -129,7 +133,7 @@ impl Expr {
             }
             Kind::Call(_, args) => args.iter().for_each(add),
             Kind::Struct { fields, .. } => fields.iter().for_each(|(_, e)| add(e)),
-            Kind::Field(e, _, _) | Kind::Cast(e, _, _) => add(e),
+            Kind::Field(e, _, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Shift { e, .. } => add(e),
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);

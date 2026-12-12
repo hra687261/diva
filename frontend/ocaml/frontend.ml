@@ -153,6 +153,9 @@ type library_fn =
       (** [print_int], ...: DIVA computes the argument and prints nothing *)
   | Same
       (** [Char.code] and [Char.unsafe_chr]: the value itself. A [char] is its code. *)
+  | Lnot  (** [lnot x] is [-1 - x]: it never overflows *)
+  | Shift of [ `Lsl | `Asr | `Lsr ]
+      (** [lsl], [asr] and [lsr], by a literal from [0] to [62] *)
   | Int_op of int * op
       (** [Int32.add], ...: an operation on integers of [bits] bits *)
   | Int_neg of int
@@ -562,6 +565,10 @@ let library_names =
     ("print_endline", Output);
     ("print_newline", Output);
     ("print_char", Output);
+    ("lnot", Lnot);
+    ("lsl", Shift `Lsl);
+    ("asr", Shift `Asr);
+    ("lsr", Shift `Lsr);
     ("Char.code", Same);
     ("Char.unsafe_chr", Same);
     ("Array.make", Array_make);
@@ -1119,6 +1126,24 @@ and apply ?(checked = true) loc f args =
   | Some Ignore, [ a ] -> seq loc (expr a) (unit loc)
   | Some Output, [ a ] -> seq loc (arg a) (unit loc)
   | Some Same, [ a ] -> expr a
+  | Some Lnot, [ a ] -> binop loc Sub (int loc (-1)) (expr a)
+  (* [x lsl k] is [x * 2^k], checked for overflow. [x asr k] is [x / 2^k], rounded down.
+     [x lsr k] reads a negative [x] as [x + 2^63], its value as an unsigned integer. *)
+  | Some (Shift s), [ a; { exp_desc = Texp_constant (Const_int k); _ } ]
+    when k >= 0 && k < 63 ->
+      let m = Int64.shift_left 1L k in
+      let num n = mk loc (Int n) in
+      with_name loc a (fun x ->
+          let nonneg = binop loc Le (int loc 0) x in
+          let div e = binop loc Div e (num m) in
+          match s with
+          | `Lsl -> arith loc 63 Mul x (num m)
+          | `Asr -> ite loc nonneg (div x) (div (binop loc Sub x (num (Int64.pred m))))
+          | `Lsr ->
+              let half = num (Int64.shift_left 1L 62) in
+              ite loc nonneg (div x) (div (binop loc Add (binop loc Add x half) half)))
+  | Some (Shift _), _ ->
+      unsupported loc "a shift by an amount that isn't a literal from 0 to 62 (for now)"
   | Some (Int_op (bits, op)), [ a; b ] ->
       ordered2 loc a b (fun a b -> arith loc bits op a b)
   | Some (Int_neg bits), [ a ] -> neg loc bits (expr a)

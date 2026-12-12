@@ -279,6 +279,37 @@ def arithOp (checks : Checks) (t : Json) (ty : IntType) (op : BinOp) (a b : Src.
   else if checks.unsigned then checked t ty op e
   else modulo t ty.bits (-ty.max) e
 
+/-- `a << k` or `a >> k` (`left` is `true` for `<<`) in the type `ty`, for a constant `k`.
+    A shift by a negative `k`, or by at least the width of `ty`, fails: it is undefined.
+    - `a << k` is `a * 2^k`, checked as `*` is. A negative `a` of a signed type fails,
+      because it is undefined too.
+    - `a >> k` is `a / 2^k`, rounded down, as clang does for a negative `a`. -/
+def shift (checks : Checks) (t : Json) (ty : IntType) (left : Bool) (a : Src.LExpr) (k : Int) :
+    Src.LExpr :=
+  let x : Src.LExpr := ⟨.var "%s", .leaf (span t)⟩
+  let zero := int t 0
+  let nonneg := node t (.binop .le zero.expr x.expr) [zero, x]
+  let m := int t (2 ^ k.toNat)
+  -- `let %s = a in body`
+  let bind (body : Src.LExpr) := node t (.letin "%s" a.expr body.expr) [a, body]
+  if k < 0 || ty.bits ≤ k then
+    let f := bool t false
+    node t (.assert f.expr) [f]
+  else if left then
+    if !ty.signed then arithOp checks t ty .mul a m
+    else
+      let check := node t (.assert nonneg.expr) [nonneg]
+      let r := arithOp checks t ty .mul x m
+      bind (node t (.letin "_" check.expr r.expr) [check, r])
+  else if !ty.signed then node t (.binop .div a.expr m.expr) [a, m]
+  else
+    -- `/` rounds toward `0`. For `%s < 0`, `(%s - (2^k - 1)) / 2^k` rounds down.
+    let down := int t (2 ^ k.toNat - 1)
+    let low := node t (.binop .sub x.expr down.expr) [x, down]
+    let neg := node t (.binop .div low.expr m.expr) [low, m]
+    let pos := node t (.binop .div x.expr m.expr) [x, m]
+    bind (ite t nonneg pos neg)
+
 /-- `e` converted from `src` to `dst`. With `checks.conversion`, a value that doesn't fit in
     `dst` fails. Else it is taken modulo `2^n`, then, if `dst` is signed, a value above
     its `max` is `e - 2^n`, as in clang and gcc. -/
@@ -425,13 +456,23 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | some "IntegralCast", some src => return convert env.checks t src ty (← expr env a)
     | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
   | "BinaryOperator", [a, b] =>
-    match arith ((str t "opcode").getD "") with
+    let opcode := (str t "opcode").getD ""
+    if opcode == "<<" || opcode == ">>" then
+      let .int k := (← expr env b).expr
+        | unsupported b "a shift by an amount that isn't a constant (for now)"
+      return shift env.checks t ty (opcode == "<<") (← expr env a) k
+    match arith opcode with
     | some op => return arithOp env.checks t ty op (← expr env a) (← expr env b)
-    | none => unsupported t s!"the operator `{(str t "opcode").getD ""}`"
+    | none => unsupported t s!"the operator `{opcode}`"
   | "UnaryOperator", [a] =>
     match str t "opcode" with
     | some "+" => expr env a
     | some "-" => return arithOp env.checks t ty .sub (int t 0) (← expr env a)
+    -- `~a` is `-1 - a`, or `max - a` if `ty` is unsigned: it never overflows
+    | some "~" =>
+      let a ← expr env a
+      let all := int t (if ty.signed then -1 else ty.max)
+      return node t (.binop .sub all.expr a.expr) [all, a]
     | op => unsupported t s!"the operator `{op.getD ""}`"
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
@@ -634,9 +675,14 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
     assign l fun _ => r
   -- `l op= r` computes in the type `computeResultType`
   | "CompoundAssignOperator", some op, [l, r] =>
-    let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t s!"the operator `{op}`"
     let lt ← typeOf (qualType l)
     let ct ← typeOf (((field t "computeResultType").bind (str · "qualType")).getD "")
+    if op == "<<=" || op == ">>=" then
+      let .int k := (← expr env r).expr
+        | unsupported r "a shift by an amount that isn't a constant (for now)"
+      return ← assign l fun v =>
+        convert env.checks t ct lt (shift env.checks t ct (op == "<<=") (convert env.checks t lt ct v) k)
+    let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t s!"the operator `{op}`"
     let r ← expr env r
     assign l fun v =>
       convert env.checks t ct lt (arithOp env.checks t ct o (convert env.checks t lt ct v) r)

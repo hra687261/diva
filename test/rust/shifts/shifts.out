@@ -1,0 +1,37 @@
+$ diva rust run shifts.rs
+64
+[exit 0]
+
+$ diva rust print shifts.rs
+(let bits = (fun a -> (let %r = ((let %c = ((((a * 8) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) + (let %s = a in (if (0 <= %s) then (%s / 2) else ((%s - 1) / 2)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let top = (fun u -> ((4294967295 - u) / 268435456)) in (let x = (let %r = (0 - 9) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let x = (let %s = x in (if (0 <= %s) then (%s / 4) else ((%s - 3) / 4))) in (let u = 2415919105 in (let u = ((((u * 16) mod 4294967296) + 4294967296) mod 4294967296) in (let n = (let %r = ((let %r = ((-1 - 5) + (let %s = (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (0 <= %s) then (%s / 2147483648) else ((%s - 2147483647) / 2147483648)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = ((let %c = ((((1 * 1073741824) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) / (let %c = ((((1 * 268435456) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let w = ((let %c = ((((1 * 2147483648) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) = (let %r = (0 - 2147483648) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let b = ((((200 * 2) mod 256) + 256) mod 256) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((bits 5) + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %c = (u / 2) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %c = (top 0) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (if w then 1 else 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 140) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))))
+[exit 0]
+
+$ diva rust analyze shifts.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt shifts.rs
+(let bits = (fun a -> (let %r = ((let %c = ((((a * 8) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) + (let %s = a in (if (0 <= %s) then (%s / 2) else ((%s - 1) / 2)))) in %r)) in (let top = (fun u -> ((4294967295 - u) / 268435456)) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((bits 5) + -3) in 39) + 8) in 47) + -3) in 44) + (let %c = (top 0) in 15)) in 59) + 1) in 60) + 144) in 204) - 140) in 64)))
+[exit 0]
+
+$ diva rust hints shifts.rs
+a#6 : 5
+u#11 : 0
+[exit 0]
+
+$ diva rust cert --check shifts.rs
+[diva] running Lean on shifts.lean
+wrote shifts.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean shifts.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+
+$ diva rust analyze --entry bits,top shifts.rs
+shifts.rs:5:5-23: `(a << 3) + (a >> 1)`: may overflow 32-bit integers (result: [-3221225472, 3221225470])
+    5 |     (a << 3) + (a >> 1)
+      |     ^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
