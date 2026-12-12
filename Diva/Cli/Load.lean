@@ -391,23 +391,27 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
 
 /-- The OCaml program of the files `files`, translated by the OCaml frontend. With the file
     `main`, only the files that it needs are kept. The commands read the S-expressions of
-    the frontend (`Sexp.items`), with the types of the parameters (`Sexp.types`). -/
-def ocamlReader (files : List OCamlFile) (main : Option String := none) :
+    the frontend (`Sexp.items`), with the types of the parameters (`Sexp.types`). With
+    `wrap`, an integer that overflows wraps around, as in OCaml (`--wrap`). -/
+def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap := false) :
     IO (Except String (Reader × List TypeHint)) := do
   if files.any (·.path == "-") then throw (IO.userError "`diva ocaml` needs a file, not `-`")
   -- a file of the library `Mylib` is `Mylib:lib/a.ml` for the frontend
   let paths := files.map fun f => match f.library with
     | some l => s!"{l}:{f.path}"
     | none => f.path
-  let args := (match main with | some m => #["--main", m] | none => #[]) ++ paths.toArray
+  let args := (match main with | some m => #["--main", m] | none => #[]) ++
+    (if wrap then #["--wrap"] else #[]) ++ paths.toArray
   let out ← IO.Process.output { cmd := ← frontendPath "ocaml" "OCaml", args }
   if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
-/-- The Go program of the file `path`, translated by the Go frontend (`frontend/go`). -/
-def goReader (path : String) : IO (Except String (Reader × List TypeHint)) := do
-  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := #[path] }
+/-- The Go program of the file `path`, translated by the Go frontend (`frontend/go`). With
+    `wrap`, an integer that overflows wraps around, as in Go (`--wrap`). -/
+def goReader (path : String) (wrap := false) : IO (Except String (Reader × List TypeHint)) := do
+  let flags := if wrap then #["--wrap"] else #[]
+  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := flags.push path }
   if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
@@ -431,12 +435,13 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   match l, paths with
   | .diva, [_] => return .ok (parseItemsLoc, [])
   | .rust, _ => rustReader paths (p.hasFlag "conversion-check")
-  | .go, [path] => goReader path
+  | .go, [path] => goReader path (p.hasFlag "wrap")
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
     let main := if (← projectFile .ocaml p).isSome then paths.head? else none
     ocamlReader (paths.zipWith (fun path f => { f with path }) (← ocamlFiles p)) main
+      (p.hasFlag "wrap")
   | .c, _ =>
     let extra := ((p.flag? "clang-args").map (·.as! String)).getD ""
     let includes := dirs.flatMap fun d => ["-I", d]
@@ -514,9 +519,9 @@ def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) 
   let r ← match l with
     | .diva => pure (.ok (parseItemsLoc, []))
     | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty)) (checks := cChecks p)
-    | .ocaml => ocamlReader [{ path }]
+    | .ocaml => ocamlReader [{ path }] (wrap := p.hasFlag "wrap")
     | .rust => rustReader [path] (p.hasFlag "conversion-check")
-    | .go => goReader path
+    | .go => goReader path (p.hasFlag "wrap")
   match r with
   | .ok (read, _) => return (l, .ofFile path (← readSource path), read)
   | .error msg => frontendExit msg

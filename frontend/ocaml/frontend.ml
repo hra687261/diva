@@ -396,10 +396,30 @@ let seq loc a b = letin loc "_" a b
 let ite loc c t e = mk loc (Ite (c, t, e))
 let binop loc op a b = mk loc (Binop (op, a, b))
 let app loc f a = mk loc (App (f, a))
-let overflow loc bits e = mk loc (Overflow (bits, e))
+(* [--wrap]: an integer that overflows wraps around, as in OCaml, instead of failing. *)
+let wrap = ref false
 
-(* [a op b] on integers of [bits] bits. *)
-let arith loc bits op a b = overflow loc bits (binop loc op a b)
+(* [2^k]. A literal has at most 63 bits: larger powers are products. *)
+let rec pow2 loc k =
+  if k <= 62 then mk loc (Int (Int64.shift_left 1L k))
+  else binop loc Mul (mk loc (Int (Int64.shift_left 1L 62))) (pow2 loc (k - 62))
+
+(* [e], an integer of [bits] bits: checked, or with [--wrap], taken modulo [2^bits], from
+   [-2^(bits-1)] to [2^(bits-1) - 1]: [((e + h) mod m + m) mod m - h]. DIVA's [mod] has the
+   sign of [e], so [m] is added before the second [mod]. *)
+let overflow loc bits e =
+  if not !wrap then mk loc (Overflow (bits, e))
+  else
+    let h = pow2 loc (bits - 1) and m = pow2 loc bits in
+    let r = binop loc Mod (binop loc Add e h) m in
+    binop loc Sub (binop loc Mod (binop loc Add r m) m) h
+
+(* [a op b] on integers of [bits] bits. A comparison gives a boolean: with [--wrap], it
+   isn't taken modulo [2^bits]. *)
+let arith loc bits op a b =
+  match op with
+  | (Eq | Ne | Lt | Le | Gt | Ge) when !wrap -> binop loc op a b
+  | _ -> overflow loc bits (binop loc op a b)
 
 (* A new name. Names that start with [%] can't be written in OCaml, so they hide no
    name of the program. The new names of the prelude's code are [%pN], and those of the
@@ -2182,6 +2202,7 @@ let () =
       ( "--main",
         Arg.String (fun m -> main := Some m),
         "FILE.ml the file of the program, whose items are run" );
+      ("--wrap", Arg.Set wrap, " an integer that overflows wraps around, as in OCaml");
     ]
   in
   Arg.parse options (fun n -> names := n :: !names) usage;

@@ -1,4 +1,4 @@
-// gdiff: Go wraps around on overflow, DIVA counts an overflow as a failure.
+// Go wraps around on overflow. DIVA counts an overflow as a failure, unless `--wrap`.
 package main
 
 import "os"

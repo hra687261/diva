@@ -463,6 +463,9 @@ def unsignedDoc :=
 def conversionDoc :=
   "With `diva c` and `diva rust`: a conversion to an integer type where the value doesn't fit is a failure, instead of wrapping around."
 
+def wrapDoc :=
+  "With `diva ocaml` and `diva go`: an integer that overflows wraps around, as in the language, instead of being a failure."
+
 def clangArgsDoc :=
   "With `diva c`: more arguments for clang, separated by spaces, such as `-I include -DN=3 -std=c11`."
 
@@ -509,6 +512,7 @@ def printCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -528,6 +532,7 @@ def runCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -553,6 +558,7 @@ def analyzeCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -575,6 +581,7 @@ def optCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -594,6 +601,7 @@ def hintsCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -616,6 +624,7 @@ def certCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -645,6 +654,7 @@ def proveCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -673,6 +683,7 @@ def specCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -701,6 +712,7 @@ def synthCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; fileHelp
     ...more : String; moreHelp
@@ -734,6 +746,7 @@ def verifyCmd (l : Lang) : Cmd :=
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; verifyFileHelp
     ...more : String; moreHelp
@@ -754,6 +767,7 @@ def equivCmd : Cmd := `[Cli|
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     first : String; "The first program."
     second : String; "The second program."
@@ -777,6 +791,7 @@ def portCmd : Cmd := `[Cli|
     "clang-args" : String; clangArgsDoc
     "unsigned-overflow-check"; unsignedDoc
     "conversion-check"; conversionDoc
+    wrap; wrapDoc
   ARGS:
     file : String; "The C file."
 ]
@@ -856,7 +871,7 @@ def goCmd : Cmd :=
   go VIA runDiva;
   "Run a command on a Go program of one file that the Go compiler accepts: DIVA's Go \
    frontend translates it (see `frontend/go`). Only a small part of Go is supported, and \
-   no contracts yet. DIVA counts an overflow as a failure, though Go wraps around. (WIP)"
+   no contracts yet. DIVA counts an overflow as a failure, unless `--wrap`. (WIP)"
   SUBCOMMANDS:
     run;
     print;

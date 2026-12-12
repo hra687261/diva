@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Compares `diva go run` with `go build` on each `test/go/<name>/<name>.go`: same exit code
-# (modulo 256), or a runtime error where Go panics (exit 2). `os.Exit(n)` gives `n`, and the
-# end of `main` gives `()`. Skipped: programs DIVA doesn't run, and those with a comment
-# `// gdiff: reason`. A program that Go rejects fails.
+# Compares `diva go run --wrap` (an overflow wraps around, as in Go) with `go build` on each
+# `test/go/<name>/<name>.go`: same exit code (modulo 256), or a runtime error where Go
+# panics (exit 2). `os.Exit(n)` gives `n`, and the end of `main` gives `()`. Skipped:
+# programs DIVA doesn't run, and those with a comment `// gdiff: reason`. A program that Go
+# rejects fails.
 # Run from the repository root, with go (`nix develop`).
 set -u
 diva_exe=$PWD/.lake/build/bin/diva
@@ -24,7 +25,7 @@ for test in test/go/*/*.go; do
     continue
   fi
   # what DIVA gives: an exit code, or `panic`
-  out=$("$diva_exe" go run "$test" 2>&1)
+  out=$("$diva_exe" go run --wrap "$test" 2>&1)
   case "$out" in
     "()") diva=0 ;;
     "runtime error"*) diva=panic ;;

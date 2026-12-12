@@ -4,7 +4,7 @@
 // - An assignment `x = v` is `let x = v in ...`, as in the C frontend.
 // - The code after an `if` or a loop is a function `%k` of the locals they assign.
 // - A loop is a recursive function `%loop` of the locals it assigns.
-// - An overflow is a failure, though Go wraps around.
+// - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
 // - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
 package main
 
@@ -166,11 +166,26 @@ func machineType(n ast.Node, ty types.Type) string {
 	return list("machine", atom(bits), "unsigned")
 }
 
-// overflow is `e`, followed by the check that its value fits in `ty`.
+// wrap is `--wrap`: an integer that overflows wraps around, as in Go, instead of failing.
+var wrap bool
+
+// overflow is `e`, followed by the check that its value fits in `ty`. With `--wrap`, it is
+// `e` modulo `2^bits`, from the smallest value of `ty`: `((e - lo) mod m + m) mod m + lo`.
+// DIVA's `mod` has the sign of `e - lo`, so `m` is added before the second `mod`.
 func (t *translator) overflow(n ast.Node, ty types.Type, e string) string {
 	bits, signed, ok := intType(ty)
 	if !ok {
 		unsupported(n, "this operation (only on integers, for now)")
+	}
+	if wrap {
+		m := new(big.Int).Lsh(big.NewInt(1), uint(bits))
+		lo := big.NewInt(0)
+		if signed {
+			lo.Neg(new(big.Int).Rsh(m, 1))
+		}
+		num := func(v *big.Int) string { return t.node("int", n, v.String()) }
+		r := t.binop(n, "mod", t.binop(n, "sub", e, num(lo)), num(m))
+		return t.binop(n, "add", t.binop(n, "mod", t.binop(n, "add", r, num(m)), num(m)), num(lo))
 	}
 	if signed {
 		return t.node("overflow", n, atom(bits), e)
@@ -1068,11 +1083,16 @@ func errorMessage(fset *token.FileSet, text string, pos token.Pos, msg string) s
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: go-frontend FILE.go")
+	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "--wrap" {
+		wrap = true
+		args = args[1:]
+	}
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: go-frontend [--wrap] FILE.go")
 		os.Exit(2)
 	}
-	path := os.Args[1]
+	path := args[0]
 	text, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
