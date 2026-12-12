@@ -501,13 +501,11 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 
 ## TODO
 
-- C: array parameters, pointers, global structs, `switch`.
-- C: mutual recursion.
+- C: array parameters, pointers, global structs, a case of `switch` that goes on to the next one.
 - `&`, `|` and `^` (`land`, `lor` and `lxor` in OCaml): new operations of the core
   language, with their intervals in `analyze` and their proofs. `prove` needs
   `bv_decide` for them, because `omega` doesn't handle them. And shifts by an amount
   that isn't a literal.
-- C: `typedef`s of anonymous structs (`typedef struct { ... } P`).
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
 - `analyze`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and

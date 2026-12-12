@@ -1,0 +1,36 @@
+$ diva c run fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+
+$ diva c analyze fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+
+$ diva c opt fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+
+$ diva c hints fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+
+$ diva c cert --check fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+
+$ diva c prove --check -o prove.lean fallthrough.c
+fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
+    7 |     r = 1;
+      |     ^
+[exit 1]
+

@@ -1,0 +1,24 @@
+$ diva c run anon_struct.c
+2
+[exit 0]
+
+$ diva c analyze anon_struct.c
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt anon_struct.c
+(let width = (fun s -> (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false))) in (let s = (%2 (2 :: (5 :: []))) in (width s)))
+[exit 0]
+
+$ diva c hints anon_struct.c
+s#6 : (2, 5)
+[exit 0]
+
+$ diva c cert --check anon_struct.c
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean anon_struct.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

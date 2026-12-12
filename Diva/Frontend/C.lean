@@ -437,6 +437,8 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | none => unsupported t "this character"
   | "ParenExpr", [a] => expr env a
   | "ExprWithCleanups", [a] => expr env a
+  -- the value of a `case`
+  | "ConstantExpr", [a] => expr env a
   -- `e.a`, a field of the struct `e`
   | "MemberExpr", [a] =>
     let (i, n) ← member? env t
@@ -823,6 +825,30 @@ def recFn (t : Json) (f : String) (xs : List String) (body call : Src.LExpr) : S
   let b := ys.foldr (fun y b => node t (.lam y b.expr) [b]) body
   node t (.letrec f x b.expr call.expr) [b, call]
 
+/-- A part of the body of a `switch`: a label `case v` (`some v`) or `default` (`none`),
+    or a statement. -/
+inductive SwitchPart where
+  | label (v : Option Json)
+  | stmt (s : Json)
+
+/-- The parts of the statement `s` of the body of a `switch`. clang puts the statement
+    after a label inside it: `case 2: case 3: x = 1;` is two labels, then a statement. -/
+partial def switchParts (s : Json) : List SwitchPart :=
+  match kind s, inner s with
+  | "CaseStmt", [v, b] => .label (some v) :: switchParts b
+  | "DefaultStmt", [b] => .label none :: switchParts b
+  | _, _ => [.stmt s]
+
+/-- The cases of a `switch`, from its parts: the labels of each case, and its statements.
+    Labels in a row make one case. -/
+def switchCases (parts : List SwitchPart) : List (List (Option Json) × List Json) :=
+  parts.foldl (init := []) fun cs p =>
+    match p, cs.getLast? with
+    | .label v, some (ls, []) => cs.dropLast ++ [(ls ++ [v], [])]
+    | .label v, _ => cs ++ [([v], [])]
+    | .stmt t, some (ls, ss) => cs.dropLast ++ [(ls, ss ++ [t])]
+    | .stmt _, none => cs
+
 /-- Where `break` and `continue` go in the innermost loop: the call of the code after the
     loop, and the code that starts the next iteration. -/
 structure Jumps where
@@ -882,6 +908,7 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S Sr
     if kind init == "" then loop s env c b inc k
     else stmt jumps env init fun env' => loop s env' c b inc fun _ => k env
   | "DoStmt", [b, c] => doLoop s env b c k
+  | "SwitchStmt", [c, b] => switchStmt jumps env s c b k
   | "BreakStmt", _ =>
     match jumps with
     | some j => do let _ ← k env; return j.brk
@@ -949,6 +976,44 @@ partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S Src.LExpr)
   let test :=ite s (← cond env c) again exit
   let body ← stmt (some ⟨exit, test⟩) env b fun _ => pure test
   return letin s kn kfn (recFn s ln xs body again)
+
+/-- `switch (c) b`, then `k`: a chain of `if`s on `%switch = c`, with `default` last.
+    `break` goes to the code after the `switch`. Each case but the last must end with a
+    jump: a case that goes on to the next one isn't supported yet. -/
+partial def switchStmt (jumps : Option Jumps) (env : Env) (s c b : Json)
+    (k : Env → S Src.LExpr) : S Src.LExpr := do
+  let parts := (if kind b == "CompoundStmt" then inner b else [b]).flatMap switchParts
+  if let some (.stmt t) := parts.head? then
+    unsupported t "a statement before the first `case` of a `switch`"
+  let cases := switchCases parts
+  for (_, ss) in cases.dropLast do
+    let some last := ss.getLast? | unsupported s "a `switch` whose last labels have no statement"
+    unless alwaysJumps last do
+      unsupported last "a case of `switch` that goes on to the next case (for now)"
+  let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2.name)
+  let (kn, fn, call) ← join s xs (← k env)
+  let tag ← fresh "%switch"
+  let tagVar : Src.LExpr := ⟨.var tag, .leaf (span c)⟩
+  -- clang rejects `continue` outside a loop, so `()` is never used
+  let cont := (jumps.map (·.cont)).getD ⟨.unit, .leaf (span s)⟩
+  let caseJumps : Jumps := ⟨call, cont⟩
+  -- the code of each case, in the order of the file
+  let bodies ← cases.mapM fun (ls, ss) => do
+    return (ls, ← stmts (some caseJumps) env ss fun _ => pure call)
+  -- the `default` case. Without it, the code after the `switch`.
+  let dflt := ((bodies.find? (·.1.any Option.isNone)).map (·.2)).getD call
+  -- `%switch = 2 || %switch = 3`
+  let test (ls : List Json) : S Src.LExpr := do
+    let tests ← ls.mapM fun v => do
+      let e ← expr env v
+      return node v (.binop .eq tagVar.expr e.expr) [tagVar, e]
+    match tests.reverse with
+    | [] => return bool s false
+    | t :: ts => return ts.foldl (fun r a => ite s a (bool s true) r) t
+  let chain ← bodies.foldrM (init := dflt) fun (ls, body) rest => do
+    if ls.any Option.isNone then return rest
+    return ite s (← test (ls.filterMap id)) body rest
+  return letin s kn fn (letin c tag (← expr env c) chain)
 
 /-- The statements `ss`, one after the other, then `k`. -/
 partial def stmts (jumps : Option Jumps) (env : Env) (ss : List Json) (k : Env → S Src.LExpr) :
@@ -1283,6 +1348,15 @@ where
           if n + 1 < grp.length then toAnd (toRec (i, l)) else toRec (i, l)
         return items ++ (← go (names ++ done) (rest.filter (!names.contains ·.1)))
 
+/-- The name of the typedef of the struct without a name `d`, among the declarations `ds`:
+    `P` for `typedef struct { ... } P`. clang links the typedef to the struct by its id
+    (`ownedTagDecl`). -/
+def typedefOf (ds : List Json) (d : Json) : Option String := do
+  let id ← declId? d
+  let t ← ds.find? fun t =>
+    kind t == "TypedefDecl" && (inner t).any fun e => ((field e "ownedTagDecl").bind declId?) == some id
+  str t "name"
+
 /-- The items of the program, with their positions, and the types of the parameters (for
     `--entry`). The global variables, the functions, then the body of `main` if there is
     one. `main` is the program, not a function, so that `prove` proves that its body
@@ -1322,10 +1396,11 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
           globals := { globals with typedefs := (x, qualType d) :: globals.typedefs }
       let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
       if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
-      let some x := str d "name" | continue
+      -- `struct S { ... }` is the type `struct S`, and `typedef struct { ... } P` the type `P`
+      let some ty := (str d "name").map (s!"struct {·}") <|> typedefOf (inner tu) d | continue
       let fs := (inner d).filterMap fun f =>
         if kind f == "FieldDecl" then (declId? f).map fun id => (relocateId n id, qualType f) else none
-      globals := { globals with structs := globals.structs ++ [(s!"struct {x}", fs)] }
+      globals := { globals with structs := globals.structs ++ [(ty, fs)] }
   -- each `extern` declaration of a defined variable, in a file or in a header, names it
   for ((_, _, tu), n) in tus.zipIdx do
     for d in inner tu do
