@@ -92,6 +92,51 @@ fn is_std(e: &syn::Expr, path: [&str; 3]) -> bool {
         && p.path.segments.iter().zip(path).all(|(s, x)| s.ident == x)
 }
 
+/// The operator of the call `m`, if it is `a.checked_add(b)` or another `checked_*` method.
+fn checked_op(m: &syn::ExprMethodCall) -> Option<Arith> {
+    let op = match m.method.to_string().as_str() {
+        "checked_add" => Arith::Add,
+        "checked_sub" => Arith::Sub,
+        "checked_mul" => Arith::Mul,
+        "checked_div" => Arith::Div,
+        "checked_rem" => Arith::Rem,
+        _ => return None,
+    };
+    (m.args.len() == 1 && m.turbofish.is_none()).then_some(op)
+}
+
+/// `e` is `a.checked_add(b)`, or another `checked_*` method: the call and its operator.
+fn checked_call(e: &syn::Expr) -> Option<(&syn::ExprMethodCall, Arith)> {
+    match e {
+        syn::Expr::MethodCall(m) => checked_op(m).map(|op| (m, op)),
+        syn::Expr::Paren(p) => checked_call(&p.expr),
+        _ => None,
+    }
+}
+
+/// The uses of `a.checked_add(b)` that the frontend supports.
+const CHECKED_USES: &str =
+    "this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)";
+
+/// A pattern on an `Option`: `Some(p)`, `None`, or `_`, which matches both.
+enum OptionPat<'a> {
+    Some(&'a Pat),
+    None,
+    Any,
+}
+
+fn option_pattern(p: &Pat) -> Result<OptionPat<'_>> {
+    match p {
+        Pat::TupleStruct(t) if t.qself.is_none() && t.path.is_ident("Some") && t.elems.len() == 1 => {
+            Ok(OptionPat::Some(&t.elems[0]))
+        }
+        Pat::Ident(i) if i.ident == "None" && i.subpat.is_none() && i.by_ref.is_none() => Ok(OptionPat::None),
+        Pat::Path(n) if n.qself.is_none() && n.path.is_ident("None") => Ok(OptionPat::None),
+        Pat::Wild(_) => Ok(OptionPat::Any),
+        _ => unsupported(p.span(), "this pattern (only `Some(x)`, `None` and `_`)"),
+    }
+}
+
 /// The operator of `x op= e`.
 fn update_op(op: &BinOp) -> Option<Arith> {
     Some(match op {
@@ -407,6 +452,14 @@ impl Lower<'_> {
             }
             syn::Expr::Call(c) => self.call(c)?,
             syn::Expr::MethodCall(m) => self.method_call(m)?,
+            syn::Expr::If(i) if matches!(&*i.cond, syn::Expr::Let(_)) => {
+                let syn::Expr::Let(l) = &*i.cond else { unreachable!("matched above") };
+                self.if_let(i, l)?
+            }
+            syn::Expr::Match(mt) => match checked_call(&mt.expr) {
+                Some((call, op)) => self.checked_match(mt, call, op)?,
+                None => return unsupported(at, "`match` (only on `a.checked_add(b)` and the other `checked_*` methods, for now)"),
+            },
             syn::Expr::If(i) => {
                 let (c, tc) = self.expr(&i.cond)?;
                 self.unify(i.cond.span(), tc, Ty::Bool)?;
@@ -474,10 +527,166 @@ impl Lower<'_> {
         }
     }
 
+    /// `a.checked_op(b)`, where `m` is the call: `some` if `a op b` fits in the type of `a`,
+    /// else `none`. `some` gets the value of `a op b`. `none` gives statements to run before
+    /// the test, its expression and its type.
+    fn checked<S, N>(&mut self, at: Span, m: &syn::ExprMethodCall, op: Arith, some: S, none: N) -> Result<(Kind, Ty)>
+    where
+        S: FnOnce(&mut Self, Expr, Ty) -> Result<(Expr, Ty)>,
+        N: FnOnce(&mut Self, Ty) -> Result<(Vec<Stmt>, Expr, Ty)>,
+    {
+        let (a, t) = self.expr(&m.receiver)?;
+        self.integer(m.receiver.span(), t)?;
+        let (b, tb) = self.expr(&m.args[0])?;
+        self.unify(m.args[0].span(), tb, t)?;
+        let scope = self.scope.len();
+        let xa = self.define(Local { name: "%a".to_string(), mutable: false, ty: t });
+        let xb = self.define(Local { name: "%b".to_string(), mutable: false, ty: t });
+        let mut stmts = vec![
+            Stmt::Let { span: m.receiver.span(), local: xa, value: a },
+            Stmt::Let { span: m.args[0].span(), local: xb, value: b },
+        ];
+        let local = |x| Expr::new(at, Kind::Local(x));
+        let exact = |op| Expr::new(at, Kind::Exact(op, Box::new(local(xa)), Box::new(local(xb))));
+        let fits = |e| Expr::new(at, Kind::Fits(Box::new(e), t));
+        let (cond, value) = match op {
+            // `None` for `b == 0`, and when `a / b` doesn't fit: for `MIN / -1`, also with `%`
+            Arith::Div | Arith::Rem => {
+                let zero = Expr::new(at, Kind::Int("0".to_string()));
+                let nonzero = Expr::new(at, Kind::Cmp(Cmp::Ne, Box::new(local(xb)), Box::new(zero)));
+                (Expr::new(at, if_else(nonzero, fits(exact(Arith::Div)), boolean(at, false))), exact(op))
+            }
+            // `a op b`, computed once, before the test
+            _ => {
+                let xc = self.define(Local { name: "%c".to_string(), mutable: false, ty: t });
+                stmts.push(Stmt::Let { span: at, local: xc, value: exact(op) });
+                (fits(local(xc)), local(xc))
+            }
+        };
+        let (yes, ty) = some(self, value, t)?;
+        let (before, no, tn) = none(self, t)?;
+        self.unify(at, ty, tn)?;
+        self.scope.truncate(scope);
+        stmts.extend(before);
+        let test = Expr::new(at, if_else(cond, yes, no));
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(test)))), ty))
+    }
+
+    /// `body`, with `p` (a name or `_`) defined as `v` of type `t`.
+    fn bind<B>(&mut self, p: &Pat, v: Expr, t: Ty, body: B) -> Result<(Expr, Ty)>
+    where
+        B: FnOnce(&mut Self) -> Result<(Expr, Ty)>,
+    {
+        let at = p.span();
+        let scope = self.scope.len();
+        let (name, mutable) = pattern(p)?;
+        let x = self.define(Local { name, mutable, ty: t });
+        let (e, te) = body(self)?;
+        self.scope.truncate(scope);
+        let block = Block::new(e.span, vec![Stmt::Let { span: at, local: x, value: v }], Some(Box::new(e)));
+        Ok((Expr::new(at, Kind::Block(block)), te))
+    }
+
+    /// `a.checked_op(b).f(args)`, where `call` is `a.checked_op(b)`, for `f` = `unwrap`,
+    /// `expect`, `unwrap_or`, `is_some` or `is_none`.
+    fn checked_use(&mut self, m: &syn::ExprMethodCall, call: &syn::ExprMethodCall, op: Arith) -> Result<(Kind, Ty)> {
+        let at = m.span();
+        let is_str = |e: &syn::Expr| matches!(e, syn::Expr::Lit(syn::ExprLit { lit: Lit::Str(_), .. }));
+        let nothing = |_: &mut Self, _| Ok((Vec::new(), boolean(at, false), Ty::Bool));
+        match (m.method.to_string().as_str(), m.args.len()) {
+            // the panic of `unwrap` is the failure of the overflow check
+            ("unwrap", 0) | ("expect", 1) if m.args.iter().all(is_str) => {
+                let (a, t) = self.expr(&call.receiver)?;
+                self.integer(call.receiver.span(), t)?;
+                let (b, tb) = self.expr(&call.args[0])?;
+                self.unify(call.args[0].span(), tb, t)?;
+                Ok((Kind::Arith(op, Box::new(a), Box::new(b), t), t))
+            }
+            // Rust computes the default `d` before the test
+            ("unwrap_or", 1) => self.checked(at, call, op, |_, v, t| Ok((v, t)), |s, t| {
+                let d = &m.args[0];
+                let (v, td) = s.expr(d)?;
+                s.unify(d.span(), td, t)?;
+                let x = s.define(Local { name: "%d".to_string(), mutable: false, ty: t });
+                Ok((vec![Stmt::Let { span: d.span(), local: x, value: v }], Expr::new(at, Kind::Local(x)), t))
+            }),
+            ("is_some", 0) => self.checked(at, call, op, |_, _, _| Ok((boolean(at, true), Ty::Bool)), nothing),
+            ("is_none", 0) => self.checked(
+                at,
+                call,
+                op,
+                |_, _, _| Ok((boolean(at, false), Ty::Bool)),
+                |_, _| Ok((Vec::new(), boolean(at, true), Ty::Bool)),
+            ),
+            _ => unsupported(at, CHECKED_USES),
+        }
+    }
+
+    /// `match a.checked_op(b) { Some(x) => e1, None => e2 }`, where `call` is
+    /// `a.checked_op(b)`. The patterns are `Some(x)`, `None` or `_`.
+    fn checked_match(&mut self, mt: &syn::ExprMatch, call: &syn::ExprMethodCall, op: Arith) -> Result<(Kind, Ty)> {
+        // the first arm that matches `Some(_)`, and the first one that matches `None`
+        let mut some = None;
+        let mut none = None;
+        for arm in &mt.arms {
+            let (s, n) = match option_pattern(&arm.pat)? {
+                OptionPat::Some(p) => (Some(p), false),
+                OptionPat::None => (None, true),
+                OptionPat::Any => (Some(&arm.pat), true),
+            };
+            if some.is_none() {
+                some = s.map(|p| (p, &*arm.body));
+            }
+            if none.is_none() && n {
+                none = Some(&*arm.body);
+            }
+        }
+        // rustc checks that the arms match every value
+        let (Some((p, e1)), Some(e2)) = (some, none) else {
+            return unsupported(mt.span(), "this `match`");
+        };
+        self.checked(mt.span(), call, op, |s, v, t| s.bind(p, v, t, |s| s.expr(e1)), |s, _| {
+            let (e, t) = s.expr(e2)?;
+            Ok((Vec::new(), e, t))
+        })
+    }
+
+    /// `if let Some(x) = a.checked_op(b) { ... } else { ... }`, or with `None`.
+    fn if_let(&mut self, i: &syn::ExprIf, l: &syn::ExprLet) -> Result<(Kind, Ty)> {
+        let Some((call, op)) = checked_call(&l.expr) else {
+            return unsupported(l.span(), "`if let` (only on `a.checked_add(b)` and the other `checked_*` methods, for now)");
+        };
+        let at = i.span();
+        let then = |s: &mut Self| {
+            let (b, t) = s.block(&i.then_branch)?;
+            Ok((Expr::new(i.then_branch.span(), Kind::Block(b)), t))
+        };
+        let otherwise = |s: &mut Self| -> Result<(Expr, Ty)> {
+            match &i.else_branch {
+                Some((_, e)) => s.expr(e),
+                None => Ok((Expr::new(at, Kind::Unit), Ty::Unit)),
+            }
+        };
+        let no_stmts = |r: Result<(Expr, Ty)>| r.map(|(e, t)| (Vec::new(), e, t));
+        match option_pattern(&l.pat)? {
+            OptionPat::Some(p) => {
+                self.checked(at, call, op, |s, v, t| s.bind(p, v, t, then), |s, _| no_stmts(otherwise(s)))
+            }
+            OptionPat::None => self.checked(at, call, op, |s, _, _| otherwise(s), |s, _| no_stmts(then(s))),
+            OptionPat::Any => unsupported(l.pat.span(), "`if let _` (for now)"),
+        }
+    }
+
     /// `r.f(args)`, for a method `f` of the integer types or of `char`.
     fn method_call(&mut self, m: &syn::ExprMethodCall) -> Result<(Kind, Ty)> {
         if m.turbofish.is_some() {
             return unsupported(m.span(), "this method (for now)");
+        }
+        if let Some((call, op)) = checked_call(&m.receiver) {
+            return self.checked_use(m, call, op);
+        }
+        if checked_op(m).is_some() {
+            return unsupported(m.span(), CHECKED_USES);
         }
         let args: Vec<&syn::Expr> = m.args.iter().collect();
         self.method(m.span(), &m.method, &m.receiver, &args)
@@ -485,11 +694,12 @@ impl Lower<'_> {
 
     /// `receiver.name(args)` at `at`, for a method `name` of the integer types or of `char`.
     /// The call is replaced by the code of the method, on a local `%self` set to `receiver`,
-    /// and a local `%other` set to the argument. The exponent of `pow` must be a literal.
+    /// and a local `%other` set to the argument. `pow` with an exponent that isn't a literal
+    /// is a loop (`Lower::pow`).
     fn method(&mut self, at: Span, name: &Ident, receiver: &syn::Expr, args: &[&syn::Expr]) -> Result<(Kind, Ty)> {
         let exponent = match (name.to_string().as_str(), args) {
             ("pow", [syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(n), .. })]) => Some(n.base10_parse::<u32>().or_else(|_| unsupported(n.span(), "this exponent"))?),
-            ("pow", _) => return unsupported(at, "`pow` with an exponent that isn't a literal (for now)"),
+            ("pow", [n]) => return self.pow(at, receiver, n),
             _ => None,
         };
         if args.len() > 1 {
@@ -582,6 +792,40 @@ impl Lower<'_> {
             _ => return unsupported(name.span(), "this method (for now)"),
         };
         Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), ty))
+    }
+
+    /// `x.pow(n)` for an exponent `n` that isn't a literal: `%p = 1`, then `%p *= x`, `n`
+    /// times. Each product is checked. A product of fewer factors is smaller, so it overflows
+    /// only if the result does.
+    fn pow(&mut self, at: Span, receiver: &syn::Expr, n: &syn::Expr) -> Result<(Kind, Ty)> {
+        let (x, t) = self.expr(receiver)?;
+        self.integer(receiver.span(), t)?;
+        let (e, tn) = self.expr(n)?;
+        self.unify(n.span(), tn, Ty::Int(U32))?;
+        let scope = self.scope.len();
+        let xx = self.define(Local { name: "%x".to_string(), mutable: false, ty: t });
+        let xn = self.define(Local { name: "%n".to_string(), mutable: true, ty: Ty::Int(U32) });
+        let xp = self.define(Local { name: "%p".to_string(), mutable: true, ty: t });
+        self.scope.truncate(scope);
+        let local = |l| Expr::new(at, Kind::Local(l));
+        let int = |v: &str| Expr::new(at, Kind::Int(v.to_string()));
+        let more = Expr::new(at, Kind::Cmp(Cmp::Gt, Box::new(local(xn)), Box::new(int("0"))));
+        let body = Block::new(
+            at,
+            vec![
+                Stmt::Expr(Expr::new(at, Kind::Update(Arith::Mul, xp, Box::new(local(xx)), t))),
+                Stmt::Expr(Expr::new(at, Kind::Update(Arith::Sub, xn, Box::new(int("1")), Ty::Int(U32)))),
+            ],
+            None,
+        );
+        let repeat = Kind::While(Some(Box::new(more)), Loop { invariants: Vec::new(), body });
+        let stmts = vec![
+            Stmt::Let { span: receiver.span(), local: xx, value: x },
+            Stmt::Let { span: n.span(), local: xn, value: e },
+            Stmt::Let { span: at, local: xp, value: int("1") },
+            Stmt::Expr(Expr::new(at, repeat)),
+        ];
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(local(xp))))), t))
     }
 
     /// `a << k` (`left`) or `a >> k`, where `k` is the literal `amount`.

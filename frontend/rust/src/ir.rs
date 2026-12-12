@@ -88,6 +88,10 @@ pub enum Kind {
     Field(Box<Expr>, usize, usize),
     /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
     Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
+    /// `a op b`, without overflow check: for `a.checked_add(b)`, and the other operators.
+    Exact(Arith, Box<Expr>, Box<Expr>),
+    /// `e` fits in the integer type `t`: a `bool`.
+    Fits(Box<Expr>, Ty),
     /// `!e` on the integer type `t`.
     BitNot(Box<Expr>, Ty),
     /// `e << k` (`left`) or `e >> k`, on the integer type `t`, for a literal `k`.
@@ -127,13 +131,13 @@ impl Expr {
         match &kind {
             Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) | Kind::Break | Kind::Continue => {}
             Kind::Assign(_, a) | Kind::Update(_, _, a, _) | Kind::Exit(a) | Kind::Assert(a) => add(a),
-            Kind::Arith(_, a, b, _) | Kind::Wrapping(_, a, b, _) | Kind::Cmp(_, a, b) => {
+            Kind::Arith(_, a, b, _) | Kind::Wrapping(_, a, b, _) | Kind::Exact(_, a, b) | Kind::Cmp(_, a, b) => {
                 add(a);
                 add(b);
             }
             Kind::Call(_, args) => args.iter().for_each(add),
             Kind::Struct { fields, .. } => fields.iter().for_each(|(_, e)| add(e)),
-            Kind::Field(e, _, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Shift { e, .. } => add(e),
+            Kind::Field(e, _, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Fits(e, _) | Kind::Shift { e, .. } => add(e),
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);

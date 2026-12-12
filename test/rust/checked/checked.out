@@ -1,0 +1,49 @@
+$ diva rust run checked.rs
+165
+[exit 0]
+
+$ diva rust print checked.rs
+(let add_or_zero = (fun a -> (fun b -> (let %a = a in (let %b = b in (let %c = (%a + %b) in (let %d = 0 in (if (let %v = %c in (if (-128 <= %v) then (%v <= 127) else false)) then %c else %d))))))) in (let safe_div = (fun a -> (fun b -> (let %a = a in (let %b = b in (if (if (%b <> 0) then (let %v = (%a / %b) in (if (-2147483648 <= %v) then (%v <= 2147483647) else false)) else false) then (let q = (%a / %b) in q) else (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in (let fits_u8 = (fun a -> (fun b -> (let %a = a in (let %b = b in (let %c = (%a * %b) in (if (let %v = %c in (if (0 <= %v) then (%v <= 255) else false)) then true else false)))))) in (let power = (fun x -> (fun n -> (let %x = x in (let %n = n in (let %p = 1 in (let %join = (fun %n -> (fun %p -> %p)) in (let rec %loop %n = (fun %p -> (if (%n > 0) then (let %p = (let %r = (%p * %x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %n = (let %r = (%n - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in ((%loop %n) %p))) else ((%join %n) %p))) in ((%loop %n) %p)))))))) in (let r = 0 in (let r = (let %r = (r + ((add_or_zero 100) 27)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + ((add_or_zero 100) 28)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %r = ((let %r = (((safe_div 7) 2) + ((safe_div 7) 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + ((safe_div (let %r = ((let %r = (0 - 2147483647) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let m = (let %a = 5 in (let %b = 3 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) in (let r = (let %r = (r + (let %r = ((let %r = (m + (let %c = (((((power 3) 3) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - (let %c = (((((power 2) 0) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in r))) in (let %a = 10 in (let %b = 3 in (let %c = (%a - %b) in (if (let %v = %c in (if (0 <= %v) then (%v <= 4294967295) else false)) then (let d = %c in (let r = (let %r = (r + (let %c = d in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r))) else (let _ = () in (%join r)))))))) in (if (let %a = 16 in (let %b = 16 in (let %c = (%a * %b) in (if (let %v = %c in (if (0 <= %v) then (%v <= 255) else false)) then false else true)))) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))) in (if ((fits_u8 15) 17) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))))))))))
+[exit 0]
+
+$ diva rust analyze checked.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt checked.rs
+(let add_or_zero = (fun a -> (fun b -> (let %a = a in (let %b = b in (let %c = (%a + %b) in (if (let %v = %c in (if (-128 <= %v) then (%v <= 127) else false)) then %c else 0)))))) in (let safe_div = (fun a -> (fun b -> (let %a = a in (let %b = b in (if (if (%b <> 0) then (let %v = (%a / %b) in (if (-2147483648 <= %v) then (%v <= 2147483647) else false)) else false) then (let q = (%a / %b) in q) else -1))))) in (let fits_u8 = (fun a -> (fun b -> (let %a = a in (let %b = b in (let %c = (%a * %b) in (if (let %v = %c in (if (0 <= %v) then (%v <= 255) else false)) then true else false)))))) in (let power = (fun x -> (fun n -> (let %x = x in (let %n = n in (let %join = (fun %n -> (fun %p -> %p)) in (let rec %loop %n = (fun %p -> (if (%n > 0) then (let %p = (let %r = (%p * %x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %n = (let %r = (%n - 1) in (let _ = (assert (%r <= 4294967295)) in %r)) in ((%loop %n) %p))) else ((%join %n) %p))) in ((%loop %n) 1))))))) in (let r = (let %r = ((add_or_zero 100) 27) in 127) in (let r = (let %r = (127 + ((add_or_zero 100) 28)) in 127) in (let r = (let %r = (127 + (let %r = ((let %r = (((safe_div 7) 2) + ((safe_div 7) 0)) in 2) + ((safe_div -2147483648) -1)) in 1)) in 128) in (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let r = (let %r = (r + (let %r = ((let %r = (2 + (let %c = (((((power 3) 3) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (%r <= 2147483647)) in %r)) - (let %c = (((((power 2) 0) mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in r)) in (let r = (let %r = (r + 7) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)))) in (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)))) in (if ((fits_u8 15) 17) then (%join 129) else (%join 128))))))))))
+[exit 0]
+
+$ diva rust hints checked.rs
+a#6 : 100
+b#7 : 27
+b#7 : 28
+a#14 : 7
+a#14 : -2147483648
+b#15 : 2
+b#15 : 0
+b#15 : -1
+a#22 : 15
+b#23 : 17
+x#29 : 3
+x#29 : 2
+n#30 : 3
+n#30 : 0
+%n#34 : 0
+%p#35 : [1, 9223372036854775807]
+%n#38 : [0, 3]
+$%loop#37 : [1, 9223372036854775807]
+%p#39 : [1, 9223372036854775807]
+r#57 : 129
+r#58 : 130
+r#59 : 137
+[exit 0]
+
+$ diva rust cert --check checked.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean checked.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

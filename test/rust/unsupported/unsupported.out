@@ -1,42 +1,42 @@
 $ diva rust run unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust print unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust analyze unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust opt unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust hints unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust cert --check unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust prove --check -o prove.lean unsupported.rs
-unsupported.rs:7:24-31: DIVA doesn't support `pow` with an exponent that isn't a literal (for now)
-    7 |     std::process::exit(x.pow(n));
-      |                        ^^^^^^^^
+unsupported.rs:6:13-28: DIVA doesn't support this use of `checked_*` (only `unwrap`, `expect`, `unwrap_or`, `is_some`, `is_none`, `match` and `if let`)
+    6 |     let s = x.checked_add(2);
+      |             ^^^^^^^^^^^^^^^^
 [exit 1]
 

@@ -350,6 +350,15 @@ impl<'a> Emit<'a> {
         self.wrap(at, t, binop(at, arith_name(op), a, b), false, above)
     }
 
+    /// `v` fits in the integer type `t`: `min <= v && v <= max`.
+    fn fits(&mut self, at: At, t: Ty, v: Sexp) -> Sexp {
+        let t = self.f.types.int(t).expect("`lower` gives an integer type to `checked_*`");
+        let x = self.fresh("%v");
+        let lo = binop(at, "le", node("int", at, vec![Sexp::atom(t.min())]), var(at, &x));
+        let hi = binop(at, "le", var(at, &x), node("int", at, vec![Sexp::atom(t.max())]));
+        letin(at, &x, v, ite(at, lo, hi, bool_(at, false)))
+    }
+
     /// `!a` on the integer type `t`: `-1 - a`, or `max - a` if `t` is unsigned. It never
     /// overflows.
     fn bit_not(&mut self, at: At, t: Ty, a: Sexp) -> Sexp {
@@ -464,6 +473,14 @@ impl<'a> Emit<'a> {
                 let v = self.direct(c)?;
                 self.cast(at, e.span, *from, *to, v)?
             }
+            Kind::Exact(op, a, b) => {
+                let (a, b) = (self.direct(a)?, self.direct(b)?);
+                binop(at, arith_name(*op), a, b)
+            }
+            Kind::Fits(a, t) => {
+                let a = self.direct(a)?;
+                self.fits(at, *t, a)
+            }
             Kind::Wrapping(op, a, b, t) => {
                 let (a, b) = (self.direct(a)?, self.direct(b)?);
                 self.wrapping(at, *op, *t, a, b)
@@ -552,6 +569,13 @@ impl<'a> Emit<'a> {
             })?,
             Kind::Cast(c, from, to) => self.operands(at, &[c], |s, v| {
                 let r = s.cast(at, e.span, *from, *to, v[0].clone())?;
+                Ok(next.give(at, r))
+            })?,
+            Kind::Exact(op, a, b) => self.operands(at, &[a, b], |_, v| {
+                Ok(next.give(at, binop(at, arith_name(*op), v[0].clone(), v[1].clone())))
+            })?,
+            Kind::Fits(a, t) => self.operands(at, &[a], |s, v| {
+                let r = s.fits(at, *t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Wrapping(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
