@@ -1,36 +1,33 @@
 $ diva c run fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
-[exit 1]
+122
+[exit 0]
 
 $ diva c analyze fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva c opt fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
-[exit 1]
+(let level = (fun n -> (let %join = (fun r -> r) in (let %switch = n in (if (%switch = 3) then (%join 111) else (if (%switch = 2) then (%join 11) else (if (%switch = 0) then (%join -1) else (%join 1))))))) in (let %r = ((let %r = ((let %r = ((level 3) + (level 2)) in 122) + (level 7)) in 123) + (level 0)) in 122))
+[exit 0]
 
 $ diva c hints fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
-[exit 1]
+n#6 : 3
+n#6 : 2
+n#6 : 7
+n#6 : 0
+r#8 : 111
+r#8 : 11
+r#8 : 1
+r#8 : -1
+[exit 0]
 
 $ diva c cert --check fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
-[exit 1]
+[diva] running Lean on fallthrough.lean
+wrote fallthrough.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean fallthrough.c
-fallthrough.c:7:5: DIVA doesn't support a case of `switch` that goes on to the next case (for now)
-    7 |     r = 1;
-      |     ^
+no function has a contract: write one in a `/*@ ... */` comment before the function
 [exit 1]
 

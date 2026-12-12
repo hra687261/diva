@@ -1,5 +1,5 @@
 $ diva ocaml run labels.ml
-44
+56
 [exit 0]
 
 $ diva ocaml analyze labels.ml
@@ -18,24 +18,38 @@ labels.ml:19:11-52: `area ~height:b ~width:a + count ~from:0 10`: may overflow 6
 labels.ml:19:11-79: `area ~height:b ~width:a + count ~from:0 10 + count ~step:...`: may overflow 63-bit integers (result: [6, 9223372036854775806])
    19 |   let r = area ~height:b ~width:a + count ~from:0 10 + count ~step:3 ~from:0 10 in
       |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-labels.ml:20:3-14: `r + scaled 5`: may overflow 63-bit integers (result: [11, 4611686018427387908])
-   20 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10
+labels.ml:22:50-62: `tall ~width:3`: the argument (3) is not in the precondition (⊥)
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
+      |                                                  ^^^^^^^^^^^^^
+labels.ml:22:3-14: `r + scaled 5`: may overflow 63-bit integers (result: [11, 4611686018427387908])
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
       |   ^^^^^^^^^^^^
-labels.ml:20:3-34: `r + scaled 5 + scaled ~scale:2 5`: may overflow 63-bit integers (result: [21, 4611686018427387913])
-   20 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10
+labels.ml:22:3-34: `r + scaled 5 + scaled ~scale:2 5`: may overflow 63-bit integers (result: [21, 4611686018427387913])
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-labels.ml:20:3-46: `r + scaled 5 + scaled ~scale:2 5 + swap 1 10`: may overflow 63-bit integers (result: [30, 4611686018427387912])
-   20 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10
+labels.ml:22:3-46: `r + scaled 5 + scaled ~scale:2 5 + swap 1 10`: may overflow 63-bit integers (result: [30, 4611686018427387912])
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+labels.ml:22:3-62: `r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3`: the operands may not be integers ([30, 4611686018427387903] and ⊤)
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+labels.ml:22:3-62: `r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3`: may overflow 63-bit integers (result: [-∞, +∞])
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+labels.ml:22:50-62: `tall ~width:3`: may raise an exception that isn't caught (ctor)
+   22 |   r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3
+      |                                                  ^^^^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml opt labels.ml
-(let area = (fun width -> (fun height -> (let %r = (width * height) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let rec count %t1 = (fun from -> (fun n -> (let step = (match %t1 with Some %t2 -> %t2 | _ -> 1) in (if (from >= n) then 0 else (let %r = (1 + (((count (Some step)) (let %r = (from + step) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) n)) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))))) in (let scaled = (fun scale -> (fun x -> (match scale with Some s -> (let %r = (s * x) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) | _ -> x))) in (let swap = (fun x -> (fun y -> (let %t3 = y in (let %t4 = x in (let x = %t3 in (let y = %t4 in (let %r = (x - y) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))))))) in (let r = (let %t8 = (((count (Some 3)) 0) 10) in (let %t7 = (let %t6 = (((count None) 0) 10) in (let %t5 = ((area 2) 3) in (let %r = (6 + %t6) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let %r = (%t7 + %t8) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let %t12 = ((swap 1) 10) in (let %t11 = (let %t10 = ((scaled (Some 2)) 5) in (let %t9 = (let %r = (r + ((scaled None) 5)) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) in (let %r = (%t9 + %t10) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t11 + 9) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))))))))
+(let area = (fun width -> (fun height -> (let %r = (width * height) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let rec count %t1 = (fun from -> (fun n -> (let step = (match %t1 with Some %t2 -> %t2 | _ -> 1) in (if (from >= n) then 0 else (let %r = (1 + (((count (Some step)) (let %r = (from + step) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) n)) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))))) in (let scaled = (fun scale -> (fun x -> (match scale with Some s -> (let %r = (s * x) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) | _ -> x))) in (let swap = (fun x -> (fun y -> (let %t3 = y in (let %t4 = x in (let x = %t3 in (let y = %t4 in (let %r = (x - y) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))))))) in (let r = (let %t8 = (((count (Some 3)) 0) 10) in (let %t7 = (let %t6 = (((count None) 0) 10) in (let %t5 = ((area 2) 3) in (let %r = (6 + %t6) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let %r = (%t7 + %t8) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let tall = (let %t9 = area in (fun %t11 -> ((%t9 %t11) 4))) in (let %t17 = (tall 3) in (let %t16 = (let %t15 = ((swap 1) 10) in (let %t14 = (let %t13 = ((scaled (Some 2)) 5) in (let %t12 = (let %r = (r + ((scaled None) 5)) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) in (let %r = (%t12 + %t13) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t14 + 9) in (let _ = (assert (%r <= 4611686018427387903)) in %r)))) in (let %r = (%t16 + %t17) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))))))))
 [exit 0]
 
 $ diva ocaml hints labels.ml
+width#6 : ⊥
 width#6 : 2
 height#7 : 3
+height#7 : 4
 %t1#11 : Some [1, 3] | None
 $count#10 : [0, 4611686018427387903]
 from#14 : [0, 12]
@@ -45,6 +59,7 @@ scale#20 : None
 x#21 : 5
 x#27 : 1
 y#28 : 10
+%t11#44 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check labels.ml

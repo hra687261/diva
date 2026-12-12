@@ -1,0 +1,25 @@
+import Diva.AbsInt.ItvUnion
+import Diva.AbsInt.MayFail
+
+/-! Certificate written by `diva cert`. The theorem `program_safe` states that the
+program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
+
+/-- The program. -/
+def program : Diva.Expr :=
+  (.letin ⟨25, "level"⟩ (.lam ⟨6, "n"⟩ (.letin ⟨7, "r"⟩ (.int 0) (.letin ⟨9, "%join"⟩ (.lam ⟨8, "r"⟩ (.var ⟨8, "r"⟩)) (.letin ⟨10, "%switch"⟩ (.var ⟨6, "n"⟩) (.ite (.binop .eq (.var ⟨10, "%switch"⟩) (.int 3)) (.letin ⟨12, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "r"⟩) (.int 100)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨14, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨12, "r"⟩) (.int 10)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨16, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "r"⟩) (.int 1)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨9, "%join"⟩) (.var ⟨16, "r"⟩))))) (.ite (.binop .eq (.var ⟨10, "%switch"⟩) (.int 2)) (.letin ⟨18, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "r"⟩) (.int 10)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨20, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨18, "r"⟩) (.int 1)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨9, "%join"⟩) (.var ⟨20, "r"⟩)))) (.ite (.binop .eq (.var ⟨10, "%switch"⟩) (.int 0)) (.letin ⟨22, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.int 1)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨9, "%join"⟩) (.var ⟨22, "r"⟩))) (.letin ⟨24, "r"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "r"⟩) (.int 1)) (.letin ⟨23, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨9, "%join"⟩) (.var ⟨24, "r"⟩)))))))))) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨25, "level"⟩) (.int 3)) (.app (.var ⟨25, "level"⟩) (.int 2))) (.letin ⟨26, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨25, "level"⟩) (.int 7))) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨25, "level"⟩) (.int 0))) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))
+
+/-- The hints of the analysis. The kernel checks them again. -/
+def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
+  (.param ⟨6, "n"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨6, "n"⟩, { int := (.ofItv (.range (.fin 2) (.fin 2))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨6, "n"⟩, { int := (.ofItv (.range (.fin 7) (.fin 7))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨6, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 0))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨8, "r"⟩, { int := (.ofItv (.range (.fin 111) (.fin 111))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨8, "r"⟩, { int := (.ofItv (.range (.fin 11) (.fin 11))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨8, "r"⟩, { int := (.ofItv (.range (.fin 1) (.fin 1))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨8, "r"⟩, { int := (.ofItv (.range (.fin (-1)) (.fin (-1)))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+
+/-- The program never fails, whatever the starting store. -/
+theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :
+    ¬ Diva.Eval [] μ program (.err k) μ' :=
+  Diva.AbsInt.safe (H := hints) (by decide +kernel)

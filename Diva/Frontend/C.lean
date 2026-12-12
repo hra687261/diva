@@ -978,18 +978,18 @@ partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S Src.LExpr)
   return letin s kn kfn (recFn s ln xs body again)
 
 /-- `switch (c) b`, then `k`: a chain of `if`s on `%switch = c`, with `default` last.
-    `break` goes to the code after the `switch`. Each case but the last must end with a
-    jump: a case that goes on to the next one isn't supported yet. -/
+    `break` goes to the code after the `switch`. A case that doesn't end with a jump goes on
+    with the statements of the next case: they are copied after its own. -/
 partial def switchStmt (jumps : Option Jumps) (env : Env) (s c b : Json)
     (k : Env → S Src.LExpr) : S Src.LExpr := do
   let parts := (if kind b == "CompoundStmt" then inner b else [b]).flatMap switchParts
   if let some (.stmt t) := parts.head? then
     unsupported t "a statement before the first `case` of a `switch`"
-  let cases := switchCases parts
-  for (_, ss) in cases.dropLast do
-    let some last := ss.getLast? | unsupported s "a `switch` whose last labels have no statement"
-    unless alwaysJumps last do
-      unsupported last "a case of `switch` that goes on to the next case (for now)"
+  let cases := (switchCases parts).foldr (init := []) fun (ls, ss) after =>
+    match after, ss.getLast? with
+    | (_, next) :: _, some last => if alwaysJumps last then (ls, ss) :: after else (ls, ss ++ next) :: after
+    | (_, next) :: _, none => (ls, next) :: after
+    | [], _ => [(ls, ss)]
   let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2.name)
   let (kn, fn, call) ← join s xs (← k env)
   let tag ← fresh "%switch"

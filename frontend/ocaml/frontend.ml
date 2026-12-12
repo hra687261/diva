@@ -882,13 +882,40 @@ let rec expr (e : expression) : expr =
       in
       if Option.is_none (uses_earlier vbs) then direct vbs else values [] vbs
   | Texp_function (params, body) -> lams loc params body
+  | Texp_apply (f, args)
+    when List.exists (function _, Omitted () -> true | _, Arg _ -> false) args ->
+      (* [f ~y:1], where [f] has a parameter [~x] before [~y]: [fun x -> f x 1]. [f] and
+         the given arguments are computed first, as in OCaml. *)
+      let given = List.filter_map (function _, Arg a -> Some a | _, Omitted () -> None) args in
+      ordered loc (f :: given) (fun vs ->
+          let named = List.map (fun v -> (fresh (), v)) vs in
+          (* the arguments, in the order of the parameters, and the names of those left out *)
+          let rec fill named = function
+            | [] -> ([], [])
+            | (_, Arg _) :: rest -> (
+                match named with
+                | (x, _) :: named ->
+                    let xs, holes = fill named rest in
+                    (var loc x :: xs, holes)
+                | [] -> assert false)
+            | (_, Omitted ()) :: rest ->
+                let h = fresh () in
+                let xs, holes = fill named rest in
+                (var loc h :: xs, h :: holes)
+          in
+          match named with
+          | (g, _) :: given ->
+              let xs, holes = fill given args in
+              let call = List.fold_left (app loc) (var loc g) xs in
+              let fn = List.fold_right (fun h b -> mk loc (Lam (h, b))) holes call in
+              List.fold_right (fun (x, v) e -> letin loc x v e) named fn
+          | [] -> assert false)
   | Texp_apply (f, args) ->
       (* the typer puts the arguments in the order of the parameters, and gives [None] or
-         [Some v] to an optional parameter *)
+         [Some v] to an optional parameter. A left-out argument is handled above. *)
       let arg = function
         | _, Arg a -> a
-        | _, Omitted () ->
-            unsupported loc "a call that leaves out an argument before others (for now)"
+        | _, Omitted () -> assert false
       in
       (* [[@diva.unchecked]]: no overflow check (in the prelude) *)
       let checked = not (has_attribute "diva.unchecked" e.exp_attributes) in

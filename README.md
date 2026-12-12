@@ -501,7 +501,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 
 ## TODO
 
-- C: array parameters, pointers, global structs, a case of `switch` that goes on to the next one.
+- C: array parameters, pointers, global structs.
 - `&`, `|` and `^` (`land`, `lor` and `lxor` in OCaml): new operations of the core
   language, with their intervals in `analyze` and their proofs. `prove` needs
   `bv_decide` for them, because `omega` doesn't handle them. And shifts by an amount
@@ -516,8 +516,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
   the name `assert`.
 - Messages: when the problem is with a function, underline its name or its whole line,
   not only the first character of the line.
-- OCaml: a call that leaves out a labelled or optional argument before others, structural
-  equality, strings, checking a `.ml` file against its `.mli` file.
+- OCaml: structural equality, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Rust: `Option` values (the result of `checked_add`, ... must be used right away, by
   `unwrap`, `match`, ...), and the Unicode methods of `char`, such as `c.is_alphabetic()`.
@@ -537,7 +536,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.
-- Go: structs, slices, pointers, methods, strings, `fallthrough`, contracts, and overflow that
+- Go: structs, slices, pointers, methods, strings, contracts, and overflow that
   wraps around (DIVA counts an overflow as a failure for now).
 - New frontends: Python (dicts, objects), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).

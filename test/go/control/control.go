@@ -1,5 +1,5 @@
-// `switch`, `if` with a statement before its condition, jumps with labels, and
-// assignments of several locals.
+// `switch` with `fallthrough`, `if` with a statement before its condition, jumps with
+// labels, and assignments of several locals.
 package main
 
 import "os"
@@ -57,6 +57,24 @@ outer:
 	return c
 }
 
+// grade adds the points of each level up to `level`: `fallthrough` goes on with the next
+// case.
+func grade(level int) int {
+	p := 0
+	switch level {
+	case 3:
+		p += 100
+		fallthrough
+	case 2:
+		p += 10
+		fallthrough
+	default:
+		p++
+	case 0:
+	}
+	return p
+}
+
 func main() {
 	r := 0
 	if d := days(2) + days(4) + days(5); d > 80 {
@@ -65,5 +83,6 @@ func main() {
 	r += sign(-5) + sign(0) + sign(7)
 	r += fib(10)
 	r += pairs(6)
+	r += grade(3) + grade(1) + grade(0)
 	os.Exit(r)
 }

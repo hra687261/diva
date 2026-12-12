@@ -17,4 +17,6 @@ let swap x y =
 
 let result =
   let r = area ~height:b ~width:a + count ~from:0 10 + count ~step:3 ~from:0 10 in
-  r + scaled 5 + scaled ~scale:2 5 + swap 1 10
+  (* [area ~height:4]: a function of [~width] *)
+  let tall = area ~height:4 in
+  r + scaled 5 + scaled ~scale:2 5 + swap 1 10 + tall ~width:3

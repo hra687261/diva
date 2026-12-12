@@ -653,12 +653,23 @@ func (f *function) switchStmt(s *ast.SwitchStmt, next func() string) string {
 	if s.Tag != nil {
 		tag = f.fresh("%t")
 	}
+	// A case that ends with `fallthrough` goes on with the statements of the next case, in
+	// the order of the file: they are copied after its own.
+	n := len(s.Body.List)
+	bodies := make([][]ast.Stmt, n)
+	for i := n - 1; i >= 0; i-- {
+		body := s.Body.List[i].(*ast.CaseClause).Body
+		if k := len(body); k > 0 && isFallthrough(body[k-1]) {
+			body = append(append([]ast.Stmt{}, body[:k-1]...), bodies[i+1]...)
+		}
+		bodies[i] = body
+	}
 	var bs []branch
 	def := branch{s, "", nil}
-	for _, c := range s.Body.List {
+	for i, c := range s.Body.List {
 		c := c.(*ast.CaseClause)
 		if c.List == nil {
-			def = branch{c, "", c.Body}
+			def = branch{c, "", bodies[i]}
 			continue
 		}
 		// `case a, b` is `a || b`, or `%t == a || %t == b`
@@ -675,7 +686,7 @@ func (f *function) switchStmt(s *ast.SwitchStmt, next func() string) string {
 				cond = f.ite(c, test, f.node("bool", c, "true"), cond)
 			}
 		}
-		bs = append(bs, branch{c, cond, c.Body})
+		bs = append(bs, branch{c, cond, bodies[i]})
 	}
 	bs = append(bs, def)
 	code := f.branches(s, s.Body.Pos(), bs, true, next)
@@ -1101,4 +1112,10 @@ func (f *function) ends(s ast.Stmt) bool {
 		return ok && (f.isBuiltin(c, "panic") || f.isExit(c))
 	}
 	return false
+}
+
+// isFallthrough is true if `s` is `fallthrough`.
+func isFallthrough(s ast.Stmt) bool {
+	b, ok := s.(*ast.BranchStmt)
+	return ok && b.Tok == token.FALLTHROUGH
 }
