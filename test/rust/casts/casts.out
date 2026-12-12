@@ -7,11 +7,11 @@ $ diva rust print casts.rs
 [exit 0]
 
 $ diva rust analyze casts.rs
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva rust opt casts.rs
-(let widen = (fun a -> a) in (let to_u8 = (fun a -> (((a mod 256) + 256) mod 256)) in (let to_i8 = (fun a -> (let %c = (((a mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256)))) in (let sign = (fun a -> ((a + 4294967296) mod 4294967296)) in (let narrow = (fun a -> (let %c = (((a mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let w = (let %r = ((narrow 50) + (if ((widen 200) = 200) then 1 else 0)) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let x = (let %r = ((to_u8 300) + (to_u8 -1)) in %r) in (let y = (let %r = ((let %r = ((to_i8 200) + (to_i8 -129)) in %r) + (let %c = ((sign -1) mod 1000) in %c)) in %r) in (let %r = ((let %r = ((let %r = ((let %r = (1 + x) in %r) + y) in %r) - 600) in %r) + w) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))))
+(let widen = (fun a -> a) in (let to_u8 = (fun a -> (((a mod 256) + 256) mod 256)) in (let to_i8 = (fun a -> (let %c = (((a mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256)))) in (let sign = (fun a -> ((a + 4294967296) mod 4294967296)) in (let narrow = (fun a -> (let %c = (((a mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let w = (let %r = ((narrow 50) + (if ((widen 200) = 200) then 1 else 0)) in 51) in (let x = (let %r = ((to_u8 300) + (to_u8 -1)) in 299) in (let y = (let %r = ((let %r = ((to_i8 200) + (to_i8 -129)) in 71) + (let %c = ((sign -1) mod 1000) in 295)) in 366) in 117))))))))
 [exit 0]
 
 $ diva rust hints casts.rs
@@ -25,8 +25,10 @@ a#15 : 50
 [exit 0]
 
 $ diva rust cert --check casts.rs
-the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on casts.lean
+wrote casts.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva rust prove --check -o prove.lean casts.rs
 no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function

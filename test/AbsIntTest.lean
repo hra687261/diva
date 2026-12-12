@@ -26,6 +26,10 @@ private def analyze (s : String) : Option String :=
 #guard analyze "let y = x * x in y + 1"        = some "[1, 101]"
 #guard analyze "x / 2"                         = some "[0, 5]"
 #guard analyze "x mod 3"                       = some "[0, 2]"
+#guard analyze "(x + 20) mod 10"                = some "[0, 9]"    -- quotients 2 and 3
+#guard analyze "(x + 22) mod 11"                = some "[0, 10]"   -- same quotient 2
+#guard analyze "(0 - x - 22) mod 11"            = some "[-10, 0]"  -- same quotient, negative
+#guard analyze "(x + 4294967296) mod 4294967296" = some "[0, 10]"  -- a cast that wraps
 #guard analyze "if x < 5 then 0 else 100"      = some "[0, 100]"
 #guard analyze "y"                             = some "⊤"         -- unknown variable
 #guard analyze "let x = 7 in x"                = some "7"         -- shadowing

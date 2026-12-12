@@ -7,7 +7,7 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt big_literal.c
-(let %c = (((-2147483648 mod 4294967296) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))
+-2147483648
 [exit 0]
 
 $ diva c hints big_literal.c

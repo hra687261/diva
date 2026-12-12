@@ -11,11 +11,11 @@ no runtime error is possible
 [exit 0]
 
 $ diva rust opt arith.rs
-(let sign = (fun x -> (if (x < 0) then -1 else (if (x = 0) then 0 else 1))) in (let between = (fun lo -> (fun x -> (fun hi -> (if (if (lo <= x) then (x <= hi) else false) then true else (if (lo <= hi) then false else true))))) in (let a = (let %r = (-3 + (let %r = ((-7 mod 2) * 10) in %r)) in %r) in (let c = (if (if (((between 1) 5) 9) then true else false) then (sign a) else 2) in (let %r = ((let %r = (a + c) in %r) + 100) in %r)))))
+(let sign = (fun x -> (if (x < 0) then -1 else (if (x = 0) then 0 else 1))) in (let between = (fun lo -> (fun x -> (fun hi -> (if (if (lo <= x) then (x <= hi) else false) then true else (if (lo <= hi) then false else true))))) in (let c = (if (if (((between 1) 5) 9) then true else false) then (sign -13) else 2) in 86)))
 [exit 0]
 
 $ diva rust hints arith.rs
-x#6 : [-13, 7]
+x#6 : -13
 lo#9 : 1
 x#10 : 5
 hi#11 : 9

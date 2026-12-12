@@ -172,15 +172,27 @@ def div : Itv → Itv → Itv
   | range a b, range negInf (fin k') => if k' < 0 then divNeg a b k' else top
   | _, _ => top
 
+/-- `[a, b] mod c` is `[a mod c, b mod c]` when `a` and `b` have the same sign and the
+    same quotient by `c > 0`. Else `none`. -/
+def modExact? (c : Int) : Bound → Bound → Option Itv
+  | fin a, fin b =>
+    if 0 ≤ a ∧ a / c = b / c then some (range (fin (a % c)) (fin (b % c)))
+    else if b ≤ 0 ∧ (-b) / c = (-a) / c then some (range (fin (-((-a) % c))) (fin (-((-b) % c))))
+    else none
+  | _, _ => none
+
 /-- `[a, b] mod k` for a non-zero constant `k` (the result has the sign of the
-    dividend: `mod` truncates): within `±(|k| - 1)`, and in `[0, min (|k| - 1) b]`
-    when `a ≥ 0`. -/
+    dividend: `mod` truncates). It is `modExact?` if all the values have the same
+    quotient. Else it is within `±(|k| - 1)`, and in `[0, min (|k| - 1) b]` when `a ≥ 0`. -/
 def mod : Itv → Itv → Itv
   | bot, _ | _, bot => bot
   | range a b, range (fin k) (fin k') =>
     if k = k' ∧ k ≠ 0 then
-      let m : Int := k.natAbs - 1
-      if fin 0 ≤ a then range (fin 0) (min (fin m) b) else range (fin (-m)) (fin m)
+      match modExact? k.natAbs a b with
+      | some i => i
+      | none =>
+        let m : Int := k.natAbs - 1
+        if fin 0 ≤ a then range (fin 0) (min (fin m) b) else range (fin (-m)) (fin m)
     else top
   | _, _ => top
 

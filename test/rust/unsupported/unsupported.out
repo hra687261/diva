@@ -1,29 +1,42 @@
 $ diva rust run unsupported.rs
-3
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust print unsupported.rs
-(let x = 3 in x)
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust analyze unsupported.rs
-no runtime error is possible
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust opt unsupported.rs
-3
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust hints unsupported.rs
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust cert --check unsupported.rs
-[diva] running Lean on unsupported.lean
-wrote unsupported.lean
-certificate checked by Lean: the program never fails
-[exit 0]
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
+[exit 1]
 
 $ diva rust prove --check -o prove.lean unsupported.rs
-no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+unsupported.rs:5:18-21: DIVA doesn't support this type (only integers, `bool`, `()` and the structs of the crate)
+    5 |     let c = x as char;
+      |                  ^^^^
 [exit 1]
 

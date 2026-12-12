@@ -362,6 +362,67 @@ private theorem tmod_nonneg_le {n : Int} (m : Int) (hn : 0 ≤ n) :
   have h0 := Int.tmod_nonneg m hn
   omega
 
+/-- If `a ≤ n ≤ b`, and `a` and `b` have the same quotient by `c`, then so does `n`,
+    and `a % c ≤ n % c ≤ b % c`. -/
+private theorem emod_between {a n b c : Int} (hc : 0 < c) (h1 : a ≤ n) (h2 : n ≤ b)
+    (hab : a / c = b / c) : a % c ≤ n % c ∧ n % c ≤ b % c := by
+  have q1 : a / c ≤ n / c := Int.ediv_le_ediv hc h1
+  have q2 : n / c ≤ b / c := Int.ediv_le_ediv hc h2
+  have hq : n / c = a / c := by omega
+  have ea := Int.emod_def a c
+  have en := Int.emod_def n c
+  have eb := Int.emod_def b c
+  rw [hq] at en
+  rw [← hab] at eb
+  generalize c * (a / c) = t at ea en eb
+  omega
+
+/-- For `0 ≤ n`, the truncating `n mod k` is `n % |k|`. -/
+private theorem tmod_eq_emod_natAbs {n : Int} (k : Int) (h : 0 ≤ n) :
+    n.tmod k = n % (k.natAbs : Int) := by
+  rw [Int.tmod_eq_emod_of_nonneg h]
+  rcases Int.natAbs_eq k with hk | hk
+  case inl => rw [← hk]
+  case inr =>
+    rw [hk, Int.emod_neg]
+    simp
+
+/-- `modExact?` is sound: if it gives `i`, then `n mod k` is in `i` for `n` in `[a, b]`. -/
+theorem mem_modExact {a b : Bound} {i : Itv} {n k : Int} (hk : k ≠ 0)
+    (h : modExact? k.natAbs a b = some i) (h1 : a ≤ fin n ∧ fin n ≤ b) :
+    i.mem (n.tmod k) := by
+  have hc : (0 : Int) < k.natAbs := by
+    have := Int.natAbs_pos.mpr hk
+    omega
+  unfold modExact? at h
+  split at h
+  next a b =>
+    simp only [fin_le_fin] at h1
+    split at h
+    next hp =>
+      -- `0 ≤ a`: `n mod k` is `n % |k|`
+      obtain ⟨ha, hab⟩ := hp
+      simp only [Option.some.injEq] at h
+      subst h
+      rw [tmod_eq_emod_natAbs k (by omega)]
+      simp only [mem, fin_le_fin]
+      exact emod_between hc h1.1 h1.2 hab
+    next =>
+      split at h
+      next hp =>
+        -- `b ≤ 0`: `n mod k` is `-((-n) % |k|)`
+        obtain ⟨hb, hab⟩ := hp
+        simp only [Option.some.injEq] at h
+        subst h
+        have e : n.tmod k = -((-n) % (k.natAbs : Int)) := by
+          rw [← tmod_eq_emod_natAbs k (by omega), Int.neg_tmod, Int.neg_neg]
+        rw [e]
+        have hn := emod_between hc (by omega : -b ≤ -n) (by omega : -n ≤ -a) hab
+        simp only [mem, fin_le_fin]
+        omega
+      next => simp at h
+  next => simp at h
+
 /-- `|n mod k| < |k|`, and `0 ≤ n mod k ≤ n` when `0 ≤ n`. -/
 theorem mem_mod {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (hm : m ≠ 0) :
     (i.mod j).mem (n.tmod m) := by
@@ -376,18 +437,24 @@ theorem mem_mod {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (hm : m �
       -- the divisor is the constant `k`, so `m = k`
       obtain ⟨hkk, -⟩ := hk
       obtain rfl : m = k := by omega
-      have hb := tmod_bound n hm
       split
-      next ha =>
-        -- `n ≥ 0`: the result is in `[0, min (|m| - 1) b]`
-        have hn : 0 ≤ n := by simpa using le_trans ha h1.1
-        have ⟨h0, hle⟩ := tmod_nonneg_le m hn
-        simp only [mem, fin_le_fin]
-        exact ⟨h0, le_min (fin_le_fin.mpr hb.2) (le_trans (fin_le_fin.mpr hle) h1.2)⟩
+      next i hi =>
+        -- all the values have the same quotient
+        exact mem_modExact hm hi h1
       next =>
-        -- otherwise: `[-(|m| - 1), |m| - 1]`
-        simp only [mem, fin_le_fin]
-        exact hb
+        -- the values have different quotients
+        have hb := tmod_bound n hm
+        split
+        next ha =>
+          -- `n ≥ 0`: the result is in `[0, min (|m| - 1) b]`
+          have hn : 0 ≤ n := by simpa using le_trans ha h1.1
+          have ⟨h0, hle⟩ := tmod_nonneg_le m hn
+          simp only [mem, fin_le_fin]
+          exact ⟨h0, le_min (fin_le_fin.mpr hb.2) (le_trans (fin_le_fin.mpr hle) h1.2)⟩
+        next =>
+          -- otherwise: `[-(|m| - 1), |m| - 1]`
+          simp only [mem, fin_le_fin]
+          exact hb
     next => exact mem_top _
   · exact mem_top _
 

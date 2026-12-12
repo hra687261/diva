@@ -7,7 +7,7 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt wrap_checks.c
-(let u = (((4294967295 + (4294967297 mod 4294967296)) + 4294967296) mod 4294967296) in (let c = (let %c = (((300 mod 256) + 256) mod 256) in (if (%c <= 127) then %c else (%c - 256))) in (let %c = (((u + ((c + 4294967296) mod 4294967296)) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))
+44
 [exit 0]
 
 $ diva c hints wrap_checks.c

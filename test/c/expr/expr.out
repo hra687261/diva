@@ -7,7 +7,7 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt expr.c
-(let %r = ((let %r = (21 - (3 mod 2)) in %r) + -1) in %r)
+19
 [exit 0]
 
 $ diva c hints expr.c

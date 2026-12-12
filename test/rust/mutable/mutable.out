@@ -11,7 +11,7 @@ no runtime error is possible
 [exit 0]
 
 $ diva rust opt mutable.rs
-(let sum_to = (fun n -> (let %join = (fun s -> (let s = (let %r = (s + n) in %r) in (let n = (let %r = (n - 1) in %r) in (let s = (let %r = (s + n) in %r) in s)))) in (if (n > 3) then (%join 100) else (%join 0)))) in (let x = (30 mod 7) in (let %r = ((sum_to 5) + x) in %r)))
+(let sum_to = (fun n -> (let %join = (fun s -> (let s = (let %r = (s + n) in %r) in (let n = (let %r = (n - 1) in %r) in (let s = (let %r = (s + n) in %r) in s)))) in (if (n > 3) then (%join 100) else (%join 0)))) in (let %r = ((sum_to 5) + 2) in 111))
 [exit 0]
 
 $ diva rust hints mutable.rs
