@@ -5,6 +5,7 @@
 //   - The code after an `if` or a loop is a function `%k` of the locals they assign.
 //   - A loop is a recursive function `%loop` of the locals it assigns.
 //   - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
+//   - A global variable `x` is a ref: a read is `!x`, and `x = v` is `x := v`.
 //   - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
 //   - A body that is only `panic(...)` is a stub, for `diva go synth`.
 //   - A contract is `//@ requires e` and `//@ ensures e` before a function, and a loop
@@ -54,6 +55,8 @@ type translator struct {
 	// the comments with a line `//@`, by the line of their last comment, and those used
 	annots    map[int]*ast.CommentGroup
 	annotUsed map[*ast.CommentGroup]bool
+	// the global variables: refs, by object, with their name
+	globals map[types.Object]string
 }
 
 // function holds what the translation of one function needs.
@@ -257,7 +260,7 @@ func (f *function) expr(e ast.Expr) string {
 	case *ast.ParenExpr:
 		return f.expr(e.X)
 	case *ast.Ident:
-		return f.varRef(e, f.local(e))
+		return f.read(e)
 	case *ast.UnaryExpr:
 		a := f.expr(e.X)
 		switch e.Op {
@@ -494,10 +497,9 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 		if s.Tok == token.DEC {
 			op = token.SUB
 		}
-		x := f.lvalue(s.X)
-		old := f.varRef(s.X, x)
-		v := f.overflow(s, f.info.Types[s.X].Type, f.binop(s, arith[op], old, f.node("int", s, "1")))
-		return f.letin(s, x, v, next())
+		id := f.lvalue(s.X)
+		v := f.overflow(s, f.info.Types[s.X].Type, f.binop(s, arith[op], f.read(id), f.node("int", s, "1")))
+		return f.store(s, id, v, next())
 	case *ast.ExprStmt:
 		c, ok := s.X.(*ast.CallExpr)
 		if !ok {
@@ -763,13 +765,30 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	return ""
 }
 
-// lvalue is the name of the local that `e`, the left side of `=`, names.
-func (f *function) lvalue(e ast.Expr) string {
+// lvalue is the name that `e`, the left side of `=`, is: a local or a global variable.
+func (f *function) lvalue(e ast.Expr) *ast.Ident {
 	id, ok := e.(*ast.Ident)
 	if !ok {
-		unsupported(e, "this left side of `=` (only a local, for now)")
+		unsupported(e, "this left side of `=` (only a local or a global variable, for now)")
 	}
-	return f.local(id)
+	return id
+}
+
+// read is the value of the name `id`: `x` for a local, `!x` for a global variable.
+func (f *function) read(id *ast.Ident) string {
+	if x, ok := f.globals[f.info.ObjectOf(id)]; ok {
+		return f.node("deref", id, f.varRef(id, x))
+	}
+	return f.varRef(id, f.local(id))
+}
+
+// store is the code that gives the value `v` to the name `id`, then `body`: `let x = v in
+// body` for a local, `x := v; body` for a global variable.
+func (f *function) store(n ast.Node, id *ast.Ident, v, body string) string {
+	if x, ok := f.globals[f.info.ObjectOf(id)]; ok {
+		return f.letin(n, "_", f.node("assign", n, f.varRef(id, x), v), body)
+	}
+	return f.letin(n, f.local(id), v, body)
 }
 
 var assignOps = map[token.Token]token.Token{
@@ -783,12 +802,12 @@ func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 		unsupported(s, "this assignment (for now)")
 	}
 	if op, ok := assignOps[s.Tok]; ok {
-		x := f.lvalue(s.Lhs[0])
-		v := f.binop(s, arith[op], f.varRef(s.Lhs[0], x), f.expr(s.Rhs[0]))
+		id := f.lvalue(s.Lhs[0])
+		v := f.binop(s, arith[op], f.read(id), f.expr(s.Rhs[0]))
 		if op != token.REM {
 			v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
 		}
-		return f.letin(s, x, v, next())
+		return f.store(s, id, v, next())
 	}
 	if s.Tok != token.ASSIGN && s.Tok != token.DEFINE {
 		unsupported(s, "this operator (for now)")
@@ -824,9 +843,9 @@ func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 			continue
 		}
 		// `=`, or `:=` on a local defined before
-		x := f.lvalue(l)
+		id := f.lvalue(l)
 		defs = append(defs, func(body func() string) string {
-			return f.letin(l, x, v, body())
+			return f.store(l, id, v, body())
 		})
 	}
 	return f.nest(defs, next)
@@ -891,7 +910,7 @@ func (f *function) stmtsThen(ss []ast.Stmt, k func() string) string {
 
 // translateFunc is the item of the function `d`, and the hints of its parameters.
 func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []string) {
-	f := &function{translator: t, decl: d, names: map[types.Object]string{}, used: map[string]int{}}
+	f := &function{translator: t, decl: d, names: map[types.Object]string{}, used: t.globalNames()}
 	sig := t.info.Defs[d.Name].(*types.Func).Type().(*types.Signature)
 	if sig.Results().Len() > 1 {
 		unsupported(d.Type.Results, "several results (for now)")
@@ -1065,6 +1084,9 @@ func program(fset *token.FileSet, file *ast.File) string {
 	}
 	t := &translator{fset: fset, info: info, funcs: map[*types.Func]*ast.FuncDecl{}, calls: map[*ast.FuncDecl][]*ast.FuncDecl{},
 		pkg: pkg, tokFile: fset.File(file.Pos()), annots: annotations(fset, file), annotUsed: map[*ast.CommentGroup]bool{}}
+	t.globals = map[types.Object]string{}
+	// the items of the global variables
+	var vars []string
 	var decls []*ast.FuncDecl
 	var main *ast.FuncDecl
 	for _, d := range file.Decls {
@@ -1079,8 +1101,10 @@ func program(fset *token.FileSet, file *ast.File) string {
 				main = d
 			}
 		case *ast.GenDecl:
-			if d.Tok != token.IMPORT && d.Tok != token.CONST {
-				unsupported(d, "this declaration (only functions and constants, for now)")
+			if d.Tok == token.VAR {
+				vars = append(vars, t.globalVars(d)...)
+			} else if d.Tok != token.IMPORT && d.Tok != token.CONST {
+				unsupported(d, "this declaration (only functions, constants and variables, for now)")
 			}
 		}
 	}
@@ -1097,7 +1121,7 @@ func program(fset *token.FileSet, file *ast.File) string {
 			return true
 		})
 	}
-	items := []string{"program"}
+	items := append([]string{"program"}, vars...)
 	var hints []string
 	for _, group := range t.groups(decls) {
 		for k, d := range group {
@@ -1120,7 +1144,7 @@ func program(fset *token.FileSet, file *ast.File) string {
 	}
 	items = append(items, list(append([]string{"types"}, hints...)...))
 	if main != nil {
-		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: map[string]int{}, main: true}
+		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: t.globalNames(), main: true}
 		code := f.stmts(main.Body.List, t.unit(main.Body))
 		items = append(items, list("expr", code, list(append([]string{"info"}, f.bodyInfo()...)...)))
 	}
@@ -1299,4 +1323,45 @@ func (f *function) lamParams(vars []types.Object) []string {
 		xs[i] = f.names[v]
 	}
 	return xs
+}
+
+// globalVars is the items of the global variables that `d` declares: `let x = ref v`,
+// where `v` is the value of `x`, or the zero of its type. The value must be a constant:
+// Go computes the values in the order of their uses, which DIVA doesn't follow yet.
+func (t *translator) globalVars(d *ast.GenDecl) []string {
+	f := &function{translator: t, names: map[types.Object]string{}, used: map[string]int{}}
+	var items []string
+	for _, spec := range d.Specs {
+		s := spec.(*ast.ValueSpec)
+		if len(s.Values) != 0 && len(s.Values) != len(s.Names) {
+			unsupported(s, "this declaration (for now)")
+		}
+		for i, id := range s.Names {
+			obj := t.info.Defs[id]
+			if id.Name == "_" || obj == nil {
+				unsupported(id, "this name")
+			}
+			v := f.zero(id, obj.Type())
+			if len(s.Values) > 0 {
+				if t.info.Types[s.Values[i]].Value == nil {
+					unsupported(s.Values[i], "this value of a global variable (only a constant, for now)")
+				}
+				v = f.expr(s.Values[i])
+			}
+			t.globals[obj] = id.Name
+			info := list("info", list("result", list("ref", machineType(id, obj.Type()))))
+			items = append(items, list("let", str(id.Name), t.node("ref", s, v), info))
+		}
+	}
+	return items
+}
+
+// globalNames is the names of the global variables, which the locals don't get: a local
+// `x` would hide the global variable `x` in the code after its block.
+func (t *translator) globalNames() map[string]int {
+	used := map[string]int{}
+	for _, x := range t.globals {
+		used[x] = 1
+	}
+	return used
 }
