@@ -1,0 +1,41 @@
+$ diva go run range_jumps.go
+18
+[exit 0]
+
+$ diva go print range_jumps.go
+(let count = (fun n -> (let c = 0 in (let %n = n in (let %k = (fun c -> c) in (let rec %loop %i = (fun c -> (if (%i < %n) then (let c = (let %r = (c + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) c)) else (%k c))) in ((%loop 0) c)))))) in (let pairs = (fun _ -> (let p = 0 in (let %n = 10 in (let %k = (fun p -> p) in (let rec %loop %i = (fun p -> (if (%i < %n) then (let i = %i in (let %n = 10 in (let %k = (fun p -> ((%loop (%i + 1)) p)) in (let rec %loop %i = (fun p -> (if (%i < %n) then (let j = %i in (if (j > i) then ((%loop (%i + 1)) p) else (if (i = 5) then (%k p) else (let p = (let %r = (p + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) p))))) else (%k p))) in ((%loop 0) p))))) else (%k p))) in ((%loop 0) p)))))) in (let %r = ((count 3) + (pairs ())) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))
+[exit 0]
+
+$ diva go analyze range_jumps.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt range_jumps.go
+(let count = (fun n -> (let %n = n in (let %k = (fun c -> c) in (let rec %loop %i = (fun c -> (if (%i < %n) then (let c = (let %r = (c + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) c)) else (%k c))) in ((%loop 0) 0))))) in (let pairs = (fun _ -> (let %k = (fun p -> p) in (let rec %loop %i = (fun p -> (if (%i < 10) then (let i = %i in (let %k = (fun p -> ((%loop (%i + 1)) p)) in (let rec %loop %i = (fun p -> (if (%i < 10) then (let j = %i in (if (j > i) then ((%loop (%i + 1)) p) else (if (i = 5) then (%k p) else (let p = (let %r = (p + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) p))))) else (%k p))) in ((%loop 0) p)))) else (%k p))) in ((%loop 0) 0)))) in (let %r = ((count 3) + (pairs ())) in (let _ = (assert (%r <= 2147483647)) in %r))))
+[exit 0]
+
+$ diva go hints range_jumps.go
+n#6 : 3
+c#9 : [0, 2147483647]
+%i#12 : [0, 3]
+$%loop#11 : [0, 2147483647]
+c#13 : [0, 2147483647]
+_#17 : ()
+p#20 : [0, 2147483647]
+%i#23 : [0, 10]
+$%loop#22 : [0, 2147483647]
+p#24 : [0, 2147483647]
+p#27 : [0, 2147483647]
+%i#30 : [0, 10]
+$%loop#29 : [0, 2147483647]
+p#31 : [0, 2147483647]
+[exit 0]
+
+$ diva go cert --check range_jumps.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean range_jumps.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+

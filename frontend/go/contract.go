@@ -127,16 +127,16 @@ func (t *translator) contract(d *ast.FuncDecl, names map[string]string, named st
 	return list(items...), true
 }
 
-// invariants is the terms of the lines `//@ invariant e` just before the loop `s`. They
-// may name the locals in scope at the start of the body of `s`.
-func (f *function) invariants(s *ast.ForStmt) []string {
+// invariants is the terms of the lines `//@ invariant e` just before the loop `s`, whose
+// body is `body`. They may name the locals in scope at the start of `body`.
+func (f *function) invariants(s ast.Node, body *ast.BlockStmt) []string {
 	g := f.annots[f.fset.Position(s.Pos()).Line-1]
 	if g == nil {
 		return nil
 	}
-	scope := f.pkg.Scope().Innermost(s.Body.Pos())
+	scope := f.pkg.Scope().Innermost(body.Pos())
 	lookup := func(x string) (string, bool) {
-		_, obj := scope.LookupParent(x, s.Body.Pos())
+		_, obj := scope.LookupParent(x, body.Pos())
 		n, ok := f.names[obj]
 		return n, ok
 	}

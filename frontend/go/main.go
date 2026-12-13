@@ -547,12 +547,16 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 		return f.switchStmt(s, next)
 	case *ast.ForStmt:
 		return f.forLoop(s, nil, next)
+	case *ast.RangeStmt:
+		return f.rangeLoop(s, nil, next)
 	case *ast.LabeledStmt:
-		loop, ok := s.Stmt.(*ast.ForStmt)
-		if !ok {
-			unsupported(s, "a label on this statement (only on `for`, for now)")
+		switch loop := s.Stmt.(type) {
+		case *ast.ForStmt:
+			return f.forLoop(loop, f.info.Defs[s.Label], next)
+		case *ast.RangeStmt:
+			return f.rangeLoop(loop, f.info.Defs[s.Label], next)
 		}
-		return f.forLoop(loop, f.info.Defs[s.Label], next)
+		unsupported(s, "a label on this statement (only on `for`, for now)")
 	case *ast.BranchStmt:
 		l := f.target(s)
 		if s.Tok == token.BREAK {
@@ -843,7 +847,7 @@ func (f *function) forLoop(s *ast.ForStmt, label types.Object, next func() strin
 		return f.join(s, vars, next, func(after string) string {
 			name := f.fresh("%loop")
 			f.loopTys = append(f.loopTys, f.loopTypes(s, name, vars))
-			if invs := f.invariants(s); len(invs) > 0 {
+			if invs := f.invariants(s, s.Body); len(invs) > 0 {
 				f.loopInvs = append(f.loopInvs, list(append([]string{str(name)}, invs...)...))
 			} else {
 				// `spec` puts the invariants of the loop there
@@ -1218,4 +1222,81 @@ func (f *function) isStub(b *ast.BlockStmt) bool {
 	}
 	c, ok := s.X.(*ast.CallExpr)
 	return ok && f.isBuiltin(c, "panic")
+}
+
+// rangeLoop is the code of `for i := range n { body }`, then of `next`. `n` is computed
+// once, and a counter `%i` goes from `0` to `n - 1`. Each iteration starts with
+// `let i = %i`: a write to `i` in the body doesn't change the next iteration, as in Go.
+// In an invariant of the loop, `i` is the counter.
+func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() string) string {
+	ty := f.info.Types[s.X].Type
+	if _, _, ok := intType(ty); !ok {
+		unsupported(s.X, "`range` over this (only over an integer, for now)")
+	}
+	if s.Value != nil || (s.Key != nil && s.Tok != token.DEFINE) {
+		unsupported(s, "this `range` (only `for range n` and `for i := range n`, for now)")
+	}
+	var key types.Object
+	if s.Key != nil {
+		id, ok := s.Key.(*ast.Ident)
+		if !ok {
+			unsupported(s.Key, "this `range` (only `for range n` and `for i := range n`, for now)")
+		}
+		key = f.info.Defs[id]
+	}
+	end := f.fresh("%n")
+	vars := f.assigned(s.Body.Pos(), s.Body)
+	loop := f.join(s, vars, next, func(after string) string {
+		name := f.fresh("%loop")
+		counter := f.fresh("%i")
+		// the loop function gets the counter, then the locals that the body assigns
+		call := func(i string) string {
+			code := f.app(s, f.varRef(s, name), i)
+			for _, v := range vars {
+				code = f.app(s, code, f.varRef(s, f.names[v]))
+			}
+			return code
+		}
+		tys := []string{str(name), machineType(s.X, ty)}
+		for _, v := range vars {
+			tys = append(tys, machineType(s, v.Type()))
+		}
+		f.loopTys = append(f.loopTys, list(tys...))
+		// in an invariant, `i` is the counter
+		if key != nil {
+			f.names[key] = counter
+		}
+		if invs := f.invariants(s, s.Body); len(invs) > 0 {
+			f.loopInvs = append(f.loopInvs, list(append([]string{str(name)}, invs...)...))
+		} else {
+			// `spec` puts the invariants of the loop there
+			f.bareLoops = append(f.bareLoops, atom(f.fset.Position(s.Pos()).Offset))
+		}
+		i := f.varRef(s, counter)
+		// `%i + 1` doesn't overflow: `%i < %n`
+		again := call(f.binop(s, "add", i, f.node("int", s, "1")))
+		f.loops = append(f.loops, loopJumps{brk: after, cont: again, label: label, loop: true})
+		var body string
+		if key != nil {
+			x := f.fresh(s.Key.(*ast.Ident).Name)
+			f.names[key] = x
+			body = f.letin(s, x, i, f.stmts(s.Body.List, again))
+		} else {
+			body = f.stmts(s.Body.List, again)
+		}
+		f.loops = f.loops[:len(f.loops)-1]
+		body = f.ite(s, f.binop(s, "lt", i, f.varRef(s, end)), body, after)
+		return f.node("letrec", s, str(name), str(counter), f.lams(s, f.lamParams(vars), body), call(f.node("int", s, "0")))
+	})
+	return f.letin(s, end, f.expr(s.X), loop)
+}
+
+// lamParams is the names of the locals `vars`: the parameters of a loop function after
+// its counter. None if `vars` is empty.
+func (f *function) lamParams(vars []types.Object) []string {
+	xs := make([]string, len(vars))
+	for i, v := range vars {
+		xs[i] = f.names[v]
+	}
+	return xs
 }
