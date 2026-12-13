@@ -1,0 +1,40 @@
+$ diva go run named_result.go
+21
+[exit 0]
+
+$ diva go print named_result.go
+(let double = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let r = 0 in (let r = n in (let r = (let %r = (r + n) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in r))))) in (let triple = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let r = 0 in (let i = 0 in (let %k = (fun r -> (fun i -> r)) in (let rec %loop r = (fun i -> (if (i < n) then (let r = (let %r = (r + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop r) i))) else ((%k r) i))) in ((%loop r) i))))))) in (let pick = (fun b -> (let r = 0 in (let r = 1 in (if b then 2 else r)))) in (let never = (fun _ -> (let ok = false in ok)) in (let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %k = (fun s -> s) in (if (never ()) then (let s = 0 in (%k s)) else (%k s))))))))
+[exit 0]
+
+$ diva go analyze named_result.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt named_result.go
+(let double = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let r = n in (let r = (let %r = (r + n) in %r) in r)))) in (let triple = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %k = (fun r -> (fun i -> r)) in (let rec %loop r = (fun i -> (if (i < n) then (let r = (let %r = (r + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop r) i))) else ((%k r) i))) in ((%loop 0) 0))))) in (let pick = (fun b -> (if b then 2 else 1)) in (let never = (fun _ -> false) in (let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (pick true)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (pick false)) in (let _ = (assert (%r <= 2147483647)) in %r)) in (let %k = (fun s -> s) in (if (never ()) then (%k 0) else (%k s))))))))
+[exit 0]
+
+$ diva go hints named_result.go
+n#6 : 3
+n#13 : 4
+r#16 : [0, 2147483647]
+i#17 : 4
+r#20 : [0, 2147483647]
+$%loop#19 : [0, 2147483647]
+i#21 : [0, 4]
+b#28 : true
+b#28 : false
+_#33 : ()
+s#41 : [9, 2147483647]
+[exit 0]
+
+$ diva go cert --check named_result.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean named_result.go
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

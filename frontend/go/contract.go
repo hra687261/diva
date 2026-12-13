@@ -1,6 +1,7 @@
 // The annotations: the comments `//@ requires e` and `//@ ensures e` just before a
 // function, and `//@ invariant e` just before a loop. In an `ensures`, `result` is the
-// result of the function. An invariant holds each time the loop tests its condition.
+// result of the function, also named by its name if it has one (`func f() (r int)`). An
+// invariant holds each time the loop tests its condition.
 package main
 
 import (
@@ -99,8 +100,9 @@ func (t *translator) clauseTerm(c clause, r termReader) (int, int, string) {
 }
 
 // contract is `(contract "%result" (requires START STOP TERM) ... (ensures ...) ...)`, the
-// contract of `d`, if it has one. `names` is the name in DIVA of each parameter.
-func (t *translator) contract(d *ast.FuncDecl, names map[string]string) (string, bool) {
+// contract of `d`, if it has one. `names` is the name in DIVA of each parameter. `named`
+// is the name of the result in Go, if it has one: an `ensures` may use it for `result`.
+func (t *translator) contract(d *ast.FuncDecl, names map[string]string, named string) (string, bool) {
 	cs := t.clauses(d.Doc, "requires", "ensures")
 	if len(cs) == 0 {
 		return "", false
@@ -108,13 +110,17 @@ func (t *translator) contract(d *ast.FuncDecl, names map[string]string) (string,
 	if _, ok := names["result"]; ok {
 		unsupported(d.Name, "a contract on a function with a parameter `result`")
 	}
-	lookup := func(x string) (string, bool) {
-		n, ok := names[x]
-		return n, ok
-	}
 	items := []string{"contract", str(resultName)}
 	for _, c := range cs {
-		r := termReader{names: lookup, what: "a parameter of the function", ensures: c.kind == "ensures"}
+		ensures := c.kind == "ensures"
+		lookup := func(x string) (string, bool) {
+			if ensures && named != "" && x == named {
+				return resultName, true
+			}
+			n, ok := names[x]
+			return n, ok
+		}
+		r := termReader{names: lookup, what: "a parameter of the function", ensures: ensures}
 		start, stop, term := t.clauseTerm(c, r)
 		items = append(items, list(c.kind, atom(start), atom(stop), term))
 	}

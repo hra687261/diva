@@ -66,6 +66,8 @@ type function struct {
 	// the code of `break` and `continue` in the loops and `switch`es around the code
 	loops []loopJumps
 	main  bool
+	// the named result of the function, if it has one
+	result types.Object
 	// the loops of the function: `("%loop" TYPE ...)`, their invariants
 	// `("%loop" TERM ...)`, and the bytes of the loops without invariants
 	loopTys, loopInvs, bareLoops []string
@@ -514,6 +516,10 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 	case *ast.ReturnStmt:
 		switch len(s.Results) {
 		case 0:
+			// `return` gives the named result, if there is one
+			if f.result != nil {
+				return f.varRef(s, f.names[f.result])
+			}
 			return f.unit(s)
 		case 1:
 			return f.expr(s.Results[0])
@@ -899,8 +905,27 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	for i, p := range params {
 		names[i] = f.define(p)
 	}
+	// a named result `r` starts as the zero of its type: `let r = 0 in body`
+	var named *ast.Ident
+	if rs := d.Type.Results; rs != nil && len(rs.List) == 1 && len(rs.List[0].Names) == 1 {
+		named = rs.List[0].Names[0]
+	}
+	var resultName string
+	if named != nil {
+		f.result = f.info.Defs[named]
+		if named.Name == "_" {
+			// the result `_` can't be named in the code: `return` gives its zero
+			resultName = f.fresh("%named")
+			f.names[f.result] = resultName
+		} else {
+			resultName = f.define(named)
+		}
+	}
 	// a function without a result ends with `()`
 	code := f.stmts(d.Body.List, t.unit(d.Body))
+	if named != nil {
+		code = t.letin(d.Body, resultName, f.zero(named, f.result.Type()), code)
+	}
 	// a stub `{ panic(...) }` is `assert false` with the bytes of the whole body: `synth`
 	// replaces them by the new body
 	if f.isStub(d.Body) {
@@ -930,7 +955,11 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 		byName[p.Name] = names[i]
 	}
 	var extras []string
-	if c, ok := t.contract(d, byName); ok {
+	goName := ""
+	if named != nil && named.Name != "_" {
+		goName = named.Name
+	}
+	if c, ok := t.contract(d, byName, goName); ok {
 		extras = append(extras, c)
 	}
 	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.loopInfo()...)...))
