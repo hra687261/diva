@@ -3,59 +3,26 @@ $ diva c run struct_param_prove.c
 [exit 0]
 
 $ diva c analyze struct_param_prove.c
-struct_param_prove.c:38:20-26: `{-3, 4}`: records are not analyzed yet
-   38 |   struct point p = {-3, 4};
-      |                    ^^^^^^^
-struct_param_prove.c:11:7-9: `p.x`: records are not analyzed yet (in the call `clampX(p)`)
-   11 |   if (p.x < 0) return 0;
-      |       ^^^
-struct_param_prove.c:11:7-13: `p.x < 0`: the operands may not be integers (⊤ and 0) (in the call `clampX(p)`)
-   11 |   if (p.x < 0) return 0;
-      |       ^^^^^^^
-struct_param_prove.c:12:10-12: `p.x`: records are not analyzed yet (in the call `clampX(p)`)
-   12 |   return p.x;
-      |          ^^^
-struct_param_prove.c:19:3-9: `q.y = d`: records are not analyzed yet (in the call `lowest(p, 2)`)
-   19 |   q.y = d;
-      |   ^^^^^^^
-struct_param_prove.c:20:7-9: `q.x`: records are not analyzed yet (in the call `lowest(p, 2)`)
-   20 |   if (q.x < 0) return -d;
-      |       ^^^
-struct_param_prove.c:20:7-13: `q.x < 0`: the operands may not be integers (⊤ and 0) (in the call `lowest(p, 2)`)
-   20 |   if (q.x < 0) return -d;
-      |       ^^^^^^^
-struct_param_prove.c:21:10-12: `q.y`: records are not analyzed yet (in the call `lowest(p, 2)`)
-   21 |   return q.y;
-      |          ^^^
-struct_param_prove.c:33:7-9: `p.x`: records are not analyzed yet (in the call `next(p)`)
-   33 |   if (p.x < 0) return 0;
-      |       ^^^
-struct_param_prove.c:33:7-13: `p.x < 0`: the operands may not be integers (⊤ and 0) (in the call `next(p)`)
-   33 |   if (p.x < 0) return 0;
-      |       ^^^^^^^
-struct_param_prove.c:34:10-12: `p.x`: records are not analyzed yet (in the call `next(p)`)
-   34 |   return p.x + 1;
-      |          ^^^
-struct_param_prove.c:34:10-16: `p.x + 1`: the operands may not be integers (⊤ and 1) (in the call `next(p)`)
-   34 |   return p.x + 1;
-      |          ^^^^^^^
-struct_param_prove.c:34:10-16: `p.x + 1`: may overflow 32-bit integers (result: [-∞, +∞]) (in the call `next(p)`)
-   34 |   return p.x + 1;
-      |          ^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva c opt struct_param_prove.c
-(let clampX = (fun p -> (if (p.0 < 0) then 0 else p.0)) in (let lowest = (fun p -> (fun d -> (let %requires = (assert (if (d >= 0) then (d <= 10) else false)) in (let q = p in (let q = {q with 1 = d} in (if (q.0 < 0) then (let %r = (0 - d) in %r) else q.1)))))) in (let sumOfShifted = (fun _ -> (let p = {1; 2} in (let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let next = (fun p -> (if (p.0 < 0) then 0 else (let %r = (p.0 + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let p = {-3; 4} in (let _ = (clampX p) in (let _ = ((lowest p) 2) in (let _ = (next p) in (sumOfShifted ())))))))))
+(let clampX = (fun p -> (if (p.0 < 0) then 0 else p.0)) in (let lowest = (fun p -> (fun d -> (let q = p in (let q = {q with 1 = d} in (if (q.0 < 0) then (let %r = (0 - d) in %r) else q.1))))) in (let sumOfShifted = (fun _ -> 3) in (let next = (fun p -> (if (p.0 < 0) then 0 else (let %r = (p.0 + 1) in %r))) in (let p = {-3; 4} in (let _ = (clampX p) in (let _ = ((lowest p) 2) in (let _ = (next p) in (sumOfShifted ())))))))))
 [exit 0]
 
 $ diva c hints struct_param_prove.c
+p#6 : {-3; 4}
+p#9 : {-3; 4}
 d#10 : 2
 _#16 : ()
+p#21 : {-3; 4}
 [exit 0]
 
 $ diva c cert --check struct_param_prove.c
-the program may fail, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on struct_param_prove.lean
+wrote struct_param_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean struct_param_prove.c
 [diva] running Lean on prove.lean

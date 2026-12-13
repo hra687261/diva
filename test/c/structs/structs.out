@@ -3,22 +3,24 @@ $ diva c run structs.c
 [exit 0]
 
 $ diva c analyze structs.c
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva c opt structs.c
-(let shift = (fun p -> (fun d -> (let q = (%2 ((let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: ((let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) + d) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: []))) in q))) in (let length = (fun s -> (let %r = ((let %r = ((match (match s with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) - (match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = ((match (match s with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) - (match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let p = (%2 (1 :: (2 :: []))) in (let q = p in (let p = (%2 (5 :: ((match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) in (let s = (%2 ((%2 (0 :: (0 :: []))) :: (((shift p) 1) :: []))) in (let s = (%2 ((match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) :: ((%2 ((match (match s with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) :: (10 :: []))) :: []))) in (let s = (%2 ((%2 ((let %r = ((match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: ((match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) :: ((match s with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) in (let s = (%2 ((%2 ((match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) :: ((let %r = ((match (match s with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: []))) :: ((match s with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) in (let %r = ((length s) + (let %r = (100 / (match q with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in %r)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))))
+(let shift = (fun p -> (fun d -> (let q = {(let %r = (p.0 + d) in %r); (let %r = (p.1 + d) in %r)} in q))) in (let length = (fun s -> (let %r = ((let %r = (s.1.0 - s.0.0) in %r) + (let %r = (s.1.1 - s.0.1) in %r)) in %r)) in (let p = {1; 2} in (let p = {p with 0 = 5} in (let s = {{0; 0}; ((shift p) 1)} in (let s = {s with 1 = {s.1 with 1 = 10}} in (let s = {s with 0 = {s.0 with 0 = 1}} in (let s = {s with 0 = {s.0 with 1 = 2}} in (let %r = ((length s) + 50) in 63)))))))))
 [exit 0]
 
 $ diva c hints structs.c
-p#6 : (5, 2)
-d#8 : 1
-s#21 : ((1, 2), (6, 10))
+p#6 : {5; 2}
+d#7 : 1
+s#12 : {{1; 2}; {6; 10}}
 [exit 0]
 
 $ diva c cert --check structs.c
-the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on structs.lean
+wrote structs.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean structs.c
 no function has a contract: write one in a `/*@ ... */` comment before the function

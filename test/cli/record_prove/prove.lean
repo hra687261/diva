@@ -25,7 +25,7 @@ def sum₈_fn : RecFun where
 theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?] at hpre ⊢
+  simp [sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -52,7 +52,7 @@ def bump₁₃_fn : RecFun where
 theorem bump₁₃_body : bump₁₃_fn.BodyOk .none [bump₁₃_fn, sum₈_fn] := by
   intro va μ ⟨a₁₀, hva, hpre⟩
   subst hva
-  simp [bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?] at hpre ⊢
+  simp [bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `bump` meets its contract: every call of `bump` on arguments that satisfy
@@ -79,7 +79,7 @@ def wrong₁₇_fn : RecFun where
 theorem wrong₁₇_body : wrong₁₇_fn.BodyOk .none [wrong₁₇_fn, bump₁₃_fn, sum₈_fn] := by
   intro va μ ⟨a₁₅, hva, hpre⟩
   subst hva
-  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?] at hpre ⊢
+  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `wrong` meets its contract: every call of `wrong` on arguments that satisfy
@@ -91,7 +91,7 @@ theorem wrong₁₇_correct : wrong₁₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [wrong₁₇_fn, bump₁₃_fn, sum₈_fn] (.binop .add (.app (.var ⟨8, "sum"⟩) (.int 1)) (.app (.var ⟨13, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨17, "wrong"⟩, wrong₁₇_fn.clos), (⟨13, "bump"⟩, bump₁₃_fn.clos), (⟨8, "sum"⟩, sum₈_fn.clos)] μ := by
-  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?]
+  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `((sum 1) + (bump 2))` runs without error. -/

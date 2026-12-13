@@ -3,10 +3,7 @@ runtime error: type error
 [exit 1]
 
 $ diva analyze record_error.ml
-record_error.ml:3:9-14: `{1; 2}`: records are not analyzed yet
-    3 | let p = {1; 2}
-      |         ^^^^^^
-record_error.ml:4:4-6: `p.2`: records are not analyzed yet
+record_error.ml:4:4-6: `p.2`: may not be a record with a field 2 ({1; 2})
     4 | ;; p.2
       |    ^^^
 [exit 1]

@@ -425,13 +425,14 @@ partial def valueTy (env : Env) : CType → Option Src.Ty
     return .record (← s.fields.mapM fun f => f.ty.bind (valueTy env))
   | .array _ | .void => none
 
-/-- The C type `ty`, as the contract reader needs it: a struct with its fields, or another
-    type. -/
-partial def contractTy (env : Env) : CType → Acsl.CTy
-  | .struct id => match env.structs.lookup id with
-    | some s => .struct (s.fields.map fun f => (f.name, (f.ty.map (contractTy env)).getD .other))
-    | none => .other
-  | _ => .other
+/-- The position of the field `a` of `ty`, if `ty` is a struct that has it, and its type
+    (`none` if DIVA doesn't support it). -/
+def Env.fieldNamed? (env : Env) (ty : CType) (a : String) : Option (Nat × Option CType) := do
+  let .struct id := ty | none
+  let s ← env.structs.lookup id
+  let i ← s.fields.findIdx? (·.name == a)
+  let f ← s.fields[i]?
+  return (i, f.ty)
 
 /-- The struct with the fields `vs`. -/
 def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
@@ -1249,9 +1250,9 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
       -- the C types of the names, to read the fields of structs (`p.x`)
-      let T : Acsl.Types := {
-        names := (Acsl.result, (resultType.map (contractTy globals)).getD .other) ::
-          params.map fun (_, x, (ty, _)) => (x, contractTy globals ty) }
+      let nameTypes : List (String × CType) :=
+        (resultType.map ((Acsl.result, ·))).toList ++ params.map fun (_, x, (ty, _)) => (x, ty)
+      let T : Acsl.Types CType := { name? := fun x => nameTypes.lookup x, field? := globals.fieldNamed? }
       match Acsl.parse T f names text off with
       | .ok sp =>
         -- a `void` function gives no result

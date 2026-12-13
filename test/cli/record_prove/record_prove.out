@@ -3,11 +3,11 @@ $ diva run record_prove.ml
 [exit 0]
 
 $ diva analyze record_prove.ml
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva opt record_prove.ml
-(let sum = (fun a -> (let p = {a; 2} in (p.0 + p.1))) in (let bump = (fun a -> (let q = {a; 1} in (let q = {q with 0 = (q.0 + q.1)} in q.0))) in ((sum 1) + (bump 2))))
+(let sum = (fun a -> (let p = {a; 2} in (p.0 + 2))) in (let bump = (fun a -> (let q = {a; 1} in (let q = {q with 0 = (q.0 + 1)} in q.0))) in ((sum 1) + (bump 2))))
 [exit 0]
 
 $ diva hints record_prove.ml
@@ -17,8 +17,10 @@ a#15 : ⊥
 [exit 0]
 
 $ diva cert --check record_prove.ml
-the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on record_prove.lean
+wrote record_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva prove --check -o prove.lean record_prove.ml
 [diva] running Lean on prove.lean

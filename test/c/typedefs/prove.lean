@@ -25,7 +25,7 @@ def next₈_fn : RecFun where
 theorem next₈_body : next₈_fn.BodyOk .none [next₈_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -34,42 +34,69 @@ theorem next₈_correct : next₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₈_fn]) (.cons .nil next₈_body) (by simp)
 
 /-- `first`, which has no contract. -/
-def first₁₆_val : Value := .clos [] ⟨10, "p"⟩ (.letin ⟨15, "x"⟩ (.ctorCase (.var ⟨10, "p"⟩) ⟨14, "%2"⟩ ⟨11, "%l"⟩ (.matchList (.var ⟨11, "%l"⟩) (.assert (.bool false)) ⟨12, "%h"⟩ ⟨13, "_"⟩ (.var ⟨12, "%h"⟩)) (.assert (.bool false))) (.var ⟨15, "x"⟩)) [(⟨8, "next"⟩, next₈_fn.clos)]
+def first₁₂_val : Value := .clos [] ⟨10, "p"⟩ (.letin ⟨11, "x"⟩ (.field (.var ⟨10, "p"⟩) 0) (.var ⟨11, "x"⟩)) [(⟨8, "next"⟩, next₈_fn.clos)]
 
 /-- `let twice a = ...`, with its contract. -/
-def twice₁₉_fn : RecFun where
-  name := ⟨19, "twice"⟩
+def twice₁₅_fn : RecFun where
+  name := ⟨15, "twice"⟩
   recursive := false
-  x := ⟨17, "a"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .mul (.int 2) (.var ⟨17, "a"⟩)) (.letin ⟨18, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
-  ρ := [(⟨16, "first"⟩, first₁₆_val), (⟨8, "next"⟩, next₈_fn.clos)]
+  x := ⟨13, "a"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .mul (.int 2) (.var ⟨13, "a"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  ρ := [(⟨12, "first"⟩, first₁₂_val), (⟨8, "next"⟩, next₈_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (a₁₇ : Int), arg0 = .int a₁₇ ∧ (isSInt32 a₁₇) ∧ (((0 - 1000) < a₁₇) ∧ (a₁₇ < 1000))
+      | [arg0], _ => ∃ (a₁₃ : Int), arg0 = .int a₁₃ ∧ (isSInt32 a₁₃) ∧ (((0 - 1000) < a₁₃) ∧ (a₁₃ < 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (a₁₇ : Int) (result₂₀ : Int), arg0 = .int a₁₇ ∧ res = .int result₂₀ ∧ (isSInt32 result₂₀) ∧ (result₂₀ = (2 * a₁₇))
+      | [arg0], _, res, _ => ∃ (a₁₃ : Int) (result₁₆ : Int), arg0 = .int a₁₃ ∧ res = .int result₁₆ ∧ (isSInt32 result₁₆) ∧ (result₁₆ = (2 * a₁₃))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₁₉_body : twice₁₉_fn.BodyOk .none [twice₁₉_fn, next₈_fn] := by
-  intro va μ ⟨a₁₇, hva, hpre⟩
+theorem twice₁₅_body : twice₁₅_fn.BodyOk .none [twice₁₅_fn, next₈_fn] := by
+  intro va μ ⟨a₁₃, hva, hpre⟩
   subst hva
-  simp [twice₁₉_fn, first₁₆_val, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [twice₁₅_fn, first₁₂_val, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice₁₉_correct : twice₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [twice₁₉_fn, next₈_fn]) (.cons (.cons .nil next₈_body) twice₁₉_body) (by simp)
+theorem twice₁₅_correct : twice₁₅_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [twice₁₅_fn, next₈_fn]) (.cons (.cons .nil next₈_body) twice₁₅_body) (by simp)
 
-/-- The proof obligation of the top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = (%2 ((next t) :: (3 :: []))) in (let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + (match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))`. Each call in it must
-    get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
-theorem top1_wp (μ : Store) :
-    wp .none [twice₁₉_fn, next₈_fn] (.letin ⟨21, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.int 255) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨23, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨21, "small"⟩) (.int 1)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨24, "t"⟩ (.app (.var ⟨19, "twice"⟩) (.int 4)) (.letin ⟨25, "p"⟩ (.ctor ⟨14, "%2"⟩ (.cons (.app (.var ⟨8, "next"⟩) (.var ⟨24, "t"⟩)) (.cons (.int 3) .nil))) (.letin ⟨4, "%r"⟩ (.binop .add (.ctorCase (.var ⟨25, "p"⟩) ⟨14, "%2"⟩ ⟨26, "%l"⟩ (.matchList (.var ⟨26, "%l"⟩) (.assert (.bool false)) ⟨27, "%h"⟩ ⟨28, "_"⟩ (.var ⟨27, "%h"⟩)) (.assert (.bool false))) (.ctorCase (.var ⟨25, "p"⟩) ⟨14, "%2"⟩ ⟨29, "%l"⟩ (.matchList (.var ⟨29, "%l"⟩) (.assert (.bool false)) ⟨30, "_"⟩ ⟨31, "%l"⟩ (.matchList (.var ⟨31, "%l"⟩) (.assert (.bool false)) ⟨32, "%h"⟩ ⟨33, "_"⟩ (.var ⟨32, "%h"⟩))) (.assert (.bool false)))) (.letin ⟨34, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))))) (fun _ _ => True) [(⟨19, "twice"⟩, twice₁₉_fn.clos), (⟨16, "first"⟩, first₁₆_val), (⟨8, "next"⟩, next₈_fn.clos)] μ := by
-  simp [twice₁₉_fn, first₁₆_val, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+/-- `let swapped p = ...`, with its contract. -/
+def swapped₁₉_fn : RecFun where
+  name := ⟨19, "swapped"⟩
+  recursive := false
+  x := ⟨17, "p"⟩
+  body := (.letin ⟨18, "q"⟩ (.record (.cons (.field (.var ⟨17, "p"⟩) 1) (.cons (.int 0) .nil))) (.var ⟨18, "q"⟩))
+  ρ := [(⟨15, "twice"⟩, twice₁₅_fn.clos), (⟨12, "first"⟩, first₁₂_val), (⟨8, "next"⟩, next₈_fn.clos)]
+  spec := {
+    pre := fun
+      | [arg0], _ => ∃ (p₁₇_0 : Int) (p₁₇_1 : Int), arg0 = .record [.int p₁₇_0, .int p₁₇_1] ∧ isSInt32 p₁₇_0 ∧ isSInt32 p₁₇_1 ∧ ((0 ≤ p₁₇_1) ∧ (p₁₇_1 ≤ 100))
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (p₁₇_0 : Int) (p₁₇_1 : Int) (result₂₀_0 : Int) (result₂₀_1 : Int), arg0 = .record [.int p₁₇_0, .int p₁₇_1] ∧ res = .record [.int result₂₀_0, .int result₂₀_1] ∧ isSInt32 p₁₇_0 ∧ isSInt32 p₁₇_1 ∧ isSInt32 result₂₀_0 ∧ isSInt32 result₂₀_1 ∧ ((result₂₀_0 = p₁₇_1) ∧ (result₂₀_1 = 0))
+      | _, _, _, _ => False }
+
+/-- The proof obligation of `swapped`. If the proof fails, write one by hand. -/
+theorem swapped₁₉_body : swapped₁₉_fn.BodyOk .none [swapped₁₉_fn, twice₁₅_fn, next₈_fn] := by
+  intro va μ ⟨p₁₇_0, p₁₇_1, hva, hpre⟩
+  subst hva
+  simp [swapped₁₉_fn, twice₁₅_fn, first₁₂_val, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
-/-- The top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = (%2 ((next t) :: (3 :: []))) in (let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + (match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨21, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.int 255) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨23, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨21, "small"⟩) (.int 1)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨24, "t"⟩ (.app (.var ⟨19, "twice"⟩) (.int 4)) (.letin ⟨25, "p"⟩ (.ctor ⟨14, "%2"⟩ (.cons (.app (.var ⟨8, "next"⟩) (.var ⟨24, "t"⟩)) (.cons (.int 3) .nil))) (.letin ⟨4, "%r"⟩ (.binop .add (.ctorCase (.var ⟨25, "p"⟩) ⟨14, "%2"⟩ ⟨26, "%l"⟩ (.matchList (.var ⟨26, "%l"⟩) (.assert (.bool false)) ⟨27, "%h"⟩ ⟨28, "_"⟩ (.var ⟨27, "%h"⟩)) (.assert (.bool false))) (.ctorCase (.var ⟨25, "p"⟩) ⟨14, "%2"⟩ ⟨29, "%l"⟩ (.matchList (.var ⟨29, "%l"⟩) (.assert (.bool false)) ⟨30, "_"⟩ ⟨31, "%l"⟩ (.matchList (.var ⟨31, "%l"⟩) (.assert (.bool false)) ⟨32, "%h"⟩ ⟨33, "_"⟩ (.var ⟨32, "%h"⟩))) (.assert (.bool false)))) (.letin ⟨34, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))))) (fun _ _ => True) [(⟨19, "twice"⟩, twice₁₉_fn.clos), (⟨16, "first"⟩, first₁₆_val), (⟨8, "next"⟩, next₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [twice₁₉_fn, next₈_fn]) (.cons (.cons .nil next₈_body) twice₁₉_body) (top1_wp μ)
+/-- `swapped` meets its contract: every call of `swapped` on arguments that satisfy
+    `requires` gives a result that satisfies `ensures`. -/
+theorem swapped₁₉_correct : swapped₁₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [swapped₁₉_fn, twice₁₅_fn, next₈_fn]) (.cons (.cons (.cons .nil next₈_body) twice₁₅_body) swapped₁₉_body) (by simp)
+
+/-- The proof obligation of the top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = {(next t); 3} in (let s = (swapped p) in (let %r = ((let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))`. Each call in it must
+    get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
+theorem top1_wp (μ : Store) :
+    wp .none [swapped₁₉_fn, twice₁₅_fn, next₈_fn] (.letin ⟨21, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.int 255) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨23, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨21, "small"⟩) (.int 1)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨24, "t"⟩ (.app (.var ⟨15, "twice"⟩) (.int 4)) (.letin ⟨25, "p"⟩ (.record (.cons (.app (.var ⟨8, "next"⟩) (.var ⟨24, "t"⟩)) (.cons (.int 3) .nil))) (.letin ⟨26, "s"⟩ (.app (.var ⟨19, "swapped"⟩) (.var ⟨25, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨25, "p"⟩) 0) (.field (.var ⟨25, "p"⟩) 1)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨26, "s"⟩) 0)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (fun _ _ => True) [(⟨19, "swapped"⟩, swapped₁₉_fn.clos), (⟨15, "twice"⟩, twice₁₅_fn.clos), (⟨12, "first"⟩, first₁₂_val), (⟨8, "next"⟩, next₈_fn.clos)] μ := by
+  simp [swapped₁₉_fn, twice₁₅_fn, first₁₂_val, next₈_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc]
+  all_goals split_omega
+
+/-- The top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = {(next t); 3} in (let s = (swapped p) in (let %r = ((let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))` runs without error. -/
+theorem top1_safe (μ : Store) : Holds (.letin ⟨21, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.int 255) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨23, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨21, "small"⟩) (.int 1)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨24, "t"⟩ (.app (.var ⟨15, "twice"⟩) (.int 4)) (.letin ⟨25, "p"⟩ (.record (.cons (.app (.var ⟨8, "next"⟩) (.var ⟨24, "t"⟩)) (.cons (.int 3) .nil))) (.letin ⟨26, "s"⟩ (.app (.var ⟨19, "swapped"⟩) (.var ⟨25, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨25, "p"⟩) 0) (.field (.var ⟨25, "p"⟩) 1)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨26, "s"⟩) 0)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (fun _ _ => True) [(⟨19, "swapped"⟩, swapped₁₉_fn.clos), (⟨15, "twice"⟩, twice₁₅_fn.clos), (⟨12, "first"⟩, first₁₂_val), (⟨8, "next"⟩, next₈_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [swapped₁₉_fn, twice₁₅_fn, next₈_fn]) (.cons (.cons (.cons .nil next₈_body) twice₁₅_body) swapped₁₉_body) (top1_wp μ)

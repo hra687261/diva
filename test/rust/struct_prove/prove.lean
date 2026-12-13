@@ -25,7 +25,7 @@ def sum₂₂_fn : RecFun where
 theorem sum₂₂_body : sum₂₂_fn.BodyOk .none [sum₂₂_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  simp [sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -52,7 +52,7 @@ def bump₃₉_fn : RecFun where
 theorem bump₃₉_body : bump₃₉_fn.BodyOk .none [bump₃₉_fn, sum₂₂_fn] := by
   intro va μ ⟨a₂₄, hva, hpre⟩
   subst hva
-  simp [bump₃₉_fn, sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV] at hpre ⊢
+  simp [bump₃₉_fn, sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `bump` meets its contract: every call of `bump` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem bump₃₉_correct : bump₃₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [bump₃₉_fn, sum₂₂_fn] (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨22, "sum"⟩) (.int 10)) (.app (.var ⟨39, "bump"⟩) (.int 1))) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (fun _ _ => True) [(⟨39, "bump"⟩, bump₃₉_fn.clos), (⟨22, "sum"⟩, sum₂₂_fn.clos)] μ := by
-  simp [bump₃₉_fn, sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV]
+  simp [bump₃₉_fn, sum₂₂_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

@@ -3,66 +3,22 @@ $ diva run records.ml
 [exit 0]
 
 $ diva analyze records.ml
-records.ml:6:9-14: `{1; 2}`: records are not analyzed yet
-    6 | let p = {1; 2}
-      |         ^^^^^^
-records.ml:7:9-23: `{p with 0 = 10}`: records are not analyzed yet
-    7 | let q = {p with 0 = 10}
-      |         ^^^^^^^^^^^^^^^
-records.ml:8:15-20: `{3; 4}`: records are not analyzed yet
-    8 | let nested = {{3; 4}; 5}
-      |               ^^^^^^
-records.ml:8:14-24: `{{3; 4}; 5}`: records are not analyzed yet
-    8 | let nested = {{3; 4}; 5}
-      |              ^^^^^^^^^^^
-records.ml:4:15-17: `p.1`: records are not analyzed yet (in the call `swap q`)
-    4 | let swap p = {p.1; p.0}
-      |               ^^^
-records.ml:4:20-22: `p.0`: records are not analyzed yet (in the call `swap q`)
-    4 | let swap p = {p.1; p.0}
-      |                    ^^^
-records.ml:4:14-23: `{p.1; p.0}`: records are not analyzed yet (in the call `swap q`)
-    4 | let swap p = {p.1; p.0}
-      |              ^^^^^^^^^^
-records.ml:11:4-13: `(swap q).0`: records are not analyzed yet
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |    ^^^^^^^^^^
-records.ml:11:17-19: `q.0`: records are not analyzed yet
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |                 ^^^
-records.ml:11:17-24: `q.0 * 10`: the operands may not be integers (⊤ and 10)
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |                 ^^^^^^^^
-records.ml:11:4-24: `(swap q).0 + q.0 * 10`: the operands may not be integers (⊤ and [-∞, +∞])
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |    ^^^^^^^^^^^^^^^^^^^^^
-records.ml:11:28-30: `p.0`: records are not analyzed yet
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |                            ^^^
-records.ml:11:4-30: `(swap q).0 + q.0 * 10 + p.0`: the operands may not be integers ([-∞, +∞] and ⊤)
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-records.ml:11:34-41: `nested.0`: records are not analyzed yet
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |                                  ^^^^^^^^
-records.ml:11:34-43: `nested.0.1`: records are not analyzed yet
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |                                  ^^^^^^^^^^
-records.ml:11:4-43: `(swap q).0 + q.0 * 10 + p.0 + nested.0.1`: the operands may not be integers ([-∞, +∞] and ⊤)
-   11 | ;; (swap q).0 + q.0 * 10 + p.0 + nested.0.1
-      |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[exit 1]
+no runtime error is possible
+[exit 0]
 
 $ diva opt records.ml
-(let swap = (fun p -> {p.1; p.0}) in (let p = {1; 2} in (let q = {p with 0 = 10} in (let nested = {{3; 4}; 5} in ((((swap q).0 + (q.0 * 10)) + p.0) + nested.0.1)))))
+(let swap = (fun p -> {p.1; p.0}) in (let p = {1; 2} in (let q = {p with 0 = 10} in ((((swap q).0 + 100) + 1) + 4))))
 [exit 0]
 
 $ diva hints records.ml
+p#6 : {10; 2}
 [exit 0]
 
 $ diva cert --check records.ml
-the program may fail, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on records.lean
+wrote records.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva prove --check -o prove.lean records.ml
 no function has a contract: write one in a `(*@ ... *)` comment after the function

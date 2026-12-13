@@ -1,24 +1,27 @@
 $ diva c run typedefs.c
-12
+15
 [exit 0]
 
 $ diva c analyze typedefs.c
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva c opt typedefs.c
-(let next = (fun a -> (let %requires = (assert (a < 100)) in (let %r = (a + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)))) in (let twice = (fun a -> (let %requires = (assert (if (-1000 < a) then (a < 1000) else false)) in (let %r = (2 * a) in %r))) in (let t = (twice 4) in (let p = (%2 ((next 8) :: (3 :: []))) in (let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + (match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %l -> (match %l with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))
+(let next = (fun a -> (let %r = (a + 1) in %r)) in (let twice = (fun a -> (let %r = (2 * a) in %r)) in (let swapped = (fun p -> (let %requires = (assert (if (0 <= p.1) then (p.1 <= 100) else false)) in (let q = {p.1; 0} in q))) in (let t = (twice 4) in (let p = {(next 8); 3} in (let s = (swapped p) in 15))))))
 [exit 0]
 
 $ diva c hints typedefs.c
 a#6 : 8
 p#10 : ⊥
-a#17 : 4
+a#13 : 4
+p#17 : {9; 3}
 [exit 0]
 
 $ diva c cert --check typedefs.c
-the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on typedefs.lean
+wrote typedefs.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva c prove --check -o prove.lean typedefs.c
 [diva] running Lean on prove.lean

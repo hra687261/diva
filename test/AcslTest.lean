@@ -4,9 +4,21 @@ import Diva.Frontend.Acsl
 
 open Diva
 
-/-- The C types of the names: `x` is a `struct point`, whose fields are `a` and `b`. -/
-private def types : Acsl.Types :=
-  { names := [("x", .struct [("a", .other), ("b", .other)]), ("y", .other)] }
+/-- The C types of the tests: `point`, a struct with the fields `a` and `b`, and `int`. -/
+private inductive CType where
+  | point
+  | int
+
+/-- The types of the names: `x` is a `point`, and `y` an `int`. -/
+private def types : Acsl.Types CType where
+  name? := fun
+    | "x" => some .point
+    | "y" => some .int
+    | _ => none
+  field? := fun
+    | .point, "a" => some (0, some .int)
+    | .point, "b" => some (1, some .int)
+    | _, _ => none
 
 /-- The error of the contract `s` of `f x y`, or `""` if it is read. -/
 private def err (s : String) : String :=
@@ -79,6 +91,10 @@ private def errAt (s : String) : Nat :=
 
 -- `x.b` is the field 1 of `x`, from the type of `x`
 #guard reqs "/*@ requires x.b > 0; */" == [.binop .gt (.field (.var "x") 1) (.int 0)]
--- `struct point` has no field `c`, and `y` isn't a struct
-#guard err "/*@ requires x.c > 0; */" == "parse error"
-#guard err "/*@ requires y.a > 0; */" == "parse error"
+-- `point` has no field `c`, and `y` isn't a struct
+#guard err "/*@ requires x.c > 0; */" == "no field `c` here"
+#guard err "/*@ requires y.a > 0; */" == "no field `a` here"
+
+-- the parser gives the field names as they are written, without types
+#guard (Acsl.term <* ParseIt.endOfInput).parseString "x.c.d" matches
+  .ok (.field (.field (.var "x") "c" 1) "d" 3)
