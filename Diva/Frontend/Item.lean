@@ -24,6 +24,8 @@ inductive Ty (α : Type := Var) where
   /-- A tuple: the constructor `c` of the tuples of its size, applied to the list of the
       components. -/
   | tuple (c : α) (ts : List (Ty α))
+  /-- A record, such as a struct of C: the types of its fields. -/
+  | record (ts : List (Ty α))
   /-- A variant type: its constructors, each with the type of its argument, if any. -/
   | variant (cs : List (α × Option (Ty α)))
   /-- Any value: a type variable, or a type that DIVA doesn't describe. -/
@@ -42,15 +44,28 @@ partial def Ty.mapM [Monad m] [Inhabited (m (Ty β))] (f : α → m β) : Ty α 
   | .list t => return .list (← t.mapM f)
   | .ref t => return .ref (← t.mapM f)
   | .tuple c ts => return .tuple (← f c) (← ts.mapM (·.mapM f))
+  | .record ts => return .record (← ts.mapM (·.mapM f))
   | .variant cs => return .variant (← cs.mapM fun (c, t) => return (← f c, ← t.mapM (·.mapM f)))
   | .any => pure .any
 
-/-- The kind of the values of the type `t`, if they have one. -/
+/-- The machine integer type of `t`, if it is one. -/
+def Ty.machine? : Ty α → Option IntType
+  | .machine t => some t
+  | _ => none
+
+/-- The kind of the values of the type `t`, if they have one. A record has one if each
+    of its fields has one. -/
 def Ty.kind? : Ty α → Option Kind
   | .int | .range .. | .machine _ => some .int
   | .bool => some .bool
   | .list _ => some .list
+  | .record ts => (fields ts).map .record
   | _ => none
+where
+  /-- The kinds of the fields `ts`, with their machine types. -/
+  fields : List (Ty α) → Option (List (Kind × Option IntType))
+    | [] => some []
+    | t :: ts => do return (← t.kind?, t.machine?) :: (← fields ts)
 
 /-- A declaration `let f ... = e` or `let rec f x ... = e`, without what follows
     it. -/

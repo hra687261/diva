@@ -1,5 +1,5 @@
-// Structs: a struct is the tuple of its fields, in the order of the struct, as an OCaml
-// record. Assigning a field gives the local a new struct.
+// Structs: a struct is the record of its fields, in the order of the struct. Assigning a
+// field gives the local a new struct.
 
 struct point {
   int x;

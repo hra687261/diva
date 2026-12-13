@@ -97,9 +97,12 @@ def Clause.terms (cs : List (Clause α)) : List (Term α) := cs.map (·.term)
 def Clause.mapM [Monad m] (f : α → m β) (c : Clause α) : m (Clause β) := do
   return { term := ← c.term.mapM f, span := c.span }
 
-/-- The kind of a name of a contract: an integer, a boolean or a list. -/
+/-- The kind of a name of a contract: an integer, a boolean, a list or a record. -/
 inductive Kind where
   | int | bool | list
+  /-- A record: the kind of each field, with its machine integer type if it has one, such
+      as `int` of C. -/
+  | record (fields : List (Kind × Option IntType))
   deriving Inhabited, Repr, BEq
 
 /-- The kind of the value of `t`, if `t` shows it: a name doesn't. -/

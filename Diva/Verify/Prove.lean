@@ -99,6 +99,67 @@ def conj (kinds : Var → Kind) (ts : List Term) : String :=
   | [] => "True"
   | _ => " ∧ ".intercalate (ts.map (propTerm kinds))
 
+/-! ## The Lean names of a value
+
+A name of a contract is one Lean name, of its kind. A record is one Lean name per field:
+the record `p` of two integers is `.record [.int p_0, .int p_1]`.
+-/
+
+/-- The Lean names of a value of the kind `k`, named `n`, with their kinds: `n` itself, or
+    one name per field of a record, which is never a record. -/
+def kindNames (n : String) : Kind → List (String × Kind)
+  | .record fs => fields 0 fs
+  | k => [(n, k)]
+where
+  fields (i : Nat) : List (Kind × Option IntType) → List (String × Kind)
+    | [] => []
+    | (k, _) :: fs => kindNames s!"{n}_{i}" k ++ fields (i + 1) fs
+
+/-- The Lean names of a value of the kind `k`, named `n`, with their types: `(n : Int)`,
+    or one binder per field of a record. -/
+def kindBinders (n : String) (k : Kind) : List String :=
+  (kindNames n k).map fun (m, k) => match k with
+    | .bool => s!"({m} : Bool)"
+    | .list | .record _ => s!"({m} : Diva.Value)"
+    | .int => s!"({m} : Int)"
+
+/-- The value of the kind `k`, named `n`, as a Lean `Diva.Value`: `.int n`, ... A list is
+    the `Value` itself. -/
+def kindValue (n : String) : Kind → String
+  | .int => s!".int {n}"
+  | .bool => s!".bool {n}"
+  | .list => n
+  | .record fs => s!".record [{", ".intercalate (fields 0 fs)}]"
+where
+  fields (i : Nat) : List (Kind × Option IntType) → List String
+    | [] => []
+    | (k, _) :: fs => kindValue s!"{n}_{i}" k :: fields (i + 1) fs
+
+/-- What the type of a record `n` of the kind `k` says about its fields: each integer
+    field is in its machine type, and each list field is a list. Nothing for the other
+    kinds. -/
+def recordFacts (n : String) : Kind → List String
+  | .record fs => fields 0 fs
+  | _ => []
+where
+  fields (i : Nat) : List (Kind × Option IntType) → List String
+    | [] => []
+    | (k, t) :: fs =>
+      let m := s!"{n}_{i}"
+      let here := match k, t with
+        | .int, some t => [s!"{intPred t} {m}"]
+        | .list, _ => [s!"{m}.isProperList = true"]
+        | _, _ => []
+      here ++ recordFacts m k ++ fields (i + 1) fs
+
+/-- The Lean names that bind the name `x` of the kind `k`. -/
+def binder (k : Kind) (x : Var) : String := " ".intercalate (kindBinders (leanName x) k)
+
+/-- `a` is the value of the name `x` of the kind `k`. -/
+def isValue (k : Kind) (a : String) (x : Var) : String := match k with
+  | .list => s!"{a} = {leanName x} ∧ {leanName x}.isProperList = true"
+  | k => s!"{a} = {kindValue (leanName x) k}"
+
 /-- The names `arg0`, `arg1`, ... of the arguments, one for each name of `xs`. -/
 def argNames (xs : List Var) : List String :=
   (List.range xs.length).map (s!"arg{·}")
@@ -236,12 +297,10 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let pattern := "[" ++ ", ".intercalate args ++ "]"
   -- the kind of each name: an `Int`, a `Bool`, or a list, which is the `Value` itself
   let kinds := sp.kindOf
-  let binder (x : Var) : String := match kinds x with
-    | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
-    | .list => s!"({leanName x} : Diva.Value)"
-  let isValue (a : String) (x : Var) : String := match kinds x with
-    | .int => s!"{a} = .int {leanName x}" | .bool => s!"{a} = .bool {leanName x}"
-    | .list => s!"{a} = {leanName x} ∧ {leanName x}.isProperList = true"
+  let binder (x : Var) : String := binder (kinds x) x
+  let isValue (a : String) (x : Var) : String := isValue (kinds x) a x
+  -- what the types of the records say about their fields
+  let facts (xs : List Var) : List String := xs.flatMap fun x => recordFacts (leanName x) (kinds x)
   -- a function without parameters (`f(void)` in C) has the parameter `_`, and gets `()`
   let isArg := " ∧ ".intercalate ((args.zip xs).map fun (a, x) =>
     if x.anonymous then s!"{a} = .unit" else isValue a x)
@@ -258,14 +317,15 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   -- result: the post says nothing about it. Otherwise the result has the kind of its name.
   let post := if !unitResult || (sp.ensuresTerms.flatMap Term.vars).contains sp.result then
       s!"| {pattern}, {μpost}, res, {μ'} => {exists_ (xs' ++ [sp.result] ++ gvars)
-        (cellsPost ++ fr ++ [isArg, isValue "res" sp.result, conj kinds (gtypes ++ sp.ensuresTerms)])}"
+        (cellsPost ++ fr ++ [isArg, isValue "res" sp.result] ++ facts (xs' ++ [sp.result]) ++
+          [conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else
       s!"| {pattern}, {μpost}, _, {μ'} => {exists_ (xs' ++ gvars)
-        (cellsPost ++ fr ++ [isArg, conj kinds (gtypes ++ sp.ensuresTerms)])}"
+        (cellsPost ++ fr ++ [isArg] ++ facts xs' ++ [conj kinds (gtypes ++ sp.ensuresTerms)])}"
   return s!"\{
     pre := fun
       | {pattern}, {μ} => {exists_ (xs' ++ gvars)
-        (cellsPre ++ [isArg, conj kinds (gtypes ++ sp.requiresTerms)])}
+        (cellsPre ++ [isArg] ++ facts xs' ++ [conj kinds (gtypes ++ sp.requiresTerms)])}
       | _, _ => False
     post := fun
       {post}
@@ -277,9 +337,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
 def neverHolds (name : String) (sp : Spec) : Option String := do
   if sp.requiresTerms.isEmpty then none
   let kinds := sp.kindOf
-  let binder (x : Var) : String := match kinds x with
-    | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
-    | .list => s!"({leanName x} : Diva.Value)"
+  let binder (x : Var) : String := binder (kinds x) x
   let xs := (sp.requiresTerms.flatMap Term.vars).eraseDups
   let forall_ := if xs.isEmpty then "" else s!"∀ {" ".intercalate (xs.map binder)}, "
   return s!"theorem {name} : {forall_}¬ ({conj kinds sp.requiresTerms}) := by
@@ -317,18 +375,15 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let (cellsPre, gtypes) := globalCells gs "μ"
   let (cellsPost, _) := globalCells gs "μ'"
   let requires := sp.requiresTerms.filter fun t => !t.vars.any (lps ++ gvars).contains
-  let binder (x : Var) : String := match kinds x with
-    | .int => s!"({leanName x} : Int)" | .bool => s!"({leanName x} : Bool)"
-    | .list => s!"({leanName x} : Diva.Value)"
+  let binder (x : Var) : String := binder (kinds x) x
   -- `a` is the value of the name `x`
-  let isValue (a : String) (x : Var) : String := match kinds x with
-    | .int => s!"{a} = .int {leanName x}" | .bool => s!"{a} = .bool {leanName x}"
-    | .list => s!"{a} = {leanName x} ∧ {leanName x}.isProperList = true"
+  let isValue (a : String) (x : Var) : String := isValue (kinds x) a x
   -- the value of the name `x` in `ρ`
   let inEnv (x : Var) : String := match kinds x with
-    | .int => s!"ρ.lookup {Cert.var x} = some (.int {leanName x})"
-    | .bool => s!"ρ.lookup {Cert.var x} = some (.bool {leanName x})"
     | .list => s!"ρ.lookup {Cert.var x} = some {leanName x} ∧ {leanName x}.isProperList = true"
+    | k => s!"ρ.lookup {Cert.var x} = some ({kindValue (leanName x) k})"
+  -- what the types of the records say about their fields
+  let facts (xs : List Var) : List String := xs.flatMap fun x => recordFacts (leanName x) (kinds x)
   -- `∃ xs, parts`, without `∃` if there is no name
   let exists_ (xs : List Var) (parts : List String) : String :=
     let body := " ∧ ".intercalate parts
@@ -340,7 +395,8 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let outerPre := ((requires ++ inv).flatMap Term.vars).eraseDups.filter
     fun y => !lps.contains y && !gvars.contains y
   let pre := exists_ (lps.filter (!·.anonymous) ++ outerPre ++ gvars)
-    (cellsPre ++ isArg ++ outerPre.map inEnv ++ [conj kinds (requires ++ inv ++ gtypes)])
+    (cellsPre ++ isArg ++ outerPre.map inEnv ++ facts (lps ++ outerPre) ++
+      [conj kinds (requires ++ inv ++ gtypes)])
   -- `post`: as in `funSpec`, the result is named only if `ensures` names it
   let named := !unitResult || (sp.ensuresTerms.flatMap Term.vars).contains sp.result
   let outerPost := (sp.ensuresTerms.flatMap Term.vars).eraseDups.filter
@@ -351,9 +407,11 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let μpost := if fr.isEmpty then "_" else "μ"
   let post := if named then
       s!"fun _ {μpost} res {μ'} => {exists_ (outerPost ++ [sp.result] ++ gvars)
-        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result, conj kinds (gtypes ++ sp.ensuresTerms)])}"
+        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result] ++
+          facts (outerPost ++ [sp.result]) ++ [conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else s!"fun _ {μpost} _ {μ'} => {exists_ (outerPost ++ gvars)
-      (cellsPost ++ fr ++ outerPost.map inEnv ++ [conj kinds (gtypes ++ sp.ensuresTerms)])}"
+      (cellsPost ++ fr ++ outerPost.map inEnv ++ facts outerPost ++
+        [conj kinds (gtypes ++ sp.ensuresTerms)])}"
   -- `ρ` is named only if it is read
   let env := if outerPre.isEmpty && outerPost.isEmpty then "_" else "ρ"
   s!"fun {env} => \{
@@ -531,10 +589,13 @@ def defaultProof (xs : List Var) (simps : String) (kinds : Var → Kind := fun _
     | _ => ((List.range xs.length).map (s!"va{·}"), (List.range xs.length).map (s!"hva{·}"))
   -- a boolean or a list parameter: one case for each of its values
   -- (after `subst`, a list has the name of the argument: `va`)
-  let cases := (xs.zip vs).filterMap fun (x, v) => match kinds x with
-    | .int => none
-    | .bool => some s!"\n  cases {leanName x}"
-    | .list => some s!"\n  cases {v}"
+  -- (a record has a Lean name per field: each boolean or list field gets its cases)
+  let cases := (xs.zip vs).flatMap fun (x, v) => match kinds x with
+    | .int => []
+    | .bool => [s!"\n  cases {leanName x}"]
+    | .list => [s!"\n  cases {v}"]
+    | k => (kindNames (leanName x) k).filterMap fun (m, k) =>
+      if k == .int then none else some s!"\n  cases {m}"
   -- `simp` also simplifies `hpre`, so that `omega` sees the bounds of the types, such as
   -- `isSInt32 a`. With cases, each case also puts a value in `hpre`.
   let simp := if cases.isEmpty then s!"simp [{simps}] at hpre ⊢"
@@ -542,7 +603,7 @@ def defaultProof (xs : List Var) (simps : String) (kinds : Var → Kind := fun _
   -- a list parameter: the goals are about its tail too (`split_lists`)
   let last := if xs.any (kinds · == .list) then "split_lists"
     else if loops then "split_subst_omega" else "split_omega"
-  s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate ((xs.filter (!·.anonymous)).map leanName ++ gvars.map leanName ++ hgs ++ hs)}, hpre⟩
+  s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate ((xs.filter (!·.anonymous)).flatMap (fun x => (kindNames (leanName x) (kinds x)).map (·.1)) ++ gvars.map leanName ++ hgs ++ hs)}, hpre⟩
   subst {" ".intercalate hs}{String.join cases}
   {simp}
   all_goals {last}"

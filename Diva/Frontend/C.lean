@@ -122,7 +122,8 @@ structure Annot where
 inductive CType where
   | int (t : IntType)
   | array
-  | struct
+  /-- A struct, with its type: the record of the types of its fields. -/
+  | struct (ty : Src.Ty)
 
 /-- A local or a global array: its name in the core language, and its type. -/
 structure Local where
@@ -366,8 +367,8 @@ def deref (t : Json) (x : String) : Src.LExpr :=
 
 /-! ## Structs
 
-A struct is a tuple of its fields, as in the OCaml frontend: `{1, 2}` is `%2 [1; 2]`.
-`p.y = v;` is `let p = %2 [p.x; v]`. -/
+A struct is the record of its fields: `{1, 2}` is `{1; 2}`, and `p.y = v;` is
+`let p = {p with 1 = v}`. -/
 
 /-- The index of the field `id`, and the number of fields of its struct. -/
 def Env.field? (env : Env) (id : DeclId) : Option (Nat × Nat) :=
@@ -381,28 +382,28 @@ def member? (env : Env) (t : Json) : M (Nat × Nat) := do
   | some f => return f
   | none => unsupported t "this field"
 
+/-- The type of a value of the C type `ty`: a machine integer, or the record of the types
+    of the fields of a struct. -/
+partial def valueTy (env : Env) (ty : String) : Option Src.Ty :=
+  match intType? ty, env.structs.lookup ty with
+  | some t, _ => some (.machine t)
+  | none, some fs => return .record (← fs.mapM fun (_, fty) => valueTy env fty)
+  | none, none => none
+
 /-- The struct with the fields `vs`. -/
-def tuple (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
+def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
   let nil : Src.LExpr := ⟨.nil, .leaf (span t)⟩
   let l := vs.foldr (fun v l => node t (.cons v.expr l.expr) [v, l]) nil
-  node t (.ctor s!"%{vs.length}" l.expr) [l]
+  node t (.record l.expr) [l]
 
-/-- The field `i` of the struct `v` of `n` fields. The `assert false` cases never run. -/
-def fieldOf (t : Json) (v : Src.LExpr) (i n : Nat) : Src.LExpr :=
-  let bad := node t (.assert (.bool false)) []
-  let l : Src.LExpr := ⟨.var "%l", .leaf (span t)⟩
-  -- the element `j` of `%l`
-  let rec nth : Nat → Src.LExpr
-    | 0 => node t (.matchList l.expr bad.expr "%h" "_" (.var "%h")) [l, bad, ⟨.var "%h", .leaf (span t)⟩]
-    | j + 1 => let r := nth j; node t (.matchList l.expr bad.expr "_" "%l" r.expr) [l, bad, r]
-  let get := nth i
-  node t (.ctorCase v.expr s!"%{n}" "%l" get.expr bad.expr) [v, get, bad]
+/-- The field `i` of the struct `v`. -/
+def fieldOf (t : Json) (v : Src.LExpr) (i : Nat) : Src.LExpr := node t (.field v.expr i) [v]
 
 /-- The default value of the type `ty`: `0`, or a struct of zeros. -/
 partial def zeroOf (env : Env) (t : Json) (ty : String) : M Src.LExpr := do
   if (intType? ty).isSome then return int t 0
   match env.structs.lookup ty with
-  | some fs => return tuple t (← fs.mapM fun (_, fty) => zeroOf env t fty)
+  | some fs => return struct t (← fs.mapM fun (_, fty) => zeroOf env t fty)
   | none => unsupported t s!"the type `{ty}`"
 
 /-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
@@ -418,8 +419,9 @@ partial def memberPath (env : Env) (l : Json) : M (Json × List (Nat × Nat)) :=
 /-- The struct `v` with `f v.a.b` in place of `v.a.b`, for the fields `fs` of `memberPath`. -/
 def setPath (t : Json) (f : Src.LExpr → Src.LExpr) : List (Nat × Nat) → Src.LExpr → Src.LExpr
   | [], v => f v
-  | (i, n) :: fs, v => setPath t (fun s => tuple t ((List.range n).map fun j =>
-      if j == i then f (fieldOf t s j n) else fieldOf t s j n)) fs v
+  | (i, _) :: fs, v => setPath t (fun s =>
+      let w := f (fieldOf t s i)
+      node t (.setField s.expr i w.expr) [s, w]) fs v
 
 mutual
 
@@ -444,8 +446,8 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
   | "ConstantExpr", [a] => expr env a
   -- `e.a`, a field of the struct `e`
   | "MemberExpr", [a] =>
-    let (i, n) ← member? env t
-    return fieldOf t (← sexpr env a) i n
+    let (i, _) ← member? env t
+    return fieldOf t (← sexpr env a) i
   | "DeclRefExpr", [] =>
     match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
     | some x => return ⟨.var x, .leaf (span t)⟩
@@ -528,11 +530,11 @@ partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
     | some x => return ⟨.var x, .leaf (span t)⟩
     | none => unsupported t "this struct (only a local or a parameter)"
   | "MemberExpr", [a] =>
-    let (i, n) ← member? env t
-    return fieldOf t (← sexpr env a) i n
+    let (i, _) ← member? env t
+    return fieldOf t (← sexpr env a) i
   | "CallExpr", _ => call env t
   -- `{1, 2}`: clang gives every field, in order
-  | "InitListExpr", es => return tuple t (← es.mapM (value env))
+  | "InitListExpr", es => return struct t (← es.mapM (value env))
   | "ImplicitValueInitExpr", [] => zeroOf env t (qualType t)
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← sexpr env a) (← sexpr env b)
   | k, _ => unsupported t s!"this expression ({k})"
@@ -749,7 +751,8 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
       return ← array env d y n (← decls env' ds k)
     -- a struct: the value of the declaration, or zeros
     if (env.structs.lookup (qualType d)).isSome then
-      let rest ← decls { env with locals := (id, ⟨y, .struct⟩) :: env.locals } ds k
+      let ty := (valueTy env (qualType d)).getD .any
+      let rest ← decls { env with locals := (id, ⟨y, .struct ty⟩) :: env.locals } ds k
       let e ← match inner d with
         | [e] => sexpr env e
         | _ => zeroOf env d (qualType d)
@@ -817,7 +820,7 @@ def recCall (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => match l.ty with
     | .int t => .machine t
     | .array => .machine .int32
-    | .struct => .any
+    | .struct ty => ty
   let xs := ls.map (·.name)
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
@@ -1138,21 +1141,14 @@ def isStub (src : String) (t : Json) : Bool :=
   let text := String.Pos.Raw.extract src ⟨sp.start⟩ ⟨sp.stop⟩
   String.ofList (text.toList.filter (!·.isWhitespace)) == "{assert(0);}"
 
-/-- The type of a parameter: for the local, and for `analyze --entry` (a struct is a tuple).
+/-- The type of a parameter: for the local, for `prove` and for `analyze --entry`.
     A parameter `int a[]` or `int *a` is an array of `int`s, which the caller gives. -/
 partial def paramType (env : Env) (ty : String) : Option (CType × Src.Ty) :=
   if ty == "int *" || ty == "const int *" then some (.array, .any) else
-  match intType? ty, env.structs.lookup ty with
+  match intType? ty, valueTy env ty with
   | some t, _ => some (.int t, .machine t)
-  | none, some fs => do
-    let ts ← fs.mapM fun (_, fty) => (paramType env fty).map (·.2)
-    return (.struct, .tuple s!"%{ts.length}" ts)
+  | none, some ty => some (.struct ty, ty)
   | none, none => none
-
-/-- The type of a parameter for `prove`, which knows nothing of structs. -/
-def proveType : Src.Ty → Src.Ty
-  | .tuple .. => .any
-  | ty => ty
 
 /-- The C function `t` as `let f = fun x -> ... -> body` (`fun _` without parameters),
     with its parameter types keyed by the span of their `fun`. A stub (`isStub`) becomes
@@ -1164,13 +1160,10 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let some f := str t "name" | unsupported t "a function without a name"
   let resultType := ((qualType t).splitOn " (").headD ""
   let resultType := (globals.typedefs.lookup resultType).getD resultType
-  -- `prove` knows nothing of structs
   let result : Src.Ty ← if resultType == "void" then pure .unit else
-    match intType? resultType with
-    | some ty => pure (.machine ty)
-    | none =>
-      if (globals.structs.lookup resultType).isSome then pure .any
-      else unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
+    match valueTy globals resultType with
+    | some ty => pure ty
+    | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
   let params := (inner t).filter (kind · == "ParmVarDecl")
   let params ← params.mapM fun p => do
     let some ty := paramType globals (qualType p) | unsupported p s!"the type `{qualType p}`"
@@ -1213,7 +1206,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
     bareLoops := rec_.bareLoops,
-    params := if types.isEmpty then [Ty.unit] else types.map fun (_, ty) => proveType ty,
+    params := if types.isEmpty then [Ty.unit] else types.map (·.2),
     result := some result }
   let sp := span t
   let hint (s : Span) (x : String) (ty : Src.Ty) : TypeHint :=
