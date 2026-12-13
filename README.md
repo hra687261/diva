@@ -18,16 +18,17 @@ DIVA can:
 
 Contracts are written in a subset of [ACSL](https://frama-c.com/html/acsl.html)
 for C, a subset of [Gospel](https://ocaml-gospel.github.io/gospel/) for OCaml,
-and attributes of the crate `diva-contracts` for Rust.
+attributes of the crate [diva-contracts](frontend/rust/diva-contracts) for Rust, and
+[`//@` comments](frontend/go/contract.go) for Go.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400}}}%%
 flowchart TD
-  ml["<center>OCaml files</center>"] -- "OCaml frontend" --> core
-  c["<center>C files</center>"] -- "clang, <code>C.lean</code>" --> core
-  rs["<center>Rust files</center>"] -- "Rust frontend (syn)" --> core
-  go["<center>Go files</center>"] -- "Go frontend (go/types)" --> core
-  d["<center>DIVA file</center>"] -- "<code>Parser.lean</code>" --> core
+  ml["<center>OCaml files<br/>OCaml frontend</center>"] --> core
+  c["<center>C files<br/>clang, <code>C.lean</code></center>"] --> core
+  rs["<center>Rust files<br/>Rust frontend (syn)</center>"] --> core
+  go["<center>Go files<br/>Go frontend (go/types)</center>"] --> core
+  d["<center>DIVA file<br/><code>Parser.lean</code></center>"] --> core
   core["<center>Core program<br/><code>Ast.lean</code>, <code>Semantics.lean</code></center>"] --> run["<center>Interpreter<br/><code>run</code></center>"]
   core --> wp["<center>Deductive verification (WP)<br/><code>prove</code></center>"]
   core --> absint["<center>Abstract interpreter<br/><code>analyze</code>, <code>cert</code></center>"]
@@ -39,9 +40,10 @@ flowchart TD
   absint --> lean
   opt --> lean
   lean --> kernel["<center>Lean kernel</center>"]
-  %% invisible links to make the figure prettier: WP under the core program, and the Lean file between WP and the optimiser
+  %% invisible links to make the figure prettier: WP under the core program, the Lean file between WP and the optimiser, and the oracle next to the core program
   run ~~~ wp
   run ~~~ lean
+  ml & c & rs & go & d ~~~ oracle
 ```
 
 ## Build
@@ -353,6 +355,8 @@ A C or OCaml program may have several files. List them, in any order:
 diva c analyze main.c lib.c
 diva ocaml analyze main.ml lib.ml
 ```
+A Rust program is a crate: give its root file or its `Cargo.toml`.
+A Go program is one file for now.
 
 Or give the folder of the project's build description, and DIVA finds the files:
 
@@ -406,7 +410,7 @@ int inc(int x);
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)). An overflow is a failure, though OCaml wraps around, unless `--wrap` makes it wrap around |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
-| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert`, `prove`, `spec`, `synth` and `verify` on a one-file Go program (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels, recursion and global variables. Contracts: `//@ requires e` and `//@ ensures e` (`result`, or its name, is the result) before a function, `//@ invariant e` before a `for`. A stub (for `synth`) is a body that is only `panic(...)`. Overflows fail unless `--wrap` |
+| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert`, `prove`, `spec`, `synth` and `verify` on a one-file Go program (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels, recursion and global variables. Contracts ([contract.go](frontend/go/contract.go)): `//@ requires e` and `//@ ensures e` (`result`, or its name, is the result) before a function, `//@ invariant e` before a `for`. A stub (for `synth`) is a body that is only `panic(...)`. Overflows fail unless `--wrap` |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
@@ -433,7 +437,10 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   an OCaml frontend ([frontend/ocaml](frontend/ocaml)) that type-checks the file with
   the OCaml compiler and prints the core program as S-expressions (library functions are
   written in OCaml in [prelude.ml](frontend/ocaml/prelude.ml)), and a C frontend
-  ([C.lean](Diva/Frontend/C.lean)) that reads the typed tree of clang (`-ast-dump=json`).
+  ([C.lean](Diva/Frontend/C.lean)) that reads the typed tree of clang (`-ast-dump=json`),
+  a Rust frontend ([frontend/rust](frontend/rust)) that reads the crate with `syn`, and a
+  Go frontend ([frontend/go](frontend/go)) that type-checks the file with `go/types`. The
+  Rust and Go frontends print S-expressions too ([doc/sexp.md](doc/sexp.md)).
   In C, each `int` operation checks that its result fits in 32 bits, locals and loops
   are translated in continuation-passing style, and contracts are read by
   [Acsl.lean](Diva/Frontend/Acsl.lean). It supports functions on integers, with `if`, loops,
@@ -465,8 +472,9 @@ A result of DIVA is correct if the trusted parts are correct:
 - the semantics of the core language ([Ast.lean](Diva/Core/Ast.lean),
   [Semantics.lean](Diva/Core/Semantics.lean)), and the definitions used in the statements
   of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
-- the frontends, which translate OCaml, C, Rust, Go and their contracts (Gospel, ACSL) into
-  the core language ([frontend/](frontend), [Diva/Frontend/](Diva/Frontend));
+- the frontends, which translate OCaml, C, Rust, Go and their contracts (Gospel, ACSL,
+  `diva-contracts`, `//@` comments) into the core language ([frontend/](frontend),
+  [Diva/Frontend/](Diva/Frontend));
 - [Load.lean](Diva/Cli/Load.lean), which chooses the files of the program and runs the
   frontend on them;
 - the messages that say a result is proved

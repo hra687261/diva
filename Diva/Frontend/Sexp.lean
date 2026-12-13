@@ -260,7 +260,7 @@ def types (s : String) : Except String (List TypeHint) := do
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten
   | x => .error s!"`{x.text}` is not a program"
 
-/-- A term of a contract, as the Rust frontend writes it (`TERM`). -/
+/-- A term of a contract, as the Rust and Go frontends write it (`TERM`). -/
 partial def term : Sexp → Except String Src.Term
   | .list [.atom "int", n] => return .int (← int n)
   | .list [.atom "bool", .atom "true"] => return .bool true

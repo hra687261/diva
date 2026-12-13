@@ -1,7 +1,7 @@
 # Programs as S-expressions
 
-The OCaml and Rust frontends (`frontend/ocaml`, `frontend/rust`) print the program as
-S-expressions. `Diva/Frontend/Sexp.lean` reads them.
+The OCaml, Rust and Go frontends (`frontend/ocaml`, `frontend/rust`, `frontend/go`) print
+the program as S-expressions. `Diva/Frontend/Sexp.lean` reads them.
 
 ## Items
 
