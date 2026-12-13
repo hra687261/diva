@@ -118,18 +118,24 @@ structure Annot where
   /-- The invariants of the annotation. -/
   invariants : List Src.Term
 
-/-- The type of a local (integer, array of `int`s, or a struct). -/
+/-- A type of C, read once from clang's text of the type (`Env.cType?`). -/
 inductive CType where
   | int (t : IntType)
-  | array
-  /-- A struct, with its type: the record of the types of its fields. -/
-  | struct (ty : Src.Ty)
+  /-- An array of `int`s: `int[n]` has the length `some n`. A parameter `int a[]` or
+      `int *a` has the length `none`: the caller gives the array. -/
+  | array (len : Option Nat)
+  /-- A struct, by the name of its type (`struct point`, or `P` for
+      `typedef struct { ... } P`): the key of `Env.structs`. -/
+  | struct (name : String)
+  | void
+  deriving Inhabited, BEq
 
-/-- A field of a struct: the id of its declaration, its name, and its C type. -/
+/-- A field of a struct: the id of its declaration, its name, and its C type (`none` for a
+    type that DIVA doesn't support, such as a pointer). -/
 structure Field where
   id : DeclId
   name : String
-  ty : String
+  ty : Option CType
 
 /-- A local or a global array: its name in the core language, and its type. -/
 structure Local where
@@ -160,8 +166,9 @@ structure Env where
   annots : List Annot := []
   /-- The fields of each struct, in order, by struct type (`struct P`). -/
   structs : List (String × List Field) := []
-  /-- The type of each typedef, by its name (`qualType`). -/
-  typedefs : List (String × String) := []
+  /-- The type of each typedef, by its name. It is resolved where the typedef is declared,
+      so it never names a typedef. -/
+  typedefs : List (String × CType) := []
 -- TODO: list should probably be replaced by maps/patricia-trees
 
 /-- The operator of the C operator `op`, on `int`s. -/
@@ -345,6 +352,20 @@ def arrayLength (ty : String) : Option Nat :=
     ((ty.drop 4).dropEnd 1).toString.toNat?
   else none
 
+/-- The C type that clang writes `s`, such as `int`, `int[3]`, `struct point` or a typedef.
+    It is the one function that reads clang's text of a type. `struct S` is the struct `S`,
+    even before its fields are declared, as in `typedef struct S S; struct S { ... };`. -/
+def Env.cType? (env : Env) (s : String) : Option CType :=
+  if let some t := intType? s then some (.int t)
+  else if s == "void" then some .void
+  else if s == "int *" || s == "const int *" then some (.array none)
+  else if let some n := arrayLength s then some (.array (some n))
+  else if (env.structs.lookup s).isSome || s.startsWith "struct " then some (.struct s)
+  else env.typedefs.lookup s
+
+/-- The C type of the node `t` of clang's tree. -/
+def Env.typeOf? (env : Env) (t : Json) : Option CType := env.cType? (qualType t)
+
 /-- The name in the core language of the local array, global array, or array parameter
     that `t` refers to. In `a[i]`, clang writes `a` as a pointer to its first element
     (`ArrayToPointerDecay`). For an array parameter, `a` is the value of the parameter
@@ -356,7 +377,7 @@ partial def arrayLocal? (env : Env) (t : Json) : Option String :=
   | "ParenExpr", _, [a] => arrayLocal? env a
   | "DeclRefExpr", _, [] => do
     let l ← (refId? t).bind (List.lookup · env.locals)
-    if let .array := l.ty then some l.name else none
+    if let .array _ := l.ty then some l.name else none
   | _, _, _ => none
 
 /-- The name in the core language of the global variable that `t` refers to (`Env.refs`). -/
@@ -390,18 +411,20 @@ def member? (env : Env) (t : Json) : M (Nat × Nat) := do
 
 /-- The type of a value of the C type `ty`: a machine integer, or the record of the types
     of the fields of a struct. -/
-partial def valueTy (env : Env) (ty : String) : Option Src.Ty :=
-  match intType? ty, env.structs.lookup ty with
-  | some t, _ => some (.machine t)
-  | none, some fs => return .record (← fs.mapM fun f => valueTy env f.ty)
-  | none, none => none
+partial def valueTy (env : Env) : CType → Option Src.Ty
+  | .int t => some (.machine t)
+  | .struct s => do
+    let fs ← env.structs.lookup s
+    return .record (← fs.mapM fun f => f.ty.bind (valueTy env))
+  | .array _ | .void => none
 
 /-- The C type `ty`, as the contract reader needs it: a struct with its fields, or another
     type. -/
-partial def contractTy (env : Env) (ty : String) : Acsl.CTy :=
-  match env.structs.lookup ty with
-  | some fs => .struct (fs.map fun f => (f.name, contractTy env f.ty))
-  | none => .other
+partial def contractTy (env : Env) : CType → Acsl.CTy
+  | .struct s => match env.structs.lookup s with
+    | some fs => .struct (fs.map fun f => (f.name, (f.ty.map (contractTy env)).getD .other))
+    | none => .other
+  | _ => .other
 
 /-- The struct with the fields `vs`. -/
 def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
@@ -413,11 +436,14 @@ def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
 def fieldOf (t : Json) (v : Src.LExpr) (i : Nat) : Src.LExpr := node t (.field v.expr i) [v]
 
 /-- The default value of the type `ty`: `0`, or a struct of zeros. -/
-partial def zeroOf (env : Env) (t : Json) (ty : String) : M Src.LExpr := do
-  if (intType? ty).isSome then return int t 0
-  match env.structs.lookup ty with
-  | some fs => return struct t (← fs.mapM fun f => zeroOf env t f.ty)
-  | none => unsupported t s!"the type `{ty}`"
+partial def zeroOf (env : Env) (t : Json) : CType → M Src.LExpr
+  | .int _ => return int t 0
+  | .struct s => match env.structs.lookup s with
+    | some fs => return struct t (← fs.mapM fun f => match f.ty with
+      | some ty => zeroOf env t ty
+      | none => unsupported t s!"the type of the field `{f.name}`")
+    | none => unsupported t s!"the type `{s}`"
+  | _ => unsupported t s!"a value of this type (only integers and structs)"
 
 /-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
 partial def memberPath (env : Env) (l : Json) : M (Json × List (Nat × Nat)) := do
@@ -440,7 +466,7 @@ mutual
 
 /-- The expression `t`, of type `int` or `unsigned int`. `env` gives the names in scope. -/
 partial def expr (env : Env) (t : Json) : M Src.LExpr := do
-  let some ty := intType? (qualType t) | unsupported t s!"the type `{qualType t}`"
+  let some (.int ty) := env.typeOf? t | unsupported t s!"the type `{qualType t}`"
   -- a condition used as a value: `1` if it holds, else `0`
   if isCond t then return ite t (← cond env t) (int t 1) (int t 0)
   match kind t, inner t with
@@ -470,7 +496,9 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
       | none => unsupported t "this name"
   -- a conversion, implicit or written
   | "ImplicitCastExpr", [a] | "CStyleCastExpr", [a] =>
-    let src := intType? (qualType a)
+    let src := match env.typeOf? a with
+      | some (.int s) => some s
+      | _ => none
     match str t "castKind", src with
     | some "LValueToRValue", _ | some "NoOp", _ => expr env a
     | some "IntegralCast", some src => return convert env.checks t src ty (← expr env a)
@@ -548,13 +576,16 @@ partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
   | "CallExpr", _ => call env t
   -- `{1, 2}`: clang gives every field, in order
   | "InitListExpr", es => return struct t (← es.mapM (value env))
-  | "ImplicitValueInitExpr", [] => zeroOf env t (qualType t)
+  | "ImplicitValueInitExpr", [] =>
+    match env.typeOf? t with
+    | some ty => zeroOf env t ty
+    | none => unsupported t s!"the type `{qualType t}`"
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← sexpr env a) (← sexpr env b)
   | k, _ => unsupported t s!"this expression ({k})"
 
 /-- The expression `t`: a struct (`sexpr`) or an integer (`expr`). -/
 partial def value (env : Env) (t : Json) : M Src.LExpr :=
-  if (env.structs.lookup (qualType t)).isSome then sexpr env t else expr env t
+  if let some (.struct _) := env.typeOf? t then sexpr env t else expr env t
 
 /-- The condition `t` as a boolean: a comparison, `&&` and `||` (which compute their right
     side only if they need it), `!`, or an `int` that holds if it isn't `0`. -/
@@ -666,7 +697,7 @@ partial def local? (env : Env) (t : Json) : Option String :=
     `a[i]` of an array. -/
 def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := do
   let typeOf (ty : String) : S IntType := do
-    let some it := intType? ty | unsupported t s!"the type `{ty}`"
+    let some (.int it) := env.cType? ty | unsupported t s!"the type `{ty}`"
     return it
   -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
   -- `let x = f x in ...`. For a global variable `x`, it is `x := f !x; ...`. For `a[i]`, it
@@ -759,23 +790,24 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
     let some id := declId? d | unsupported d "a declaration without an id"
     let some x := str d "name" | unsupported d "a declaration without a name"
     let y ← fresh x
-    if let some n := arrayLength (qualType d) then
-      let env' := { env with locals := (id, ⟨y, .array⟩) :: env.locals }
-      return ← array env d y n (← decls env' ds k)
+    match env.typeOf? d with
+    | some (.array (some n)) =>
+      let env' := { env with locals := (id, ⟨y, .array (some n)⟩) :: env.locals }
+      array env d y n (← decls env' ds k)
     -- a struct: the value of the declaration, or zeros
-    if (env.structs.lookup (qualType d)).isSome then
-      let ty := (valueTy env (qualType d)).getD .any
-      let rest ← decls { env with locals := (id, ⟨y, .struct ty⟩) :: env.locals } ds k
+    | some (.struct s) =>
+      let rest ← decls { env with locals := (id, ⟨y, .struct s⟩) :: env.locals } ds k
       let e ← match inner d with
         | [e] => sexpr env e
-        | _ => zeroOf env d (qualType d)
+        | _ => zeroOf env d (.struct s)
       return letin d y e rest
-    let some ty := intType? (qualType d) | unsupported d s!"the type `{qualType d}`"
-    let rest ← decls { env with locals := (id, ⟨y, .int ty⟩) :: env.locals } ds k
-    let e ← match inner d with
-      | [e] => expr env e
-      | _ => pure (int d 0)
-    return letin d y e rest
+    | some (.int ty) =>
+      let rest ← decls { env with locals := (id, ⟨y, .int ty⟩) :: env.locals } ds k
+      let e ← match inner d with
+        | [e] => expr env e
+        | _ => pure (int d 0)
+      return letin d y e rest
+    | _ => unsupported d s!"the type `{qualType d}`"
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
 partial def assigned (t : Json) : List DeclId :=
@@ -828,12 +860,11 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
 
 /-- A recursive function `%loop` of the locals `xs`, and its call `%loop x y`. The types of
     its parameters are recorded. -/
-def recCall (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
+def recCall (env : Env) (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
   let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => match l.ty with
-    | .int t => .machine t
-    | .array => .machine .int32
-    | .struct ty => ty
+    | .array _ => .machine .int32
+    | ty => (valueTy env ty).getD .any
   let xs := ls.map (·.name)
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
@@ -977,7 +1008,7 @@ partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Opti
   let ls := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let xs := ls.map (·.name)
   let (kn, kfn, exit) ← join s xs (← k env)
-  let (ln, again) ← recCall s ls
+  let (ln, again) ← recCall env s ls
   invariantsOf env s ln
   let c ← match c with
     | some c => cond env c
@@ -994,7 +1025,7 @@ partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S Src.LExpr)
   let ls := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
   let xs := ls.map (·.name)
   let (kn, kfn, exit) ← join s xs (← k env)
-  let (ln, again) ← recCall s ls
+  let (ln, again) ← recCall env s ls
   invariantsOf env s ln
   let test :=ite s (← cond env c) again exit
   let body ← stmt (some ⟨exit, test⟩) env b fun _ => pure test
@@ -1156,12 +1187,12 @@ def isStub (src : String) (t : Json) : Bool :=
 
 /-- The type of a parameter: for the local, for `prove` and for `analyze --entry`.
     A parameter `int a[]` or `int *a` is an array of `int`s, which the caller gives. -/
-partial def paramType (env : Env) (ty : String) : Option (CType × Src.Ty) :=
-  if ty == "int *" || ty == "const int *" then some (.array, .any) else
-  match intType? ty, valueTy env ty with
-  | some t, _ => some (.int t, .machine t)
-  | none, some ty => some (.struct ty, ty)
-  | none, none => none
+def paramType (env : Env) (ty : CType) : Option (CType × Src.Ty) :=
+  match ty with
+  | .array none => some (ty, .any)
+  | .int t => some (ty, .machine t)
+  | .struct _ => (valueTy env ty).map (ty, ·)
+  | _ => none
 
 /-- The C function `t` as `let f = fun x -> ... -> body` (`fun _` without parameters),
     with its parameter types keyed by the span of their `fun`. A stub (`isStub`) becomes
@@ -1171,18 +1202,17 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     (globals : Env) (loops : List String) (t : Json) :
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do
   let some f := str t "name" | unsupported t "a function without a name"
-  let resultType := ((qualType t).splitOn " (").headD ""
-  let resultType := (globals.typedefs.lookup resultType).getD resultType
-  let result : Src.Ty ← if resultType == "void" then pure .unit else
-    match valueTy globals resultType with
-    | some ty => pure ty
+  -- the type of a function is `int (int, int)`: its result type comes first
+  let resultType := globals.cType? (((qualType t).splitOn " (").headD "")
+  let result : Src.Ty ← match resultType with
+    | some .void => pure .unit
+    | some ty => match valueTy globals ty with
+      | some ty => pure ty
+      | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
     | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
   let params := (inner t).filter (kind · == "ParmVarDecl")
-  -- the C type of each parameter, by name
-  let qualTypeOf (x : String) : String :=
-    ((params.find? (str · "name" == some x)).map qualType).getD ""
   let params ← params.mapM fun p => do
-    let some ty := paramType globals (qualType p) | unsupported p s!"the type `{qualType p}`"
+    let some ty := (globals.typeOf? p).bind (paramType globals) | unsupported p s!"the type `{qualType p}`"
     let some id := declId? p | unsupported p "a parameter without an id"
     let some x := str p "name" | unsupported p "a parameter without a name"
     return (id, x, ty)
@@ -1213,12 +1243,12 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
       -- the C types of the names, to read the fields of structs (`p.x`)
       let T : Acsl.Types := {
-        names := (Acsl.result, contractTy globals resultType) ::
-          params.map fun (_, x, _) => (x, contractTy globals (qualTypeOf x)) }
+        names := (Acsl.result, (resultType.map (contractTy globals)).getD .other) ::
+          params.map fun (_, x, (ty, _)) => (x, contractTy globals ty) }
       match Acsl.parse T f names text off with
       | .ok sp =>
         -- a `void` function gives no result
-        if resultType == "void" && (sp.ensures.flatMap (·.term.vars)).contains sp.result then
+        if resultType == some .void && (sp.ensures.flatMap (·.term.vars)).contains sp.result then
           throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
         pure (some sp)
       | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
@@ -1415,7 +1445,9 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
     for d in inner tu do
       if kind d == "TypedefDecl" then
         if let some x := str d "name" then
-          globals := { globals with typedefs := (x, qualType d) :: globals.typedefs }
+          -- its type, with the typedefs before it: C declares a type before its use
+          if let some ty := globals.typeOf? d then
+            globals := { globals with typedefs := (x, ty) :: globals.typedefs }
       let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
       if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
       -- `struct S { ... }` is the type `struct S`, and `typedef struct { ... } P` the type `P`
@@ -1425,7 +1457,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
           let id ← declId? f
           -- a field without a name keeps its place: the fields after it keep their index
           let x := (str f "name").getD ""
-          return ({ id := relocateId n id, name := x, ty := qualType f } : Field)
+          return ({ id := relocateId n id, name := x, ty := globals.typeOf? f } : Field)
       globals := { globals with structs := globals.structs ++ [(ty, fs)] }
   -- each `extern` declaration of a defined variable, in a file or in a header, names it
   for ((_, _, tu), n) in tus.zipIdx do
@@ -1434,10 +1466,11 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       let some id := declId? d | continue
       if kind d != "VarDecl" || str d "storageClass" != some "extern" || !defined.contains x then
         continue
-      if (arrayLength (qualType d)).isSome then
-        globals := { globals with locals := (relocateId n id, ⟨x, .array⟩) :: globals.locals }
-      else if (intType? (qualType d)).isSome then
-        globals := { globals with refs := (relocateId n id, x) :: globals.refs }
+      match globals.typeOf? d with
+      | some (.array (some n)) =>
+        globals := { globals with locals := (relocateId n id, ⟨x, .array (some n)⟩) :: globals.locals }
+      | some (.int _) => globals := { globals with refs := (relocateId n id, x) :: globals.refs }
+      | _ => pure ()
   for (base, d) in decls do
     -- a contract is in the file of its declaration
     prevEnd := max prevEnd base
@@ -1479,19 +1512,20 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
         continue
       if vars.any (·.1 == x) then throw (span d, s!"`{x}` is defined twice")
       -- an array: zeros, then the values of its list
-      if let some n := arrayLength (qualType d) then
+      match globals.typeOf? d with
+      | some (.array (some n)) =>
         let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
         vars := vars.push (x, Item.decl (.val x e.expr) none {}, e.loc)
-        globals := { globals with locals := (id, ⟨x, .array⟩) :: globals.locals }
+        globals := { globals with locals := (id, ⟨x, .array (some n)⟩) :: globals.locals }
       -- an integer: a ref
-      else if let some ty := intType? (qualType d) then
+      | some (.int ty) =>
         let v ← match inner d with
           | [e] => expr {} e
           | _ => pure (int d 0)
         let e := node d (.ref 0 v.expr) [v]
         vars := vars.push (x, Item.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
-      else unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
+      | _ => unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
     -- a struct: recorded above
     | "RecordDecl" =>
       if str d "tagUsed" != some "struct" then unsupported d "unions"
