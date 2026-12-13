@@ -22,7 +22,8 @@ open AbsDomain NumDomain
 /-- An abstract value, without function summaries (see `AVal`). One field per kind, since
     the values it describes may be of several kinds (in `let id x = x in id 1; id []`,
     `x` is an integer or a list). The fields after `record` describe the parts
-    of values. Only the unproved analysis uses them (`mem` ignores them). -/
+    of values. Only the unproved analysis uses them (`mem` ignores them), except
+    `fields`. -/
 structure Flat (A : Type) where
   int  : A      -- the integers it may be (`bot`: none)
   tt   : Bool   -- may be `true`
@@ -47,9 +48,16 @@ structure Flat (A : Type) where
   /-- The arguments `v` of the values `C v`, for the constructors `C` of `ctors`. A
       constructor without an entry may have any argument. -/
   args : List (Var × Flat A) := []
+  /-- The fields of the records it may be, if `record`: the `i`-th one describes the
+      field `i`. `none`: any fields. -/
+  fields : Option (List (Flat A)) := none
   /-- The lengths of the lists it may be (`bot` if it may be none). -/
   len : A
   deriving Inhabited
+
+/-- The fields of the records a `Flat` may be (`Flat.fields`): `some ws`, the field `i` is
+    described by `ws[i]`. `none`: any fields. -/
+abbrev Fields (A : Type) := Option (List (Flat A))
 
 namespace Flat
 
@@ -58,12 +66,12 @@ variable {A : Type} [NumDomain A]
 /-- No value at all. -/
 def bot : Flat A :=
   ⟨AbsDomain.bot, false, false, false, false, false, false, false, false, [], [], [], none, none,
-   [], AbsDomain.bot⟩
+   [], none, AbsDomain.bot⟩
 
 /-- Any value. -/
 def top : Flat A :=
   ⟨AbsDomain.top, true, true, true, true, true, true, true, true, [], [], [], none, none, [],
-   AbsDomain.top⟩
+   none, AbsDomain.top⟩
 
 def ofInt (i : A) : Flat A := { (bot : Flat A) with int := i }
 /-- A boolean that may be `true` (`t`) or `false` (`f`). -/
@@ -83,7 +91,7 @@ def joinBase (a b : Flat A) : Flat A :=
   ⟨AbsDomain.join a.int b.int, a.tt || b.tt, a.ff || b.ff, a.unit || b.unit,
    a.list || b.list, a.fn || b.fn, a.loc || b.loc, a.ctor || b.ctor, a.record || b.record,
    (a.refs ++ b.refs).eraseDups, (a.arrs ++ b.arrs).eraseDups, (a.ctors ++ b.ctors).eraseDups,
-   none, none, [], AbsDomain.join a.len b.len⟩
+   none, none, [], none, AbsDomain.join a.len b.len⟩
 
 /-
 The functions on the parts are recursive. Lean accepts their recursion only if they take
@@ -95,11 +103,11 @@ mutual
 
 /-- The values that `a` or `b` describe. -/
 def join : Flat A → Flat A → Flat A
-  | a@⟨_, _, _, _, la, _, _, xa, _, _, _, ta, ea, ia, aa, _⟩,
-    b@⟨_, _, _, _, lb, _, _, xb, _, _, _, tb, eb, ib, ab, _⟩ =>
+  | a@⟨_, _, _, _, la, _, _, xa, ra, _, _, ta, ea, ia, aa, fa, _⟩,
+    b@⟨_, _, _, _, lb, _, _, xb, rb, _, _, tb, eb, ib, ab, fb, _⟩ =>
     { joinBase a b with
       elem := joinElem la lb ea eb, items := joinItems la lb ia ib,
-      args := joinArgs xa xb ta tb aa ab }
+      args := joinArgs xa xb ta tb aa ab, fields := joinItems ra rb fa fb }
 termination_by structural a _ => a
 
 /-- The elements of the lists of `a` or `b`, from whether they may be lists (`la`, `lb`)
@@ -112,7 +120,8 @@ def joinElem : Bool → Bool → Option (Flat A) → Option (Flat A) → Option 
 termination_by structural _ _ ea _ => ea
 
 /-- The lists of `a` or `b` element by element: kept if both give them with the same
-    length, or if only one of them may be a list. -/
+    length, or if only one of them may be a list. The fields of records are joined the
+    same way, with `la` and `lb` saying whether `a` and `b` may be records. -/
 def joinItems : Bool → Bool → Option (List (Flat A)) → Option (List (Flat A)) →
     Option (List (Flat A))
   | _, _, some xs, some ys => if xs.length == ys.length then some (joinList xs ys) else none
@@ -144,7 +153,8 @@ end
 theorem join_eq (a b : Flat A) :
     a.join b = { joinBase a b with
       elem := joinElem a.list b.list a.elem b.elem, items := joinItems a.list b.list a.items b.items,
-      args := joinArgs a.ctor b.ctor a.ctors b.ctors a.args b.args } := by
+      args := joinArgs a.ctor b.ctor a.ctors b.ctors a.args b.args,
+      fields := joinItems a.record b.record a.fields b.fields } := by
   cases a
   cases b
   rfl
@@ -165,7 +175,8 @@ def meet (a b : Flat A) : Flat A :=
    common a.ctors b.ctors b.ctor ++ common b.ctors [] (a.ctor && !b.ctor),
    if a.list && b.list then (a.elem <|> b.elem) else none,
    if a.list && b.list then (a.items <|> b.items) else none,
-   if a.args.isEmpty then b.args else a.args, AbsDomain.meet a.len b.len⟩
+   if a.args.isEmpty then b.args else a.args,
+   if a.record && b.record then (a.fields <|> b.fields) else none, AbsDomain.meet a.len b.len⟩
 
 /-- `leq` without the parts of lists and of ADT values. -/
 def leqBase (a b : Flat A) : Bool :=
@@ -180,12 +191,14 @@ mutual
 
 /-- `a` describes no more values than `b`. A site or a constructor of `a` must be in
     `b`, unless `b` may be any array or ref (`loc`), or any constructor (`ctor`). The
-    parts of the lists and of the ADT values of `a` must be among those of `b`. -/
+    parts of the lists, of the ADT values and of the records of `a` must be among those
+    of `b`. -/
 def leq : Flat A → Flat A → Bool
-  | a@⟨_, _, _, _, la, _, _, _, _, _, _, ta, ea, ia, aa, na⟩,
-    b@⟨_, _, _, _, _, _, _, _, _, _, _, _, eb, ib, ab, nb⟩ =>
+  | a@⟨_, _, _, _, la, _, _, _, ra, _, _, ta, ea, ia, aa, fa, na⟩,
+    b@⟨_, _, _, _, _, _, _, _, _, _, _, _, eb, ib, ab, fb, nb⟩ =>
     leqBase a b && (!la || (AbsDomain.leq na nb && leqElem ea eb && leqItems ia ib)) &&
-      leqArgs ab aa && ta.all fun c => (aa.lookup c).isSome || (ab.lookup c).isNone
+      leqArgs ab aa && (ta.all fun c => (aa.lookup c).isSome || (ab.lookup c).isNone) &&
+      (!ra || leqItems fa fb)
 termination_by structural a _ => a
 
 def leqElem : Option (Flat A) → Option (Flat A) → Bool
@@ -218,12 +231,14 @@ end
 theorem leq_eq (a b : Flat A) :
     a.leq b = (leqBase a b &&
       (!a.list || (AbsDomain.leq a.len b.len && leqElem a.elem b.elem && leqItems a.items b.items)) &&
-      leqArgs b.args a.args && a.ctors.all fun c => (a.args.lookup c).isSome ||
-        (b.args.lookup c).isNone) := by
+      leqArgs b.args a.args && (a.ctors.all fun c => (a.args.lookup c).isSome ||
+        (b.args.lookup c).isNone) && (!a.record || leqItems a.fields b.fields)) := by
   cases a
   cases b
   rfl
 
+
+mutual
 
 /-- Concretisation: the values `a` describes. -/
 def mem (a : Flat A) : Value → Prop
@@ -235,7 +250,20 @@ def mem (a : Flat A) : Value → Prop
   | .clos .. => a.fn = true
   | .arr _ | .ref _ => a.loc = true
   | .ctor _ _ => a.ctor = true
-  | .record _ => a.record = true
+  | .record vs => a.record = true ∧ memFields a.fields vs
+termination_by structural v => v
+
+/-- The fields `vs` of a record are described by `fs`: by any fields if `fs` is `none`,
+    else `vs[i]` is in `ws[i]` for each `i`, where `fs = some ws`, and `vs` and `ws` have
+    the same length. -/
+def memFields : Fields A → List Value → Prop
+  | none, _ => True
+  | some [], [] => True
+  | some (w :: ws), v :: vs => w.mem v ∧ memFields (some ws) vs
+  | some _, _ => False
+termination_by structural _ vs => vs
+
+end
 
 theorem not_mem_bot {v : Value} : ¬ (bot : Flat A).mem v := by
   intro h
@@ -248,33 +276,221 @@ theorem mem_top (v : Value) : (top : Flat A).mem v := by
   cases v
   case int n => exact top_sound n
   case bool b => cases b <;> rfl
+  case record vs => simp [mem, memFields, top]
   all_goals rfl
 
-theorem mem_join_l {a b : Flat A} {v : Value} (h : a.mem v) : (a.join b).mem v := by
-  rw [join_eq]
-  cases v
-  case int n => exact join_sound_l h
-  case bool c => cases c <;> simp_all [mem, joinBase]
-  all_goals simp_all [mem, joinBase]
+/-- The record of the fields `vs` is in `a` if `a` may be a record with any fields. -/
+theorem mem_record_any {a : Flat A} {vs : List Value} (hr : a.record = true)
+    (hf : a.fields = none) : a.mem (.record vs) := by
+  simp [mem, memFields, hr, hf]
 
-theorem mem_join_r {a b : Flat A} {v : Value} (h : b.mem v) : (a.join b).mem v := by
-  rw [join_eq]
+theorem memFields_length {ws : List (Flat A)} {vs : List Value}
+    (h : memFields (some ws) vs) : ws.length = vs.length := by
+  induction ws generalizing vs with
+  | nil =>
+    cases vs with
+    | nil => rfl
+    | cons _ _ => simp [memFields] at h
+  | cons w ws ih =>
+    cases vs with
+    | nil => simp [memFields] at h
+    | cons v vs =>
+      simp only [memFields] at h
+      simp [ih h.2]
+
+/-- The field `i` of a record whose fields are described by `ws` is in `ws[i]`. -/
+theorem memFields_get {ws : List (Flat A)} {vs : List Value} {i : Nat} {v : Value}
+    (h : memFields (some ws) vs) (hv : vs[i]? = some v) : ∃ w, ws[i]? = some w ∧ w.mem v := by
+  induction ws generalizing vs i with
+  | nil =>
+    cases vs with
+    | nil => simp at hv
+    | cons _ _ => simp [memFields] at h
+  | cons w ws ih =>
+    cases vs with
+    | nil => simp at hv
+    | cons v' vs =>
+      simp only [memFields] at h
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hv
+        subst hv
+        exact ⟨w, rfl, h.1⟩
+      | succ i =>
+        simp only [List.getElem?_cons_succ] at hv ⊢
+        exact ih h.2 hv
+
+/-- Replacing the field `i` by a value in `w` keeps the fields described, with `ws[i]`
+    replaced by `w`. -/
+theorem memFields_set {ws : List (Flat A)} {vs : List Value} {i : Nat} {w : Flat A}
+    {v : Value} (h : memFields (some ws) vs) (hv : w.mem v) :
+    memFields (some (ws.set i w)) (vs.set i v) := by
+  induction ws generalizing vs i with
+  | nil =>
+    cases vs with
+    | nil => simp [memFields]
+    | cons _ _ => simp [memFields] at h
+  | cons w' ws ih =>
+    cases vs with
+    | nil => simp [memFields] at h
+    | cons v' vs =>
+      simp only [memFields] at h
+      cases i with
+      | zero => exact ⟨hv, h.2⟩
+      | succ i => exact ⟨h.1, ih h.2⟩
+
+mutual
+
+theorem mem_join_l {a b : Flat A} : {v : Value} → a.mem v → (a.join b).mem v
+  | .int _, h => by
+    rw [join_eq]
+    exact join_sound_l h
+  | .bool c, h => by
+    rw [join_eq]
+    cases c <;> simp_all [mem, joinBase]
+  | .unit, h | .nil, h | .cons _ _, h | .clos .., h | .arr _, h | .ref _, h | .ctor _ _, h => by
+    rw [join_eq]
+    simp_all [mem, joinBase]
+  | .record vs, h => by
+    rw [join_eq]
+    simp only [mem] at h ⊢
+    obtain ⟨hr, hf⟩ := h
+    refine ⟨by simp [joinBase, hr], ?_⟩
+    -- the fields: those of `a` if `b` may not be a record
+    cases hfa : a.fields with
+    | none =>
+      -- `a` may have any fields, so the join too
+      cases b.fields <;> simp [joinItems, hr, memFields]
+    | some xs =>
+      rw [hfa] at hf
+      cases hfb : b.fields with
+      | none =>
+        cases b.record
+        case false => simpa [joinItems] using hf
+        case true => simp [joinItems, memFields]
+      | some ys =>
+        simp only [joinItems]
+        split
+        next hl => exact fields_join_l hf (by simpa using hl)
+        next => simp [memFields]
+
+/-- The fields `vs` are described by `xs`, so they are by `xs` joined with `ys`. -/
+theorem fields_join_l : {xs ys : List (Flat A)} → {vs : List Value} →
+    memFields (some xs) vs → xs.length = ys.length → memFields (some (joinList xs ys)) vs
+  | x :: xs, y :: ys, v :: vs, h, hl => by
+    simp only [memFields, joinList] at h ⊢
+    exact ⟨mem_join_l h.1, fields_join_l h.2 (by simpa using hl)⟩
+  | [], [], [], _, _ => by simp [memFields, joinList]
+  | [], _ :: _, _, _, hl | _ :: _, [], _, _, hl => by simp at hl
+  | [], [], _ :: _, h, _ | _ :: _, _ :: _, [], h, _ => by simp [memFields] at h
+
+end
+
+mutual
+
+theorem mem_join_r {a b : Flat A} : {v : Value} → b.mem v → (a.join b).mem v
+  | .int _, h => by
+    rw [join_eq]
+    exact join_sound_r h
+  | .bool c, h => by
+    rw [join_eq]
+    cases c <;> simp_all [mem, joinBase]
+  | .unit, h | .nil, h | .cons _ _, h | .clos .., h | .arr _, h | .ref _, h | .ctor _ _, h => by
+    rw [join_eq]
+    simp_all [mem, joinBase]
+  | .record vs, h => by
+    rw [join_eq]
+    simp only [mem] at h ⊢
+    obtain ⟨hr, hf⟩ := h
+    refine ⟨by simp [joinBase, hr], ?_⟩
+    -- the fields: those of `b` if `a` may not be a record
+    cases hfb : b.fields with
+    | none =>
+      -- `b` may have any fields, so the join too
+      cases a.fields <;> simp [joinItems, hr, memFields]
+    | some ys =>
+      rw [hfb] at hf
+      cases hfa : a.fields with
+      | none =>
+        cases a.record
+        case false => simpa [joinItems] using hf
+        case true => simp [joinItems, memFields]
+      | some xs =>
+        simp only [joinItems]
+        split
+        next hl => exact fields_join_r hf (by simpa using hl)
+        next => simp [memFields]
+
+/-- The fields `vs` are described by `ys`, so they are by `xs` joined with `ys`. -/
+theorem fields_join_r : {xs ys : List (Flat A)} → {vs : List Value} →
+    memFields (some ys) vs → xs.length = ys.length → memFields (some (joinList xs ys)) vs
+  | x :: xs, y :: ys, v :: vs, h, hl => by
+    simp only [memFields, joinList] at h ⊢
+    exact ⟨mem_join_r h.1, fields_join_r h.2 (by simpa using hl)⟩
+  | [], [], [], _, _ => by simp [memFields, joinList]
+  | [], _ :: _, _, _, hl | _ :: _, [], _, _, hl => by simp at hl
+  | [], [], _ :: _, h, _ | _ :: _, _ :: _, [], h, _ => by simp [memFields] at h
+
+end
+
+/-- `items` doesn't change the values that `a` describes. -/
+theorem mem_items {a : Flat A} {is : Option (List (Flat A))} {v : Value} (h : a.mem v) :
+    ({ a with items := is } : Flat A).mem v := by
   cases v
-  case int n => exact join_sound_r h
-  case bool c => cases c <;> simp_all [mem, joinBase]
-  all_goals simp_all [mem, joinBase]
+  case bool c => cases c <;> exact h
+  all_goals exact h
 
 /-- `a ≤ b` gives `a.int ≤ b.int`. -/
 theorem leq_int {a b : Flat A} (hl : a.leq b = true) : AbsDomain.leq a.int b.int = true := by
   simp only [leq_eq, leqBase, Bool.and_eq_true] at hl
   simp_all
 
-theorem mem_leq {a b : Flat A} {v : Value} (h : a.mem v) (hl : a.leq b = true) : b.mem v := by
-  cases v
-  case int n => exact leq_sound h (leq_int hl)
-  all_goals simp only [leq_eq, leqBase, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hl
-  case bool c => cases c <;> simp_all [mem]
-  all_goals simp_all [mem]
+/-- `a ≤ b`, when `a` may be a record: `b` may be a record, with fields that describe
+    those of `a`. -/
+theorem leq_record {a b : Flat A} (hl : a.leq b = true) (hr : a.record = true) :
+    b.record = true ∧ leqItems a.fields b.fields = true := by
+  simp only [leq_eq, leqBase, hr, Bool.and_eq_true, Bool.not_true, Bool.false_or] at hl
+  refine ⟨?_, hl.2⟩
+  simp_all
+
+mutual
+
+theorem mem_leq {a b : Flat A} : {v : Value} → a.mem v → a.leq b = true → b.mem v
+  | .int _, h, hl => leq_sound h (leq_int hl)
+  | .bool c, h, hl => by
+    simp only [leq_eq, leqBase, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hl
+    cases c <;> simp_all [mem]
+  | .unit, h, hl | .nil, h, hl | .cons _ _, h, hl | .clos .., h, hl | .arr _, h, hl
+  | .ref _, h, hl | .ctor _ _, h, hl => by
+    simp only [leq_eq, leqBase, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hl
+    simp_all [mem]
+  | .record vs, h, hl => by
+    simp only [mem] at h ⊢
+    obtain ⟨hr, hf⟩ := h
+    obtain ⟨hbr, hfl⟩ := leq_record hl hr
+    refine ⟨hbr, ?_⟩
+    cases hfb : b.fields with
+    | none => simp [memFields]
+    | some ys =>
+      cases hfa : a.fields with
+      | none => simp [hfa, hfb, leqItems] at hfl
+      | some xs =>
+        rw [hfa, hfb] at hfl
+        rw [hfa] at hf
+        exact fields_leq hf hfl
+
+/-- The fields `vs` are described by `xs`, so they are by `ys` if `xs ≤ ys`. -/
+theorem fields_leq : {xs ys : List (Flat A)} → {vs : List Value} →
+    memFields (some xs) vs → leqItems (some xs) (some ys) = true → memFields (some ys) vs
+  | x :: xs, y :: ys, v :: vs, h, hl => by
+    simp only [memFields] at h ⊢
+    simp only [leqItems, leqList, Bool.and_eq_true] at hl
+    exact ⟨mem_leq h.1 hl.1, fields_leq h.2 (by simpa [leqItems] using hl.2)⟩
+  | [], [], [], _, _ => by simp [memFields]
+  | [], _ :: _, _, _, hl | _ :: _, [], _, _, hl => by simp [leqItems, leqList] at hl
+  | [], [], _ :: _, h, _ | _ :: _, _ :: _, [], h, _ => by simp [memFields] at h
+
+end
 
 /-- `a` describes no more values than `b`. -/
 def sub (a b : Flat A) : Prop := ∀ v, a.mem v → b.mem v
@@ -327,12 +543,14 @@ theorem mem_bools {p : Bool × Bool} {P : Prop} [Decidable P]
     (h : (P → p.1 = true) ∧ (¬ P → p.2 = true)) :
     (bools p.1 p.2 : Flat A).mem (.bool (decide P)) := by
   by_cases hP : P
-  · simp [mem, bools, hP, h.1 hP]
-  · simp [mem, bools, hP, h.2 hP]
+  · rw [decide_eq_true hP]
+    exact h.1 hP
+  · rw [decide_eq_false hP]
+    exact h.2 hP
 
 /-- `a` printed, with its parts down to `n` levels: `list of e (length l)` (without `l` if
-    it is any length), `[a; b]` for lists of a known length, `(a, b)` for a tuple, and
-    `C x` for a constructor with its argument. -/
+    it is any length), `[a; b]` for lists of a known length, `(a, b)` for a tuple,
+    `C x` for a constructor with its argument, and `{a; b}` for a record with known fields. -/
 def str [ToString A] : Nat → Flat A → String
   | n, a =>
     if top.leq a then "⊤" else
@@ -363,7 +581,10 @@ def str [ToString A] : Nat → Flat A → String
       (if a.unit then ["()"] else []) ++ lists ++
       (if a.fn then ["fun"] else []) ++ (if a.loc then ["loc"] else []) ++
       (if a.ctor then ["ctor"] else []) ++
-      (if a.record then ["record"] else []) ++
+      (match a.record, a.fields with
+        | false, _ => []
+        | true, none => ["record"]
+        | true, some ws => [s!"\{{"; ".intercalate (ws.map sub)}}"]) ++
       a.refs.map (s!"ref !{·}") ++ a.arrs.map (s!"array !{·}") ++ a.ctors.map tag
     if parts.isEmpty then "⊥" else " | ".intercalate parts
 

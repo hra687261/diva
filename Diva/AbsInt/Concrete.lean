@@ -221,7 +221,7 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
     split
     next hpre =>
       cases h with
-      | flat h => exact .flat (Flat.mem_join_l h)
+      | flat h => exact .flat (Flat.mem_items (Flat.mem_join_l h))
       | list hE hm hn => exact mem_elems_l hE hm hn
       | sum H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
         -- The closure is described by `a`'s summary `S`. We show that it is also
@@ -236,10 +236,10 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
         intro h
         simp only [Bool.or_eq_false_iff] at h
         exact hF h.1
-    next => exact .flat (Flat.mem_join_l (mem_flat h))
+    next => exact .flat (Flat.mem_items (Flat.mem_join_l (mem_flat h)))
   next S hS hT =>
     cases h with
-    | flat h => exact .flat (Flat.mem_join_l h)
+    | flat h => exact .flat (Flat.mem_items (Flat.mem_join_l h))
     | list hE hm hn => exact mem_elems_l hE hm hn
     | sum H σ G hS' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept
@@ -247,7 +247,7 @@ theorem mem_join_l {a b : AVal A} {v : Value} (h : a.mem v) : (a.join b).mem v :
       exact .sum (σm := fun _ => σ) H σ G hS' hP hPs hR hF hd hB hchk hgrp (by simp) (by simp) (by simp) (by simp)
   next _ _ hS =>
     cases h with
-    | flat h => exact .flat (Flat.mem_join_l h)
+    | flat h => exact .flat (Flat.mem_items (Flat.mem_join_l h))
     | list hE hm hn => exact mem_elems_l hE hm hn
     | sum _ _ _ hS' =>
       -- `a` has no summary
@@ -262,7 +262,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
     next hpre =>
       simp only [Bool.and_eq_true] at hpre
       cases h with
-      | flat h => exact .flat (Flat.mem_join_r h)
+      | flat h => exact .flat (Flat.mem_items (Flat.mem_join_r h))
       | list hE hm hn => exact mem_elems_r hE hm hn
       | sum H σ G hT' hP hPs hR hF hd hB hchk hgrp =>
         -- The closure is described by `b`'s summary `T`. We show that it is also
@@ -280,10 +280,10 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
         intro h
         simp only [Bool.or_eq_false_iff] at h
         exact hF h.2
-    next => exact .flat (Flat.mem_join_r (mem_flat h))
+    next => exact .flat (Flat.mem_items (Flat.mem_join_r (mem_flat h)))
   next S hS hT =>
     cases h with
-    | flat h => exact .flat (Flat.mem_join_r h)
+    | flat h => exact .flat (Flat.mem_items (Flat.mem_join_r h))
     | list hE hm hn => exact mem_elems_r hE hm hn
     | sum _ _ _ hT' =>
       -- `b` has no summary
@@ -291,7 +291,7 @@ theorem mem_join_r {a b : AVal A} {v : Value} (h : b.mem v) : (a.join b).mem v :
       cases hT'
   next =>
     cases h with
-    | flat h => exact .flat (Flat.mem_join_r h)
+    | flat h => exact .flat (Flat.mem_items (Flat.mem_join_r h))
     | list hE hm hn => exact mem_elems_r hE hm hn
     | sum H σ G hT' hP hPs hR hF hd hB hchk hgrp =>
       -- the summary is kept

@@ -371,6 +371,17 @@ def AVal.ctorPart [NumDomain A] (a : AVal A) : Flat A :=
 /-- `a` is only values `C v`. -/
 def AVal.ctorsOnly [NumDomain A] (a : AVal A) : Bool := a.flat.leq a.ctorPart
 
+/-- The records whose fields are described by `fs` (`Flat.fields`). -/
+def AVal.recordOf [NumDomain A] (fs : Fields A) : AVal A :=
+  AVal.ofFlat { Flat.bot with record := true, fields := fs }
+
+/-- `a` may only be records with known fields, and more than `i` of them. -/
+def AVal.hasField [NumDomain A] (a : AVal A) (i : Nat) : Bool :=
+  a.within { Flat.bot with record := true } &&
+    match a.fields with
+    | some ws => decide (i < ws.length)
+    | none => false
+
 /-- `a` may be a value `c v`. -/
 def AVal.mayBeCtor [NumDomain A] (a : AVal A) (c : Var) : Bool := a.ctor || a.ctors.contains c
 
@@ -616,8 +627,17 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
         (if vs.mayBeOtherCtor c then some (aevalM opt ext H (σ.bind s (vs.withoutCtor c)) m)
          else none)
     else AVal.top
-  -- records: not analyzed yet
-  | .record _ | .field _ _ | .setField _ _ _ => AVal.top
+  -- records: the fields of `record e` are known if `e` is a list written element by
+  -- element (`fieldsM`)
+  | .record e =>
+    AVal.recordOf (fieldsM opt ext H σ e)
+  | .field e i =>
+    match (aevalM opt ext H σ e).fields with
+    | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
+    | none => AVal.top
+  | .setField e i v =>
+    let x := (aevalM opt ext H σ v).flat
+    AVal.recordOf ((aevalM opt ext H σ e).fields.map (·.set i x))
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
@@ -749,8 +769,13 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
         (vs.mayBeCtor c && mayFailM opt ext H (hitEnv σ s vs c x) h) ||
         (vs.mayBeOtherCtor c && mayFailM opt ext H (σ.bind s (vs.withoutCtor c)) m)
     else true
-  -- records: not analyzed yet
-  | .record _ | .field _ _ | .setField _ _ _ => true
+  -- records: `record e` fails if `e` isn't written element by element (`fieldsM`): `e`
+  -- may not be a list. `e.i` and `{e with i = v}` fail if `e` may not be a record with
+  -- more than `i` fields.
+  | .record e => mayFailM opt ext H σ e || (fieldsM opt ext H σ e).isNone
+  | .field e i => mayFailM opt ext H σ e || !(aevalM opt ext H σ e).hasField i
+  | .setField e i v =>
+    mayFailM opt ext H σ e || mayFailM opt ext H σ v || !(aevalM opt ext H σ e).hasField i
 
 /-- The exceptions `e` may raise, as values `C v` (only with `ext`, see `aevalM`). -/
 def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
@@ -820,6 +845,13 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b
   | .record b | .field b _ => raisesM opt ext H σ b
 
+
+/-- The fields of `record e`, one per element of `e`, if `e` is written
+    `a :: b :: ... :: []`. -/
+def fieldsM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Fields A
+  | .nil => some []
+  | .cons a b => (fieldsM opt ext H σ b).map ((aevalM opt ext H σ a).flat :: ·)
+  | _ => none
 
 /-- `bodyInfo` for each function of the chain `e` of a group (`Expr.group`), with the
     functions of the group bound as in `σ`. -/

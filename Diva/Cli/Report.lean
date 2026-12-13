@@ -360,12 +360,21 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
       (if vs.mayBeCtor c then [.part D (hitEnv σ s vs c x) h (l.kid 1) call] else []) ++
       (if vs.mayBeOtherCtor c then [.part D (σ.bind s (vs.withoutCtor c)) m (l.kid 2) call]
        else [])
-  -- records: the analysis doesn't describe them yet (as in `mayFailExt`)
-  | σ, e@(.record a), l | σ, e@(.field a _), l =>
-    [.part D σ a (l.kid 0) call, .msgs [msg l s!"{snippet code e l}: records are not analyzed yet"]]
-  | σ, e@(.setField a _ v), l =>
+  -- records (as in `mayFailExt`)
+  | σ, e@(.record a), l =>
+    [.part D σ a (l.kid 0) call,
+     .msgs (if (fieldsM false true H σ a).isSome then []
+       else [msg l s!"{snippet code e l}: the fields are not a list written element by element"])]
+  | σ, e@(.field a i), l =>
+    let va := aevalExt H σ a
+    [.part D σ a (l.kid 0) call,
+     .msgs (if va.hasField i then []
+       else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
+  | σ, e@(.setField a i v), l =>
+    let va := aevalExt H σ a
     [.part D σ a (l.kid 0) call, .part D σ v (l.kid 1) call,
-     .msgs [msg l s!"{snippet code e l}: records are not analyzed yet"]]
+     .msgs (if va.hasField i then []
+       else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
 where
   /-- `m`, after the position of `l` if `place` prints one. -/
   msg (l : Loc) (m : String) (kind : MsgKind := .other) : Msg := atSpan l.span m kind

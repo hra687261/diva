@@ -218,13 +218,14 @@ def constsOf : Expr → List Int
     constsOf c ++ constsOf t ++ constsOf e
   | .bool _ | .unit | .var _ | .nil => []
 
-/-- `a`, where each part inside that is `bot` (list elements, constructor arguments) becomes
+/-- `a`, where each part inside that is `bot` (list elements, constructor arguments, record fields) becomes
     any value. -/
 partial def Flat.fill (a : Flat A) : Flat A :=
   let isBot (x : Flat A) := x.leq Flat.bot
   { a with
     elem := a.elem.bind fun x => if isBot x then none else some x.fill
     items := a.items.bind fun xs => if xs.any isBot then none else some (xs.map Flat.fill)
+    fields := a.fields.bind fun xs => if xs.any isBot then none else some (xs.map Flat.fill)
     args := a.args.filterMap fun (c, x) => if isBot x then none else some (c, x.fill) }
 
 /-- Widening with the thresholds `ts` (`NumDomain.widenWith`). If `a` is `bot`: `b`. Inside,
@@ -246,6 +247,11 @@ partial def Flat.widenWith (ts : List Int) (a b : Flat A) : Flat A :=
           if xs.length == ys.length then some ((xs.zip ys).map fun (x, y) => part x y)
           else none
         | _, _ => none
+      fields := match a.fields, j.fields with
+        | some xs, some ys =>
+          if xs.length == ys.length then some ((xs.zip ys).map fun (x, y) => part x y)
+          else none
+        | _, _ => none
       args := a.args.filterMap fun (c, x) => (j.args.lookup c).map fun y => (c, part x y) }
 
 /-- Narrowing (`NumDomain.narrow`): `b`, without the parts that `a` doesn't have. -/
@@ -257,6 +263,10 @@ partial def Flat.narrow (ts : List Int) (a b : Flat A) : Flat A :=
       | some x, some y => some (x.narrow ts y)
       | _, _ => none
     items := match a.items, b.items with
+      | some xs, some ys =>
+        if xs.length == ys.length then some ((xs.zip ys).map fun (x, y) => x.narrow ts y) else none
+      | _, _ => none
+    fields := match a.fields, b.fields with
       | some xs, some ys =>
         if xs.length == ys.length then some ((xs.zip ys).map fun (x, y) => x.narrow ts y) else none
       | _, _ => none

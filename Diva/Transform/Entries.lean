@@ -37,8 +37,8 @@ partial def flat [Inhabited A] : Ty → Flat A
       elem := some elem
       len := const ws.length }
     { Flat.bot with ctors := [tag], args := [(tag, comps)] }
-  -- a record: the analysis doesn't describe its fields yet
-  | .record _ => { Flat.bot with record := true }
+  -- a record: each field gets the values of its type
+  | .record ts => { Flat.bot with record := true, fields := some (ts.map flat) }
   | .variant cs =>
     { Flat.bot with
       ctors := cs.map (·.1)

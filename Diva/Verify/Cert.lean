@@ -85,11 +85,14 @@ def iunion (u : ItvUnion) : String :=
     s!"⟨{itv u.hull}, [{gaps}]⟩"
 
 /-- `a` as a Lean term of type `Flat ItvUnion`. The sites (`refs`, `arrs`) are printed only
-    if there are some, and `record` only if it is `true`. -/
-def flat (a : Flat ItvUnion) : String :=
+    if there are some, `record` only if it is `true`, and `fields` only if they are known. -/
+partial def flat (a : Flat ItvUnion) : String :=
+  let fields := match a.fields with
+    | some ws => s!", fields := some [{", ".intercalate (ws.map flat)}]"
+    | none => ""
   let more := (if a.refs.isEmpty then "" else s!", refs := {a.refs}") ++
     (if a.arrs.isEmpty then "" else s!", arrs := {a.arrs}") ++
-    (if a.record then ", record := true" else "")
+    (if a.record then ", record := true" else "") ++ fields
   s!"\{ int := {iunion a.int}, tt := {a.tt}, ff := {a.ff}, unit := {a.unit}, " ++
   s!"list := {a.list}, fn := {a.fn}, loc := {a.loc}, ctor := {a.ctor}{more}, " ++
   s!"len := {iunion a.len} }"

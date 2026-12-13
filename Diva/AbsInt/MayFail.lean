@@ -173,6 +173,28 @@ theorem mayFailAfter_true {H : Hints A} {σ : AEnv A} (r : Expr)
     simpa [Expr.group] using h
   all_goals simp only [mayFailAfterM]
 
+/-- If `a.hasField i`, a value of `a` is a record with more than `i` fields. -/
+theorem hasField_mem {a : AVal A} {v : Value} {i : Nat} (hf : a.hasField i = true)
+    (h : a.mem v) : ∃ vs, v = .record vs ∧ i < vs.length := by
+  simp only [AVal.hasField, Bool.and_eq_true] at hf
+  obtain ⟨hw, hfs⟩ := hf
+  -- `a` describes only records
+  have hk := within_mem hw h
+  cases v
+  case record vs =>
+    have hm := AVal.mem_record h
+    simp only [Flat.mem] at hm
+    cases hfa : a.fields with
+    | none => simp [hfa] at hfs
+    | some ws =>
+      rw [hfa] at hm hfs
+      have hl := Flat.memFields_length hm.2
+      simp only [decide_eq_true_eq] at hfs
+      exact ⟨vs, rfl, by omega⟩
+  case int n => exact absurd hk (bot_sound n)
+  case bool b => cases b <;> simp [Flat.mem, Flat.bot] at hk
+  all_goals simp [Flat.mem, Flat.bot] at hk
+
 theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
     ∀ {H : Hints A} {σ : AEnv A} {k : Err}, σ.Describes ρ → σ.Bound ρ → r = .err k →
@@ -308,6 +330,54 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
     rw [mayFail, mayFailM_letand]
     exact mayFailAfter_true rest (by simpa [Expr.group] using ih2 hd hb hr)
+  | record he =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    refine Or.inr ?_
+    -- if `fieldsM` knows the fields, `e` gives a list, and `record` doesn't fail
+    cases hfs : fieldsM false false H σ _ with
+    | none => rfl
+    | some ws =>
+      have hm := fieldsM_sound (H := H) hσ hB he
+      rw [hfs] at hm
+      obtain ⟨vs, hl, _⟩ := hm
+      simp [recordV, hl] at hr
+  | recordErr _ ih =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    exact Or.inl (ih hσ hB hr)
+  | field he =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true, Bool.not_eq_true']
+    refine Or.inr ?_
+    -- if `e` has the field, reading it doesn't fail
+    cases hf : (aevalM false false H σ _).hasField _ with
+    | false => rfl
+    | true =>
+      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aeval_sound hσ hB he)
+      simp [fieldV, hi] at hr
+  | fieldErr _ ih =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    exact Or.inl (ih hσ hB hr)
+  | setField he _ =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true, Bool.not_eq_true']
+    refine Or.inr ?_
+    -- if `e` has the field, setting it doesn't fail
+    cases hf : (aevalM false false H σ _).hasField _ with
+    | false => rfl
+    | true =>
+      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aeval_sound hσ hB he)
+      simp [setFieldV, hi] at hr
+  | setFieldErrR _ ih =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inl (ih hσ hB hr))
+  | setFieldErrV _ _ _ ih =>
+    intro H σ k hσ hB hr
+    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inr (ih hσ hB hr))
   -- the expressions not analyzed yet: `mayFail` says `true`
   | _ =>
     intro H σ k hσ hB hr
