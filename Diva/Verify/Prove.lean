@@ -61,6 +61,23 @@ def intPred (t : IntType) : String :=
   | 8 | 16 | 32 | 64 => s!"{name}{t.bits}"
   | n => s!"({name} {n})"
 
+/-- For a field `x.i.j` of a record name `x`: the Lean name `x_i_j` of the field (see
+    `kindNames`), and its kind. `none` if `x` isn't a record with these fields. -/
+def fieldName (kinds : Var → Kind) : Term → Option (String × Kind)
+  | .var x => some (leanName x, kinds x)
+  | .field t i => do
+    let (n, .record fs) ← fieldName kinds t | none
+    let (k, _) ← fs[i]?
+    return (s!"{n}_{i}", k)
+  | _ => none
+
+/-- The fields in `t` that aren't fields of a record name (`fieldName`). -/
+def badFields (kinds : Var → Kind) : Term → List Term
+  | t@(.field a _) => if (fieldName kinds t).isSome then [] else t :: badFields kinds a
+  | .binop _ a b | .and a b | .or a b => badFields kinds a ++ badFields kinds b
+  | .not a | .length a | .inRange _ a => badFields kinds a
+  | .int _ | .bool _ | .var _ => []
+
 mutual
 
 /-- `t` as a Lean `Int`. `kinds` gives the kind of each name. -/
@@ -68,6 +85,10 @@ partial def intTerm (kinds : Var → Kind) : Term → String
   | .int n => Cert.int n
   | .var x => leanName x
   | .length a => s!"(Diva.Value.length {intTerm kinds a})"
+  | t@(.field ..) => match fieldName kinds t with
+    | some (n, _) => n
+    -- not a field of a record name: `funSpec` rejects the contract before
+    | none => "False"
   | .binop op a b =>
     if op.isCmp then propTerm kinds (.binop op a b)
     else s!"({intTerm kinds a} {binOp op} {intTerm kinds b})"
@@ -84,11 +105,15 @@ partial def propTerm (kinds : Var → Kind) : Term → String
     let bools := match a.kind? <|> b.kind?, a, b with
       | some k, _, _ => k == .bool
       | none, .var x, _ => kinds x == .bool
+      | none, t@(.field ..), _ => (fieldName kinds t).map (·.2) == some .bool
       | none, _, _ => false
     if bools && op == .eq then s!"({propTerm kinds a} ↔ {propTerm kinds b})"
     else if bools && op == .ne then s!"(¬ ({propTerm kinds a} ↔ {propTerm kinds b}))"
     else s!"({intTerm kinds a} {binOp op} {intTerm kinds b})"
   | .inRange t a => s!"({intPred t} {intTerm kinds a})"
+  | t@(.field ..) => match fieldName kinds t with
+    | some (n, .bool) => s!"({n} = true)"
+    | _ => intTerm kinds t
   | t => intTerm kinds t
 
 end
@@ -297,6 +322,9 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let pattern := "[" ++ ", ".intercalate args ++ "]"
   -- the kind of each name: an `Int`, a `Bool`, or a list, which is the `Value` itself
   let kinds := sp.kindOf
+  -- a field of a name that isn't a record with that field
+  for t in (sp.requiresTerms ++ sp.ensuresTerms).flatMap (badFields kinds) do
+    throw s!"the contract of `{f}` reads a field of `{t.vars.headD sp.result}` that its type doesn't have"
   let binder (x : Var) : String := binder (kinds x) x
   let isValue (a : String) (x : Var) : String := isValue (kinds x) a x
   -- what the types of the records say about their fields
@@ -568,12 +596,15 @@ def verified : List (List Var) → String
     let bodies := ", ".intercalate (g.map (fun f => (Thm.body f).text) ++ ["trivial"])
     s!"(.group {gamma g} {gamma gs.flatten} {verified gs} ⟨{bodies}⟩)"
 
-/-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`. -/
+/-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`.
+    `and_assoc` flattens the equations of nested records (`(a = x ∧ b = y) ∧ ...`), so
+    that `simp` removes the `∃` of their fields. -/
 def simpsOf (defs loopSimps : List String) : String :=
   ", ".intercalate (defs ++
     ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
      "Value.isProperList", "Value.isCtor", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
-     "lenV", "derefV", "assignV", "recordV", "fieldV", "setFieldV", "Value.toList?"] ++ loopSimps)
+     "lenV", "derefV", "assignV", "recordV", "fieldV", "setFieldV", "Value.toList?", "and_assoc"] ++
+    loopSimps)
 
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
     then `omega`. `xs` are the parameters. `loops` says that the function has loops

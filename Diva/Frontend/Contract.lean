@@ -57,6 +57,8 @@ inductive Term (α : Type := Var) where
   | length : Term α → Term α
   /-- `inRange t a`: the integer `a` is in the machine integer type `t`, such as `int` of C. -/
   | inRange : IntType → Term α → Term α
+  /-- `field t i`: the field `i` of the record `t`, such as `p.x` in C. -/
+  | field : Term α → Nat → Term α
   deriving Inhabited, Repr, BEq
 
 /-- The names used in `t`. -/
@@ -64,7 +66,7 @@ def Term.vars : Term α → List α
   | .int _ | .bool _ => []
   | .var x => [x]
   | .binop _ a b | .and a b | .or a b => a.vars ++ b.vars
-  | .not a | .length a | .inRange _ a => a.vars
+  | .not a | .length a | .inRange _ a | .field a _ => a.vars
 
 /-- `t` with each name `x` replaced by `f x`. -/
 def Term.mapM [Monad m] (f : α → m β) : Term α → m (Term β)
@@ -77,6 +79,7 @@ def Term.mapM [Monad m] (f : α → m β) : Term α → m (Term β)
   | .not a => return .not (← a.mapM f)
   | .length a => return .length (← a.mapM f)
   | .inRange t a => return .inRange t (← a.mapM f)
+  | .field a i => return .field (← a.mapM f) i
 
 /-- A `requires` or `ensures` clause of a contract. -/
 structure Clause (α : Type := Var) where
@@ -110,7 +113,8 @@ def Term.kind? : Term α → Option Kind
   | .int _ | .length _ => some .int
   | .bool _ | .and .. | .or .. | .not _ | .inRange .. => some .bool
   | .binop op _ _ => some (if op.isCmp then .bool else .int)
-  | .var _ => none
+  -- a field: its kind is in the type of the record
+  | .var _ | .field .. => none
 
 /-- The kinds that `t` gives to its names, if `t` is of the kind `k`: `length x` makes
     `x` a list, `not x` and `x || y` make `x` a boolean, and in `x = t`, `x` has the
@@ -122,6 +126,8 @@ def Term.kindsAt (k : Kind) : Term α → List (α × Kind)
   | .not a => a.kindsAt .bool
   | .length a => a.kindsAt .list
   | .inRange _ a => a.kindsAt .int
+  -- a record: its kind comes from its type (`Spec.kinds`), not from its use
+  | .field .. => []
   | .binop op a b =>
     if op == .eq || op == .ne then
       match a.kind? <|> b.kind? with

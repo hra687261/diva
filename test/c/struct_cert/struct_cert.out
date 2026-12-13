@@ -1,0 +1,38 @@
+$ diva c run struct_cert.c
+16
+[exit 0]
+
+$ diva c analyze struct_cert.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt struct_cert.c
+(let getX = (fun p -> p.0) in (let width = (fun s -> (let %r = (s.1.0 - s.0.0) in %r)) in (let s = {{1; 2}; {5; 2}} in (let s = {s with 1 = {s.1 with 1 = 7}} in (let p = s.1 in (let %r = ((let %r = ((width s) + (getX p)) in 9) + 7) in 16))))))
+[exit 0]
+
+$ diva c hints struct_cert.c
+p#6 : {5; 7}
+p#8 : ⊥
+s#11 : {{1; 2}; {5; 7}}
+[exit 0]
+
+$ diva c cert --check struct_cert.c
+[diva] running Lean on struct_cert.lean
+wrote struct_cert.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean struct_cert.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c analyze --entry getX struct_cert.c
+no runtime error is possible
+[exit 0]
+
+$ diva c analyze --entry nextX struct_cert.c
+struct_cert.c:18:36-42: `p.x + 1`: may overflow 32-bit integers (result: [-2147483647, 2147483648])
+   18 | int nextX(struct point p) { return p.x + 1; }
+      |                                    ^^^^^^^
+[exit 1]
+

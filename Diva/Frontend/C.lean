@@ -125,6 +125,12 @@ inductive CType where
   /-- A struct, with its type: the record of the types of its fields. -/
   | struct (ty : Src.Ty)
 
+/-- A field of a struct: the id of its declaration, its name, and its C type. -/
+structure Field where
+  id : DeclId
+  name : String
+  ty : String
+
 /-- A local or a global array: its name in the core language, and its type. -/
 structure Local where
   name : String
@@ -152,8 +158,8 @@ structure Env where
   fns : List String := []
   /-- The annotations in the body of the function (`loopAnnots`). -/
   annots : List Annot := []
-  /-- The fields of each struct, by struct type (`struct P`): their id and their type. -/
-  structs : List (String × List (DeclId × String)) := []
+  /-- The fields of each struct, in order, by struct type (`struct P`). -/
+  structs : List (String × List Field) := []
   /-- The type of each typedef, by its name (`qualType`). -/
   typedefs : List (String × String) := []
 -- TODO: list should probably be replaced by maps/patricia-trees
@@ -372,7 +378,7 @@ A struct is the record of its fields: `{1, 2}` is `{1; 2}`, and `p.y = v;` is
 
 /-- The index of the field `id`, and the number of fields of its struct. -/
 def Env.field? (env : Env) (id : DeclId) : Option (Nat × Nat) :=
-  env.structs.findSome? fun (_, fs) => (fs.findIdx? (·.1 == id)).map (·, fs.length)
+  env.structs.findSome? fun (_, fs) => (fs.findIdx? (·.id == id)).map (·, fs.length)
 
 /-- The index of the field read by `t` (`e.a`), and the number of fields of its struct. -/
 def member? (env : Env) (t : Json) : M (Nat × Nat) := do
@@ -387,8 +393,15 @@ def member? (env : Env) (t : Json) : M (Nat × Nat) := do
 partial def valueTy (env : Env) (ty : String) : Option Src.Ty :=
   match intType? ty, env.structs.lookup ty with
   | some t, _ => some (.machine t)
-  | none, some fs => return .record (← fs.mapM fun (_, fty) => valueTy env fty)
+  | none, some fs => return .record (← fs.mapM fun f => valueTy env f.ty)
   | none, none => none
+
+/-- The C type `ty`, as the contract reader needs it: a struct with its fields, or another
+    type. -/
+partial def contractTy (env : Env) (ty : String) : Acsl.CTy :=
+  match env.structs.lookup ty with
+  | some fs => .struct (fs.map fun f => (f.name, contractTy env f.ty))
+  | none => .other
 
 /-- The struct with the fields `vs`. -/
 def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
@@ -403,7 +416,7 @@ def fieldOf (t : Json) (v : Src.LExpr) (i : Nat) : Src.LExpr := node t (.field v
 partial def zeroOf (env : Env) (t : Json) (ty : String) : M Src.LExpr := do
   if (intType? ty).isSome then return int t 0
   match env.structs.lookup ty with
-  | some fs => return struct t (← fs.mapM fun (_, fty) => zeroOf env t fty)
+  | some fs => return struct t (← fs.mapM fun f => zeroOf env t f.ty)
   | none => unsupported t s!"the type `{ty}`"
 
 /-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
@@ -1165,6 +1178,9 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     | some ty => pure ty
     | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
   let params := (inner t).filter (kind · == "ParmVarDecl")
+  -- the C type of each parameter, by name
+  let qualTypeOf (x : String) : String :=
+    ((params.find? (str · "name" == some x)).map qualType).getD ""
   let params ← params.mapM fun p => do
     let some ty := paramType globals (qualType p) | unsupported p s!"the type `{qualType p}`"
     let some id := declId? p | unsupported p "a parameter without an id"
@@ -1195,7 +1211,11 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     | none => pure none
     | some (off, text) =>
       if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
-      match Acsl.parse f names text off with
+      -- the C types of the names, to read the fields of structs (`p.x`)
+      let T : Acsl.Types := {
+        names := (Acsl.result, contractTy globals resultType) ::
+          params.map fun (_, x, _) => (x, contractTy globals (qualTypeOf x)) }
+      match Acsl.parse T f names text off with
       | .ok sp =>
         -- a `void` function gives no result
         if resultType == "void" && (sp.ensures.flatMap (·.term.vars)).contains sp.result then
@@ -1401,7 +1421,11 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       -- `struct S { ... }` is the type `struct S`, and `typedef struct { ... } P` the type `P`
       let some ty := (str d "name").map (s!"struct {·}") <|> typedefOf (inner tu) d | continue
       let fs := (inner d).filterMap fun f =>
-        if kind f == "FieldDecl" then (declId? f).map fun id => (relocateId n id, qualType f) else none
+        if kind f != "FieldDecl" then none else do
+          let id ← declId? f
+          -- a field without a name keeps its place: the fields after it keep their index
+          let x := (str f "name").getD ""
+          return ({ id := relocateId n id, name := x, ty := qualType f } : Field)
       globals := { globals with structs := globals.structs ++ [(ty, fs)] }
   -- each `extern` declaration of a defined variable, in a file or in a header, names it
   for ((_, _, tu), n) in tus.zipIdx do

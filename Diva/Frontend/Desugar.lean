@@ -17,7 +17,7 @@ def notExpr (e : Expr α) : Expr α := .ite e (.bool false) (.bool true)
 
 /-- The term `t` of a contract as an expression. `a && b` is `if a then b else false`,
     as the parser reads `&&`, and `a || b` is `if a then true else b`. `length l` is the
-    primitive `List.length l`. A global variable `x` of `refs` is `!x`. -/
+    primitive `List.length l`, and `t.i` is `field`. A global variable `x` of `refs` is `!x`. -/
 def Term.toExpr (refs : List Var := []) : Term → Expr
   | .int n => .int n
   | .bool b => .bool b
@@ -30,6 +30,7 @@ def Term.toExpr (refs : List Var := []) : Term → Expr
   | .inRange t a =>
     let e := a.toExpr refs
     .ite (.binop .le (.int t.min) e) (.binop .le e (.int t.max)) (.bool false)
+  | .field a i => .field (a.toExpr refs) i
 
 /-- The condition `e` of a `requires` check, as the contract writes it: `Term.toExpr`
     backwards. `if a then b else false` is `a && b`, and `if a then true else b` is
@@ -44,13 +45,14 @@ def condText : Expr → String
   | .ite a b (.bool false) => s!"{logic a (condText a)} && {logic b (condText b)}"
   | .ite a (.bool true) b => s!"{logic a (condText a)} || {logic b (condText b)}"
   | .listLen a => s!"length {inner a (condText a)}"
+  | .field a i => s!"{inner a (condText a)}.{i}"
   | e => ppExpr e
 where
   /-- The text `s` of `e`, inside a larger condition: in parentheses, unless `e` is a
       number, a boolean or a name. -/
   inner (e : Expr) (s : String) : String :=
     match e with
-    | .int _ | .bool _ | .var _ | .deref (.var _) => s
+    | .int _ | .bool _ | .var _ | .deref (.var _) | .field .. => s
     | _ => s!"({s})"
   /-- The text `s` of `e`, as a side of `&&` or `||`: in parentheses if `e` is itself an
       `&&`, an `||` or a `not` (an `if`). -/

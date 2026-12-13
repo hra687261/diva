@@ -4,9 +4,13 @@ import Diva.Frontend.Acsl
 
 open Diva
 
+/-- The C types of the names: `x` is a `struct point`, whose fields are `a` and `b`. -/
+private def types : Acsl.Types :=
+  { names := [("x", .struct [("a", .other), ("b", .other)]), ("y", .other)] }
+
 /-- The error of the contract `s` of `f x y`, or `""` if it is read. -/
 private def err (s : String) : String :=
-  match Acsl.parse "f" ["x", "y"] s with
+  match Acsl.parse types "f" ["x", "y"] s with
   | .ok _ => ""
   | .error (_, msg) => msg
 
@@ -16,7 +20,7 @@ private def err (s : String) : String :=
 
 /-- The `requires` of the contract `s` of `f x y`, as DIVA reads them. -/
 private def reqs (s : String) : List Src.Term :=
-  match Acsl.parse "f" ["x", "y"] s with
+  match Acsl.parse types "f" ["x", "y"] s with
   | .ok sp => Clause.terms sp.requires
   | .error _ => []
 
@@ -51,7 +55,7 @@ private def reqs (s : String) : List Src.Term :=
 
 /-- Where the contract `s` of `f x y` fails: its byte, from the start of the contract. -/
 private def errAt (s : String) : Nat :=
-  match Acsl.parse "f" ["x", "y"] s with
+  match Acsl.parse types "f" ["x", "y"] s with
   | .ok _ => 0
   | .error (p, _) => p
 
@@ -59,7 +63,7 @@ private def errAt (s : String) : Nat :=
 #guard errAt "/*@ requires x > 0;\n    ensures \\result >> 0; */" == 40
 
 -- a parameter named `result` and `\result` are two names
-#guard (match Acsl.parse "f" ["result"] "/*@ ensures \\result > result; */" with
+#guard (match Acsl.parse types "f" ["result"] "/*@ ensures \\result > result; */" with
   | .ok sp => sp.result == "\\result" &&
       Clause.terms sp.ensures == [.binop .gt (.var "\\result") (.var "result")]
   | .error _ => false)
@@ -72,3 +76,9 @@ private def errAt (s : String) : Nat :=
 
 -- an annotation before a loop has only `loop invariant` clauses
 #guard (Acsl.parseInvariants "/*@ requires i > 0; */").toOption.isNone
+
+-- `x.b` is the field 1 of `x`, from the type of `x`
+#guard reqs "/*@ requires x.b > 0; */" == [.binop .gt (.field (.var "x") 1) (.int 0)]
+-- `struct point` has no field `c`, and `y` isn't a struct
+#guard err "/*@ requires x.c > 0; */" == "parse error"
+#guard err "/*@ requires y.a > 0; */" == "parse error"

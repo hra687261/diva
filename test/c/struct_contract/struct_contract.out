@@ -1,0 +1,42 @@
+$ diva c run struct_contract.c
+18
+[exit 0]
+
+$ diva c analyze struct_contract.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt struct_contract.c
+(let nextX = (fun p -> (let %requires = (assert (if (0 <= p.0) then (p.0 <= 100) else false)) in (let %r = (p.0 + 1) in %r))) in (let withY = (fun p -> (fun d -> (let p = {p with 1 = d} in p))) in (let width = (fun s -> (let %requires = (assert (if (s.0.0 <= s.1.0) then (if (0 <= s.0.0) then (s.1.0 <= 1000) else false) else false)) in (let %r = (s.1.0 - s.0.0) in %r))) in (let getY = (fun p -> p.1) in (let p = {3; 4} in (let s = {p; {10; 0}} in (let q = ((withY p) 7) in (let _ = (getY q) in (let %r = ((let %r = ((nextX p) + (width s)) in 11) + 7) in 18)))))))))
+[exit 0]
+
+$ diva c hints struct_contract.c
+p#6 : {3; 4}
+p#10 : {3; 4}
+d#11 : 7
+s#15 : {{3; 4}; {10; 0}}
+p#19 : {3; 7}
+[exit 0]
+
+$ diva c cert --check struct_contract.c
+[diva] running Lean on struct_contract.lean
+wrote struct_contract.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean struct_contract.c
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+struct_contract.c:34:5-24: `getY` may not meet `ensures \result >= 0`
+   34 | /*@ ensures \result >= 0; */
+      |     ^^^^^^^^^^^^^^^^^^^^
+prove.lean:111:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ -1
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := p₁₉_0
+ b := p₁₉_1
+[exit 1]
+
