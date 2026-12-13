@@ -12,8 +12,8 @@ $ diva c opt struct_invariant.c
 
 $ diva c hints struct_invariant.c
 n#6 : 5
-c#8 : record
-c#11 : record
+c#8 : {[0, 2147483647]; [0, 2147483647]}
+c#11 : {[0, 2147483647]; [0, 2147483647]}
 [exit 0]
 
 $ diva c cert --check struct_invariant.c

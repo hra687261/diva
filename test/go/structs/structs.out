@@ -7,29 +7,20 @@ $ diva go print structs.go
 [exit 0]
 
 $ diva go analyze structs.go
-structs.go:23:2-8: `calls++`: may overflow 32-bit integers (result: [1, 2147483648]) (in the call `next()`)
-   23 | 	calls++
+structs.go:24:2-8: `calls++`: may overflow 32-bit integers (result: [1, 2147483648]) (in the call `next()`)
+   24 | 	calls++
       | 	^^^^^^^
-structs.go:45:2-9: `origin.X`: may not be a record with a field 0 (record)
-   45 | 	origin.X = 7
-      | 	^^^^^^^^
-structs.go:46:41-46: `r.X*10`: may overflow 32-bit integers (result: [0, 21474836470])
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
+structs.go:47:41-46: `r.X*10`: may overflow 32-bit integers (result: [0, 21474836470])
+   47 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
       | 	                                       ^^^^^^
-structs.go:46:14-46: `q.X*10 + q.Y + height(s) + r.X*10`: may overflow 32-bit integers (result: [40, 2147483687])
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
+structs.go:47:14-46: `q.X*10 + q.Y + height(s) + r.X*10`: may overflow 32-bit integers (result: [40, 2147483687])
+   47 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
       | 	            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-structs.go:46:14-52: `q.X*10 + q.Y + height(s) + r.X*10 + r.Y`: may overflow 32-bit integers (result: [40, 4294967294])
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
+structs.go:47:14-52: `q.X*10 + q.Y + height(s) + r.X*10 + r.Y`: may overflow 32-bit integers (result: [40, 4294967294])
+   47 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
       | 	            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-structs.go:46:56-63: `origin.X`: may not be a record with a field 0 (record)
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
-      | 	                                                      ^^^^^^^^
-structs.go:46:14-63: `q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X`: the operands may not be integers ([40, 2147483647] and ⊤)
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
-      | 	            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-structs.go:46:14-63: `q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X`: may overflow 32-bit integers (result: [-∞, +∞])
-   46 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
+structs.go:47:14-63: `q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X`: may overflow 32-bit integers (result: [40, 2147483654])
+   47 | 	os.Exit(int(q.X*10 + q.Y + height(s) + r.X*10 + r.Y + origin.X))
       | 	            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
@@ -38,7 +29,7 @@ $ diva go opt structs.go
 [exit 0]
 
 $ diva go hints structs.go
-!0 : record
+!0 : {[0, 7]; 0}
 !1 : [0, 2147483647]
 _#8 : ()
 p#12 : {1; 2}
