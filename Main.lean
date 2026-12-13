@@ -871,7 +871,8 @@ def goCmd : Cmd :=
   go VIA runDiva;
   "Run a command on a Go program of one file that the Go compiler accepts: DIVA's Go \
    frontend translates it (see `frontend/go`). Only a small part of Go is supported. The \
-   contracts are comments `//@ requires e` and `//@ ensures e` before a function. DIVA \
+   contracts are comments `//@ requires e` and `//@ ensures e` before a function, and \
+   the loop invariants `//@ invariant e` before a `for`. DIVA \
    counts an overflow as a failure, unless `--wrap`. (WIP)"
   SUBCOMMANDS:
     run;

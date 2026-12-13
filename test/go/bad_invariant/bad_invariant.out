@@ -1,0 +1,42 @@
+$ diva go run bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go print bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go analyze bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go opt bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go hints bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go cert --check bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+
+$ diva go prove --check -o prove.lean bad_invariant.go
+bad_invariant.go:7:16: `t` isn't a local here
+    7 | 	//@ invariant t >= 0
+      |                ^
+[exit 1]
+

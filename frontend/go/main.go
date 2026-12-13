@@ -6,7 +6,8 @@
 // - A loop is a recursive function `%loop` of the locals it assigns.
 // - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
 // - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
-// - A contract is `//@ requires e` and `//@ ensures e` before a function (`contract.go`).
+// - A contract is `//@ requires e` and `//@ ensures e` before a function, and a loop
+//   invariant is `//@ invariant e` before a `for` (`contract.go`).
 package main
 
 import (
@@ -46,6 +47,12 @@ type translator struct {
 	funcs map[*types.Func]*ast.FuncDecl
 	// the calls of each function, for the groups of recursive functions
 	calls map[*ast.FuncDecl][]*ast.FuncDecl
+	pkg   *types.Package
+	// the file, for the positions of the annotations
+	tokFile *token.File
+	// the comments with a line `//@`, by the line of their last comment, and those used
+	annots    map[int]*ast.CommentGroup
+	annotUsed map[*ast.CommentGroup]bool
 }
 
 // function holds what the translation of one function needs.
@@ -58,6 +65,9 @@ type function struct {
 	// the code of `break` and `continue` in the loops and `switch`es around the code
 	loops []loopJumps
 	main  bool
+	// the loops of the function: `("%loop" TYPE ...)`, their invariants
+	// `("%loop" TERM ...)`, and the bytes of the loops without invariants
+	loopTys, loopInvs, bareLoops []string
 }
 
 // loopJumps is the code of `break` and `continue` in a loop or a `switch`. `label` is the
@@ -824,6 +834,13 @@ func (f *function) forLoop(s *ast.ForStmt, label types.Object, next func() strin
 		vars := f.assigned(s.Body.Pos(), s.Body, s.Post)
 		return f.join(s, vars, next, func(after string) string {
 			name := f.fresh("%loop")
+			f.loopTys = append(f.loopTys, f.loopTypes(s, name, vars))
+			if invs := f.invariants(s); len(invs) > 0 {
+				f.loopInvs = append(f.loopInvs, list(append([]string{str(name)}, invs...)...))
+			} else {
+				// `spec` puts the invariants of the loop there
+				f.bareLoops = append(f.bareLoops, atom(f.fset.Position(s.Pos()).Offset))
+			}
 			again := f.callWith(s, name, vars)
 			cont := again
 			if s.Post != nil {
@@ -910,7 +927,7 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	if c, ok := t.contract(d, byName); ok {
 		extras = append(extras, c)
 	}
-	extras = append(extras, list("info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))))
+	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.loopInfo()...)...))
 	name := str(d.Name.Name)
 	if head == "let" {
 		return list(append([]string{"let", name, t.lam(d, first, code)}, extras...)...), hints
@@ -999,13 +1016,15 @@ func program(fset *token.FileSet, file *ast.File) string {
 		Uses:  map[*ast.Ident]types.Object{},
 	}
 	conf := types.Config{Importer: importer{}}
-	if _, err := conf.Check(file.Name.Name, fset, []*ast.File{file}, info); err != nil {
+	pkg, err := conf.Check(file.Name.Name, fset, []*ast.File{file}, info)
+	if err != nil {
 		if te, ok := err.(types.Error); ok {
 			panic(unsupportedError{te.Pos, te.Msg})
 		}
 		panic(unsupportedError{file.Pos(), err.Error()})
 	}
-	t := &translator{fset: fset, info: info, funcs: map[*types.Func]*ast.FuncDecl{}, calls: map[*ast.FuncDecl][]*ast.FuncDecl{}}
+	t := &translator{fset: fset, info: info, funcs: map[*types.Func]*ast.FuncDecl{}, calls: map[*ast.FuncDecl][]*ast.FuncDecl{},
+		pkg: pkg, tokFile: fset.File(file.Pos()), annots: annotations(fset, file), annotUsed: map[*ast.CommentGroup]bool{}}
 	var decls []*ast.FuncDecl
 	var main *ast.FuncDecl
 	for _, d := range file.Decls {
@@ -1062,8 +1081,10 @@ func program(fset *token.FileSet, file *ast.File) string {
 	items = append(items, list(append([]string{"types"}, hints...)...))
 	if main != nil {
 		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: map[string]int{}, main: true}
-		items = append(items, list("expr", f.stmts(main.Body.List, t.unit(main.Body))))
+		code := f.stmts(main.Body.List, t.unit(main.Body))
+		items = append(items, list("expr", code, list(append([]string{"info"}, f.loopInfo()...)...)))
 	}
+	t.checkAnnotations()
 	return list(items...)
 }
 

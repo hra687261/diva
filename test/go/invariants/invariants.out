@@ -1,0 +1,55 @@
+$ diva go run invariants.go
+46
+[exit 0]
+
+$ diva go print invariants.go
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let i = 0 in (let %k = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i)) else (%k i)) in (%loop i)))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop s) i))))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (let j = 0 in (let %k = (fun s -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) i)))) in (let rec %loop s = (fun j -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) j))) else ((%k s) j))) in ((%loop s) j)))) else ((%k s) i))) in ((%loop s) i))))))) in (let s = 0 in (let k = 0 in (let %k = (fun s -> (fun k -> (let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop s = (fun k -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) k))) else ((%k s) k))) in ((%loop s) k))))))))
+[exit 0]
+
+$ diva go analyze invariants.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt invariants.go
+(let count = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %k = (fun i -> i) in (let rec %loop i = (if (i < n) then (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i)) else (%k i)) in (%loop 0))))) in (let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (let s = (let %r = (s + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop 0) 0))))) in (let tens = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 100) else false)) in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < n) then (let %k = (fun s -> (fun j -> (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop s) i)))) in (let rec %loop s = (fun j -> (if (j < 10) then (let s = (let %r = (s + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let j = (let %r = (j + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop s) j))) else ((%k s) j))) in ((%loop s) 0))) else ((%k s) i))) in ((%loop 0) 0))))) in (let %k = (fun s -> (fun k -> (let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (tens 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop s = (fun k -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop s) k))) else ((%k s) k))) in ((%loop 0) 0))))))
+[exit 0]
+
+$ diva go hints invariants.go
+n#6 : 3
+i#8 : 3
+i#11 : [0, 3]
+$%loop#10 : 3
+n#16 : 4
+s#19 : [0, 2147483647]
+i#20 : 4
+s#23 : [0, 2147483647]
+$%loop#22 : [0, 2147483647]
+i#24 : [0, 4]
+n#31 : 2
+s#34 : [0, 2147483647]
+i#35 : 2
+s#38 : [0, 2147483647]
+$%loop#37 : [0, 2147483647]
+i#39 : [0, 2]
+s#41 : [0, 2147483647]
+j#42 : 10
+s#47 : [0, 2147483647]
+$%loop#46 : [0, 2147483647]
+j#48 : [0, 10]
+s#57 : [0, 2147483647]
+k#58 : 5
+s#64 : [0, 2147483647]
+$%loop#63 : [3, 2147483647]
+k#65 : [0, 5]
+[exit 0]
+
+$ diva go cert --check invariants.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean invariants.go
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
