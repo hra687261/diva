@@ -1,13 +1,14 @@
 // The Go frontend of DIVA (trusted). `go-frontend FILE.go` type-checks a Go file and
 // prints it as S-expressions for `Diva/Frontend/Sexp.lean`.
 //
-// - An assignment `x = v` is `let x = v in ...`, as in the C frontend.
-// - The code after an `if` or a loop is a function `%k` of the locals they assign.
-// - A loop is a recursive function `%loop` of the locals it assigns.
-// - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
-// - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
-// - A contract is `//@ requires e` and `//@ ensures e` before a function, and a loop
-//   invariant is `//@ invariant e` before a `for` (`contract.go`).
+//   - An assignment `x = v` is `let x = v in ...`, as in the C frontend.
+//   - The code after an `if` or a loop is a function `%k` of the locals they assign.
+//   - A loop is a recursive function `%loop` of the locals it assigns.
+//   - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
+//   - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
+//   - A body that is only `panic(...)` is a stub, for `diva go synth`.
+//   - A contract is `//@ requires e` and `//@ ensures e` before a function, and a loop
+//     invariant is `//@ invariant e` before a `for` (`contract.go`).
 package main
 
 import (
@@ -900,6 +901,11 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	}
 	// a function without a result ends with `()`
 	code := f.stmts(d.Body.List, t.unit(d.Body))
+	// a stub `{ panic(...) }` is `assert false` with the bytes of the whole body: `synth`
+	// replaces them by the new body
+	if f.isStub(d.Body) {
+		code = t.node("assert", d.Body, t.node("bool", d.Body, "false"))
+	}
 	var hints []string
 	var paramTypes []string
 	for i := len(params) - 1; i >= 1; i-- {
@@ -1169,4 +1175,17 @@ func (f *function) ends(s ast.Stmt) bool {
 func isFallthrough(s ast.Stmt) bool {
 	b, ok := s.(*ast.BranchStmt)
 	return ok && b.Tok == token.FALLTHROUGH
+}
+
+// isStub is true if the body `b` is only `panic(...)`: the function has no code yet.
+func (f *function) isStub(b *ast.BlockStmt) bool {
+	if len(b.List) != 1 {
+		return false
+	}
+	s, ok := b.List[0].(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	c, ok := s.X.(*ast.CallExpr)
+	return ok && f.isBuiltin(c, "panic")
 }

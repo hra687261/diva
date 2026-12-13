@@ -865,8 +865,10 @@ def rustCmd : Cmd :=
 ]
 
 def goCmd : Cmd :=
-  let (run, print, analyze, opt, hints, cert, prove) := (runCmd .go, printCmd .go,
-    analyzeCmd .go, optCmd .go, hintsCmd .go, certCmd .go, proveCmd .go)
+  let (run, print, analyze, opt, hints, cert, spec, synth, prove) := (runCmd .go,
+    printCmd .go, analyzeCmd .go, optCmd .go, hintsCmd .go, certCmd .go, specCmd .go,
+    synthCmd .go, proveCmd .go)
+  let verify := verifyCmd .go
   `[Cli|
   go VIA runDiva;
   "Run a command on a Go program of one file that the Go compiler accepts: DIVA's Go \
@@ -881,7 +883,10 @@ def goCmd : Cmd :=
     opt;
     hints;
     cert;
-    prove
+    prove;
+    spec;
+    synth;
+    verify
 ]
 
 def divaCmd : Cmd :=

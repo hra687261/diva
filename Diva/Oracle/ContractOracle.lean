@@ -67,14 +67,14 @@ def toSpecify (items : List Item) : List Var :=
   if noContract items then functions items else calledWithoutContract items
 
 /-- `cs` maps function names to new contracts. The edits insert each contract before
-    its function in C and Rust, after it otherwise. Error if a name of `cs` isn't a function
+    its function in C, Rust and Go, after it otherwise. Error if a name of `cs` isn't a function
     without a contract. -/
 def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
     (cs : List (String × String)) : Except String (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
     match items.find? fun (i, _) => !hasContract i && functions [i] == [f] with
     | some (_, loc) => match l with
-      | .c | .rust => pure (Splice.before loc.span.start text)
+      | .c | .rust | .go => pure (Splice.before loc.span.start text)
       | _ => pure (Splice.after src loc.span.stop text)
     | none => throw s!"`{f}` isn't a function without a contract"
 
@@ -136,30 +136,32 @@ function. In an `ensures`, `result` is the result of the function:
   //@ ensures result >= 0 && (result == x || result == -x)
   func abs(x int32) int32 { if x < 0 { return -x }; return x }"
 
-/-- Where a contract goes in the language `l`: before its function in C and Rust, after it
+/-- Where a contract goes in the language `l`: before its function in C, Rust and Go, after it
     otherwise. -/
 def place : Lang → String
-  | .c | .rust => "before"
+  | .c | .rust | .go => "before"
   | _ => "after"
 
 /-- An example contract of `f x` in the language `l`. -/
 def contractExample : Lang → String
   | .c => "/*@ ensures \\result > x; */"
   | .rust => "#[diva_contracts::ensures(|r| r > x)]"
+  | .go => "//@ ensures result > x"
   | _ => "(*@ r = f x ensures r > x *)"
 
 /-- An example answer: `texts` under the key `key`, as JSON. -/
 def example_ (key : String) (texts : List (String × String)) : String :=
   (Lean.Json.mkObj [(key, Lean.Json.mkObj (texts.map fun (f, t) => (f, Lean.Json.str t)))]).compress
 
-/-- An example of a loop invariant in the language `l`. Only C and Rust have loop
+/-- An example of a loop invariant in the language `l`. Only C, Rust and Go have loop
     invariants. -/
 def invariantExample : Lang → String
   | .rust => "diva_contracts::invariant!(0 <= i && i <= n);"
+  | .go => "//@ invariant 0 <= i && i <= n"
   | _ => "/*@ loop invariant 0 <= i && i <= n; */"
 
 /-- Where a loop invariant goes in the language `l`: in Rust, at the start of the body of
-    its loop (`ItemInfo.bareLoops`), and in C, just before its loop. -/
+    its loop (`ItemInfo.bareLoops`), and in C and Go, just before its loop. -/
 def invariantPlace : Lang → String
   | .rust => "at the start of the body of its loop"
   | _ => "just before its loop"

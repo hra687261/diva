@@ -1,0 +1,88 @@
+$ diva go run synth.go
+runtime error: assertion failed
+[exit 1]
+
+$ diva go print synth.go
+(let max = (fun a -> (fun b -> (assert false))) in ((max 3) 4))
+[exit 0]
+
+$ diva go analyze synth.go
+synth.go:9:28-44: `{ panic("todo") }` may fail (in the call `max(3, 4)`)
+    9 | func max(a, b int32) int32 { panic("todo") }
+      |                            ^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go opt synth.go
+(let max = (fun a -> (fun b -> (assert false))) in ((max 3) 4))
+[exit 0]
+
+$ diva go hints synth.go
+a#6 : 3
+b#7 : 4
+[exit 0]
+
+$ diva go cert --check synth.go
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean synth.go
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`max` may fail, or break a `requires` or a loop invariant
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ b ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := a₆
+ b := b₇
+[exit 1]
+
+$ diva go synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.go
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  max: { if a > b return a; return b }
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: { return a }
+rejected by Lean
+  `max` may not meet its contract
+round 3: the oracle proposes
+  max: { if a > b { return a }; return b }
+accepted
+
+wrote synth.new
+[exit 0]
+
+$ diva go verify --oracle ./llm.sh --lean verify.lean -o verify.new synth.go
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on verify.lean
+[diva] asking the oracle `./llm.sh` (question 3)
+[diva] running Lean on verify.lean
+round 1: the oracle proposes
+  max: { if a > b return a; return b }
+rejected: DIVA can't read the program
+round 2: the oracle proposes
+  max: { return a }
+rejected by Lean
+  `max` may not meet its contract
+round 3: the oracle proposes
+  max: { if a > b { return a }; return b }
+accepted
+
+wrote verify.new
+no runtime error is possible
+[diva] running Lean on verify.lean
+
+summary:
+  the oracle wrote the code of `max`, and Lean proved it
+  no runtime error is possible
+  Lean proved that the functions meet their contracts
+[exit 0]
+

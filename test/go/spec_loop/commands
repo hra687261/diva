@@ -1,0 +1,1 @@
+spec --oracle ./llm.sh --lean prove.lean -o spec_loop.new

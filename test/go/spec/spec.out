@@ -1,0 +1,104 @@
+$ diva go run spec.go
+6
+[exit 0]
+
+$ diva go print spec.go
+(let rec count n = (if (n <= 0) then 0 else (let %r = (1 + (count (let %r = (n - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let sum2 = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %r = ((count n) + (count n)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (sum2 3)))
+[exit 0]
+
+$ diva go analyze spec.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt spec.go
+(let rec count n = (if (n <= 0) then 0 else (let %r = (1 + (count (let %r = (n - 1) in (let _ = (assert (%r <= 2147483647)) in %r)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let sum2 = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %r = ((count n) + (count n)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (sum2 3)))
+[exit 0]
+
+$ diva go hints spec.go
+n#7 : [0, 3]
+$count#6 : [0, 2147483647]
+n#10 : 3
+[exit 0]
+
+$ diva go cert --check spec.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean spec.go
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`count` may fail, or break a `requires` or a loop invariant
+`sum2` may fail, or break a `requires` or a loop invariant
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  1 ≤ a ≤ 2147483647
+where
+ a := n₇
+prove.lean:30:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  1 ≤ a ≤ 2147483647
+where
+ a := n₇
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 1000
+where
+ a := n₁₀
+ b := m✝¹
+ c := m✝
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 1000
+where
+ a := n₁₀
+ b := m✝¹
+ c := m✝
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  -2147483648 ≤ b + c ≤ -1
+  0 ≤ a ≤ 1000
+where
+ a := n₁₀
+ b := m✝¹
+ c := m✝
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≤ -2147483649
+  0 ≤ a ≤ 1000
+where
+ a := n₁₀
+ b := m✝¹
+ c := m✝
+[exit 1]
+
+$ diva go spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.go
+[diva] asking the oracle `./llm.sh` (question 1)
+[diva] running Lean on prove.lean
+[diva] asking the oracle `./llm.sh` (question 2)
+[diva] running Lean on prove.lean
+[diva] running Lean on prove.lean
+round 1: the oracle proposes
+  count: //@ ensures result == n
+rejected `count`: Lean can't prove that the function meets its contract
+round 2: the oracle proposes
+  count: //@ requires 0 <= n && n <= 1000
+//@ ensures result == n
+accepted: `count`
+
+1 of 1 functions have a proved contract: `count`.
+Lean proves the whole program.
+
+wrote spec.new
+[exit 0]
+

@@ -179,8 +179,8 @@ contract holds. DIVA then writes the changed files in place, or to `-o FILE`. Th
 the program stays as it was. The examples below use the oracles of the tests, scripts that give fixed
 answers.
 
-`synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C
-and `todo!()` in Rust, as `max` in [synth.c](test/c/synth/synth.c):
+`synth` writes the code of the functions whose body is a stub, `{ assert(0); }` in C,
+`todo!()` in Rust and `panic(...)` in Go, as `max` in [synth.c](test/c/synth/synth.c):
 ```c
 /*@ ensures \result >= a && \result >= b && (\result == a || \result == b); */
 int max(int a, int b) { assert(0); }
@@ -406,7 +406,7 @@ int inc(int x);
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)). An overflow is a failure, though OCaml wraps around, unless `--wrap` makes it wrap around |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
-| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert` and `prove` on a one-file Go program (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels and recursion. Contracts: `//@ requires e` and `//@ ensures e` (`result` is the result) before a function, `//@ invariant e` before a `for`. Overflows fail unless `--wrap` |
+| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert`, `prove`, `spec`, `synth` and `verify` on a one-file Go program (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels and recursion. Contracts: `//@ requires e` and `//@ ensures e` (`result` is the result) before a function, `//@ invariant e` before a `for`. A stub (for `synth`) is a body that is only `panic(...)`. Overflows fail unless `--wrap` |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
@@ -537,7 +537,7 @@ make test-promote -j4  # the same, and rewrite the expected outputs
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.
-- Go: structs, slices, pointers, methods, strings, and `spec`, `synth` and `verify`.
+- Go: structs, slices, pointers, methods and strings.
 - New frontends: Python (dicts, objects), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
 - Verify/Analyze programs using multiple languages.
