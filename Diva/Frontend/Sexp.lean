@@ -249,7 +249,6 @@ partial def ty : Sexp → Except String Src.Ty
   | .list [.atom "list", t] => return .list (← ty t)
   | .list [.atom "ref", t] => return .ref (← ty t)
   -- `%n` is the constructor of the tuples of `n` components, as in the code (`tuple_ctor`)
-  | .list (.atom "tuple" :: ts) => return .tuple s!"%{ts.length}" (← ts.mapM ty)
   -- a record type with its name and its named fields: `(record "point" ("x" T) ("y" T))`
   | .list (.atom "record" :: .str _ :: fs) => return .record (← fs.mapM fieldTy)
   | .list (.atom "record" :: ts) => return .record (← ts.mapM ty)

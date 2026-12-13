@@ -358,10 +358,8 @@ def fitsAt [NumDomain A] (H : Hints A) (ss : List Nat) (v : AVal A) : Bool :=
 
 /-! ## Constructors and exceptions (unproved, see `aevalM`)
 
-An ADT value `C v` is a constructor `C` applied to an argument `v`: an exception, a
-variant or a tuple. The analysis describes it by `C` (`Flat.ctors`) and `v` (`Flat.args`).
-The tuple `(a, b)` is `%2` applied to the list `[a; b]`, described element by element
-(`Flat.items`).
+An ADT value `C v` is a constructor `C` applied to an argument `v`: an exception or a
+variant. The analysis describes it by `C` (`Flat.ctors`) and `v` (`Flat.args`).
 -/
 
 /-- The values `C v` that `a` may be. -/
@@ -506,7 +504,7 @@ mutual
 /-- The analysis, checking the claims of `H`. `aeval` is the checker (`opt = false`).
     - `opt` (inference only, unsound): use a claim even if it fails its check. The first
       guesses of the inference are wrong, and checking them would give `top`.
-    - `ext` (unproved): also analyze arrays, refs, exceptions, tuples and the elements of
+    - `ext` (unproved): also analyze arrays, refs, exceptions and the elements of
       lists. Without it, a value read from the store is `top`, and `mayFail` says that a
       store operation, `raise` or `try` may fail. With it, `raisesM` gives the exceptions,
       and `mayFailM` doesn't count them. -/

@@ -549,7 +549,7 @@ theorem mem_bools {p : Bool × Bool} {P : Prop} [Decidable P]
     exact h.2 hP
 
 /-- `a` printed, with its parts down to `n` levels: `list of e (length l)` (without `l` if
-    it is any length), `[a; b]` for lists of a known length, `(a, b)` for a tuple,
+    it is any length), `[a; b]` for lists of a known length,
     `C x` for a constructor with its argument, and `{a; b}` for a record with known fields. -/
 def str [ToString A] : Nat → Flat A → String
   | n, a =>
@@ -568,10 +568,7 @@ def str [ToString A] : Nat → Flat A → String
     let tag (c : Var) : String :=
       match a.args.lookup c with
       -- a constructor without argument has the argument `()`
-      | some x => if x.leq unitV then c.name else
-        match c.name.startsWith "%", x.items with
-        | true, some ws => s!"({", ".intercalate (ws.map sub)})"
-        | _, _ => s!"{c} {sub x}"
+      | some x => if x.leq unitV then c.name else s!"{c} {sub x}"
       | none => c.name
     let parts :=
       (if AbsDomain.leq a.int AbsDomain.bot then [] else [toString a.int]) ++
@@ -720,7 +717,7 @@ def heads (a : AVal A) : Flat A :=
 def tails (a : AVal A) : AVal A :=
   if a.list then top else (a.elems.map fun e => listOf e).getD bot
 
-/-! ### Lists of a known length (for the analysis of tuples, see `aevalM`) -/
+/-! ### Lists of a known length -/
 
 /-- The lists `[v₁; ...; vₙ]` where each `vᵢ` is in the `i`-th element of `ws`. -/
 def itemsOf (ws : List (Flat A)) : AVal A :=

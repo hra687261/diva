@@ -87,13 +87,13 @@ private def point := "(record \"point\" (\"x\" int) (\"y\" int))"
 -- top-level item, and each type becomes the hint of its parameter
 private def typed := "(program
   (let \"f\" (lam 6 16 \"b\" (var 15 16 \"b\")))
-  (types (6 16 \"b\" bool) (6 16 \"x\" (variant (\"None\") (\"Some\" (tuple int (range 0 255)))))))"
+  (types (6 16 \"b\" bool) (6 16 \"x\" (variant (\"None\") (\"Some\" (record int (range 0 255)))))))"
 #guard (Sexp.items typed).toOption.map List.length == some 1
 #guard ((Sexp.types typed).toOption.getD []).map (·.name) == ["b", "x"]
 #guard ((Sexp.types typed).toOption.getD []).map
     -- each constructor gets the id 0: the names here are only printed
     (fun (t : TypeHint) => toString (Ty.flat (A := AbsInt.Itv) (t.ty.mapM (m := Id) (⟨0, ·⟩)))) ==
-  ["bool", "None | Some ([-∞, +∞], [0, 255])"]
+  ["bool", "None | Some {[-∞, +∞]; [0, 255]}"]
 
 -- a contract given as terms, with the types of the parameter and of the result
 private def withContract := "(program
