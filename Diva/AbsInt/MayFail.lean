@@ -346,6 +346,19 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     intro H σ k hσ hB hr
     simp only [mayFail, mayFailM, Bool.or_eq_true]
     exact Or.inl (ih hσ hB hr)
+  | recordOf he =>
+    intro H σ k hσ hB hr
+    -- `Expr.ofList fs` gives a list, so `recordOf` doesn't fail
+    have hm := fieldsM_sound (H := H) hσ hB he
+    rw [fieldsM_ofList] at hm
+    obtain ⟨vs, hl, _⟩ := hm
+    simp [recordV, hl] at hr
+  | recordOfErr _ ih =>
+    intro H σ k hσ hB hr
+    -- a field fails: `mayFailM` of the list `Expr.ofList fs` says so
+    have h := ih (H := H) hσ hB hr
+    simp only [mayFail, mayFailM_ofList] at h
+    simpa only [mayFail, mayFailM] using h
   | field he =>
     intro H σ k hσ hB hr
     simp only [mayFail, mayFailM, Bool.or_eq_true, Bool.not_eq_true']

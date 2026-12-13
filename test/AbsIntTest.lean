@@ -287,3 +287,25 @@ example {μ μ' : Store} {k : Err} :
 -- defining the group doesn't fail
 #guard mayFailI
   "let rec f y = if y <= 0 then 0 else g (y - 1) and g z = 10 / z + f (z - 1) in 0" = some false
+
+/-! ## `recordOf`: one expression per field. Nothing writes it yet, so the expressions
+    are built here. -/
+
+private def xV : Var := ⟨0, "x"⟩
+private def yV : Var := ⟨1, "y"⟩
+private def fV : Var := ⟨2, "f"⟩
+/-- The value of `e`, with `x ∈ [0, 10]`. -/
+private def analyzeE (e : Expr) : String := toString (aeval ([] : Hints Itv) (σx e) e)
+/-- Whether `e` may fail, with `x ∈ [0, 10]` and the hints inferred for it. -/
+private def mayFailE (e : Expr) : Bool := mayFail (inferHints (σx e) e) (σx e) e
+
+-- each field has its own value
+#guard analyzeE (.recordOf [.var xV, .int 1])                      == "{[0, 10]; 1}"
+#guard analyzeE (.field (.recordOf [.var xV, .int 1]) 0)           == "[0, 10]"
+-- a record fails only if one of its fields may fail
+#guard mayFailE (.recordOf [])                                     == false
+#guard mayFailE (.recordOf [.int 1, .binop .div (.int 10) (.binop .add (.var xV) (.int 1))]) == false
+#guard mayFailE (.recordOf [.binop .div (.int 10) (.var xV), .int 1]) == true   -- `x` may be `0`
+-- a call in a field gives the hint of the parameter `y`: `f (x + 1)` doesn't fail
+#guard mayFailE (.letin fV (.lam yV (.binop .div (.int 10) (.var yV)))
+  (.recordOf [.app (.var fV) (.binop .add (.var xV) (.int 1))]))   == false

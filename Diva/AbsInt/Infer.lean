@@ -138,8 +138,7 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     let ea := raisesM true ext H σ a
     claims ext H ov C σ a ++
       (if ea.leq Flat.bot then [] else claims ext H ov ((k, []) :: C) ((k, AVal.ofFlat ea) :: σ) h)
-  -- not analyzed yet (`mayFail` says it may fail): no claims
-  | .recordOf _ => []
+  | .recordOf fs => fieldClaims ext H ov C σ fs
   | .ctorCase s c x h m =>
     let vs := aevalM true ext H σ s
     claims ext H ov C σ s ++
@@ -153,6 +152,12 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     (.result f, lastResOpt ext H σb b) :: claims ext H ov ((x, []) :: Cg) σb b ++
       chainClaims ext H ov Cg σg r
   | .int _ | .bool _ | .unit | .var _ | .nil => []
+
+/-- The claims of the fields `fs` of a record. -/
+def fieldClaims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
+    (C : Callees) (σ : AEnv A) : List Expr → List (HintKey × Flat A)
+  | [] => []
+  | f :: fs => claims ext H ov C σ f ++ fieldClaims ext H ov C σ fs
 
 /-- The claims of the other functions of a group, whose chain goes on with `e`
     (`Expr.group`), then those of the code after the group. `C` and `σ` have the
@@ -190,7 +195,13 @@ def hintKeys : Expr → List HintKey
   | .ctor _ v => hintKeys v
   | .tryw a _ h => hintKeys a ++ hintKeys h
   | .ctorCase s _ _ h m => hintKeys s ++ hintKeys h ++ hintKeys m
-  | .int _ | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
+  | .int _ | .bool _ | .unit | .var _ | .nil => []
+  | .recordOf fs => fields fs
+where
+  /-- `hintKeys` of each field of a record. -/
+  fields : List Expr → List HintKey
+    | [] => []
+    | f :: fs => hintKeys f ++ fields fs
 
 /-- The parameters of the recursive functions of `e`, and of their inner `fun`s: one hint
     each. -/
@@ -204,7 +215,13 @@ def recParams : Expr → List Var
   | .tryw a _ b => recParams a ++ recParams b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     recParams c ++ recParams t ++ recParams e
-  | .int _ | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
+  | .int _ | .bool _ | .unit | .var _ | .nil => []
+  | .recordOf fs => fields fs
+where
+  /-- `recParams` of each field of a record. -/
+  fields : List Expr → List Var
+    | [] => []
+    | f :: fs => recParams f ++ fields fs
 
 /-- The integers of `e`, with the bounds that comparisons with them give (`n - 1`,
     `n + 1`): the thresholds of the widening. -/
@@ -218,7 +235,13 @@ def constsOf : Expr → List Int
   | .tryw a _ b | .letrec _ _ a b | .letand _ _ a b => constsOf a ++ constsOf b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     constsOf c ++ constsOf t ++ constsOf e
-  | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
+  | .bool _ | .unit | .var _ | .nil => []
+  | .recordOf fs => fields fs
+where
+  /-- `constsOf` of each field of a record. -/
+  fields : List Expr → List Int
+    | [] => []
+    | f :: fs => constsOf f ++ fields fs
 
 /-- `a`, where each part inside that is `bot` (list elements, constructor arguments, record fields) becomes
     any value. -/

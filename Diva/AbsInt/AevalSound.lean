@@ -1264,6 +1264,12 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | record _ ih =>
     intro H σ v hσ hB hr
     exact ⟨record_mem (ih (H := H) hσ hB rfl).2 hr, trivial⟩
+  | recordOf _ ih =>
+    intro H σ v hσ hB hr
+    -- the induction hypothesis on the list `Expr.ofList fs` gives the fields
+    have hfs := (ih (H := H) hσ hB rfl).2
+    rw [fieldsM_ofList] at hfs
+    exact ⟨record_mem hfs hr, trivial⟩
   | field _ ih =>
     intro H σ v hσ hB hr
     exact ⟨field_mem (ih (H := H) hσ hB rfl).1 hr, trivial⟩
@@ -1274,7 +1280,8 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | varErr | appNotFn | appErrF | appErrA | letinErr | ifNotBool | ifErr
   | binopErrL | binopErrR | consNotList | consErrL | consErrR | matchNotList | matchErr
   | assertF | assertNotBool | assertErr | ctorErr | raise | raiseNotCtor | raiseErr
-  | listLenNotList | listLenErr | recordErr | fieldErr | setFieldErrR | setFieldErrV =>
+  | listLenNotList | listLenErr | recordErr | recordOfErr | fieldErr | setFieldErrR
+  | setFieldErrV =>
     intro H σ v hσ hB hr
     cases hr
   | @letand f x b rest _ _ _ _ _ ih2 =>

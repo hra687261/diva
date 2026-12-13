@@ -638,8 +638,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     let a := aevalM opt ext H σ e
     if a.record then AVal.recordOf (a.fields.map (·.set i (aevalM opt ext H σ v).flat))
     else AVal.ofFlat Flat.bot
-  -- not analyzed yet: any value
-  | .recordOf _ => AVal.top
+  | .recordOf fs => AVal.recordOf (some (fieldsOfM opt ext H σ fs))
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
@@ -778,8 +777,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .field e i => mayFailM opt ext H σ e || !(aevalM opt ext H σ e).hasField i
   | .setField e i v =>
     mayFailM opt ext H σ e || mayFailM opt ext H σ v || !(aevalM opt ext H σ e).hasField i
-  -- not analyzed yet: may fail
-  | .recordOf _ => true
+  -- `recordOf fs` fails if a field fails
+  | .recordOf fs => mayFailListM opt ext H σ fs
 
 /-- The exceptions `e` may raise, as values `C v` (only with `ext`, see `aevalM`). -/
 def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
@@ -848,8 +847,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     ((raisesM opt ext H σ a).join (raisesM opt ext H σ i)).join (raisesM opt ext H σ v)
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b
   | .record b | .field b _ => raisesM opt ext H σ b
-  -- not analyzed yet: any exception
-  | .recordOf _ => Flat.ctorV
+  | .recordOf fs => raisesListM opt ext H σ fs
 
 
 /-- The fields of `record e`, one per element of `e`, if `e` is written
@@ -858,6 +856,36 @@ def fieldsM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .nil => some []
   | .cons a b => (fieldsM opt ext H σ b).map ((aevalM opt ext H σ a).flat :: ·)
   | _ => none
+
+-- The functions on the fields `fs` of `recordOf fs`. Each one gives what its function on
+-- `Expr` gives for the list `Expr.ofList fs` (`aevalM_ofList`, ...), so the proofs of
+-- `recordOf` reuse those of `nil` and `cons`.
+
+/-- The fields of `recordOf fs`: the value of each field. -/
+def fieldsOfM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
+    List Expr → List (Flat A)
+  | [] => []
+  | f :: fs => (aevalM opt ext H σ f).flat :: fieldsOfM opt ext H σ fs
+
+/-- `aevalM` of the list `Expr.ofList fs`. -/
+def listM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : List Expr → AVal A
+  | [] => if ext then AVal.itemsOf [] else AVal.listOf Flat.bot
+  | f :: fs =>
+    if ext then (aevalM opt ext H σ f).consI (listM opt ext H σ fs)
+    else (aevalM opt ext H σ f).cons (listM opt ext H σ fs)
+
+/-- `mayFailM` of the list `Expr.ofList fs`: a field may fail. The check that the rest is a
+    list always passes, but the proofs use it, as `mayFailM` of `cons` does. -/
+def mayFailListM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : List Expr → Bool
+  | [] => false
+  | f :: fs =>
+    mayFailM opt ext H σ f || mayFailListM opt ext H σ fs ||
+      !(listM opt ext H σ fs).within Flat.listV
+
+/-- `raisesM` of the list `Expr.ofList fs`: the exceptions of the fields. -/
+def raisesListM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : List Expr → Flat A
+  | [] => Flat.bot
+  | f :: fs => (raisesM opt ext H σ f).join (raisesListM opt ext H σ fs)
 
 /-- `bodyInfo` for each function of the chain `e` of a group (`Expr.group`), with the
     functions of the group bound as in `σ`. -/
@@ -894,6 +922,39 @@ def raisesAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Ex
   | _ => Flat.ctorV
 
 end
+
+section OfList
+variable [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A)
+
+/-- `listM fs` is `aevalM` of the list `Expr.ofList fs`. -/
+theorem aevalM_ofList (fs : List Expr) :
+    aevalM opt ext H σ (Expr.ofList fs) = listM opt ext H σ fs := by
+  induction fs with
+  | nil => simp [aevalM, listM]
+  | cons f fs ih => simp [aevalM, listM, ih]
+
+/-- `mayFailListM fs` is `mayFailM` of the list `Expr.ofList fs`. -/
+theorem mayFailM_ofList (fs : List Expr) :
+    mayFailM opt ext H σ (Expr.ofList fs) = mayFailListM opt ext H σ fs := by
+  induction fs with
+  | nil => simp [mayFailM, mayFailListM]
+  | cons f fs ih => simp [mayFailM, mayFailListM, ih, aevalM_ofList]
+
+/-- `fieldsM` knows the fields of `Expr.ofList fs`: `fieldsOfM fs`. -/
+theorem fieldsM_ofList (fs : List Expr) :
+    fieldsM opt ext H σ (Expr.ofList fs) = some (fieldsOfM opt ext H σ fs) := by
+  induction fs with
+  | nil => simp [fieldsM, fieldsOfM]
+  | cons f fs ih => simp [fieldsM, fieldsOfM, ih]
+
+/-- `raisesListM fs` is `raisesM` of the list `Expr.ofList fs`. -/
+theorem raisesM_ofList (fs : List Expr) :
+    raisesM opt ext H σ (Expr.ofList fs) = raisesListM opt ext H σ fs := by
+  induction fs with
+  | nil => simp [raisesM, raisesListM]
+  | cons f fs ih => simp [raisesM, raisesListM, ih]
+
+end OfList
 
 /-- The abstract environment of the code after the group of `letand f x b r`: the
     functions of the group (`groupVals`), then `σ`. -/
