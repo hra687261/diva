@@ -546,6 +546,23 @@ let rec sum n = if n <= 0 then 0 else n + sum (n - 1)
 ```
 -/
 
+/-- A term of a contract as it is written, before the names of fields become their
+    indices (`SpecTerm.resolve`). `t.x` has the byte of its `.`, for the error if `t` has
+    no field `x`. -/
+inductive SpecTerm where
+  | int (n : Int)
+  | bool (b : Bool)
+  | var (x : String)
+  | binop (op : BinOp) (a b : SpecTerm)
+  | and (a b : SpecTerm)
+  | or (a b : SpecTerm)
+  | not (a : SpecTerm)
+  | length (a : SpecTerm)
+  | field (t : SpecTerm) (x : String) (pos : Nat)
+  deriving Inhabited, Repr, BEq
+-- TODO: this AST and others should be reworked with a proper generic
+-- application case with arity and types (potentially type variables)
+
 /-- A name in a contract. `requires` and `ensures` start a clause, so they aren't
     names. -/
 def specIdent : P String := do
@@ -555,17 +572,17 @@ def specIdent : P String := do
 mutual
 
 /-- `a || b` (also written `a \/ b`), or `a && b`. -/
-partial def term : P Src.Term := do
+partial def term : P SpecTerm := do
   let a ← andTerm
   (do (symbol "||" <|> symbol "\\/"); let b ← term; return .or a b) <|> pure a
 
 /-- `a && b` (also written `a /\ b`), or a comparison. -/
-partial def andTerm : P Src.Term := do
+partial def andTerm : P SpecTerm := do
   let a ← cmpTerm
   (do (symbol "&&" <|> symbol "/\\"); let b ← andTerm; return .and a b) <|> pure a
 
 /-- `a op b` for a comparison `op`, or `a`. -/
-partial def cmpTerm : P Src.Term := do
+partial def cmpTerm : P SpecTerm := do
   let a ← sumTerm
   let op ← option? ((symbol "=" *> pure BinOp.eq) <|> (symbol "<>" *> pure .ne) <|>
     (symbol "<=" *> pure .le) <|> (symbol "<" *> pure .lt) <|>
@@ -575,35 +592,80 @@ partial def cmpTerm : P Src.Term := do
   | none => return a
 
 /-- `a + b - c ...`, left-associative. -/
-partial def sumTerm : P Src.Term := do
+partial def sumTerm : P SpecTerm := do
   sumRest (← mulTerm)
 
-partial def sumRest (a : Src.Term) : P Src.Term :=
+partial def sumRest (a : SpecTerm) : P SpecTerm :=
   (do symbol "+"; let b ← mulTerm; sumRest (.binop .add a b)) <|>
   (do symbol "-"; let b ← mulTerm; sumRest (.binop .sub a b)) <|>
   pure a
 
 /-- `a * b * c ...`, left-associative. -/
-partial def mulTerm : P Src.Term := do
+partial def mulTerm : P SpecTerm := do
   mulRest (← atomTerm)
 
 /-- The `*` of the `*)` that ends the contract isn't a product. -/
-partial def mulRest (a : Src.Term) : P Src.Term :=
+partial def mulRest (a : SpecTerm) : P SpecTerm :=
   (do notFollowedBy (symbol "*)"); symbol "*"; let b ← atomTerm; mulRest (.binop .mul a b))
   <|> pure a
 
 /-- An integer, `true`, `false`, `not t`, `length t` (also written `List.length t`), a
-    name, `( t )`, or `-t` (`0 - t`). -/
-partial def atomTerm : P Src.Term :=
-  (Term.int <$> intTok) <|>
-  (keyword "true" *> pure (Term.bool true)) <|> (keyword "false" *> pure (Term.bool false)) <|>
+    name with its fields (`r.x.y`), `( t )`, or `-t` (`0 - t`). -/
+partial def atomTerm : P SpecTerm :=
+  (SpecTerm.int <$> intTok) <|>
+  (keyword "true" *> pure (SpecTerm.bool true)) <|>
+  (keyword "false" *> pure (SpecTerm.bool false)) <|>
   (do keyword "not"; return .not (← atomTerm)) <|>
   (do (symbol "List.length" <|> keyword "length"); return .length (← atomTerm)) <|>
-  (Term.var <$> specIdent) <|>
+  (do fieldsOf (.var (← specIdent))) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
   (do symbol "-"; let t ← atomTerm; return .binop .sub (.int 0) t)
 
+/-- `t`, then its fields `.x.y`. -/
+partial def fieldsOf (t : SpecTerm) : P SpecTerm :=
+  (do let p ← pos
+      symbol "."
+      let x ← specIdent
+      fieldsOf (.field t x p)) <|>
+  pure t
+
 end
+
+/-- A type, as a contract needs it to read fields: a record type, with its name and its
+    fields in order, each with its name and its type, or another type. -/
+inductive SpecTy where
+  | other
+  | record (name : String) (fields : List (String × SpecTy))
+  deriving Inhabited
+
+/-- `t` as it is written, for messages. Only a name and its fields (`r.x.y`) have
+    fields, so only they are printed in full. -/
+def SpecTerm.text : SpecTerm → String
+  | .var x => x
+  | .field t x _ => s!"{t.text}.{x}"
+  | _ => "this term"
+
+/-- `t`, with each field name replaced by its index in its record, and the type of `t`.
+    `types x` is the type of the name `x`. `r.z` is an error if `r` has no field `z`: the
+    error gives the byte of the `.`. -/
+def SpecTerm.resolveTy (types : String → SpecTy) : SpecTerm → Except (Nat × String) (Src.Term × SpecTy)
+  | .int n => pure (.int n, .other)
+  | .bool b => pure (.bool b, .other)
+  | .var x => pure (.var x, types x)
+  | .binop op a b => return (.binop op (← a.resolveTy types).1 (← b.resolveTy types).1, .other)
+  | .and a b => return (.and (← a.resolveTy types).1 (← b.resolveTy types).1, .other)
+  | .or a b => return (.or (← a.resolveTy types).1 (← b.resolveTy types).1, .other)
+  | .not a => return (.not (← a.resolveTy types).1, .other)
+  | .length a => return (.length (← a.resolveTy types).1, .other)
+  | .field t x p => do
+    let (t', ty) ← t.resolveTy types
+    let .record n fs := ty | throw (p, s!"`{t.text}` isn't a record, so it has no field `{x}`")
+    let some i := fs.findIdx? (·.1 == x) | throw (p, s!"`{n}` has no field `{x}`")
+    return (.field t' i, ((fs[i]?).map (·.2)).getD .other)
+
+/-- `t`, with each field name replaced by its index in its record (`resolveTy`). -/
+def SpecTerm.resolve (types : String → SpecTy) (t : SpecTerm) : Except (Nat × String) Src.Term :=
+  (·.1) <$> t.resolveTy types
 
 /-- The header `r = f x` of a contract: the names of the result, the function and the
     parameters. -/
@@ -614,35 +676,67 @@ def specHeader : P (String × String × List String) := do
   let xs ← takeMany specIdent
   return (r, f, xs.toList)
 
-/-- A clause `requires t` (`true`) or `ensures t` (`false`), with the span of the clause. -/
-def clause : P (Bool × Clause String) := do
+/-- A clause `requires t` or `ensures t`, as it is written, with the span of the clause. -/
+structure RawClause where
+  requires : Bool
+  term : SpecTerm
+  span : Span
+
+/-- A clause `requires t` or `ensures t`, with the span of the clause. -/
+def clause : P RawClause := do
   let s ← pos
-  (do keyword "requires"; let term ← term; return (true, { term, span := ← spanFrom s })) <|>
-  (do keyword "ensures"; let term ← term; return (false, { term, span := ← spanFrom s }))
+  (do keyword "requires"; let term ← term; return { requires := true, term, span := ← spanFrom s }) <|>
+  (do keyword "ensures"; let term ← term; return { requires := false, term, span := ← spanFrom s })
 
 /-- The clauses of a contract, up to its `*)`. A clause that fails is an error where it
     fails, not at its start. -/
-partial def clauses : P (List (Bool × Clause String)) :=
+partial def clauses : P (List RawClause) :=
   (do symbol "*)"; return []) <|> (do let c ← clause; return c :: (← clauses))
 
+/-- A contract as it is written, before its fields are resolved (`RawSpec.resolve`). -/
+structure RawSpec where
+  result : String
+  name : Option String
+  params : List String
+  clauses : List RawClause
+
 /-- A contract `(*@ r = f x requires ... ensures ... *)`. The header is optional. -/
-def specComment : P Src.Spec := do
+def specComment : P RawSpec := do
   symbol "(*@"
   let header ← option? specHeader
   let clauses ← clauses
   let (result, name, params) := match header with
     | some (r, f, xs) => (r, some f, xs)
     | none => ("result", none, [])
-  return { result, name, params,
-           requires := clauses.filterMap fun (r, c) => if r then some c else none,
-           ensures := clauses.filterMap fun (r, c) => if r then none else some c }
+  return { result, name, params, clauses }
+
+/-- The contract `sp`, with its fields resolved (`SpecTerm.resolve`). `params` are the
+    types of the parameters, in order, and `result` the type of the result. Without types,
+    a field is an error. -/
+def RawSpec.resolve (sp : RawSpec) (params : List SpecTy := []) (result : SpecTy := .other) :
+    Except (Nat × String) Src.Spec := do
+  let types (x : String) : SpecTy :=
+    if x == sp.result then result
+    else ((sp.params.zip params).lookup x).getD .other
+  let clause (c : RawClause) : Except (Nat × String) (Clause String) := do
+    return { term := ← c.term.resolve types, span := c.span }
+  return { result := sp.result, name := sp.name, params := sp.params,
+           requires := ← (sp.clauses.filter (·.requires)).mapM clause,
+           ensures := ← (sp.clauses.filter (!·.requires)).mapM clause }
+
+/-- A contract in DIVA's language, where values have no types: a field (`r.x`) is a parse
+    error. -/
+def specNoTypes : P Src.Spec := do
+  match (← specComment).resolve with
+  | .ok sp => pure sp
+  | .error _ => throwUnexpected
 
 /-- A declaration, with the contract after it, and the positions of the expression
     that it binds. `let rec f x = e and g y = e ...` gives one item per function, each with
     its own contract. All of them but the last are `recAnd`. -/
 def declItems : P (List (Src.Item × Loc)) := do
   let (b, l) ← binding
-  let s ← option? specComment
+  let s ← option? specNoTypes
   let more ← if b matches .recFn .. then do pure (← takeMany andItem).toList else pure []
   match more.getLast? with
   | none => return [(.decl b s {}, l)]
@@ -657,7 +751,7 @@ where
   /-- `and g y = e`, with the contract after it. -/
   andItem : P (String × String × Src.Expr × Loc × Option Src.Spec) := do
     let (f, x, e, l) ← andFn
-    return (f, x, e, l, ← option? specComment)
+    return (f, x, e, l, ← option? specNoTypes)
 
 /-- A top-level item, with its positions. A group `let rec ... and ...` gives several. -/
 def item : P (List (Src.Item × Loc)) :=
@@ -707,16 +801,20 @@ def Reader.withIntTy (intTy : Option IntType) (r : Reader) : Reader := fun s =>
 def Reader.srcItems (r : Reader) (s : String) : Except SrcError (List Src.Item) :=
   (r s).map (·.map (·.1))
 
-/-- Parse a formula of the contract language, such as `0 <= v && v < 10`. -/
+/-- Parse a formula of the contract language, such as `0 <= v && v < 10`. Its names have no
+    types, so it can't read fields. -/
 def parseTerm (s : String) : Except String Src.Term :=
   match (whitespace *> term <* endOfInput).parseString s with
-  | .ok t => .ok t
+  | .ok t => (t.resolve fun _ => .other).mapError (·.2)
   | .error err => .error (errorAt s err.pos.byteIdx)
 
-/-- Parse a contract `(*@ ... *)`. An error is at a byte of `s`. -/
-def parseSpec (s : String) : Except SrcError Src.Spec :=
+/-- Parse a contract `(*@ ... *)`, and resolve its fields with the types `params` of the
+    parameters and `result` of the result (`RawSpec.resolve`). An error is at a byte of
+    `s`. -/
+def parseSpec (s : String) (params : List SpecTy := []) (result : SpecTy := .other) :
+    Except SrcError Src.Spec :=
   match (whitespace *> specComment <* endOfInput).parseString s with
-  | .ok sp => .ok sp
+  | .ok sp => (sp.resolve params result).mapError fun (p, msg) => { pos := some p, msg }
   | .error err => .error { pos := some err.pos.byteIdx, msg := "parse error" }
 
 end Diva

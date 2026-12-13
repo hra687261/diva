@@ -1,0 +1,29 @@
+$ diva ocaml run record_contract.ml
+()
+[exit 0]
+
+$ diva ocaml analyze record_contract.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt record_contract.ml
+(let swap = (fun p -> (let %requires = (assert (if (0 <= p.0) then (if (p.0 <= 100) then (if (0 <= p.1) then (p.1 <= 100) else false) else false) else false)) in (let %t2 = p.0 in (let %t1 = p.1 in {%t1; %t2})))) in (let height = (fun s -> (let %requires = (assert (if (0 <= s.0.1) then (if (s.0.1 <= s.1.1) then (s.1.1 <= 100) else false) else false)) in (let %t4 = s.0.1 in (let %t3 = s.1.1 in (let %r = (%t3 - %t4) in %r))))) in (let q = (swap {1; 2}) in (let _ = (let %t8 = (height {q; {0; 5}}) in 25) in ()))))
+[exit 0]
+
+$ diva ocaml hints record_contract.ml
+p#6 : {1; 2}
+s#11 : {{2; 1}; {0; 5}}
+[exit 0]
+
+$ diva ocaml cert --check record_contract.ml
+[diva] running Lean on record_contract.lean
+wrote record_contract.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean record_contract.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

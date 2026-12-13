@@ -72,6 +72,8 @@ and desc =
   | Try of expr * string * expr  (** [try a with k -> h] *)
   | CtorCase of expr * string * string * expr * expr
       (** [match s with C x -> h | _ -> m] *)
+  | Record of expr list  (** the record of the fields [[f0; ...; fn]], in order *)
+  | Field of expr * int  (** the field [i] of the record [r], from 0 *)
   | Overflow of int * expr
       (** [e], an integer of [bits] bits: DIVA checks that its value fits, if it
           may not ([Overflow.wrap]) *)
@@ -89,10 +91,14 @@ type ty =
   | Ty_fun
   | Ty_list of ty
   | Ty_ref of ty  (** a ref, with the type of its contents *)
-  | Ty_tuple of ty list
+  | Ty_tuple of ty list  (** a tuple: the types of its components *)
+  | Ty_record of string * field list  (** a record type: its name and its fields *)
   | Ty_variant of (string * ty option) list
       (** the constructors, with the type of their argument if they have one *)
   | Ty_any
+
+(* A field of a record type: its name and its type. A mutable field is a ref. *)
+and field = { name : string; ty : ty }
 
 (* The types of the parameters of a function, and of its result. *)
 type signature = ty list * ty
@@ -313,6 +319,10 @@ let rec to_sexp (e : expr) =
   | Raise v -> node "raise" [ s v ]
   | Try (a, k, h) -> node "tryw" [ s a; Str k; s h ]
   | CtorCase (v, c, x, h, m) -> node "ctorCase" [ s v; Str c; Str x; s h; s m ]
+  (* the core language takes the list of the fields: [f0 :: ... :: fn :: []] *)
+  | Record fs ->
+      node "record" [ List.fold_right (fun f l -> node "cons" [ s f; l ]) fs (node "nil" []) ]
+  | Field (r, i) -> node "field" [ Atom (string_of_int i); s r ]
   | Overflow (bits, e) -> node "overflow" [ Atom (string_of_int bits); s e ]
 
 (* A contract, as the S-expressions [STR], or [STR START] in a program of several files. *)
@@ -322,7 +332,8 @@ let spec_sexp = function
   | None -> []
 
 (* [t] as [int], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)], [(ref T)],
-   [(tuple T ...)], [(variant ("C") ("D" T))] or [any]. *)
+   [(record T ...)] for a tuple, [(record "point" ("x" T) ...)] for a record,
+   [(variant ("C") ("D" T))] or [any]. *)
 let rec ty_to_sexp = function
   | Ty_range (lo, hi) ->
       List
@@ -333,7 +344,10 @@ let rec ty_to_sexp = function
   | Ty_fun -> Atom "fun"
   | Ty_list t -> List [ Atom "list"; ty_to_sexp t ]
   | Ty_ref t -> List [ Atom "ref"; ty_to_sexp t ]
-  | Ty_tuple ts -> List (Atom "tuple" :: List.map ty_to_sexp ts)
+  | Ty_tuple ts -> List (Atom "record" :: List.map ty_to_sexp ts)
+  | Ty_record (n, fs) ->
+      let field (f : field) = List [ Str f.name; ty_to_sexp f.ty ] in
+      List (Atom "record" :: Str n :: List.map field fs)
   | Ty_variant cs ->
       let ctor (c, arg) =
         List
@@ -500,10 +514,16 @@ let rec type_of env depth (t : Types.type_expr) =
             in
             Ty_variant (List.map ctor cds)
         | { type_kind = Type_record (lds, _); _ } ->
-            Ty_tuple
-              (List.map
-                 (fun (ld : Types.label_declaration) -> sub ld.ld_type)
-                 lds)
+            (* a mutable field is a ref *)
+            let field (ld : Types.label_declaration) =
+              let ty =
+                match ld.ld_mutable with
+                | Mutable -> Ty_ref (sub ld.ld_type)
+                | Immutable -> sub ld.ld_type
+              in
+              { name = Ident.name ld.ld_id; ty }
+            in
+            Ty_record (Path.name p, List.map field lds)
         | _ | (exception Not_found) -> Ty_any)
     | Ttuple ts -> Ty_tuple (List.map (fun (_, t) -> sub t) ts)
     | Tarrow _ -> Ty_fun
@@ -729,8 +749,8 @@ let pat_name (p : pattern) =
 
 (* A value of a variant type, such as [option], and an exception are constructors applied
    to an argument: [C] is [Ctor ("C", unit)], [C a] is [Ctor ("C", a)], and [C (a, b)] is
-   [Ctor ("C", (a, b))]. A tuple [(a, b)] is [Ctor ("%2", [a; b])]: DIVA's analysis describes each of its
-   components. *)
+   [Ctor ("C", (a, b))]. A tuple [(a, b)] is the record [Record [a; b]]. A record is the
+   record of its fields, in the order of its type. A mutable field is a ref. *)
 
 (* The name of the constructor [cd]. DIVA tells constructors apart by their name
    only, so two constructors with the same name are rejected. *)
@@ -755,15 +775,8 @@ let rec small_code e =
   | Ctor (_, v) | Raise v -> small_code v
   | _ -> false
 
-(* The constructor of the tuples of [n] components. *)
-let tuple_ctor n = Printf.sprintf "%%%d" n
-
-(* The list [[a1; ...; an]]. *)
-let list loc es =
-  List.fold_right (fun e l -> mk loc (Cons (e, l))) es (mk loc Nil)
-
 (* The tuple [(a1, ..., an)]. *)
-let tuple loc es = mk loc (Ctor (tuple_ctor (List.length es), list loc es))
+let tuple loc es = mk loc (Record es)
 
 (* OCaml says that the cases of a [match] match every value. *)
 let is_total = function Total -> true | Partial -> false
@@ -772,25 +785,11 @@ let is_total = function Total -> true | Partial -> false
 let match_failure loc =
   mk loc (Raise (mk loc (Ctor ("Match_failure", unit loc))))
 
-(* The [i]-th of the [n] components of the tuple [v], as a field of a record. A value of a
-   record type is always such a tuple, so the tests never fail: they raise
-   [Match_failure], as in [tuple_pattern]. *)
-let field loc v i n =
-  let bad = match_failure loc in
-  let rec nth l i =
-    if Int.equal i 0 then
-      let h = fresh () in
-      mk loc (MatchList (var loc l, bad, h, "_", var loc h))
-    else
-      let t = fresh () in
-      mk loc (MatchList (var loc l, bad, "_", t, nth t (i - 1)))
-  in
-  let l = fresh () in
-  mk loc (CtorCase (var loc v, tuple_ctor n, l, nth l i, bad))
+(* The field [i] of the record or tuple [r]. *)
+let field loc r i = mk loc (Field (r, i))
 
-(* The field [l] of the record named [r]. *)
-let label_field loc r (l : Data_types.label_description) =
-  field loc r l.lbl_pos (Array.length l.lbl_all)
+(* The field [l] of the record [r]. *)
+let label_field loc r (l : Data_types.label_description) = field loc r l.lbl_pos
 
 (* The components [xs] of a tuple or of a tuple pattern. Labelled tuples are rejected. *)
 let unlabelled loc xs =
@@ -1023,7 +1022,7 @@ let rec expr (e : expression) : expr =
                 match (snd fields.(i), es, base) with
                 | Overridden _, e :: es, _ -> cell i e :: comps (i + 1) es
                 | Kept _, es, Some r ->
-                    let x = field loc r i n in
+                    let x = field loc (var loc r) i in
                     let x =
                       if is_mutable (fst fields.(i)) then mk loc (Deref x)
                       else x
@@ -1040,13 +1039,10 @@ let rec expr (e : expression) : expr =
           let r = fresh () in
           letin loc r (expr e0) (build (Some r)))
   | Texp_field (e, _, l) ->
-      let r = fresh () in
-      let x = label_field loc r l in
-      letin loc r (expr e) (if is_mutable l then mk loc (Deref x) else x)
+      let x = label_field loc (expr e) l in
+      if is_mutable l then mk loc (Deref x) else x
   | Texp_setfield (e, _, l, v) ->
-      ordered2 loc e v (fun e v ->
-          let r = fresh () in
-          letin loc r e (mk loc (Assign (label_field loc r l, v))))
+      ordered2 loc e v (fun e v -> mk loc (Assign (label_field loc e l, v)))
   | Texp_array (_, es) ->
       (* [[|a1; ...; an|]]: an array of [n] copies of [a1], then the others written *)
       ordered loc es (function
@@ -1473,39 +1469,36 @@ and pattern (p : pattern) v ok ko =
   | Tpat_array _ -> unsupported loc "array patterns"
   | _ -> unsupported loc "this pattern"
 
-(* The test of the tuple pattern [(p1, ..., pn)] on [v]. A value of a tuple type is
-   always a tuple of [n] components, so the tests of its constructor and of the length
-   of its list never fail: they raise [Match_failure], instead of copying [ko]. [muts]
-   says which components are refs (the mutable fields of a record): the pattern tests
-   their contents. *)
+(* The test of the tuple pattern [(p1, ..., pn)] on [v]: the test of each [pi] on the
+   field [i] of [v]. A value of a tuple type is always a record of [n] fields, so reading
+   them never fails. [muts] says which fields are refs (the mutable fields of a record):
+   the pattern tests their contents. *)
 and tuple_pattern ?(muts = []) loc ps v ok ko =
-  let bad = match_failure loc in
-  let l = fresh () in
-  let rec components l ps muts =
+  (* a name of the patterns would hide [v] before its last field is read: read the
+     fields from a copy of [v] *)
+  let binds_v p =
+    List.exists (fun id -> String.equal (Ident.name id) v) (pat_bound_idents p)
+  in
+  let r = if List.exists binds_v ps then fresh () else v in
+  let rec components i ps muts =
     match ps with
     | [] -> ok
-    | p :: ps ->
+    | p :: ps -> (
         let m, muts =
           match muts with m :: ms -> (m, ms) | [] -> (false, [])
         in
-        let t = if List.is_empty ps then "_" else fresh () in
-        let rest = components t ps muts in
-        let h, test =
-          match p.pat_desc with
-          | Tpat_any -> ("_", rest)
-          | _ when m ->
-              let h = fresh () in
-              let x = name_for p in
-              (h, letin loc x (mk loc (Deref (var loc h))) (pattern p x rest ko))
-          | _ ->
-              let h = name_for p in
-              (h, pattern p h rest ko)
-        in
-        mk loc (MatchList (var loc l, bad, h, t, test))
+        let rest = components (i + 1) ps muts in
+        let get = field loc (var loc r) i in
+        match p.pat_desc with
+        | Tpat_any -> rest
+        | _ ->
+            let x = name_for p in
+            let x = if String.equal x "_" then fresh () else x in
+            let v = if m then mk loc (Deref get) else get in
+            letin loc x v (pattern p x rest ko))
   in
-  mk loc
-    (CtorCase
-       (var loc v, tuple_ctor (List.length ps), l, components l ps muts, bad))
+  let test = components 0 ps muts in
+  if String.equal r v then test else letin loc r (var loc v) test
 
 (* The name for the value that the pattern [p] tests: the name of [p] if it is a name,
    else a new name. *)

@@ -53,6 +53,23 @@ private def err (s : String) : String :=
   | .error e => e.pos == some 113
   | .ok _ => false)
 
+/-- The item `f p = p`, with the contract `c` and the type `ty` of its parameter `p`. -/
+private def withParam (ty c : String) : String :=
+  s!"(program (let \"f\" (lam 0 1 \"p\" (var 0 1 \"p\")) \"{c}\" (info (params {ty}) (result int))))"
+
+/-- The type `point`, a record with the fields `x` and `y`. -/
+private def point := "(record \"point\" (\"x\" int) (\"y\" int))"
+
+-- a contract reads the fields of a record (`p.y`): the type of `p` names them
+#guard (match Sexp.items (withParam point "(*@ r = f p requires p.y > 0 *)") with
+  | .ok [(.decl _ (some sp) _, _)] =>
+    Clause.terms sp.requires == [.binop .gt (.field (.var "p") 1) (.int 0)]
+  | _ => false)
+#guard err (withParam point "(*@ r = f p requires p.z > 0 *)") == "`point` has no field `z`"
+-- a tuple has no names of fields
+#guard err (withParam "(record int int)" "(*@ r = f p requires p.x > 0 *)") ==
+  "`p` isn't a record, so it has no field `x`"
+
 -- `(overflow START STOP BITS E)`: the frontend checks that `E` fits in `BITS` bits
 #guard (analyze "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 127) (int 4 5 1)))))")).out ==

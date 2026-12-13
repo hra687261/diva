@@ -218,15 +218,16 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
 def noPos (x : Except String α) : Except SrcError α := x.mapError fun msg => { msg }
 
 /-- The contract of a declaration, if it has one. Its bytes are those of its file, which
-    starts at the given byte in a program of several files. -/
-def spec : List Sexp → Except SrcError (Option Src.Spec)
+    starts at the given byte in a program of several files. `params` and `result` are the
+    types of the parameters and of the result, to read the fields of records (`r.x`). -/
+def spec (params : List SpecTy) (result : SpecTy) : List Sexp → Except SrcError (Option Src.Spec)
   | [] => .ok none
   -- the frontend puts spaces before the contract in `s`, so its bytes are those of its file
-  | [.str s] => (parseSpec s).map some
+  | [.str s] => (parseSpec s params result).map some
   | [.str s, start] => do
     let start ← noPos (nat start)
     -- the bytes of the contract are in its file, which starts at the byte `start`
-    let sp ← (spec [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
+    let sp ← (spec params result [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
     let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
     let shiftAll (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map shift }
     return sp.map fun sp =>
@@ -249,14 +250,37 @@ partial def ty : Sexp → Except String Src.Ty
   | .list [.atom "ref", t] => return .ref (← ty t)
   -- `%n` is the constructor of the tuples of `n` components, as in the code (`tuple_ctor`)
   | .list (.atom "tuple" :: ts) => return .tuple s!"%{ts.length}" (← ts.mapM ty)
+  -- a record type with its name and its named fields: `(record "point" ("x" T) ("y" T))`
+  | .list (.atom "record" :: .str _ :: fs) => return .record (← fs.mapM fieldTy)
   | .list (.atom "record" :: ts) => return .record (← ts.mapM ty)
   | .list (.atom "variant" :: cs) => return .variant (← cs.mapM ctor)
   | x => .error s!"`{x.text}` is not a type"
 where
+  fieldTy : Sexp → Except String Src.Ty
+    | .list [.str _, t] => ty t
+    | x => .error s!"`{x.text}` is not a field with its type"
   ctor : Sexp → Except String (String × Option Src.Ty)
     | .list [c] => return (← name c, none)
     | .list [c, t] => return (← name c, some (← ty t))
     | x => .error s!"`{x.text}` is not a constructor with its type"
+
+/-- The type `x` (`TYPE`), as a contract needs it to read fields (`SpecTy`): a record type
+    with its name and its named fields, or another type. -/
+partial def specTy : Sexp → SpecTy
+  | .list (.atom "record" :: .str n :: fs) => .record n (fs.filterMap fun
+    | .list [.str a, t] => some (a, specTy t)
+    | _ => none)
+  | _ => .other
+
+/-- The types of the parameters and of the result in the information `i` (`INFO`), as a
+    contract needs them (`specTy`). -/
+def specTypes : Option Sexp → List SpecTy × SpecTy
+  | some (.list (.atom "info" :: fields)) => fields.foldl (init := ([], .other)) fun (ps, r) f =>
+    match f with
+    | .list (.atom "params" :: ts) => (ts.map specTy, r)
+    | .list [.atom "result", t] => (ps, specTy t)
+    | _ => (ps, r)
+  | _ => ([], .other)
 
 /-- The item `(types (START STOP "x" TYPE) ...)`: the types of the parameters. -/
 def typeItem : Sexp → Except String (List TypeHint)
@@ -318,12 +342,17 @@ def info : Sexp → Except String Src.ItemInfo
 /-- The contract and the information that follow the expression of a declaration. The
     information (`INFO`) is last, if there is one. -/
 def extras (xs : List Sexp) : Except SrcError (Option Src.Spec × Src.ItemInfo) := do
-  let (sp, i) ← match xs.getLast? with
-    | some i@(.list (.atom "info" :: _)) => pure (xs.dropLast, ← noPos (info i))
-    | _ => pure (xs, {})
+  let (sp, raw) := match xs.getLast? with
+    | some i@(.list (.atom "info" :: _)) => (xs.dropLast, some i)
+    | _ => (xs, none)
+  let i ← match raw with
+    | some r => noPos (info r)
+    | none => pure {}
   match sp with
   | [.list (.atom "contract" :: r :: cs)] => return (some (← noPos (contract r cs)), i)
-  | sp => return (← spec sp, i)
+  | sp =>
+    let (params, result) := specTypes raw
+    return (← spec params result sp, i)
 
 /-- A top-level item, with the positions of its expression. -/
 def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do

@@ -1,0 +1,36 @@
+$ diva ocaml run record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
+$ diva ocaml analyze record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
+$ diva ocaml opt record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
+$ diva ocaml hints record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
+$ diva ocaml cert --check record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean record_contract_error.ml
+record_contract_error.ml:6:28: `point` has no field `z`
+    6 | (*@ r = get p ensures r = p.z *)
+      |                            ^
+[exit 1]
+
