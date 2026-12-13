@@ -184,6 +184,9 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   -- records: each one must give a value (`recordV`, `fieldV`, `setFieldV`)
   | Γ, .record e, K, ρ, μ =>
     wp S Γ e (fun ce μ₁ => ∃ w, recordV ce.value = .ok w ∧ K (.val w) μ₁) ρ μ
+  -- a record with one expression per field: the fields run as the list `Expr.ofList fs`
+  | Γ, .recordOf fs, K, ρ, μ =>
+    wpList S Γ fs (fun cl μ₁ => ∃ w, recordV cl.value = .ok w ∧ K (.val w) μ₁) ρ μ
   | Γ, .field e i, K, ρ, μ =>
     wp S Γ e (fun ce μ₁ => ∃ w, fieldV ce.value i = .ok w ∧ K (.val w) μ₁) ρ μ
   | Γ, .setField e i v, K, ρ, μ =>
@@ -225,7 +228,23 @@ def wpFun (S : Contracts) (Γ : List RecFun) (sp : FunSpec) :
       wp S Γ b (fun c μ' => sp.post (vs ++ [v]) μ c.value μ') ((y, v) :: E) μ
   | _, _, _ => True
 
+/-- `wp` of the list `Expr.ofList fs`, as `wp` of `cons` gives it (`wp_ofList`). -/
+def wpList (S : Contracts) (Γ : List RecFun) : List Expr → CPost → Env → Store → Prop
+  | [], K, _, μ => K (.val .nil) μ
+  | f :: fs, K, ρ, μ =>
+    wp S Γ f (fun cf μ₁ =>
+      wpList S Γ fs (fun cl μ₂ => cl.value.isList = true ∧ K (.val (.cons cf.value cl.value)) μ₂)
+        ρ μ₁) ρ μ
+
 end
+
+/-- `wpList` gives `wp` of the list `Expr.ofList fs`. -/
+theorem wp_ofList {S : Contracts} {Γ : List RecFun} {ρ : Env} :
+    ∀ {fs : List Expr} {K : CPost} {μ : Store},
+      wp S Γ (Expr.ofList fs) K ρ μ = wpList S Γ fs K ρ μ
+  | [], _, _ => by simp [wp, wpList]
+  | f :: fs, K, μ => by
+    simp only [Expr.ofList, wp, wpList, wp_ofList]
 
 /-- The proof obligation of a function with the contract `sp` and the body `b`: what Lean
     must prove so that the function meets `sp`. If the arguments `vs` satisfy `sp.pre`, `b`
@@ -734,6 +753,17 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     obtain ⟨_, re, _, w, hd, hq⟩ := ihe Γ _ hv hw
     cases re
     exact ⟨.val w, hd, trivial, hq⟩
+  | recordOf _ ihe =>
+    intro Γ K hv hw
+    rw [wp, ← wp_ofList] at hw
+    obtain ⟨_, re, _, w, hd, hq⟩ := ihe Γ _ hv hw
+    cases re
+    exact ⟨.val w, hd, trivial, hq⟩
+  | recordOfErr _ ihe =>
+    intro Γ K hv hw
+    rw [wp, ← wp_ofList] at hw
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv hw
+    cases re
   | recordErr _ ihe | fieldErr _ ihe =>
     intro Γ K hv hw
     obtain ⟨_, re, _⟩ := ihe Γ _ hv hw

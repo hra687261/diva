@@ -150,3 +150,11 @@ example (a b : Int) (ρ : Env) (μ : Store) (K : CPost)
     (hx : ρ.lookup vx = some (.record [.int a, .int b])) :
     ¬ wp .none [] (.field (.var vx) 2) K ρ μ := by
   simp [wp, hx, fieldV]
+
+/-- A record with one expression per field: `{x + 1; x}.0` is `x + 1`. -/
+example (a : Int) :
+    HoareTriple (intIs vx (· = a))
+      (.field (.recordOf [.binop .add (.var vx) (.int 1), .var vx]) 0) (resIs (· = a + 1)) := by
+  apply hoareTriple_of_wp .none
+  intro ρ μ ⟨n, hx, hn⟩
+  simp [wp, wpList, hx, hn, BinOp.denote, Value.isList, recordV, Value.toList?, fieldV, resIs]
