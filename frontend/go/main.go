@@ -68,9 +68,9 @@ type function struct {
 	main  bool
 	// the named result of the function, if it has one
 	result types.Object
-	// the loops of the function: `("%loop" TYPE ...)`, their invariants
-	// `("%loop" TERM ...)`, and the bytes of the loops without invariants
-	loopTys, loopInvs, bareLoops []string
+	// the join functions `%k` of the function, its loops `("%loop" TYPE ...)`, their
+	// invariants `("%loop" TERM ...)`, and the bytes of the loops without invariants
+	joins, loopTys, loopInvs, bareLoops []string
 }
 
 // loopJumps is the code of `break` and `continue` in a loop or a `switch`. `label` is the
@@ -438,6 +438,7 @@ func (f *function) callWith(n ast.Node, name string, vars []types.Object) string
 // `next` isn't copied when several branches end with it.
 func (f *function) join(n ast.Node, vars []types.Object, next func() string, code func(jump string) string) string {
 	name := f.fresh("%k")
+	f.joins = append(f.joins, str(name))
 	k := f.lams(n, f.params(vars), next())
 	return f.letin(n, name, k, code(f.callWith(n, name, vars)))
 }
@@ -962,7 +963,7 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	if c, ok := t.contract(d, byName, goName); ok {
 		extras = append(extras, c)
 	}
-	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.loopInfo()...)...))
+	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.bodyInfo()...)...))
 	name := str(d.Name.Name)
 	if head == "let" {
 		return list(append([]string{"let", name, t.lam(d, first, code)}, extras...)...), hints
@@ -1117,7 +1118,7 @@ func program(fset *token.FileSet, file *ast.File) string {
 	if main != nil {
 		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: map[string]int{}, main: true}
 		code := f.stmts(main.Body.List, t.unit(main.Body))
-		items = append(items, list("expr", code, list(append([]string{"info"}, f.loopInfo()...)...)))
+		items = append(items, list("expr", code, list(append([]string{"info"}, f.bodyInfo()...)...)))
 	}
 	t.checkAnnotations()
 	return list(items...)

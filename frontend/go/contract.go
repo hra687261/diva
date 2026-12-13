@@ -231,10 +231,12 @@ func (r *termReader) term(e ast.Expr) string {
 	return ""
 }
 
-// loopInfo is the fields `loops`, `invariants` and `bareLoops` of the `info` of the
-// function.
-func (f *function) loopInfo() []string {
+// bodyInfo is the fields `joins`, `loops`, `invariants` and `bareLoops` of the `info` of
+// the function. `analyze` diagnoses the body of a join function where it is defined, not
+// at its calls.
+func (f *function) bodyInfo() []string {
 	return []string{
+		list(append([]string{"joins"}, f.joins...)...),
 		list(append([]string{"loops"}, f.loopTys...)...),
 		list(append([]string{"invariants"}, f.loopInvs...)...),
 		list(append([]string{"bareLoops"}, f.bareLoops...)...),

@@ -1,0 +1,37 @@
+$ diva go run joins.go
+runtime error: assertion failed
+[exit 1]
+
+$ diva go print joins.go
+(let f = (fun x -> (let %k = (fun x -> (let %k = (fun x -> (let %r = (x * 1000000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop x = (if (x < 10) then (let x = (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop x)) else (%k x)) in (%loop x)))) in (if (x > 0) then (let x = (let %r = (x - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%k x)) else (%k x)))) in ((f 3000) mod 7))
+[exit 0]
+
+$ diva go analyze joins.go
+joins.go:14:9-19: `x * 1000000`: may overflow 32-bit integers (result: 2999000000) (in the call `f(3000)`)
+   14 | 	return x * 1000000
+      | 	       ^^^^^^^^^^^
+joins.go:11:2-13:2: `for x < 10 { x++ }`: the function called may fail (in the call `f(3000)`)
+   11 | 	for x < 10 {
+      | 	^^^^^^^^^^^^
+[exit 1]
+
+$ diva go opt joins.go
+(let f = (fun x -> (let %k = (fun x -> (let %k = (fun x -> (let %r = (x * 1000000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let rec %loop x = (if (x < 10) then (let x = (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop x)) else (%k x)) in (%loop x)))) in (if (x > 0) then (let x = (let %r = (x - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in (%k x)) else (%k x)))) in ((f 3000) mod 7))
+[exit 0]
+
+$ diva go hints joins.go
+x#6 : 3000
+x#7 : 2999
+x#8 : 2999
+x#12 : 2999
+$%loop#11 : ⊥
+[exit 0]
+
+$ diva go cert --check joins.go
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean joins.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+
