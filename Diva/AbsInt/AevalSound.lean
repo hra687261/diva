@@ -1155,10 +1155,11 @@ theorem field_mem [NumDomain A] {a : AVal A} {v₀ v : Value} {i : Nat} (ha : a.
   all_goals simp [fieldV] at hr
 
 /-- `{e with i = w}`, where `e` gives `v₀` and `w` gives `vw`: a record whose fields are
-    those of `a`, with the field `i` in `x`. -/
+    those of `a`, with the field `i` in `x`. `a` has records, since `e` gives one. -/
 theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
     (ha : a.mem v₀) (hx : x.mem vw) (hr : setFieldV v₀ i vw = .ok v) :
-    (AVal.recordOf (a.fields.map (·.set i x.flat)) : AVal A).mem v := by
+    (if a.record then AVal.recordOf (a.fields.map (·.set i x.flat)) else AVal.ofFlat Flat.bot :
+      AVal A).mem v := by
   cases v₀
   case record vs =>
     simp only [setFieldV] at hr
@@ -1166,8 +1167,10 @@ theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
     next =>
       simp only [Outcome.ok.injEq] at hr
       subst hr
-      apply AVal.mem.flat
       have hm := AVal.mem_record ha
+      have hrec : a.record = true := hm.1
+      simp only [hrec, ↓reduceIte]
+      apply AVal.mem.flat
       simp only [Flat.mem] at hm ⊢
       refine ⟨rfl, ?_⟩
       cases hf : a.fields with

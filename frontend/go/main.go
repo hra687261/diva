@@ -21,6 +21,7 @@ import (
 	"go/types"
 	"math/big"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -146,14 +147,32 @@ func isBool(ty types.Type) bool {
 	return ok && b.Info()&types.IsBoolean != 0
 }
 
+// structType is the struct that `ty` is, if it is one.
+func structType(ty types.Type) (*types.Struct, bool) {
+	s, ok := ty.Underlying().(*types.Struct)
+	return s, ok
+}
+
+// fieldTypes is `(record T ...)`, with the type `each(t)` of each field of the struct `s`.
+func fieldTypes(s *types.Struct, each func(types.Type) string) string {
+	tys := []string{"record"}
+	for i := range s.NumFields() {
+		tys = append(tys, each(s.Field(i).Type()))
+	}
+	return list(tys...)
+}
+
 // typeSexp is the type `ty` of a parameter, for its hint: the range of an integer type.
 func typeSexp(n ast.Node, ty types.Type) string {
 	if isBool(ty) {
 		return "bool"
 	}
+	if s, ok := structType(ty); ok {
+		return fieldTypes(s, func(t types.Type) string { return typeSexp(n, t) })
+	}
 	bits, signed, ok := intType(ty)
 	if !ok {
-		unsupported(n, "this type (only integers and `bool`, for now)")
+		unsupported(n, "this type (only integers, `bool` and structs, for now)")
 	}
 	one := big.NewInt(1)
 	if signed {
@@ -173,9 +192,12 @@ func machineType(n ast.Node, ty types.Type) string {
 	if isBool(ty) {
 		return "bool"
 	}
+	if s, ok := structType(ty); ok {
+		return fieldTypes(s, func(t types.Type) string { return machineType(n, t) })
+	}
 	bits, signed, ok := intType(ty)
 	if !ok {
-		unsupported(n, "this type (only integers and `bool`, for now)")
+		unsupported(n, "this type (only integers, `bool` and structs, for now)")
 	}
 	if signed {
 		return list("machine", atom(bits))
@@ -293,6 +315,14 @@ func (f *function) expr(e ast.Expr) string {
 		unsupported(e, "this operator (for now)")
 	case *ast.CallExpr:
 		return f.call(e)
+	case *ast.CompositeLit:
+		if s, ok := structType(tv.Type); ok {
+			return f.structLit(e, s)
+		}
+	case *ast.SelectorExpr:
+		if i, ok := f.fieldIndex(e); ok {
+			return f.node("field", e, atom(i), f.expr(e.X))
+		}
 	}
 	unsupported(e, "this expression (for now)")
 	return ""
@@ -371,7 +401,7 @@ func (f *function) assigned(start token.Pos, ns ...ast.Node) []types.Object {
 	seen := map[types.Object]bool{}
 	var objs []types.Object
 	add := func(e ast.Expr) {
-		id, ok := e.(*ast.Ident)
+		id, ok := f.root(e)
 		if !ok {
 			return
 		}
@@ -467,6 +497,10 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 				// the constants are replaced by their values (`expr`)
 				return next()
 			}
+			if ok && g.Tok == token.TYPE {
+				// the types are read from `go/types`
+				return next()
+			}
 			unsupported(s, "this declaration (for now)")
 		}
 		var defs []func(func() string) string
@@ -497,9 +531,8 @@ func (f *function) stmts(ss []ast.Stmt, k string) string {
 		if s.Tok == token.DEC {
 			op = token.SUB
 		}
-		id := f.lvalue(s.X)
-		v := f.overflow(s, f.info.Types[s.X].Type, f.binop(s, arith[op], f.read(id), f.node("int", s, "1")))
-		return f.store(s, id, v, next())
+		v := f.overflow(s, f.info.Types[s.X].Type, f.binop(s, arith[op], f.expr(s.X), f.node("int", s, "1")))
+		return f.store(s, s.X, v, next())
 	case *ast.ExprStmt:
 		c, ok := s.X.(*ast.CallExpr)
 		if !ok {
@@ -753,7 +786,7 @@ func (f *function) nest(defs []func(func() string) string, body func() string) s
 	return build(0)
 }
 
-// zero is the value of a `var` without a value: `0` or `false`.
+// zero is the value of a `var` without a value: `0`, `false`, or a struct of zeros.
 func (f *function) zero(n ast.Node, ty types.Type) string {
 	if isBool(ty) {
 		return f.node("bool", n, "false")
@@ -761,17 +794,115 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	if _, _, ok := intType(ty); ok {
 		return f.node("int", n, "0")
 	}
-	unsupported(n, "this type (only integers and `bool`, for now)")
+	if s, ok := structType(ty); ok {
+		fields := make([]string, s.NumFields())
+		for i := range fields {
+			fields[i] = f.zero(n, s.Field(i).Type())
+		}
+		return f.record(n, fields)
+	}
+	unsupported(n, "this type (only integers, `bool` and structs, for now)")
 	return ""
 }
 
-// lvalue is the name that `e`, the left side of `=`, is: a local or a global variable.
+// record is the struct with the values `fields`, in the order of the fields: the record
+// of the list `v1 :: ... :: []`.
+func (t *translator) record(n ast.Node, fields []string) string {
+	l := t.node("nil", n)
+	for i := len(fields) - 1; i >= 0; i-- {
+		l = t.node("cons", n, fields[i], l)
+	}
+	return t.node("record", n, l)
+}
+
+// fieldIndex is the index of the field that `e` reads, if `e` reads a field of a struct.
+func (t *translator) fieldIndex(e *ast.SelectorExpr) (int, bool) {
+	sel := t.info.Selections[e]
+	if sel == nil || sel.Kind() != types.FieldVal {
+		return 0, false
+	}
+	if _, ok := sel.Recv().Underlying().(*types.Pointer); ok {
+		unsupported(e, "a field through a pointer (for now)")
+	}
+	if len(sel.Index()) != 1 {
+		unsupported(e, "a field of an embedded struct (for now)")
+	}
+	return sel.Index()[0], true
+}
+
+// structLit is the struct `e`: `Point{X: 1, Y: 2}` or `Point{1, 2}`. A field left out is
+// zero. Go computes the values in the order of the text. If it isn't the order of the
+// fields, the values go to new names first.
+func (f *function) structLit(e *ast.CompositeLit, s *types.Struct) string {
+	fields := make([]string, s.NumFields())
+	var order []int
+	for i, el := range e.Elts {
+		j := i
+		if kv, ok := el.(*ast.KeyValueExpr); ok {
+			el = kv.Value
+			for k := range s.NumFields() {
+				if s.Field(k).Name() == kv.Key.(*ast.Ident).Name {
+					j = k
+				}
+			}
+		}
+		fields[j] = f.expr(el)
+		order = append(order, j)
+	}
+	for i := range fields {
+		if fields[i] == "" {
+			fields[i] = f.zero(e, s.Field(i).Type())
+		}
+	}
+	if slices.IsSorted(order) {
+		return f.record(e, fields)
+	}
+	var defs []func(func() string) string
+	for _, j := range order {
+		tmp := f.fresh("%v")
+		v := fields[j]
+		defs = append(defs, func(body func() string) string { return f.letin(e, tmp, v, body()) })
+		fields[j] = f.varRef(e, tmp)
+	}
+	return f.nest(defs, func() string { return f.record(e, fields) })
+}
+
+// root is the variable that `e`, the left side of `=`, changes: `p` for `p.X.Y`.
+func (f *function) root(e ast.Expr) (*ast.Ident, bool) {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return f.root(e.X)
+	case *ast.Ident:
+		return e, true
+	case *ast.SelectorExpr:
+		if _, ok := f.fieldIndex(e); ok {
+			return f.root(e.X)
+		}
+	}
+	return nil, false
+}
+
+// lvalue is the variable that `e`, the left side of `=`, changes: a local or a global
+// variable, or a field of one.
 func (f *function) lvalue(e ast.Expr) *ast.Ident {
-	id, ok := e.(*ast.Ident)
+	id, ok := f.root(e)
 	if !ok {
-		unsupported(e, "this left side of `=` (only a local or a global variable, for now)")
+		unsupported(e, "this left side of `=` (only a variable or a field, for now)")
 	}
 	return id
+}
+
+// update is the new value of the variable `lvalue(e)` when `e` gets the value `v`:
+// `setField p i v` for `p.X`.
+func (f *function) update(e ast.Expr, v string) string {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return f.update(e.X, v)
+	case *ast.SelectorExpr:
+		i, _ := f.fieldIndex(e)
+		return f.update(e.X, f.node("setField", e, atom(i), f.expr(e.X), v))
+	}
+	return v
 }
 
 // read is the value of the name `id`: `x` for a local, `!x` for a global variable.
@@ -782,9 +913,12 @@ func (f *function) read(id *ast.Ident) string {
 	return f.varRef(id, f.local(id))
 }
 
-// store is the code that gives the value `v` to the name `id`, then `body`: `let x = v in
-// body` for a local, `x := v; body` for a global variable.
-func (f *function) store(n ast.Node, id *ast.Ident, v, body string) string {
+// store is the code that gives the value `v` to the left side `l` of `=`, then `body`:
+// `let x = v in body` for a local, `x := v; body` for a global variable. For a field
+// `x.X`, `x` gets `setField x i v`.
+func (f *function) store(n ast.Node, l ast.Expr, v, body string) string {
+	id := f.lvalue(l)
+	v = f.update(l, v)
 	if x, ok := f.globals[f.info.ObjectOf(id)]; ok {
 		return f.letin(n, "_", f.node("assign", n, f.varRef(id, x), v), body)
 	}
@@ -802,12 +936,11 @@ func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 		unsupported(s, "this assignment (for now)")
 	}
 	if op, ok := assignOps[s.Tok]; ok {
-		id := f.lvalue(s.Lhs[0])
-		v := f.binop(s, arith[op], f.read(id), f.expr(s.Rhs[0]))
+		v := f.binop(s, arith[op], f.expr(s.Lhs[0]), f.expr(s.Rhs[0]))
 		if op != token.REM {
 			v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
 		}
-		return f.store(s, id, v, next())
+		return f.store(s, s.Lhs[0], v, next())
 	}
 	if s.Tok != token.ASSIGN && s.Tok != token.DEFINE {
 		unsupported(s, "this operator (for now)")
@@ -843,9 +976,8 @@ func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 			continue
 		}
 		// `=`, or `:=` on a local defined before
-		id := f.lvalue(l)
 		defs = append(defs, func(body func() string) string {
-			return f.store(l, id, v, body())
+			return f.store(l, l, v, body())
 		})
 	}
 	return f.nest(defs, next)
@@ -974,16 +1106,16 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 		result = sig.Results().At(0).Type()
 	}
 	// the contract, then the information about the function
-	byName := map[string]string{}
-	for i, p := range params {
-		byName[p.Name] = names[i]
+	byName := map[string]types.Object{}
+	for _, p := range params {
+		byName[p.Name] = t.info.Defs[p]
 	}
 	var extras []string
 	goName := ""
 	if named != nil && named.Name != "_" {
 		goName = named.Name
 	}
-	if c, ok := t.contract(d, byName, goName); ok {
+	if c, ok := f.contract(d, byName, goName, result); ok {
 		extras = append(extras, c)
 	}
 	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.bodyInfo()...)...))
@@ -1070,9 +1202,10 @@ func (importer) Import(path string) (*types.Package, error) {
 // program is the S-expression of the program of the file `file`.
 func program(fset *token.FileSet, file *ast.File) string {
 	info := &types.Info{
-		Types: map[ast.Expr]types.TypeAndValue{},
-		Defs:  map[*ast.Ident]types.Object{},
-		Uses:  map[*ast.Ident]types.Object{},
+		Types:      map[ast.Expr]types.TypeAndValue{},
+		Defs:       map[*ast.Ident]types.Object{},
+		Uses:       map[*ast.Ident]types.Object{},
+		Selections: map[*ast.SelectorExpr]*types.Selection{},
 	}
 	conf := types.Config{Importer: importer{}}
 	pkg, err := conf.Check(file.Name.Name, fset, []*ast.File{file}, info)
@@ -1103,8 +1236,8 @@ func program(fset *token.FileSet, file *ast.File) string {
 		case *ast.GenDecl:
 			if d.Tok == token.VAR {
 				vars = append(vars, t.globalVars(d)...)
-			} else if d.Tok != token.IMPORT && d.Tok != token.CONST {
-				unsupported(d, "this declaration (only functions, constants and variables, for now)")
+			} else if d.Tok != token.IMPORT && d.Tok != token.CONST && d.Tok != token.TYPE {
+				unsupported(d, "this declaration (only functions, types, constants and variables, for now)")
 			}
 		}
 	}

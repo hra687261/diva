@@ -1,0 +1,42 @@
+$ diva go run struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go print struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go analyze struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go opt struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go hints struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go cert --check struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+
+$ diva go prove --check -o prove.lean struct_contract_error.go
+struct_contract_error.go:10:25: `Point` has no field `Z`
+   10 | //@ ensures result == p.Z
+      |                         ^
+[exit 1]
+

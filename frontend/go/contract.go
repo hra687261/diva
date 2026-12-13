@@ -100,28 +100,32 @@ func (t *translator) clauseTerm(c clause, r termReader) (int, int, string) {
 }
 
 // contract is `(contract "%result" (requires START STOP TERM) ... (ensures ...) ...)`, the
-// contract of `d`, if it has one. `names` is the name in DIVA of each parameter. `named`
-// is the name of the result in Go, if it has one: an `ensures` may use it for `result`.
-func (t *translator) contract(d *ast.FuncDecl, names map[string]string, named string) (string, bool) {
-	cs := t.clauses(d.Doc, "requires", "ensures")
+// contract of `d`, if it has one. `params` is the parameters, by their names in Go. `named`
+// is the name of the result in Go, if it has one: an `ensures` may use it for `result`,
+// whose type is `result`.
+func (f *function) contract(d *ast.FuncDecl, params map[string]types.Object, named string, result types.Type) (string, bool) {
+	cs := f.clauses(d.Doc, "requires", "ensures")
 	if len(cs) == 0 {
 		return "", false
 	}
-	if _, ok := names["result"]; ok {
+	if _, ok := params["result"]; ok {
 		unsupported(d.Name, "a contract on a function with a parameter `result`")
 	}
 	items := []string{"contract", str(resultName)}
 	for _, c := range cs {
 		ensures := c.kind == "ensures"
-		lookup := func(x string) (string, bool) {
+		lookup := func(x string) (string, types.Type, bool) {
 			if ensures && named != "" && x == named {
-				return resultName, true
+				return resultName, result, true
 			}
-			n, ok := names[x]
-			return n, ok
+			p, ok := params[x]
+			if !ok {
+				return "", nil, false
+			}
+			return f.names[p], p.Type(), true
 		}
-		r := termReader{names: lookup, what: "a parameter of the function", ensures: ensures}
-		start, stop, term := t.clauseTerm(c, r)
+		r := termReader{names: lookup, result: result, what: "a parameter of the function", ensures: ensures}
+		start, stop, term := f.clauseTerm(c, r)
 		items = append(items, list(c.kind, atom(start), atom(stop), term))
 	}
 	return list(items...), true
@@ -135,10 +139,13 @@ func (f *function) invariants(s ast.Node, body *ast.BlockStmt) []string {
 		return nil
 	}
 	scope := f.pkg.Scope().Innermost(body.Pos())
-	lookup := func(x string) (string, bool) {
+	lookup := func(x string) (string, types.Type, bool) {
 		_, obj := scope.LookupParent(x, body.Pos())
 		n, ok := f.names[obj]
-		return n, ok
+		if !ok {
+			return "", nil, false
+		}
+		return n, obj.Type(), true
 	}
 	var terms []string
 	for _, c := range f.clauses(g, "invariant") {
@@ -166,7 +173,10 @@ type termReader struct {
 	file  *token.File
 	local *token.FileSet
 	start int
-	names func(string) (string, bool)
+	// the name in DIVA and the type of each name
+	names func(string) (string, types.Type, bool)
+	// the type of the result, for an `ensures`
+	result types.Type
 	// what the names may be, for the error on another name
 	what    string
 	ensures bool
@@ -182,6 +192,44 @@ func (r *termReader) fail(n ast.Node, msg string) {
 	panic(unsupportedError{r.file.Pos(r.offset(n.Pos())), msg})
 }
 
+// place is the term of `e`, a name or a field (`p.X`), and its Go type.
+func (r *termReader) place(e ast.Expr) (string, types.Type) {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return r.place(e.X)
+	case *ast.Ident:
+		if e.Name == "result" && r.ensures {
+			return list("var", str(resultName)), r.result
+		}
+		if x, ty, ok := r.names(e.Name); ok {
+			return list("var", str(x)), ty
+		}
+		if e.Name == "result" {
+			r.fail(e, "`result` is the result of the function: only an `ensures` can use it")
+		}
+		r.fail(e, "`"+e.Name+"` isn't "+r.what)
+	case *ast.SelectorExpr:
+		term, ty := r.place(e.X)
+		s, ok := structType(ty)
+		if !ok {
+			r.fail(e.X, "`"+types.ExprString(e.X)+"` isn't a struct: its type is `"+typeText(ty)+"`")
+		}
+		for i := range s.NumFields() {
+			if s.Field(i).Name() == e.Sel.Name {
+				return list("field", atom(i), term), s.Field(i).Type()
+			}
+		}
+		r.fail(e.Sel, "`"+typeText(ty)+"` has no field `"+e.Sel.Name+"`")
+	}
+	r.fail(e, "DIVA doesn't support this expression in a contract (for now)")
+	return "", nil
+}
+
+// typeText is the type `ty` as Go writes it, without the package: `Point`.
+func typeText(ty types.Type) string {
+	return types.TypeString(ty, func(*types.Package) string { return "" })
+}
+
 // term is the term of `e`: `(int n)`, `(var "x")`, `(binop OP a b)`, `(and a b)`, ...
 func (r *termReader) term(e ast.Expr) string {
 	switch e := e.(type) {
@@ -195,16 +243,11 @@ func (r *termReader) term(e ast.Expr) string {
 		if e.Name == "true" || e.Name == "false" {
 			return list("bool", e.Name)
 		}
-		if e.Name == "result" && r.ensures {
-			return list("var", str(resultName))
-		}
-		if x, ok := r.names(e.Name); ok {
-			return list("var", str(x))
-		}
-		if e.Name == "result" {
-			r.fail(e, "`result` is the result of the function: only an `ensures` can use it")
-		}
-		r.fail(e, "`"+e.Name+"` isn't "+r.what)
+		term, _ := r.place(e)
+		return term
+	case *ast.SelectorExpr:
+		term, _ := r.place(e)
+		return term
 	case *ast.UnaryExpr:
 		switch e.Op {
 		case token.SUB:

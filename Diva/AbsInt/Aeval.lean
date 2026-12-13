@@ -633,9 +633,11 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     match (aevalM opt ext H σ e).fields with
     | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
     | none => AVal.top
+  -- `{e with i = v}` where `e` is no record fails: no value
   | .setField e i v =>
-    let x := (aevalM opt ext H σ v).flat
-    AVal.recordOf ((aevalM opt ext H σ e).fields.map (·.set i x))
+    let a := aevalM opt ext H σ e
+    if a.record then AVal.recordOf (a.fields.map (·.set i (aevalM opt ext H σ v).flat))
+    else AVal.ofFlat Flat.bot
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
