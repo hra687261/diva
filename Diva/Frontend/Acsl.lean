@@ -285,15 +285,11 @@ partial def invariantClauses : P (List Term) :=
       return t :: (← invariantClauses))
 
 /-- Parse the annotation `s` before a loop: `/*@ loop invariant t; ... */`. `s` starts at
-    the byte `start` of the file. The invariants are conditions, read as in C (`checkCond`).
-    Their names aren't checked here: they are the locals around the loop. Their types
-    aren't known yet, so they can't read fields. -/
-def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Src.Term) :=
+    the byte `start` of the file. The invariants aren't checked here (`check`): the C
+    frontend checks them at their loop, with the types of the locals there. -/
+def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Term) :=
   match (whitespace *> symbol "/*@" *> invariantClauses <* endOfInput).parseString s with
-  | .ok ts => do
-    let noTypes : Types Unit :=
-      { name? := fun _ => none, fields? := fun _ => none, text := fun _ => "" }
-    ts.mapM (check noTypes start)
+  | .ok ts => .ok ts
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 end Diva.Acsl

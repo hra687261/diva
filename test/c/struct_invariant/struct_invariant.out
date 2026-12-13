@@ -1,0 +1,28 @@
+$ diva c run struct_invariant.c
+10
+[exit 0]
+
+$ diva c analyze struct_invariant.c
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt struct_invariant.c
+(let twice = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let c = {0; 0} in (let %join = (fun c -> c.1) in (let rec %loop c = (if (c.0 < n) then (let c = {c with 1 = (let %r = (c.1 + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let c = {c with 0 = (let %r = (c.0 + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (%loop c))) else (%join c)) in (%loop c)))))) in (twice 5))
+[exit 0]
+
+$ diva c hints struct_invariant.c
+n#6 : 5
+c#8 : record
+c#11 : record
+[exit 0]
+
+$ diva c cert --check struct_invariant.c
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean struct_invariant.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

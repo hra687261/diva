@@ -1,0 +1,36 @@
+$ diva c run struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+
+$ diva c analyze struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+
+$ diva c opt struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+
+$ diva c hints struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+
+$ diva c cert --check struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+
+$ diva c prove --check -o prove.lean struct_invariant_error.c
+struct_invariant_error.c:4:28: the loop invariant can't be read: `i` isn't a struct: its type is `int`
+    4 |   /*@ loop invariant 0 <= i.x; */
+      |                            ^
+[exit 1]
+

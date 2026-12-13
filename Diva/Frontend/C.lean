@@ -115,8 +115,8 @@ structure Annot where
   next : Nat
   /-- The byte of the annotation. -/
   start : Nat
-  /-- The invariants of the annotation. -/
-  invariants : List Src.Term
+  /-- The invariants of the annotation, parsed but not checked yet (`invariantsOf`). -/
+  invariants : List Acsl.Term
 
 /-- A type of C, read once from clang's text of the type (`Env.cType?`). -/
 inductive CType where
@@ -677,15 +677,22 @@ def cName (y : String) : String :=
   (y.splitOn "%").headD y
 
 /-- The invariants of the annotation just before the loop `s`, if there is one, recorded
-    for the function `ln` of the loop. Their names of C become the names of the locals in
-    the core language. They may also name the global variables. Without an annotation, the
-    start of `s` is recorded in `bareLoops`. -/
+    for the function `ln` of the loop. They are checked with the types of the locals in
+    scope (`Acsl.check`), so they may read the fields of a struct. Their names of C become
+    the names of the locals in the core language. They may also name the global variables.
+    Without an annotation, the start of `s` is recorded in `bareLoops`. -/
 def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
   let some a := env.annots.find? (·.next == (span s).start)
     | modify fun st => { st with bareLoops := st.bareLoops ++ [(span s).start] }
   let off := a.start
+  -- the type of each name of C: the type of the innermost local of that name
+  let T : Acsl.Types CType := {
+    name? := fun x => (env.locals.find? (cName ·.2.name == x)).map (·.2.ty),
+    fields? := env.fields?, text := env.typeText }
+  let mut ts ← a.invariants.mapM fun t => match Acsl.check T off t with
+    | .ok t => pure t
+    | .error (p, msg) => throw (⟨p, p⟩, s!"the loop invariant can't be read: {msg}")
   -- each name of C, as the innermost local of that name
-  let mut ts := a.invariants
   for x in (ts.flatMap Term.vars).eraseDups do
     match env.locals.find? (cName ·.2.name == x) with
     | some (_, y) => ts := ts.map (Acsl.rename x y.name)
