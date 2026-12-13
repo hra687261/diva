@@ -151,31 +151,33 @@ inductive Expr (α : Type := Var) where
 mutual
 /-- Whether `a` and `b` are the same expression. Lean can't derive `DecidableEq` for
     `Expr`, because `recordOf` holds a list of expressions: `beq_iff_eq` gives it. -/
-def Expr.beq [DecidableEq α] : Expr α → Expr α → Bool
-  | .int a, .int b | .bool a, .bool b | .var a, .var b => decide (a = b)
-  | .unit, .unit | .nil, .nil => true
-  | .app a b, .app a' b' | .cons a b, .cons a' b' | .get a b, .get a' b'
-  | .assign a b, .assign a' b' => a.beq a' && b.beq b'
-  | .lam x b, .lam x' b' | .ctor x b, .ctor x' b' => decide (x = x') && b.beq b'
-  | .letin x a b, .letin x' a' b' => decide (x = x') && a.beq a' && b.beq b'
-  | .tryw a x b, .tryw a' x' b' => a.beq a' && decide (x = x') && b.beq b'
-  | .letrec f x a b, .letrec f' x' a' b' | .letand f x a b, .letand f' x' a' b' =>
-    decide (f = f') && decide (x = x') && a.beq a' && b.beq b'
-  | .ite a b c, .ite a' b' c' | .set a b c, .set a' b' c' =>
-    a.beq a' && b.beq b' && c.beq c'
-  | .binop op a b, .binop op' a' b' => decide (op = op') && a.beq a' && b.beq b'
-  | .matchList s n x xs c, .matchList s' n' x' xs' c' =>
-    s.beq s' && n.beq n' && decide (x = x') && decide (xs = xs') && c.beq c'
-  | .assert a, .assert a' | .len a, .len a' | .listLen a, .listLen a'
-  | .deref a, .deref a' | .raise a, .raise a' | .record a, .record a' => a.beq a'
-  | .alloc k a b, .alloc k' a' b' => decide (k = k') && a.beq a' && b.beq b'
-  | .ref k a, .ref k' a' => decide (k = k') && a.beq a'
-  | .field a k, .field a' k' => a.beq a' && decide (k = k')
-  | .ctorCase s c x h m, .ctorCase s' c' x' h' m' =>
-    s.beq s' && decide (c = c') && decide (x = x') && h.beq h' && m.beq m'
-  | .setField a i v, .setField a' i' v' => a.beq a' && decide (i = i') && v.beq v'
-  | .recordOf fs, .recordOf fs' => Expr.beqList fs fs'
-  | _, _ => false
+def Expr.beq [DecidableEq α] (a b : Expr α) : Bool :=
+  -- two different constructors give `false` here, without looking at the fields
+  a.ctorIdx == b.ctorIdx && match a, b with
+    | .int a, .int b | .bool a, .bool b | .var a, .var b => decide (a = b)
+    | .unit, .unit | .nil, .nil => true
+    | .app a b, .app a' b' | .cons a b, .cons a' b' | .get a b, .get a' b'
+    | .assign a b, .assign a' b' => a.beq a' && b.beq b'
+    | .lam x b, .lam x' b' | .ctor x b, .ctor x' b' => decide (x = x') && b.beq b'
+    | .letin x a b, .letin x' a' b' => decide (x = x') && a.beq a' && b.beq b'
+    | .tryw a x b, .tryw a' x' b' => a.beq a' && decide (x = x') && b.beq b'
+    | .letrec f x a b, .letrec f' x' a' b' | .letand f x a b, .letand f' x' a' b' =>
+      decide (f = f') && decide (x = x') && a.beq a' && b.beq b'
+    | .ite a b c, .ite a' b' c' | .set a b c, .set a' b' c' =>
+      a.beq a' && b.beq b' && c.beq c'
+    | .binop op a b, .binop op' a' b' => decide (op = op') && a.beq a' && b.beq b'
+    | .matchList s n x xs c, .matchList s' n' x' xs' c' =>
+      s.beq s' && n.beq n' && decide (x = x') && decide (xs = xs') && c.beq c'
+    | .assert a, .assert a' | .len a, .len a' | .listLen a, .listLen a'
+    | .deref a, .deref a' | .raise a, .raise a' | .record a, .record a' => a.beq a'
+    | .alloc k a b, .alloc k' a' b' => decide (k = k') && a.beq a' && b.beq b'
+    | .ref k a, .ref k' a' => decide (k = k') && a.beq a'
+    | .field a k, .field a' k' => a.beq a' && decide (k = k')
+    | .ctorCase s c x h m, .ctorCase s' c' x' h' m' =>
+      s.beq s' && decide (c = c') && decide (x = x') && h.beq h' && m.beq m'
+    | .setField a i v, .setField a' i' v' => a.beq a' && decide (i = i') && v.beq v'
+    | .recordOf fs, .recordOf fs' => Expr.beqList fs fs'
+    | _, _ => false
 
 /-- Whether the lists `as` and `bs` have the same expressions. -/
 def Expr.beqList [DecidableEq α] : List (Expr α) → List (Expr α) → Bool
@@ -245,17 +247,32 @@ theorem Expr.beqList_iff_eq [DecidableEq α] {fs : List (Expr α)}
       have hfs := ih (fun f' hf' => h f' (by simp [hf'])) gs
       simp [Expr.beqList, hf, hfs]
 
--- 32 constructors give 32 * 32 cases
-set_option maxHeartbeats 2000000 in
 /-- `beq` is equality. -/
 theorem Expr.beq_iff_eq [DecidableEq α] {a : Expr α} : ∀ {b}, a.beq b = true ↔ a = b := by
   induction a with
   | recordOf fs ih =>
     intro b
-    cases b <;> simp [Expr.beq, Expr.beqList_iff_eq ih]
+    constructor
+    · intro h
+      unfold Expr.beq at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨hi, hf⟩ := h
+      -- another constructor has another index
+      cases b <;> simp [Expr.ctorIdx] at hi
+      simpa [Expr.beqList_iff_eq ih] using hf
+    · rintro rfl
+      simp [Expr.beq, Expr.beqList_iff_eq ih]
   | _ =>
     intro b
-    cases b <;> simp_all [Expr.beq, and_assoc]
+    constructor
+    · intro h
+      unfold Expr.beq at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨hi, hf⟩ := h
+      -- another constructor has another index: only the same constructor is left
+      cases b <;> simp [Expr.ctorIdx] at hi <;> simp_all [and_assoc]
+    · rintro rfl
+      simp_all [Expr.beq]
 
 instance [DecidableEq α] : DecidableEq (Expr α) :=
   fun _ _ => decidable_of_iff _ Expr.beq_iff_eq
