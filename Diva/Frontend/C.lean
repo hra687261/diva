@@ -124,9 +124,8 @@ inductive CType where
   /-- An array of `int`s: `int[n]` has the length `some n`. A parameter `int a[]` or
       `int *a` has the length `none`: the caller gives the array. -/
   | array (len : Option Nat)
-  /-- A struct, by the name of its type (`struct point`, or `P` for
-      `typedef struct { ... } P`): the key of `Env.structs`. -/
-  | struct (name : String)
+  /-- A struct, by the id of its declaration: the key of `Env.structs`. -/
+  | struct (id : DeclId)
   | void
   deriving Inhabited, BEq
 
@@ -136,6 +135,12 @@ structure Field where
   id : DeclId
   name : String
   ty : Option CType
+
+/-- A struct: its name (`struct point`, or `P` for `typedef struct { ... } P`), and its
+    fields in order. -/
+structure Struct where
+  name : String
+  fields : List Field
 
 /-- A local or a global array: its name in the core language, and its type. -/
 structure Local where
@@ -164,8 +169,11 @@ structure Env where
   fns : List String := []
   /-- The annotations in the body of the function (`loopAnnots`). -/
   annots : List Annot := []
-  /-- The fields of each struct, in order, by struct type (`struct P`). -/
-  structs : List (String × List Field) := []
+  /-- The structs, by the id of their declaration. -/
+  structs : List (DeclId × Struct) := []
+  /-- The struct that each text of a type names, as clang writes it: `struct point`, or `P`
+      for `typedef struct { ... } P`. Only `cType?` reads it. -/
+  tags : List (String × DeclId) := []
   /-- The type of each typedef, by its name. It is resolved where the typedef is declared,
       so it never names a typedef. -/
   typedefs : List (String × CType) := []
@@ -353,14 +361,13 @@ def arrayLength (ty : String) : Option Nat :=
   else none
 
 /-- The C type that clang writes `s`, such as `int`, `int[3]`, `struct point` or a typedef.
-    It is the one function that reads clang's text of a type. `struct S` is the struct `S`,
-    even before its fields are declared, as in `typedef struct S S; struct S { ... };`. -/
+    It is the one function that reads clang's text of a type. -/
 def Env.cType? (env : Env) (s : String) : Option CType :=
   if let some t := intType? s then some (.int t)
   else if s == "void" then some .void
   else if s == "int *" || s == "const int *" then some (.array none)
   else if let some n := arrayLength s then some (.array (some n))
-  else if (env.structs.lookup s).isSome || s.startsWith "struct " then some (.struct s)
+  else if let some id := env.tags.lookup s then some (.struct id)
   else env.typedefs.lookup s
 
 /-- The C type of the node `t` of clang's tree. -/
@@ -399,7 +406,7 @@ A struct is the record of its fields: `{1, 2}` is `{1; 2}`, and `p.y = v;` is
 
 /-- The index of the field `id`, and the number of fields of its struct. -/
 def Env.field? (env : Env) (id : DeclId) : Option (Nat × Nat) :=
-  env.structs.findSome? fun (_, fs) => (fs.findIdx? (·.id == id)).map (·, fs.length)
+  env.structs.findSome? fun (_, s) => (s.fields.findIdx? (·.id == id)).map (·, s.fields.length)
 
 /-- The index of the field read by `t` (`e.a`), and the number of fields of its struct. -/
 def member? (env : Env) (t : Json) : M (Nat × Nat) := do
@@ -413,16 +420,16 @@ def member? (env : Env) (t : Json) : M (Nat × Nat) := do
     of the fields of a struct. -/
 partial def valueTy (env : Env) : CType → Option Src.Ty
   | .int t => some (.machine t)
-  | .struct s => do
-    let fs ← env.structs.lookup s
-    return .record (← fs.mapM fun f => f.ty.bind (valueTy env))
+  | .struct id => do
+    let s ← env.structs.lookup id
+    return .record (← s.fields.mapM fun f => f.ty.bind (valueTy env))
   | .array _ | .void => none
 
 /-- The C type `ty`, as the contract reader needs it: a struct with its fields, or another
     type. -/
 partial def contractTy (env : Env) : CType → Acsl.CTy
-  | .struct s => match env.structs.lookup s with
-    | some fs => .struct (fs.map fun f => (f.name, (f.ty.map (contractTy env)).getD .other))
+  | .struct id => match env.structs.lookup id with
+    | some s => .struct (s.fields.map fun f => (f.name, (f.ty.map (contractTy env)).getD .other))
     | none => .other
   | _ => .other
 
@@ -438,11 +445,11 @@ def fieldOf (t : Json) (v : Src.LExpr) (i : Nat) : Src.LExpr := node t (.field v
 /-- The default value of the type `ty`: `0`, or a struct of zeros. -/
 partial def zeroOf (env : Env) (t : Json) : CType → M Src.LExpr
   | .int _ => return int t 0
-  | .struct s => match env.structs.lookup s with
-    | some fs => return struct t (← fs.mapM fun f => match f.ty with
+  | .struct id => match env.structs.lookup id with
+    | some s => return struct t (← s.fields.mapM fun f => match f.ty with
       | some ty => zeroOf env t ty
       | none => unsupported t s!"the type of the field `{f.name}`")
-    | none => unsupported t s!"the type `{s}`"
+    | none => unsupported t "this struct"
   | _ => unsupported t s!"a value of this type (only integers and structs)"
 
 /-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
@@ -1440,7 +1447,18 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
   -- the global variables that the files define, not only declare with `extern`
   let defined := decls.filterMap fun (_, d) =>
     if kind d == "VarDecl" && str d "storageClass" != some "extern" then str d "name" else none
-  -- the typedefs and structs of each file and its headers (ids moved as in `relocate`)
+  -- the structs that each text of a type names, before the typedefs and the fields that
+  -- use them: `typedef struct S S;` may come before `struct S { ... }`
+  for ((_, _, tu), n) in tus.zipIdx do
+    for d in inner tu do
+      let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
+      if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
+      -- `struct S { ... }` is the type `struct S`, and `typedef struct { ... } P` the type `P`
+      let some ty := (str d "name").map (s!"struct {·}") <|> typedefOf (inner tu) d | continue
+      let some id := declId? d | continue
+      globals := { globals with tags := globals.tags ++ [(ty, relocateId n id)] }
+  -- the typedefs and the fields of the structs of each file and its headers (ids moved as
+  -- in `relocate`)
   for ((_, _, tu), n) in tus.zipIdx do
     for d in inner tu do
       if kind d == "TypedefDecl" then
@@ -1450,15 +1468,15 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
             globals := { globals with typedefs := (x, ty) :: globals.typedefs }
       let complete := (field d "completeDefinition").bind (·.getBool?.toOption) == some true
       if kind d != "RecordDecl" || str d "tagUsed" != some "struct" || !complete then continue
-      -- `struct S { ... }` is the type `struct S`, and `typedef struct { ... } P` the type `P`
       let some ty := (str d "name").map (s!"struct {·}") <|> typedefOf (inner tu) d | continue
+      let some id := declId? d | continue
       let fs := (inner d).filterMap fun f =>
         if kind f != "FieldDecl" then none else do
           let id ← declId? f
           -- a field without a name keeps its place: the fields after it keep their index
           let x := (str f "name").getD ""
           return ({ id := relocateId n id, name := x, ty := globals.typeOf? f } : Field)
-      globals := { globals with structs := globals.structs ++ [(ty, fs)] }
+      globals := { globals with structs := globals.structs ++ [(relocateId n id, ⟨ty, fs⟩)] }
   -- each `extern` declaration of a defined variable, in a file or in a header, names it
   for ((_, _, tu), n) in tus.zipIdx do
     for d in inner tu do

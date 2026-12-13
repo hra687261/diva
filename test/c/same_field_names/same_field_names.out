@@ -1,0 +1,28 @@
+$ diva c run same_field_names.c
+12
+[exit 0]
+
+$ diva c analyze same_field_names.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt same_field_names.c
+(let swap = (fun p -> (let %requires = (assert (if (if (0 <= p.0) then (p.0 <= 10) else false) then (if (0 <= p.1) then (p.1 <= 10) else false) else false)) in (let q = {p.1; p.0} in q))) in (let p = {1; 2} in (let q = (swap p) in 12)))
+[exit 0]
+
+$ diva c hints same_field_names.c
+p#6 : {1; 2}
+[exit 0]
+
+$ diva c cert --check same_field_names.c
+[diva] running Lean on same_field_names.lean
+wrote same_field_names.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean same_field_names.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
