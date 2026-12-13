@@ -505,7 +505,7 @@ Two caveats:
 ```bash
 make test   # unit tests (#guard), then the programs of test/ and the diff tests
 make test -j4    # 4 tests at a time
-make test-promote -j4  # the same, and rewrite the expected outputs
+make test-update -j4  # the same, and rewrite the expected outputs
 ```
 
 ## TODO

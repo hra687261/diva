@@ -7,7 +7,7 @@ $(error missing: $(MISSING). Run `make init` first: it opens a shell with the ne
 endif
 endif
 
-.PHONY: all test test-promote init
+.PHONY: all test test-update init
 
 all:
 	lake build
@@ -21,8 +21,8 @@ test: all
 	lake build DivaTest
 	test/cli.sh $(JOBS) $(UPDATE)
 
-test-promote: UPDATE = --update
-test-promote: test
+test-update: UPDATE = --update
+test-update: test
 
 NIX = nix --extra-experimental-features "nix-command flakes"
 
