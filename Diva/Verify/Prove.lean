@@ -606,7 +606,7 @@ def verified : List (List Var) → String
     that `simp` removes the `∃` of their fields. -/
 def simpsOf (defs loopSimps : List String) : String :=
   ", ".intercalate (defs ++
-    ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
+    ["wp", "wpList", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
      "Value.isProperList", "Value.isCtor", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
      "lenV", "derefV", "assignV", "recordV", "fieldV", "setFieldV", "Value.toList?", "and_assoc"] ++
     loopSimps)

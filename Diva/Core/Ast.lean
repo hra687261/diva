@@ -315,8 +315,12 @@ def Expr.pure : Expr α → Bool
   | .raise b | .record b | .field b _ => b.pure
   | .setField a _ b => a.pure && b.pure
   | .ite c t e | .matchList c t _ _ e | .ctorCase c _ _ t e => c.pure && t.pure && e.pure
-  -- counted as not pure for now, which keeps the proofs simple
-  | .recordOf _ => false
+  | .recordOf fs => fields fs
+where
+  /-- Each expression of `fs` is pure. -/
+  fields : List (Expr α) → Bool
+    | [] => true
+    | f :: fs => f.pure && fields fs
 
 /-- The sub-expressions of `e`, in the order of the positions of `Loc`. -/
 def Expr.kids : Expr α → List (Expr α)
@@ -441,6 +445,11 @@ where
   fields (bound : List α) : List (Expr α) → List α
     | [] => []
     | f :: fs => freeNames bound f ++ fields bound fs
+
+/-- The list `Expr.ofList fs` is pure exactly when the record `recordOf fs` is. -/
+theorem pure_ofList : ∀ fs : List (Expr α), (Expr.ofList fs).pure = (Expr.recordOf fs).pure
+  | [] => by simp [Expr.pure, Expr.pure.fields]
+  | f :: fs => by simp [Expr.pure, Expr.pure.fields, pure_ofList fs]
 
 /-- The free names of the list `Expr.ofList fs` are those of the record `recordOf fs`. -/
 theorem freeNames_ofList [BEq α] (bound : List α) :

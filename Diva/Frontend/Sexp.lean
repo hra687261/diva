@@ -199,9 +199,10 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
     let h ← expr h
     let m ← expr m
     return node (.ctorCase s.expr (← name c) (← name y) h.expr m.expr) [s, h, m]
-  | "record", [e] =>
-    let e ← expr e
-    return node (.record e.expr) [e]
+  -- `(record E ...)`: one expression per field
+  | "record", es =>
+    let es ← es.mapM expr
+    return node (.recordOf (es.map (·.expr))) es
   | "field", [i, e] =>
     let e ← expr e
     return node (.field e.expr (← nat i)) [e]

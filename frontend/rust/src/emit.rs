@@ -165,8 +165,7 @@ fn type_sexp(file: &File, t: Ty) -> Sexp {
 fn struct_value(at: At, fields: Vec<(usize, Sexp)>) -> Sexp {
     let mut fields = fields;
     fields.sort_by_key(|(i, _)| *i);
-    let l = fields.into_iter().rev().fold(node("nil", at, vec![]), |l, (_, v)| node("cons", at, vec![v, l]));
-    node("record", at, vec![l])
+    node("record", at, fields.into_iter().map(|(_, v)| v).collect())
 }
 
 /// The field `i` of the struct `v`.

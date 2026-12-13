@@ -1012,8 +1012,7 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
   induction h with
   | int | bool | unit | nil | var | varErr | lam => intro _; rfl
   | letrec _ ih => intro hi; exact ih hi
-  | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV | letand | recordOf
-  | recordOfErr
+  | app | appNotFn | appErrF | appErrA | alloc | allocErrN | allocErrV | letand
   | set | setErrA | setErrI | setErrV | ref | refErr | assign | assignErrR | assignErrV =>
     intro hi
     simp [Expr.pure] at hi
@@ -1058,12 +1057,46 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihc hi.2, ihs hi.1.1]
+  | recordOf _ ih | recordOfErr _ ih =>
+    intro hi
+    rw [← pure_ofList] at hi
+    exact ih hi
   | assert _ ih | assertF _ ih | assertNotBool _ _ ih | assertErr _ ih | len _ ih
   | lenErr _ ih | listLen _ _ ih | listLenNotList _ _ ih | listLenErr _ ih | deref _ ih | derefErr _ ih | ctor _ ih | ctorErr _ ih | raise _ _ ih
   | raiseNotCtor _ _ ih | raiseErr _ ih | record _ ih | recordErr _ ih | field _ ih
   | fieldErr _ ih =>
     intro hi
     exact ih hi
+
+/-- If `a` and `b` always terminate, `a :: b` always terminates. -/
+theorem cons_total {a b : Expr} (ha : ∀ ρ μ, ∃ r μ₁, Eval ρ μ a r μ₁)
+    (hb : ∀ ρ μ, ∃ r μ₁, Eval ρ μ b r μ₁) : ∀ ρ μ, ∃ r μ₁, Eval ρ μ (.cons a b) r μ₁ := by
+  intro ρ μ
+  obtain ⟨ra, μ₁, ha⟩ := ha ρ μ
+  cases ra with
+  | err k => exact ⟨_, _, .consErrL ha⟩
+  | ok va =>
+    obtain ⟨rb, μ₂, hb⟩ := hb ρ μ₁
+    cases rb with
+    | err k => exact ⟨_, _, .consErrR ha hb⟩
+    | ok vb =>
+      cases hl : vb.isList
+      case true => exact ⟨_, _, .cons ha hb hl⟩
+      case false => exact ⟨_, _, .consNotList ha hb hl⟩
+
+/-- If each pure expression of `fs` terminates, the list `Expr.ofList fs` terminates when
+    it is pure. -/
+theorem ofList_total {fs : List Expr}
+    (h : ∀ f ∈ fs, f.pure = true → ∀ ρ μ, ∃ r μ₁, Eval ρ μ f r μ₁) :
+    (Expr.ofList fs).pure = true → ∀ ρ μ, ∃ r μ₁, Eval ρ μ (Expr.ofList fs) r μ₁ := by
+  induction fs with
+  | nil => intro _ ρ μ; exact ⟨_, _, .nil⟩
+  | cons f fs ih =>
+    intro hi
+    simp only [Expr.ofList, Expr.pure, Bool.and_eq_true] at hi
+    have hf := h f List.mem_cons_self hi.1
+    have hfs := ih (fun g hg => h g (List.mem_cons_of_mem _ hg)) hi.2
+    exact cons_total hf hfs
 
 /-- A pure expression terminates: it contains no call, so it can't loop. -/
 theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval ρ μ e r μ₁ := by
@@ -1078,7 +1111,7 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
     cases hx : ρ.lookup x
     case none => exact ⟨_, _, .varErr hx⟩
     case some v => exact ⟨_, _, .var hx⟩
-  | app | alloc | set | ref | assign | letand | recordOf =>
+  | app | alloc | set | ref | assign | letand =>
     intro hi
     simp [Expr.pure] at hi
   | letrec f x b e2 _ ih =>
@@ -1124,19 +1157,16 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
       | err k => exact ⟨_, _, .binopErrR ha hb⟩
       | ok vb => exact ⟨_, _, .binop ha hb⟩
   | cons a b iha ihb =>
-    intro hi ρ μ
+    intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
-    obtain ⟨ra, μ₁, ha⟩ := iha hi.1 ρ μ
-    cases ra with
-    | err k => exact ⟨_, _, .consErrL ha⟩
-    | ok va =>
-      obtain ⟨rb, μ₂, hb⟩ := ihb hi.2 ρ μ₁
-      cases rb with
-      | err k => exact ⟨_, _, .consErrR ha hb⟩
-      | ok vb =>
-        cases hl : vb.isList
-        case true => exact ⟨_, _, .cons ha hb hl⟩
-        case false => exact ⟨_, _, .consNotList ha hb hl⟩
+    exact cons_total (iha hi.1) (ihb hi.2)
+  | recordOf fs ih =>
+    intro hi ρ μ
+    rw [← pure_ofList] at hi
+    obtain ⟨r, μ₁, h⟩ := ofList_total ih hi ρ μ
+    cases r with
+    | ok v => exact ⟨_, _, .recordOf h⟩
+    | err k => exact ⟨_, _, .recordOfErr h⟩
   | matchList s n x xs c ihs ihn ihc =>
     intro hi ρ μ
     simp only [Expr.pure, Bool.and_eq_true] at hi

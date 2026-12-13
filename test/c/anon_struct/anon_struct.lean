@@ -6,7 +6,7 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letin ⟨7, "width"⟩ (.lam ⟨6, "s"⟩ (.field (.var ⟨6, "s"⟩) 0)) (.letin ⟨8, "s"⟩ (.record (.cons (.int 2) (.cons (.int 5) .nil))) (.app (.var ⟨7, "width"⟩) (.var ⟨8, "s"⟩))))
+  (.letin ⟨7, "width"⟩ (.lam ⟨6, "s"⟩ (.field (.var ⟨6, "s"⟩) 0)) (.letin ⟨8, "s"⟩ (.recordOf [(.int 2), (.int 5)]) (.app (.var ⟨7, "width"⟩) (.var ⟨8, "s"⟩))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [

@@ -22,7 +22,7 @@ def twice₁₆_fn : RecFun where
   name := ⟨16, "twice"⟩
   recursive := false
   x := ⟨6, "n"⟩
-  body := (.letin ⟨7, "c"⟩ (.record (.cons (.int 0) (.cons (.int 0) .nil))) (.letrec ⟨10, "%loop"⟩ ⟨11, "c"⟩ (.ite (.binop .lt (.field (.var ⟨11, "c"⟩) 0) (.var ⟨6, "n"⟩)) (.letin ⟨13, "c"⟩ (.setField (.var ⟨11, "c"⟩) 1 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨11, "c"⟩) 1) (.int 2)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨15, "c"⟩ (.setField (.var ⟨13, "c"⟩) 0 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨13, "c"⟩) 0) (.int 1)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨15, "c"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "c"⟩ (.var ⟨11, "c"⟩) (.field (.var ⟨8, "c"⟩) 1)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨7, "c"⟩))))
+  body := (.letin ⟨7, "c"⟩ (.recordOf [(.int 0), (.int 0)]) (.letrec ⟨10, "%loop"⟩ ⟨11, "c"⟩ (.ite (.binop .lt (.field (.var ⟨11, "c"⟩) 0) (.var ⟨6, "n"⟩)) (.letin ⟨13, "c"⟩ (.setField (.var ⟨11, "c"⟩) 1 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨11, "c"⟩) 1) (.int 2)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨15, "c"⟩ (.setField (.var ⟨13, "c"⟩) 0 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨13, "c"⟩) 0) (.int 1)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨15, "c"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "c"⟩ (.var ⟨11, "c"⟩) (.field (.var ⟨8, "c"⟩) 1)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨7, "c"⟩))))
   ρ := []
   spec := {
     pre := fun
@@ -36,7 +36,7 @@ def twice₁₆_fn : RecFun where
 theorem twice₁₆_body : twice₁₆_fn.BodyOk loopContracts [twice₁₆_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [twice₁₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [twice₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -48,7 +48,7 @@ theorem twice₁₆_correct : twice₁₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [twice₁₆_fn] (.app (.var ⟨16, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨16, "twice"⟩, twice₁₆_fn.clos)] μ := by
-  simp [twice₁₆_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [twice₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/

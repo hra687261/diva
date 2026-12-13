@@ -36,7 +36,7 @@ def double₁₁_fn : RecFun where
 theorem double₁₁_body : double₁₁_fn.BodyOk loopContracts [double₁₁_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [double₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [double₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -63,7 +63,7 @@ def triple₂₆_fn : RecFun where
 theorem triple₂₆_body : triple₂₆_fn.BodyOk loopContracts [triple₂₆_fn, double₁₁_fn] := by
   intro va μ ⟨n₁₃, hva, hpre⟩
   subst hva
-  simp [triple₂₆_fn, double₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [triple₂₆_fn, double₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `triple` meets its contract: every call of `triple` on arguments that satisfy
@@ -91,7 +91,7 @@ theorem pick₃₁_body : pick₃₁_fn.BodyOk loopContracts [pick₃₁_fn, tri
   intro va μ ⟨b₂₈, hva, hpre⟩
   subst hva
   cases b₂₈
-  all_goals simp [pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at *
+  all_goals simp [pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at *
   all_goals split_omega
 
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
@@ -118,7 +118,7 @@ def never₃₅_fn : RecFun where
 theorem never₃₅_body : never₃₅_fn.BodyOk loopContracts [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn] := by
   intro va μ ⟨hva, hpre⟩
   subst hva
-  simp [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_omega
 
 /-- `never` meets its contract: every call of `never` on arguments that satisfy
@@ -130,7 +130,7 @@ theorem never₃₅_correct : never₃₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn] (.letin ⟨40, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨11, "double"⟩) (.int 3)) (.app (.var ⟨26, "triple"⟩) (.int 4))) (.letin ⟨37, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨31, "pick"⟩) (.bool true))) (.letin ⟨38, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨31, "pick"⟩) (.bool false))) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.ite (.app (.var ⟨35, "never"⟩) .unit) (.letin ⟨43, "s"⟩ (.int 0) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨41, "s"⟩ (.var ⟨43, "s"⟩) (.var ⟨41, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨41, "s"⟩ (.var ⟨40, "s"⟩) (.var ⟨41, "s"⟩))))) (fun _ _ => True) [(⟨35, "never"⟩, never₃₅_fn.clos), (⟨31, "pick"⟩, pick₃₁_fn.clos), (⟨26, "triple"⟩, triple₂₆_fn.clos), (⟨11, "double"⟩, double₁₁_fn.clos)] μ := by
-  simp [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [never₃₅_fn, pick₃₁_fn, triple₂₆_fn, double₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (never ()) then (let s = 0 in (let %call = () in (let s = s in s))) else (let %call = () in (let s = s in s))))` runs without error. -/

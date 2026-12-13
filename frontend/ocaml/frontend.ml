@@ -319,9 +319,7 @@ let rec to_sexp (e : expr) =
   | Raise v -> node "raise" [ s v ]
   | Try (a, k, h) -> node "tryw" [ s a; Str k; s h ]
   | CtorCase (v, c, x, h, m) -> node "ctorCase" [ s v; Str c; Str x; s h; s m ]
-  (* the core language takes the list of the fields: [f0 :: ... :: fn :: []] *)
-  | Record fs ->
-      node "record" [ List.fold_right (fun f l -> node "cons" [ s f; l ]) fs (node "nil" []) ]
+  | Record fs -> node "record" (List.map s fs)
   | Field (r, i) -> node "field" [ Atom (string_of_int i); s r ]
   | Overflow (bits, e) -> node "overflow" [ Atom (string_of_int bits); s e ]
 

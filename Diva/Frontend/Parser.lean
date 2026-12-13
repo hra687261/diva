@@ -497,16 +497,14 @@ partial def listLit : P Src.LExpr := do
   return es.foldr (fun a r => ⟨.cons a.expr r.expr, .node sp [a.loc, r.loc]⟩)
     ⟨.nil, .leaf sp⟩
 
-/-- `{a; b}` is the record of the list `[a; b]`. The list has the span of the record. -/
+/-- `{a; b}`: the record with the fields `a` and `b`. -/
 partial def recordLit : P Src.LExpr := do
   let s ← pos
   symbol "{"
   let es ← sepEndBy (symbol ";") expr
   symbol "}"
   let sp ← spanFrom s
-  let l := es.foldr (fun a r => ⟨.cons a.expr r.expr, .node sp [a.loc, r.loc]⟩)
-    (⟨.nil, .leaf sp⟩ : Src.LExpr)
-  return ⟨.record l.expr, .node sp [l.loc]⟩
+  return ⟨.recordOf (es.map (·.expr)).toList, .node sp (es.map (·.loc)).toList⟩
 
 /-- `{r with i = v}`: the record `r`, with the field `i` replaced by `v`. -/
 partial def setFieldExpr : P Src.LExpr := do

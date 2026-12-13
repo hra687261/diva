@@ -805,14 +805,9 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	return ""
 }
 
-// record is the struct with the values `fields`, in the order of the fields: the record
-// of the list `v1 :: ... :: []`.
+// record is the struct with the values `fields`, in the order of the fields.
 func (t *translator) record(n ast.Node, fields []string) string {
-	l := t.node("nil", n)
-	for i := len(fields) - 1; i >= 0; i-- {
-		l = t.node("cons", n, fields[i], l)
-	}
-	return t.node("record", n, l)
+	return t.node("record", n, fields...)
 }
 
 // fieldIndex is the index of the field that `e` reads, if `e` reads a field of a struct.
