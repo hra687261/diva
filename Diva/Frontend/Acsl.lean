@@ -169,30 +169,29 @@ def contract : P (List RawClause) := do
   symbol "/*@"
   return (← clauses).filterMap id
 
-/-- What resolving fields needs to know of the C types `τ`. -/
+/-! ## The checker
+
+The checker turns a term as it is written (`Term`) into a term of DIVA (`Src.Term`). It
+replaces each field name by its position in its struct, and it checks the kinds of the
+terms. -/
+
+/-- What the checker needs to know of the C types `τ`. -/
 structure Types (τ : Type) where
   /-- The type of a name: a parameter, `\result`, or a local. -/
   name? : String → Option τ
-  /-- `field? ty a`: the position of the field `a` of `ty`, if `ty` is a struct that has it,
-      and its type if it is known. If `p` is a `struct point { int x; int y; }`, `p.y` is
-      the field 1 of `p`. -/
-  field? : τ → String → Option (Nat × Option τ)
+  /-- The fields of `ty`, in order, if `ty` is a struct: each name with its type, if DIVA
+      supports that type. If `p` is a `struct point { int x; int y; }`, `p.y` is the
+      field 1 of `p`. -/
+  fields? : (ty : τ) → Option (List (String × Option τ))
+  /-- `ty` as C writes it, for messages: `int`, `struct point`. -/
+  text : (ty : τ) → String
 
-/-- `t`, with each field name replaced by its position, and its type if it is known. `p.x`
-    is an error if `p` has no field `x`: the error gives the byte of the `.`. -/
-def resolve {τ : Type} (T : Types τ) : Term → Except (Nat × String) (Src.Term × Option τ)
-  | .int n => pure (.int n, none)
-  | .bool b => pure (.bool b, none)
-  | .var x => pure (.var x, T.name? x)
-  | .binop op a b => return (.binop op (← resolve T a).1 (← resolve T b).1, none)
-  | .and a b => return (.and (← resolve T a).1 (← resolve T b).1, none)
-  | .or a b => return (.or (← resolve T a).1 (← resolve T b).1, none)
-  | .not a => return (.not (← resolve T a).1, none)
-  | .field t a p => do
-    let (t', ty) ← resolve T t
-    match ty.bind (T.field? · a) with
-    | some (i, fty) => pure (.field t' i, fty)
-    | none => .error (p, s!"no field `{a}` here")
+/-- `t` as it is written, for messages. Only a name and its fields (`p.x.y`) have
+    fields, so only they are printed in full. -/
+def Term.text : Term → String
+  | .var x => x
+  | .field t a _ => s!"{t.text}.{a}"
+  | _ => "this term"
 
 /-- `op` compares two values: its result is a condition. -/
 def isCmp : BinOp → Bool
@@ -200,43 +199,71 @@ def isCmp : BinOp → Bool
   | _ => false
 
 /-- `t` is a condition: a comparison, `&&`, `||`, `!`, `\true` or `\false`. -/
-def isCond : Src.Term → Bool
+def Term.isCond : Term → Bool
   | .binop op _ _ => isCmp op
   | .and .. | .or .. | .not _ | .bool _ => true
   | _ => false
+
+section
+
+variable {τ : Type} (T : Types τ)
+
+/-- The name or the field `t` (`p.x.y`), and its type if it is known. Each field name
+    becomes its position in its struct. An error gives the byte of the `.` of the field
+    that is wrong. -/
+def checkPath : Term → Except (Nat × String) (Src.Term × Option τ)
+  | .var x => pure (.var x, T.name? x)
+  | .field t a p => do
+    let (t', ty) ← checkPath t
+    let some ty := ty | throw (p, s!"the type of `{t.text}` isn't known")
+    let some fs := T.fields? ty
+      | throw (p, s!"`{t.text}` isn't a struct: its type is `{T.text ty}`")
+    let some i := fs.findIdx? (·.1 == a)
+      | throw (p, s!"`{T.text ty}` has no field `{a}`")
+    return (.field t' i, (fs[i]?).bind (·.2))
+  | _ => throw (0, "only a name has fields")
 
 mutual
 
 /-- The term `t`, used as a condition, as DIVA reads conditions: an integer `t` is `t != 0`,
     as in C. So `!x` on an integer `x` is `x == 0`. -/
-partial def asCond : Src.Term → Except String Src.Term
-  | .and a b => return .and (← asCond a) (← asCond b)
-  | .or a b => return .or (← asCond a) (← asCond b)
-  | .not a => return .not (← asCond a)
-  | t@(.bool _) => pure t
+partial def checkCond : Term → Except (Nat × String) Src.Term
+  | .and a b => return .and (← checkCond a) (← checkCond b)
+  | .or a b => return .or (← checkCond a) (← checkCond b)
+  | .not a => return .not (← checkCond a)
+  | .bool b => pure (.bool b)
   | .binop op a b =>
-    if isCmp op then compare op a b else return .binop .ne (← asInt (.binop op a b)) (.int 0)
-  | t => return .binop .ne (← asInt t) (.int 0)
+    if isCmp op then compare op a b else return .binop .ne (← checkInt (.binop op a b)) (.int 0)
+  | t => return .binop .ne (← checkInt t) (.int 0)
 
-/-- The term `t`, used as a number. A condition can't be one, as in ACSL. -/
-partial def asInt : Src.Term → Except String Src.Term
+/-- The term `t`, used as a number. A condition can't be one, as in ACSL. An error about
+    the kind of a term gives the byte 0: the start of the contract. -/
+partial def checkInt : Term → Except (Nat × String) Src.Term
   | .binop op a b =>
-    if isCmp op then .error "a comparison can't be used as a number"
-    else return .binop op (← asInt a) (← asInt b)
-  | .and .. | .or .. | .not _ | .bool _ => .error "a condition can't be used as a number"
-  | t => pure t
+    if isCmp op then throw (0, "a comparison can't be used as a number")
+    else return .binop op (← checkInt a) (← checkInt b)
+  | .and .. | .or .. | .not _ | .bool _ => throw (0, "a condition can't be used as a number")
+  | .int n => pure (.int n)
+  | t => return (← checkPath T t).1
 
 /-- The comparison `a op b`. `==` and `!=` may compare two conditions. -/
-partial def compare (op : BinOp) (a b : Src.Term) : Except String Src.Term :=
-  if (op == .eq || op == .ne) && isCond a && isCond b then
-    return .binop op (← asCond a) (← asCond b)
-  else return .binop op (← asInt a) (← asInt b)
+partial def compare (op : BinOp) (a b : Term) : Except (Nat × String) Src.Term :=
+  if (op == .eq || op == .ne) && a.isCond && b.isCond then
+    return .binop op (← checkCond a) (← checkCond b)
+  else return .binop op (← checkInt a) (← checkInt b)
+
+end
+
+/-- The clause `t`, as a condition (`checkCond`). The bytes of its errors are moved by
+    `start`, the byte of the text in the file. -/
+def check (start : Nat) (t : Term) : Except (Nat × String) Src.Term :=
+  (checkCond T t).mapError fun (p, msg) => (start + p, msg)
 
 end
 
 /-- Parse the contract `s` of the function `f` of parameters `params`, with the types `T`
     of the names. `s` starts at the byte `start` of the file, so `start` is added to the
-    spans of the clauses. The clauses are conditions, read as in C (`asCond`). An error
+    spans of the clauses. The clauses are conditions, read as in C (`checkCond`). An error
     gives its byte in the file, and why. The names are checked after the frontend
     (`Resolve`). -/
 def parse {τ : Type} (T : Types τ) (f : String) (params : List String) (s : String)
@@ -244,9 +271,7 @@ def parse {τ : Type} (T : Types τ) (f : String) (params : List String) (s : St
   match (whitespace *> contract <* endOfInput).parseString s with
   | .ok cs => do
     let clause (c : RawClause) : Except (Nat × String) (Clause String) := do
-      let (t, _) ← (resolve T c.term).mapError fun (p, msg) => (start + p, msg)
-      -- an error about the kinds of the terms is at the start of the contract
-      let term ← (asCond t).mapError (start, ·)
+      let term ← check T start c.term
       return { term, span := some ⟨c.span.start + start, c.span.stop + start⟩ }
     let requires ← (cs.filter (·.requires)).mapM clause
     let ensures ← (cs.filter (!·.requires)).mapM clause
@@ -260,15 +285,15 @@ partial def invariantClauses : P (List Term) :=
       return t :: (← invariantClauses))
 
 /-- Parse the annotation `s` before a loop: `/*@ loop invariant t; ... */`. `s` starts at
-    the byte `start` of the file. The invariants are conditions, read as in C (`asCond`).
+    the byte `start` of the file. The invariants are conditions, read as in C (`checkCond`).
     Their names aren't checked here: they are the locals around the loop. Their types
     aren't known yet, so they can't read fields. -/
 def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Src.Term) :=
   match (whitespace *> symbol "/*@" *> invariantClauses <* endOfInput).parseString s with
   | .ok ts => do
-    let noTypes : Types Unit := { name? := fun _ => none, field? := fun _ _ => none }
-    let ts ← ts.mapM fun t => (resolve noTypes t).mapError fun (p, msg) => (start + p, msg)
-    (ts.mapM (asCond ·.1)).mapError (start, ·)
+    let noTypes : Types Unit :=
+      { name? := fun _ => none, fields? := fun _ => none, text := fun _ => "" }
+    ts.mapM (check noTypes start)
   | .error err => .error (start + err.pos.byteIdx, "parse error")
 
 end Diva.Acsl

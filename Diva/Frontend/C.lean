@@ -425,14 +425,22 @@ partial def valueTy (env : Env) : CType → Option Src.Ty
     return .record (← s.fields.mapM fun f => f.ty.bind (valueTy env))
   | .array _ | .void => none
 
-/-- The position of the field `a` of `ty`, if `ty` is a struct that has it, and its type
-    (`none` if DIVA doesn't support it). -/
-def Env.fieldNamed? (env : Env) (ty : CType) (a : String) : Option (Nat × Option CType) := do
-  let .struct id := ty | none
-  let s ← env.structs.lookup id
-  let i ← s.fields.findIdx? (·.name == a)
-  let f ← s.fields[i]?
-  return (i, f.ty)
+/-- The fields of `ty`, if `ty` is a struct: each name with its type (`none` if DIVA
+    doesn't support it). -/
+def Env.fields? (env : Env) : CType → Option (List (String × Option CType))
+  | .struct id => (env.structs.lookup id).map (·.fields.map fun f => (f.name, f.ty))
+  | _ => none
+
+/-- `ty` as C writes it, for messages: `int`, `unsigned char`, `int[3]`, `struct point`. -/
+def Env.typeText (env : Env) : CType → String
+  | .int t =>
+    let base := match t.bits with
+      | 8 => "char" | 16 => "short" | 64 => "long" | _ => "int"
+    if t.signed then base else s!"unsigned {base}"
+  | .array (some n) => s!"int[{n}]"
+  | .array none => "int *"
+  | .struct id => ((env.structs.lookup id).map (·.name)).getD "struct"
+  | .void => "void"
 
 /-- The struct with the fields `vs`. -/
 def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
@@ -1252,7 +1260,8 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
       -- the C types of the names, to read the fields of structs (`p.x`)
       let nameTypes : List (String × CType) :=
         (resultType.map ((Acsl.result, ·))).toList ++ params.map fun (_, x, (ty, _)) => (x, ty)
-      let T : Acsl.Types CType := { name? := fun x => nameTypes.lookup x, field? := globals.fieldNamed? }
+      let T : Acsl.Types CType := {
+        name? := fun x => nameTypes.lookup x, fields? := globals.fields?, text := globals.typeText }
       match Acsl.parse T f names text off with
       | .ok sp =>
         -- a `void` function gives no result

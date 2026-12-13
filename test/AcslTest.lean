@@ -15,10 +15,12 @@ private def types : Acsl.Types CType where
     | "x" => some .point
     | "y" => some .int
     | _ => none
-  field? := fun
-    | .point, "a" => some (0, some .int)
-    | .point, "b" => some (1, some .int)
-    | _, _ => none
+  fields? := fun
+    | .point => some [("a", some .int), ("b", some .int)]
+    | .int => none
+  text := fun
+    | .point => "struct point"
+    | .int => "int"
 
 /-- The error of the contract `s` of `f x y`, or `""` if it is read. -/
 private def err (s : String) : String :=
@@ -92,8 +94,14 @@ private def errAt (s : String) : Nat :=
 -- `x.b` is the field 1 of `x`, from the type of `x`
 #guard reqs "/*@ requires x.b > 0; */" == [.binop .gt (.field (.var "x") 1) (.int 0)]
 -- `point` has no field `c`, and `y` isn't a struct
-#guard err "/*@ requires x.c > 0; */" == "no field `c` here"
-#guard err "/*@ requires y.a > 0; */" == "no field `a` here"
+#guard err "/*@ requires x.c > 0; */" == "`struct point` has no field `c`"
+#guard err "/*@ requires y.a > 0; */" == "`y` isn't a struct: its type is `int`"
+-- `z` has no type in the table
+#guard err "/*@ requires z.a > 0; */" == "the type of `z` isn't known"
+-- nested fields: `x.a` is an `int`
+#guard err "/*@ requires x.a.b > 0; */" == "`x.a` isn't a struct: its type is `int`"
+-- the error is at the `.` of the wrong field
+#guard errAt "/*@ requires x.c > 0; */" == 14
 
 -- the parser gives the field names as they are written, without types
 #guard (Acsl.term <* ParseIt.endOfInput).parseString "x.c.d" matches

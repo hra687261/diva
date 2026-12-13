@@ -1,35 +1,35 @@
 $ diva c run struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
 
 $ diva c analyze struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
 
 $ diva c opt struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
 
 $ diva c hints struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
 
 $ diva c cert --check struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
 
 $ diva c prove --check -o prove.lean struct_contract_error.c
-struct_contract_error.c:8:25: the contract can't be read: no field `z` here
+struct_contract_error.c:8:25: the contract can't be read: `struct point` has no field `z`
     8 | /*@ ensures \result == p.z; */
       |                         ^
 [exit 1]
