@@ -23,6 +23,7 @@ inductive Value where
   | arr  : Nat → Value  -- the address of an array in the store
   | ref  : Nat → Value  -- the address of a ref in the store
   | ctor : Var → Value → Value  -- `C v`: the constructor `C` applied to `v`
+  | record : List Value → Value  -- the record of these fields
   deriving Repr, Inhabited
 
 /-- Variable environment. -/
@@ -120,6 +121,34 @@ def assignV (μ : Store) : Value → Value → Outcome × Store
     | some _ => (.ok .unit, μ.set l [v])
     | none => (.err .outOfBounds, μ)
   | _, _ => (.err .typeError, μ)
+
+/-! ## Records -/
+
+/-- The elements of the list `v`, if `v` is a list whose tails are all lists. -/
+def Value.toList? : Value → Option (List Value)
+  | .nil => some []
+  | .cons h t => (h :: ·) <$> t.toList?
+  | _ => none
+
+/-- `record e`, where `e` gives `v`: the record of the elements of the list `v`. -/
+def recordV (v : Value) : Outcome :=
+  match v.toList? with
+  | some vs => .ok (.record vs)
+  | none => .err .typeError
+
+/-- `e.i`, where `e` gives `v`: the field `i` of the record `v`. -/
+def fieldV : Value → Nat → Outcome
+  | .record vs, i =>
+    match vs[i]? with
+    | some w => .ok w
+    | none => .err .typeError
+  | _, _ => .err .typeError
+
+/-- `{e with i = w}`, where `e` gives `v`: the record `v` with the field `i` replaced by
+    `w`. -/
+def setFieldV : Value → Nat → Value → Outcome
+  | .record vs, i, w => if i < vs.length then .ok (.record (vs.set i w)) else .err .typeError
+  | _, _, _ => .err .typeError
 
 /-- The environment `ρ`, with each function of the group `fs` bound to its closure. -/
 @[simp] def groupEnv (fs : Group) (ρ : Env) : Env :=
@@ -306,6 +335,16 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
     Eval ρ μ s (.ok v) μ₁ → v.isCtor = false →
     Eval ρ μ (.ctorCase s c x hit miss) (.err .typeError) μ₁
   | ctorCaseErr : Eval ρ μ s (.err k) μ₁ → Eval ρ μ (.ctorCase s c x hit miss) (.err k) μ₁
+  | record : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.record e) (recordV v) μ₁
+  | recordErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.record e) (.err k) μ₁
+  | field : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.field e i) (fieldV v i) μ₁
+  | fieldErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.field e i) (.err k) μ₁
+  | setField :
+    Eval ρ μ e (.ok v) μ₁ → Eval ρ μ₁ w (.ok vw) μ₂ →
+    Eval ρ μ (.setField e i w) (setFieldV v i vw) μ₂
+  | setFieldErrR : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.setField e i w) (.err k) μ₁
+  | setFieldErrV :
+    Eval ρ μ e (.ok v) μ₁ → Eval ρ μ₁ w (.err k) μ₂ → Eval ρ μ (.setField e i w) (.err k) μ₂
 
 /-- Evaluation is deterministic: the same expression, environment and store give
 the same outcome and the same final store. -/
@@ -649,5 +688,36 @@ theorem Eval.deterministic {ρ : Env} {μ : Store} {e : Expr} {r₁ r₂ : Outco
     | ctorMiss hs _ _ => cases ihs hs
     | ctorCaseNotCtor hs _ => cases ihs hs
     | ctorCaseErr hs => cases ihs hs; rfl
+  case record ihe =>
+    cases h₂ with
+    | record he => cases ihe he; rfl
+    | recordErr he => cases ihe he
+  case recordErr ihe =>
+    cases h₂ with
+    | record he => cases ihe he
+    | recordErr he => cases ihe he; rfl
+  case field ihe =>
+    cases h₂ with
+    | field he => cases ihe he; rfl
+    | fieldErr he => cases ihe he
+  case fieldErr ihe =>
+    cases h₂ with
+    | field he => cases ihe he
+    | fieldErr he => cases ihe he; rfl
+  case setField ihe ihw =>
+    cases h₂ with
+    | setField he hw => cases ihe he; cases ihw hw; rfl
+    | setFieldErrR he => cases ihe he
+    | setFieldErrV he hw => cases ihe he; cases ihw hw
+  case setFieldErrR ihe =>
+    cases h₂ with
+    | setField he _ => cases ihe he
+    | setFieldErrR he => cases ihe he; rfl
+    | setFieldErrV he _ => cases ihe he
+  case setFieldErrV ihe ihw =>
+    cases h₂ with
+    | setField he hw => cases ihe he; cases ihw hw
+    | setFieldErrR he => cases ihe he
+    | setFieldErrV he hw => cases ihe he; cases ihw hw; rfl
 
 end Diva

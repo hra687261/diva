@@ -1,0 +1,28 @@
+$ diva run record_error.ml
+runtime error: type error
+[exit 1]
+
+$ diva analyze record_error.ml
+record_error.ml:3:9-14: `{1; 2}`: records are not analyzed yet
+    3 | let p = {1; 2}
+      |         ^^^^^^
+record_error.ml:4:4-6: `p.2`: records are not analyzed yet
+    4 | ;; p.2
+      |    ^^^
+[exit 1]
+
+$ diva opt record_error.ml
+(let p = {1; 2} in p.2)
+[exit 0]
+
+$ diva hints record_error.ml
+[exit 0]
+
+$ diva cert --check record_error.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva prove --check -o prove.lean record_error.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

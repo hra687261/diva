@@ -129,6 +129,16 @@ def check (t : IntType) : Src.Expr → Loc → Except (Int × Span) Src.LExpr
     let h ← check t h (l.kid 1)
     let m ← check t m (l.kid 2)
     return ⟨.ctorCase s.expr c x h.expr m.expr, .node l.span [s.loc, h.loc, m.loc]⟩
+  | .record e, l => do
+    let e ← check t e (l.kid 0)
+    return ⟨.record e.expr, .node l.span [e.loc]⟩
+  | .field e i, l => do
+    let e ← check t e (l.kid 0)
+    return ⟨.field e.expr i, .node l.span [e.loc]⟩
+  | .setField e i v, l => do
+    let e ← check t e (l.kid 0)
+    let v ← check t v (l.kid 1)
+    return ⟨.setField e.expr i v.expr, .node l.span [e.loc, v.loc]⟩
   | e@(.bool _), l | e@.unit, l | e@(.var _), l | e@.nil, l => pure ⟨e, l⟩
 
 /-- A top-level item, with a check after each operation that may overflow `t`. -/

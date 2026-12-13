@@ -616,6 +616,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
         (if vs.mayBeOtherCtor c then some (aevalM opt ext H (σ.bind s (vs.withoutCtor c)) m)
          else none)
     else AVal.top
+  -- records: not analyzed yet
+  | .record _ | .field _ _ | .setField _ _ _ => AVal.top
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
@@ -747,6 +749,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
         (vs.mayBeCtor c && mayFailM opt ext H (hitEnv σ s vs c x) h) ||
         (vs.mayBeOtherCtor c && mayFailM opt ext H (σ.bind s (vs.withoutCtor c)) m)
     else true
+  -- records: not analyzed yet
+  | .record _ | .field _ _ | .setField _ _ _ => true
 
 /-- The exceptions `e` may raise, as values `C v` (only with `ext`, see `aevalM`). -/
 def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
@@ -809,11 +813,12 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
       (if vs.mayBeCtor c then raisesM opt ext H (hitEnv σ s vs c x) h else Flat.bot)).join
       (if vs.mayBeOtherCtor c then raisesM opt ext H (σ.bind s (vs.withoutCtor c)) m
        else Flat.bot)
-  | .binop _ a b | .cons a b | .get a b | .assign a b | .alloc _ a b =>
+  | .binop _ a b | .cons a b | .get a b | .assign a b | .alloc _ a b | .setField a _ b =>
     (raisesM opt ext H σ a).join (raisesM opt ext H σ b)
   | .set a i v =>
     ((raisesM opt ext H σ a).join (raisesM opt ext H σ i)).join (raisesM opt ext H σ v)
-  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b => raisesM opt ext H σ b
+  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b
+  | .record b | .field b _ => raisesM opt ext H σ b
 
 
 /-- `bodyInfo` for each function of the chain `e` of a group (`Expr.group`), with the

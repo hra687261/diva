@@ -138,6 +138,12 @@ inductive Expr (α : Type := Var) where
     -- `try e with k -> h`: catch any exception as `k`
   | ctorCase : Expr α → α → α → Expr α → Expr α → Expr α
     -- `match e1 with C x -> e2 | _ -> e3`: test the constructor of `e1`
+  | record : Expr α → Expr α
+    -- `record e`, printed `{v₀; ...; vₙ}`: the record whose fields are the elements
+    -- `v₀ ... vₙ` of the list that `e` gives
+  | field : Expr α → Nat → Expr α            -- `e.i`: the field `i` of the record `e`
+  | setField : Expr α → Nat → Expr α → Expr α
+    -- `{e with i = v}`: a copy of the record `e`, with the field `i` replaced by `v`
   deriving Inhabited, BEq, DecidableEq
 
 /-- A group of mutually recursive functions: the name, the parameter and the body of
@@ -169,14 +175,16 @@ def Expr.pure : Expr α → Bool
   | .letand .. => false
   | .letin _ a b | .binop _ a b | .cons a b | .get a b | .tryw a _ b => a.pure && b.pure
   | .letrec _ _ _ b | .assert b | .len b | .listLen b | .deref b | .ctor _ b
-  | .raise b => b.pure
+  | .raise b | .record b | .field b _ => b.pure
+  | .setField a _ b => a.pure && b.pure
   | .ite c t e | .matchList c t _ _ e | .ctorCase c _ _ t e => c.pure && t.pure && e.pure
 
 /-- The sub-expressions of `e`, in the order of the positions of `Loc`. -/
 def Expr.kids : Expr α → List (Expr α)
   | .int _ | .bool _ | .unit | .var _ | .nil => []
-  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b =>
-    [b]
+  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
+  | .record b | .field b _ => [b]
+  | .setField a _ b
   | .app a b | .letin _ a b | .letrec _ _ a b | .letand _ _ a b | .binop _ a b | .cons a b
   | .get a b | .assign a b | .alloc _ a b | .tryw a _ b => [a, b]
   | .ite a b c | .matchList a b _ _ c | .set a b c | .ctorCase a _ _ b c => [a, b, c]
@@ -213,12 +221,23 @@ def ppExpr [ToString α] : Expr α → String
   | .tryw e k h     => s!"(try {ppExpr e} with {k} -> {ppExpr h})"
   | .ctorCase s c x h m =>
     s!"(match {ppExpr s} with {c} {x} -> {ppExpr h} | _ -> {ppExpr m})"
+  | .record e       =>
+    match ppElems e with
+    | some es => "{" ++ "; ".intercalate es ++ "}"
+    | none => s!"(Record.of_list {ppExpr e})"
+  | .field e i     => s!"{ppExpr e}.{i}"
+  | .setField e i v => "{" ++ s!"{ppExpr e} with {i} = {ppExpr v}" ++ "}"
 where
   /-- The rest `r` of a group `let rec f x = e and r`: ` and g y = e2 ... in e3)`. -/
   ppAnd : Expr α → String
     | .letand g y e r => s!" and {g} {y} = {ppExpr e}{ppAnd r}"
     | .letrec g y e e2 => s!" and {g} {y} = {ppExpr e} in {ppExpr e2})"
     | e => s!" in {ppExpr e})"
+  /-- The elements of the list `e` as text, if `e` is a list literal `a :: ... :: []`. -/
+  ppElems : Expr α → Option (List String)
+    | .nil => some []
+    | .cons a b => (ppExpr a :: ·) <$> ppElems b
+    | _ => none
 
 instance [ToString α] : Repr (Expr α) := ⟨fun e _ => Std.Format.text (ppExpr e)⟩
 
@@ -265,8 +284,9 @@ def freeNames [BEq α] (bound : List α) : Expr α → List α
   | .tryw a k h => freeNames bound a ++ freeNames (k :: bound) h
   | .ctorCase s _ x h m =>
     freeNames bound s ++ freeNames (x :: bound) h ++ freeNames bound m
-  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b =>
-    freeNames bound b
+  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b | .record b
+  | .field b _ => freeNames bound b
+  | .setField a _ b
   | .app a b | .binop _ a b | .cons a b | .get a b | .assign a b | .alloc _ a b =>
     freeNames bound a ++ freeNames bound b
   | .ite a b c | .set a b c => freeNames bound a ++ freeNames bound b ++ freeNames bound c

@@ -21,7 +21,7 @@ open AbsDomain NumDomain
 
 /-- An abstract value, without function summaries (see `AVal`). One field per kind, since
     the values it describes may be of several kinds (in `let id x = x in id 1; id []`,
-    `x` is an integer or a list). The fields after `ctor` describe the parts
+    `x` is an integer or a list). The fields after `record` describe the parts
     of values. Only the unproved analysis uses them (`mem` ignores them). -/
 structure Flat (A : Type) where
   int  : A      -- the integers it may be (`bot`: none)
@@ -32,6 +32,7 @@ structure Flat (A : Type) where
   fn   : Bool   -- may be a closure
   loc  : Bool   -- may be an array or a ref
   ctor : Bool   -- may be a constructor applied to an argument (an exception, ...)
+  record : Bool := false -- may be a record
   /-- The allocation sites of the refs it may be. -/
   refs : List Nat := []
   /-- The allocation sites of the arrays it may be. -/
@@ -56,12 +57,12 @@ variable {A : Type} [NumDomain A]
 
 /-- No value at all. -/
 def bot : Flat A :=
-  ⟨AbsDomain.bot, false, false, false, false, false, false, false, [], [], [], none, none, [],
-   AbsDomain.bot⟩
+  ⟨AbsDomain.bot, false, false, false, false, false, false, false, false, [], [], [], none, none,
+   [], AbsDomain.bot⟩
 
 /-- Any value. -/
 def top : Flat A :=
-  ⟨AbsDomain.top, true, true, true, true, true, true, true, [], [], [], none, none, [],
+  ⟨AbsDomain.top, true, true, true, true, true, true, true, true, [], [], [], none, none, [],
    AbsDomain.top⟩
 
 def ofInt (i : A) : Flat A := { (bot : Flat A) with int := i }
@@ -80,7 +81,7 @@ def ctorV : Flat A := { (bot : Flat A) with ctor := true }
 /-- `join` without the parts of lists and of ADT values. -/
 def joinBase (a b : Flat A) : Flat A :=
   ⟨AbsDomain.join a.int b.int, a.tt || b.tt, a.ff || b.ff, a.unit || b.unit,
-   a.list || b.list, a.fn || b.fn, a.loc || b.loc, a.ctor || b.ctor,
+   a.list || b.list, a.fn || b.fn, a.loc || b.loc, a.ctor || b.ctor, a.record || b.record,
    (a.refs ++ b.refs).eraseDups, (a.arrs ++ b.arrs).eraseDups, (a.ctors ++ b.ctors).eraseDups,
    none, none, [], AbsDomain.join a.len b.len⟩
 
@@ -94,8 +95,8 @@ mutual
 
 /-- The values that `a` or `b` describe. -/
 def join : Flat A → Flat A → Flat A
-  | a@⟨_, _, _, _, la, _, _, xa, _, _, ta, ea, ia, aa, _⟩,
-    b@⟨_, _, _, _, lb, _, _, xb, _, _, tb, eb, ib, ab, _⟩ =>
+  | a@⟨_, _, _, _, la, _, _, xa, _, _, _, ta, ea, ia, aa, _⟩,
+    b@⟨_, _, _, _, lb, _, _, xb, _, _, _, tb, eb, ib, ab, _⟩ =>
     { joinBase a b with
       elem := joinElem la lb ea eb, items := joinItems la lb ia ib,
       args := joinArgs xa xb ta tb aa ab }
@@ -158,7 +159,7 @@ def common [BEq α] (xs ys : List α) (any : Bool) : List α :=
     meet. -/
 def meet (a b : Flat A) : Flat A :=
   ⟨AbsDomain.meet a.int b.int, a.tt && b.tt, a.ff && b.ff, a.unit && b.unit,
-   a.list && b.list, a.fn && b.fn, a.loc && b.loc, a.ctor && b.ctor,
+   a.list && b.list, a.fn && b.fn, a.loc && b.loc, a.ctor && b.ctor, a.record && b.record,
    common a.refs b.refs b.loc ++ common b.refs [] (a.loc && !b.loc),
    common a.arrs b.arrs b.loc ++ common b.arrs [] (a.loc && !b.loc),
    common a.ctors b.ctors b.ctor ++ common b.ctors [] (a.ctor && !b.ctor),
@@ -170,6 +171,7 @@ def meet (a b : Flat A) : Flat A :=
 def leqBase (a b : Flat A) : Bool :=
   AbsDomain.leq a.int b.int && (!a.tt || b.tt) && (!a.ff || b.ff) && (!a.unit || b.unit) &&
   (!a.list || b.list) && (!a.fn || b.fn) && (!a.loc || b.loc) && (!a.ctor || b.ctor) &&
+  (!a.record || b.record) &&
   (common a.refs b.refs b.loc).length == a.refs.length &&
   (common a.arrs b.arrs b.loc).length == a.arrs.length &&
   (common a.ctors b.ctors b.ctor).length == a.ctors.length
@@ -180,8 +182,8 @@ mutual
     `b`, unless `b` may be any array or ref (`loc`), or any constructor (`ctor`). The
     parts of the lists and of the ADT values of `a` must be among those of `b`. -/
 def leq : Flat A → Flat A → Bool
-  | a@⟨_, _, _, _, la, _, _, _, _, _, ta, ea, ia, aa, na⟩,
-    b@⟨_, _, _, _, _, _, _, _, _, _, _, eb, ib, ab, nb⟩ =>
+  | a@⟨_, _, _, _, la, _, _, _, _, _, _, ta, ea, ia, aa, na⟩,
+    b@⟨_, _, _, _, _, _, _, _, _, _, _, _, eb, ib, ab, nb⟩ =>
     leqBase a b && (!la || (AbsDomain.leq na nb && leqElem ea eb && leqItems ia ib)) &&
       leqArgs ab aa && ta.all fun c => (aa.lookup c).isSome || (ab.lookup c).isNone
 termination_by structural a _ => a
@@ -233,6 +235,7 @@ def mem (a : Flat A) : Value → Prop
   | .clos .. => a.fn = true
   | .arr _ | .ref _ => a.loc = true
   | .ctor _ _ => a.ctor = true
+  | .record _ => a.record = true
 
 theorem not_mem_bot {v : Value} : ¬ (bot : Flat A).mem v := by
   intro h
@@ -360,6 +363,7 @@ def str [ToString A] : Nat → Flat A → String
       (if a.unit then ["()"] else []) ++ lists ++
       (if a.fn then ["fun"] else []) ++ (if a.loc then ["loc"] else []) ++
       (if a.ctor then ["ctor"] else []) ++
+      (if a.record then ["record"] else []) ++
       a.refs.map (s!"ref !{·}") ++ a.arrs.map (s!"array !{·}") ++ a.ctors.map tag
     if parts.isEmpty then "⊥" else " | ".intercalate parts
 

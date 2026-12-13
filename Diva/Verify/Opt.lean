@@ -166,6 +166,9 @@ def opt (H : Hints A) (E : Bool) (σ : AEnv A) (e : Expr) : Expr :=
     | .raise v => .raise (opt H E σ v)
     | .tryw a k h => .tryw (opt H E σ a) k (opt H E ((k, AVal.top) :: σ) h)
     | .ctorCase s t x h m => .ctorCase (opt H E σ s) t x (opt H E ((x, AVal.top) :: σ) h) (opt H E σ m)
+    | .record e => .record (opt H E σ e)
+    | .field e i => .field (opt H E σ e) i
+    | .setField e i v => .setField (opt H E σ e) i (opt H E σ v)
     | e => e
 
 /-- A program optimised, with the hints inferred for it. `σ` describes its free

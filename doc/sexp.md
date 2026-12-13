@@ -48,11 +48,14 @@ that it comes from. Names are strings.
 (ref START STOP V)   (deref START STOP R)   (assign START STOP R V)
 (ctor START STOP "C" V)   (raise START STOP V)   (tryw START STOP A "k" H)
 (ctorCase START STOP S "C" "x" H M)
+(record START STOP E)   (field START STOP I E)   (setField START STOP I E V)
 (overflow START STOP BITS [unsigned] E)
 OP ::= add | sub | mul | div | mod | eq | ne | lt | le | gt | ge
 ```
 
 - `alloc` and `ref` have no allocation site: `Resolve` numbers them.
+- `record`: `E` gives the list of the fields. In `field` and `setField`, `I` is the index
+  of the field, from 0.
 - `overflow`: `E` computes an integer of `BITS` bits, signed unless `unsigned`. It is `E`
   followed by the check that its value fits (`Overflow.wrap`), unless the operation
   can't overflow (`Overflow.mayOverflow`), such as `mod`.

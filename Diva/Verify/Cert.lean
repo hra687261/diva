@@ -63,6 +63,9 @@ def expr : Expr → String
   | .raise v => s!"(.raise {expr v})"
   | .tryw a k h => s!"(.tryw {expr a} {var k} {expr h})"
   | .ctorCase s t x h m => s!"(.ctorCase {expr s} {var t} {var x} {expr h} {expr m})"
+  | .record e => s!"(.record {expr e})"
+  | .field e i => s!"(.field {expr e} {i})"
+  | .setField e i v => s!"(.setField {expr e} {i} {expr v})"
 
 def bound : Bound → String
   | .negInf => ".negInf"
@@ -82,12 +85,13 @@ def iunion (u : ItvUnion) : String :=
     s!"⟨{itv u.hull}, [{gaps}]⟩"
 
 /-- `a` as a Lean term of type `Flat ItvUnion`. The sites (`refs`, `arrs`) are printed only
-    if there are some. -/
+    if there are some, and `record` only if it is `true`. -/
 def flat (a : Flat ItvUnion) : String :=
-  let sites := (if a.refs.isEmpty then "" else s!", refs := {a.refs}") ++
-    (if a.arrs.isEmpty then "" else s!", arrs := {a.arrs}")
+  let more := (if a.refs.isEmpty then "" else s!", refs := {a.refs}") ++
+    (if a.arrs.isEmpty then "" else s!", arrs := {a.arrs}") ++
+    (if a.record then ", record := true" else "")
   s!"\{ int := {iunion a.int}, tt := {a.tt}, ff := {a.ff}, unit := {a.unit}, " ++
-  s!"list := {a.list}, fn := {a.fn}, loc := {a.loc}, ctor := {a.ctor}{sites}, " ++
+  s!"list := {a.list}, fn := {a.fn}, loc := {a.loc}, ctor := {a.ctor}{more}, " ++
   s!"len := {iunion a.len} }"
 
 /-- `k` as a Lean term of type `HintKey`. -/

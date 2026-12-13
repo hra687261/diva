@@ -83,10 +83,11 @@ def ctorTok : P String := lexeme do
 /-- bound variable names: an identifier or the wildcard `_`. -/
 def binderTok : P String := identTok <|> (keyword "_" *> pure "_")
 
-/-- A natural number literal. -/
-def intTok : P Int := lexeme do
-  let n ← ASCII.parseNat
-  return Int.ofNat n
+/-- A natural number literal, such as the index of a field. -/
+def natTok : P Nat := lexeme ASCII.parseNat
+
+/-- A natural number literal, as an integer. -/
+def intTok : P Int := Int.ofNat <$> natTok
 
 /-- The pattern of a `try` handler: `E x` / `E` (an exception constructor), or `k` / `_`
     (any exception). -/
@@ -420,6 +421,10 @@ partial def unary : P Src.LExpr := do
     let a ← postfixExpr
     mk (.listLen a.expr) fun _ => [a.loc]) <|>
   (do
+    keyword "Record"; symbol "."; keyword "of_list"
+    let a ← postfixExpr
+    mk (.record a.expr) fun _ => [a.loc]) <|>
+  (do
     symbol "-"
     let e ← unary
     mk (.binop .sub (.int 0) e.expr) fun sp => [.leaf sp, e.loc]) <|>
@@ -446,23 +451,28 @@ partial def appRest (s : Nat) (f : Src.LExpr) : P Src.LExpr :=
     appRest s ⟨.app f.expr a.expr, .node (← spanFrom s) [f.loc, a.loc]⟩) <|>
   pure f
 
-/-- An atom followed by array reads `a.(i).(j)`. -/
+/-- An atom followed by array reads `a.(i).(j)` and field reads `r.0.1`. -/
 partial def postfixExpr : P Src.LExpr := do
   let s ← pos
   let a ← atom
   getRest s a
 
-/-- The array reads after `a`, which starts at the byte `s`. -/
+/-- The array reads after `a` and the field reads, which starts at the byte `s`. -/
 partial def getRest (s : Nat) (a : Src.LExpr) : P Src.LExpr :=
   (do
     symbol "."; symbol "("
     let i ← seqExpr
     symbol ")"
     getRest s ⟨.get a.expr i.expr, .node (← spanFrom s) [a.loc, i.loc]⟩) <|>
+  (do
+    symbol "."
+    let i ← natTok
+    getRest s ⟨.field a.expr i, .node (← spanFrom s) [a.loc]⟩) <|>
   pure a
 
-/-- Atoms: parenthesised expr, `()`, list literal, integer, boolean literal,
-    variable, `!r`, or an exception without argument `E` (carrying `()`). -/
+/-- Atoms: parenthesised expr, `()`, list literal, record literal, `{r with i = v}`,
+    integer, boolean literal, variable, `!r`, or an exception without argument `E`
+    (carrying `()`). -/
 partial def atom : P Src.LExpr := do
   let s ← pos
   let leaf (e : Src.Expr) : P Src.LExpr := do return ⟨e, .leaf (← spanFrom s)⟩
@@ -470,6 +480,8 @@ partial def atom : P Src.LExpr := do
     <|> (do symbol "!"; let r ← atom; return ⟨.deref r.expr, .node (← spanFrom s) [r.loc]⟩)
     <|> (do symbol "("; symbol ")"; leaf .unit)
     <|> listLit
+    <|> recordLit
+    <|> setFieldExpr
     <|> (do leaf (.int (← intTok)))
     <|> boolLit
     <|> (do leaf (.var (← identTok)))
@@ -484,6 +496,29 @@ partial def listLit : P Src.LExpr := do
   let sp ← spanFrom s
   return es.foldr (fun a r => ⟨.cons a.expr r.expr, .node sp [a.loc, r.loc]⟩)
     ⟨.nil, .leaf sp⟩
+
+/-- `{a; b}` is the record of the list `[a; b]`. The list has the span of the record. -/
+partial def recordLit : P Src.LExpr := do
+  let s ← pos
+  symbol "{"
+  let es ← sepEndBy (symbol ";") expr
+  symbol "}"
+  let sp ← spanFrom s
+  let l := es.foldr (fun a r => ⟨.cons a.expr r.expr, .node sp [a.loc, r.loc]⟩)
+    (⟨.nil, .leaf sp⟩ : Src.LExpr)
+  return ⟨.record l.expr, .node sp [l.loc]⟩
+
+/-- `{r with i = v}`: the record `r`, with the field `i` replaced by `v`. -/
+partial def setFieldExpr : P Src.LExpr := do
+  let s ← pos
+  symbol "{"
+  let r ← expr
+  keyword "with"
+  let i ← natTok
+  symbol "="
+  let v ← expr
+  symbol "}"
+  return ⟨.setField r.expr i v.expr, .node (← spanFrom s) [r.loc, v.loc]⟩
 
 /-- `( e )` -/
 partial def parenExpr : P Src.LExpr := do

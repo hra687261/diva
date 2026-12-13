@@ -153,8 +153,23 @@ def eval : Nat → Env → Store → Expr → Result
         if c' = c then eval fuel ((x, v) :: ρ) μ₁ hit else eval fuel ρ μ₁ miss
       | .ok _ μ₁ => .err .typeError μ₁
       | r => r
+    | .record e =>
+      match eval fuel ρ μ e with
+      | .ok v μ₁ => some (recordV v, μ₁)
+      | r => r
+    | .field e i =>
+      match eval fuel ρ μ e with
+      | .ok v μ₁ => some (fieldV v i, μ₁)
+      | r => r
+    | .setField e i w =>
+      match eval fuel ρ μ e with
+      | .ok v μ₁ =>
+        match eval fuel ρ μ₁ w with
+        | .ok vw μ₂ => some (setFieldV v i vw, μ₂)
+        | r => r
+      | r => r
 
-/-- **Interpreter soundness**: whatever the interpreter returns is what `Eval` says. -/
+/-- **Interpreter soundness)**: whatever the interpreter returns is what `Eval` says. -/
 theorem eval_sound :
     ∀ {fuel ρ μ e r μ'}, eval fuel ρ μ e = some (r, μ') → Eval ρ μ e r μ' := by
   intro fuel
@@ -483,6 +498,39 @@ theorem eval_sound :
         cases r with
         | ok v => exact absurd h (hns v μ')
         | err k => exact .ctorCaseErr (ih h)
+    case record =>
+      split at h
+      case h_1 v μ₁ he =>
+        injection h with h; injection h with h1 h2; subst h1 h2
+        exact .record (ih he)
+      case h_2 hne =>
+        cases r with
+        | ok v => exact absurd h (hne v μ')
+        | err k => exact .recordErr (ih h)
+    case field =>
+      split at h
+      case h_1 v μ₁ he =>
+        injection h with h; injection h with h1 h2; subst h1 h2
+        exact .field (ih he)
+      case h_2 hne =>
+        cases r with
+        | ok v => exact absurd h (hne v μ')
+        | err k => exact .fieldErr (ih h)
+    case setField =>
+      split at h
+      case h_1 v μ₁ he =>
+        split at h
+        case h_1 vw μ₂ hw =>
+          injection h with h; injection h with h1 h2; subst h1 h2
+          exact .setField (ih he) (ih hw)
+        case h_2 hnw =>
+          cases r with
+          | ok v => exact absurd h (hnw v μ')
+          | err k => exact .setFieldErrV (ih he) (ih h)
+      case h_2 hne =>
+        cases r with
+        | ok v => exact absurd h (hne v μ')
+        | err k => exact .setFieldErrR (ih h)
 
 def ppValue : Value → String
   | .int n  => toString n
@@ -495,6 +543,12 @@ def ppValue : Value → String
   | .ref l => s!"<ref {l}>"
   | .ctor c .unit => c.name
   | .ctor c v => s!"({c} {ppValue v})"
+  | .record vs => "{" ++ "; ".intercalate (ppFields vs) ++ "}"
+where
+  /-- The fields of a record, as text. -/
+  ppFields : List Value → List String
+    | [] => []
+    | v :: vs => ppValue v :: ppFields vs
 
 instance : ToString Value := ⟨ppValue⟩
 

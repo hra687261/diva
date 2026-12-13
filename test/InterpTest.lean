@@ -159,6 +159,17 @@ private def evenOdd (call : String) : String :=
 #guard run "let rec a n = if n = 0 then 0 else b (n - 1) and b n = c n + 1 \
   and c n = a n * 2 in a 3" = some "7"
 
+-- records: a copy with a field replaced leaves the record as it was
+#guard run "let p = {1; 2} in let q = {p with 0 = 10} in p.0 + q.0" = some "11"
+#guard run "{1; {2; 3}}"                         = some "{1; {2; 3}}"
+#guard run "Record.of_list [1; 2]"               = some "{1; 2}"
+-- the errors: a field past the end, a field of a value that isn't a record, a record
+-- built from a value that isn't a list
+#guard run "{1; 2}.2"                            = some "error: type error"
+#guard run "{{1; 2} with 2 = 0}"                 = some "error: type error"
+#guard run "1.0"                                 = some "error: type error"
+#guard run "Record.of_list 1"                    = some "error: type error"
+
 namespace Diva
 
 /-- `letand f x b e`, where `e` is neither `letand` nor `letrec`: the group of `f`

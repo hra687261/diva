@@ -128,6 +128,11 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
   | ctorCase {σ s s' t x h h' m m'} :
       Optimizes H E σ s s' → Optimizes H E ((x, AVal.top) :: σ) h h' → Optimizes H E σ m m' →
       OptStep H E σ (.ctorCase s t x h m) (.ctorCase s' t x h' m')
+  | record {σ e e'} : Optimizes H E σ e e' → OptStep H E σ (.record e) (.record e')
+  | field {σ e e' i} : Optimizes H E σ e e' → OptStep H E σ (.field e i) (.field e' i)
+  | setField {σ e e' i v v'} :
+      Optimizes H E σ e e' → Optimizes H E σ v v' →
+      OptStep H E σ (.setField e i v) (.setField e' i v')
 end
 
 theorem isInt_true {H : Hints A} {σ : AEnv A} {e : Expr} {n : Int}
@@ -300,6 +305,15 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
     exact optimizes_of_none fun hc => by
       rw [opt.eq_def, hc]
       exact .ctorCase (ihs _) (ihh _) (ihm _)
+  | record e ih =>
+    intro σ
+    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .record (ih _)
+  | field e i ih =>
+    intro σ
+    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .field (ih _)
+  | setField e i v ihe ihv =>
+    intro σ
+    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .setField (ihe _) (ihv _)
 
 /-- `e` is an optimised version of itself: each sub-expression keeps its shape (`step`). -/
 theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e := by
@@ -333,6 +347,9 @@ theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e :
   | raise v ih => intro σ; exact .step (.raise (ih _))
   | tryw a k h iha ihh => intro σ; exact .step (.tryw (iha _) (ihh _))
   | ctorCase s t x h m ihs ihh ihm => intro σ; exact .step (.ctorCase (ihs _) (ihh _) (ihm _))
+  | record e ih => intro σ; exact .step (.record (ih _))
+  | field e i ih => intro σ; exact .step (.field (ih _))
+  | setField e i v ihe ihv => intro σ; exact .step (.setField (ihe _) (ihv _))
 
 /-! ## Related values, outcomes and stores
 
@@ -368,6 +385,10 @@ inductive VR (H : Hints A) (E : Bool) : Value → Value → Prop where
   | arr {l : Nat} : VR H E (.arr l) (.arr l)
   | ref {l : Nat} : VR H E (.ref l) (.ref l)
   | ctor {t : Var} {a a' : Value} : VR H E a a' → VR H E (.ctor t a) (.ctor t a')
+  -- records with the same number of fields, and related fields
+  | record {vs vs' : List Value} : vs.length = vs'.length →
+      (∀ (i : Nat) v v', vs[i]? = some v → vs'[i]? = some v' → VR H E v v') →
+      VR H E (.record vs) (.record vs')
   -- the optimised closure comes from the source closure by `GroupOpt`, and has an
   -- environment related on the names `N`. The free names of the optimised body are in
   -- `N`, or are its parameter `x`, or a function of its group. `σ` describes the source
@@ -646,6 +667,21 @@ theorem set {v v' : Value} (hc : CellRel H E c c') (i : Nat) (hv : VR H E v v') 
     · simp only [hij, ↓reduceIte] at hw hw'
       exact hc.2 j w w' hw hw'
 
+/-- A related value in front of related lists. -/
+theorem cons {v v' : Value} (hv : VR H E v v') (hc : CellRel H E c c') :
+    CellRel H E (v :: c) (v' :: c') := by
+  constructor
+  · simp [hc.1]
+  · intro i w w' hw hw'
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hw hw'
+      rw [← hw, ← hw']
+      exact hv
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at hw hw'
+      exact hc.2 j w w' hw hw'
+
 end CellRel
 
 theorem eq_of_singleton {α : Type} {a b : α} {k : Nat} (h : [a][k]? = some b) : a = b := by
@@ -716,6 +752,63 @@ end StoreRel
 section Ops
 
 variable {H : Hints A} {μ μ' : Store}
+
+/-- Related values are both lists with related elements, or both not lists. -/
+theorem toList?_rel {v v' : Value} (h : VR H E v v') :
+    (v.toList? = none ∧ v'.toList? = none) ∨
+      ∃ vs vs', v.toList? = some vs ∧ v'.toList? = some vs' ∧ CellRel H E vs vs' := by
+  induction h with
+  | nil => exact .inr ⟨[], [], rfl, rfl, by simp [CellRel]⟩
+  | cons ha _ _ ihb =>
+    rcases ihb with ⟨h1, h2⟩ | ⟨vs, vs', h1, h2, hc⟩
+    · left
+      simp [Value.toList?, h1, h2]
+    · right
+      exact ⟨_, _, by simp [Value.toList?, h1], by simp [Value.toList?, h2], hc.cons ha⟩
+  | _ => exact .inl ⟨rfl, rfl⟩
+
+theorem recordV_rel {v v' : Value} (h : VR H E v v') : OutRel H E (recordV v) (recordV v') := by
+  rcases toList?_rel h with ⟨h1, h2⟩ | ⟨vs, vs', h1, h2, hc⟩
+  · simp only [recordV, h1, h2]
+    exact .err (.same rfl)
+  · simp only [recordV, h1, h2]
+    exact .ok (.record hc.1 hc.2)
+
+theorem fieldV_rel {v v' : Value} (i : Nat) (h : VR H E v v') :
+    OutRel H E (fieldV v i) (fieldV v' i) := by
+  cases h
+  case record vs vs' hl hr =>
+    simp only [fieldV]
+    cases h1 : vs[i]? with
+    | none =>
+      have h2 : vs'[i]? = none := by
+        simp only [List.getElem?_eq_none_iff] at h1 ⊢
+        omega
+      simp only [h2]
+      exact .err (.same rfl)
+    | some w =>
+      cases h2 : vs'[i]? with
+      | none =>
+        simp only [List.getElem?_eq_none_iff] at h2
+        have hi : i < vs.length := by
+          rw [List.getElem?_eq_some_iff] at h1
+          exact h1.1
+        omega
+      | some w' => exact .ok (hr i w w' h1 h2)
+  all_goals exact .err (.same rfl)
+
+theorem setFieldV_rel {v v' w w' : Value} (i : Nat) (h : VR H E v v') (hw : VR H E w w') :
+    OutRel H E (setFieldV v i w) (setFieldV v' i w') := by
+  cases h
+  case record vs vs' hl hr =>
+    simp only [setFieldV, ← hl]
+    by_cases hi : i < vs.length
+    · simp only [hi, ↓reduceIte]
+      have hc := CellRel.set (H := H) ⟨hl, hr⟩ i hw
+      exact .ok (.record hc.1 hc.2)
+    · simp only [hi, ↓reduceIte]
+      exact .err (.same rfl)
+  all_goals exact .err (.same rfl)
 
 theorem allocV_rel {vn vn' vv vv' : Value} (hμ : StoreRel H E μ μ') (hn : VR H E vn vn')
     (hv : VR H E vv vv') :
@@ -922,11 +1015,13 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     exact ihc hi.1.1
   | binop _ _ iha ihb | binopErrR _ _ iha ihb | cons _ _ _ iha ihb
   | consNotList _ _ _ iha ihb | consErrR _ _ iha ihb | get _ _ iha ihb
-  | getErrI _ _ iha ihb | tryCatch _ _ iha ihb =>
+  | getErrI _ _ iha ihb | tryCatch _ _ iha ihb
+  | setField _ _ iha ihb | setFieldErrV _ _ iha ihb =>
     intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihb hi.2, iha hi.1]
-  | binopErrL _ iha | consErrL _ iha | getErrA _ iha | tryOk _ iha | tryErr _ _ iha =>
+  | binopErrL _ iha | consErrL _ iha | getErrA _ iha | tryOk _ iha | tryErr _ _ iha
+  | setFieldErrR _ iha =>
     intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
     exact iha hi.1
@@ -940,7 +1035,8 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     rw [ihc hi.2, ihs hi.1.1]
   | assert _ ih | assertF _ ih | assertNotBool _ _ ih | assertErr _ ih | len _ ih
   | lenErr _ ih | listLen _ _ ih | listLenNotList _ _ ih | listLenErr _ ih | deref _ ih | derefErr _ ih | ctor _ ih | ctorErr _ ih | raise _ _ ih
-  | raiseNotCtor _ _ ih | raiseErr _ ih =>
+  | raiseNotCtor _ _ ih | raiseErr _ ih | record _ ih | recordErr _ ih | field _ ih
+  | fieldErr _ ih =>
     intro hi
     exact ih hi
 
@@ -1121,6 +1217,29 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
           exact ⟨_, _, .ctorHit hs hh⟩
         · obtain ⟨r, μ₂, hm⟩ := ihm hi.2 ρ μ₁
           exact ⟨_, _, .ctorMiss hs ht hm⟩
+  | record e ih =>
+    intro hi ρ μ
+    obtain ⟨re, μ₁, he⟩ := ih hi ρ μ
+    cases re with
+    | err k => exact ⟨_, _, .recordErr he⟩
+    | ok v => exact ⟨_, _, .record he⟩
+  | field e i ih =>
+    intro hi ρ μ
+    obtain ⟨re, μ₁, he⟩ := ih hi ρ μ
+    cases re with
+    | err k => exact ⟨_, _, .fieldErr he⟩
+    | ok v => exact ⟨_, _, .field he⟩
+  | setField e i w ihe ihw =>
+    intro hi ρ μ
+    simp only [Expr.pure, Bool.and_eq_true] at hi
+    obtain ⟨re, μ₁, he⟩ := ihe hi.1 ρ μ
+    cases re with
+    | err k => exact ⟨_, _, .setFieldErrR he⟩
+    | ok v =>
+      obtain ⟨rw, μ₂, hw⟩ := ihw hi.2 ρ μ₁
+      cases rw with
+      | err k => exact ⟨_, _, .setFieldErrV he hw⟩
+      | ok vw => exact ⟨_, _, .setField he hw⟩
 
 /-! ## Folded expressions -/
 
@@ -1476,7 +1595,8 @@ macro "safe_sub" : tactic => `(tactic| first
          Eval.allocErrV, Eval.getErrA, Eval.getErrI, Eval.setErrA, Eval.setErrI,
          Eval.setErrV, Eval.lenErr, Eval.refErr, Eval.derefErr, Eval.assignErrR,
          Eval.assignErrV, Eval.ctorErr, Eval.raiseErr, Eval.tryCatch, Eval.tryErr,
-         Eval.ctorHit, Eval.ctorMiss, Eval.ctorCaseErr]) hf₀))
+         Eval.ctorHit, Eval.ctorMiss, Eval.ctorCaseErr, Eval.recordErr, Eval.fieldErr,
+         Eval.setFieldErrR, Eval.setFieldErrV]) hf₀))
 
 /-- `e` gives `r` in `ρ` and `μ`. Every `e'` related to `e` by `R`, run in an
     environment related on the free names of `e'`, and in a related store, gives an
@@ -2118,6 +2238,61 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
       obtain ⟨rv', μ₁', hv', hrv, hμ₁⟩ := lift_fwd hv ihv hσ hB hov hρ hμ
       cases hrv with
       | err hk => exact ⟨_, _, .ctorErr hv', .err hk, hμ₁⟩
+  | record he ihe =>
+    cases ho with | step ho =>
+    cases ho with
+    | record hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve => exact ⟨_, _, .record he', recordV_rel hve, hμ₁⟩
+  | recordErr he ihe =>
+    cases ho with | step ho =>
+    cases ho with
+    | record hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .recordErr he', .err hk, hμ₁⟩
+  | field he ihe =>
+    cases ho with | step ho =>
+    cases ho with
+    | field hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve => exact ⟨_, _, .field he', fieldV_rel _ hve, hμ₁⟩
+  | fieldErr he ihe =>
+    cases ho with | step ho =>
+    cases ho with
+    | field hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .fieldErr he', .err hk, hμ₁⟩
+  | setField he hw ihe ihw =>
+    cases ho with | step ho =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve =>
+        obtain ⟨rw', μ₂', hw', hrw, hμ₂⟩ := lift_fwd hw ihw hσ hB how hρ hμ₁
+        cases hrw with
+        | ok hvw => exact ⟨_, _, .setField he' hw', setFieldV_rel _ hve hvw, hμ₂⟩
+  | setFieldErrR he ihe =>
+    cases ho with | step ho =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .setFieldErrR he', .err hk, hμ₁⟩
+  | setFieldErrV he hw ihe ihw =>
+    cases ho with | step ho =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve =>
+        obtain ⟨rw', μ₂', hw', hrw, hμ₂⟩ := lift_fwd hw ihw hσ hB how hρ hμ₁
+        cases hrw with
+        | err hk => exact ⟨_, _, .setFieldErrV he' hw', .err hk, hμ₂⟩
   | raise hv hx ihv =>
     cases ho with | step ho =>
     cases ho with
@@ -2807,6 +2982,54 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
       obtain ⟨rv', μ₁', hv', hrv, hμ₁⟩ := lift_bwd hv ihv hσ hB hov hρ hμ
       cases hrv with
       | err hk => exact ⟨_, _, .ctorErr hv', .err hk, hμ₁⟩
+  | record he ihe =>
+    cases ho with
+    | record hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve => exact ⟨_, _, .record he', recordV_rel hve, hμ₁⟩
+  | recordErr he ihe =>
+    cases ho with
+    | record hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .recordErr he', .err hk, hμ₁⟩
+  | field he ihe =>
+    cases ho with
+    | field hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve => exact ⟨_, _, .field he', fieldV_rel _ hve, hμ₁⟩
+  | fieldErr he ihe =>
+    cases ho with
+    | field hoe =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .fieldErr he', .err hk, hμ₁⟩
+  | setField he hw ihe ihw =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve =>
+        obtain ⟨rw', μ₂', hw', hrw, hμ₂⟩ := lift_bwd hw ihw hσ hB how hρ hμ₁
+        cases hrw with
+        | ok hvw => exact ⟨_, _, .setField he' hw', setFieldV_rel _ hve hvw, hμ₂⟩
+  | setFieldErrR he ihe =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | err hk => exact ⟨_, _, .setFieldErrR he', .err hk, hμ₁⟩
+  | setFieldErrV he hw ihe ihw =>
+    cases ho with
+    | setField hoe how =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+      cases hre with
+      | ok hve =>
+        obtain ⟨rw', μ₂', hw', hrw, hμ₂⟩ := lift_bwd hw ihw hσ hB how hρ hμ₁
+        cases hrw with
+        | err hk => exact ⟨_, _, .setFieldErrV he' hw', .err hk, hμ₂⟩
   | raise hv hx ihv =>
     cases ho with
     | raise hov =>

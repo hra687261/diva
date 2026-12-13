@@ -128,7 +128,9 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     let av := (aevalM true ext H σ v).flat
     ((aevalM true ext H σ a).arrs.map (.cell ·, av)) ++ claims ext H ov C σ a ++
       claims ext H ov C σ i ++ claims ext H ov C σ v
-  | .deref a | .len a | .listLen a | .assert a | .raise a => claims ext H ov C σ a
+  | .deref a | .len a | .listLen a | .assert a | .raise a | .record a | .field a _ =>
+    claims ext H ov C σ a
+  | .setField a _ v => claims ext H ov C σ a ++ claims ext H ov C σ v
   | .get a i => claims ext H ov C σ a ++ claims ext H ov C σ i
   -- `C v`: the claims of `v`
   | .ctor _ v => claims ext H ov C σ v
@@ -181,7 +183,8 @@ def hintKeys : Expr → List HintKey
   | .alloc site n v => .cell site :: .len site :: hintKeys n ++ hintKeys v
   | .assign a b | .get a b => hintKeys a ++ hintKeys b
   | .set a i v => hintKeys a ++ hintKeys i ++ hintKeys v
-  | .deref a | .len a | .listLen a | .assert a | .raise a => hintKeys a
+  | .deref a | .len a | .listLen a | .assert a | .raise a | .record a | .field a _ => hintKeys a
+  | .setField a _ v => hintKeys a ++ hintKeys v
   | .ctor _ v => hintKeys v
   | .tryw a _ h => hintKeys a ++ hintKeys h
   | .ctorCase s _ _ h m => hintKeys s ++ hintKeys h ++ hintKeys m
@@ -191,9 +194,11 @@ def hintKeys : Expr → List HintKey
     each. -/
 def recParams : Expr → List Var
   | .letrec _ x b e2 | .letand _ x b e2 => x :: lamParams b ++ recParams b ++ recParams e2
-  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b =>
+  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
+  | .record b | .field b _ =>
     recParams b
   | .app a b | .letin _ a b | .binop _ a b | .cons a b | .assign a b | .get a b | .alloc _ a b
+  | .setField a _ b
   | .tryw a _ b => recParams a ++ recParams b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     recParams c ++ recParams t ++ recParams e
@@ -203,9 +208,11 @@ def recParams : Expr → List Var
     `n + 1`): the thresholds of the widening. -/
 def constsOf : Expr → List Int
   | .int n => [n - 1, n, n + 1]
-  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b =>
+  | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
+  | .record b | .field b _ =>
     constsOf b
   | .app a b | .letin _ a b | .binop _ a b | .cons a b | .assign a b | .get a b | .alloc _ a b
+  | .setField a _ b
   | .tryw a _ b | .letrec _ _ a b | .letand _ _ a b => constsOf a ++ constsOf b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     constsOf c ++ constsOf t ++ constsOf e

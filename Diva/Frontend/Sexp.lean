@@ -199,6 +199,16 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
     let h ← expr h
     let m ← expr m
     return node (.ctorCase s.expr (← name c) (← name y) h.expr m.expr) [s, h, m]
+  | "record", [e] =>
+    let e ← expr e
+    return node (.record e.expr) [e]
+  | "field", [i, e] =>
+    let e ← expr e
+    return node (.field e.expr (← nat i)) [e]
+  | "setField", [i, e, v] =>
+    let e ← expr e
+    let v ← expr v
+    return node (.setField e.expr (← nat i) v.expr) [e, v]
   | "overflow", [bits, e] => return overflow span { bits := ← nat bits } (← expr e)
   | "overflow", [bits, .atom "unsigned", e] =>
     return overflow span { bits := ← nat bits, signed := false } (← expr e)

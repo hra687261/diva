@@ -155,3 +155,13 @@ private def resolved (s : String) : Option String :=
 -- in `let rec ... and ...`, each body sees every function of the group
 #guard resolved "let rec f x = g x and g y = f y in g 0" =
   some "(let rec f#6 x#8 = (g#7 x#8) and g#7 y#9 = (f#6 y#9) in (g#7 0))"
+
+-- records: `{a; b}`, the field `r.i` from 0, and `{r with i = v}`. They print the same.
+#guard parseStr "{1; 2}"                 = some "{1; 2}"
+#guard parseStr "{}"                     = some "{}"
+#guard parseStr "r.0 + r.1"              = some "(r.0 + r.1)"
+#guard parseStr "r.0.1"                  = some "r.0.1"
+#guard parseStr "a.(0).1"                = some "a.(0).1"
+#guard parseStr "{r with 1 = x + 1}"     = some "{r with 1 = (x + 1)}"
+#guard parseStr "Record.of_list [1; 2]"  = some "{1; 2}"
+#guard parseStr "Record.of_list l"       = some "(Record.of_list l)"
