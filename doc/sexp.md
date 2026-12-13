@@ -18,6 +18,7 @@ SPEC    ::= "(*@ ... *)" [START]                 the text of the contract (Gospe
 CLAUSE  ::= (requires START STOP TERM) | (ensures START STOP TERM)
 TERM    ::= (int N) | (bool true|false) | (var "x") | (binop OP TERM TERM)
           | (and TERM TERM) | (or TERM TERM) | (not TERM)
+          | (field I TERM)                       the field `I` of a record, from 0
 INFO    ::= (info FIELD ...)                     what the frontend knows about the item
 FIELD   ::= (params TYPE ...) | (result TYPE)    the types of the parameters and the result
           | (joins "k" ...)                      functions that end the branches of an `if`

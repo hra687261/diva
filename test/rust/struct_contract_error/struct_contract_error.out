@@ -1,0 +1,42 @@
+$ diva rust run struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust print struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust analyze struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust opt struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust hints struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust cert --check struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+
+$ diva rust prove --check -o prove.lean struct_contract_error.rs
+struct_contract_error.rs:10:22-22: `Point` has no field `z`
+   10 | #[ensures(|r| r == p.z)]
+      |                      ^
+[exit 1]
+

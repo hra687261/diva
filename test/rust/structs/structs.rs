@@ -1,6 +1,5 @@
-// Structs with named fields: a struct is the tuple of its fields, in the order of the
-// struct, as an OCaml record. A field of a `mut` local may be assigned: the local gets a
-// new struct.
+// Structs with named fields: a struct is the record of its fields, in the order of the
+// struct. A field of a `mut` local may be assigned: the local gets a new struct.
 
 #[derive(Clone, Copy)]
 struct Point {

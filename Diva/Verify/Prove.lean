@@ -45,6 +45,11 @@ def leanName (x : Var) : String :=
   let s := x.name ++ subscript x.id
   if x.name.all fun c => c.isAlphanum || c == '_' || c == '\'' then s else "«" ++ s ++ "»"
 
+/-- The Lean name `n` (`leanName`), followed by `s`. If `n` is quoted (`«%r₈»`), `s` goes inside
+    the quotes: `«%r₈_0»`. -/
+def nameWith (n s : String) : String :=
+  if n.endsWith "»" then (n.dropEnd 1).toString ++ s ++ "»" else n ++ s
+
 /-- The name of the function `f` at the start of the Lean names of its declarations, such
     as `f₇` in `f₇_fn`. A function `g` of the OCaml module `Lib` stays dotted: `Lib.g₇_fn`
     is `g₇_fn` in the namespace `Lib`. The Rust function `a::g` is `a.g₇_fn`. -/
@@ -68,7 +73,7 @@ def fieldName (kinds : Var → Kind) : Term → Option (String × Kind)
   | .field t i => do
     let (n, .record fs) ← fieldName kinds t | none
     let (k, _) ← fs[i]?
-    return (s!"{n}_{i}", k)
+    return (nameWith n s!"_{i}", k)
   | _ => none
 
 /-- The fields in `t` that aren't fields of a record name (`fieldName`). -/
@@ -138,7 +143,7 @@ def kindNames (n : String) : Kind → List (String × Kind)
 where
   fields (i : Nat) : List (Kind × Option IntType) → List (String × Kind)
     | [] => []
-    | (k, _) :: fs => kindNames s!"{n}_{i}" k ++ fields (i + 1) fs
+    | (k, _) :: fs => kindNames (nameWith n s!"_{i}") k ++ fields (i + 1) fs
 
 /-- The Lean names of a value of the kind `k`, named `n`, with their types: `(n : Int)`,
     or one binder per field of a record. -/
@@ -158,7 +163,7 @@ def kindValue (n : String) : Kind → String
 where
   fields (i : Nat) : List (Kind × Option IntType) → List String
     | [] => []
-    | (k, _) :: fs => kindValue s!"{n}_{i}" k :: fields (i + 1) fs
+    | (k, _) :: fs => kindValue (nameWith n s!"_{i}") k :: fields (i + 1) fs
 
 /-- What the type of a record `n` of the kind `k` says about its fields: each integer
     field is in its machine type, and each list field is a list. Nothing for the other
@@ -170,7 +175,7 @@ where
   fields (i : Nat) : List (Kind × Option IntType) → List String
     | [] => []
     | (k, t) :: fs =>
-      let m := s!"{n}_{i}"
+      let m := nameWith n s!"_{i}"
       let here := match k, t with
         | .int, some t => [s!"{intPred t} {m}"]
         | .list, _ => [s!"{m}.isProperList = true"]

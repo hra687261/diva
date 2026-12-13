@@ -1,2 +1,3 @@
 /.lake
 /frontend/ocaml/_build
+frontend/rust/target/

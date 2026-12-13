@@ -8,7 +8,7 @@ use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
-use crate::contract::{ContractItem, contract, term};
+use crate::contract::{ContractItem, Structs, contract, term};
 use crate::ir::{
     Arith, Block, Cmp, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt,
     Term, error, unsupported,
@@ -306,16 +306,15 @@ impl Lower<'_> {
         }
     }
 
-    /// The index of the field `m` of the struct type `t`, the number of fields, and the
-    /// type of the field.
-    fn field(&self, at: Span, t: Ty, m: &syn::Member) -> Result<(usize, usize, Ty)> {
+    /// The index of the field `m` of the struct type `t`, and the type of the field.
+    fn field(&self, at: Span, t: Ty, m: &syn::Member) -> Result<(usize, Ty)> {
         let Ty::Struct(s) = self.types.resolve(t) else {
             return unsupported(at, "this field: DIVA can't find the type of the struct");
         };
         let syn::Member::Named(x) = m else { return unsupported(at, "fields without names (for now)") };
         let fields = &self.structs[s];
         match fields.iter().position(|(f, _)| x == f) {
-            Some(i) => Ok((i, fields.len(), fields[i].1)),
+            Some(i) => Ok((i, fields[i].1)),
             None => unsupported(at, "this field"),
         }
     }
@@ -330,7 +329,7 @@ impl Lower<'_> {
         let n = self.structs[sid].len();
         let mut fields = Vec::new();
         for f in &s.fields {
-            let (i, _, tf) = self.field(f.span(), ty, &f.member)?;
+            let (i, tf) = self.field(f.span(), ty, &f.member)?;
             let (v, t) = self.expr(&f.expr)?;
             self.unify(f.expr.span(), t, tf)?;
             fields.push((i, v));
@@ -347,15 +346,15 @@ impl Lower<'_> {
             for i in 0..n {
                 if !fields.iter().any(|(j, _)| *j == i) {
                     let x = Expr::new(rest.span(), Kind::Local(base));
-                    fields.push((i, Expr::new(rest.span(), Kind::Field(Box::new(x), i, n))));
+                    fields.push((i, Expr::new(rest.span(), Kind::Field(Box::new(x), i))));
                 }
             }
         }
-        Ok((Kind::Struct { fields, n }, ty))
+        Ok((Kind::Struct(fields), ty))
     }
 
-    /// `place = v`, where `v` has the type `t`. `x.a.b = v` gives `x` a new struct. `v` is
-    /// computed first, as in Rust.
+    /// `place = v`, where `v` has the type `t`. `x.a.b = v` is
+    /// `x = SetField(x, a, SetField(x.a, b, v))`. `v` is computed first, as in Rust.
     fn assign(&mut self, place: &syn::Expr, v: Expr, t: Ty) -> Result<Kind> {
         let at = place.span();
         let syn::Expr::Field(f) = place else {
@@ -364,14 +363,10 @@ impl Lower<'_> {
             return Ok(Kind::Assign(x, Box::new(v)));
         };
         let (_, tb) = self.expr(&f.base)?;
-        let (i, n, tf) = self.field(at, tb, &f.member)?;
+        let (i, tf) = self.field(at, tb, &f.member)?;
         self.unify(at, tf, t)?;
-        let mut fields = vec![(i, v)];
-        for j in (0..n).filter(|&j| j != i) {
-            let (b, _) = self.expr(&f.base)?;
-            fields.push((j, Expr::new(at, Kind::Field(Box::new(b), j, n))));
-        }
-        self.assign(&f.base, Expr::new(at, Kind::Struct { fields, n }), tb)
+        let (b, _) = self.expr(&f.base)?;
+        self.assign(&f.base, Expr::new(at, Kind::SetField(Box::new(b), i, Box::new(v))), tb)
     }
 
     /// `e` and its type.
@@ -432,8 +427,8 @@ impl Lower<'_> {
             syn::Expr::Struct(s) => self.struct_value(s)?,
             syn::Expr::Field(f) => {
                 let (base, t) = self.expr(&f.base)?;
-                let (i, n, ty) = self.field(at, t, &f.member)?;
-                (Kind::Field(Box::new(base), i, n), ty)
+                let (i, ty) = self.field(at, t, &f.member)?;
+                (Kind::Field(Box::new(base), i), ty)
             }
             syn::Expr::Call(c) if is_std(&c.func, ["std", "process", "exit"]) => {
                 let Some(a) = c.args.first() else { return unsupported(at, "this call") };
@@ -929,8 +924,9 @@ impl Lower<'_> {
                 .mac
                 .parse_body()
                 .or_else(|e| error(e.span(), format!("the invariant can't be read: {e}")))?;
-            let names = |x: &Ident| self.local(x).map(Term::Local);
-            invariants.push(term(&e, &names, "a local here")?);
+            let names = |x: &Ident| self.local(x).map(|i| (Term::Local(i), self.types.resolve(self.locals[i].ty)));
+            let structs = Structs { krate: self.krate, fields: self.structs };
+            invariants.push(term(&e, &names, &structs, "a local here")?);
             rest = more;
         }
         let (body, t) = self.stmts(b.span(), rest)?;
@@ -1110,7 +1106,7 @@ fn function(
         locals: l.locals,
         body,
         types: l.types,
-        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params)?,
+        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params, sig.result, structs)?,
         result: sig.result,
         calls: l.calls.into_iter().collect(),
     })

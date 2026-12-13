@@ -3,25 +3,27 @@ $ diva rust run struct_prove.rs
 [exit 0]
 
 $ diva rust print struct_prove.rs
-(let sum = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let p = (%2 (a :: (2 :: []))) in (let %r = ((let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + (match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %t -> (match %t with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let bump = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let q = (%2 (a :: (1 :: []))) in (let q = (%2 ((let %r = ((match q with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: ((match q with %2 %l -> (match %l with [] -> (assert false) | _ :: %t -> (match %t with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) in (match q with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)))))) in (let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))
+(let sum = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let p = {a; 2} in (let %r = ((let %r = (p.0 + p.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let bump = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let q = {a; 1} in (let q = {q with 0 = (let %r = (q.0 + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in q.0)))) in (let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))
 [exit 0]
 
 $ diva rust analyze struct_prove.rs
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error is possible
 [exit 0]
 
 $ diva rust opt struct_prove.rs
-(let sum = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let p = (%2 (a :: (2 :: []))) in (let %r = ((let %r = ((match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + (match p with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (match p with %2 %l -> (match %l with [] -> (assert false) | _ :: %t -> (match %t with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let bump = (fun a -> (let %requires = (assert (if (a > 0) then (a < 100) else false)) in (let q = (%2 (a :: (1 :: []))) in (let q = (%2 ((let %r = ((match q with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) :: ((match q with %2 %l -> (match %l with [] -> (assert false) | _ :: %t -> (match %t with [] -> (assert false) | %h :: _ -> %h)) | _ -> (assert false)) :: []))) in (match q with %2 %l -> (match %l with [] -> (assert false) | %h :: _ -> %h) | _ -> (assert false)))))) in (let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))
+(let sum = (fun a -> (let p = {a; 2} in (let %r = ((let %r = (p.0 + p.0) in %r) + 2) in %r))) in (let bump = (fun a -> (let q = {a; 1} in (let q = {q with 0 = (let %r = (q.0 + 1) in %r)} in q.0))) in (let %r = ((sum 10) + (bump 1)) in 24)))
 [exit 0]
 
 $ diva rust hints struct_prove.rs
 a#6 : 10
-a#24 : 1
+a#12 : 1
 [exit 0]
 
 $ diva rust cert --check struct_prove.rs
-the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
-[exit 1]
+[diva] running Lean on struct_prove.lean
+wrote struct_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
 
 $ diva rust prove --check -o prove.lean struct_prove.rs
 [diva] running Lean on prove.lean

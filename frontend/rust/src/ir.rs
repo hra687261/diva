@@ -81,11 +81,12 @@ pub enum Kind {
     /// `x += e`, and the other operators
     Update(Arith, LocalId, Box<Expr>, Ty),
     Call(FnId, Vec<Expr>),
-    /// `S { a: e1, b: e2 }`: the fields in the order of the code, each with its index. `n`
-    /// fields in all.
-    Struct { fields: Vec<(usize, Expr)>, n: usize },
-    /// `e.a`: the field `i` of the struct `e` of `n` fields.
-    Field(Box<Expr>, usize, usize),
+    /// `S { a: e1, b: e2 }`: the fields in the order of the code, each with its index.
+    Struct(Vec<(usize, Expr)>),
+    /// `e.a`: the field `i` of the struct `e`.
+    Field(Box<Expr>, usize),
+    /// The struct `e`, with the field `i` set to `v`: `x.a = v` is `x = SetField(x, i, v)`.
+    SetField(Box<Expr>, usize, Box<Expr>),
     /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
     Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
     /// `a op b`, without overflow check: for `a.checked_add(b)`, and the other operators.
@@ -136,8 +137,12 @@ impl Expr {
                 add(b);
             }
             Kind::Call(_, args) => args.iter().for_each(add),
-            Kind::Struct { fields, .. } => fields.iter().for_each(|(_, e)| add(e)),
-            Kind::Field(e, _, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Fits(e, _) | Kind::Shift { e, .. } => add(e),
+            Kind::Struct(fields) => fields.iter().for_each(|(_, e)| add(e)),
+            Kind::SetField(e, _, v) => {
+                add(e);
+                add(v);
+            }
+            Kind::Field(e, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Fits(e, _) | Kind::Shift { e, .. } => add(e),
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);
@@ -279,6 +284,8 @@ pub enum Term {
     And(Box<Term>, Box<Term>),
     Or(Box<Term>, Box<Term>),
     Not(Box<Term>),
+    /// `t.a`: the field `i` of the struct `t`.
+    Field(Box<Term>, usize),
 }
 
 pub struct Clause {

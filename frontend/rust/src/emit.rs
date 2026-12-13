@@ -136,42 +136,47 @@ fn char_range() -> Sexp {
     list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
 }
 
-/// The type `t`, for `prove`: an integer type is a machine type.
-fn machine_type(t: Ty) -> Sexp {
+/// The type `t`, for `prove`: an integer type is a machine type, and a struct is the record
+/// of the types of its fields.
+fn machine_type(file: &File, t: Ty) -> Sexp {
     match t {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
         Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
-        // `prove` knows nothing of structs
-        Ty::Struct(_) => Sexp::atom("any"),
+        Ty::Struct(s) => list("record", file.structs[s].iter().map(|(_, t)| machine_type(file, *t))),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
     }
 }
 
-/// The type `t` of a parameter, for its type hint (a struct is a tuple).
+/// The type `t` of a parameter, for its type hint (a struct is the record of its fields).
 fn type_sexp(file: &File, t: Ty) -> Sexp {
     match t {
         Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
-        Ty::Struct(s) => list("tuple", file.structs[s].iter().map(|(_, t)| type_sexp(file, *t))),
+        Ty::Struct(s) => list("record", file.structs[s].iter().map(|(_, t)| type_sexp(file, *t))),
         Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
     }
 }
 
-/// The constructor of a struct of `n` fields. A struct is a tuple of its fields, as in the
-/// OCaml frontend: `Point { x: 1, y: 2 }` is `%2 [1; 2]`.
-fn tuple_ctor(n: usize) -> String {
-    format!("%{n}")
-}
-
-/// The struct of `n` fields with the values `fields`, each with its index.
-fn struct_value(at: At, n: usize, fields: Vec<(usize, Sexp)>) -> Sexp {
+/// The struct with the values `fields`, each with its index: the record of the values in
+/// the order of the indices. `Point { y: 2, x: 1 }` is `{1; 2}`.
+fn struct_value(at: At, fields: Vec<(usize, Sexp)>) -> Sexp {
     let mut fields = fields;
     fields.sort_by_key(|(i, _)| *i);
     let l = fields.into_iter().rev().fold(node("nil", at, vec![]), |l, (_, v)| node("cons", at, vec![v, l]));
-    node("ctor", at, vec![Sexp::str(&tuple_ctor(n)), l])
+    node("record", at, vec![l])
+}
+
+/// The field `i` of the struct `v`.
+fn field(at: At, v: Sexp, i: usize) -> Sexp {
+    node("field", at, vec![Sexp::atom(i), v])
+}
+
+/// The struct `s`, with the field `i` set to `v`.
+fn set_field(at: At, s: Sexp, i: usize, v: Sexp) -> Sexp {
+    node("setField", at, vec![Sexp::atom(i), s, v])
 }
 
 /// What comes after the code of an expression. Its code is small, so it may be copied in
@@ -416,26 +421,6 @@ impl<'a> Emit<'a> {
         letin(at, &c, u, ite(at, small, var(at, &c), big))
     }
 
-    /// The element `i` of the list `l`. The `assert false` cases never run.
-    fn nth(&mut self, at: At, l: &str, i: usize) -> Sexp {
-        let bad = node("assert", at, vec![bool_(at, false)]);
-        if i == 0 {
-            let h = self.fresh("%h");
-            return node("matchList", at, vec![var(at, l), bad, Sexp::str(&h), Sexp::str("_"), var(at, &h)]);
-        }
-        let t = self.fresh("%t");
-        let rest = self.nth(at, &t, i - 1);
-        node("matchList", at, vec![var(at, l), bad, Sexp::str("_"), Sexp::str(&t), rest])
-    }
-
-    /// The field `i` of the struct `v` of `n` fields.
-    fn field(&mut self, at: At, v: Sexp, i: usize, n: usize) -> Sexp {
-        let l = self.fresh("%l");
-        let get = self.nth(at, &l, i);
-        let bad = node("assert", at, vec![bool_(at, false)]);
-        node("ctorCase", at, vec![v, Sexp::str(&tuple_ctor(n)), Sexp::str(&l), get, bad])
-    }
-
     /// The code of `e`, which has no assignment, no jump and no loop: its value.
     fn direct(&mut self, e: &Expr) -> Result<Sexp> {
         if e.effects {
@@ -461,14 +446,12 @@ impl<'a> Emit<'a> {
                     apps(at, f, args)
                 }
             }
-            Kind::Struct { fields, n } => {
+            Kind::Struct(fields) => {
                 let vs = fields.iter().map(|(i, e)| Ok((*i, self.direct(e)?))).collect::<Result<Vec<_>>>()?;
-                struct_value(at, *n, vs)
+                struct_value(at, vs)
             }
-            Kind::Field(e, i, n) => {
-                let v = self.direct(e)?;
-                self.field(at, v, *i, *n)
-            }
+            Kind::Field(e, i) => field(at, self.direct(e)?, *i),
+            Kind::SetField(s, i, v) => set_field(at, self.direct(s)?, *i, self.direct(v)?),
             Kind::Cast(c, from, to) => {
                 let v = self.direct(c)?;
                 self.cast(at, e.span, *from, *to, v)?
@@ -558,15 +541,16 @@ impl<'a> Emit<'a> {
                 self.operands(at, &args, |_, v| Ok(next.give(at, apps(at, f, v))))?
             }
             Kind::Assert(c) => self.operands(at, &[c], |_, v| Ok(next.give(at, node("assert", at, v))))?,
-            Kind::Struct { fields, n } => {
+            Kind::Struct(fields) => {
                 let es: Vec<&Expr> = fields.iter().map(|(_, e)| e).collect();
                 let indices: Vec<usize> = fields.iter().map(|(i, _)| *i).collect();
-                self.operands(at, &es, |_, v| Ok(next.give(at, struct_value(at, *n, indices.into_iter().zip(v).collect()))))?
+                self.operands(at, &es, |_, v| Ok(next.give(at, struct_value(at, indices.into_iter().zip(v).collect()))))?
             }
-            Kind::Field(e, i, n) => self.operands(at, &[e], |s, v| {
-                let f = s.field(at, v[0].clone(), *i, *n);
-                Ok(next.give(at, f))
-            })?,
+            Kind::Field(e, i) => self.operands(at, &[e], |_, v| Ok(next.give(at, field(at, v[0].clone(), *i))))?,
+            // `v` is computed first, as in Rust
+            Kind::SetField(s, i, v) => {
+                self.operands(at, &[v, s], |_, w| Ok(next.give(at, set_field(at, w[1].clone(), *i, w[0].clone()))))?
+            }
             Kind::Cast(c, from, to) => self.operands(at, &[c], |s, v| {
                 let r = s.cast(at, e.span, *from, *to, v[0].clone())?;
                 Ok(next.give(at, r))
@@ -782,6 +766,7 @@ impl<'a> Emit<'a> {
             Term::And(a, b) => list("and", [self.term(a), self.term(b)]),
             Term::Or(a, b) => list("or", [self.term(a), self.term(b)]),
             Term::Not(a) => list("not", [self.term(a)]),
+            Term::Field(a, i) => list("field", [Sexp::atom(i), self.term(a)]),
         }
     }
 
@@ -805,14 +790,14 @@ impl<'a> Emit<'a> {
             let params: Vec<Sexp> = if f.params == 0 {
                 vec![Sexp::atom("unit")]
             } else {
-                f.locals[..f.params].iter().map(|p| machine_type(p.ty)).collect()
+                f.locals[..f.params].iter().map(|p| machine_type(self.file, p.ty)).collect()
             };
             fields.push(list("params", params));
-            fields.push(list("result", [machine_type(f.result)]));
+            fields.push(list("result", [machine_type(self.file, f.result)]));
         }
         fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));
         let loops = self.loops.iter().map(|(ln, tys)| {
-            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(*t))).collect())
+            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(self.file, *t))).collect())
         });
         fields.push(list("loops", loops));
         let invariants = self.invariants.iter().map(|(ln, ts)| {

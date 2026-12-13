@@ -249,6 +249,7 @@ partial def ty : Sexp → Except String Src.Ty
   | .list [.atom "ref", t] => return .ref (← ty t)
   -- `%n` is the constructor of the tuples of `n` components, as in the code (`tuple_ctor`)
   | .list (.atom "tuple" :: ts) => return .tuple s!"%{ts.length}" (← ts.mapM ty)
+  | .list (.atom "record" :: ts) => return .record (← ts.mapM ty)
   | .list (.atom "variant" :: cs) => return .variant (← cs.mapM ctor)
   | x => .error s!"`{x.text}` is not a type"
 where
@@ -280,6 +281,7 @@ partial def term : Sexp → Except String Src.Term
   | .list [.atom "and", a, b] => return .and (← term a) (← term b)
   | .list [.atom "or", a, b] => return .or (← term a) (← term b)
   | .list [.atom "not", a] => return .not (← term a)
+  | .list [.atom "field", i, t] => return .field (← term t) (← nat i)
   | x => .error s!"`{x.text}` is not a term"
 
 /-- The contract `(contract "r" CLAUSE ...)`, whose result is named `r`. -/

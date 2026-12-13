@@ -1,5 +1,5 @@
-// `prove` on code that builds structs and reads their fields. A struct is the constructor
-// `%n` applied to the list of its fields, and `wp` follows them.
+// `prove` on code that builds structs and reads their fields. A struct is the record of
+// its fields, and `wp` follows them.
 
 use diva_contracts::{ensures, requires};
 
