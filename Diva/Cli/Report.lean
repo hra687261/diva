@@ -375,6 +375,10 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
     [.part D σ a (l.kid 0) call, .part D σ v (l.kid 1) call,
      .msgs (if va.hasField i then []
        else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
+  -- not analyzed yet: `mayFail` says it may fail
+  | σ, e@(.recordOf fs), l =>
+    fs.mapIdx (fun i f => .part D σ f (l.kid i) call) ++
+      [.msgs [msg l s!"{snippet code e l}: this record isn't analyzed yet"]]
 where
   /-- `m`, after the position of `l` if `place` prints one. -/
   msg (l : Loc) (m : String) (kind : MsgKind := .other) : Msg := atSpan l.span m kind

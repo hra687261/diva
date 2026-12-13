@@ -337,6 +337,10 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
   | ctorCaseErr : Eval ρ μ s (.err k) μ₁ → Eval ρ μ (.ctorCase s c x hit miss) (.err k) μ₁
   | record : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.record e) (recordV v) μ₁
   | recordErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.record e) (.err k) μ₁
+  | recordOf :
+    Eval ρ μ (Expr.ofList fs) (.ok v) μ₁ → Eval ρ μ (.recordOf fs) (recordV v) μ₁
+  | recordOfErr :
+    Eval ρ μ (Expr.ofList fs) (.err k) μ₁ → Eval ρ μ (.recordOf fs) (.err k) μ₁
   | field : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.field e i) (fieldV v i) μ₁
   | fieldErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.field e i) (.err k) μ₁
   | setField :
@@ -696,6 +700,14 @@ theorem Eval.deterministic {ρ : Env} {μ : Store} {e : Expr} {r₁ r₂ : Outco
     cases h₂ with
     | record he => cases ihe he
     | recordErr he => cases ihe he; rfl
+  case recordOf ihe =>
+    cases h₂ with
+    | recordOf he => cases ihe he; rfl
+    | recordOfErr he => cases ihe he
+  case recordOfErr ihe =>
+    cases h₂ with
+    | recordOf he => cases ihe he
+    | recordOfErr he => cases ihe he; rfl
   case field ihe =>
     cases h₂ with
     | field he => cases ihe he; rfl

@@ -139,7 +139,17 @@ def check (t : IntType) : Src.Expr → Loc → Except (Int × Span) Src.LExpr
     let e ← check t e (l.kid 0)
     let v ← check t v (l.kid 1)
     return ⟨.setField e.expr i v.expr, .node l.span [e.loc, v.loc]⟩
+  | .recordOf fs, l => do
+    let fs ← fields t fs l 0
+    return ⟨.recordOf (fs.map (·.expr)), .node l.span (fs.map (·.loc))⟩
   | e@(.bool _), l | e@.unit, l | e@(.var _), l | e@.nil, l => pure ⟨e, l⟩
+where
+  /-- The fields `fs` of a record, checked. The field `i` has the positions `l.kid i`. -/
+  fields (t : IntType) : List Src.Expr → Loc → Nat → Except (Int × Span) (List Src.LExpr)
+    | [], _, _ => pure []
+    | f :: fs, l, i => do
+      let f ← check t f (l.kid i)
+      return f :: (← fields t fs l (i + 1))
 
 /-- A top-level item, with a check after each operation that may overflow `t`. -/
 def item (t : IntType) : Src.Item × Loc → Except (Int × Span) (Src.Item × Loc)

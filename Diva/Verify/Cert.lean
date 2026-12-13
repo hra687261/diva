@@ -66,6 +66,12 @@ def expr : Expr → String
   | .record e => s!"(.record {expr e})"
   | .field e i => s!"(.field {expr e} {i})"
   | .setField e i v => s!"(.setField {expr e} {i} {expr v})"
+  | .recordOf fs => s!"(.recordOf [{", ".intercalate (fields fs)}])"
+where
+  /-- The fields `fs` of a record, as Lean terms. -/
+  fields : List Expr → List String
+    | [] => []
+    | f :: fs => expr f :: fields fs
 
 def bound : Bound → String
   | .negInf => ".negInf"

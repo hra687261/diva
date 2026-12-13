@@ -179,4 +179,18 @@ private def lone : Expr := .letand ⟨0, "f"⟩ ⟨1, "x"⟩ (.var ⟨1, "x"⟩)
 #guard lone.group == ([(⟨0, "f"⟩, ⟨1, "x"⟩, .var ⟨1, "x"⟩)], .app (.var ⟨0, "f"⟩) (.int 3))
 #guard (eval 100 [] [] lone).map (toString ·.1) == some "3"
 
+
+-- `recordOf`: one expression per field, computed from left to right. Nothing writes it yet.
+private def rec2 : Expr := .recordOf [.int 1, .binop .add (.int 1) (.int 1)]
+#guard toString rec2 == "{1; (1 + 1)}"
+#guard (eval 100 [] [] rec2).map (toString ·.1) == some "{1; 2}"
+#guard (eval 100 [] [] (.field rec2 1)).map (toString ·.1) == some "2"
+-- a field that fails: the record fails
+#guard (eval 100 [] [] (.recordOf [.int 1, .assert (.bool false)])).map (toString ·.1) ==
+  some "error: assertion failed"
+#guard (eval 100 [] [] (.recordOf [])).map (toString ·.1) == some "{}"
+-- equality of expressions
+#guard decide (rec2 = .recordOf [.int 1, .binop .add (.int 1) (.int 1)])
+#guard !decide (rec2 = .recordOf [.int 1])
+
 end Diva

@@ -638,6 +638,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     let a := aevalM opt ext H σ e
     if a.record then AVal.recordOf (a.fields.map (·.set i (aevalM opt ext H σ v).flat))
     else AVal.ofFlat Flat.bot
+  -- not analyzed yet: any value
+  | .recordOf _ => AVal.top
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
@@ -776,6 +778,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .field e i => mayFailM opt ext H σ e || !(aevalM opt ext H σ e).hasField i
   | .setField e i v =>
     mayFailM opt ext H σ e || mayFailM opt ext H σ v || !(aevalM opt ext H σ e).hasField i
+  -- not analyzed yet: may fail
+  | .recordOf _ => true
 
 /-- The exceptions `e` may raise, as values `C v` (only with `ext`, see `aevalM`). -/
 def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
@@ -844,6 +848,8 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
     ((raisesM opt ext H σ a).join (raisesM opt ext H σ i)).join (raisesM opt ext H σ v)
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b
   | .record b | .field b _ => raisesM opt ext H σ b
+  -- not analyzed yet: any exception
+  | .recordOf _ => Flat.ctorV
 
 
 /-- The fields of `record e`, one per element of `e`, if `e` is written

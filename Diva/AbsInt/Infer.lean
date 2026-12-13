@@ -138,6 +138,8 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     let ea := raisesM true ext H σ a
     claims ext H ov C σ a ++
       (if ea.leq Flat.bot then [] else claims ext H ov ((k, []) :: C) ((k, AVal.ofFlat ea) :: σ) h)
+  -- not analyzed yet (`mayFail` says it may fail): no claims
+  | .recordOf _ => []
   | .ctorCase s c x h m =>
     let vs := aevalM true ext H σ s
     claims ext H ov C σ s ++
@@ -188,7 +190,7 @@ def hintKeys : Expr → List HintKey
   | .ctor _ v => hintKeys v
   | .tryw a _ h => hintKeys a ++ hintKeys h
   | .ctorCase s _ _ h m => hintKeys s ++ hintKeys h ++ hintKeys m
-  | .int _ | .bool _ | .unit | .var _ | .nil => []
+  | .int _ | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
 
 /-- The parameters of the recursive functions of `e`, and of their inner `fun`s: one hint
     each. -/
@@ -202,7 +204,7 @@ def recParams : Expr → List Var
   | .tryw a _ b => recParams a ++ recParams b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     recParams c ++ recParams t ++ recParams e
-  | .int _ | .bool _ | .unit | .var _ | .nil => []
+  | .int _ | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
 
 /-- The integers of `e`, with the bounds that comparisons with them give (`n - 1`,
     `n + 1`): the thresholds of the widening. -/
@@ -216,7 +218,7 @@ def constsOf : Expr → List Int
   | .tryw a _ b | .letrec _ _ a b | .letand _ _ a b => constsOf a ++ constsOf b
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     constsOf c ++ constsOf t ++ constsOf e
-  | .bool _ | .unit | .var _ | .nil => []
+  | .bool _ | .unit | .var _ | .nil | .recordOf _ => []
 
 /-- `a`, where each part inside that is `bot` (list elements, constructor arguments, record fields) becomes
     any value. -/

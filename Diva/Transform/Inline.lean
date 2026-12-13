@@ -193,6 +193,9 @@ partial def expand (copies : Copies) (skip : List Var) (D : List (Var × Def)) (
   | .setField e i v, l =>
     two (.setField · i ·) (expand copies skip D fuel sc e (l.kid 0))
       (expand copies skip D fuel sc v (l.kid 1)) l
+  | .recordOf fs, l =>
+    let fs := fs.mapIdx fun i f => expand copies skip D fuel sc f (l.kid i)
+    ⟨.recordOf (fs.map (·.expr)), .node l.span (fs.map (·.loc))⟩
   | e@(.int _), l | e@(.bool _), l | e@.unit, l | e@(.var _), l | e@.nil, l => ⟨e, l⟩
 where
   one (k : Expr → Expr) (a : LExpr) (l : Loc) : LExpr := ⟨k a.expr, .node l.span [a.loc]⟩

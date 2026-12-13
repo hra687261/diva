@@ -210,6 +210,7 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
   | .field e i, l => return .field (← expr ctx sc e (l.kid 0)) i
   | .setField e i v, l =>
     return .setField (← expr ctx sc e (l.kid 0)) i (← expr ctx sc v (l.kid 1))
+  | .recordOf fs, l => return .recordOf (← fs.mapIdxM fun i f => expr ctx sc f (l.kid i))
 
 /-- The chain `e` of a group of functions, in the scope `sc` that has them all. `vs` are
     the `Var`s of the functions of the chain, in order. `l` has the positions of `e`. -/
