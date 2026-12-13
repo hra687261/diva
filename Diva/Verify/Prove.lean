@@ -515,7 +515,7 @@ def simpsOf (defs loopSimps : List String) : String :=
   ", ".intercalate (defs ++
     ["wp", "BinOp.denote", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
      "Value.isProperList", "Value.isCtor", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
-     "lenV", "derefV", "assignV"] ++ loopSimps)
+     "lenV", "derefV", "assignV", "recordV", "fieldV", "setFieldV", "Value.toList?"] ++ loopSimps)
 
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
     then `omega`. `xs` are the parameters. `loops` says that the function has loops

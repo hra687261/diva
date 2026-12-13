@@ -181,6 +181,14 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
         K (.val w) (setV μ₃ ca.value ci.value cv.value).2) ρ μ₂) ρ μ₁) ρ μ
   | Γ, .len a, K, ρ, μ =>
     wp S Γ a (fun ca μ₁ => ∃ w, lenV μ₁ ca.value = .ok w ∧ K (.val w) μ₁) ρ μ
+  -- records: each one must give a value (`recordV`, `fieldV`, `setFieldV`)
+  | Γ, .record e, K, ρ, μ =>
+    wp S Γ e (fun ce μ₁ => ∃ w, recordV ce.value = .ok w ∧ K (.val w) μ₁) ρ μ
+  | Γ, .field e i, K, ρ, μ =>
+    wp S Γ e (fun ce μ₁ => ∃ w, fieldV ce.value i = .ok w ∧ K (.val w) μ₁) ρ μ
+  | Γ, .setField e i v, K, ρ, μ =>
+    wp S Γ e (fun ce μ₁ => wp S Γ v (fun cv μ₂ =>
+      ∃ w, setFieldV ce.value i cv.value = .ok w ∧ K (.val w) μ₂) ρ μ₁) ρ μ
   | Γ, .ref _ e, K, ρ, μ =>
     wp S Γ e (fun ce μ₁ => K (.val (.ref μ₁.length)) (μ₁ ++ [[ce.value]])) ρ μ
   | Γ, .deref r, K, ρ, μ =>
@@ -721,6 +729,32 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     intro Γ K hv hw
     obtain ⟨_, rs, _⟩ := ihs Γ _ hv hw
     cases rs
+  | record _ ihe | field _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _, w, hd, hq⟩ := ihe Γ _ hv hw
+    cases re
+    exact ⟨.val w, hd, trivial, hq⟩
+  | recordErr _ ihe | fieldErr _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv hw
+    cases re
+  | setField _ _ ihe ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _, hvv⟩ := ihe Γ _ hv hw
+    cases re
+    obtain ⟨_, rv, _, w, hd, hq⟩ := ihv Γ _ hv hvv
+    cases rv
+    exact ⟨.val w, hd, trivial, hq⟩
+  | setFieldErrR _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ _ hv hw
+    cases re
+  | setFieldErrV _ _ ihe ihv =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _, hvv⟩ := ihe Γ _ hv hw
+    cases re
+    obtain ⟨_, rv, _⟩ := ihv Γ _ hv hvv
+    cases rv
   | _ =>
     intro Γ K _ hw
     simp [wp] at hw

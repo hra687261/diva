@@ -53,10 +53,10 @@ e ::= n                              -- an integer: run, analyze, prove
     | e.(e) | e.(e) <- e             -- read and write an array: run
     | Array.length e                 -- run
     | List.length e                  -- the number of elements of a list: run, analyze, prove
-    | {e; ...} | {}                  -- a record, with its fields: run
-    | Record.of_list e               -- the record of the elements of the list `e`: run
-    | e.i                            -- the field `i` of a record, from 0: run
-    | {e with i = e}                 -- a copy of a record, with the field `i` replaced: run
+    | {e; ...} | {}                  -- a record, with its fields: run, prove
+    | Record.of_list e               -- the record of the elements of the list `e`: run, prove
+    | e.i                            -- the field `i` of a record, from 0: run, prove
+    | {e with i = e}                 -- a copy of a record, with the field `i` replaced: run, prove
     | ref e | !e | e := e            -- refs: run
     | incr e | decr e                -- `e := !e + 1`, `e := !e - 1`: run
     | for x = e to e do e done       -- a recursive function: run, analyze

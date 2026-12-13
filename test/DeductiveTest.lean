@@ -129,3 +129,24 @@ example : ¬ HoareTriple (intIs vx (fun _ => True)) sumX (resIs (· > 0)) := by
   cases hv
   cases hm
   omega
+
+/-- A record parameter: if `x` is the record `{a; b}`, `x.0 + x.1` gives `a + b`. -/
+example (a b : Int) :
+    HoareTriple (fun ρ _ => ρ.lookup vx = some (.record [.int a, .int b]))
+      (.binop .add (.field (.var vx) 0) (.field (.var vx) 1)) (resIs (· = a + b)) := by
+  apply hoareTriple_of_wp .none
+  intro ρ μ hx
+  simp [wp, hx, fieldV, BinOp.denote, resIs]
+
+/-- `{x with 1 = 0}.1` is `0`, and reading the field 2 of `x` fails: its `wp` is `False`. -/
+example (a b : Int) :
+    HoareTriple (fun ρ _ => ρ.lookup vx = some (.record [.int a, .int b]))
+      (.field (.setField (.var vx) 1 (.int 0)) 1) (resIs (· = 0)) := by
+  apply hoareTriple_of_wp .none
+  intro ρ μ hx
+  simp [wp, hx, setFieldV, fieldV, resIs]
+
+example (a b : Int) (ρ : Env) (μ : Store) (K : CPost)
+    (hx : ρ.lookup vx = some (.record [.int a, .int b])) :
+    ¬ wp .none [] (.field (.var vx) 2) K ρ μ := by
+  simp [wp, hx, fieldV]
