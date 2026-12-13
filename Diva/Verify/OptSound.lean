@@ -86,8 +86,9 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
       OptStep H E σ (.letrec f x b e) (.letrec f x b' e')
   -- `opt` keeps mutually recursive functions as it is
   | letand {σ f x b r} : OptStep H E σ (.letand f x b r) (.letand f x b r)
-  -- `opt` keeps a record `recordOf` as it is, for now
-  | recordOf {σ fs} : OptStep H E σ (.recordOf fs) (.recordOf fs)
+  -- the fields, optimised as the list `Expr.ofList fs`
+  | recordOf {σ fs fs'} : Optimizes H E σ (Expr.ofList fs) (Expr.ofList fs') →
+      OptStep H E σ (.recordOf fs) (.recordOf fs')
   | app {σ f f' a a'} :
       Optimizes H E σ f f' → Optimizes H E σ a a' → OptStep H E σ (.app f a) (.app f' a')
   | letin {σ x e1 e1' e2 e2'} :
@@ -178,6 +179,15 @@ theorem optimizes_of_none {H : Hints A} {σ : AEnv A} {e : Expr}
     rw [opt.eq_def, hc]
     exact .fold hc
 
+/-- If `g f` is an optimised version of each `f` of `fs`, the list of the `g f` is an
+    optimised version of the list `fs`: each `cons` keeps its shape. -/
+theorem Optimizes.ofList {H : Hints A} {σ : AEnv A} {g : Expr → Expr} :
+    ∀ {fs : List Expr}, (∀ f ∈ fs, Optimizes H E σ f (g f)) →
+      Optimizes H E σ (Expr.ofList fs) (Expr.ofList (fs.map g))
+  | [], _ => .step .nil
+  | f :: fs, h =>
+    .step (.cons (h f List.mem_cons_self) (Optimizes.ofList fun f' hf' => h f' (List.mem_cons_of_mem _ hf')))
+
 /-- `opt H E σ e` is an optimised version of `e`. -/
 theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt H E σ e) := by
   induction e with
@@ -195,9 +205,13 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
   | letand f x b r =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .letand
-  | recordOf fs _ =>
+  | recordOf fs ih =>
     intro σ
-    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .recordOf
+    exact optimizes_of_none fun hc => by
+      rw [opt.eq_def, hc]
+      show OptStep H E σ _ (.recordOf (optList H E σ fs))
+      rw [optList_eq_map]
+      exact .recordOf (Optimizes.ofList fun f hf => ih f hf σ)
   | app f a ihf iha =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .app (ihf _) (iha _)
@@ -331,7 +345,11 @@ theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e :
   | lam x b ih => intro σ; exact .step (.lam (ih _))
   | letrec f x b e ihb ihe => intro σ; exact .step (.letrec (ihb _) (ihe _))
   | letand f x b r => intro σ; exact .step .letand
-  | recordOf fs _ => intro σ; exact .step .recordOf
+  | recordOf fs ih =>
+    intro σ
+    have h := Optimizes.ofList (g := id) fun f hf => ih f hf σ
+    rw [List.map_id] at h
+    exact .step (.recordOf h)
   | app f a ihf iha => intro σ; exact .step (.app (ihf _) (iha _))
   | letin x e1 e2 ih1 ih2 => intro σ; exact .step (.letin (ih1 _) (ih2 _))
   | ite c t e ihc iht ihe => intro σ; exact .step (.ite (ihc _) (iht _) (ihe _))
@@ -2262,19 +2280,18 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
   | recordOf he ihe =>
     cases ho with | step ho =>
     cases ho with
-    | recordOf =>
-      -- `opt` keeps the record: its list of fields is run on both sides
+    | recordOf hof =>
       obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_fwd he ihe hσ hB (Optimizes.refl H _ _) hρ hμ
+        lift_fwd he ihe hσ hB hof hρ hμ
           (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | ok hve => exact ⟨_, _, .recordOf he', recordV_rel hve, hμ₁⟩
   | recordOfErr he ihe =>
     cases ho with | step ho =>
     cases ho with
-    | recordOf =>
+    | recordOf hof =>
       obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_fwd he ihe hσ hB (Optimizes.refl H _ _) hρ hμ
+        lift_fwd he ihe hσ hB hof hρ hμ
           (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | err hk => exact ⟨_, _, .recordOfErr he', .err hk, hμ₁⟩
@@ -3022,18 +3039,17 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
       | err hk => exact ⟨_, _, .recordErr he', .err hk, hμ₁⟩
   | recordOf he ihe =>
     cases ho with
-    | recordOf =>
-      -- `opt` kept the record: its list of fields is run on both sides
+    | recordOf hof =>
       obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_bwd he ihe hσ hB (Optimizes.refl H _ _) hρ hμ
+        lift_bwd he ihe hσ hB hof hρ hμ
           (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | ok hve => exact ⟨_, _, .recordOf he', recordV_rel hve, hμ₁⟩
   | recordOfErr he ihe =>
     cases ho with
-    | recordOf =>
+    | recordOf hof =>
       obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_bwd he ihe hσ hB (Optimizes.refl H _ _) hρ hμ
+        lift_bwd he ihe hσ hB hof hρ hμ
           (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | err hk => exact ⟨_, _, .recordOfErr he', .err hk, hμ₁⟩

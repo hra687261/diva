@@ -105,6 +105,8 @@ def afterAssert (σ : AEnv A) : Expr → AEnv A
   | .assert c => (σ.assume c true).getD σ
   | _ => σ
 
+mutual
+
 /-- `e` optimised. The environments are those of `aeval`, except for function
     bodies (`bodyEnv`). With `E` (erase), every `assert c` where `c` is a check
     (`Expr.isCheck`) becomes `()`. This is correct only for a program that never fails
@@ -167,9 +169,23 @@ def opt (H : Hints A) (E : Bool) (σ : AEnv A) (e : Expr) : Expr :=
     | .tryw a k h => .tryw (opt H E σ a) k (opt H E ((k, AVal.top) :: σ) h)
     | .ctorCase s t x h m => .ctorCase (opt H E σ s) t x (opt H E ((x, AVal.top) :: σ) h) (opt H E σ m)
     | .record e => .record (opt H E σ e)
+    | .recordOf fs => .recordOf (optList H E σ fs)
     | .field e i => .field (opt H E σ e) i
     | .setField e i v => .setField (opt H E σ e) i (opt H E σ v)
     | e => e
+
+/-- Each expression of `fs` optimised, in `σ`. -/
+def optList (H : Hints A) (E : Bool) (σ : AEnv A) : List Expr → List Expr
+  | [] => []
+  | f :: fs => opt H E σ f :: optList H E σ fs
+
+end
+
+/-- `optList` optimises each expression of the list. -/
+theorem optList_eq_map {H : Hints A} {E : Bool} {σ : AEnv A} :
+    ∀ fs : List Expr, optList H E σ fs = fs.map (opt H E σ)
+  | [] => by simp [optList]
+  | f :: fs => by simp [optList, optList_eq_map fs]
 
 /-- A program optimised, with the hints inferred for it. `σ` describes its free
     variables. -/

@@ -101,3 +101,8 @@ private def sameResult (s : String) : Bool :=
 #guard optimized "fun y -> let x = y + 1 in 3" == some "(fun y -> (let x = (y + 1) in 3))"
 -- a `fun` is pure and can't fail, so an unused function is removed
 #guard optimized "fun y -> let f = fun z -> z in 3" == some "(fun y -> 3)"
+
+-- a record with one expression per field: each field is optimised
+#guard toString (Opt.optimize ([] : AEnv Itv)
+    (.letin ⟨0, "x"⟩ (.int 4) (.recordOf [.binop .mul (.var ⟨0, "x"⟩) (.int 3), .unit]))) =
+  "{12; ()}"
