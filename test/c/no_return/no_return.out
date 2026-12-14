@@ -1,0 +1,27 @@
+$ diva c run no_return.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c analyze no_return.c
+no_return.c:5:1-1: the function may end here without `return` (in the call `f(0)`)
+    5 | }
+      | ^
+[exit 1]
+
+$ diva c opt no_return.c
+(let f = (fun x -> (if (x <> 0) then 1 else (let %noReturn = (assert false) in ()))) in (let g = (fun x -> (if (x > 0) then 1 else 0)) in (let %r = ((g 3) + (f 0)) in %r)))
+[exit 0]
+
+$ diva c hints no_return.c
+x#7 : 0
+x#9 : 3
+[exit 0]
+
+$ diva c cert --check no_return.c
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean no_return.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

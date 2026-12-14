@@ -170,6 +170,8 @@ def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
     if e = .bool false then (σ.assume a true).bind (·.assume t true) else some σ
   | .ite a t e, false =>
     if t = .bool true then (σ.assume a false).bind (·.assume e false) else some σ
+  -- a literal: `none` if it isn't `b`, so the code after `assert false` never runs
+  | .bool c, b => if c == b then some σ else none
   | _, _ => some σ
 
 /-- `σ` for the code after `e1`: after `assert c`, `c` holds, so `σ` is narrowed by it, as

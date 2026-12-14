@@ -65,11 +65,16 @@ def overflow : Var := ⟨4, "%r"⟩
 /-- The result of a contract that DIVA makes, such as the empty contract. -/
 def result : Var := ⟨5, "result"⟩
 
+/-- The name of the `let` of the check that the C frontend adds where a function that
+    returns a value may end without `return`: `let %noReturn = assert false in ()`
+    (`C.body`). -/
+def noReturn : Var := ⟨6, "%noReturn"⟩
+
 /-- The names above. The frontend gives the other names the ids from `firstId` on. -/
-def reserved : List Var := [wild, requires, rem, call, overflow, result]
+def reserved : List Var := [wild, requires, rem, call, overflow, result, noReturn]
 
 /-- The first id that the frontend gives to a name of the program. -/
-def firstId : Nat := 6
+def firstId : Nat := reserved.length
 
 end Var
 

@@ -209,6 +209,13 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
       · simp only [assume, ht, ↓reduceIte] at h
         cases h
         exact hb
+  -- a literal: `σ` itself, or `none`
+  case bool c =>
+    simp only [assume] at h
+    split at h
+    · cases h
+      exact hb
+    · cases h
   all_goals
     simp only [assume] at h
     cases h
@@ -634,6 +641,10 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
           obtain ⟨σ2, h2, d2⟩ := ihe d1 he
           exact ⟨σ2, by simp only [assume, ↓reduceIte, h1, Option.bind_some, h2], d2⟩
       · exact ⟨σ, by simp only [assume, ht, ↓reduceIte], hσ⟩
+  -- a literal gives itself
+  case bool c =>
+    cases h
+    exact ⟨σ, by simp [assume], hσ⟩
   -- any other condition doesn't narrow
   all_goals exact ⟨σ, by cases b <;> rfl, hσ⟩
 

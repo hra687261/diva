@@ -78,6 +78,13 @@ def span (t : Json) : Span :=
   let last := (nat (pos "end") "offset").getD start
   ⟨start, last + (nat (pos "end") "tokLen").getD 0⟩
 
+/-- The span of the last token of `t`: the `}` of a block. -/
+def endSpan (t : Json) : Span :=
+  let pos := ((field t "range").bind (field · "end")).map expansion
+  let nat (k : String) := (pos.bind (field · k)).bind (·.getNat?.toOption)
+  let last := (nat "offset").getD (span t).start
+  ⟨last, last + (nat "tokLen").getD 0⟩
+
 /-- The id `id` of the `n`-th file of a program of several files (see `relocate`). -/
 def relocateId (n id : Nat) : Nat := id + n * 2 ^ 64
 
@@ -1100,12 +1107,19 @@ partial def stmts (jumps : Option Jumps) (env : Env) (ss : List Json) (k : Env �
 end
 
 /-- The body `t` of the function `f`. If it ends without `return`, `main` gives `0`, as
-    in C, and the other functions `()`: their result is undefined in C, and `()` makes
-    any use of it an error. `names` are the names of the parameters, and of the loops of
-    the functions before `f`: each loop of the file gets its own name. Also gives what the
+    in C, and a function that returns `void` gives `()`. In the other functions, the end
+    is the check `let %noReturn = assert false in ()`, at the `}`: their result would be
+    undefined. `names` are the names of the parameters, and of the loops of the functions
+    before `f`: each loop of the file gets its own name. Also gives what the
     translation recorded. -/
-def body (f : String) (env : Env) (names : List String) (t : Json) : M (Src.LExpr × Names) :=
-  let fallOff : Src.LExpr := if f == "main" then int t 0 else ⟨.unit, .leaf (span t)⟩
+def body (f : String) (isVoid : Bool) (env : Env) (names : List String) (t : Json) :
+    M (Src.LExpr × Names) :=
+  let sp := endSpan t
+  let g := Loc.leaf sp
+  let fallOff : Src.LExpr :=
+    if f == "main" then int t 0
+    else if isVoid then ⟨.unit, .leaf (span t)⟩
+    else ⟨.letin Var.noReturn.name (.assert (.bool false)) .unit, .node sp [.node sp [g], g]⟩
   (stmt none env t fun _ => pure fallOff).run { used := names }
 
 /-- A part of the text before a declaration, for `contractBefore`. -/
@@ -1251,7 +1265,7 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let used := names ++ loops ++ globals.locals.map (·.2.name) ++ globals.refs.map (·.2)
   let env := { globals with locals := locals ++ globals.locals, fns, annots }
   let (b, rec_) ← if isStub src b then pure (node b (.assert (.bool false)) [], {})
-    else body f env used b
+    else body f (resultType == some .void) env used b
   -- an annotation in the body that isn't just before a loop would be ignored
   if let some a := annots.find? fun a => !rec_.annotsUsed.contains a.start then
     let s := a.start

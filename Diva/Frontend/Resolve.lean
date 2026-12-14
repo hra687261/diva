@@ -11,7 +11,8 @@ scopes.
   top-level declaration, each `_`) gets a new `Var`.
 - A name is the `Var` of the innermost binder of that name. An unbound name gets one new
   `Var` for all its uses: running it gives the error `unbound`.
-- The names that the frontends add, `%r` and `%rem`, become `Var.overflow` and `Var.rem`.
+- The names that the frontends add, `%r`, `%rem` and `%noReturn`, become `Var.overflow`,
+  `Var.rem` and `Var.noReturn`.
 - A constructor gets one `Var` for all its uses, in the code and in the types. The
   frontends reject two constructors with the same name.
 - Allocation sites (`Array.make`, `ref`) are numbered 0, 1, 2, ... in source order.
@@ -53,8 +54,8 @@ def Program.joins (p : Program) : List Var :=
 
 namespace Resolve
 
-/-- The `Var`s of the names that the frontends add: `%r` and `%rem`. -/
-def markers : List Var := [Var.overflow, Var.rem]
+/-- The `Var`s of the names that the frontends add: `%r`, `%rem` and `%noReturn`. -/
+def markers : List Var := [Var.overflow, Var.rem, Var.noReturn]
 
 /-- The name of `x` in the messages and the files that DIVA writes. A name that the C
     frontend gives to a local that hides another one, `x%2`, is `x`. A loop `%loop%2` is

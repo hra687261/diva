@@ -197,6 +197,9 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
         [.part D σ c (l.kid 0 |>.kid 0) call,
          .msgs [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't \
            fit in an `int` (undefined in C)"]] ++ after call
+      -- the end of a C function that returns a value (`Var.noReturn`), reached: no result
+      else if x == Var.noReturn then
+        [.msgs [msg l "the function may end here without `return`"]]
       else .part D σ e1 (l.kid 0) call :: after call
     | _ =>
       -- a function defined by `let` that isn't recursive: its body is diagnosed at its calls,
