@@ -485,6 +485,20 @@ def moreDoc : Lang → String
   | .rust => "Not used: the files of the modules come from the `mod` items."
   | .go => "Not used: a Go program has one file, for now."
 
+/-- How the contracts are written, in the language `l`. -/
+def contractDoc : Lang → String
+  | .diva | .ocaml => "in `(*@ requires ... ensures ... *)` comments"
+  | .c => "in ACSL comments, `/*@ requires ... ensures ... */`"
+  | .rust => "as the attributes `#[requires(...)]` and `#[ensures(|r| ...)]` of the crate `diva-contracts`"
+  | .go => "in `//@ requires ...` and `//@ ensures ...` comments"
+
+/-- The body of a function that has no code yet, in the language `l`. -/
+def stubDoc : Lang → String
+  | .diva | .ocaml => "`assert false`"
+  | .c => "`{ assert(0); }`"
+  | .rust => "only `todo!()`, or another macro that panics"
+  | .go => "only `panic(...)`"
+
 def roundsDoc := "How many times to ask the oracle (3 by default)."
 
 def fuelDoc :=
@@ -636,12 +650,14 @@ def proveOracleDoc :=
 /-- `prove`, for a file in the language `l`. -/
 def proveCmd (l : Lang) : Cmd :=
   let go := runProve l
+  let about := s!"Write a Lean file stating that the functions meet their contracts, \
+    written {contractDoc l}. \
+    Exits with 1 if there is no contract."
   let fileHelp := fileDoc l
   let moreHelp := moreDoc l
   `[Cli|
   prove VIA go;
-  "Write a Lean file stating that the functions meet their contracts, written in \
-   `(*@ requires ... ensures ... *)` comments. Exits with 1 if there is no contract."
+  about
   FLAGS:
     fuel : Nat; fuelDoc
     check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
@@ -694,14 +710,15 @@ def synthOracleDoc := oracleDoc ++ " It writes the code of the functions. Requir
 /-- `synth`, for a file in the language `l`. -/
 def synthCmd (l : Lang) : Cmd :=
   let go := runSynth l
+  let about := s!"Ask an LLM for the code of the functions whose body is {stubDoc l}, \
+    and prove with Lean that the code meets their contracts. \
+    Write the program with the code in place of the file (or to `-o`). \
+    Exits with 1 if no answer is accepted."
   let fileHelp := fileDoc l
   let moreHelp := moreDoc l
   `[Cli|
   synth VIA go;
-  "Ask an LLM for the code of the functions whose body is `assert false`, and prove with \
-   Lean that the code meets their contracts. Write the program with the code in place of \
-   the file (or to `-o`). \
-   Exits with 1 if no answer is accepted."
+  about
   FLAGS:
     oracle : String; synthOracleDoc
     rounds : Nat; roundsDoc
