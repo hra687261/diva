@@ -11,7 +11,7 @@ $ diva opt records.ml
 [exit 0]
 
 $ diva hints records.ml
-p#7 : {10; 2}
+p#8 : {10; 2}
 [exit 0]
 
 $ diva cert --check records.ml

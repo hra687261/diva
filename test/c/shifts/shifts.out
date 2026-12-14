@@ -11,8 +11,8 @@ $ diva c opt shifts.c
 [exit 0]
 
 $ diva c hints shifts.c
-a#7 : 5
-u#14 : 0
+a#8 : 5
+u#15 : 0
 [exit 0]
 
 $ diva c cert --check shifts.c

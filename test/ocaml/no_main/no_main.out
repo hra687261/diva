@@ -11,7 +11,7 @@ $ diva ocaml opt no_main.ml
 [exit 0]
 
 $ diva ocaml hints no_main.ml
-x#7 : ⊥
+x#8 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check no_main.ml

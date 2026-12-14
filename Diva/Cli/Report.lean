@@ -197,6 +197,10 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
         [.part D σ c (l.kid 0 |>.kid 0) call,
          .msgs [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't \
            fit in an `int` (undefined in C)"]] ++ after call
+      -- the read of a C local that may not be set (`Var.uninit`): `e2` is the local
+      else if x == Var.uninit && (aevalExt H σ c).ff then
+        [.part D σ c (l.kid 0 |>.kid 0) call,
+         .msgs [msg l s!"{snippet code e2 l} may be read before it is set"]] ++ after call
       -- the end of a C function that returns a value (`Var.noReturn`), reached: no result
       else if x == Var.noReturn then
         [.msgs [msg l "the function may end here without `return`"]]

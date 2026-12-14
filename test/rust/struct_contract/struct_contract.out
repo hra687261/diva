@@ -15,12 +15,12 @@ $ diva rust opt struct_contract.rs
 [exit 0]
 
 $ diva rust hints struct_contract.rs
-p#7 : {1; 2}
-s#10 : {{0; 1}; {0; 4}}
-n#14 : ⊥
-c#16 : ⊥
-c#19 : ⊥
-$%loop#18 : ⊥
+p#8 : {1; 2}
+s#11 : {{0; 1}; {0; 4}}
+n#15 : ⊥
+c#17 : ⊥
+c#20 : ⊥
+$%loop#19 : ⊥
 [exit 0]
 
 $ diva rust cert --check struct_contract.rs

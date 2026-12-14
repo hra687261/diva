@@ -17,8 +17,8 @@ $ diva rust opt unsigned_contract.rs
 [exit 0]
 
 $ diva rust hints unsigned_contract.rs
-x#7 : ⊥
-x#10 : 0
+x#8 : ⊥
+x#11 : 0
 [exit 0]
 
 $ diva rust cert --check unsigned_contract.rs

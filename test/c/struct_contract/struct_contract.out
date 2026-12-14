@@ -11,11 +11,11 @@ $ diva c opt struct_contract.c
 [exit 0]
 
 $ diva c hints struct_contract.c
-p#7 : {3; 4}
-p#11 : {3; 4}
-d#12 : 7
-s#16 : {{3; 4}; {10; 0}}
-p#20 : {3; 7}
+p#8 : {3; 4}
+p#12 : {3; 4}
+d#13 : 7
+s#17 : {{3; 4}; {10; 0}}
+p#21 : {3; 7}
 [exit 0]
 
 $ diva c cert --check struct_contract.c
@@ -36,7 +36,7 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ -1
   -2147483648 ≤ a ≤ 2147483647
 where
- a := p₂₀_0
- b := p₂₀_1
+ a := p₂₁_0
+ b := p₂₁_1
 [exit 1]
 

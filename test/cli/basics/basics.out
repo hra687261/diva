@@ -28,19 +28,19 @@ $ diva opt basics.ml
 [exit 0]
 
 $ diva hints basics.ml
-n#8 : [1, 10]
-$fact#7 : [1, +∞]
-l#10 : list of ⊤
-$length#9 : [0, +∞]
-f#14 : fun
-$map#13 : list of ⊤
-l#15 : list of [1, 5]
-l#19 : list of ⊤
-$sum#18 : [-∞, +∞]
-a#23 : [1, 6]
-$range#22 : list of [1, 5]
-b#24 : 5
-x#25 : ⊥
+n#9 : [1, 10]
+$fact#8 : [1, +∞]
+l#11 : list of ⊤
+$length#10 : [0, +∞]
+f#15 : fun
+$map#14 : list of ⊤
+l#16 : list of [1, 5]
+l#20 : list of ⊤
+$sum#19 : [-∞, +∞]
+a#24 : [1, 6]
+$range#23 : list of [1, 5]
+b#25 : 5
+x#26 : ⊥
 [exit 0]
 
 $ diva cert --check basics.ml

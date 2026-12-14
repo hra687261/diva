@@ -7,40 +7,40 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let clamp x lo hi = ...`, with its contract. -/
-def clamp₁₀_fn : RecFun where
-  name := ⟨10, "clamp"⟩
+def clamp₁₁_fn : RecFun where
+  name := ⟨11, "clamp"⟩
   recursive := false
-  x := ⟨7, "x"⟩
-  rest := [⟨8, "lo"⟩, ⟨9, "hi"⟩]
-  body := (.ite (.binop .lt (.var ⟨7, "x"⟩) (.var ⟨8, "lo"⟩)) (.var ⟨8, "lo"⟩) (.ite (.binop .gt (.var ⟨7, "x"⟩) (.var ⟨9, "hi"⟩)) (.var ⟨9, "hi"⟩) (.var ⟨7, "x"⟩)))
+  x := ⟨8, "x"⟩
+  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
+  body := (.ite (.binop .lt (.var ⟨8, "x"⟩) (.var ⟨9, "lo"⟩)) (.var ⟨9, "lo"⟩) (.ite (.binop .gt (.var ⟨8, "x"⟩) (.var ⟨10, "hi"⟩)) (.var ⟨10, "hi"⟩) (.var ⟨8, "x"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₇ : Int) (lo₈ : Int) (hi₉ : Int), arg0 = .int x₇ ∧ arg1 = .int lo₈ ∧ arg2 = .int hi₉ ∧ (isSInt32 x₇) ∧ (isSInt32 lo₈) ∧ (isSInt32 hi₉) ∧ (lo₈ ≤ hi₉)
+      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₇ : Int) (lo₈ : Int) (hi₉ : Int) (result₁₁ : Int), arg0 = .int x₇ ∧ arg1 = .int lo₈ ∧ arg2 = .int hi₉ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁) ∧ ((lo₈ ≤ result₁₁) ∧ (result₁₁ ≤ hi₉))
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int) (result₁₂ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ res = .int result₁₂ ∧ (isSInt32 result₁₂) ∧ ((lo₉ ≤ result₁₂) ∧ (result₁₂ ≤ hi₁₀))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
-theorem clamp₁₀_body : clamp₁₀_fn.BodyOk .none [clamp₁₀_fn] := by
-  intro va0 va1 va2 μ ⟨x₇, lo₈, hi₉, hva0, hva1, hva2, hpre⟩
+theorem clamp₁₁_body : clamp₁₁_fn.BodyOk .none [clamp₁₁_fn] := by
+  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp₁₀_correct : clamp₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₀_fn]) (.cons .nil clamp₁₀_body) (by simp)
+theorem clamp₁₁_correct : clamp₁₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₁_fn]) (.cons .nil clamp₁₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(((clamp 5) 0) 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [clamp₁₀_fn] (.app (.app (.app (.var ⟨10, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨10, "clamp"⟩, clamp₁₀_fn.clos)] μ := by
-  simp [clamp₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [clamp₁₁_fn] (.app (.app (.app (.var ⟨11, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨11, "clamp"⟩, clamp₁₁_fn.clos)] μ := by
+  simp [clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(((clamp 5) 0) 10)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.app (.app (.var ⟨10, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨10, "clamp"⟩, clamp₁₀_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [clamp₁₀_fn]) (.cons .nil clamp₁₀_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.app (.app (.var ⟨11, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨11, "clamp"⟩, clamp₁₁_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [clamp₁₁_fn]) (.cons .nil clamp₁₁_body) (top1_wp μ)

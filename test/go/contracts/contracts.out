@@ -15,11 +15,11 @@ $ diva go opt contracts.go
 [exit 0]
 
 $ diva go hints contracts.go
-x#7 : 3
-a#11 : 1
-b#12 : 2
-n#16 : [0, 3]
-$sum#15 : [0, 2147483647]
+x#8 : 3
+a#12 : 1
+b#13 : 2
+n#17 : [0, 3]
+$sum#16 : [0, 2147483647]
 [exit 0]
 
 $ diva go cert --check contracts.go

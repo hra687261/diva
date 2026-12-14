@@ -15,9 +15,9 @@ $ diva rust opt structs.rs
 [exit 0]
 
 $ diva rust hints structs.rs
-p#7 : {5; 2}
-d#8 : 1
-s#12 : {{2; 2}; {6; 10}}
+p#8 : {5; 2}
+d#9 : 1
+s#13 : {{2; 2}; {6; 10}}
 [exit 0]
 
 $ diva rust cert --check structs.rs

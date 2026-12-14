@@ -1,0 +1,41 @@
+$ diva c run uninit.c
+runtime error: assertion failed
+[exit 1]
+
+$ diva c analyze uninit.c
+uninit.c:6:10-10: `x` may be read before it is set (in the call `f(0)`)
+    6 |   return x;
+      |          ^
+[exit 1]
+
+$ diva c opt uninit.c
+(let f = (fun c -> (let x = (if (c <> 0) then 1 else 0) in (let %set_x = (if (c <> 0) then true else false) in (let x = x in (let %set_x = %set_x in (let %uninit = (assert %set_x) in x)))))) in (let g = (fun c -> (let x = (if (c > 0) then 1 else 2) in (let %set_x = (if (c > 0) then true else true) in (let x = x in x)))) in (let h = (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let k = (fun n -> (let %join = (fun i -> (fun s -> (fun %set_s -> (let %uninit = (assert %set_s) in s)))) in (let rec %loop i = (fun s -> (fun %set_s -> (if (i < n) then (let s = i in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (((%loop i) s) true))) else (((%join i) s) %set_s)))) in (((%loop 0) 0) false)))) in (let %r = ((let %r = ((let %r = ((g 0) + (h 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (k 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (f 0)) in %r)))))
+[exit 0]
+
+$ diva c hints uninit.c
+c#8 : 0
+c#20 : 0
+n#36 : 3
+i#42 : 3
+s#43 : [0, 2147483647]
+i#46 : [0, 3]
+$%loop#45 : [0, 2147483647]
+s#47 : [0, 2147483647]
+n#53 : 2
+i#57 : 2
+s#58 : [0, 1]
+%set_s#59 : bool
+i#62 : [0, 2]
+$%loop#61 : [0, 1]
+s#63 : [0, 1]
+%set_s#64 : bool
+[exit 0]
+
+$ diva c cert --check uninit.c
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean uninit.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+

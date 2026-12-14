@@ -7,39 +7,39 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let rec sum n = ...`, with its contract. -/
-def sum₇_fn : RecFun where
-  name := ⟨7, "sum"⟩
+def sum₈_fn : RecFun where
+  name := ⟨8, "sum"⟩
   recursive := true
-  x := ⟨8, "n"⟩
-  body := (.ite (.binop .le (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.binop .add (.var ⟨8, "n"⟩) (.app (.var ⟨7, "sum"⟩) (.binop .sub (.var ⟨8, "n"⟩) (.int 1)))))
+  x := ⟨9, "n"⟩
+  body := (.ite (.binop .le (.var ⟨9, "n"⟩) (.int 0)) (.int 0) (.binop .add (.var ⟨9, "n"⟩) (.app (.var ⟨8, "sum"⟩) (.binop .sub (.var ⟨9, "n"⟩) (.int 1)))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ (n₈ ≥ 0)
+      | [arg0], _ => ∃ (n₉ : Int), arg0 = .int n₉ ∧ (n₉ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₈ : Int) (r₉ : Int), arg0 = .int n₈ ∧ res = .int r₉ ∧ ((r₉ ≥ 0) ∧ (r₉ ≥ n₈))
+      | [arg0], _, res, _ => ∃ (n₉ : Int) (r₁₀ : Int), arg0 = .int n₉ ∧ res = .int r₁₀ ∧ ((r₁₀ ≥ 0) ∧ (r₁₀ ≥ n₉))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₇_body : sum₇_fn.BodyOk .none [sum₇_fn] := by
-  intro va μ ⟨n₈, hva, hpre⟩
+theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn] := by
+  intro va μ ⟨n₉, hva, hpre⟩
   subst hva
-  simp [sum₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem sum₇_correct : sum₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [sum₇_fn]) (.cons .nil sum₇_body) (by simp)
+theorem sum₈_correct : sum₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [sum₈_fn]) (.cons .nil sum₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [sum₇_fn] (.app (.var ⟨7, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨7, "sum"⟩, sum₇_fn.clos)] μ := by
-  simp [sum₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [sum₈_fn] (.app (.var ⟨8, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨8, "sum"⟩, sum₈_fn.clos)] μ := by
+  simp [sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(sum 10)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨7, "sum"⟩, sum₇_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [sum₇_fn]) (.cons .nil sum₇_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨8, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨8, "sum"⟩, sum₈_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [sum₈_fn]) (.cons .nil sum₈_body) (top1_wp μ)

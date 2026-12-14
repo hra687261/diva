@@ -13,9 +13,9 @@ $ diva ocaml opt lib.ml multi_errors.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_errors.ml
-x#7 : 12
-n#11 : ⊥
-d#12 : ⊥
+x#8 : 12
+n#12 : ⊥
+d#13 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_errors.ml

@@ -16,12 +16,12 @@ $ diva opt mutual_fails.ml
 [exit 0]
 
 $ diva hints mutual_fails.ml
-n#9 : [0, 3]
-$twice#7 : 0
-d#10 : 0
-n#11 : [0, 2]
-$half#8 : 0
-d#12 : 0
+n#10 : [0, 3]
+$twice#8 : 0
+d#11 : 0
+n#12 : [0, 2]
+$half#9 : 0
+d#13 : 0
 [exit 0]
 
 $ diva cert --check mutual_fails.ml

@@ -11,10 +11,10 @@ $ diva opt no_contract.ml
 [exit 0]
 
 $ diva hints no_contract.ml
-x#7 : 3
-x#9 : 3
-x#11 : ⊥
-x#13 : 3
+x#8 : 3
+x#10 : 3
+x#12 : ⊥
+x#14 : 3
 [exit 0]
 
 $ diva cert --check no_contract.ml

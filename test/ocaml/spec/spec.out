@@ -11,9 +11,9 @@ $ diva ocaml opt spec.ml
 [exit 0]
 
 $ diva ocaml hints spec.ml
-x#7 : 3
-x#7 : 6
-x#10 : 3
+x#8 : 3
+x#8 : 6
+x#11 : 3
 [exit 0]
 
 $ diva ocaml cert --check spec.ml
@@ -34,24 +34,24 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₇
+ a := x₈
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₇
+ a := x₈
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
- a := x₇
+ a := x₈
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ -1
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   0 ≤ a ≤ 1000
 where
- a := x₁₀
+ a := x₁₁
  b := m✝¹
  c := m✝
 [exit 1]

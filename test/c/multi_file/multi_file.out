@@ -20,8 +20,8 @@ $ diva c opt multi_file.c counter.c
 
 $ diva c hints multi_file.c counter.c
 !0 : [10, 2147483647]
-x#8 : [10, 2147483647]
-_#12 : ()
+x#9 : [10, 2147483647]
+_#13 : ()
 [exit 0]
 
 $ diva c cert --check multi_file.c counter.c

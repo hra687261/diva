@@ -15,17 +15,17 @@ $ diva go opt named_result.go
 [exit 0]
 
 $ diva go hints named_result.go
-n#7 : 3
-n#14 : 4
-r#17 : [0, 2147483647]
-i#18 : 4
-r#21 : [0, 2147483647]
-$%loop#20 : [0, 2147483647]
-i#22 : [0, 4]
-b#29 : true
-b#29 : false
-_#34 : ()
-s#42 : [9, 2147483647]
+n#8 : 3
+n#15 : 4
+r#18 : [0, 2147483647]
+i#19 : 4
+r#22 : [0, 2147483647]
+$%loop#21 : [0, 2147483647]
+i#23 : [0, 4]
+b#30 : true
+b#30 : false
+_#35 : ()
+s#43 : [9, 2147483647]
 [exit 0]
 
 $ diva go cert --check named_result.go

@@ -11,7 +11,7 @@ $ diva c opt compile_commands.json
 [exit 0]
 
 $ diva c hints compile_commands.json
-x#7 : 10
+x#8 : 10
 [exit 0]
 
 $ diva c cert --check compile_commands.json

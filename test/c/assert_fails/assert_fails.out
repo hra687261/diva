@@ -13,7 +13,7 @@ $ diva c opt assert_fails.c
 [exit 0]
 
 $ diva c hints assert_fails.c
-x#7 : 7
+x#8 : 7
 [exit 0]
 
 $ diva c cert --check assert_fails.c

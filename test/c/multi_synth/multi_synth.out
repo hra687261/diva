@@ -13,7 +13,7 @@ $ diva c opt multi_synth.c lib.c
 [exit 0]
 
 $ diva c hints multi_synth.c lib.c
-x#7 : 4
+x#8 : 4
 [exit 0]
 
 $ diva c cert --check multi_synth.c lib.c
@@ -29,7 +29,7 @@ prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
 where
- a := x₇
+ a := x₈
 [exit 1]
 
 $ diva c synth --oracle ./llm.sh --lean prove.lean -o - multi_synth.c lib.c

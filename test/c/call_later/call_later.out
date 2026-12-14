@@ -11,8 +11,8 @@ $ diva c opt call_later.c
 [exit 0]
 
 $ diva c hints call_later.c
-x#7 : 3
-x#10 : 3
+x#8 : 3
+x#11 : 3
 [exit 0]
 
 $ diva c cert --check call_later.c

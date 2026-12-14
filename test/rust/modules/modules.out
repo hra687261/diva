@@ -15,19 +15,19 @@ $ diva rust opt Cargo.toml
 [exit 0]
 
 $ diva rust hints Cargo.toml
-x#7 : 12
-x#7 : 50
-lo#8 : 0
-hi#9 : 1000
-hi#9 : 100
-x#12 : 12
-x#15 : 7
-x#15 : 12
-w#19 : 3
-h#20 : 4
-x#24 : 2
-x#27 : 2
-x#31 : 1
+x#8 : 12
+x#8 : 50
+lo#9 : 0
+hi#10 : 1000
+hi#10 : 100
+x#13 : 12
+x#16 : 7
+x#16 : 12
+w#20 : 3
+h#21 : 4
+x#25 : 2
+x#28 : 2
+x#32 : 1
 [exit 0]
 
 $ diva rust cert --check Cargo.toml

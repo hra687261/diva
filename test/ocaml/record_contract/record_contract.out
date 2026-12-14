@@ -11,8 +11,8 @@ $ diva ocaml opt record_contract.ml
 [exit 0]
 
 $ diva ocaml hints record_contract.ml
-p#7 : {1; 2}
-s#12 : {{2; 1}; {0; 5}}
+p#8 : {1; 2}
+s#13 : {{2; 1}; {0; 5}}
 [exit 0]
 
 $ diva ocaml cert --check record_contract.ml

@@ -15,8 +15,8 @@ $ diva rust opt mutable.rs
 [exit 0]
 
 $ diva rust hints mutable.rs
-n#7 : 5
-s#9 : 100
+n#8 : 5
+s#10 : 100
 [exit 0]
 
 $ diva rust cert --check mutable.rs

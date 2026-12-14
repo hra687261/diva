@@ -12,8 +12,8 @@ $ diva c opt int_types.c
 
 $ diva c hints int_types.c
 !0 : 3000000000
-x#8 : -1
-x#8 : 300
+x#9 : -1
+x#9 : 300
 [exit 0]
 
 $ diva c cert --check int_types.c

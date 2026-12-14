@@ -17,8 +17,8 @@ $ diva go opt synth.go
 [exit 0]
 
 $ diva go hints synth.go
-a#7 : 3
-b#8 : 4
+a#8 : 3
+b#9 : 4
 [exit 0]
 
 $ diva go cert --check synth.go
@@ -35,8 +35,8 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   -2147483648 ≤ a ≤ 2147483647
 where
- a := a₇
- b := b₈
+ a := a₈
+ b := b₉
 [exit 1]
 
 $ diva go synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.go

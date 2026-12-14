@@ -7,66 +7,66 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let abs x = ...`, with its contract. -/
-def abs₈_fn : RecFun where
-  name := ⟨8, "abs"⟩
+def abs₉_fn : RecFun where
+  name := ⟨9, "abs"⟩
   recursive := false
-  x := ⟨7, "x"⟩
-  body := (.ite (.binop .lt (.var ⟨7, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨7, "x"⟩)) (.var ⟨7, "x"⟩))
+  x := ⟨8, "x"⟩
+  body := (.ite (.binop .lt (.var ⟨8, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨8, "x"⟩)) (.var ⟨8, "x"⟩))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ True
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((r₉ ≥ 0) ∧ ((r₉ ≥ x₇) ∧ (r₉ ≥ (0 - x₇))))
+      | [arg0], _, res, _ => ∃ (x₈ : Int) (r₁₀ : Int), arg0 = .int x₈ ∧ res = .int r₁₀ ∧ ((r₁₀ ≥ 0) ∧ ((r₁₀ ≥ x₈) ∧ (r₁₀ ≥ (0 - x₈))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
-theorem abs₈_body : abs₈_fn.BodyOk .none [abs₈_fn] := by
-  intro va μ ⟨x₇, hva, hpre⟩
+theorem abs₉_body : abs₉_fn.BodyOk .none [abs₉_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [abs₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [abs₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem abs₈_correct : abs₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [abs₈_fn]) (.cons .nil abs₈_body) (by simp)
+theorem abs₉_correct : abs₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [abs₉_fn]) (.cons .nil abs₉_body) (by simp)
 
 /-- `let dist a = ...`, with its contract. -/
-def dist₁₁_fn : RecFun where
-  name := ⟨11, "dist"⟩
+def dist₁₂_fn : RecFun where
+  name := ⟨12, "dist"⟩
   recursive := false
-  x := ⟨10, "a"⟩
-  body := (.app (.var ⟨8, "abs"⟩) (.binop .sub (.var ⟨10, "a"⟩) (.int 10)))
-  ρ := [(⟨8, "abs"⟩, abs₈_fn.clos)]
+  x := ⟨11, "a"⟩
+  body := (.app (.var ⟨9, "abs"⟩) (.binop .sub (.var ⟨11, "a"⟩) (.int 10)))
+  ρ := [(⟨9, "abs"⟩, abs₉_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (a₁₀ : Int), arg0 = .int a₁₀ ∧ True
+      | [arg0], _ => ∃ (a₁₁ : Int), arg0 = .int a₁₁ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (a₁₀ : Int) (result₁₂ : Int), arg0 = .int a₁₀ ∧ res = .int result₁₂ ∧ (result₁₂ ≥ 0)
+      | [arg0], _, res, _ => ∃ (a₁₁ : Int) (result₁₃ : Int), arg0 = .int a₁₁ ∧ res = .int result₁₃ ∧ (result₁₃ ≥ 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
-theorem dist₁₁_body : dist₁₁_fn.BodyOk .none [dist₁₁_fn, abs₈_fn] := by
-  intro va μ ⟨a₁₀, hva, hpre⟩
+theorem dist₁₂_body : dist₁₂_fn.BodyOk .none [dist₁₂_fn, abs₉_fn] := by
+  intro va μ ⟨a₁₁, hva, hpre⟩
   subst hva
-  simp [dist₁₁_fn, abs₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dist₁₂_fn, abs₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem dist₁₁_correct : dist₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [dist₁₁_fn, abs₈_fn]) (.cons (.cons .nil abs₈_body) dist₁₁_body) (by simp)
+theorem dist₁₂_correct : dist₁₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [dist₁₂_fn, abs₉_fn]) (.cons (.cons .nil abs₉_body) dist₁₂_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(dist 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [dist₁₁_fn, abs₈_fn] (.app (.var ⟨11, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨11, "dist"⟩, dist₁₁_fn.clos), (⟨8, "abs"⟩, abs₈_fn.clos)] μ := by
-  simp [dist₁₁_fn, abs₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [dist₁₂_fn, abs₉_fn] (.app (.var ⟨12, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨12, "dist"⟩, dist₁₂_fn.clos), (⟨9, "abs"⟩, abs₉_fn.clos)] μ := by
+  simp [dist₁₂_fn, abs₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(dist 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨11, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨11, "dist"⟩, dist₁₁_fn.clos), (⟨8, "abs"⟩, abs₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [dist₁₁_fn, abs₈_fn]) (.cons (.cons .nil abs₈_body) dist₁₁_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨12, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨12, "dist"⟩, dist₁₂_fn.clos), (⟨9, "abs"⟩, abs₉_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [dist₁₂_fn, abs₉_fn]) (.cons (.cons .nil abs₉_body) dist₁₂_body) (top1_wp μ)

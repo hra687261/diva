@@ -17,8 +17,8 @@ $ diva rust opt overflow.rs
 [exit 0]
 
 $ diva rust hints overflow.rs
-a#7 : 200
-b#8 : 100
+a#8 : 200
+b#9 : 100
 [exit 0]
 
 $ diva rust cert --check overflow.rs

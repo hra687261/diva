@@ -7,116 +7,116 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `twice`, which has no contract. -/
-def twice₉_val : Value := .clos [] ⟨7, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.var ⟨7, "x"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) []
+def twice₁₀_val : Value := .clos [] ⟨8, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨8, "x"⟩) (.var ⟨8, "x"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) []
 
 /-- `let clamp x lo hi = ...`, with its contract. -/
-def clamp₁₃_fn : RecFun where
-  name := ⟨13, "clamp"⟩
+def clamp₁₄_fn : RecFun where
+  name := ⟨14, "clamp"⟩
   recursive := false
-  x := ⟨10, "x"⟩
-  rest := [⟨11, "lo"⟩, ⟨12, "hi"⟩]
-  body := (.ite (.binop .lt (.var ⟨10, "x"⟩) (.var ⟨11, "lo"⟩)) (.var ⟨11, "lo"⟩) (.ite (.binop .gt (.var ⟨10, "x"⟩) (.var ⟨12, "hi"⟩)) (.var ⟨12, "hi"⟩) (.var ⟨10, "x"⟩)))
-  ρ := [(⟨9, "twice"⟩, twice₉_val)]
+  x := ⟨11, "x"⟩
+  rest := [⟨12, "lo"⟩, ⟨13, "hi"⟩]
+  body := (.ite (.binop .lt (.var ⟨11, "x"⟩) (.var ⟨12, "lo"⟩)) (.var ⟨12, "lo"⟩) (.ite (.binop .gt (.var ⟨11, "x"⟩) (.var ⟨13, "hi"⟩)) (.var ⟨13, "hi"⟩) (.var ⟨11, "x"⟩)))
+  ρ := [(⟨10, "twice"⟩, twice₁₀_val)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₁₀ : Int) (lo₁₁ : Int) (hi₁₂ : Int), arg0 = .int x₁₀ ∧ arg1 = .int lo₁₁ ∧ arg2 = .int hi₁₂ ∧ (lo₁₁ ≤ hi₁₂)
+      | [arg0, arg1, arg2], _ => ∃ (x₁₁ : Int) (lo₁₂ : Int) (hi₁₃ : Int), arg0 = .int x₁₁ ∧ arg1 = .int lo₁₂ ∧ arg2 = .int hi₁₃ ∧ (lo₁₂ ≤ hi₁₃)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₁₀ : Int) (lo₁₁ : Int) (hi₁₂ : Int) (r₁₄ : Int), arg0 = .int x₁₀ ∧ arg1 = .int lo₁₁ ∧ arg2 = .int hi₁₂ ∧ res = .int r₁₄ ∧ ((lo₁₁ ≤ r₁₄) ∧ (r₁₄ ≤ hi₁₂))
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₁₁ : Int) (lo₁₂ : Int) (hi₁₃ : Int) (r₁₅ : Int), arg0 = .int x₁₁ ∧ arg1 = .int lo₁₂ ∧ arg2 = .int hi₁₃ ∧ res = .int r₁₅ ∧ ((lo₁₂ ≤ r₁₅) ∧ (r₁₅ ≤ hi₁₃))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
-theorem clamp₁₃_body : clamp₁₃_fn.BodyOk .none [clamp₁₃_fn] := by
-  intro va0 va1 va2 μ ⟨x₁₀, lo₁₁, hi₁₂, hva0, hva1, hva2, hpre⟩
+theorem clamp₁₄_body : clamp₁₄_fn.BodyOk .none [clamp₁₄_fn] := by
+  intro va0 va1 va2 μ ⟨x₁₁, lo₁₂, hi₁₃, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₁₃_fn, twice₉_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp₁₄_fn, twice₁₀_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp₁₃_correct : clamp₁₃_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₃_fn]) (.cons .nil clamp₁₃_body) (by simp)
+theorem clamp₁₄_correct : clamp₁₄_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₄_fn]) (.cons .nil clamp₁₄_body) (by simp)
 
 /-- `twice`, which has no contract. -/
-def twice₁₇_val : Value := .clos [] ⟨15, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨15, "x"⟩) (.var ⟨15, "x"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))) [(⟨13, "clamp"⟩, clamp₁₃_fn.clos), (⟨9, "twice"⟩, twice₉_val)]
+def twice₁₈_val : Value := .clos [] ⟨16, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨16, "x"⟩) (.var ⟨16, "x"⟩)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))) [(⟨14, "clamp"⟩, clamp₁₄_fn.clos), (⟨10, "twice"⟩, twice₁₀_val)]
 
 /-- `let twice_equiv x = ...`, with its contract. -/
-def twice_equiv₁₉_fn : RecFun where
-  name := ⟨19, "twice_equiv"⟩
+def twice_equiv₂₀_fn : RecFun where
+  name := ⟨20, "twice_equiv"⟩
   recursive := false
-  x := ⟨7, "x"⟩
-  body := (.binop .eq (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.var ⟨7, "x"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨15, "x"⟩ (.var ⟨7, "x"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨15, "x"⟩) (.var ⟨15, "x"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))
-  ρ := [(⟨17, "twice"⟩, twice₁₇_val), (⟨13, "clamp"⟩, clamp₁₃_fn.clos), (⟨9, "twice"⟩, twice₉_val)]
+  x := ⟨8, "x"⟩
+  body := (.binop .eq (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨8, "x"⟩) (.var ⟨8, "x"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨16, "x"⟩ (.var ⟨8, "x"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨16, "x"⟩) (.var ⟨16, "x"⟩)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))))
+  ρ := [(⟨18, "twice"⟩, twice₁₈_val), (⟨14, "clamp"⟩, clamp₁₄_fn.clos), (⟨10, "twice"⟩, twice₁₀_val)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ (isSInt64 x₇)
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt64 x₈)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₁₈ : Bool), arg0 = .int x₇ ∧ res = .bool r₁₈ ∧ (r₁₈ = true)
+      | [arg0], _, res, _ => ∃ (x₈ : Int) (r₁₉ : Bool), arg0 = .int x₈ ∧ res = .bool r₁₉ ∧ (r₁₉ = true)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice_equiv`. If the proof fails, write one by hand. -/
-theorem twice_equiv₁₉_body : twice_equiv₁₉_fn.BodyOk .none [twice_equiv₁₉_fn, clamp₁₃_fn] := by
-  intro va μ ⟨x₇, hva, hpre⟩
+theorem twice_equiv₂₀_body : twice_equiv₂₀_fn.BodyOk .none [twice_equiv₂₀_fn, clamp₁₄_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [twice_equiv₁₉_fn, twice₁₇_val, clamp₁₃_fn, twice₉_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_equiv₂₀_fn, twice₁₈_val, clamp₁₄_fn, twice₁₀_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_equiv` meets its contract: every call of `twice_equiv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice_equiv₁₉_correct : twice_equiv₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [twice_equiv₁₉_fn, clamp₁₃_fn]) (.cons (.cons .nil clamp₁₃_body) twice_equiv₁₉_body) (by simp)
+theorem twice_equiv₂₀_correct : twice_equiv₂₀_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [twice_equiv₂₀_fn, clamp₁₄_fn]) (.cons (.cons .nil clamp₁₄_body) twice_equiv₂₀_body) (by simp)
 
 /-- `let twice_requires_a_b x = ...`, with its contract. -/
-def twice_requires_a_b₂₀_fn : RecFun where
-  name := ⟨20, "twice_requires_a_b"⟩
+def twice_requires_a_b₂₁_fn : RecFun where
+  name := ⟨21, "twice_requires_a_b"⟩
   recursive := false
-  x := ⟨7, "x"⟩
+  x := ⟨8, "x"⟩
   body := .unit
-  ρ := [(⟨19, "twice_equiv"⟩, twice_equiv₁₉_fn.clos), (⟨17, "twice"⟩, twice₁₇_val), (⟨13, "clamp"⟩, clamp₁₃_fn.clos), (⟨9, "twice"⟩, twice₉_val)]
+  ρ := [(⟨20, "twice_equiv"⟩, twice_equiv₂₀_fn.clos), (⟨18, "twice"⟩, twice₁₈_val), (⟨14, "clamp"⟩, clamp₁₄_fn.clos), (⟨10, "twice"⟩, twice₁₀_val)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ (isSInt64 x₇)
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt64 x₈)
       | _, _ => False
     post := fun
-      | [arg0], _, _, _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ True
+      | [arg0], _, _, _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice_requires_a_b`. If the proof fails, write one by hand. -/
-theorem twice_requires_a_b₂₀_body : twice_requires_a_b₂₀_fn.BodyOk .none [twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, clamp₁₃_fn] := by
-  intro va μ ⟨x₇, hva, hpre⟩
+theorem twice_requires_a_b₂₁_body : twice_requires_a_b₂₁_fn.BodyOk .none [twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, clamp₁₄_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, twice₁₇_val, clamp₁₃_fn, twice₉_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, twice₁₈_val, clamp₁₄_fn, twice₁₀_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_requires_a_b` meets its contract: every call of `twice_requires_a_b` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice_requires_a_b₂₀_correct : twice_requires_a_b₂₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, clamp₁₃_fn]) (.cons (.cons (.cons .nil clamp₁₃_body) twice_equiv₁₉_body) twice_requires_a_b₂₀_body) (by simp)
+theorem twice_requires_a_b₂₁_correct : twice_requires_a_b₂₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, clamp₁₄_fn]) (.cons (.cons (.cons .nil clamp₁₄_body) twice_equiv₂₀_body) twice_requires_a_b₂₁_body) (by simp)
 
 /-- `let twice_requires_b_a x = ...`, with its contract. -/
-def twice_requires_b_a₂₁_fn : RecFun where
-  name := ⟨21, "twice_requires_b_a"⟩
+def twice_requires_b_a₂₂_fn : RecFun where
+  name := ⟨22, "twice_requires_b_a"⟩
   recursive := false
-  x := ⟨7, "x"⟩
+  x := ⟨8, "x"⟩
   body := .unit
-  ρ := [(⟨20, "twice_requires_a_b"⟩, twice_requires_a_b₂₀_fn.clos), (⟨19, "twice_equiv"⟩, twice_equiv₁₉_fn.clos), (⟨17, "twice"⟩, twice₁₇_val), (⟨13, "clamp"⟩, clamp₁₃_fn.clos), (⟨9, "twice"⟩, twice₉_val)]
+  ρ := [(⟨21, "twice_requires_a_b"⟩, twice_requires_a_b₂₁_fn.clos), (⟨20, "twice_equiv"⟩, twice_equiv₂₀_fn.clos), (⟨18, "twice"⟩, twice₁₈_val), (⟨14, "clamp"⟩, clamp₁₄_fn.clos), (⟨10, "twice"⟩, twice₁₀_val)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ (isSInt64 x₇)
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt64 x₈)
       | _, _ => False
     post := fun
-      | [arg0], _, _, _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ True
+      | [arg0], _, _, _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice_requires_b_a`. If the proof fails, write one by hand. -/
-theorem twice_requires_b_a₂₁_body : twice_requires_b_a₂₁_fn.BodyOk .none [twice_requires_b_a₂₁_fn, twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, clamp₁₃_fn] := by
-  intro va μ ⟨x₇, hva, hpre⟩
+theorem twice_requires_b_a₂₂_body : twice_requires_b_a₂₂_fn.BodyOk .none [twice_requires_b_a₂₂_fn, twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, clamp₁₄_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [twice_requires_b_a₂₁_fn, twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, twice₁₇_val, clamp₁₃_fn, twice₉_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_requires_b_a₂₂_fn, twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, twice₁₈_val, clamp₁₄_fn, twice₁₀_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_requires_b_a` meets its contract: every call of `twice_requires_b_a` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice_requires_b_a₂₁_correct : twice_requires_b_a₂₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [twice_requires_b_a₂₁_fn, twice_requires_a_b₂₀_fn, twice_equiv₁₉_fn, clamp₁₃_fn]) (.cons (.cons (.cons (.cons .nil clamp₁₃_body) twice_equiv₁₉_body) twice_requires_a_b₂₀_body) twice_requires_b_a₂₁_body) (by simp)
+theorem twice_requires_b_a₂₂_correct : twice_requires_b_a₂₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [twice_requires_b_a₂₂_fn, twice_requires_a_b₂₁_fn, twice_equiv₂₀_fn, clamp₁₄_fn]) (.cons (.cons (.cons (.cons .nil clamp₁₄_body) twice_equiv₂₀_body) twice_requires_a_b₂₁_body) twice_requires_b_a₂₂_body) (by simp)

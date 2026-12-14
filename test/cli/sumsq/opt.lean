@@ -6,17 +6,17 @@ that `optimized` is equivalent to `source`. -/
 
 /-- The program. -/
 def source : Diva.Expr :=
-  (.letrec ⟨7, "sumsq"⟩ ⟨8, "n"⟩ (.lam ⟨9, "acc"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨8, "n"⟩) (.int 0))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .le (.var ⟨8, "n"⟩) (.int 10))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨9, "acc"⟩) (.int 0))) (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.var ⟨9, "acc"⟩) (.letin ⟨10, "acc"⟩ (.binop .add (.var ⟨9, "acc"⟩) (.binop .mul (.var ⟨8, "n"⟩) (.var ⟨8, "n"⟩))) (.ite (.binop .lt (.var ⟨10, "acc"⟩) (.int 0)) (.int 0) (.app (.app (.var ⟨7, "sumsq"⟩) (.binop .sub (.var ⟨8, "n"⟩) (.int 1))) (.var ⟨10, "acc"⟩))))))))) (.app (.app (.var ⟨7, "sumsq"⟩) (.int 10)) (.int 0)))
+  (.letrec ⟨8, "sumsq"⟩ ⟨9, "n"⟩ (.lam ⟨10, "acc"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨9, "n"⟩) (.int 0))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .le (.var ⟨9, "n"⟩) (.int 10))) (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨10, "acc"⟩) (.int 0))) (.ite (.binop .eq (.var ⟨9, "n"⟩) (.int 0)) (.var ⟨10, "acc"⟩) (.letin ⟨11, "acc"⟩ (.binop .add (.var ⟨10, "acc"⟩) (.binop .mul (.var ⟨9, "n"⟩) (.var ⟨9, "n"⟩))) (.ite (.binop .lt (.var ⟨11, "acc"⟩) (.int 0)) (.int 0) (.app (.app (.var ⟨8, "sumsq"⟩) (.binop .sub (.var ⟨9, "n"⟩) (.int 1))) (.var ⟨11, "acc"⟩))))))))) (.app (.app (.var ⟨8, "sumsq"⟩) (.int 10)) (.int 0)))
 
 /-- The hints of the analysis. `opt` uses them to choose what to rewrite. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨8, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨7, "sumsq"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.param ⟨9, "acc"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+  (.param ⟨9, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨8, "sumsq"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨10, "acc"⟩, { int := (.ofItv (.range (.fin 0) .posInf)), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The optimised program. -/
 def optimized : Diva.Expr :=
-  (.letrec ⟨7, "sumsq"⟩ ⟨8, "n"⟩ (.lam ⟨9, "acc"⟩ (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.var ⟨9, "acc"⟩) (.letin ⟨10, "acc"⟩ (.binop .add (.var ⟨9, "acc"⟩) (.binop .mul (.var ⟨8, "n"⟩) (.var ⟨8, "n"⟩))) (.app (.app (.var ⟨7, "sumsq"⟩) (.binop .sub (.var ⟨8, "n"⟩) (.int 1))) (.var ⟨10, "acc"⟩))))) (.app (.app (.var ⟨7, "sumsq"⟩) (.int 10)) (.int 0)))
+  (.letrec ⟨8, "sumsq"⟩ ⟨9, "n"⟩ (.lam ⟨10, "acc"⟩ (.ite (.binop .eq (.var ⟨9, "n"⟩) (.int 0)) (.var ⟨10, "acc"⟩) (.letin ⟨11, "acc"⟩ (.binop .add (.var ⟨10, "acc"⟩) (.binop .mul (.var ⟨9, "n"⟩) (.var ⟨9, "n"⟩))) (.app (.app (.var ⟨8, "sumsq"⟩) (.binop .sub (.var ⟨9, "n"⟩) (.int 1))) (.var ⟨11, "acc"⟩))))) (.app (.app (.var ⟨8, "sumsq"⟩) (.int 10)) (.int 0)))
 
 /-- `opt`, run by the kernel with the hints, gives `optimized`. -/
 theorem opt_source : Diva.Opt.opt hints true ([] : Diva.AbsInt.AEnv Diva.AbsInt.ItvUnion) source = optimized := by

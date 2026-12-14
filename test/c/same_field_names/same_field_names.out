@@ -11,7 +11,7 @@ $ diva c opt same_field_names.c
 [exit 0]
 
 $ diva c hints same_field_names.c
-p#7 : {1; 2}
+p#8 : {1; 2}
 [exit 0]
 
 $ diva c cert --check same_field_names.c

@@ -15,10 +15,10 @@ $ diva rust opt contracts.rs
 [exit 0]
 
 $ diva rust hints contracts.rs
-x#7 : 3
-a#11 : 1
-b#12 : 2
-_#13 : ()
+x#8 : 3
+a#12 : 1
+b#13 : 2
+_#14 : ()
 [exit 0]
 
 $ diva rust cert --check contracts.rs

@@ -11,8 +11,8 @@ $ diva c opt multi_spec.c lib.c
 [exit 0]
 
 $ diva c hints multi_spec.c lib.c
-x#7 : 3
-x#10 : 3
+x#8 : 3
+x#11 : 3
 [exit 0]
 
 $ diva c cert --check multi_spec.c lib.c
@@ -39,7 +39,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
   a - b ≥ 0
 where
- a := x₁₀
+ a := x₁₁
  b := m✝
 [exit 1]
 

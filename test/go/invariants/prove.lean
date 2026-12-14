@@ -10,121 +10,121 @@ open Diva
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
 def loopContracts : Contracts := fun f => match f.id with
-  | 11 => some <| fun ρ => {
+  | 12 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (i₁₂ : Int) (n₇ : Int), arg0 = .int i₁₂ ∧ ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000)) ∧ (isSInt32 i₁₂) ∧ ((0 ≤ i₁₂) ∧ (i₁₂ ≤ n₇))
+        | [arg0], _ => ∃ (i₁₃ : Int) (n₈ : Int), arg0 = .int i₁₃ ∧ ρ.lookup ⟨8, "n"⟩ = some (.int n₈) ∧ (isSInt32 n₈) ∧ ((0 ≤ n₈) ∧ (n₈ ≤ 1000)) ∧ (isSInt32 i₁₃) ∧ ((0 ≤ i₁₃) ∧ (i₁₃ ≤ n₈))
         | _, _ => False
-      post := fun _ _ res _ => ∃ (n₇ : Int) («%result₁₆» : Int), ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» = n₇) }
-  | 23 => some <| fun ρ => {
+      post := fun _ _ res _ => ∃ (n₈ : Int) («%result₁₇» : Int), ρ.lookup ⟨8, "n"⟩ = some (.int n₈) ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ («%result₁₇» = n₈) }
+  | 24 => some <| fun ρ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (s₂₄ : Int) (i₂₅ : Int) (n₁₇ : Int), arg0 = .int s₂₄ ∧ arg1 = .int i₂₅ ∧ ρ.lookup ⟨17, "n"⟩ = some (.int n₁₇) ∧ (isSInt32 n₁₇) ∧ ((0 ≤ n₁₇) ∧ (n₁₇ ≤ 1000)) ∧ (isSInt32 s₂₄) ∧ (isSInt32 i₂₅) ∧ ((0 ≤ i₂₅) ∧ (i₂₅ ≤ n₁₇)) ∧ (s₂₄ = (2 * i₂₅))
+        | [arg0, arg1], _ => ∃ (s₂₅ : Int) (i₂₆ : Int) (n₁₈ : Int), arg0 = .int s₂₅ ∧ arg1 = .int i₂₆ ∧ ρ.lookup ⟨18, "n"⟩ = some (.int n₁₈) ∧ (isSInt32 n₁₈) ∧ ((0 ≤ n₁₈) ∧ (n₁₈ ≤ 1000)) ∧ (isSInt32 s₂₅) ∧ (isSInt32 i₂₆) ∧ ((0 ≤ i₂₆) ∧ (i₂₆ ≤ n₁₈)) ∧ (s₂₅ = (2 * i₂₆))
         | _, _ => False
-      post := fun _ _ res _ => ∃ (n₁₇ : Int) («%result₃₁» : Int), ρ.lookup ⟨17, "n"⟩ = some (.int n₁₇) ∧ res = .int «%result₃₁» ∧ (isSInt32 «%result₃₁») ∧ («%result₃₁» = (2 * n₁₇)) }
-  | 38 => some <| fun ρ => {
+      post := fun _ _ res _ => ∃ (n₁₈ : Int) («%result₃₂» : Int), ρ.lookup ⟨18, "n"⟩ = some (.int n₁₈) ∧ res = .int «%result₃₂» ∧ (isSInt32 «%result₃₂») ∧ («%result₃₂» = (2 * n₁₈)) }
+  | 39 => some <| fun ρ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (s₃₉ : Int) (i₄₀ : Int) (n₃₂ : Int), arg0 = .int s₃₉ ∧ arg1 = .int i₄₀ ∧ ρ.lookup ⟨32, "n"⟩ = some (.int n₃₂) ∧ (isSInt32 n₃₂) ∧ ((0 ≤ n₃₂) ∧ (n₃₂ ≤ 100)) ∧ (isSInt32 s₃₉) ∧ (isSInt32 i₄₀) ∧ (((0 ≤ i₄₀) ∧ (i₄₀ ≤ n₃₂)) ∧ (s₃₉ = (10 * i₄₀)))
+        | [arg0, arg1], _ => ∃ (s₄₀ : Int) (i₄₁ : Int) (n₃₃ : Int), arg0 = .int s₄₀ ∧ arg1 = .int i₄₁ ∧ ρ.lookup ⟨33, "n"⟩ = some (.int n₃₃) ∧ (isSInt32 n₃₃) ∧ ((0 ≤ n₃₃) ∧ (n₃₃ ≤ 100)) ∧ (isSInt32 s₄₀) ∧ (isSInt32 i₄₁) ∧ (((0 ≤ i₄₁) ∧ (i₄₁ ≤ n₃₃)) ∧ (s₄₀ = (10 * i₄₁)))
         | _, _ => False
-      post := fun _ _ res _ => ∃ (n₃₂ : Int) («%result₅₅» : Int), ρ.lookup ⟨32, "n"⟩ = some (.int n₃₂) ∧ res = .int «%result₅₅» ∧ (isSInt32 «%result₅₅») ∧ («%result₅₅» = (10 * n₃₂)) }
-  | 47 => some <| fun ρ => {
+      post := fun _ _ res _ => ∃ (n₃₃ : Int) («%result₅₆» : Int), ρ.lookup ⟨33, "n"⟩ = some (.int n₃₃) ∧ res = .int «%result₅₆» ∧ (isSInt32 «%result₅₆») ∧ («%result₅₆» = (10 * n₃₃)) }
+  | 48 => some <| fun ρ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (s₄₈ : Int) (j₄₉ : Int) (n₃₂ : Int) (i₄₀ : Int), arg0 = .int s₄₈ ∧ arg1 = .int j₄₉ ∧ ρ.lookup ⟨32, "n"⟩ = some (.int n₃₂) ∧ ρ.lookup ⟨40, "i"⟩ = some (.int i₄₀) ∧ (isSInt32 n₃₂) ∧ ((0 ≤ n₃₂) ∧ (n₃₂ ≤ 100)) ∧ (isSInt32 s₄₈) ∧ (isSInt32 j₄₉) ∧ (((((0 ≤ j₄₉) ∧ (j₄₉ ≤ 10)) ∧ (0 ≤ i₄₀)) ∧ (i₄₀ < n₃₂)) ∧ (s₄₈ = ((10 * i₄₀) + j₄₉)))
+        | [arg0, arg1], _ => ∃ (s₄₉ : Int) (j₅₀ : Int) (n₃₃ : Int) (i₄₁ : Int), arg0 = .int s₄₉ ∧ arg1 = .int j₅₀ ∧ ρ.lookup ⟨33, "n"⟩ = some (.int n₃₃) ∧ ρ.lookup ⟨41, "i"⟩ = some (.int i₄₁) ∧ (isSInt32 n₃₃) ∧ ((0 ≤ n₃₃) ∧ (n₃₃ ≤ 100)) ∧ (isSInt32 s₄₉) ∧ (isSInt32 j₅₀) ∧ (((((0 ≤ j₅₀) ∧ (j₅₀ ≤ 10)) ∧ (0 ≤ i₄₁)) ∧ (i₄₁ < n₃₃)) ∧ (s₄₉ = ((10 * i₄₁) + j₅₀)))
         | _, _ => False
-      post := fun _ _ res _ => ∃ (n₃₂ : Int) («%result₅₅» : Int), ρ.lookup ⟨32, "n"⟩ = some (.int n₃₂) ∧ res = .int «%result₅₅» ∧ (isSInt32 «%result₅₅») ∧ («%result₅₅» = (10 * n₃₂)) }
-  | 64 => some <| fun _ => {
+      post := fun _ _ res _ => ∃ (n₃₃ : Int) («%result₅₆» : Int), ρ.lookup ⟨33, "n"⟩ = some (.int n₃₃) ∧ res = .int «%result₅₆» ∧ (isSInt32 «%result₅₆») ∧ («%result₅₆» = (10 * n₃₃)) }
+  | 65 => some <| fun _ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (s₆₅ : Int) (k₆₆ : Int), arg0 = .int s₆₅ ∧ arg1 = .int k₆₆ ∧ (isSInt32 s₆₅) ∧ (isSInt32 k₆₆) ∧ (((0 ≤ k₆₆) ∧ (k₆₆ ≤ 5)) ∧ (s₆₅ = (3 * k₆₆)))
+        | [arg0, arg1], _ => ∃ (s₆₆ : Int) (k₆₇ : Int), arg0 = .int s₆₆ ∧ arg1 = .int k₆₇ ∧ (isSInt32 s₆₆) ∧ (isSInt32 k₆₇) ∧ (((0 ≤ k₆₇) ∧ (k₆₇ ≤ 5)) ∧ (s₆₆ = (3 * k₆₇)))
         | _, _ => False
       post := fun _ _ res _ => ∃ (result₅ : Int), res = .int result₅ ∧ True }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
-def count₁₅_fn : RecFun where
-  name := ⟨15, "count"⟩
+def count₁₆_fn : RecFun where
+  name := ⟨16, "count"⟩
   recursive := false
-  x := ⟨7, "n"⟩
-  body := (.letin ⟨8, "i"⟩ (.int 0) (.letrec ⟨11, "%loop"⟩ ⟨12, "i"⟩ (.ite (.binop .lt (.var ⟨12, "i"⟩) (.var ⟨7, "n"⟩)) (.letin ⟨14, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨12, "i"⟩) (.int 1)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨14, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "i"⟩ (.var ⟨12, "i"⟩) (.var ⟨9, "i"⟩)))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨8, "i"⟩))))
+  x := ⟨8, "n"⟩
+  body := (.letin ⟨9, "i"⟩ (.int 0) (.letrec ⟨12, "%loop"⟩ ⟨13, "i"⟩ (.ite (.binop .lt (.var ⟨13, "i"⟩) (.var ⟨8, "n"⟩)) (.letin ⟨15, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "i"⟩) (.int 1)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨12, "%loop"⟩) (.var ⟨15, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨10, "i"⟩ (.var ⟨13, "i"⟩) (.var ⟨10, "i"⟩)))) (.app (.var ⟨12, "%loop"⟩) (.var ⟨9, "i"⟩))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))
+      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ (isSInt32 n₈) ∧ ((0 ≤ n₈) ∧ (n₈ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₇ : Int) («%result₁₆» : Int), arg0 = .int n₇ ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» = n₇)
+      | [arg0], _, res, _ => ∃ (n₈ : Int) («%result₁₇» : Int), arg0 = .int n₈ ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ («%result₁₇» = n₈)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
-theorem count₁₅_body : count₁₅_fn.BodyOk loopContracts [count₁₅_fn] := by
-  intro va μ ⟨n₇, hva, hpre⟩
+theorem count₁₆_body : count₁₆_fn.BodyOk loopContracts [count₁₆_fn] := by
+  intro va μ ⟨n₈, hva, hpre⟩
   subst hva
-  simp [count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [count₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem count₁₅_correct : count₁₅_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₅_fn]) (.cons .nil count₁₅_body) (by simp)
+theorem count₁₆_correct : count₁₆_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₆_fn]) (.cons .nil count₁₆_body) (by simp)
 
 /-- `let twice n = ...`, with its contract. -/
-def twice₃₀_fn : RecFun where
-  name := ⟨30, "twice"⟩
+def twice₃₁_fn : RecFun where
+  name := ⟨31, "twice"⟩
   recursive := false
-  x := ⟨17, "n"⟩
-  body := (.letin ⟨18, "s"⟩ (.int 0) (.letin ⟨19, "i"⟩ (.int 0) (.letrec ⟨23, "%loop"⟩ ⟨24, "s"⟩ (.lam ⟨25, "i"⟩ (.ite (.binop .lt (.var ⟨25, "i"⟩) (.var ⟨17, "n"⟩)) (.letin ⟨27, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨24, "s"⟩) (.int 2)) (.letin ⟨26, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨29, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨25, "i"⟩) (.int 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨23, "%loop"⟩) (.var ⟨27, "s"⟩)) (.var ⟨29, "i"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨20, "s"⟩ (.var ⟨24, "s"⟩) (.letin ⟨21, "i"⟩ (.var ⟨25, "i"⟩) (.var ⟨20, "s"⟩)))))) (.app (.app (.var ⟨23, "%loop"⟩) (.var ⟨18, "s"⟩)) (.var ⟨19, "i"⟩)))))
-  ρ := [(⟨15, "count"⟩, count₁₅_fn.clos)]
+  x := ⟨18, "n"⟩
+  body := (.letin ⟨19, "s"⟩ (.int 0) (.letin ⟨20, "i"⟩ (.int 0) (.letrec ⟨24, "%loop"⟩ ⟨25, "s"⟩ (.lam ⟨26, "i"⟩ (.ite (.binop .lt (.var ⟨26, "i"⟩) (.var ⟨18, "n"⟩)) (.letin ⟨28, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨25, "s"⟩) (.int 2)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨30, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨26, "i"⟩) (.int 1)) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨24, "%loop"⟩) (.var ⟨28, "s"⟩)) (.var ⟨30, "i"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨21, "s"⟩ (.var ⟨25, "s"⟩) (.letin ⟨22, "i"⟩ (.var ⟨26, "i"⟩) (.var ⟨21, "s"⟩)))))) (.app (.app (.var ⟨24, "%loop"⟩) (.var ⟨19, "s"⟩)) (.var ⟨20, "i"⟩)))))
+  ρ := [(⟨16, "count"⟩, count₁₆_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₇ : Int), arg0 = .int n₁₇ ∧ (isSInt32 n₁₇) ∧ ((0 ≤ n₁₇) ∧ (n₁₇ ≤ 1000))
+      | [arg0], _ => ∃ (n₁₈ : Int), arg0 = .int n₁₈ ∧ (isSInt32 n₁₈) ∧ ((0 ≤ n₁₈) ∧ (n₁₈ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₇ : Int) («%result₃₁» : Int), arg0 = .int n₁₇ ∧ res = .int «%result₃₁» ∧ (isSInt32 «%result₃₁») ∧ («%result₃₁» = (2 * n₁₇))
+      | [arg0], _, res, _ => ∃ (n₁₈ : Int) («%result₃₂» : Int), arg0 = .int n₁₈ ∧ res = .int «%result₃₂» ∧ (isSInt32 «%result₃₂») ∧ («%result₃₂» = (2 * n₁₈))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
-theorem twice₃₀_body : twice₃₀_fn.BodyOk loopContracts [twice₃₀_fn, count₁₅_fn] := by
-  intro va μ ⟨n₁₇, hva, hpre⟩
+theorem twice₃₁_body : twice₃₁_fn.BodyOk loopContracts [twice₃₁_fn, count₁₆_fn] := by
+  intro va μ ⟨n₁₈, hva, hpre⟩
   subst hva
-  simp [twice₃₀_fn, count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [twice₃₁_fn, count₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem twice₃₀_correct : twice₃₀_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₃₀_fn, count₁₅_fn]) (.cons (.cons .nil count₁₅_body) twice₃₀_body) (by simp)
+theorem twice₃₁_correct : twice₃₁_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₃₁_fn, count₁₆_fn]) (.cons (.cons .nil count₁₆_body) twice₃₁_body) (by simp)
 
 /-- `let tens n = ...`, with its contract. -/
-def tens₅₄_fn : RecFun where
-  name := ⟨54, "tens"⟩
+def tens₅₅_fn : RecFun where
+  name := ⟨55, "tens"⟩
   recursive := false
-  x := ⟨32, "n"⟩
-  body := (.letin ⟨33, "s"⟩ (.int 0) (.letin ⟨34, "i"⟩ (.int 0) (.letrec ⟨38, "%loop"⟩ ⟨39, "s"⟩ (.lam ⟨40, "i"⟩ (.ite (.binop .lt (.var ⟨40, "i"⟩) (.var ⟨32, "n"⟩)) (.letin ⟨41, "j"⟩ (.int 0) (.letrec ⟨47, "%loop"⟩ ⟨48, "s"⟩ (.lam ⟨49, "j"⟩ (.ite (.binop .lt (.var ⟨49, "j"⟩) (.int 10)) (.letin ⟨51, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨48, "s"⟩) (.int 1)) (.letin ⟨50, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨53, "j"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨49, "j"⟩) (.int 1)) (.letin ⟨52, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨47, "%loop"⟩) (.var ⟨51, "s"⟩)) (.var ⟨53, "j"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨42, "s"⟩ (.var ⟨48, "s"⟩) (.letin ⟨43, "j"⟩ (.var ⟨49, "j"⟩) (.letin ⟨45, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨40, "i"⟩) (.int 1)) (.letin ⟨44, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨38, "%loop"⟩) (.var ⟨42, "s"⟩)) (.var ⟨45, "i"⟩)))))))) (.app (.app (.var ⟨47, "%loop"⟩) (.var ⟨39, "s"⟩)) (.var ⟨41, "j"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨35, "s"⟩ (.var ⟨39, "s"⟩) (.letin ⟨36, "i"⟩ (.var ⟨40, "i"⟩) (.var ⟨35, "s"⟩)))))) (.app (.app (.var ⟨38, "%loop"⟩) (.var ⟨33, "s"⟩)) (.var ⟨34, "i"⟩)))))
-  ρ := [(⟨30, "twice"⟩, twice₃₀_fn.clos), (⟨15, "count"⟩, count₁₅_fn.clos)]
+  x := ⟨33, "n"⟩
+  body := (.letin ⟨34, "s"⟩ (.int 0) (.letin ⟨35, "i"⟩ (.int 0) (.letrec ⟨39, "%loop"⟩ ⟨40, "s"⟩ (.lam ⟨41, "i"⟩ (.ite (.binop .lt (.var ⟨41, "i"⟩) (.var ⟨33, "n"⟩)) (.letin ⟨42, "j"⟩ (.int 0) (.letrec ⟨48, "%loop"⟩ ⟨49, "s"⟩ (.lam ⟨50, "j"⟩ (.ite (.binop .lt (.var ⟨50, "j"⟩) (.int 10)) (.letin ⟨52, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨49, "s"⟩) (.int 1)) (.letin ⟨51, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨54, "j"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨50, "j"⟩) (.int 1)) (.letin ⟨53, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨48, "%loop"⟩) (.var ⟨52, "s"⟩)) (.var ⟨54, "j"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨43, "s"⟩ (.var ⟨49, "s"⟩) (.letin ⟨44, "j"⟩ (.var ⟨50, "j"⟩) (.letin ⟨46, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨41, "i"⟩) (.int 1)) (.letin ⟨45, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨39, "%loop"⟩) (.var ⟨43, "s"⟩)) (.var ⟨46, "i"⟩)))))))) (.app (.app (.var ⟨48, "%loop"⟩) (.var ⟨40, "s"⟩)) (.var ⟨42, "j"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨36, "s"⟩ (.var ⟨40, "s"⟩) (.letin ⟨37, "i"⟩ (.var ⟨41, "i"⟩) (.var ⟨36, "s"⟩)))))) (.app (.app (.var ⟨39, "%loop"⟩) (.var ⟨34, "s"⟩)) (.var ⟨35, "i"⟩)))))
+  ρ := [(⟨31, "twice"⟩, twice₃₁_fn.clos), (⟨16, "count"⟩, count₁₆_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₃₂ : Int), arg0 = .int n₃₂ ∧ (isSInt32 n₃₂) ∧ ((0 ≤ n₃₂) ∧ (n₃₂ ≤ 100))
+      | [arg0], _ => ∃ (n₃₃ : Int), arg0 = .int n₃₃ ∧ (isSInt32 n₃₃) ∧ ((0 ≤ n₃₃) ∧ (n₃₃ ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₃₂ : Int) («%result₅₅» : Int), arg0 = .int n₃₂ ∧ res = .int «%result₅₅» ∧ (isSInt32 «%result₅₅») ∧ («%result₅₅» = (10 * n₃₂))
+      | [arg0], _, res, _ => ∃ (n₃₃ : Int) («%result₅₆» : Int), arg0 = .int n₃₃ ∧ res = .int «%result₅₆» ∧ (isSInt32 «%result₅₆») ∧ («%result₅₆» = (10 * n₃₃))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `tens`. If the proof fails, write one by hand. -/
-theorem tens₅₄_body : tens₅₄_fn.BodyOk loopContracts [tens₅₄_fn, twice₃₀_fn, count₁₅_fn] := by
-  intro va μ ⟨n₃₂, hva, hpre⟩
+theorem tens₅₅_body : tens₅₅_fn.BodyOk loopContracts [tens₅₅_fn, twice₃₁_fn, count₁₆_fn] := by
+  intro va μ ⟨n₃₃, hva, hpre⟩
   subst hva
-  simp [tens₅₄_fn, twice₃₀_fn, count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [tens₅₅_fn, twice₃₁_fn, count₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `tens` meets its contract: every call of `tens` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem tens₅₄_correct : tens₅₄_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [tens₅₄_fn, twice₃₀_fn, count₁₅_fn]) (.cons (.cons (.cons .nil count₁₅_body) twice₃₀_body) tens₅₄_body) (by simp)
+theorem tens₅₅_correct : tens₅₅_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [tens₅₅_fn, twice₃₁_fn, count₁₆_fn]) (.cons (.cons (.cons .nil count₁₆_body) twice₃₁_body) tens₅₅_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let s = 0 in (let k = 0 in (let rec %loop s = (fun k -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) k))) else (let %call = () in (let s = s in (let k = k in (let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop s) k))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [tens₅₄_fn, twice₃₀_fn, count₁₅_fn] (.letin ⟨56, "s"⟩ (.int 0) (.letin ⟨57, "k"⟩ (.int 0) (.letrec ⟨64, "%loop"⟩ ⟨65, "s"⟩ (.lam ⟨66, "k"⟩ (.ite (.binop .lt (.var ⟨66, "k"⟩) (.int 5)) (.letin ⟨68, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨65, "s"⟩) (.int 3)) (.letin ⟨67, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨70, "k"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨66, "k"⟩) (.int 1)) (.letin ⟨69, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨64, "%loop"⟩) (.var ⟨68, "s"⟩)) (.var ⟨70, "k"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨58, "s"⟩ (.var ⟨65, "s"⟩) (.letin ⟨59, "k"⟩ (.var ⟨66, "k"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨15, "count"⟩) (.int 3)) (.app (.var ⟨30, "twice"⟩) (.int 4))) (.letin ⟨60, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨54, "tens"⟩) (.int 2))) (.letin ⟨61, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨58, "s"⟩)) (.letin ⟨62, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (.app (.app (.var ⟨64, "%loop"⟩) (.var ⟨56, "s"⟩)) (.var ⟨57, "k"⟩))))) (fun _ _ => True) [(⟨54, "tens"⟩, tens₅₄_fn.clos), (⟨30, "twice"⟩, twice₃₀_fn.clos), (⟨15, "count"⟩, count₁₅_fn.clos)] μ := by
-  simp [tens₅₄_fn, twice₃₀_fn, count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [tens₅₅_fn, twice₃₁_fn, count₁₆_fn] (.letin ⟨57, "s"⟩ (.int 0) (.letin ⟨58, "k"⟩ (.int 0) (.letrec ⟨65, "%loop"⟩ ⟨66, "s"⟩ (.lam ⟨67, "k"⟩ (.ite (.binop .lt (.var ⟨67, "k"⟩) (.int 5)) (.letin ⟨69, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨66, "s"⟩) (.int 3)) (.letin ⟨68, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨71, "k"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨67, "k"⟩) (.int 1)) (.letin ⟨70, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨65, "%loop"⟩) (.var ⟨69, "s"⟩)) (.var ⟨71, "k"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨59, "s"⟩ (.var ⟨66, "s"⟩) (.letin ⟨60, "k"⟩ (.var ⟨67, "k"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨16, "count"⟩) (.int 3)) (.app (.var ⟨31, "twice"⟩) (.int 4))) (.letin ⟨61, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨55, "tens"⟩) (.int 2))) (.letin ⟨62, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨59, "s"⟩)) (.letin ⟨63, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (.app (.app (.var ⟨65, "%loop"⟩) (.var ⟨57, "s"⟩)) (.var ⟨58, "k"⟩))))) (fun _ _ => True) [(⟨55, "tens"⟩, tens₅₅_fn.clos), (⟨31, "twice"⟩, twice₃₁_fn.clos), (⟨16, "count"⟩, count₁₆_fn.clos)] μ := by
+  simp [tens₅₅_fn, twice₃₁_fn, count₁₆_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_subst_omega
 
 /-- The top-level expression `(let s = 0 in (let k = 0 in (let rec %loop s = (fun k -> (if (k < 5) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let k = (let %r = (k + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop s) k))) else (let %call = () in (let s = s in (let k = k in (let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))) in ((%loop s) k))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨56, "s"⟩ (.int 0) (.letin ⟨57, "k"⟩ (.int 0) (.letrec ⟨64, "%loop"⟩ ⟨65, "s"⟩ (.lam ⟨66, "k"⟩ (.ite (.binop .lt (.var ⟨66, "k"⟩) (.int 5)) (.letin ⟨68, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨65, "s"⟩) (.int 3)) (.letin ⟨67, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨70, "k"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨66, "k"⟩) (.int 1)) (.letin ⟨69, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨64, "%loop"⟩) (.var ⟨68, "s"⟩)) (.var ⟨70, "k"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨58, "s"⟩ (.var ⟨65, "s"⟩) (.letin ⟨59, "k"⟩ (.var ⟨66, "k"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨15, "count"⟩) (.int 3)) (.app (.var ⟨30, "twice"⟩) (.int 4))) (.letin ⟨60, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨54, "tens"⟩) (.int 2))) (.letin ⟨61, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨58, "s"⟩)) (.letin ⟨62, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (.app (.app (.var ⟨64, "%loop"⟩) (.var ⟨56, "s"⟩)) (.var ⟨57, "k"⟩))))) (fun _ _ => True) [(⟨54, "tens"⟩, tens₅₄_fn.clos), (⟨30, "twice"⟩, twice₃₀_fn.clos), (⟨15, "count"⟩, count₁₅_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [tens₅₄_fn, twice₃₀_fn, count₁₅_fn]) (.cons (.cons (.cons .nil count₁₅_body) twice₃₀_body) tens₅₄_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨57, "s"⟩ (.int 0) (.letin ⟨58, "k"⟩ (.int 0) (.letrec ⟨65, "%loop"⟩ ⟨66, "s"⟩ (.lam ⟨67, "k"⟩ (.ite (.binop .lt (.var ⟨67, "k"⟩) (.int 5)) (.letin ⟨69, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨66, "s"⟩) (.int 3)) (.letin ⟨68, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨71, "k"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨67, "k"⟩) (.int 1)) (.letin ⟨70, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨65, "%loop"⟩) (.var ⟨69, "s"⟩)) (.var ⟨71, "k"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨59, "s"⟩ (.var ⟨66, "s"⟩) (.letin ⟨60, "k"⟩ (.var ⟨67, "k"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.app (.var ⟨16, "count"⟩) (.int 3)) (.app (.var ⟨31, "twice"⟩) (.int 4))) (.letin ⟨61, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨55, "tens"⟩) (.int 2))) (.letin ⟨62, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨59, "s"⟩)) (.letin ⟨63, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))))) (.app (.app (.var ⟨65, "%loop"⟩) (.var ⟨57, "s"⟩)) (.var ⟨58, "k"⟩))))) (fun _ _ => True) [(⟨55, "tens"⟩, tens₅₅_fn.clos), (⟨31, "twice"⟩, twice₃₁_fn.clos), (⟨16, "count"⟩, count₁₆_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [tens₅₅_fn, twice₃₁_fn, count₁₆_fn]) (.cons (.cons (.cons .nil count₁₆_body) twice₃₁_body) tens₅₅_body) (top1_wp μ)

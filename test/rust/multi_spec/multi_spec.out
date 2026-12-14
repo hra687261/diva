@@ -15,8 +15,8 @@ $ diva rust opt Cargo.toml
 [exit 0]
 
 $ diva rust hints Cargo.toml
-x#7 : 3
-x#10 : 3
+x#8 : 3
+x#11 : 3
 [exit 0]
 
 $ diva rust cert --check Cargo.toml
@@ -43,7 +43,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
   a - b ≥ 0
 where
- a := x₁₀
+ a := x₁₁
  b := m✝
 [exit 1]
 

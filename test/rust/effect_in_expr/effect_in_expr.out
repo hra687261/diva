@@ -15,19 +15,19 @@ $ diva rust opt effect_in_expr.rs
 [exit 0]
 
 $ diva rust hints effect_in_expr.rs
-x#8 : 2
-y#9 : 2
-i#11 : 3
-z#12 : 5
-x#13 : 10
-w#14 : 12
-x#20 : 10
-%v#21 : 10
-i#29 : 3
-%v#30 : 3
-i#34 : 3
-i#38 : [0, 3]
-$%loop#37 : 29
+x#9 : 2
+y#10 : 2
+i#12 : 3
+z#13 : 5
+x#14 : 10
+w#15 : 12
+x#21 : 10
+%v#22 : 10
+i#30 : 3
+%v#31 : 3
+i#35 : 3
+i#39 : [0, 3]
+$%loop#38 : 29
 [exit 0]
 
 $ diva rust cert --check effect_in_expr.rs

@@ -153,6 +153,13 @@ structure Struct where
 structure Local where
   name : String
   ty : CType
+  /-- For an `int` local declared without a value, and maybe not set since: the name of
+      the boolean `%set_x`, which says if `x` has a value. Each read of `x` checks it. -/
+  flag : Option String := none
+
+/-- The names in the core language of the locals `ls`, each followed by its flag. -/
+def Local.names (ls : List Local) : List String :=
+  ls.flatMap fun l => l.name :: l.flag.toList
 
 /-- The checks of operations that C defines but that are often bugs. Off by default. -/
 structure Checks where
@@ -406,6 +413,17 @@ def deref (t : Json) (x : String) : Src.LExpr :=
   let r : Src.LExpr := ⟨.var x, .leaf (span t)⟩
   node t (.deref r.expr) [r]
 
+/-- The value of the local `l`, read at `t`. A local with a flag (`Local.flag`) is read with
+    the check that it has a value: `let %uninit = assert %set_x in x`. -/
+def readLocal (t : Json) (l : Local) : Src.LExpr :=
+  let x : Src.LExpr := ⟨.var l.name, .leaf (span t)⟩
+  match l.flag with
+  | some f =>
+    let c : Src.LExpr := ⟨.var f, .leaf (span t)⟩
+    let check := node t (.assert c.expr) [c]
+    node t (.letin Var.uninit.name check.expr x.expr) [check, x]
+  | none => x
+
 /-! ## Structs
 
 A struct is the record of its fields: `{1, 2}` is `{1; 2}`, and `p.y = v;` is
@@ -509,8 +527,8 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     let (i, _) ← member? env t
     return fieldOf t (← sexpr env a) i
   | "DeclRefExpr", [] =>
-    match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
-    | some x => return ⟨.var x, .leaf (span t)⟩
+    match (refId? t).bind (List.lookup · env.locals) with
+    | some l => return readLocal t l
     | none =>
       match globalRef? env t with
       | some x => return deref t x
@@ -712,11 +730,11 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
 def letin (t : Json) (x : String) (e rest : Src.LExpr) : Src.LExpr :=
   node t (.letin x e.expr rest.expr) [e, rest]
 
-/-- The name of the local that `t` refers to (`DeclRefExpr`), with the casts of clang
-    around it. -/
-partial def local? (env : Env) (t : Json) : Option String :=
+/-- The local that `t` refers to (`DeclRefExpr`), with the id of its declaration, and with
+    the casts of clang around it. -/
+partial def local? (env : Env) (t : Json) : Option (DeclId × Local) :=
   match kind t, inner t with
-  | "DeclRefExpr", [] => ((refId? t).bind (List.lookup · env.locals)).map (·.name)
+  | "DeclRefExpr", [] => (refId? t).bind fun id => (env.locals.lookup id).map (id, ·)
   | "ParenExpr", [a] => local? env a
   | _, _ => none
 
@@ -734,8 +752,18 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
   let assign (l : Json) (f : Src.LExpr → Src.LExpr) : S Src.LExpr := do
     let (l, fs) ← memberPath env l
     let f := setPath t f fs
-    if let some x := local? env l then
-      return letin t x (f ⟨.var x, .leaf (span t)⟩) (← k env)
+    if let some (id, x) := local? env l then
+      -- the value before, read with its check if `x` has a flag
+      let before := if x.flag.isSome then readLocal l x else ⟨.var x.name, .leaf (span t)⟩
+      let rest ← match x.flag with
+        | some flag =>
+          -- `x` has a value from here on: its flag is `true`, and the reads after this
+          -- don't check it
+          let locals := env.locals.map fun (i, l) => if i == id then (i, { l with flag := none }) else (i, l)
+          let env' := { env with locals }
+          pure (letin t flag (bool t true) (← k env'))
+        | none => k env
+      return letin t x.name (f before) rest
     if let some x := globalRef? env l then
       let r : Src.LExpr := ⟨.var x, .leaf (span l)⟩
       let v := f (deref l x)
@@ -807,8 +835,9 @@ def array (env : Env) (d : Json) (y : String) (n : Nat) (rest : Src.LExpr) : M S
   let zero := int d 0
   return letin d y (node d (.alloc 0 n.expr zero.expr) [n, zero]) writes
 
-/-- The locals declared by `ds` (`int x = e, y;`, `int a[3] = {1, 2};`), then `k`. A local
-    without a value is `0`: reading it is undefined behaviour in C (not reported yet). An
+/-- The locals declared by `ds` (`int x = e, y;`, `int a[3] = {1, 2};`), then `k`. An `int`
+    local without a value has a flag (`Local.flag`): reading it before it is set fails, as
+    it is undefined behaviour in C. A struct without a value is zeros (not checked yet). An
     array `int a[n]` is `Array.make n 0`, and its first elements are those of `{1, 2}`. -/
 def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr := do
   match ds with
@@ -820,21 +849,25 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
     let y ← fresh x
     match env.typeOf? d with
     | some (.array (some n)) =>
-      let env' := { env with locals := (id, ⟨y, .array (some n)⟩) :: env.locals }
+      let env' := { env with locals := (id, { name := y, ty := .array (some n) }) :: env.locals }
       array env d y n (← decls env' ds k)
     -- a struct: the value of the declaration, or zeros
     | some (.struct s) =>
-      let rest ← decls { env with locals := (id, ⟨y, .struct s⟩) :: env.locals } ds k
+      let rest ← decls { env with locals := (id, { name := y, ty := .struct s }) :: env.locals } ds k
       let e ← match inner d with
         | [e] => sexpr env e
         | _ => zeroOf env d (.struct s)
       return letin d y e rest
     | some (.int ty) =>
-      let rest ← decls { env with locals := (id, ⟨y, .int ty⟩) :: env.locals } ds k
-      let e ← match inner d with
-        | [e] => expr env e
-        | _ => pure (int d 0)
-      return letin d y e rest
+      match inner d with
+      | [e] =>
+        let rest ← decls { env with locals := (id, ⟨y, .int ty, none⟩) :: env.locals } ds k
+        return letin d y (← expr env e) rest
+      -- no value: `x` is `0`, and its flag `%set_x` is `false` until `x` is set
+      | _ =>
+        let flag ← fresh ("%set_" ++ y)
+        let rest ← decls { env with locals := (id, ⟨y, .int ty, some flag⟩) :: env.locals } ds k
+        return letin d flag (bool d false) (letin d y (int d 0) rest)
     | _ => unsupported d s!"the type `{qualType d}`"
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
@@ -886,14 +919,17 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
   let call := args.foldl (fun f a => ⟨.app f.expr a.expr, .node sp [f.loc, a.loc]⟩) (var k)
   return (k, fn, call)
 
-/-- A recursive function `%loop` of the locals `xs`, and its call `%loop x y`. The types of
+/-- A recursive function `%loop` of the locals `xs` and of their flags, and its call `%loop x y`. The types of
     its parameters are recorded. -/
 def recCall (env : Env) (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
-  let tys := if ls.isEmpty then [Ty.unit] else ls.map fun l => match l.ty with
-    | .array _ => .machine .int32
-    | ty => (valueTy env ty).getD .any
-  let xs := ls.map (·.name)
+  -- a flag (`Local.flag`) is a boolean
+  let tys := if ls.isEmpty then [Ty.unit] else ls.flatMap fun l =>
+    let ty := match l.ty with
+      | .array _ => .machine .int32
+      | ty => (valueTy env ty).getD .any
+    ty :: l.flag.toList.map fun _ => .bool
+  let xs := Local.names ls
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
   let args := if xs.isEmpty then [⟨.unit, .leaf (span t)⟩] else xs.map var
@@ -953,7 +989,7 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S Sr
   | "ReturnStmt", [] => do let _ ← k env; return ⟨.unit, .leaf (span s)⟩
   -- `if`: both branches end with the call of the join point of the code after the `if`
   | "IfStmt", c :: t :: e =>
-    let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2.name)
+    let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2) |> Local.names
     if !hasJump s then ifValues env s c t e.head? xs k else
     -- A branch that always jumps never reaches the code after the `if`. If only one branch
     -- reaches that code, the code goes at the end of that branch, without a join point.
@@ -1034,7 +1070,7 @@ partial def ifValues (env : Env) (s c t : Json) (e : Option Json) (xs : List Str
 partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Option Json)
     (k : Env → S Src.LExpr) : S Src.LExpr := do
   let ls := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
-  let xs := ls.map (·.name)
+  let xs := Local.names ls
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall env s ls
   invariantsOf env s ln
@@ -1051,7 +1087,7 @@ partial def loop (s : Json) (env : Env) (c : Option Json) (b : Json) (inc : Opti
     to the test. -/
 partial def doLoop (s : Json) (env : Env) (b c : Json) (k : Env → S Src.LExpr) : S Src.LExpr := do
   let ls := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2)
-  let xs := ls.map (·.name)
+  let xs := Local.names ls
   let (kn, kfn, exit) ← join s xs (← k env)
   let (ln, again) ← recCall env s ls
   invariantsOf env s ln
@@ -1072,7 +1108,7 @@ partial def switchStmt (jumps : Option Jumps) (env : Env) (s c b : Json)
     | (_, next) :: _, some last => if alwaysJumps last then (ls, ss) :: after else (ls, ss ++ next) :: after
     | (_, next) :: _, none => (ls, next) :: after
     | [], _ => [(ls, ss)]
-  let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2.name)
+  let xs := env.locals.filter (fun (id, _) => (assigned s).contains id) |>.map (·.2) |> Local.names
   let (kn, fn, call) ← join s xs (← k env)
   let tag ← fresh "%switch"
   let tagVar : Src.LExpr := ⟨.var tag, .leaf (span c)⟩
@@ -1515,7 +1551,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
         continue
       match globals.typeOf? d with
       | some (.array (some n)) =>
-        globals := { globals with locals := (relocateId n id, ⟨x, .array (some n)⟩) :: globals.locals }
+        globals := { globals with locals := (relocateId n id, { name := x, ty := .array (some n) }) :: globals.locals }
       | some (.int _) => globals := { globals with refs := (relocateId n id, x) :: globals.refs }
       | _ => pure ()
   for (base, d) in decls do
@@ -1563,7 +1599,7 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       | some (.array (some n)) =>
         let e ← array {} d x n ⟨.var x, .leaf (span d)⟩
         vars := vars.push (x, Item.decl (.val x e.expr) none {}, e.loc)
-        globals := { globals with locals := (id, ⟨x, .array (some n)⟩) :: globals.locals }
+        globals := { globals with locals := (id, { name := x, ty := .array (some n) }) :: globals.locals }
       -- an integer: a ref
       | some (.int ty) =>
         let v ← match inner d with

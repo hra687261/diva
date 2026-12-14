@@ -17,7 +17,7 @@ $ diva go opt overflow.go
 [exit 0]
 
 $ diva go hints overflow.go
-x#7 : 127
+x#8 : 127
 [exit 0]
 
 $ diva go cert --check overflow.go

@@ -11,8 +11,8 @@ $ diva c opt narrow_sides.c
 [exit 0]
 
 $ diva c hints narrow_sides.c
-x#7 : 3
-d#11 : -3
+x#8 : 3
+d#12 : -3
 [exit 0]
 
 $ diva c cert --check narrow_sides.c

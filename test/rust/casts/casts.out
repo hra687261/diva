@@ -15,13 +15,13 @@ $ diva rust opt casts.rs
 [exit 0]
 
 $ diva rust hints casts.rs
-a#7 : 200
-a#9 : 300
-a#9 : -1
-a#11 : 200
-a#11 : -129
-a#14 : -1
-a#16 : 50
+a#8 : 200
+a#10 : 300
+a#10 : -1
+a#12 : 200
+a#12 : -129
+a#15 : -1
+a#17 : 50
 [exit 0]
 
 $ diva rust cert --check casts.rs

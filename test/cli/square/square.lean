@@ -6,11 +6,11 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letin ⟨8, "square"⟩ (.lam ⟨7, "x"⟩ (.binop .mul (.var ⟨7, "x"⟩) (.var ⟨7, "x"⟩))) (.app (.var ⟨8, "square"⟩) (.int 3)))
+  (.letin ⟨9, "square"⟩ (.lam ⟨8, "x"⟩ (.binop .mul (.var ⟨8, "x"⟩) (.var ⟨8, "x"⟩))) (.app (.var ⟨9, "square"⟩) (.int 3)))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨7, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+  (.param ⟨8, "x"⟩, { int := (.ofItv (.range (.fin 3) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

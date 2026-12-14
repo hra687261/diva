@@ -7,66 +7,66 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let inc x = ...`, with its contract. -/
-def inc₉_fn : RecFun where
-  name := ⟨9, "inc"⟩
+def inc₁₀_fn : RecFun where
+  name := ⟨10, "inc"⟩
   recursive := false
-  x := ⟨7, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨7, "x"⟩) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  x := ⟨8, "x"⟩
+  body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨8, "x"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ (isSInt32 x₇) ∧ ((0 ≤ x₇) ∧ (x₇ < 100))
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt32 x₈) ∧ ((0 ≤ x₈) ∧ (x₈ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₇ : Int) (result₁₀ : Int), arg0 = .int x₇ ∧ res = .int result₁₀ ∧ (isSInt32 result₁₀) ∧ (result₁₀ = (x₇ + 1))
+      | [arg0], _, res, _ => ∃ (x₈ : Int) (result₁₁ : Int), arg0 = .int x₈ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁) ∧ (result₁₁ = (x₈ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inc`. If the proof fails, write one by hand. -/
-theorem inc₉_body : inc₉_fn.BodyOk .none [inc₉_fn] := by
-  intro va μ ⟨x₇, hva, hpre⟩
+theorem inc₁₀_body : inc₁₀_fn.BodyOk .none [inc₁₀_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [inc₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem inc₉_correct : inc₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inc₉_fn]) (.cons .nil inc₉_body) (by simp)
+theorem inc₁₀_correct : inc₁₀_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [inc₁₀_fn]) (.cons .nil inc₁₀_body) (by simp)
 
 /-- `let next x = ...`, with its contract. -/
-def next₁₂_fn : RecFun where
-  name := ⟨12, "next"⟩
+def next₁₃_fn : RecFun where
+  name := ⟨13, "next"⟩
   recursive := false
-  x := ⟨11, "x"⟩
-  body := (.app (.var ⟨9, "inc"⟩) (.var ⟨11, "x"⟩))
-  ρ := [(⟨9, "inc"⟩, inc₉_fn.clos)]
+  x := ⟨12, "x"⟩
+  body := (.app (.var ⟨10, "inc"⟩) (.var ⟨12, "x"⟩))
+  ρ := [(⟨10, "inc"⟩, inc₁₀_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₁ : Int), arg0 = .int x₁₁ ∧ (isSInt32 x₁₁) ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 100))
+      | [arg0], _ => ∃ (x₁₂ : Int), arg0 = .int x₁₂ ∧ (isSInt32 x₁₂) ∧ ((0 ≤ x₁₂) ∧ (x₁₂ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₁ : Int) (result₁₃ : Int), arg0 = .int x₁₁ ∧ res = .int result₁₃ ∧ (isSInt32 result₁₃) ∧ (result₁₃ = (x₁₁ + 1))
+      | [arg0], _, res, _ => ∃ (x₁₂ : Int) (result₁₄ : Int), arg0 = .int x₁₂ ∧ res = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ = (x₁₂ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
-theorem next₁₂_body : next₁₂_fn.BodyOk .none [next₁₂_fn, inc₉_fn] := by
-  intro va μ ⟨x₁₁, hva, hpre⟩
+theorem next₁₃_body : next₁₃_fn.BodyOk .none [next₁₃_fn, inc₁₀_fn] := by
+  intro va μ ⟨x₁₂, hva, hpre⟩
   subst hva
-  simp [next₁₂_fn, inc₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [next₁₃_fn, inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem next₁₂_correct : next₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [next₁₂_fn, inc₉_fn]) (.cons (.cons .nil inc₉_body) next₁₂_body) (by simp)
+theorem next₁₃_correct : next₁₃_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [next₁₃_fn, inc₁₀_fn]) (.cons (.cons .nil inc₁₀_body) next₁₃_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(next 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [next₁₂_fn, inc₉_fn] (.app (.var ⟨12, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨12, "next"⟩, next₁₂_fn.clos), (⟨9, "inc"⟩, inc₉_fn.clos)] μ := by
-  simp [next₁₂_fn, inc₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [next₁₃_fn, inc₁₀_fn] (.app (.var ⟨13, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "next"⟩, next₁₃_fn.clos), (⟨10, "inc"⟩, inc₁₀_fn.clos)] μ := by
+  simp [next₁₃_fn, inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(next 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨12, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨12, "next"⟩, next₁₂_fn.clos), (⟨9, "inc"⟩, inc₉_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [next₁₂_fn, inc₉_fn]) (.cons (.cons .nil inc₉_body) next₁₂_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨13, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "next"⟩, next₁₃_fn.clos), (⟨10, "inc"⟩, inc₁₀_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [next₁₃_fn, inc₁₀_fn]) (.cons (.cons .nil inc₁₀_body) next₁₃_body) (top1_wp μ)

@@ -70,8 +70,12 @@ def result : Var := ⟨5, "result"⟩
     (`C.body`). -/
 def noReturn : Var := ⟨6, "%noReturn"⟩
 
+/-- The name of the `let` of the check that the C frontend adds where a local declared
+    without a value is read: `let %uninit = assert %set_x in x` (`C.Local.flag`). -/
+def uninit : Var := ⟨7, "%uninit"⟩
+
 /-- The names above. The frontend gives the other names the ids from `firstId` on. -/
-def reserved : List Var := [wild, requires, rem, call, overflow, result, noReturn]
+def reserved : List Var := [wild, requires, rem, call, overflow, result, noReturn, uninit]
 
 /-- The first id that the frontend gives to a name of the program. -/
 def firstId : Nat := reserved.length

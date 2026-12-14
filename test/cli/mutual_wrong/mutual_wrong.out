@@ -11,10 +11,10 @@ $ diva opt mutual_wrong.ml
 [exit 0]
 
 $ diva hints mutual_wrong.ml
-n#9 : ⊥
-$ping#7 : ⊥
-n#11 : ⊥
-$pong#8 : ⊥
+n#10 : ⊥
+$ping#8 : ⊥
+n#12 : ⊥
+$pong#9 : ⊥
 [exit 0]
 
 $ diva cert --check mutual_wrong.ml
@@ -37,7 +37,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ 1
   2*a - b ≥ 2
 where
- a := n₁₁
+ a := n₁₂
  b := m✝
 [exit 1]
 
