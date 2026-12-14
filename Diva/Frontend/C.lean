@@ -153,8 +153,9 @@ structure Struct where
 structure Local where
   name : String
   ty : CType
-  /-- For an `int` local declared without a value, and maybe not set since: the name of
-      the boolean `%set_x`, which says if `x` has a value. Each read of `x` checks it. -/
+  /-- For an `int` or struct local declared without a value, and maybe not set since: the
+      name of its flag `%set_x`, which says if `x` has a value. For a struct, it is the
+      struct of the flags of its fields. Each read of `x` checks it. -/
   flag : Option String := none
 
 /-- The names in the core language of the locals `ls`, each followed by its flag. -/
@@ -413,15 +414,18 @@ def deref (t : Json) (x : String) : Src.LExpr :=
   let r : Src.LExpr := ⟨.var x, .leaf (span t)⟩
   node t (.deref r.expr) [r]
 
-/-- The value of the local `l`, read at `t`. A local with a flag (`Local.flag`) is read with
-    the check that it has a value: `let %uninit = assert %set_x in x`. -/
+/-- `let %uninit = assert c in v`, at `t`: the read `v` of a local that may not be set
+    (`Local.flag`), with the check `c` that it is. -/
+def checkedRead (t : Json) (c v : Src.LExpr) : Src.LExpr :=
+  let check := node t (.assert c.expr) [c]
+  node t (.letin Var.uninit.name check.expr v.expr) [check, v]
+
+/-- The value of the `int` local `l`, read at `t`. A local with a flag (`Local.flag`) is
+    read with the check that it has a value: `let %uninit = assert %set_x in x`. -/
 def readLocal (t : Json) (l : Local) : Src.LExpr :=
   let x : Src.LExpr := ⟨.var l.name, .leaf (span t)⟩
   match l.flag with
-  | some f =>
-    let c : Src.LExpr := ⟨.var f, .leaf (span t)⟩
-    let check := node t (.assert c.expr) [c]
-    node t (.letin Var.uninit.name check.expr x.expr) [check, x]
+  | some f => checkedRead t ⟨.var f, .leaf (span t)⟩ x
   | none => x
 
 /-! ## Structs
@@ -501,6 +505,54 @@ def setPath (t : Json) (f : Src.LExpr → Src.LExpr) : List (Nat × Nat) → Src
       let w := f (fieldOf t s i)
       node t (.setField s.expr i w.expr) [s, w]) fs v
 
+/-- `v.a.b`, for the fields `fs` of `memberPath`. -/
+def pathOf (t : Json) (v : Src.LExpr) (fs : List (Nat × Nat)) : Src.LExpr :=
+  fs.reverse.foldl (fun w (i, _) => fieldOf t w i) v
+
+/-- The flags of a value of type `ty` (`Local.flag`), each `b`: a boolean, or for a
+    struct the struct of the flags of its fields. -/
+partial def flagsOf (env : Env) (t : Json) (b : Bool) : CType → M Src.LExpr
+  | .int _ => return bool t b
+  | .struct id => match env.structs.lookup id with
+    | some s => return struct t (← s.fields.mapM fun f => match f.ty with
+      | some ty => flagsOf env t b ty
+      | none => unsupported t s!"the type of the field `{f.name}`")
+    | none => unsupported t "this struct"
+  | _ => unsupported t "a value of this type (only integers and structs)"
+
+/-- The condition that all the flags `f` of a value of type `ty` hold: the value is set.
+    For a struct, it is `f.0 && f.1 && ...`. -/
+partial def allSet (env : Env) (t : Json) (f : Src.LExpr) : CType → M Src.LExpr
+  | .int _ => return f
+  | .struct id => match env.structs.lookup id with
+    | some s => do
+      let cs ← s.fields.zipIdx.mapM fun (fd, i) => match fd.ty with
+        | some ty => allSet env t (fieldOf t f i) ty
+        | none => unsupported t s!"the type of the field `{fd.name}`"
+      return match cs.reverse with
+        | [] => bool t true
+        | c :: rest => rest.foldl (fun r a => ite t a r (bool t false)) c
+    | none => unsupported t "this struct"
+  | _ => unsupported t "a value of this type (only integers and structs)"
+
+/-- The type of the flags of a value of type `ty`: a boolean, or a record of flags. -/
+partial def flagTy (env : Env) : CType → Src.Ty
+  | .struct id => match env.structs.lookup id with
+    | some s => .record (s.fields.map fun f => (f.ty.map (flagTy env)).getD .any)
+    | none => .any
+  | _ => .bool
+
+/-- The read `t` of `x.a.b`, or of `x`, where `x` is a struct local with a flag
+    (`Local.flag`), with the check that `x.a.b` is set. `none` for another read. -/
+def flaggedMember? (env : Env) (t : Json) : M (Option Src.LExpr) := do
+  let (root, fs) ← memberPath env t
+  unless kind root == "DeclRefExpr" do return none
+  let some x := (refId? root).bind (List.lookup · env.locals) | return none
+  let some f := x.flag | return none
+  let some ty := env.typeOf? t | return none
+  let c ← allSet env t (pathOf t ⟨.var f, .leaf (span root)⟩ fs) ty
+  return some (checkedRead t c (pathOf t ⟨.var x.name, .leaf (span root)⟩ fs))
+
 mutual
 
 /-- The expression `t`, of type `int` or `unsigned int`. `env` gives the names in scope. -/
@@ -524,6 +576,7 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
   | "ConstantExpr", [a] => expr env a
   -- `e.a`, a field of the struct `e`
   | "MemberExpr", [a] =>
+    if let some r ← flaggedMember? env t then return r
     let (i, _) ← member? env t
     return fieldOf t (← sexpr env a) i
   | "DeclRefExpr", [] =>
@@ -606,10 +659,12 @@ partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
     | some "LValueToRValue" | some "NoOp" => sexpr env a
     | _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
   | "DeclRefExpr", [] =>
+    if let some r ← flaggedMember? env t then return r
     match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
     | some x => return ⟨.var x, .leaf (span t)⟩
     | none => unsupported t "this struct (only a local or a parameter)"
   | "MemberExpr", [a] =>
+    if let some r ← flaggedMember? env t then return r
     let (i, _) ← member? env t
     return fieldOf t (← sexpr env a) i
   | "CallExpr", _ => call env t
@@ -750,20 +805,26 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
   -- is `(let %i = i in a.(%i) <- f a.(%i)); ...`: `i` is computed once.
   -- `x.a.b = v` gives `x` a new struct
   let assign (l : Json) (f : Src.LExpr → Src.LExpr) : S Src.LExpr := do
+    let lhs := l
     let (l, fs) ← memberPath env l
-    let f := setPath t f fs
     if let some (id, x) := local? env l then
-      -- the value before, read with its check if `x` has a flag
-      let before := if x.flag.isSome then readLocal l x else ⟨.var x.name, .leaf (span t)⟩
-      let rest ← match x.flag with
-        | some flag =>
-          -- `x` has a value from here on: its flag is `true`, and the reads after this
-          -- don't check it
-          let locals := env.locals.map fun (i, l) => if i == id then (i, { l with flag := none }) else (i, l)
-          let env' := { env with locals }
-          pure (letin t flag (bool t true) (← k env'))
-        | none => k env
-      return letin t x.name (f before) rest
+      let xv : Src.LExpr := ⟨.var x.name, .leaf (span t)⟩
+      match x.flag, env.typeOf? lhs with
+      | some flag, some ty =>
+        let fv : Src.LExpr := ⟨.var flag, .leaf (span l)⟩
+        -- the value before, read with the check that it is set
+        let c ← allSet env lhs (pathOf lhs fv fs) ty
+        let v := setPath t (fun old => f (checkedRead lhs c old)) fs xv
+        -- `x.a.b` has a value from here on: its flags are `true`
+        let set ← flagsOf env t true ty
+        let flags := setPath t (fun _ => set) fs fv
+        -- after `x = e`, all of `x` is set: the reads after this don't check it
+        let env' := if !fs.isEmpty then env else
+          { env with locals := env.locals.map fun (i, y) =>
+              if i == id then (i, { y with flag := none }) else (i, y) }
+        return letin t x.name v (letin t flag flags (← k env'))
+      | _, _ => return letin t x.name (setPath t f fs xv) (← k env)
+    let f := setPath t f fs
     if let some x := globalRef? env l then
       let r : Src.LExpr := ⟨.var x, .leaf (span l)⟩
       let v := f (deref l x)
@@ -851,13 +912,16 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
     | some (.array (some n)) =>
       let env' := { env with locals := (id, { name := y, ty := .array (some n) }) :: env.locals }
       array env d y n (← decls env' ds k)
-    -- a struct: the value of the declaration, or zeros
+    -- a struct: the value of the declaration, or zeros with the flags `false`
     | some (.struct s) =>
-      let rest ← decls { env with locals := (id, { name := y, ty := .struct s }) :: env.locals } ds k
-      let e ← match inner d with
-        | [e] => sexpr env e
-        | _ => zeroOf env d (.struct s)
-      return letin d y e rest
+      match inner d with
+      | [e] =>
+        let rest ← decls { env with locals := (id, { name := y, ty := .struct s }) :: env.locals } ds k
+        return letin d y (← sexpr env e) rest
+      | _ =>
+        let flag ← fresh ("%set_" ++ y)
+        let rest ← decls { env with locals := (id, ⟨y, .struct s, some flag⟩) :: env.locals } ds k
+        return letin d flag (← flagsOf env d false (.struct s)) (letin d y (← zeroOf env d (.struct s)) rest)
     | some (.int ty) =>
       match inner d with
       | [e] =>
@@ -923,12 +987,12 @@ def join (t : Json) (xs : List String) (rest : Src.LExpr) : S (String × Src.LEx
     its parameters are recorded. -/
 def recCall (env : Env) (t : Json) (ls : List Local) : S (String × Src.LExpr) := do
   let ln ← fresh "%loop"
-  -- a flag (`Local.flag`) is a boolean
+  -- a flag (`Local.flag`) is a boolean, or a record of them for a struct
   let tys := if ls.isEmpty then [Ty.unit] else ls.flatMap fun l =>
     let ty := match l.ty with
       | .array _ => .machine .int32
       | ty => (valueTy env ty).getD .any
-    ty :: l.flag.toList.map fun _ => .bool
+    ty :: l.flag.toList.map fun _ => flagTy env l.ty
   let xs := Local.names ls
   modify fun st => { st with loopTypes := st.loopTypes ++ [(ln, tys)] }
   let var (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩

@@ -28,4 +28,31 @@ int k(int n) {
   return s;
 }
 
-int main(void) { return g(0) + h(3) + k(2) + f(0); }
+struct point { int x; int y; };
+
+int norm1(struct point p) { return p.x + p.y; }
+
+// A struct has one flag per field. Both fields are set before `p` is passed whole.
+int full(void) {
+  struct point p;
+  p.x = 1;
+  p.y = 2;
+  return norm1(p);
+}
+
+// `p.y` is never set.
+int half(void) {
+  struct point p;
+  p.x = 1;
+  return p.x + p.y;
+}
+
+// `q = p` copies all of `p`, so all its fields must be set. C only fails on reading `p.y`.
+int copy(void) {
+  struct point p, q;
+  p.x = 3;
+  q = p;
+  return q.x;
+}
+
+int main(void) { return g(0) + h(3) + k(2) + full() + f(0) + half() + copy(); }

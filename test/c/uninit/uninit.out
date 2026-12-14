@@ -6,10 +6,16 @@ $ diva c analyze uninit.c
 uninit.c:6:10-10: `x` may be read before it is set (in the call `f(0)`)
     6 |   return x;
       |          ^
+uninit.c:47:16-18: `p.y` may be read before it is set (in the call `half()`)
+   47 |   return p.x + p.y;
+      |                ^^^
+uninit.c:54:7-7: `p` may be read before it is set (in the call `copy()`)
+   54 |   q = p;
+      |       ^
 [exit 1]
 
 $ diva c opt uninit.c
-(let f = (fun c -> (let x = (if (c <> 0) then 1 else 0) in (let %set_x = (if (c <> 0) then true else false) in (let x = x in (let %set_x = %set_x in (let %uninit = (assert %set_x) in x)))))) in (let g = (fun c -> (let x = (if (c > 0) then 1 else 2) in (let %set_x = (if (c > 0) then true else true) in (let x = x in x)))) in (let h = (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let k = (fun n -> (let %join = (fun i -> (fun s -> (fun %set_s -> (let %uninit = (assert %set_s) in s)))) in (let rec %loop i = (fun s -> (fun %set_s -> (if (i < n) then (let s = i in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (((%loop i) s) true))) else (((%join i) s) %set_s)))) in (((%loop 0) 0) false)))) in (let %r = ((let %r = ((let %r = ((g 0) + (h 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (k 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (f 0)) in %r)))))
+(let f = (fun c -> (let x = (if (c <> 0) then 1 else 0) in (let %set_x = (if (c <> 0) then true else false) in (let x = x in (let %set_x = %set_x in (let %uninit = (assert %set_x) in x)))))) in (let g = (fun c -> (let x = (if (c > 0) then 1 else 2) in (let %set_x = (if (c > 0) then true else true) in (let x = x in x)))) in (let h = (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let k = (fun n -> (let %join = (fun i -> (fun s -> (fun %set_s -> (let %uninit = (assert %set_s) in s)))) in (let rec %loop i = (fun s -> (fun %set_s -> (if (i < n) then (let s = i in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (((%loop i) s) true))) else (((%join i) s) %set_s)))) in (((%loop 0) 0) false)))) in (let norm1 = (fun p -> (let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let full = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 1} in (let p = {p with 1 = 2} in (norm1 p))))) in (let half = (fun _ -> (let %r = (1 + (let %uninit = (assert false) in 0)) in 1)) in (let copy = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 3} in (let q = (let %uninit = (assert false) in p) in 3)))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((g 0) + (h 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (k 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (full ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (f 0)) in %r) + (half ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (copy ())) in (let _ = (assert (%r <= 2147483647)) in %r))))))))))
 [exit 0]
 
 $ diva c hints uninit.c
@@ -29,6 +35,10 @@ i#54 : [0, 2]
 $%loop#53 : [0, 1]
 s#55 : [0, 1]
 %set_s#56 : bool
+p#62 : {1; 2}
+_#65 : ()
+_#73 : ()
+_#80 : ()
 [exit 0]
 
 $ diva c cert --check uninit.c
