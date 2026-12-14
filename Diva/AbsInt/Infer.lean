@@ -81,7 +81,7 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
     -- the code after `e1` first: its calls give the contexts of the parameters of `e1`, if
     -- `e1` is a function. `e1` is then analyzed in these contexts. The state as in `aevalM`.
     let μ₁ := μ.first ext x e1 e2 σ
-    let μ₂ := if ext then (storeM true ext H μ₁ σ e1).guard ext e2 else μ
+    let μ₂ := if ext then ((storeM true ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ
     let after := ((σ.afterAssert e1).map fun σ' =>
       claims ext H μ₂ ov ((x, callee C e1) :: C) ((x, aevalM true ext H μ₁ σ e1) :: σ') e2).getD []
     let found := (lamParams e1).filterMap fun p =>
@@ -100,7 +100,7 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
     arg ++ claims ext H μ ov C σ f ++ claims ext H μ ov C σ a ++
       -- the current elements, for the hints `entry` of the body called
       (if ext then
-        μ.entryClaims H (.app f a)
+        μ.entryClaims H σ (.app f a)
           ((Expr.app f a).spine.2.flatMap fun b => (aevalM true ext H μ σ b).flat.sites)
        else [])
   | .letrec f x b e2 =>
@@ -304,9 +304,9 @@ partial def Flat.narrow (ts : List Int) (a b : Flat A) : Flat A :=
       | _, _ => none
     args := b.args.filterMap fun (c, y) => (a.args.lookup c).map fun x => (c, x.narrow ts y) }
 
-/-- A key `entry` or `entryAt`. -/
+/-- A key `entry`, `entryAt`, `entryBelow` or `entryShared`. -/
 def HintKey.isEntry : HintKey → Bool
-  | .entry _ _ | .entryAt _ _ _ => true
+  | .entry _ _ | .entryAt _ _ _ | .entryBelow _ _ _ | .entryShared _ _ => true
   | _ => false
 
 /-- Each hint of `H` is in a hint of `H'` with the same key. -/
@@ -397,16 +397,16 @@ partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ :
     calls, gets `bot`. A hint that allows any value (`top`) is left out, because
     a missing hint means `top`, unless its key has other hints (contexts), or is a key
     `entry`: there a missing hint means that the body starts without current elements. A
-    hint `entryAt` equal to the hint `entry` of its site is left out too. -/
+    hint `entryAt` or `entryBelow` equal to the hint `entry` of its site is left out too. -/
 def inferHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := false) :
     Hints A :=
   let K := Keys.of e
   let H₀ := pin fixed (K.keys.map (·, Flat.bot))
   let ts := (constsOf e).eraseDups
   let H := down ext K fixed ts σ e [] (up ext K fixed ts σ e H₀)
-  -- a hint `entryAt` equal to the hint `entry` of its site says nothing more
+  -- a hint `entryAt` or `entryBelow` equal to the hint `entry` of its site says nothing more
   let same (k : HintKey) (a : Flat A) : Bool := match k with
-    | .entryAt x s _ => match H.lookup (.entry x s) with
+    | .entryAt x s _ | .entryBelow x s _ => match H.lookup (.entry x s) with
       | some r => a.leq r && r.leq a
       | none => false
     | _ => false

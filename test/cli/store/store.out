@@ -22,6 +22,7 @@ $%for#4 : ()
 i#13 : [0, 10]
 $%for#12 : ()
 !1 at i#13 : [0, +∞]
+!1.shared at i#13 : true
 [exit 0]
 
 $ diva cert --check store.ml

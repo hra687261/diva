@@ -1,7 +1,7 @@
 /* Local arrays of `int`s, of constant length. `int b[3] = {4, 5}` writes `4` and `5` in the
    first elements, and the last one is `0`, as in C. `int a[n]` has a flag per element: a
-   read before the element is set fails. `analyze` doesn't see that the first loop sets
-   every element of `a`, so it reports the reads after it. */
+   read before the element is set fails. `analyze` sees that the first loop sets every
+   element of `a`. It still reports overflows: it doesn't bound `i * i` in the loop. */
 int main(void) {
   int a[5];
   int b[3] = {4, 5};

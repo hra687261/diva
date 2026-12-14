@@ -235,12 +235,20 @@ inductive HintKey where
   /-- The element `k` of the arrays of site `s` at the start of the function whose last
       parameter is `x`. -/
   | entryAt (x : Var) (s k : Nat)
+  /-- The elements below the index `p` of the arrays of the site `s` when that body starts,
+      for its parameter `p`: those without their own hint `entryAt`. The others have the
+      hint `entry`. -/
+  | entryBelow (x : Var) (s : Nat) (p : Var)
+  /-- `true` if the site `s` may have several arrays when that body starts. Without this
+      hint: one array. -/
+  | entryShared (x : Var) (s : Nat)
   deriving DecidableEq, Repr, Inhabited
 
 /-- The key as `diva hints` prints it: `x#3` for the parameter `x` of id 3, `$f#2` for
     the result of `f`, `!s` for the site `s`, `!s.length` for its lengths, and
     `!s[k] at x#3` for its element `k` when the body of the function with the last
-    parameter `x` starts. -/
+    parameter `x` starts, `!s[<p#4] at x#3` for its elements below `p`, and `!s.shared at x#3`
+    if it may have several arrays. -/
 def HintKey.text : HintKey → String
   | .param x => x.text
   | .result f => "$" ++ f.text
@@ -248,6 +256,8 @@ def HintKey.text : HintKey → String
   | .len s => s!"!{s}.length"
   | .entry x s => s!"!{s} at {x.text}"
   | .entryAt x s k => s!"!{s}[{k}] at {x.text}"
+  | .entryBelow x s p => s!"!{s}[<{p.text}] at {x.text}"
+  | .entryShared x s => s!"!{s}.shared at {x.text}"
 
 instance : ToString HintKey := ⟨HintKey.text⟩
 
@@ -372,9 +382,11 @@ def fitsAt [NumDomain A] (H : Hints A) (ss : List Nat) (v : AVal A) : Bool :=
 
 Along the code, `AState` keeps the current elements of some sites. A read gives them,
 else the hint `!s`. A write at a constant index of a single array replaces the element.
-Other writes add the value. The elements are dropped after a call and in `Expr.mixed`
-code. A function only called with all its arguments starts with its hints `entry`, which
-`mayFailM` checks at each call. -/
+A write at the end of a segment (the elements below an index `x + d`, as in FunArray,
+Cousot, Cousot and Logozzo, POPL 2011) makes it grow by one. Other writes add the value.
+The elements are dropped after a call and in `Expr.mixed` code. A function only called
+with all its arguments starts with its hints `entry`, which `mayFailM` checks at each
+call. -/
 
 /-- The parameters of the nested `fun`s at the start of `b`.
     For `fun y -> fun z -> e` it gives `[y, z]`. If `b` is not a `fun`, it gives `[]`. -/
@@ -430,39 +442,77 @@ partial def Flat.mentions [NumDomain A] (s : Nat) (a : Flat A) : Bool :=
 
 /-- The current elements of the arrays of a site. -/
 structure Contents (A : Type) where
-  /-- The elements without their own value in `elems`. -/
+  /-- The elements without their own value in `elems`, and not below the end of `below`. -/
   rest : Flat A
   /-- The element `k`, for each `(k, v)`. -/
   elems : List (Nat × Flat A) := []
+  /-- `some (x, d, v)`: if `x` is an integer, the elements below the index `x + d`, without
+      their own value in `elems`, are in `v`. Else an element may be in `v` or `rest`. A loop
+      that sets the elements in order makes it grow. -/
+  below : Option (Var × Int × Flat A) := none
   /-- The site has a single array, so a write changes only that array. -/
   single : Bool := false
 
 namespace Contents
 variable [NumDomain A]
 
-/-- The element `k`. -/
-def elem (c : Contents A) (k : Nat) : Flat A := (c.elems.lookup k).getD c.rest
+/-- The value of the elements below the end of `below`, `bot` if there is none. -/
+def low (c : Contents A) : Flat A := (c.below.map (·.2.2)).getD Flat.bot
+
+/-- The element `k`, whatever the end of `below`. -/
+def elem (c : Contents A) (k : Nat) : Flat A := (c.elems.lookup k).getD (c.rest.join c.low)
+
+/-- The element `k`, in the environment `σ`, which gives the end of `below`. -/
+def elemIn (c : Contents A) (σ : AEnv A) (k : Nat) : Flat A :=
+  match c.elems.lookup k, c.below with
+  | some v, _ => v
+  | none, none => c.rest
+  | none, some (x, d, low) =>
+    -- `x` may not be an integer: `below` says nothing
+    if !(σ.get x).within Flat.ints then low.join c.rest
+    else
+      let (lt, ge) := cmpLt (const k) (add (σ.get x).int (const d))
+      (if lt then low else Flat.bot).join (if ge then c.rest else Flat.bot)
 
 /-- The elements with their own value. -/
 def idx (c : Contents A) : List Nat := c.elems.map (·.1)
 
+/-- The elements with their own value whose index may be in `i`. -/
+def elemsAt (c : Contents A) (i : A) : Flat A :=
+  c.elems.foldl (init := Flat.bot) fun acc (k, v) =>
+    if (cmpEq (const k) i).1 then acc.join v else acc
+
 /-- `c`, where every element may also be `v`. -/
 def joinAll (c : Contents A) (v : Flat A) : Contents A :=
-  { c with rest := c.rest.join v, elems := c.elems.map fun (k, a) => (k, a.join v) }
+  { c with
+    rest := c.rest.join v
+    elems := c.elems.map fun (k, a) => (k, a.join v)
+    below := c.below.map fun (x, d, low) => (x, d, low.join v) }
 
 /-- Each element may be that of `c` or that of `d`. -/
 def join (c d : Contents A) : Contents A :=
-  { rest := c.rest.join d.rest
+  -- the same `below` in both: kept. Else its elements go to `rest`.
+  let below := match c.below, d.below with
+    | some (x, k, a), some (y, l, b) => if x == y && k == l then some (x, k, a.join b) else none
+    | _, _ => none
+  { rest := if below.isSome then c.rest.join d.rest else (c.rest.join c.low).join (d.rest.join d.low)
     elems := (c.idx ++ d.idx).eraseDups.map fun k => (k, (c.elem k).join (d.elem k))
+    below
     single := c.single && d.single }
-
-/-- Each element of `c` is in that of `d`. -/
-def leq (c d : Contents A) : Bool :=
-  c.rest.leq d.rest && (c.idx ++ d.idx).all fun k => (c.elem k).leq (d.elem k)
 
 /-- `c` may hold an array of the site `s`. -/
 def mentions (c : Contents A) (s : Nat) : Bool :=
-  c.rest.mentions s || c.elems.any (·.2.mentions s)
+  c.rest.mentions s || c.low.mentions s || c.elems.any (·.2.mentions s)
+
+/-- `c`, with `below` dropped where it covers every element: its end, in `σ`, is at least
+    the lengths of the site `s`. -/
+def norm (c : Contents A) (H : Hints A) (σ : AEnv A) (s : Nat) : Contents A :=
+  match c.below with
+  | some (x, d, low) =>
+    if (σ.get x).within Flat.ints && !(cmpLe (H.len s).int (add (σ.get x).int (const d))).2 then
+      { c with rest := low, below := none }
+    else c
+  | none => c
 
 end Contents
 
@@ -473,6 +523,8 @@ structure FnInfo where
   last : Var
   /-- The number of its parameters. -/
   arity : Nat
+  /-- Its parameters. -/
+  params : List Var
   /-- The sites of the arrays that it may reach without its arguments: through its free
       names, or the functions of `AState.fns` it calls. -/
   reach : List Nat
@@ -485,6 +537,8 @@ structure AState (A : Type) where
   store : List (Nat × Contents A) := []
   /-- The functions in scope that are only used in calls with all their arguments. -/
   fns : List (Var × FnInfo) := []
+  /-- `(y, x, d)`: the name `y` is `x + d`. From `let y = x + d`, through `let`s. -/
+  defs : List (Var × Var × Int) := []
 
 namespace AState
 variable [NumDomain A]
@@ -499,6 +553,24 @@ def forget (μ : AState A) : AState A := { μ with store := [] }
 def guard (ext : Bool) (e : Expr) (μ : AState A) : AState A :=
   if ext && e.mixed then μ.forget else μ
 
+/-- `(x, d)` if `e` is `x + d`: a name, plus or minus constants, through `let`s. -/
+def rootOf (μ : AState A) : Expr → Option (Var × Int)
+  | .var y => some ((μ.defs.lookup y).getD (y, 0))
+  | .binop .add a (.int n) => (μ.rootOf a).map fun (y, d) => (y, d + n)
+  | .binop .add (.int n) a => (μ.rootOf a).map fun (y, d) => (y, d + n)
+  | .binop .sub a (.int n) => (μ.rootOf a).map fun (y, d) => (y, d - n)
+  | .letin y e1 e2 =>
+    match μ.rootOf e1 with
+    | some r => { μ with defs := (y, r) :: μ.defs }.rootOf e2
+    | none => μ.rootOf e2
+  | _ => none
+
+/-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`. -/
+def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
+  match μ.rootOf e1 with
+  | some r => { μ with defs := (x, r) :: μ.defs }
+  | none => μ
+
 /-- The current elements of the site `s`, if known. -/
 def get? (μ : AState A) (s : Nat) : Option (Contents A) := μ.store.lookup s
 
@@ -510,36 +582,52 @@ def set (μ : AState A) (s : Nat) (c : Contents A) : AState A :=
 def contents (μ : AState A) (H : Hints A) (s : Nat) : Contents A :=
   (μ.get? s).getD { rest := H.cell s }
 
-/-- The elements of the site `s` that a read at the index `i` may give. -/
-def read (μ : AState A) (H : Hints A) (s : Nat) (i : A) : Flat A :=
+/-- The elements of the site `s` that a read at the index `i`, of value `ai`, may give. -/
+def read (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (i : Expr) (ai : A) : Flat A :=
   match μ.get? s with
   | none => H.cell s
   | some c =>
-    if leq i bot then Flat.bot
-    else match asConst i with
-      | some k => if k < 0 then Flat.bot else c.elem k.toNat
-      | none => c.idx.foldl (fun acc k => acc.join (c.elem k)) c.rest
+    if leq ai bot then Flat.bot
+    else match asConst ai with
+      | some k => if k < 0 then Flat.bot else c.elemIn σ k.toNat
+      | none =>
+        let all := (c.rest.join c.low).join (c.elemsAt ai)
+        match c.below, μ.rootOf i with
+        -- `i` is below the end of `below`
+        | some (x, d, low), some (y, e) => if x == y && e < d then low.join (c.elemsAt ai) else all
+        | _, _ => all
 
-/-- `μ` after writing `v` at the index `i` of an array of one of the sites `ss`. -/
-def write (μ : AState A) (ss : List Nat) (i : A) (v : Flat A) : AState A :=
+/-- `μ` after writing `v` at the index `i`, of value `ai`, of an array of one of the sites
+    `ss`. -/
+def write (μ : AState A) (ss : List Nat) (i : Expr) (ai : A) (v : Flat A) : AState A :=
   -- no index: the write never happens
-  if leq i bot then μ
+  if leq ai bot then μ
   else ss.foldl (init := μ) fun μ s =>
-    match μ.get? s, asConst i with
-    | none, _ => μ
-    | some c, some k =>
-      if k < 0 then μ
-      else
-        -- the only array that the write may change, at the only index
-        let strong := ss.length == 1 && c.single
-        let new := if strong then v else (c.elem k.toNat).join v
-        μ.set s { c with elems := (k.toNat, new) :: c.elems.filter (·.1 != k.toNat) }
-    | some c, none => μ.set s (c.joinAll v)
+    -- the only array that the write may change
+    let one := ss.length == 1
+    match μ.get? s with
+    | none => μ
+    | some c =>
+      -- a write at the end of `below`: it grows by one
+      let atEnd := match c.below, μ.rootOf i with
+        | some (x, d, _), some (y, e) => x == y && e == d
+        | _, _ => false
+      if atEnd && one && c.single then
+        μ.set s { c with
+          below := c.below.map fun (x, d, low) => (x, d + 1, low.join v)
+          elems := c.elems.map fun (k, a) => (k, if (cmpEq (const k) ai).1 then a.join v else a) }
+      else match asConst ai with
+        | some k =>
+          if k < 0 then μ
+          else
+            let new := if one && c.single then v else (c.elem k.toNat).join v
+            μ.set s { c with elems := (k.toNat, new) :: c.elems.filter (·.1 != k.toNat) }
+        | none => μ.set s (c.joinAll v)
 
 /-- `μ` after `Array.make` at the site `s`, with elements `v`, in the environment `σ`. -/
 def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : AState A :=
   let inHints := H.any fun (k, a) => match k with
-    | .cell _ | .entry _ _ | .entryAt _ _ _ => a.mentions s
+    | .cell _ | .entry _ _ | .entryAt _ _ _ | .entryBelow _ _ _ => a.mentions s
     | _ => false
   let fresh := !σ.any (·.2.flat.mentions s) && !inHints && !μ.store.any (·.2.mentions s)
   if fresh then μ.set s { rest := v, single := true }
@@ -552,6 +640,13 @@ def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : A
 def join (μ₁ μ₂ : AState A) : AState A :=
   { μ₁ with store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d) }
 
+/-- The hint `entryBelow` of the site `s` for the body of the function with the last
+    parameter `x`: its parameter and its value. The body starts with the first one. -/
+def entryBelow? (H : Hints A) (x : Var) (s : Nat) : Option (Var × Flat A) :=
+  H.findSome? fun (k, a) => match k with
+    | .entryBelow y t p => if y == x && t == s then some (p, a) else none
+    | _ => none
+
 /-- The hints `entry` of the body of the function with the last parameter `x`: the
     elements of each site at its start. -/
 def entryOf (H : Hints A) (x : Var) : List (Nat × Contents A) :=
@@ -562,7 +657,9 @@ def entryOf (H : Hints A) (x : Var) : List (Nat × Contents A) :=
     (s, { rest := r
           elems := H.filterMap fun (k, a) => match k with
             | .entryAt y t i => if y == x && t == s then some (i, a) else none
-            | _ => none })
+            | _ => none
+          below := (entryBelow? H x s).map fun (p, a) => (p, 0, a)
+          single := (H.lookup (.entryShared x s)).all (!·.tt) })
 
 /-- The state at the start of the function whose last parameter is `x`. If the function
     is in `fns`, the arrays hold the values of its `entry` hints. Otherwise nothing is known
@@ -587,7 +684,8 @@ def direct (ext : Bool) (f : Var) (fn : Expr) (σ : AEnv A) (scopes : List Expr)
         -- the sites of the free names, and those that the functions they call reach
         let reach := (freeNames [] fn).flatMap fun y =>
           (σ.get y).flat.sites ++ ((μ.fns.lookup y).map (·.reach)).getD []
-        { μ with fns := (f, ⟨x, ps.length, reach.eraseDups⟩) :: μ.fns }
+        let info := { last := x, arity := ps.length, params := ps, reach := reach.eraseDups }
+        { μ with fns := (f, info) :: μ.fns }
       else μ
     | none => μ
   else μ
@@ -602,30 +700,58 @@ def callee? (μ : AState A) (e : Expr) : Option FnInfo :=
   | (.var f, args) => (μ.fns.lookup f).filter (·.arity == args.length)
   | _ => none
 
-/-- At the call `e`, the current elements may not be in the hints `entry` of the body
-    that the call starts. -/
-def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (e : Expr) : Bool :=
-  if ext then
-    match μ.callee? e with
-    | some fn => (entryOf H fn.last).any fun (s, c) => !(μ.contents H s).leq c
-    | none => false
-  else false
-
-/-- The claims that the call `e` makes on the `entry` hints of the function it calls: the
-    current elements of each site the function may reach (`FnInfo.reach`, the argument
-    sites `args`) or that already has an `entry` hint. -/
-def entryClaims (μ : AState A) (H : Hints A) (e : Expr) (args : List Nat) :
+/-- The claims that the call `e`, in `σ`, makes on the `entry`, `entryAt`, `entryBelow` and
+    `entryShared` hints of the function it calls, for each site the function may reach
+    (`FnInfo.reach`, the argument sites `args`) or that already has an `entry` hint. -/
+def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : List Nat) :
     List (HintKey × Flat A) :=
   match μ.callee? e with
   | some fn =>
     let x := fn.last
     let old := entryOf H x
     let sites := ((fn.reach ++ args).filter (μ.get? · |>.isSome) ++ old.map (·.1)).eraseDups
+    let pairs := fn.params.zip e.spine.2
     sites.flatMap fun s =>
-      let c := μ.contents H s
+      let c := (μ.contents H s).norm H σ s
       let idx := (c.idx ++ ((old.lookup s).map (·.idx)).getD []).eraseDups
-      (.entry x s, c.rest) :: idx.map fun k => (.entryAt x s k, c.elem k)
+      -- the argument `a` is the end of `below`
+      let atEnd (a : Expr) := match c.below with
+        | some (y, d, _) => μ.rootOf a == some (y, d)
+        | none => false
+      -- the argument `a` is `0` or less
+      let nonPos (a : Expr) := match a, μ.rootOf a with
+        | .int n, _ => decide (n ≤ 0)
+        | _, some (y, d) =>
+          (σ.get y).within Flat.ints && !(cmpLe (add (σ.get y).int (const d)) (const 0)).2
+        | _, none => false
+      let below := pairs.filterMap fun (p, a) =>
+        if atEnd a then some (p, c.low)
+        -- below `0`: no element. This starts the `below` of a loop.
+        else if nonPos a then some (p, Flat.bot)
+        else if (H.lookup (.entryBelow x s p)).isSome then some (p, c.rest.join c.low)
+        else none
+      -- the elements of `below` are below the parameter that the body starts with
+      let covered := match entryBelow? H x s with
+        | some (p, _) => pairs.any fun (q, a) => q == p && atEnd a
+        | none => false
+      let rest := if c.below.isNone || covered then c.rest else c.rest.join c.low
+      (.entry x s, rest) ::
+        (if c.single then [] else [(.entryShared x s, Flat.bools true false)]) ++
+        idx.map (fun k => (.entryAt x s k, c.elemIn σ k)) ++
+        below.map fun (p, v) => (.entryBelow x s p, v)
   | none => []
+
+/-- A claim of `entryClaims` at the call `e`, in `σ`, may not hold. A missing `entryAt` hint
+    is the `entry` hint, and a missing `entryShared` hint means one array. -/
+def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
+  if ext then
+    (μ.entryClaims H σ e []).any fun (k, a) =>
+      match H.lookup k, k with
+      | some h, _ => !a.leq h
+      | none, .entryAt y s _ => ((H.lookup (.entry y s)).map (!a.leq ·)).getD false
+      | none, .entryShared y s => (H.lookup (.entry y s)).isSome
+      | none, _ => false
+  else false
 
 end AState
 
@@ -641,7 +767,7 @@ end AState
     {μ : AState A} : μ.first false x e1 e2 σ = μ := by simp [AState.first]
 
 @[simp] theorem AState.entryFails_false [NumDomain A] {μ : AState A} {H : Hints A}
-    {e : Expr} : μ.entryFails false H e = false := by simp [AState.entryFails]
+    {σ : AEnv A} {e : Expr} : μ.entryFails false H σ e = false := by simp [AState.entryFails]
 
 /-! ## Constructors and exceptions (unproved, see `aevalM`)
 
@@ -811,7 +937,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      aevalM opt ext H (if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ)
+      aevalM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
@@ -899,7 +1025,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   | .get a i =>
     if ext then
       let ai := (aevalM opt ext H μ σ i).int
-      AVal.ofFlat (Hints.joinAt (μ.read H · ai) (aevalM opt ext H μ σ a).arrs)
+      AVal.ofFlat (Hints.joinAt (μ.read H σ · i ai) (aevalM opt ext H μ σ a).arrs)
     else AVal.top
   | .len a =>
     if ext then AVal.ofFlat (Hints.joinAt H.len (aevalM opt ext H μ σ a).arrs) else AVal.top
@@ -953,14 +1079,14 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     mayFailM opt ext H μ₁ σ e1 ||
       match σ.afterAssert e1 with
       | some σ' =>
-        mayFailM opt ext H (if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ)
+        mayFailM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
       | none => false
   | .app f a =>
     mayFailM opt ext H μ σ f || mayFailM opt ext H μ σ a ||
       callMayFail (aevalM opt ext H μ σ f) (aevalM opt ext H μ σ a) ||
       -- with `ext`: the current elements fit the hints `entry` of the body called
-      μ.entryFails ext H (.app f a)
+      μ.entryFails ext H σ (.app f a)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
     let P := H.param x
@@ -1094,7 +1220,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     (raisesM opt ext H μ₁ σ e1).join
       (match σ.afterAssert e1 with
        | some σ' =>
-         raisesM opt ext H (if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ)
+         raisesM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
            ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
        | none => Flat.bot)
   | .letrec f x b e2 =>
@@ -1166,7 +1292,7 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      storeM opt ext H ((storeM opt ext H μ₁ σ e1).guard ext e2) ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+      storeM opt ext H (((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1) ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => μ.forget
   | .ite c t e =>
     if !c.pure then μ.forget
@@ -1182,7 +1308,7 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       | none, none => μ.forget
   | .set a i v =>
     if a.pure && i.pure && v.pure then
-      μ.write (aevalM opt ext H μ σ a).arrs (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
+      μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
     else μ.forget
   | .alloc s n v =>
     if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget

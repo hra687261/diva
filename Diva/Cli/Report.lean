@@ -161,7 +161,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.letin x e1 e2), l =>
     -- the state for `e1` and for `e2`, as in `aevalM`
     let μ₁ := μ.first true x e1 e2 σ
-    let μ₂ := (storeM false true H μ₁ σ e1).guard true e2
+    let μ₂ := ((storeM false true H μ₁ σ e1).guard true e2).bindLet x e1
     let v1 := aevalExt H μ₁ σ e1
     -- the code after `e1`. After an `assert` whose condition can't hold, `afterAssert` is
     -- `none`: the code after it never runs, and gets no messages.
@@ -239,7 +239,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     let (g, args) := Inline.spine e l
     -- the current elements of the arrays don't fit the hints `entry` of the body called
     let entry :=
-      if μ.entryFails true H e then
+      if μ.entryFails true H σ e then
         [msg l s!"{snippet code e l}: the elements of an array may not be in the hints of the \
           body called (`entry`)"]
       else []

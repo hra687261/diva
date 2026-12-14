@@ -110,6 +110,8 @@ def hintKey : HintKey → String
   | .len s => s!".len {s}"
   | .entry x s => s!".entry {var x} {s}"
   | .entryAt x s k => s!".entryAt {var x} {s} {k}"
+  | .entryBelow x s p => s!".entryBelow {var x} {s} {var p}"
+  | .entryShared x s => s!".entryShared {var x} {s}"
 
 /-- `H` as a Lean term of type `Hints ItvUnion`, one hint per line. -/
 def hints (H : Hints ItvUnion) : String :=
