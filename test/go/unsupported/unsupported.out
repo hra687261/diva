@@ -1,42 +1,42 @@
 $ diva go run unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go print unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go analyze unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go opt unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go hints unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go cert --check unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 
 $ diva go prove --check -o prove.lean unsupported.go
 unsupported.go:5:7: DIVA doesn't support this expression (for now)
-    5 | 	s := []int{1, 2, 3}
+    5 | 	m := map[int]int{1: 2}
       |       ^
 [exit 1]
 

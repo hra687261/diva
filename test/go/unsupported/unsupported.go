@@ -1,7 +1,7 @@
-// A construct that the Go frontend doesn't read yet: a slice.
+// A construct that the Go frontend doesn't read yet: a map.
 package main
 
 func main() {
-	s := []int{1, 2, 3}
-	_ = s
+	m := map[int]int{1: 2}
+	_ = m
 }
