@@ -11,11 +11,11 @@ $ diva c opt struct_param_prove.c
 [exit 0]
 
 $ diva c hints struct_param_prove.c
-p#6 : {-3; 4}
-p#9 : {-3; 4}
-d#10 : 2
-_#16 : ()
-p#21 : {-3; 4}
+p#7 : {-3; 4}
+p#10 : {-3; 4}
+d#11 : 2
+_#17 : ()
+p#22 : {-3; 4}
 [exit 0]
 
 $ diva c cert --check struct_param_prove.c
@@ -33,11 +33,11 @@ prove.lean:111:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ a ≤ 2147483647
 where
- a := p₂₁_1
+ a := p₂₂_1
 prove.lean:111:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ a ≤ 2147483647
 where
- a := p₂₁_1
+ a := p₂₂_1
 [exit 1]
 

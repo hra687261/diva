@@ -13,14 +13,14 @@ $ diva opt store.ml
 [exit 0]
 
 $ diva hints store.ml
-n#6 : [0, 9]
+n#7 : [0, 9]
 !0 : [0, +∞]
-i#11 : [1, 10]
-$%for#10 : ()
+i#12 : [1, 10]
+$%for#11 : ()
 !1 : [0, +∞]
 !1.length : 10
-i#19 : [0, 10]
-$%for#18 : ()
+i#20 : [0, 10]
+$%for#19 : ()
 [exit 0]
 
 $ diva cert --check store.ml

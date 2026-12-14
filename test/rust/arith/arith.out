@@ -15,10 +15,10 @@ $ diva rust opt arith.rs
 [exit 0]
 
 $ diva rust hints arith.rs
-x#6 : -13
-lo#9 : 1
-x#10 : 5
-hi#11 : 9
+x#7 : -13
+lo#10 : 1
+x#11 : 5
+hi#12 : 9
 [exit 0]
 
 $ diva rust cert --check arith.rs

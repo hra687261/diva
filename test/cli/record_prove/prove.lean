@@ -7,93 +7,93 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let sum a = ...`, with its contract. -/
-def sum₈_fn : RecFun where
-  name := ⟨8, "sum"⟩
+def sum₉_fn : RecFun where
+  name := ⟨9, "sum"⟩
   recursive := false
-  x := ⟨6, "a"⟩
-  body := (.letin ⟨7, "p"⟩ (.record [(.var ⟨6, "a"⟩), (.int 2)]) (.binop .add (.field (.var ⟨7, "p"⟩) 0) (.field (.var ⟨7, "p"⟩) 1)))
+  x := ⟨7, "a"⟩
+  body := (.letin ⟨8, "p"⟩ (.record [(.var ⟨7, "a"⟩), (.int 2)]) (.binop .add (.field (.var ⟨8, "p"⟩) 0) (.field (.var ⟨8, "p"⟩) 1)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (a₆ : Int), arg0 = .int a₆ ∧ True
+      | [arg0], _ => ∃ (a₇ : Int), arg0 = .int a₇ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (a₆ : Int) (result₉ : Int), arg0 = .int a₆ ∧ res = .int result₉ ∧ (result₉ = (a₆ + 2))
+      | [arg0], _, res, _ => ∃ (a₇ : Int) (result₁₀ : Int), arg0 = .int a₇ ∧ res = .int result₁₀ ∧ (result₁₀ = (a₇ + 2))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn] := by
-  intro va μ ⟨a₆, hva, hpre⟩
+theorem sum₉_body : sum₉_fn.BodyOk .none [sum₉_fn] := by
+  intro va μ ⟨a₇, hva, hpre⟩
   subst hva
-  simp [sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [sum₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem sum₈_correct : sum₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [sum₈_fn]) (.cons .nil sum₈_body) (by simp)
+theorem sum₉_correct : sum₉_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [sum₉_fn]) (.cons .nil sum₉_body) (by simp)
 
 /-- `let bump a = ...`, with its contract. -/
-def bump₁₃_fn : RecFun where
-  name := ⟨13, "bump"⟩
+def bump₁₄_fn : RecFun where
+  name := ⟨14, "bump"⟩
   recursive := false
-  x := ⟨10, "a"⟩
-  body := (.letin ⟨11, "q"⟩ (.record [(.var ⟨10, "a"⟩), (.int 1)]) (.letin ⟨12, "q"⟩ (.setField (.var ⟨11, "q"⟩) 0 (.binop .add (.field (.var ⟨11, "q"⟩) 0) (.field (.var ⟨11, "q"⟩) 1))) (.field (.var ⟨12, "q"⟩) 0)))
-  ρ := [(⟨8, "sum"⟩, sum₈_fn.clos)]
+  x := ⟨11, "a"⟩
+  body := (.letin ⟨12, "q"⟩ (.record [(.var ⟨11, "a"⟩), (.int 1)]) (.letin ⟨13, "q"⟩ (.setField (.var ⟨12, "q"⟩) 0 (.binop .add (.field (.var ⟨12, "q"⟩) 0) (.field (.var ⟨12, "q"⟩) 1))) (.field (.var ⟨13, "q"⟩) 0)))
+  ρ := [(⟨9, "sum"⟩, sum₉_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (a₁₀ : Int), arg0 = .int a₁₀ ∧ True
+      | [arg0], _ => ∃ (a₁₁ : Int), arg0 = .int a₁₁ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (a₁₀ : Int) (result₁₄ : Int), arg0 = .int a₁₀ ∧ res = .int result₁₄ ∧ (result₁₄ = (a₁₀ + 1))
+      | [arg0], _, res, _ => ∃ (a₁₁ : Int) (result₁₅ : Int), arg0 = .int a₁₁ ∧ res = .int result₁₅ ∧ (result₁₅ = (a₁₁ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `bump`. If the proof fails, write one by hand. -/
-theorem bump₁₃_body : bump₁₃_fn.BodyOk .none [bump₁₃_fn, sum₈_fn] := by
-  intro va μ ⟨a₁₀, hva, hpre⟩
+theorem bump₁₄_body : bump₁₄_fn.BodyOk .none [bump₁₄_fn, sum₉_fn] := by
+  intro va μ ⟨a₁₁, hva, hpre⟩
   subst hva
-  simp [bump₁₃_fn, sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [bump₁₄_fn, sum₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `bump` meets its contract: every call of `bump` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem bump₁₃_correct : bump₁₃_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [bump₁₃_fn, sum₈_fn]) (.cons (.cons .nil sum₈_body) bump₁₃_body) (by simp)
+theorem bump₁₄_correct : bump₁₄_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [bump₁₄_fn, sum₉_fn]) (.cons (.cons .nil sum₉_body) bump₁₄_body) (by simp)
 
 /-- `let wrong a = ...`, with its contract. -/
-def wrong₁₇_fn : RecFun where
-  name := ⟨17, "wrong"⟩
+def wrong₁₈_fn : RecFun where
+  name := ⟨18, "wrong"⟩
   recursive := false
-  x := ⟨15, "a"⟩
-  body := (.letin ⟨16, "p"⟩ (.record [(.var ⟨15, "a"⟩), (.var ⟨15, "a"⟩)]) (.field (.var ⟨16, "p"⟩) 2))
-  ρ := [(⟨13, "bump"⟩, bump₁₃_fn.clos), (⟨8, "sum"⟩, sum₈_fn.clos)]
+  x := ⟨16, "a"⟩
+  body := (.letin ⟨17, "p"⟩ (.record [(.var ⟨16, "a"⟩), (.var ⟨16, "a"⟩)]) (.field (.var ⟨17, "p"⟩) 2))
+  ρ := [(⟨14, "bump"⟩, bump₁₄_fn.clos), (⟨9, "sum"⟩, sum₉_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (a₁₅ : Int), arg0 = .int a₁₅ ∧ True
+      | [arg0], _ => ∃ (a₁₆ : Int), arg0 = .int a₁₆ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (a₁₅ : Int) (result₁₈ : Int), arg0 = .int a₁₅ ∧ res = .int result₁₈ ∧ (result₁₈ = a₁₅)
+      | [arg0], _, res, _ => ∃ (a₁₆ : Int) (result₁₉ : Int), arg0 = .int a₁₆ ∧ res = .int result₁₉ ∧ (result₁₉ = a₁₆)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `wrong`. If the proof fails, write one by hand. -/
-theorem wrong₁₇_body : wrong₁₇_fn.BodyOk .none [wrong₁₇_fn, bump₁₃_fn, sum₈_fn] := by
-  intro va μ ⟨a₁₅, hva, hpre⟩
+theorem wrong₁₈_body : wrong₁₈_fn.BodyOk .none [wrong₁₈_fn, bump₁₄_fn, sum₉_fn] := by
+  intro va μ ⟨a₁₆, hva, hpre⟩
   subst hva
-  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [wrong₁₈_fn, bump₁₄_fn, sum₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `wrong` meets its contract: every call of `wrong` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem wrong₁₇_correct : wrong₁₇_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [wrong₁₇_fn, bump₁₃_fn, sum₈_fn]) (.cons (.cons (.cons .nil sum₈_body) bump₁₃_body) wrong₁₇_body) (by simp)
+theorem wrong₁₈_correct : wrong₁₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [wrong₁₈_fn, bump₁₄_fn, sum₉_fn]) (.cons (.cons (.cons .nil sum₉_body) bump₁₄_body) wrong₁₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `((sum 1) + (bump 2))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [wrong₁₇_fn, bump₁₃_fn, sum₈_fn] (.binop .add (.app (.var ⟨8, "sum"⟩) (.int 1)) (.app (.var ⟨13, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨17, "wrong"⟩, wrong₁₇_fn.clos), (⟨13, "bump"⟩, bump₁₃_fn.clos), (⟨8, "sum"⟩, sum₈_fn.clos)] μ := by
-  simp [wrong₁₇_fn, bump₁₃_fn, sum₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [wrong₁₈_fn, bump₁₄_fn, sum₉_fn] (.binop .add (.app (.var ⟨9, "sum"⟩) (.int 1)) (.app (.var ⟨14, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨18, "wrong"⟩, wrong₁₈_fn.clos), (⟨14, "bump"⟩, bump₁₄_fn.clos), (⟨9, "sum"⟩, sum₉_fn.clos)] μ := by
+  simp [wrong₁₈_fn, bump₁₄_fn, sum₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `((sum 1) + (bump 2))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.binop .add (.app (.var ⟨8, "sum"⟩) (.int 1)) (.app (.var ⟨13, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨17, "wrong"⟩, wrong₁₇_fn.clos), (⟨13, "bump"⟩, bump₁₃_fn.clos), (⟨8, "sum"⟩, sum₈_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [wrong₁₇_fn, bump₁₃_fn, sum₈_fn]) (.cons (.cons (.cons .nil sum₈_body) bump₁₃_body) wrong₁₇_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.binop .add (.app (.var ⟨9, "sum"⟩) (.int 1)) (.app (.var ⟨14, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨18, "wrong"⟩, wrong₁₈_fn.clos), (⟨14, "bump"⟩, bump₁₄_fn.clos), (⟨9, "sum"⟩, sum₉_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [wrong₁₈_fn, bump₁₄_fn, sum₉_fn]) (.cons (.cons (.cons .nil sum₉_body) bump₁₄_body) wrong₁₈_body) (top1_wp μ)

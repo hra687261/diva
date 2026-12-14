@@ -11,8 +11,8 @@ $ diva opt sum.ml
 [exit 0]
 
 $ diva hints sum.ml
-n#7 : [0, 10]
-$sum#6 : [0, +∞]
+n#8 : [0, 10]
+$sum#7 : [0, +∞]
 [exit 0]
 
 $ diva cert --check sum.ml

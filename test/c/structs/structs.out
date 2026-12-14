@@ -11,9 +11,9 @@ $ diva c opt structs.c
 [exit 0]
 
 $ diva c hints structs.c
-p#6 : {5; 2}
-d#7 : 1
-s#12 : {{1; 2}; {6; 10}}
+p#7 : {5; 2}
+d#8 : 1
+s#13 : {{1; 2}; {6; 10}}
 [exit 0]
 
 $ diva c cert --check structs.c

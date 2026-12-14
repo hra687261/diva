@@ -15,15 +15,15 @@ $ diva rust opt more_methods.rs
 [exit 0]
 
 $ diva rust hints more_methods.rs
-x#6 : -3
-h#11 : 4000000000
-h#11 : 3740915719
-c#12 : 9
-c#12 : 7
-x#18 : 50
-x#18 : -4
-lo#19 : 0
-hi#20 : 10
+x#7 : -3
+h#12 : 4000000000
+h#12 : 3740915719
+c#13 : 9
+c#13 : 7
+x#19 : 50
+x#19 : -4
+lo#20 : 0
+hi#21 : 10
 [exit 0]
 
 $ diva rust cert --check more_methods.rs

@@ -11,9 +11,9 @@ $ diva c opt port.c
 [exit 0]
 
 $ diva c hints port.c
-x#6 : 5
-lo#7 : 0
-hi#8 : 10
+x#7 : 5
+lo#8 : 0
+hi#9 : 10
 [exit 0]
 
 $ diva c cert --check port.c

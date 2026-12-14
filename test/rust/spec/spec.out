@@ -15,10 +15,10 @@ $ diva rust opt spec.rs
 [exit 0]
 
 $ diva rust hints spec.rs
-n#7 : [-2147483648, 3]
-$count#6 : [0, 2147483647]
-_#8 : ()
-n#12 : 3
+n#8 : [-2147483648, 3]
+$count#7 : [0, 2147483647]
+_#9 : ()
+n#13 : 3
 [exit 0]
 
 $ diva rust cert --check spec.rs
@@ -35,12 +35,12 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
- a := n₇
+ a := n₈
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
- a := n₇
+ a := n₈
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
@@ -48,7 +48,7 @@ a possible counterexample may satisfy the constraints
   b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₁₃
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -58,7 +58,7 @@ a possible counterexample may satisfy the constraints
   b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₁₃
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -68,7 +68,7 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b + c ≤ -1
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₁₃
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -78,7 +78,7 @@ a possible counterexample may satisfy the constraints
   b + c ≤ -2147483649
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₁₃
  b := m✝¹
  c := m✝
 [exit 1]

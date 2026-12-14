@@ -11,9 +11,9 @@ $ diva ocaml opt mli.ml
 [exit 0]
 
 $ diva ocaml hints mli.ml
-x#6 : 3
-x#6 : 4
-x#10 : 3
+x#7 : 3
+x#7 : 4
+x#11 : 3
 [exit 0]
 
 $ diva ocaml cert --check mli.ml

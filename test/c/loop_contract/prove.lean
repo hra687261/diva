@@ -10,47 +10,47 @@ open Diva
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
 def loopContracts : Contracts := fun f => match f.id with
-  | 12 => some <| fun ρ => {
+  | 13 => some <| fun ρ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (i₁₃ : Int) (s₁₄ : Int) (n₆ : Int), arg0 = .int i₁₃ ∧ arg1 = .int s₁₄ ∧ ρ.lookup ⟨6, "n"⟩ = some (.int n₆) ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 100)) ∧ (isSInt32 i₁₃) ∧ (isSInt32 s₁₄)
+        | [arg0, arg1], _ => ∃ (i₁₄ : Int) (s₁₅ : Int) (n₇ : Int), arg0 = .int i₁₄ ∧ arg1 = .int s₁₅ ∧ ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 i₁₄) ∧ (isSInt32 s₁₅)
         | _, _ => False
-      post := fun _ _ res _ => ∃ (result₂₀ : Int), res = .int result₂₀ ∧ (isSInt32 result₂₀) ∧ (result₂₀ ≥ 0) }
+      post := fun _ _ res _ => ∃ (result₂₁ : Int), res = .int result₂₁ ∧ (isSInt32 result₂₁) ∧ (result₂₁ ≥ 0) }
   | _ => none
 
 /-- `let sum n = ...`, with its contract. -/
-def sum₁₉_fn : RecFun where
-  name := ⟨19, "sum"⟩
+def sum₂₀_fn : RecFun where
+  name := ⟨20, "sum"⟩
   recursive := false
-  x := ⟨6, "n"⟩
-  body := (.letin ⟨7, "s"⟩ (.int 0) (.letin ⟨8, "i"⟩ (.int 0) (.letrec ⟨12, "%loop"⟩ ⟨13, "i"⟩ (.lam ⟨14, "s"⟩ (.ite (.binop .lt (.var ⟨13, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨16, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "s"⟩) (.var ⟨13, "i"⟩)) (.letin ⟨15, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨18, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨13, "i"⟩) (.int 1)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨18, "i"⟩)) (.var ⟨16, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "i"⟩ (.var ⟨13, "i"⟩) (.letin ⟨10, "s"⟩ (.var ⟨14, "s"⟩) (.var ⟨10, "s"⟩)))))) (.app (.app (.var ⟨12, "%loop"⟩) (.var ⟨8, "i"⟩)) (.var ⟨7, "s"⟩)))))
+  x := ⟨7, "n"⟩
+  body := (.letin ⟨8, "s"⟩ (.int 0) (.letin ⟨9, "i"⟩ (.int 0) (.letrec ⟨13, "%loop"⟩ ⟨14, "i"⟩ (.lam ⟨15, "s"⟩ (.ite (.binop .lt (.var ⟨14, "i"⟩) (.var ⟨7, "n"⟩)) (.letin ⟨17, "s"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨15, "s"⟩) (.var ⟨14, "i"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.letin ⟨19, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨14, "i"⟩) (.int 1)) (.letin ⟨18, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.app (.var ⟨13, "%loop"⟩) (.var ⟨19, "i"⟩)) (.var ⟨17, "s"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨10, "i"⟩ (.var ⟨14, "i"⟩) (.letin ⟨11, "s"⟩ (.var ⟨15, "s"⟩) (.var ⟨11, "s"⟩)))))) (.app (.app (.var ⟨13, "%loop"⟩) (.var ⟨9, "i"⟩)) (.var ⟨8, "s"⟩)))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₆ : Int), arg0 = .int n₆ ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 100))
+      | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₆ : Int) (result₂₀ : Int), arg0 = .int n₆ ∧ res = .int result₂₀ ∧ (isSInt32 result₂₀) ∧ (result₂₀ ≥ 0)
+      | [arg0], _, res, _ => ∃ (n₇ : Int) (result₂₁ : Int), arg0 = .int n₇ ∧ res = .int result₂₁ ∧ (isSInt32 result₂₁) ∧ (result₂₁ ≥ 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
-theorem sum₁₉_body : sum₁₉_fn.BodyOk loopContracts [sum₁₉_fn] := by
-  intro va μ ⟨n₆, hva, hpre⟩
+theorem sum₂₀_body : sum₂₀_fn.BodyOk loopContracts [sum₂₀_fn] := by
+  intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  simp [sum₁₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [sum₂₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem sum₁₉_correct : sum₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [sum₁₉_fn]) (.cons .nil sum₁₉_body) (by simp)
+theorem sum₂₀_correct : sum₂₀_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [sum₂₀_fn]) (.cons .nil sum₂₀_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(sum 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [sum₁₉_fn] (.app (.var ⟨19, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨19, "sum"⟩, sum₁₉_fn.clos)] μ := by
-  simp [sum₁₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [sum₂₀_fn] (.app (.var ⟨20, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨20, "sum"⟩, sum₂₀_fn.clos)] μ := by
+  simp [sum₂₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(sum 10)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨19, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨19, "sum"⟩, sum₁₉_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [sum₁₉_fn]) (.cons .nil sum₁₉_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨20, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨20, "sum"⟩, sum₂₀_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [sum₂₀_fn]) (.cons .nil sum₂₀_body) (top1_wp μ)

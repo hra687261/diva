@@ -1,5 +1,8 @@
 import Diva.Frontend.Resolve
 
+/-- The id of the first name of a program (`Var.firstId`): the ids below follow it. -/
+private def n0 : Nat := Diva.Var.firstId
+
 /-- Parse `s` and render its tree, or `none` on a parse error. -/
 private def parseStr (s : String) : Option String :=
   (Diva.parse s).toOption.map toString
@@ -135,17 +138,17 @@ private def resolved (s : String) : Option String :=
   some "(try a with %exn -> (match %exn with E _ -> b | _ -> (raise %exn)))"
 
 -- every name gets an id of its own
-#guard resolved "(fun y -> y) (fun y -> y)" = some "((fun y#6 -> y#6) (fun y#7 -> y#7))"
-#guard resolved "fun y -> fun y -> y" = some "(fun y#6 -> (fun y#7 -> y#7))"
--- a constructor gets one id for all its uses: `E#6` in `raise` and in the handler
-#guard resolved "try raise (E 1) with E x -> x | F -> 0" = some ("(try (raise (E#6 1)) with " ++
-  "%exn#7 -> (match %exn#7 with E#6 x#8 -> x#8 | _ -> (match %exn#7 with F#10 _#9 -> 0 | " ++
-  "_ -> (raise %exn#7))))")
+#guard resolved "(fun y -> y) (fun y -> y)" = some s!"((fun y#{n0} -> y#{n0}) (fun y#{n0+1} -> y#{n0+1}))"
+#guard resolved "fun y -> fun y -> y" = some s!"(fun y#{n0} -> (fun y#{n0+1} -> y#{n0+1}))"
+-- a constructor gets one id for all its uses: `E` has the same id in `raise` and in the handler
+#guard resolved "try raise (E 1) with E x -> x | F -> 0" = some (s!"(try (raise (E#{n0} 1)) with " ++
+  s!"%exn#{n0+1} -> (match %exn#{n0+1} with E#{n0} x#{n0+2} -> x#{n0+2} | _ -> (match %exn#{n0+1} with F#{n0+4} _#{n0+3} -> 0 | " ++
+  s!"_ -> (raise %exn#{n0+1}))))")
 #guard resolved "let rec f y = f y in let rec f y = f (y + 1) in f 0" =
-  some "(let rec f#6 y#7 = (f#6 y#7) in (let rec f#8 y#9 = (f#8 (y#9 + 1)) in (f#8 0)))"
-#guard resolved "let y = 1 in fun y -> y" = some "(let y#6 = 1 in (fun y#7 -> y#7))"
+  some s!"(let rec f#{n0} y#{n0+1} = (f#{n0} y#{n0+1}) in (let rec f#{n0+2} y#{n0+3} = (f#{n0+2} (y#{n0+3} + 1)) in (f#{n0+2} 0)))"
+#guard resolved "let y = 1 in fun y -> y" = some s!"(let y#{n0} = 1 in (fun y#{n0+1} -> y#{n0+1}))"
 -- a free name gets an id too
-#guard resolved "x + x" = some "(x#6 + x#6)"
+#guard resolved "x + x" = some s!"(x#{n0} + x#{n0})"
 
 -- comments `(* ... *)`, anywhere whitespace may be. They don't nest.
 #guard parseStr "(* a *) 1 + (* b * c *) 2 (* end *)" = some "(1 + 2)"
@@ -154,7 +157,7 @@ private def resolved (s : String) : Option String :=
 
 -- in `let rec ... and ...`, each body sees every function of the group
 #guard resolved "let rec f x = g x and g y = f y in g 0" =
-  some "(let rec f#6 x#8 = (g#7 x#8) and g#7 y#9 = (f#6 y#9) in (g#7 0))"
+  some s!"(let rec f#{n0} x#{n0+2} = (g#{n0+1} x#{n0+2}) and g#{n0+1} y#{n0+3} = (f#{n0} y#{n0+3}) in (g#{n0+1} 0))"
 
 -- records: `{a; b}`, the field `r.i` from 0, and `{r with i = v}`. They print the same.
 #guard parseStr "{1; 2}"                 = some "{1; 2}"

@@ -15,8 +15,8 @@ $ diva rust opt weak_contract.rs
 [exit 0]
 
 $ diva rust hints weak_contract.rs
-x#6 : 3
-x#6 : 4
+x#7 : 3
+x#7 : 4
 [exit 0]
 
 $ diva rust cert --check weak_contract.rs

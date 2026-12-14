@@ -31,9 +31,9 @@ $ diva go opt structs.go
 $ diva go hints structs.go
 !0 : {[0, 7]; 0}
 !1 : [0, 2147483647]
-_#8 : ()
-p#12 : {1; 2}
-s#14 : {{0; 3}; {0; 12}}
+_#9 : ()
+p#13 : {1; 2}
+s#15 : {{0; 3}; {0; 12}}
 [exit 0]
 
 $ diva go cert --check structs.go

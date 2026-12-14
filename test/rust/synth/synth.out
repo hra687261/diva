@@ -17,8 +17,8 @@ $ diva rust opt synth.rs
 [exit 0]
 
 $ diva rust hints synth.rs
-a#6 : 3
-b#7 : 4
+a#7 : 3
+b#8 : 4
 [exit 0]
 
 $ diva rust cert --check synth.rs
@@ -35,8 +35,8 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   -2147483648 ≤ a ≤ 2147483647
 where
- a := a₆
- b := b₇
+ a := a₇
+ b := b₈
 [exit 1]
 
 $ diva rust synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.rs

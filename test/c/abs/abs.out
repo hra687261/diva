@@ -11,12 +11,12 @@ $ diva c opt abs.c
 [exit 0]
 
 $ diva c hints abs.c
-a#6 : 3
-a#6 : -4
-b#7 : 10
-b#7 : -1
-a#12 : 5000000000
-b#13 : 4999999990
+a#7 : 3
+a#7 : -4
+b#8 : 10
+b#8 : -1
+a#13 : 5000000000
+b#14 : 4999999990
 [exit 0]
 
 $ diva c cert --check abs.c

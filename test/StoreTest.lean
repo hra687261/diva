@@ -2,6 +2,9 @@ import Diva.Cli.Commands
 
 open Diva Commands
 
+/-- The id of the first name of a program (`Var.firstId`): the ids below follow it. -/
+private def n0 : Nat := Diva.Var.firstId
+
 /-! The analysis of arrays and refs (`aevalExt`, `mayFailExt`), in `diva analyze`. It isn't
 proved yet: `analyze` says so when only this analysis shows that a program can't fail. -/
 
@@ -15,7 +18,7 @@ proved yet: `analyze` says so when only this analysis shows that a program can't
 #guard (analyze "let a = Array.make 10 0 in for i = 0 to 9 do a.(i) <- i done; a.(5)").out ==
   [Report.unprovedSafe]
 #guard (hints "let a = Array.make 10 0 in for i = 0 to 9 do a.(i) <- i done; a.(5)").out ==
-  ["!0 : [0, 9]", "!0.length : 10", "i#10 : [0, 10]", "$%for#9 : ()"]
+  ["!0 : [0, 9]", "!0.length : 10", s!"i#{n0+4} : [0, 10]", s!"$%for#{n0+3} : ()"]
 #guard (analyze "Array.make (0 - 1) 0").out == ["`Array.make (0 - 1) 0`: the length may be negative (-1)"]
 
 -- what is read is what was written: here `true` too

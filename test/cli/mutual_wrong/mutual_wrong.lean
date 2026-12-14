@@ -6,14 +6,14 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letand ⟨6, "ping"⟩ ⟨8, "n"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨8, "n"⟩) (.int 0))) (.ite (.binop .le (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨7, "pong"⟩) (.binop .sub (.var ⟨8, "n"⟩) (.int 1)))))) (.letrec ⟨7, "pong"⟩ ⟨10, "n"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨10, "n"⟩) (.int 0))) (.ite (.binop .le (.var ⟨10, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨6, "ping"⟩) (.binop .sub (.var ⟨10, "n"⟩) (.int 1)))))) (.var ⟨7, "pong"⟩)))
+  (.letand ⟨7, "ping"⟩ ⟨9, "n"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨9, "n"⟩) (.int 0))) (.ite (.binop .le (.var ⟨9, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨8, "pong"⟩) (.binop .sub (.var ⟨9, "n"⟩) (.int 1)))))) (.letrec ⟨8, "pong"⟩ ⟨11, "n"⟩ (.letin ⟨1, "%requires"⟩ (.assert (.binop .ge (.var ⟨11, "n"⟩) (.int 0))) (.ite (.binop .le (.var ⟨11, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨7, "ping"⟩) (.binop .sub (.var ⟨11, "n"⟩) (.int 1)))))) (.var ⟨8, "pong"⟩)))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨8, "n"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨6, "ping"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.param ⟨10, "n"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨7, "pong"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+  (.param ⟨9, "n"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨7, "ping"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨11, "n"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨8, "pong"⟩, { int := (.ofItv .bot), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

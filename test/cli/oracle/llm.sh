@@ -7,10 +7,12 @@
 #   checker rejects
 # - when told that the checker rejected its fact, it gives the right fact.
 question=$(cat)
+# the name of the result of `f`, as the question writes it: `$f#` and its id
+res=$(grep -o '\$f#[0-9]*' <<<"$question" | head -n 1)
 if grep -q "the checker rejected" <<<"$question"; then
-  echo '{"facts": [{"about": "$f#6", "holds": "10 <= v && v <= 12"}]}'
+  echo "{\"facts\": [{\"about\": \"$res\", \"holds\": \"10 <= v && v <= 12\"}]}"
 elif grep -q "isn't in the format" <<<"$question"; then
-  echo '{"facts": [{"about": "$f#6", "holds": "10 <= v && v <= 11"}]}'
+  echo "{\"facts\": [{\"about\": \"$res\", \"holds\": \"10 <= v && v <= 11\"}]}"
 else
   echo 'I think `f` returns a value between 10 and 11.'
 fi

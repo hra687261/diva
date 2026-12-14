@@ -15,11 +15,11 @@ $ diva rust opt loop_contract.rs
 [exit 0]
 
 $ diva rust hints loop_contract.rs
-n#6 : 10
-s#8 : [0, 2147483647]
-i#13 : [0, 10]
-$%loop#12 : [0, 2147483647]
-s#14 : [0, 2147483647]
+n#7 : 10
+s#9 : [0, 2147483647]
+i#14 : [0, 10]
+$%loop#13 : [0, 2147483647]
+s#15 : [0, 2147483647]
 [exit 0]
 
 $ diva rust cert --check loop_contract.rs
@@ -40,7 +40,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 100
   a - b ≥ 1
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:
@@ -51,7 +51,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 100
   a - b ≥ 1
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:
@@ -62,7 +62,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 100
   a - b ≥ 1
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:
@@ -72,7 +72,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 100
   a - b ≤ 0
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 [exit 1]

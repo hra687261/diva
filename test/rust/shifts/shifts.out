@@ -15,8 +15,8 @@ $ diva rust opt shifts.rs
 [exit 0]
 
 $ diva rust hints shifts.rs
-a#6 : 5
-u#11 : 0
+a#7 : 5
+u#12 : 0
 [exit 0]
 
 $ diva rust cert --check shifts.rs

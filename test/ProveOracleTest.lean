@@ -67,11 +67,15 @@ def fFile : Prove.Output :=
 /-- `square` returns `x * x`: `omega` can't prove its contract. -/
 def src := "let square x = x * x\n(*@ ensures result >= 0 *)"
 
+/-- The proof obligation of `square`, whose id is the second id of the program
+    (`Var.firstId`): `square` comes after its parameter `x`. -/
+def squareBody : String := s!"square{Prove.subscript (Var.firstId + 1)}_body"
+
 /-- A mock Lean, without IO: it accepts a file if it contains `good`. -/
 def lean (file : String) : Id (Option String) :=
   if (file.splitOn "good").length ≥ 2 then none
   else
-    let n := ((file.splitOn "\n").zipIdx.find? (·.1.startsWith "theorem square₇_body")).map (·.2 + 2)
+    let n := ((file.splitOn "\n").zipIdx.find? (·.1.startsWith s!"theorem {squareBody}")).map (·.2 + 2)
     some s!"prove.lean:{n.getD 0}:2: error: omega could not prove the goal"
 
 /-- A stand-in for `ParseProof.check`: it rejects the proof `sorry`. -/
@@ -82,8 +86,8 @@ def check (proof : String) : Option String :=
 #guard (Commands.proveOracle .diva (fun _ => (proof ["exact good"] : Id String)) lean check 3 src).code == 0
 -- a forbidden proof is rejected, and the oracle is asked again
 #guard (Commands.proveOracle .diva (fun _ => (proof ["sorry"] : Id String)) lean check 2 src).out ==
-  ["round 1: the oracle proposes a proof of `square₇_body`", "  sorry", "rejected: it uses `sorry`",
-   "round 2: the oracle proposes a proof of `square₇_body`", "  sorry", "rejected: it uses `sorry`"]
+  [s!"round 1: the oracle proposes a proof of `{squareBody}`", "  sorry", "rejected: it uses `sorry`",
+   s!"round 2: the oracle proposes a proof of `{squareBody}`", "  sorry", "rejected: it uses `sorry`"]
 -- an answer that isn't in the format is rejected, and the oracle is asked again
 #guard (Commands.proveOracle .diva (fun _ => ("omega" : Id String)) lean check 1 src).out ==
   ["round 1: the answer of the oracle isn't in the format: the answer is not only JSON"]

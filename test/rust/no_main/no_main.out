@@ -15,7 +15,7 @@ $ diva rust opt no_main.rs
 [exit 0]
 
 $ diva rust hints no_main.rs
-x#6 : ⊥
+x#7 : ⊥
 [exit 0]
 
 $ diva rust cert --check no_main.rs

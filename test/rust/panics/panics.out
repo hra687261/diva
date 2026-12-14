@@ -17,11 +17,11 @@ $ diva rust opt panics.rs
 [exit 0]
 
 $ diva rust hints panics.rs
-a#6 : 1
-b#7 : 0
-n#10 : 42
-x#14 : -5
-_#19 : ()
+a#7 : 1
+b#8 : 0
+n#11 : 42
+x#15 : -5
+_#20 : ()
 [exit 0]
 
 $ diva rust cert --check panics.rs

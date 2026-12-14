@@ -22,14 +22,14 @@ $ diva ocaml opt mutual.ml
 [exit 0]
 
 $ diva ocaml hints mutual.ml
-n#8 : [0, 10]
-$even#6 : bool
-n#11 : [0, 9]
-$odd#7 : bool
-n#16 : [0, 4]
-$ping#14 : [0, 4611686018427387903]
-n#19 : [0, 3]
-$pong#15 : [0, 4611686018427387903]
+n#9 : [0, 10]
+$even#7 : bool
+n#12 : [0, 9]
+$odd#8 : bool
+n#17 : [0, 4]
+$ping#15 : [0, 4611686018427387903]
+n#20 : [0, 3]
+$pong#16 : [0, 4611686018427387903]
 [exit 0]
 
 $ diva ocaml cert --check mutual.ml
@@ -44,13 +44,13 @@ No usable constraints found. You may need to unfold definitions so `omega` can s
 [exit 1]
 
 $ diva ocaml hints mutual.ml
-n#8 : [0, 10]
-$even#6 : bool
-n#11 : [0, 9]
-$odd#7 : bool
-n#16 : [0, 4]
-$ping#14 : [0, 4611686018427387903]
-n#19 : [0, 3]
-$pong#15 : [0, 4611686018427387903]
+n#9 : [0, 10]
+$even#7 : bool
+n#12 : [0, 9]
+$odd#8 : bool
+n#17 : [0, 4]
+$ping#15 : [0, 4611686018427387903]
+n#20 : [0, 3]
+$pong#16 : [0, 4611686018427387903]
 [exit 0]
 

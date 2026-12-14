@@ -11,12 +11,12 @@ $ diva c opt weak_invariant.c
 [exit 0]
 
 $ diva c hints weak_invariant.c
-n#6 : 5
-i#9 : 5
-s#10 : [0, 2147483647]
-i#13 : [0, 5]
-$%loop#12 : [0, 2147483647]
-s#14 : [0, 2147483647]
+n#7 : 5
+i#10 : 5
+s#11 : [0, 2147483647]
+i#14 : [0, 5]
+$%loop#13 : [0, 2147483647]
+s#15 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_invariant.c
@@ -35,7 +35,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:
@@ -45,7 +45,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
- a := n₆
+ a := n₇
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:

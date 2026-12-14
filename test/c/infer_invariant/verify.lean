@@ -10,47 +10,47 @@ open Diva
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
 def loopContracts : Contracts := fun f => match f.id with
-  | 10 => some <| fun ρ => {
+  | 11 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (i₁₁ : Int) (n₆ : Int), arg0 = .int i₁₁ ∧ ρ.lookup ⟨6, "n"⟩ = some (.int n₆) ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 1000)) ∧ (isSInt32 i₁₁) ∧ (i₁₁ ≥ 0) ∧ (i₁₁ ≤ 1000)
+        | [arg0], _ => ∃ (i₁₂ : Int) (n₇ : Int), arg0 = .int i₁₂ ∧ ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000)) ∧ (isSInt32 i₁₂) ∧ (i₁₂ ≥ 0) ∧ (i₁₂ ≤ 1000)
         | _, _ => False
-      post := fun _ _ res _ => ∃ (result₁₅ : Int), res = .int result₁₅ ∧ (isSInt32 result₁₅) ∧ ((0 ≤ result₁₅) ∧ (result₁₅ ≤ 1000)) }
+      post := fun _ _ res _ => ∃ (result₁₆ : Int), res = .int result₁₆ ∧ (isSInt32 result₁₆) ∧ ((0 ≤ result₁₆) ∧ (result₁₆ ≤ 1000)) }
   | _ => none
 
 /-- `let count n = ...`, with its contract. -/
-def count₁₄_fn : RecFun where
-  name := ⟨14, "count"⟩
+def count₁₅_fn : RecFun where
+  name := ⟨15, "count"⟩
   recursive := false
-  x := ⟨6, "n"⟩
-  body := (.letin ⟨7, "i"⟩ (.int 0) (.letrec ⟨10, "%loop"⟩ ⟨11, "i"⟩ (.ite (.binop .lt (.var ⟨11, "i"⟩) (.var ⟨6, "n"⟩)) (.letin ⟨13, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨11, "i"⟩) (.int 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨13, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨8, "i"⟩ (.var ⟨11, "i"⟩) (.var ⟨8, "i"⟩)))) (.app (.var ⟨10, "%loop"⟩) (.var ⟨7, "i"⟩))))
+  x := ⟨7, "n"⟩
+  body := (.letin ⟨8, "i"⟩ (.int 0) (.letrec ⟨11, "%loop"⟩ ⟨12, "i"⟩ (.ite (.binop .lt (.var ⟨12, "i"⟩) (.var ⟨7, "n"⟩)) (.letin ⟨14, "i"⟩ (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨12, "i"⟩) (.int 1)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨14, "i"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "i"⟩ (.var ⟨12, "i"⟩) (.var ⟨9, "i"⟩)))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨8, "i"⟩))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₆ : Int), arg0 = .int n₆ ∧ (isSInt32 n₆) ∧ ((0 ≤ n₆) ∧ (n₆ ≤ 1000))
+      | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₆ : Int) (result₁₅ : Int), arg0 = .int n₆ ∧ res = .int result₁₅ ∧ (isSInt32 result₁₅) ∧ ((0 ≤ result₁₅) ∧ (result₁₅ ≤ 1000))
+      | [arg0], _, res, _ => ∃ (n₇ : Int) (result₁₆ : Int), arg0 = .int n₇ ∧ res = .int result₁₆ ∧ (isSInt32 result₁₆) ∧ ((0 ≤ result₁₆) ∧ (result₁₆ ≤ 1000))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
-theorem count₁₄_body : count₁₄_fn.BodyOk loopContracts [count₁₄_fn] := by
-  intro va μ ⟨n₆, hva, hpre⟩
+theorem count₁₅_body : count₁₅_fn.BodyOk loopContracts [count₁₅_fn] := by
+  intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  simp [count₁₄_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem count₁₄_correct : count₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₄_fn]) (.cons .nil count₁₄_body) (by simp)
+theorem count₁₅_correct : count₁₅_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [count₁₅_fn]) (.cons .nil count₁₅_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(count 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [count₁₄_fn] (.app (.var ⟨14, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨14, "count"⟩, count₁₄_fn.clos)] μ := by
-  simp [count₁₄_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [count₁₅_fn] (.app (.var ⟨15, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "count"⟩, count₁₅_fn.clos)] μ := by
+  simp [count₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(count 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨14, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨14, "count"⟩, count₁₄_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [count₁₄_fn]) (.cons .nil count₁₄_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨15, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "count"⟩, count₁₅_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [count₁₅_fn]) (.cons .nil count₁₅_body) (top1_wp μ)

@@ -11,7 +11,7 @@ $ diva opt ref_prove.ml
 [exit 0]
 
 $ diva hints ref_prove.ml
-x#6 : ⊥
+x#7 : ⊥
 !0 : ⊥
 [exit 0]
 

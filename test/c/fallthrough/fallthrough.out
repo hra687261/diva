@@ -11,14 +11,14 @@ $ diva c opt fallthrough.c
 [exit 0]
 
 $ diva c hints fallthrough.c
-n#6 : 3
-n#6 : 2
-n#6 : 7
-n#6 : 0
-r#8 : 111
-r#8 : 11
-r#8 : 1
-r#8 : -1
+n#7 : 3
+n#7 : 2
+n#7 : 7
+n#7 : 0
+r#9 : 111
+r#9 : 11
+r#9 : 1
+r#9 : -1
 [exit 0]
 
 $ diva c cert --check fallthrough.c

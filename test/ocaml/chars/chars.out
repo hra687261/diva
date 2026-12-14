@@ -11,9 +11,9 @@ $ diva ocaml opt chars.ml
 [exit 0]
 
 $ diva ocaml hints chars.ml
-n#6 : 98
-n#6 : 3
-c#9 : 97
+n#7 : 98
+n#7 : 3
+c#10 : 97
 [exit 0]
 
 $ diva ocaml cert --check chars.ml

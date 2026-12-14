@@ -15,8 +15,8 @@ $ diva rust opt chars.rs
 [exit 0]
 
 $ diva rust hints chars.rs
-c#6 : 97
-b#9 : 122
+c#7 : 97
+b#10 : 122
 [exit 0]
 
 $ diva rust cert --check chars.rs

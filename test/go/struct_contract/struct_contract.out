@@ -15,12 +15,12 @@ $ diva go opt struct_contract.go
 [exit 0]
 
 $ diva go hints struct_contract.go
-p#6 : {1; 2}
-s#9 : {{0; 1}; {0; 4}}
-n#13 : ⊥
-c#15 : ⊥
-c#18 : ⊥
-$%loop#17 : ⊥
+p#7 : {1; 2}
+s#10 : {{0; 1}; {0; 4}}
+n#14 : ⊥
+c#16 : ⊥
+c#19 : ⊥
+$%loop#18 : ⊥
 [exit 0]
 
 $ diva go cert --check struct_contract.go

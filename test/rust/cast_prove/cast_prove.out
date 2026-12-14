@@ -15,7 +15,7 @@ $ diva rust opt cast_prove.rs
 [exit 0]
 
 $ diva rust hints cast_prove.rs
-a#6 : 200
+a#7 : 200
 [exit 0]
 
 $ diva rust cert --check cast_prove.rs

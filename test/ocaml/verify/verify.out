@@ -16,12 +16,12 @@ $ diva ocaml opt verify.ml
 [exit 0]
 
 $ diva ocaml hints verify.ml
-x#6 : ⊥
-a#9 : ⊥
-b#10 : ⊥
-a#14 : 3
-b#15 : 5
-d#16 : 2
+x#7 : ⊥
+a#10 : ⊥
+b#11 : ⊥
+a#15 : 3
+b#16 : 5
+d#17 : 2
 [exit 0]
 
 $ diva ocaml cert --check verify.ml
@@ -48,8 +48,8 @@ a possible counterexample may satisfy the constraints
   -1000 ≤ a ≤ 1000
   a - b ≥ -4611686018427387904
 where
- a := a₉
- b := b₁₀
+ a := a₁₀
+ b := b₁₁
  c := m✝
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
@@ -60,16 +60,16 @@ a possible counterexample may satisfy the constraints
   a - b - c ≥ 1
   a - b + c ≤ -1
 where
- a := a₉
- b := b₁₀
+ a := a₁₀
+ b := b₁₁
  c := m✝
 prove.lean:86:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000
 where
- a := a₁₄
- b := b₁₅
+ a := a₁₅
+ b := b₁₆
 [exit 1]
 
 $ diva ocaml verify --oracle ./llm.sh --lean verify.lean -o verify.new verify.ml

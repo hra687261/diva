@@ -3,6 +3,9 @@ import Diva.AbsInt.ItvSound
 
 open Diva Commands
 
+/-- The id of the first name of a program (`Var.firstId`): the ids below follow it. -/
+private def n0 : Nat := Diva.Var.firstId
+
 -- `run`: the value, or a runtime error with exit code 1
 #guard run (fuel := 1000) "let f x = x * 2 in f 21" == { out := ["42"] }
 #guard run (fuel := 1000) "1 / 0" == { err := ["runtime error: division by zero"], code := 1 }
@@ -65,9 +68,9 @@ open Diva Commands
 
 -- `hints`: one line per hint, each name with its id after `#`, `$f` for results. A function
 -- that isn't recursive has one hint per context.
-#guard hints "let f y = 10 / y in f 3 + f 7" == { out := ["y#6 : 3", "y#6 : 7"] }
+#guard hints "let f y = 10 / y in f 3 + f 7" == { out := [s!"y#{n0} : 3", s!"y#{n0} : 7"] }
 #guard hints "let rec g n = if n <= 0 then 0 else g (n - 1) in g 5" ==
-  { out := ["n#7 : [0, 5]", "$g#6 : 0"] }
+  { out := [s!"n#{n0+1} : [0, 5]", s!"$g#{n0} : 0"] }
 
 -- `cert`: a Lean file stating that the program can't fail, or nothing if it may fail
 #guard ((cert "10 / 2").out.head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"

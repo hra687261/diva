@@ -20,11 +20,11 @@ $ diva go opt joins.go
 [exit 0]
 
 $ diva go hints joins.go
-x#6 : 3000
-x#7 : 2999
+x#7 : 3000
 x#8 : 2999
-x#12 : 2999
-$%loop#11 : ⊥
+x#9 : 2999
+x#13 : 2999
+$%loop#12 : ⊥
 [exit 0]
 
 $ diva go cert --check joins.go

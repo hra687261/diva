@@ -13,8 +13,8 @@ $ diva c opt array_param_bounds.c
 [exit 0]
 
 $ diva c hints array_param_bounds.c
-a#6 : array !0
-n#7 : 2
+a#7 : array !0
+n#8 : 2
 !0 : [0, 2]
 !0.length : 2
 [exit 0]
