@@ -188,14 +188,13 @@ partial def expand (copies : Copies) (skip : List Var) (D : List (Var × Def)) (
     three (fun s h m => .ctorCase s c x h m) (expand copies skip D fuel sc s (l.kid 0))
       (expand copies skip D fuel sc h (l.kid 1))
       (expand copies skip D fuel sc m (l.kid 2)) l
-  | .record e, l => one .record (expand copies skip D fuel sc e (l.kid 0)) l
   | .field e i, l => one (.field · i) (expand copies skip D fuel sc e (l.kid 0)) l
   | .setField e i v, l =>
     two (.setField · i ·) (expand copies skip D fuel sc e (l.kid 0))
       (expand copies skip D fuel sc v (l.kid 1)) l
-  | .recordOf fs, l =>
+  | .record fs, l =>
     let fs := fs.mapIdx fun i f => expand copies skip D fuel sc f (l.kid i)
-    ⟨.recordOf (fs.map (·.expr)), .node l.span (fs.map (·.loc))⟩
+    ⟨.record (fs.map (·.expr)), .node l.span (fs.map (·.loc))⟩
   | e@(.int _), l | e@(.bool _), l | e@.unit, l | e@(.var _), l | e@.nil, l => ⟨e, l⟩
 where
   one (k : Expr → Expr) (a : LExpr) (l : Loc) : LExpr := ⟨k a.expr, .node l.span [a.loc]⟩

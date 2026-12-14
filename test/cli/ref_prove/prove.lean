@@ -25,7 +25,7 @@ def add₉_fn : RecFun where
 theorem add₉_body : add₉_fn.BodyOk .none [add₉_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [add₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
+  simp [add₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy

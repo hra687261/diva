@@ -361,10 +361,6 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
       (if vs.mayBeOtherCtor c then [.part D (σ.bind s (vs.withoutCtor c)) m (l.kid 2) call]
        else [])
   -- records (as in `mayFailExt`)
-  | σ, e@(.record a), l =>
-    [.part D σ a (l.kid 0) call,
-     .msgs (if (fieldsM false true H σ a).isSome then []
-       else [msg l s!"{snippet code e l}: the fields are not a list written element by element"])]
   | σ, e@(.field a i), l =>
     let va := aevalExt H σ a
     [.part D σ a (l.kid 0) call,
@@ -375,8 +371,8 @@ def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call 
     [.part D σ a (l.kid 0) call, .part D σ v (l.kid 1) call,
      .msgs (if va.hasField i then []
        else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
-  -- `recordOf fs`: the messages of its fields
-  | σ, .recordOf fs, l => fs.mapIdx fun i f => .part D σ f (l.kid i) call
+  -- `record fs`: the messages of its fields
+  | σ, .record fs, l => fs.mapIdx fun i f => .part D σ f (l.kid i) call
 where
   /-- `m`, after the position of `l` if `place` prints one. -/
   msg (l : Loc) (m : String) (kind : MsgKind := .other) : Msg := atSpan l.span m kind

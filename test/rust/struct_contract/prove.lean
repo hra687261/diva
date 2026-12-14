@@ -22,7 +22,7 @@ def swap₇_fn : RecFun where
   name := ⟨7, "swap"⟩
   recursive := false
   x := ⟨6, "p"⟩
-  body := (.recordOf [(.field (.var ⟨6, "p"⟩) 1), (.field (.var ⟨6, "p"⟩) 0)])
+  body := (.record [(.field (.var ⟨6, "p"⟩) 1), (.field (.var ⟨6, "p"⟩) 0)])
   ρ := []
   spec := {
     pre := fun
@@ -36,7 +36,7 @@ def swap₇_fn : RecFun where
 theorem swap₇_body : swap₇_fn.BodyOk loopContracts [swap₇_fn] := by
   intro va μ ⟨p₆_0, p₆_1, hva, hpre⟩
   subst hva
-  simp [swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_omega
 
 /-- `swap` meets its contract: every call of `swap` on arguments that satisfy
@@ -63,7 +63,7 @@ def height₁₁_fn : RecFun where
 theorem height₁₁_body : height₁₁_fn.BodyOk loopContracts [height₁₁_fn, swap₇_fn] := by
   intro va μ ⟨s₉_0_0, s₉_0_1, s₉_1_0, s₉_1_1, hva, hpre⟩
   subst hva
-  simp [height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_omega
 
 /-- `height` meets its contract: every call of `height` on arguments that satisfy
@@ -76,7 +76,7 @@ def twice₂₃_fn : RecFun where
   name := ⟨23, "twice"⟩
   recursive := false
   x := ⟨13, "n"⟩
-  body := (.letin ⟨14, "c"⟩ (.recordOf [(.int 0), (.int 0)]) (.letrec ⟨17, "%loop"⟩ ⟨18, "c"⟩ (.ite (.binop .lt (.field (.var ⟨18, "c"⟩) 0) (.var ⟨13, "n"⟩)) (.letin ⟨20, "c"⟩ (.setField (.var ⟨18, "c"⟩) 1 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨18, "c"⟩) 1) (.int 2)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨22, "c"⟩ (.setField (.var ⟨20, "c"⟩) 0 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨20, "c"⟩) 0) (.int 1)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨17, "%loop"⟩) (.var ⟨22, "c"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨15, "c"⟩ (.var ⟨18, "c"⟩) (.field (.var ⟨15, "c"⟩) 1)))) (.app (.var ⟨17, "%loop"⟩) (.var ⟨14, "c"⟩))))
+  body := (.letin ⟨14, "c"⟩ (.record [(.int 0), (.int 0)]) (.letrec ⟨17, "%loop"⟩ ⟨18, "c"⟩ (.ite (.binop .lt (.field (.var ⟨18, "c"⟩) 0) (.var ⟨13, "n"⟩)) (.letin ⟨20, "c"⟩ (.setField (.var ⟨18, "c"⟩) 1 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨18, "c"⟩) 1) (.int 2)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.letin ⟨22, "c"⟩ (.setField (.var ⟨20, "c"⟩) 0 (.letin ⟨4, "%r"⟩ (.binop .add (.field (.var ⟨20, "c"⟩) 0) (.int 1)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.app (.var ⟨17, "%loop"⟩) (.var ⟨22, "c"⟩)))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨15, "c"⟩ (.var ⟨18, "c"⟩) (.field (.var ⟨15, "c"⟩) 1)))) (.app (.var ⟨17, "%loop"⟩) (.var ⟨14, "c"⟩))))
   ρ := [(⟨11, "height"⟩, height₁₁_fn.clos), (⟨7, "swap"⟩, swap₇_fn.clos)]
   spec := {
     pre := fun
@@ -90,7 +90,7 @@ def twice₂₃_fn : RecFun where
 theorem twice₂₃_body : twice₂₃_fn.BodyOk loopContracts [twice₂₃_fn, height₁₁_fn, swap₇_fn] := by
   intro va μ ⟨n₁₃, hva, hpre⟩
   subst hva
-  simp [twice₂₃_fn, height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [twice₂₃_fn, height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -101,10 +101,10 @@ theorem twice₂₃_correct : twice₂₃_fn.Meets :=
 /-- The proof obligation of the top-level expression `(let q = (swap {1; 2}) in (let s = {{0; 1}; {0; 4}} in (let %r = ((let %r = ((let %r = (q.0 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (height s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [twice₂₃_fn, height₁₁_fn, swap₇_fn] (.letin ⟨25, "q"⟩ (.app (.var ⟨7, "swap"⟩) (.recordOf [(.int 1), (.int 2)])) (.letin ⟨26, "s"⟩ (.recordOf [(.recordOf [(.int 0), (.int 1)]), (.recordOf [(.int 0), (.int 4)])]) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨25, "q"⟩) 0) (.int 10)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨25, "q"⟩) 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "height"⟩) (.var ⟨26, "s"⟩))) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨23, "twice"⟩, twice₂₃_fn.clos), (⟨11, "height"⟩, height₁₁_fn.clos), (⟨7, "swap"⟩, swap₇_fn.clos)] μ := by
-  simp [twice₂₃_fn, height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [twice₂₃_fn, height₁₁_fn, swap₇_fn] (.letin ⟨25, "q"⟩ (.app (.var ⟨7, "swap"⟩) (.record [(.int 1), (.int 2)])) (.letin ⟨26, "s"⟩ (.record [(.record [(.int 0), (.int 1)]), (.record [(.int 0), (.int 4)])]) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨25, "q"⟩) 0) (.int 10)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨25, "q"⟩) 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "height"⟩) (.var ⟨26, "s"⟩))) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨23, "twice"⟩, twice₂₃_fn.clos), (⟨11, "height"⟩, height₁₁_fn.clos), (⟨7, "swap"⟩, swap₇_fn.clos)] μ := by
+  simp [twice₂₃_fn, height₁₁_fn, swap₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let q = (swap {1; 2}) in (let s = {{0; 1}; {0; 4}} in (let %r = ((let %r = ((let %r = (q.0 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (height s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨25, "q"⟩ (.app (.var ⟨7, "swap"⟩) (.recordOf [(.int 1), (.int 2)])) (.letin ⟨26, "s"⟩ (.recordOf [(.recordOf [(.int 0), (.int 1)]), (.recordOf [(.int 0), (.int 4)])]) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨25, "q"⟩) 0) (.int 10)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨25, "q"⟩) 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "height"⟩) (.var ⟨26, "s"⟩))) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨23, "twice"⟩, twice₂₃_fn.clos), (⟨11, "height"⟩, height₁₁_fn.clos), (⟨7, "swap"⟩, swap₇_fn.clos)] μ :=
+theorem top1_safe (μ : Store) : Holds (.letin ⟨25, "q"⟩ (.app (.var ⟨7, "swap"⟩) (.record [(.int 1), (.int 2)])) (.letin ⟨26, "s"⟩ (.record [(.record [(.int 0), (.int 1)]), (.record [(.int 0), (.int 4)])]) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨25, "q"⟩) 0) (.int 10)) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨25, "q"⟩) 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "height"⟩) (.var ⟨26, "s"⟩))) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨23, "twice"⟩, twice₂₃_fn.clos), (⟨11, "height"⟩, height₁₁_fn.clos), (⟨7, "swap"⟩, swap₇_fn.clos)] μ :=
   Holds.of_wp (S := loopContracts) (Γ := [twice₂₃_fn, height₁₁_fn, swap₇_fn]) (.cons (.cons (.cons .nil swap₇_body) height₁₁_body) twice₂₃_body) (top1_wp μ)

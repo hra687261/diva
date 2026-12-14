@@ -444,7 +444,7 @@ def Env.typeText (env : Env) : CType → String
 
 /-- The struct with the fields `vs`. -/
 def struct (t : Json) (vs : List Src.LExpr) : Src.LExpr :=
-  node t (.recordOf (vs.map (·.expr))) vs
+  node t (.record (vs.map (·.expr))) vs
 
 /-- The field `i` of the struct `v`. -/
 def fieldOf (t : Json) (v : Src.LExpr) (i : Nat) : Src.LExpr := node t (.field v.expr i) [v]

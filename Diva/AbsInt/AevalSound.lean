@@ -1084,24 +1084,22 @@ theorem aevalAfter_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {v : Value} (r 
 
 /-! ### Records -/
 
-/-- The fields `r` (from `fieldsM e`) describe the fields of `record e`, where `e` gives
-    `v`: if `r = some ws`, `v` is a list with one element per field, each in its `ws[i]`. -/
+/-- The fields `r` (from `fieldsM e`) describe the elements of the list `v` that `e` gives:
+    if `r = some ws`, `v` has one element per field, each in its `ws[i]`. -/
 def FieldsMem [NumDomain A] : Fields A → Value → Prop
   | none, _ => True
-  | some ws, v => ∃ vs, v.toList? = some vs ∧ Flat.memFields (some ws) vs
+  | some ws, v => Flat.memFields (some ws) v.elems
 
-theorem FieldsMem.nil [NumDomain A] : FieldsMem (some ([] : List (Flat A))) .nil :=
-  ⟨[], rfl, by simp [Flat.memFields]⟩
+theorem FieldsMem.nil [NumDomain A] : FieldsMem (some ([] : List (Flat A))) .nil := by
+  simp [FieldsMem, Value.elems, Flat.memFields]
 
 theorem FieldsMem.cons [NumDomain A] {w : Flat A} {r : Fields A} {va vb : Value}
     (ha : w.mem va) (hb : FieldsMem r vb) : FieldsMem (r.map (w :: ·)) (.cons va vb) := by
   cases r with
   | none => trivial
   | some ws =>
-    obtain ⟨vs, hl, hf⟩ := hb
-    refine ⟨va :: vs, by simp [Value.toList?, hl], ?_⟩
-    simp only [Flat.memFields]
-    exact ⟨ha, hf⟩
+    simp only [FieldsMem, Option.map_some, Value.elems, Flat.memFields]
+    exact ⟨ha, hb⟩
 
 /-- A record described by an `AVal` is described by its flags and fields. -/
 theorem AVal.mem_record [NumDomain A] {a : AVal A} {vs : List Value}
@@ -1110,24 +1108,14 @@ theorem AVal.mem_record [NumDomain A] {a : AVal A} {vs : List Value}
   | flat h => exact h
   | list _ hm _ => exact hm.elim   -- a record is not a list
 
-/-- `record e`: the record of the elements of the list `v₀`, with the fields `r`. -/
-theorem record_mem [NumDomain A] {r : Fields A} {v₀ v : Value}
-    (hfs : FieldsMem r v₀) (hr : recordV v₀ = .ok v) :
-    (AVal.recordOf r : AVal A).mem v := by
-  unfold recordV at hr
-  cases hl : v₀.toList? with
-  | none => simp [hl] at hr
-  | some vs =>
-    simp only [hl, Outcome.ok.injEq] at hr
-    subst hr
-    apply AVal.mem.flat
-    cases r with
-    | none => exact Flat.mem_record_any rfl rfl
-    | some ws =>
-      obtain ⟨vs', hl', hf⟩ := hfs
-      rw [hl] at hl'
-      cases hl'
-      exact ⟨rfl, hf⟩
+/-- `record fs`, where the list `Expr.ofList fs` gives `v₀`: the record of the elements of
+    `v₀`, with the fields `r`. -/
+theorem record_mem [NumDomain A] {r : Fields A} {v₀ : Value} (hfs : FieldsMem r v₀) :
+    (AVal.recordOf r : AVal A).mem (.record v₀.elems) := by
+  apply AVal.mem.flat
+  cases r with
+  | none => exact Flat.mem_record_any rfl rfl
+  | some ws => exact ⟨rfl, hfs⟩
 
 /-- `e.i`, where `e` gives `v₀`: the field `i` of `a`, if `a` knows the fields. -/
 theorem field_mem [NumDomain A] {a : AVal A} {v₀ v : Value} {i : Nat} (ha : a.mem v₀)
@@ -1183,7 +1171,7 @@ theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
 
 /-- Soundness, for any outcome `r`: by induction on the evaluation, so that a call's
     body, whose evaluation is part of the call's, can use the induction hypothesis.
-    `fieldsM e` describes the fields of `record e` (`FieldsMem`). -/
+    `fieldsM e` describes the elements of the list that `e` gives (`FieldsMem`). -/
 theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
     ∀ {H : Hints A} {σ : AEnv A} {v : Value}, σ.Describes ρ → σ.Bound ρ → r = .ok v →
@@ -1263,13 +1251,11 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | listLen _ _ => intro H σ v hσ hB hr; cases hr; exact ⟨.flat (top_sound _), trivial⟩
   | record _ ih =>
     intro H σ v hσ hB hr
-    exact ⟨record_mem (ih (H := H) hσ hB rfl).2 hr, trivial⟩
-  | recordOf _ ih =>
-    intro H σ v hσ hB hr
+    cases hr
     -- the induction hypothesis on the list `Expr.ofList fs` gives the fields
     have hfs := (ih (H := H) hσ hB rfl).2
     rw [fieldsM_ofList] at hfs
-    exact ⟨record_mem hfs hr, trivial⟩
+    exact ⟨record_mem hfs, trivial⟩
   | field _ ih =>
     intro H σ v hσ hB hr
     exact ⟨field_mem (ih (H := H) hσ hB rfl).1 hr, trivial⟩
@@ -1280,7 +1266,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | varErr | appNotFn | appErrF | appErrA | letinErr | ifNotBool | ifErr
   | binopErrL | binopErrR | consNotList | consErrL | consErrR | matchNotList | matchErr
   | assertF | assertNotBool | assertErr | ctorErr | raise | raiseNotCtor | raiseErr
-  | listLenNotList | listLenErr | recordErr | recordOfErr | fieldErr | setFieldErrR
+  | listLenNotList | listLenErr | recordErr | fieldErr | setFieldErrR
   | setFieldErrV =>
     intro H σ v hσ hB hr
     cases hr
@@ -1298,12 +1284,6 @@ theorem aeval_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ'
     {e : Expr} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
     (h : Eval ρ μ e (.ok v) μ') : (aeval H σ e).mem v :=
   (aeval_sound_aux h hσ hB rfl).1
-
-/-- If `e` evaluates to `v`, `fieldsM e` describes the fields of `record e` (`FieldsMem`). -/
-theorem fieldsM_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ' : Store}
-    {e : Expr} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
-    (h : Eval ρ μ e (.ok v) μ') : FieldsMem (fieldsM false false H σ e) v :=
-  (aeval_sound_aux h hσ hB rfl).2
 
 /-- If the analysis says that `c` is never `true`, then `assert c` always fails: every run
     of `assert c` from an environment that `σ` describes ends in an error. For a later

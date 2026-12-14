@@ -163,5 +163,3 @@ private def resolved (s : String) : Option String :=
 #guard parseStr "r.0.1"                  = some "r.0.1"
 #guard parseStr "a.(0).1"                = some "a.(0).1"
 #guard parseStr "{r with 1 = x + 1}"     = some "{r with 1 = (x + 1)}"
-#guard parseStr "Record.of_list [1; 2]"  = some "{1; 2}"
-#guard parseStr "Record.of_list l"       = some "(Record.of_list l)"

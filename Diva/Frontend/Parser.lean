@@ -421,10 +421,6 @@ partial def unary : P Src.LExpr := do
     let a ← postfixExpr
     mk (.listLen a.expr) fun _ => [a.loc]) <|>
   (do
-    keyword "Record"; symbol "."; keyword "of_list"
-    let a ← postfixExpr
-    mk (.record a.expr) fun _ => [a.loc]) <|>
-  (do
     symbol "-"
     let e ← unary
     mk (.binop .sub (.int 0) e.expr) fun sp => [.leaf sp, e.loc]) <|>
@@ -504,7 +500,7 @@ partial def recordLit : P Src.LExpr := do
   let es ← sepEndBy (symbol ";") expr
   symbol "}"
   let sp ← spanFrom s
-  return ⟨.recordOf (es.map (·.expr)).toList, .node sp (es.map (·.loc)).toList⟩
+  return ⟨.record (es.map (·.expr)).toList, .node sp (es.map (·.loc)).toList⟩
 
 /-- `{r with i = v}`: the record `r`, with the field `i` replaced by `v`. -/
 partial def setFieldExpr : P Src.LExpr := do

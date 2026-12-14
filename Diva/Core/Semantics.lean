@@ -124,17 +124,11 @@ def assignV (μ : Store) : Value → Value → Outcome × Store
 
 /-! ## Records -/
 
-/-- The elements of the list `v`, if `v` is a list whose tails are all lists. -/
-def Value.toList? : Value → Option (List Value)
-  | .nil => some []
-  | .cons h t => (h :: ·) <$> t.toList?
-  | _ => none
-
-/-- `record e`, where `e` gives `v`: the record of the elements of the list `v`. -/
-def recordV (v : Value) : Outcome :=
-  match v.toList? with
-  | some vs => .ok (.record vs)
-  | none => .err .typeError
+/-- The elements of the list `v`. `Expr.ofList fs` always gives a list, so `record fs`
+    gets the record of the elements of `v`. -/
+def Value.elems : Value → List Value
+  | .cons h t => h :: t.elems
+  | _ => []
 
 /-- `e.i`, where `e` gives `v`: the field `i` of the record `v`. -/
 def fieldV : Value → Nat → Outcome
@@ -335,12 +329,10 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
     Eval ρ μ s (.ok v) μ₁ → v.isCtor = false →
     Eval ρ μ (.ctorCase s c x hit miss) (.err .typeError) μ₁
   | ctorCaseErr : Eval ρ μ s (.err k) μ₁ → Eval ρ μ (.ctorCase s c x hit miss) (.err k) μ₁
-  | record : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.record e) (recordV v) μ₁
-  | recordErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.record e) (.err k) μ₁
-  | recordOf :
-    Eval ρ μ (Expr.ofList fs) (.ok v) μ₁ → Eval ρ μ (.recordOf fs) (recordV v) μ₁
-  | recordOfErr :
-    Eval ρ μ (Expr.ofList fs) (.err k) μ₁ → Eval ρ μ (.recordOf fs) (.err k) μ₁
+  | record :
+    Eval ρ μ (Expr.ofList fs) (.ok v) μ₁ → Eval ρ μ (.record fs) (.ok (.record v.elems)) μ₁
+  | recordErr :
+    Eval ρ μ (Expr.ofList fs) (.err k) μ₁ → Eval ρ μ (.record fs) (.err k) μ₁
   | field : Eval ρ μ e (.ok v) μ₁ → Eval ρ μ (.field e i) (fieldV v i) μ₁
   | fieldErr : Eval ρ μ e (.err k) μ₁ → Eval ρ μ (.field e i) (.err k) μ₁
   | setField :
@@ -700,14 +692,6 @@ theorem Eval.deterministic {ρ : Env} {μ : Store} {e : Expr} {r₁ r₂ : Outco
     cases h₂ with
     | record he => cases ihe he
     | recordErr he => cases ihe he; rfl
-  case recordOf ihe =>
-    cases h₂ with
-    | recordOf he => cases ihe he; rfl
-    | recordOfErr he => cases ihe he
-  case recordOfErr ihe =>
-    cases h₂ with
-    | recordOf he => cases ihe he
-    | recordOfErr he => cases ihe he; rfl
   case field ihe =>
     cases h₂ with
     | field he => cases ihe he; rfl

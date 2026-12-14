@@ -330,30 +330,11 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
     rw [mayFail, mayFailM_letand]
     exact mayFailAfter_true rest (by simpa [Expr.group] using ih2 hd hb hr)
-  | record he =>
+  | record _ =>
     intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    refine Or.inr ?_
-    -- if `fieldsM` knows the fields, `e` gives a list, and `record` doesn't fail
-    cases hfs : fieldsM false false H σ _ with
-    | none => rfl
-    | some ws =>
-      have hm := fieldsM_sound (H := H) hσ hB he
-      rw [hfs] at hm
-      obtain ⟨vs, hl, _⟩ := hm
-      simp [recordV, hl] at hr
+    -- `record fs` gives a value when its fields do
+    cases hr
   | recordErr _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (ih hσ hB hr)
-  | recordOf he =>
-    intro H σ k hσ hB hr
-    -- `Expr.ofList fs` gives a list, so `recordOf` doesn't fail
-    have hm := fieldsM_sound (H := H) hσ hB he
-    rw [fieldsM_ofList] at hm
-    obtain ⟨vs, hl, _⟩ := hm
-    simp [recordV, hl] at hr
-  | recordOfErr _ ih =>
     intro H σ k hσ hB hr
     -- a field fails: `mayFailM` of the list `Expr.ofList fs` says so
     have h := ih (H := H) hσ hB hr

@@ -625,10 +625,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
         (if vs.mayBeOtherCtor c then some (aevalM opt ext H (σ.bind s (vs.withoutCtor c)) m)
          else none)
     else AVal.top
-  -- records: the fields of `record e` are known if `e` is a list written element by
-  -- element (`fieldsM`)
-  | .record e =>
-    AVal.recordOf (fieldsM opt ext H σ e)
+  -- records: the value of each field
+  | .record fs => AVal.recordOf (some (fieldsOfM opt ext H σ fs))
   | .field e i =>
     match (aevalM opt ext H σ e).fields with
     | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
@@ -638,7 +636,6 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr →
     let a := aevalM opt ext H σ e
     if a.record then AVal.recordOf (a.fields.map (·.set i (aevalM opt ext H σ v).flat))
     else AVal.ofFlat Flat.bot
-  | .recordOf fs => AVal.recordOf (some (fieldsOfM opt ext H σ fs))
 
 /-- Whether `e` may end in an error: division by zero, a failed `assert`, a type
     error (like `1 + true`), an unbound variable, or an exception. The checker is
@@ -770,15 +767,12 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
         (vs.mayBeCtor c && mayFailM opt ext H (hitEnv σ s vs c x) h) ||
         (vs.mayBeOtherCtor c && mayFailM opt ext H (σ.bind s (vs.withoutCtor c)) m)
     else true
-  -- records: `record e` fails if `e` isn't written element by element (`fieldsM`): `e`
-  -- may not be a list. `e.i` and `{e with i = v}` fail if `e` may not be a record with
-  -- more than `i` fields.
-  | .record e => mayFailM opt ext H σ e || (fieldsM opt ext H σ e).isNone
+  -- records: `record fs` fails if a field fails. `e.i` and `{e with i = v}` fail if `e`
+  -- may not be a record with more than `i` fields.
+  | .record fs => mayFailListM opt ext H σ fs
   | .field e i => mayFailM opt ext H σ e || !(aevalM opt ext H σ e).hasField i
   | .setField e i v =>
     mayFailM opt ext H σ e || mayFailM opt ext H σ v || !(aevalM opt ext H σ e).hasField i
-  -- `recordOf fs` fails if a field fails
-  | .recordOf fs => mayFailListM opt ext H σ fs
 
 /-- The exceptions `e` may raise, as values `C v` (only with `ext`, see `aevalM`). -/
 def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Flat A
@@ -846,22 +840,15 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr �
   | .set a i v =>
     ((raisesM opt ext H σ a).join (raisesM opt ext H σ i)).join (raisesM opt ext H σ v)
   | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b
-  | .record b | .field b _ => raisesM opt ext H σ b
-  | .recordOf fs => raisesListM opt ext H σ fs
+  | .field b _ => raisesM opt ext H σ b
+  | .record fs => raisesListM opt ext H σ fs
 
 
-/-- The fields of `record e`, one per element of `e`, if `e` is written
-    `a :: b :: ... :: []`. -/
-def fieldsM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) : Expr → Fields A
-  | .nil => some []
-  | .cons a b => (fieldsM opt ext H σ b).map ((aevalM opt ext H σ a).flat :: ·)
-  | _ => none
-
--- The functions on the fields `fs` of `recordOf fs`. Each one gives what its function on
+-- The functions on the fields `fs` of `record fs`. Each one gives what its function on
 -- `Expr` gives for the list `Expr.ofList fs` (`aevalM_ofList`, ...), so the proofs of
--- `recordOf` reuse those of `nil` and `cons`.
+-- `record` reuse those of `nil` and `cons`.
 
-/-- The fields of `recordOf fs`: the value of each field. -/
+/-- The fields of `record fs`: the value of each field. -/
 def fieldsOfM [NumDomain A] (opt ext : Bool) (H : Hints A) (σ : AEnv A) :
     List Expr → List (Flat A)
   | [] => []
@@ -939,6 +926,13 @@ theorem mayFailM_ofList (fs : List Expr) :
   induction fs with
   | nil => simp [mayFailM, mayFailListM]
   | cons f fs ih => simp [mayFailM, mayFailListM, ih, aevalM_ofList]
+
+/-- The fields of a list written `a :: b :: ... :: []`, one per element. Only the proofs use
+    it: `aeval_sound` gets the fields of `record fs` from the list `Expr.ofList fs`. -/
+def fieldsM : Expr → Fields A
+  | .nil => some []
+  | .cons a b => (fieldsM b).map ((aevalM opt ext H σ a).flat :: ·)
+  | _ => none
 
 /-- `fieldsM` knows the fields of `Expr.ofList fs`: `fieldsOfM fs`. -/
 theorem fieldsM_ofList (fs : List Expr) :

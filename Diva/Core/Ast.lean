@@ -138,19 +138,16 @@ inductive Expr (α : Type := Var) where
     -- `try e with k -> h`: catch any exception as `k`
   | ctorCase : Expr α → α → α → Expr α → Expr α → Expr α
     -- `match e1 with C x -> e2 | _ -> e3`: test the constructor of `e1`
-  | record : Expr α → Expr α
-    -- `record e`, printed `{v₀; ...; vₙ}`: the record whose fields are the elements
-    -- `v₀ ... vₙ` of the list that `e` gives
+  | record : List (Expr α) → Expr α
+    -- `{e₀; ...; eₙ}`: the record of the values of `e₀ ... eₙ`, computed from left to right
   | field : Expr α → Nat → Expr α            -- `e.i`: the field `i` of the record `e`
   | setField : Expr α → Nat → Expr α → Expr α
     -- `{e with i = v}`: a copy of the record `e`, with the field `i` replaced by `v`
-  | recordOf : List (Expr α) → Expr α
-    -- `{e₀; ...; eₙ}`: the record of the values of `e₀ ... eₙ`, computed from left to right
   deriving Inhabited, BEq
 
 mutual
 /-- Whether `a` and `b` are the same expression. Lean can't derive `DecidableEq` for
-    `Expr`, because `recordOf` holds a list of expressions: `beq_iff_eq` gives it. -/
+    `Expr`, because `record` holds a list of expressions: `beq_iff_eq` gives it. -/
 def Expr.beq [DecidableEq α] (a b : Expr α) : Bool :=
   -- two different constructors give `false` here, without looking at the fields
   a.ctorIdx == b.ctorIdx && match a, b with
@@ -169,14 +166,14 @@ def Expr.beq [DecidableEq α] (a b : Expr α) : Bool :=
     | .matchList s n x xs c, .matchList s' n' x' xs' c' =>
       s.beq s' && n.beq n' && decide (x = x') && decide (xs = xs') && c.beq c'
     | .assert a, .assert a' | .len a, .len a' | .listLen a, .listLen a'
-    | .deref a, .deref a' | .raise a, .raise a' | .record a, .record a' => a.beq a'
+    | .deref a, .deref a' | .raise a, .raise a' => a.beq a'
+    | .record fs, .record fs' => Expr.beqList fs fs'
     | .alloc k a b, .alloc k' a' b' => decide (k = k') && a.beq a' && b.beq b'
     | .ref k a, .ref k' a' => decide (k = k') && a.beq a'
     | .field a k, .field a' k' => a.beq a' && decide (k = k')
     | .ctorCase s c x h m, .ctorCase s' c' x' h' m' =>
       s.beq s' && decide (c = c') && decide (x = x') && h.beq h' && m.beq m'
     | .setField a i v, .setField a' i' v' => a.beq a' && decide (i = i') && v.beq v'
-    | .recordOf fs, .recordOf fs' => Expr.beqList fs fs'
     | _, _ => false
 
 /-- Whether the lists `as` and `bs` have the same expressions. -/
@@ -186,8 +183,8 @@ def Expr.beqList [DecidableEq α] : List (Expr α) → List (Expr α) → Bool
   | _, _ => false
 end
 
-/-- Induction on `Expr`. `recordOf fs` holds if each field of `fs` holds. `induction e`
-    uses it: Lean's `induction` doesn't take `Expr` itself, because `recordOf` holds a
+/-- Induction on `Expr`. `record fs` holds if each field of `fs` holds. `induction e`
+    uses it: Lean's `induction` doesn't take `Expr` itself, because `record` holds a
     list of expressions. -/
 @[induction_eliminator]
 theorem Expr.ind {motive : Expr α → Prop}
@@ -217,14 +214,13 @@ theorem Expr.ind {motive : Expr α → Prop}
     (raise : ∀ b, motive b → motive (.raise b))
     (tryw : ∀ a k h, motive a → motive h → motive (.tryw a k h))
     (ctorCase : ∀ s c x h m, motive s → motive h → motive m → motive (.ctorCase s c x h m))
-    (record : ∀ b, motive b → motive (.record b))
+    (record : ∀ fs, (∀ f ∈ fs, motive f) → motive (.record fs))
     (field : ∀ b i, motive b → motive (.field b i))
     (setField : ∀ a i v, motive a → motive v → motive (.setField a i v))
-    (recordOf : ∀ fs, (∀ f ∈ fs, motive f) → motive (.recordOf fs))
     (e : Expr α) : motive e :=
   @Expr.rec α motive (fun fs => ∀ f ∈ fs, motive f) int bool unit var app lam letin letrec
     letand ite binop nil cons matchList assert alloc get set len listLen ref deref assign
-    ctor raise tryw ctorCase record field setField recordOf
+    ctor raise tryw ctorCase record field setField
     (fun _ h => absurd h List.not_mem_nil)
     (fun f _ hf hfs g hg => by
       cases hg with
@@ -250,7 +246,7 @@ theorem Expr.beqList_iff_eq [DecidableEq α] {fs : List (Expr α)}
 /-- `beq` is equality. -/
 theorem Expr.beq_iff_eq [DecidableEq α] {a : Expr α} : ∀ {b}, a.beq b = true ↔ a = b := by
   induction a with
-  | recordOf fs ih =>
+  | record fs ih =>
     intro b
     constructor
     · intro h
@@ -277,7 +273,7 @@ theorem Expr.beq_iff_eq [DecidableEq α] {a : Expr α} : ∀ {b}, a.beq b = true
 instance [DecidableEq α] : DecidableEq (Expr α) :=
   fun _ _ => decidable_of_iff _ Expr.beq_iff_eq
 
-/-- The list `f₀ :: ... :: fₙ :: []` of the expressions `fs`. `recordOf fs` gives the record
+/-- The list `f₀ :: ... :: fₙ :: []` of the expressions `fs`. `record fs` gives the record
     of its values. -/
 @[simp] def Expr.ofList : List (Expr α) → Expr α
   | [] => .nil
@@ -312,10 +308,10 @@ def Expr.pure : Expr α → Bool
   | .letand .. => false
   | .letin _ a b | .binop _ a b | .cons a b | .get a b | .tryw a _ b => a.pure && b.pure
   | .letrec _ _ _ b | .assert b | .len b | .listLen b | .deref b | .ctor _ b
-  | .raise b | .record b | .field b _ => b.pure
+  | .raise b | .field b _ => b.pure
   | .setField a _ b => a.pure && b.pure
   | .ite c t e | .matchList c t _ _ e | .ctorCase c _ _ t e => c.pure && t.pure && e.pure
-  | .recordOf fs => fields fs
+  | .record fs => fields fs
 where
   /-- Each expression of `fs` is pure. -/
   fields : List (Expr α) → Bool
@@ -326,12 +322,12 @@ where
 def Expr.kids : Expr α → List (Expr α)
   | .int _ | .bool _ | .unit | .var _ | .nil => []
   | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
-  | .record b | .field b _ => [b]
+  | .field b _ => [b]
   | .setField a _ b
   | .app a b | .letin _ a b | .letrec _ _ a b | .letand _ _ a b | .binop _ a b | .cons a b
   | .get a b | .assign a b | .alloc _ a b | .tryw a _ b => [a, b]
   | .ite a b c | .matchList a b _ _ c | .set a b c | .ctorCase a _ _ b c => [a, b, c]
-  | .recordOf fs => fs
+  | .record fs => fs
 
 /-- `e` as text. A name is written by `ToString`: a `Var` by its name in the source. -/
 def ppExpr [ToString α] : Expr α → String
@@ -365,24 +361,15 @@ def ppExpr [ToString α] : Expr α → String
   | .tryw e k h     => s!"(try {ppExpr e} with {k} -> {ppExpr h})"
   | .ctorCase s c x h m =>
     s!"(match {ppExpr s} with {c} {x} -> {ppExpr h} | _ -> {ppExpr m})"
-  | .record e       =>
-    match ppElems e with
-    | some es => "{" ++ "; ".intercalate es ++ "}"
-    | none => s!"(Record.of_list {ppExpr e})"
   | .field e i     => s!"{ppExpr e}.{i}"
   | .setField e i v => "{" ++ s!"{ppExpr e} with {i} = {ppExpr v}" ++ "}"
-  | .recordOf fs    => "{" ++ "; ".intercalate (ppFields fs) ++ "}"
+  | .record fs    => "{" ++ "; ".intercalate (ppFields fs) ++ "}"
 where
   /-- The rest `r` of a group `let rec f x = e and r`: ` and g y = e2 ... in e3)`. -/
   ppAnd : Expr α → String
     | .letand g y e r => s!" and {g} {y} = {ppExpr e}{ppAnd r}"
     | .letrec g y e e2 => s!" and {g} {y} = {ppExpr e} in {ppExpr e2})"
     | e => s!" in {ppExpr e})"
-  /-- The elements of the list `e` as text, if `e` is a list literal `a :: ... :: []`. -/
-  ppElems : Expr α → Option (List String)
-    | .nil => some []
-    | .cons a b => (ppExpr a :: ·) <$> ppElems b
-    | _ => none
   /-- The fields `fs` of a record as text. -/
   ppFields : List (Expr α) → List String
     | [] => []
@@ -433,27 +420,27 @@ def freeNames [BEq α] (bound : List α) : Expr α → List α
   | .tryw a k h => freeNames bound a ++ freeNames (k :: bound) h
   | .ctorCase s _ x h m =>
     freeNames bound s ++ freeNames (x :: bound) h ++ freeNames bound m
-  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b | .record b
+  | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
   | .field b _ => freeNames bound b
   | .setField a _ b
   | .app a b | .binop _ a b | .cons a b | .get a b | .assign a b | .alloc _ a b =>
     freeNames bound a ++ freeNames bound b
   | .ite a b c | .set a b c => freeNames bound a ++ freeNames bound b ++ freeNames bound c
-  | .recordOf fs => fields bound fs
+  | .record fs => fields bound fs
 where
   /-- The free names of the fields `fs` of a record. -/
   fields (bound : List α) : List (Expr α) → List α
     | [] => []
     | f :: fs => freeNames bound f ++ fields bound fs
 
-/-- The list `Expr.ofList fs` is pure exactly when the record `recordOf fs` is. -/
-theorem pure_ofList : ∀ fs : List (Expr α), (Expr.ofList fs).pure = (Expr.recordOf fs).pure
+/-- The list `Expr.ofList fs` is pure exactly when the record `record fs` is. -/
+theorem pure_ofList : ∀ fs : List (Expr α), (Expr.ofList fs).pure = (Expr.record fs).pure
   | [] => by simp [Expr.pure, Expr.pure.fields]
   | f :: fs => by simp [Expr.pure, Expr.pure.fields, pure_ofList fs]
 
-/-- The free names of the list `Expr.ofList fs` are those of the record `recordOf fs`. -/
+/-- The free names of the list `Expr.ofList fs` are those of the record `record fs`. -/
 theorem freeNames_ofList [BEq α] (bound : List α) :
-    ∀ fs : List (Expr α), freeNames bound (Expr.ofList fs) = freeNames bound (.recordOf fs)
+    ∀ fs : List (Expr α), freeNames bound (Expr.ofList fs) = freeNames bound (.record fs)
   | [] => by simp [freeNames, freeNames.fields]
   | f :: fs => by simp [freeNames, freeNames.fields, freeNames_ofList bound fs]
 
@@ -479,7 +466,7 @@ theorem mem_freeNames_cons [BEq α] [LawfulBEq α] {y x : α} (e : Expr α) :
     intro bound
     simp only [freeNames, List.mem_append, hmid, ihr]
     grind
-  | recordOf fs ih =>
+  | record fs ih =>
     intro bound
     simp only [freeNames]
     induction fs with

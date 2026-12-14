@@ -128,7 +128,7 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     let av := (aevalM true ext H σ v).flat
     ((aevalM true ext H σ a).arrs.map (.cell ·, av)) ++ claims ext H ov C σ a ++
       claims ext H ov C σ i ++ claims ext H ov C σ v
-  | .deref a | .len a | .listLen a | .assert a | .raise a | .record a | .field a _ =>
+  | .deref a | .len a | .listLen a | .assert a | .raise a | .field a _ =>
     claims ext H ov C σ a
   | .setField a _ v => claims ext H ov C σ a ++ claims ext H ov C σ v
   | .get a i => claims ext H ov C σ a ++ claims ext H ov C σ i
@@ -138,7 +138,7 @@ def claims (ext : Bool) (H : Hints A) (ov : List (Var × List (Flat A)))
     let ea := raisesM true ext H σ a
     claims ext H ov C σ a ++
       (if ea.leq Flat.bot then [] else claims ext H ov ((k, []) :: C) ((k, AVal.ofFlat ea) :: σ) h)
-  | .recordOf fs => fieldClaims ext H ov C σ fs
+  | .record fs => fieldClaims ext H ov C σ fs
   | .ctorCase s c x h m =>
     let vs := aevalM true ext H σ s
     claims ext H ov C σ s ++
@@ -190,13 +190,13 @@ def hintKeys : Expr → List HintKey
   | .alloc site n v => .cell site :: .len site :: hintKeys n ++ hintKeys v
   | .assign a b | .get a b => hintKeys a ++ hintKeys b
   | .set a i v => hintKeys a ++ hintKeys i ++ hintKeys v
-  | .deref a | .len a | .listLen a | .assert a | .raise a | .record a | .field a _ => hintKeys a
+  | .deref a | .len a | .listLen a | .assert a | .raise a | .field a _ => hintKeys a
   | .setField a _ v => hintKeys a ++ hintKeys v
   | .ctor _ v => hintKeys v
   | .tryw a _ h => hintKeys a ++ hintKeys h
   | .ctorCase s _ _ h m => hintKeys s ++ hintKeys h ++ hintKeys m
   | .int _ | .bool _ | .unit | .var _ | .nil => []
-  | .recordOf fs => fields fs
+  | .record fs => fields fs
 where
   /-- `hintKeys` of each field of a record. -/
   fields : List Expr → List HintKey
@@ -208,7 +208,7 @@ where
 def recParams : Expr → List Var
   | .letrec _ x b e2 | .letand _ x b e2 => x :: lamParams b ++ recParams b ++ recParams e2
   | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
-  | .record b | .field b _ =>
+  | .field b _ =>
     recParams b
   | .app a b | .letin _ a b | .binop _ a b | .cons a b | .assign a b | .get a b | .alloc _ a b
   | .setField a _ b
@@ -216,7 +216,7 @@ def recParams : Expr → List Var
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     recParams c ++ recParams t ++ recParams e
   | .int _ | .bool _ | .unit | .var _ | .nil => []
-  | .recordOf fs => fields fs
+  | .record fs => fields fs
 where
   /-- `recParams` of each field of a record. -/
   fields : List Expr → List Var
@@ -228,7 +228,7 @@ where
 def constsOf : Expr → List Int
   | .int n => [n - 1, n, n + 1]
   | .lam _ b | .assert b | .len b | .listLen b | .ref _ b | .deref b | .ctor _ b | .raise b
-  | .record b | .field b _ =>
+  | .field b _ =>
     constsOf b
   | .app a b | .letin _ a b | .binop _ a b | .cons a b | .assign a b | .get a b | .alloc _ a b
   | .setField a _ b
@@ -236,7 +236,7 @@ def constsOf : Expr → List Int
   | .ite c t e | .matchList c t _ _ e | .set c t e | .ctorCase c _ _ t e =>
     constsOf c ++ constsOf t ++ constsOf e
   | .bool _ | .unit | .var _ | .nil => []
-  | .recordOf fs => fields fs
+  | .record fs => fields fs
 where
   /-- `constsOf` of each field of a record. -/
   fields : List Expr → List Int

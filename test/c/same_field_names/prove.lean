@@ -11,7 +11,7 @@ def swap₈_fn : RecFun where
   name := ⟨8, "swap"⟩
   recursive := false
   x := ⟨6, "p"⟩
-  body := (.letin ⟨7, "q"⟩ (.recordOf [(.field (.var ⟨6, "p"⟩) 1), (.field (.var ⟨6, "p"⟩) 0)]) (.var ⟨7, "q"⟩))
+  body := (.letin ⟨7, "q"⟩ (.record [(.field (.var ⟨6, "p"⟩) 1), (.field (.var ⟨6, "p"⟩) 0)]) (.var ⟨7, "q"⟩))
   ρ := []
   spec := {
     pre := fun
@@ -25,7 +25,7 @@ def swap₈_fn : RecFun where
 theorem swap₈_body : swap₈_fn.BodyOk .none [swap₈_fn] := by
   intro va μ ⟨p₆_0, p₆_1, hva, hpre⟩
   subst hva
-  simp [swap₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc] at hpre ⊢
+  simp [swap₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `swap` meets its contract: every call of `swap` on arguments that satisfy
@@ -36,10 +36,10 @@ theorem swap₈_correct : swap₈_fn.Meets :=
 /-- The proof obligation of the top-level expression `(let p = {1; 2} in (let q = (swap p) in (let %r = ((let %r = (q.1 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [swap₈_fn] (.letin ⟨10, "p"⟩ (.recordOf [(.int 1), (.int 2)]) (.letin ⟨11, "q"⟩ (.app (.var ⟨8, "swap"⟩) (.var ⟨10, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨11, "q"⟩) 1) (.int 10)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨11, "q"⟩) 0)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨8, "swap"⟩, swap₈_fn.clos)] μ := by
-  simp [swap₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, recordV, fieldV, setFieldV, Value.toList?, and_assoc]
+    wp .none [swap₈_fn] (.letin ⟨10, "p"⟩ (.record [(.int 1), (.int 2)]) (.letin ⟨11, "q"⟩ (.app (.var ⟨8, "swap"⟩) (.var ⟨10, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨11, "q"⟩) 1) (.int 10)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨11, "q"⟩) 0)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨8, "swap"⟩, swap₈_fn.clos)] μ := by
+  simp [swap₈_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {1; 2} in (let q = (swap p) in (let %r = ((let %r = (q.1 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "p"⟩ (.recordOf [(.int 1), (.int 2)]) (.letin ⟨11, "q"⟩ (.app (.var ⟨8, "swap"⟩) (.var ⟨10, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨11, "q"⟩) 1) (.int 10)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨11, "q"⟩) 0)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨8, "swap"⟩, swap₈_fn.clos)] μ :=
+theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "p"⟩ (.record [(.int 1), (.int 2)]) (.letin ⟨11, "q"⟩ (.app (.var ⟨8, "swap"⟩) (.var ⟨10, "p"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .mul (.field (.var ⟨11, "q"⟩) 1) (.int 10)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.field (.var ⟨11, "q"⟩) 0)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))) (fun _ _ => True) [(⟨8, "swap"⟩, swap₈_fn.clos)] μ :=
   Holds.of_wp (S := .none) (Γ := [swap₈_fn]) (.cons .nil swap₈_body) (top1_wp μ)

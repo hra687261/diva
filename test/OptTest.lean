@@ -104,5 +104,5 @@ private def sameResult (s : String) : Bool :=
 
 -- a record with one expression per field: each field is optimised
 #guard toString (Opt.optimize ([] : AEnv Itv)
-    (.letin ⟨0, "x"⟩ (.int 4) (.recordOf [.binop .mul (.var ⟨0, "x"⟩) (.int 3), .unit]))) =
+    (.letin ⟨0, "x"⟩ (.int 4) (.record [.binop .mul (.var ⟨0, "x"⟩) (.int 3), .unit]))) =
   "{12; ()}"

@@ -153,10 +153,6 @@ def eval : Nat → Env → Store → Expr → Result
         if c' = c then eval fuel ((x, v) :: ρ) μ₁ hit else eval fuel ρ μ₁ miss
       | .ok _ μ₁ => .err .typeError μ₁
       | r => r
-    | .record e =>
-      match eval fuel ρ μ e with
-      | .ok v μ₁ => some (recordV v, μ₁)
-      | r => r
     | .field e i =>
       match eval fuel ρ μ e with
       | .ok v μ₁ => some (fieldV v i, μ₁)
@@ -168,9 +164,9 @@ def eval : Nat → Env → Store → Expr → Result
         | .ok vw μ₂ => some (setFieldV v i vw, μ₂)
         | r => r
       | r => r
-    | .recordOf fs =>
+    | .record fs =>
       match eval fuel ρ μ (Expr.ofList fs) with
-      | .ok v μ₁ => some (recordV v, μ₁)
+      | .ok v μ₁ => some (.ok (.record v.elems), μ₁)
       | r => r
 
 /-- **Interpreter soundness)**: whatever the interpreter returns is what `Eval` says. -/
@@ -511,15 +507,6 @@ theorem eval_sound :
         cases r with
         | ok v => exact absurd h (hne v μ')
         | err k => exact .recordErr (ih h)
-    case recordOf =>
-      split at h
-      case h_1 v μ₁ he =>
-        injection h with h; injection h with h1 h2; subst h1 h2
-        exact .recordOf (ih he)
-      case h_2 hne =>
-        cases r with
-        | ok v => exact absurd h (hne v μ')
-        | err k => exact .recordOfErr (ih h)
     case field =>
       split at h
       case h_1 v μ₁ he =>

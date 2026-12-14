@@ -63,10 +63,9 @@ def expr : Expr → String
   | .raise v => s!"(.raise {expr v})"
   | .tryw a k h => s!"(.tryw {expr a} {var k} {expr h})"
   | .ctorCase s t x h m => s!"(.ctorCase {expr s} {var t} {var x} {expr h} {expr m})"
-  | .record e => s!"(.record {expr e})"
   | .field e i => s!"(.field {expr e} {i})"
   | .setField e i v => s!"(.setField {expr e} {i} {expr v})"
-  | .recordOf fs => s!"(.recordOf [{", ".intercalate (fields fs)}])"
+  | .record fs => s!"(.record [{", ".intercalate (fields fs)}])"
 where
   /-- The fields `fs` of a record, as Lean terms. -/
   fields : List Expr → List String

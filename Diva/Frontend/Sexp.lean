@@ -202,7 +202,7 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
   -- `(record E ...)`: one expression per field
   | "record", es =>
     let es ← es.mapM expr
-    return node (.recordOf (es.map (·.expr))) es
+    return node (.record (es.map (·.expr))) es
   | "field", [i, e] =>
     let e ← expr e
     return node (.field e.expr (← nat i)) [e]

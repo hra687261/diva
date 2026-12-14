@@ -87,8 +87,8 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
   -- `opt` keeps mutually recursive functions as it is
   | letand {σ f x b r} : OptStep H E σ (.letand f x b r) (.letand f x b r)
   -- the fields, optimised as the list `Expr.ofList fs`
-  | recordOf {σ fs fs'} : Optimizes H E σ (Expr.ofList fs) (Expr.ofList fs') →
-      OptStep H E σ (.recordOf fs) (.recordOf fs')
+  | record {σ fs fs'} : Optimizes H E σ (Expr.ofList fs) (Expr.ofList fs') →
+      OptStep H E σ (.record fs) (.record fs')
   | app {σ f f' a a'} :
       Optimizes H E σ f f' → Optimizes H E σ a a' → OptStep H E σ (.app f a) (.app f' a')
   | letin {σ x e1 e1' e2 e2'} :
@@ -131,7 +131,6 @@ inductive OptStep (H : Hints A) (E : Bool) : AEnv A → Expr → Expr → Prop w
   | ctorCase {σ s s' t x h h' m m'} :
       Optimizes H E σ s s' → Optimizes H E ((x, AVal.top) :: σ) h h' → Optimizes H E σ m m' →
       OptStep H E σ (.ctorCase s t x h m) (.ctorCase s' t x h' m')
-  | record {σ e e'} : Optimizes H E σ e e' → OptStep H E σ (.record e) (.record e')
   | field {σ e e' i} : Optimizes H E σ e e' → OptStep H E σ (.field e i) (.field e' i)
   | setField {σ e e' i v v'} :
       Optimizes H E σ e e' → Optimizes H E σ v v' →
@@ -185,7 +184,7 @@ theorem Optimizes.ofList {H : Hints A} {σ : AEnv A} {g : Expr → Expr} :
     ∀ {fs : List Expr}, (∀ f ∈ fs, Optimizes H E σ f (g f)) →
       Optimizes H E σ (Expr.ofList fs) (Expr.ofList (fs.map g))
   | [], _ => .step .nil
-  | f :: fs, h =>
+  | f :: _fs, h =>
     .step (.cons (h f List.mem_cons_self) (Optimizes.ofList fun f' hf' => h f' (List.mem_cons_of_mem _ hf')))
 
 /-- `opt H E σ e` is an optimised version of `e`. -/
@@ -205,13 +204,13 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
   | letand f x b r =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .letand
-  | recordOf fs ih =>
+  | record fs ih =>
     intro σ
     exact optimizes_of_none fun hc => by
       rw [opt.eq_def, hc]
-      show OptStep H E σ _ (.recordOf (optList H E σ fs))
+      show OptStep H E σ _ (.record (optList H E σ fs))
       rw [optList_eq_map]
-      exact .recordOf (Optimizes.ofList fun f hf => ih f hf σ)
+      exact .record (Optimizes.ofList fun f hf => ih f hf σ)
   | app f a ihf iha =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .app (ihf _) (iha _)
@@ -324,9 +323,6 @@ theorem optimizes_opt (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e (opt
     exact optimizes_of_none fun hc => by
       rw [opt.eq_def, hc]
       exact .ctorCase (ihs _) (ihh _) (ihm _)
-  | record e ih =>
-    intro σ
-    exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .record (ih _)
   | field e i ih =>
     intro σ
     exact optimizes_of_none fun hc => by rw [opt.eq_def, hc]; exact .field (ih _)
@@ -345,11 +341,11 @@ theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e :
   | lam x b ih => intro σ; exact .step (.lam (ih _))
   | letrec f x b e ihb ihe => intro σ; exact .step (.letrec (ihb _) (ihe _))
   | letand f x b r => intro σ; exact .step .letand
-  | recordOf fs ih =>
+  | record fs ih =>
     intro σ
     have h := Optimizes.ofList (g := id) fun f hf => ih f hf σ
     rw [List.map_id] at h
-    exact .step (.recordOf h)
+    exact .step (.record h)
   | app f a ihf iha => intro σ; exact .step (.app (ihf _) (iha _))
   | letin x e1 e2 ih1 ih2 => intro σ; exact .step (.letin (ih1 _) (ih2 _))
   | ite c t e ihc iht ihe => intro σ; exact .step (.ite (ihc _) (iht _) (ihe _))
@@ -371,7 +367,6 @@ theorem Optimizes.refl (H : Hints A) (e : Expr) : ∀ σ, Optimizes H E σ e e :
   | raise v ih => intro σ; exact .step (.raise (ih _))
   | tryw a k h iha ihh => intro σ; exact .step (.tryw (iha _) (ihh _))
   | ctorCase s t x h m ihs ihh ihm => intro σ; exact .step (.ctorCase (ihs _) (ihh _) (ihm _))
-  | record e ih => intro σ; exact .step (.record (ih _))
   | field e i ih => intro σ; exact .step (.field (ih _))
   | setField e i v ihe ihv => intro σ; exact .step (.setField (ihe _) (ihv _))
 
@@ -777,26 +772,18 @@ section Ops
 
 variable {H : Hints A} {μ μ' : Store}
 
-/-- Related values are both lists with related elements, or both not lists. -/
-theorem toList?_rel {v v' : Value} (h : VR H E v v') :
-    (v.toList? = none ∧ v'.toList? = none) ∨
-      ∃ vs vs', v.toList? = some vs ∧ v'.toList? = some vs' ∧ CellRel H E vs vs' := by
+/-- Related values have related elements (`Value.elems`). -/
+theorem elems_rel {v v' : Value} (h : VR H E v v') : CellRel H E v.elems v'.elems := by
   induction h with
-  | nil => exact .inr ⟨[], [], rfl, rfl, by simp [CellRel]⟩
   | cons ha _ _ ihb =>
-    rcases ihb with ⟨h1, h2⟩ | ⟨vs, vs', h1, h2, hc⟩
-    · left
-      simp [Value.toList?, h1, h2]
-    · right
-      exact ⟨_, _, by simp [Value.toList?, h1], by simp [Value.toList?, h2], hc.cons ha⟩
-  | _ => exact .inl ⟨rfl, rfl⟩
+    simp only [Value.elems]
+    exact ihb.cons ha
+  | _ => simp [Value.elems, CellRel]
 
-theorem recordV_rel {v v' : Value} (h : VR H E v v') : OutRel H E (recordV v) (recordV v') := by
-  rcases toList?_rel h with ⟨h1, h2⟩ | ⟨vs, vs', h1, h2, hc⟩
-  · simp only [recordV, h1, h2]
-    exact .err (.same rfl)
-  · simp only [recordV, h1, h2]
-    exact .ok (.record hc.1 hc.2)
+/-- The records of the elements of related values are related. -/
+theorem record_rel {v v' : Value} (h : VR H E v v') :
+    VR H E (.record v.elems) (.record v'.elems) :=
+  .record (elems_rel h).1 (elems_rel h).2
 
 theorem fieldV_rel {v v' : Value} (i : Nat) (h : VR H E v v') :
     OutRel H E (fieldV v i) (fieldV v' i) := by
@@ -1057,13 +1044,13 @@ theorem pure_store {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Outcome}
     intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
     rw [ihc hi.2, ihs hi.1.1]
-  | recordOf _ ih | recordOfErr _ ih =>
+  | record _ ih | recordErr _ ih =>
     intro hi
     rw [← pure_ofList] at hi
     exact ih hi
   | assert _ ih | assertF _ ih | assertNotBool _ _ ih | assertErr _ ih | len _ ih
   | lenErr _ ih | listLen _ _ ih | listLenNotList _ _ ih | listLenErr _ ih | deref _ ih | derefErr _ ih | ctor _ ih | ctorErr _ ih | raise _ _ ih
-  | raiseNotCtor _ _ ih | raiseErr _ ih | record _ ih | recordErr _ ih | field _ ih
+  | raiseNotCtor _ _ ih | raiseErr _ ih | field _ ih
   | fieldErr _ ih =>
     intro hi
     exact ih hi
@@ -1160,13 +1147,13 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
     intro hi
     simp only [Expr.pure, Bool.and_eq_true] at hi
     exact cons_total (iha hi.1) (ihb hi.2)
-  | recordOf fs ih =>
+  | record fs ih =>
     intro hi ρ μ
     rw [← pure_ofList] at hi
     obtain ⟨r, μ₁, h⟩ := ofList_total ih hi ρ μ
     cases r with
-    | ok v => exact ⟨_, _, .recordOf h⟩
-    | err k => exact ⟨_, _, .recordOfErr h⟩
+    | ok v => exact ⟨_, _, .record h⟩
+    | err k => exact ⟨_, _, .recordErr h⟩
   | matchList s n x xs c ihs ihn ihc =>
     intro hi ρ μ
     simp only [Expr.pure, Bool.and_eq_true] at hi
@@ -1272,12 +1259,6 @@ theorem pure_total (e : Expr) : e.pure = true → ∀ ρ μ, ∃ r μ₁, Eval �
           exact ⟨_, _, .ctorHit hs hh⟩
         · obtain ⟨r, μ₂, hm⟩ := ihm hi.2 ρ μ₁
           exact ⟨_, _, .ctorMiss hs ht hm⟩
-  | record e ih =>
-    intro hi ρ μ
-    obtain ⟨re, μ₁, he⟩ := ih hi ρ μ
-    cases re with
-    | err k => exact ⟨_, _, .recordErr he⟩
-    | ok v => exact ⟨_, _, .record he⟩
   | field e i ih =>
     intro hi ρ μ
     obtain ⟨re, μ₁, he⟩ := ih hi ρ μ
@@ -2296,35 +2277,21 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
   | record he ihe =>
     cases ho with | step ho =>
     cases ho with
-    | record hoe =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+    | record hof =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
+        lift_fwd he ihe hσ hB hof hρ hμ
+          (by rw [freeNames_ofList]; exact hN)
       cases hre with
-      | ok hve => exact ⟨_, _, .record he', recordV_rel hve, hμ₁⟩
+      | ok hve => exact ⟨_, _, .record he', .ok (record_rel hve), hμ₁⟩
   | recordErr he ihe =>
     cases ho with | step ho =>
     cases ho with
-    | record hoe =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_fwd he ihe hσ hB hoe hρ hμ
+    | record hof =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
+        lift_fwd he ihe hσ hB hof hρ hμ
+          (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | err hk => exact ⟨_, _, .recordErr he', .err hk, hμ₁⟩
-  | recordOf he ihe =>
-    cases ho with | step ho =>
-    cases ho with
-    | recordOf hof =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_fwd he ihe hσ hB hof hρ hμ
-          (by rw [freeNames_ofList]; exact hN)
-      cases hre with
-      | ok hve => exact ⟨_, _, .recordOf he', recordV_rel hve, hμ₁⟩
-  | recordOfErr he ihe =>
-    cases ho with | step ho =>
-    cases ho with
-    | recordOf hof =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_fwd he ihe hσ hB hof hρ hμ
-          (by rw [freeNames_ofList]; exact hN)
-      cases hre with
-      | err hk => exact ⟨_, _, .recordOfErr he', .err hk, hμ₁⟩
   | field he ihe =>
     cases ho with | step ho =>
     cases ho with
@@ -3057,32 +3024,20 @@ theorem sim_bwd_step {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} 
       | err hk => exact ⟨_, _, .ctorErr hv', .err hk, hμ₁⟩
   | record he ihe =>
     cases ho with
-    | record hoe =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+    | record hof =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
+        lift_bwd he ihe hσ hB hof hρ hμ
+          (by rw [freeNames_ofList]; exact hN)
       cases hre with
-      | ok hve => exact ⟨_, _, .record he', recordV_rel hve, hμ₁⟩
+      | ok hve => exact ⟨_, _, .record he', .ok (record_rel hve), hμ₁⟩
   | recordErr he ihe =>
     cases ho with
-    | record hoe =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ := lift_bwd he ihe hσ hB hoe hρ hμ
+    | record hof =>
+      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
+        lift_bwd he ihe hσ hB hof hρ hμ
+          (by rw [freeNames_ofList]; exact hN)
       cases hre with
       | err hk => exact ⟨_, _, .recordErr he', .err hk, hμ₁⟩
-  | recordOf he ihe =>
-    cases ho with
-    | recordOf hof =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_bwd he ihe hσ hB hof hρ hμ
-          (by rw [freeNames_ofList]; exact hN)
-      cases hre with
-      | ok hve => exact ⟨_, _, .recordOf he', recordV_rel hve, hμ₁⟩
-  | recordOfErr he ihe =>
-    cases ho with
-    | recordOf hof =>
-      obtain ⟨re', μ₁', he', hre, hμ₁⟩ :=
-        lift_bwd he ihe hσ hB hof hρ hμ
-          (by rw [freeNames_ofList]; exact hN)
-      cases hre with
-      | err hk => exact ⟨_, _, .recordOfErr he', .err hk, hμ₁⟩
   | field he ihe =>
     cases ho with
     | field hoe =>

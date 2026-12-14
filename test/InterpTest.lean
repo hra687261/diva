@@ -162,13 +162,10 @@ private def evenOdd (call : String) : String :=
 -- records: a copy with a field replaced leaves the record as it was
 #guard run "let p = {1; 2} in let q = {p with 0 = 10} in p.0 + q.0" = some "11"
 #guard run "{1; {2; 3}}"                         = some "{1; {2; 3}}"
-#guard run "Record.of_list [1; 2]"               = some "{1; 2}"
--- the errors: a field past the end, a field of a value that isn't a record, a record
--- built from a value that isn't a list
+-- the errors: a field past the end, a field of a value that isn't a record
 #guard run "{1; 2}.2"                            = some "error: type error"
 #guard run "{{1; 2} with 2 = 0}"                 = some "error: type error"
 #guard run "1.0"                                 = some "error: type error"
-#guard run "Record.of_list 1"                    = some "error: type error"
 
 namespace Diva
 
@@ -180,17 +177,17 @@ private def lone : Expr := .letand ⟨0, "f"⟩ ⟨1, "x"⟩ (.var ⟨1, "x"⟩)
 #guard (eval 100 [] [] lone).map (toString ·.1) == some "3"
 
 
--- `recordOf`: one expression per field, computed from left to right. Nothing writes it yet.
-private def rec2 : Expr := .recordOf [.int 1, .binop .add (.int 1) (.int 1)]
+-- a record built as an `Expr`: its fields are computed from left to right
+private def rec2 : Expr := .record [.int 1, .binop .add (.int 1) (.int 1)]
 #guard toString rec2 == "{1; (1 + 1)}"
 #guard (eval 100 [] [] rec2).map (toString ·.1) == some "{1; 2}"
 #guard (eval 100 [] [] (.field rec2 1)).map (toString ·.1) == some "2"
 -- a field that fails: the record fails
-#guard (eval 100 [] [] (.recordOf [.int 1, .assert (.bool false)])).map (toString ·.1) ==
+#guard (eval 100 [] [] (.record [.int 1, .assert (.bool false)])).map (toString ·.1) ==
   some "error: assertion failed"
-#guard (eval 100 [] [] (.recordOf [])).map (toString ·.1) == some "{}"
+#guard (eval 100 [] [] (.record [])).map (toString ·.1) == some "{}"
 -- equality of expressions
-#guard decide (rec2 = .recordOf [.int 1, .binop .add (.int 1) (.int 1)])
-#guard !decide (rec2 = .recordOf [.int 1])
+#guard decide (rec2 = .record [.int 1, .binop .add (.int 1) (.int 1)])
+#guard !decide (rec2 = .record [.int 1])
 
 end Diva
