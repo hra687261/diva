@@ -9,17 +9,17 @@ array_param_bounds.c:2:35-38: `a[n]`: the index (2) may be out of bounds (length
 [exit 1]
 
 $ diva c opt array_param_bounds.c
-(let last = (fun a -> (fun n -> a.(n))) in (let a = (Array.make 2 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in ((last a) 2)))))
+(let last = (fun a -> (fun %set_a -> (fun n -> (let %i = n in (let %uninit = (assert %set_a.(%i)) in a.(%i)))))) in (let a = (Array.make 2 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (((last a) (Array.make (Array.length a) true)) 2)))))
 [exit 0]
 
 $ diva c hints array_param_bounds.c
 a#0 : array !0
-n#1 : 2
+%set_a#1 : array !1
+n#2 : 2
 !0 : [0, 2]
 !0.length : 2
-!0 at n#1 : 0
-!0[1] at n#1 : 2
-!0[0] at n#1 : 1
+!1 : true
+!1.length : 2
 [exit 0]
 
 $ diva c cert --check array_param_bounds.c

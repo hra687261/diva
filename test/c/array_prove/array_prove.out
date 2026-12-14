@@ -7,7 +7,7 @@ no runtime error found, but not proved: the inlining of the calls that get a fun
 [exit 0]
 
 $ diva c opt array_prove.c
-(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (let _ = (a.(2) <- 3) in (let _ = (a.(1) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let a = (Array.make 3 0) in (let _ = (let %i = i in (a.(%i) <- 7)) in a.(i))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 0) in (let _ = (a.(1) <- 0) in (let _ = (a.(2) <- 0) in a.(i))))))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (a.(1) <- 2) in (let _ = (a.(2) <- 3) in (let _ = (a.(1) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let %set_a = (Array.make 3 false) in (let a = (Array.make 3 0) in (let %i = i in (let _ = (a.(%i) <- 7) in (let _ = (%set_a.(%i) <- true) in (let %i = i in (let %uninit = (assert %set_a.(%i)) in a.(%i)))))))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 0) in (let _ = (a.(1) <- 0) in (let _ = (a.(2) <- 0) in a.(i))))))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
 [exit 0]
 
 $ diva c hints array_prove.c
@@ -15,11 +15,13 @@ x#0 : 1
 !0 : [0, 3]
 !0.length : 3
 i#10 : 2
-!1 : [0, 7]
+!1 : bool
 !1.length : 3
-i#16 : 0
-!2 : 0
+!2 : [0, 7]
 !2.length : 3
+i#19 : 0
+!3 : 0
+!3.length : 3
 [exit 0]
 
 $ diva c cert --check array_prove.c
@@ -35,6 +37,6 @@ prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 3
 where
- a := i₁₆
+ a := i₁₉
 [exit 1]
 

@@ -155,7 +155,8 @@ structure Local where
   ty : CType
   /-- For an `int` or struct local declared without a value, and maybe not set since: the
       name of its flag `%set_x`, which says if `x` has a value. For a struct, it is the
-      struct of the flags of its fields. Each read of `x` checks it. -/
+      struct of the flags of its fields. For an array declared without a value, or an
+      array parameter, it is the array of the flags of its elements. Each read checks it. -/
   flag : Option String := none
 
 /-- The names in the core language of the locals `ls`, each followed by its flag. -/
@@ -388,18 +389,17 @@ def Env.cType? (env : Env) (s : String) : Option CType :=
 /-- The C type of the node `t` of clang's tree. -/
 def Env.typeOf? (env : Env) (t : Json) : Option CType := env.cType? (qualType t)
 
-/-- The name in the core language of the local array, global array, or array parameter
-    that `t` refers to. In `a[i]`, clang writes `a` as a pointer to its first element
+/-- The local array, global array, or array parameter that `t` refers to. In `a[i]`, clang writes `a` as a pointer to its first element
     (`ArrayToPointerDecay`). For an array parameter, `a` is the value of the parameter
     (`LValueToRValue`). -/
-partial def arrayLocal? (env : Env) (t : Json) : Option String :=
+partial def arrayLocal? (env : Env) (t : Json) : Option Local :=
   match kind t, str t "castKind", inner t with
   | "ImplicitCastExpr", some "ArrayToPointerDecay", [a] => arrayLocal? env a
   | "ImplicitCastExpr", some "LValueToRValue", [a] => arrayLocal? env a
   | "ParenExpr", _, [a] => arrayLocal? env a
   | "DeclRefExpr", _, [] => do
     let l ← (refId? t).bind (List.lookup · env.locals)
-    if let .array _ := l.ty then some l.name else none
+    if let .array _ := l.ty then some l else none
   | _, _, _ => none
 
 /-- The name in the core language of the global variable that `t` refers to (`Env.refs`). -/
@@ -616,12 +616,20 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | op => unsupported t s!"the operator `{op.getD ""}`"
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
-  -- `a[i]`, which reads `a.(i)`: out of bounds, it is a runtime error
+  -- `a[i]`, which reads `a.(i)`: out of bounds, it is a runtime error. With flags
+  -- (`Local.flag`), it is `let %i = i in let %uninit = assert %set_a.(%i) in a.(%i)`.
   | "ArraySubscriptExpr", [a, i] =>
     let some x := arrayLocal? env a | unsupported a "this array (only a local or global array)"
-    let a : Src.LExpr := ⟨.var x, .leaf (span a)⟩
+    let arr : Src.LExpr := ⟨.var x.name, .leaf (span a)⟩
     let i ← expr env i
-    return node t (.get a.expr i.expr) [a, i]
+    match x.flag with
+    | none => return node t (.get arr.expr i.expr) [arr, i]
+    | some f =>
+      let idx : Src.LExpr := ⟨.var "%i", .leaf (span t)⟩
+      let fl : Src.LExpr := ⟨.var f, .leaf (span a)⟩
+      let read := checkedRead t (node t (.get fl.expr idx.expr) [fl, idx])
+        (node t (.get arr.expr idx.expr) [arr, idx])
+      return node t (.letin "%i" i.expr read.expr) [i, read]
   | "CallExpr", _ => call env t
   | k, _ => unsupported t s!"this expression ({k})"
 
@@ -643,11 +651,20 @@ partial def call (env : Env) (t : Json) : M Src.LExpr := do
     return node t (.letin "%abs" v.expr body.expr) [v, body]
   unless env.fns.contains f do
     unsupported callee s!"a call of `{f}`, which isn't defined in the file"
-  -- an array is given by reference: the function sees its writes
-  let arg (a : Json) : M Src.LExpr := match arrayLocal? env a with
-    | some x => pure ⟨.var x, .leaf (span a)⟩
-    | none => value env a
-  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.mapM arg
+  -- an array is given by reference: the function sees its writes. Its flags come after it
+  -- (`Local.flag`): all `true` for an array without flags.
+  let arg (a : Json) : M (List Src.LExpr) := match arrayLocal? env a with
+    | some x =>
+      let v : Src.LExpr := ⟨.var x.name, .leaf (span a)⟩
+      let flags : Src.LExpr := match x.flag with
+        | some f => ⟨.var f, .leaf (span a)⟩
+        | none =>
+          let n : Src.LExpr := node a (.len v.expr) [v]
+          let yes := bool a true
+          node a (.alloc 0 n.expr yes.expr) [n, yes]
+      pure [v, flags]
+    | none => return [← value env a]
+  let args ← if args.isEmpty then pure [⟨.unit, .leaf (span t)⟩] else args.flatMapM arg
   return args.foldl (fun g a => node t (.app g.expr a.expr) [g, a]) ⟨.var f, .leaf (span callee)⟩
 
 /-- The expression `t`, whose type is a struct (`Env.structs`). -/
@@ -802,7 +819,9 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
     return it
   -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
   -- `let x = f x in ...`. For a global variable `x`, it is `x := f !x; ...`. For `a[i]`, it
-  -- is `(let %i = i in a.(%i) <- f a.(%i)); ...`: `i` is computed once.
+  -- is `let %i = i in a.(%i) <- f a.(%i); ...`: `i` is computed once. With flags
+  -- (`Local.flag`), `a.(%i)` is read with the check that it is set, and `%set_a.(%i)` becomes
+  -- `true`.
   -- `x.a.b = v` gives `x` a new struct
   let assign (l : Json) (f : Src.LExpr → Src.LExpr) : S Src.LExpr := do
     let lhs := l
@@ -832,11 +851,21 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
     match kind l, inner l with
     | "ArraySubscriptExpr", [a, i] =>
       let some y := arrayLocal? env a | unsupported a "this array (only a local or global array)"
-      let arr : Src.LExpr := ⟨.var y, .leaf (span a)⟩
+      let arr : Src.LExpr := ⟨.var y.name, .leaf (span a)⟩
       let idx : Src.LExpr := ⟨.var "%i", .leaf (span i)⟩
-      let v := f (node l (.get arr.expr idx.expr) [arr, idx])
-      let write := node t (.set arr.expr idx.expr v.expr) [arr, idx, v]
-      return letin t "_" (letin t "%i" (← expr env i) write) (← k env)
+      let old := node l (.get arr.expr idx.expr) [arr, idx]
+      let rest ← k env
+      match y.flag with
+      | none =>
+        let write := node t (.set arr.expr idx.expr (f old).expr) [arr, idx, f old]
+        return letin t "%i" (← expr env i) (letin t "_" write rest)
+      | some fl =>
+        let fv : Src.LExpr := ⟨.var fl, .leaf (span a)⟩
+        let v := f (checkedRead l (node l (.get fv.expr idx.expr) [fv, idx]) old)
+        let write := node t (.set arr.expr idx.expr v.expr) [arr, idx, v]
+        let yes := bool t true
+        let setFlag := node t (.set fv.expr idx.expr yes.expr) [fv, idx, yes]
+        return letin t "%i" (← expr env i) (letin t "_" write (letin t "_" setFlag rest))
     | _, _ => unsupported l "an assignment to this"
   if let some c := assertCond? t then
     let c ← cond env c
@@ -897,9 +926,9 @@ def array (env : Env) (d : Json) (y : String) (n : Nat) (rest : Src.LExpr) : M S
   return letin d y (node d (.alloc 0 n.expr zero.expr) [n, zero]) writes
 
 /-- The locals declared by `ds` (`int x = e, y;`, `int a[3] = {1, 2};`), then `k`. An `int`
-    local without a value has a flag (`Local.flag`): reading it before it is set fails, as
-    it is undefined behaviour in C. A struct without a value is zeros (not checked yet). An
-    array `int a[n]` is `Array.make n 0`, and its first elements are those of `{1, 2}`. -/
+    local, struct or array without a value has flags (`Local.flag`): reading it before it is set
+    fails, as it is undefined behaviour in C. An array `int a[n]` is `Array.make n 0`, and its
+    first elements are those of `{1, 2}`. -/
 def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr := do
   match ds with
   | [] => k env
@@ -910,6 +939,14 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
     let y ← fresh x
     match env.typeOf? d with
     | some (.array (some n)) =>
+      if (inner d).isEmpty then
+        -- no value: the flags `%set_a` of the elements are `false` until they are set
+        let flag ← fresh ("%set_" ++ y)
+        let env' := { env with locals := (id, ⟨y, .array (some n), some flag⟩) :: env.locals }
+        let len := int d n
+        let no := bool d false
+        let flags := node d (.alloc 0 len.expr no.expr) [len, no]
+        return letin d flag flags (← array env d y n (← decls env' ds k))
       let env' := { env with locals := (id, { name := y, ty := .array (some n) }) :: env.locals }
       array env d y n (← decls env' ds k)
     -- a struct: the value of the declaration, or zeros with the flags `false`
@@ -1351,8 +1388,12 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     let some id := declId? p | unsupported p "a parameter without an id"
     let some x := str p "name" | unsupported p "a parameter without a name"
     return (id, x, ty)
-  let locals := params.map fun (id, x, (ty, _)) => (id, ({ name := x, ty } : Local))
-  let types := params.map fun (_, x, (_, ty)) => (x, ty)
+  -- an array parameter has flags (`Local.flag`): a hidden parameter `%set_a` after it
+  let flagOf (x : String) (ty : CType) : Option String :=
+    if let .array _ := ty then some ("%set_" ++ x) else none
+  let locals := params.map fun (id, x, (ty, _)) => (id, ({ name := x, ty, flag := flagOf x ty } : Local))
+  let types := params.flatMap fun (_, x, (cty, ty)) =>
+    (x, ty) :: ((flagOf x cty).map fun f => (f, (.any : Src.Ty))).toList
   let some b := (inner t).getLast? | unsupported t "a function without a body"
   let names := types.map (·.1)
   -- `main` is the program, not a function: nothing gives it arguments

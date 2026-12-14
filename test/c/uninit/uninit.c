@@ -55,4 +55,23 @@ int copy(void) {
   return q.x;
 }
 
-int main(void) { return g(0) + h(3) + k(2) + full() + f(0) + half() + copy(); }
+// An array has one flag per element. `elem(1)` reads `a[1]`, which is never set.
+int elem(int k) {
+  int a[3];
+  a[0] = 1;
+  a[2] = 3;
+  return a[k];
+}
+
+int first(int a[]) { return a[0]; }
+
+// An array parameter gets the flags of the array of the caller: `first` reads `b[0]`.
+int param(void) {
+  int b[2];
+  b[1] = 4;
+  return first(b);
+}
+
+int main(void) {
+  return g(0) + h(3) + k(2) + full() + elem(0) + f(0) + half() + copy() + elem(1) + param();
+}
