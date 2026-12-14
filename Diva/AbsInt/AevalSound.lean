@@ -697,7 +697,7 @@ def lamSumms [NumDomain A] (H : Hints A) (σ : AEnv A) (x : Var) (b : Expr) (P :
     (aeval H σb b).sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
   | _ =>
     [⟨P, [], (aeval H σb b).flat, mayFail H σb b,
-      if (false : Bool) then raisesM false false H σb b else Flat.bot⟩]
+      if (false : Bool) then raisesM false false H .empty σb b else Flat.bot⟩]
 
 /-- The summaries of `fun x -> b`: those for each precondition of `x` in the hints. -/
 theorem aeval_lam_sums [NumDomain A] {H : Hints A} {σ : AEnv A} {x : Var} {b : Expr} :
@@ -973,7 +973,7 @@ def memberInfo [NumDomain A] (H : Hints A) (σ : AEnv A) (m : Var × Var × Expr
 
 /-- The checker's `chainInfoM` is `memberInfo` for each function of the chain. -/
 theorem chainInfo_eq [NumDomain A] {H : Hints A} {σ : AEnv A} (r : Expr) :
-    chainInfoM false false H σ r = r.group.1.map (memberInfo H σ) := by
+    chainInfoM false false H .empty σ r = r.group.1.map (memberInfo H σ) := by
   induction r
   case letand g y c r _ ih =>
     rw [chainInfoM, ih]
@@ -1064,9 +1064,9 @@ theorem groupVals_bound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {fs
     function. -/
 theorem letand_info [NumDomain A] {H : Hints A} {f x : Var} {b r : Expr} (σ' : AEnv A) :
     (let σb := (x, AVal.ofFlat (H.param x)) :: σ'
-     bodyInfo false b (aevalM false false H σb b) (mayFailM false false H σb b)
-       (if false = true then raisesM false false H σb b else Flat.bot) ::
-       chainInfoM false false H σ' r) =
+     bodyInfo false b (aevalM false false H .empty σb b) (mayFailM false false H .empty σb b)
+       (if false = true then raisesM false false H .empty σb b else Flat.bot) ::
+       chainInfoM false false H .empty σ' r) =
       (Expr.letand f x b r).group.1.map (memberInfo H σ') := by
   simp [chainInfo_eq, Expr.group, memberInfo]
 
@@ -1074,14 +1074,14 @@ theorem letand_info [NumDomain A] {H : Hints A} {f x : Var} {b r : Expr} (σ' : 
     evaluation (`Eval.letand`). -/
 theorem letandEnv_describes [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : Var}
     {b r : Expr} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) :
-    (letandEnv false false H σ f x b r).Describes (groupEnv (Expr.letand f x b r).group.1 ρ) ∧
-      (letandEnv false false H σ f x b r).Bound (groupEnv (Expr.letand f x b r).group.1 ρ) :=
+    (letandEnv false false H .empty σ f x b r).Describes (groupEnv (Expr.letand f x b r).group.1 ρ) ∧
+      (letandEnv false false H .empty σ f x b r).Bound (groupEnv (Expr.letand f x b r).group.1 ρ) :=
   ⟨groupVals_describes hσ hB letand_info, groupVals_bound hB⟩
 
 /-- The code after a group: `aevalAfterM` describes its values. A chain that doesn't end
     with a `letrec` gives `top`. -/
 theorem aevalAfter_mem [NumDomain A] {H : Hints A} {σ : AEnv A} {v : Value} (r : Expr)
-    (h : (aeval H σ r.group.2).mem v) : (aevalAfterM false false H σ r).mem v := by
+    (h : (aeval H σ r.group.2).mem v) : (aevalAfterM false false H .empty σ r).mem v := by
   induction r
   case letand _ _ _ r _ ih =>
     rw [aevalAfterM]
@@ -1186,7 +1186,7 @@ theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
 theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
     ∀ {H : Hints A} {σ : AEnv A} {v : Value}, σ.Describes ρ → σ.Bound ρ → r = .ok v →
-      (aeval H σ e).mem v ∧ FieldsMem (fieldsM false false H σ e) v := by
+      (aeval H σ e).mem v ∧ FieldsMem (fieldsM false false H .empty σ e) v := by
   induction h with
   | int => intro H σ v hσ hB hr; cases hr; exact ⟨.flat (const_sound _), trivial⟩
   | bool => intro H σ v hσ hB hr; cases hr; exact ⟨AVal.mem_bool _, trivial⟩
@@ -1204,7 +1204,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
   | matchNil _ _ ihs ihn =>
     intro H σ v hσ hB hr
     -- the list is `[]`, so the `[]` branch is taken
-    have hnil : (aevalM false false H σ _).mayBeNil = true :=
+    have hnil : (aevalM false false H .empty σ _).mayBeNil = true :=
       AVal.mayBeNil_of_mem (ihs hσ hB rfl).1
     simp only [aeval, aevalM, hnil, ↓reduceIte]
     exact ⟨joinOpt_sound_l (ihn hσ hB hr).1, trivial⟩
@@ -1215,7 +1215,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     have hd := (hσ.cons (x := x) (AVal.mem_ofFlat (AVal.mem_heads hs))).cons (x := xs)
       (AVal.mem_tails hs)
     -- the list has a first element, so the `::` branch is taken
-    have hcons : (aevalM false false H σ _).heads.leq Flat.bot = false := AVal.heads_not_bot hs
+    have hcons : (aevalM false false H .empty σ _).heads.leq Flat.bot = false := AVal.heads_not_bot hs
     simp only [aeval, aevalM, hcons, Bool.false_eq_true, ↓reduceIte]
     exact ⟨joinOpt_sound_r (ihc hd hB.cons.cons hr).1, trivial⟩
   | var hx => intro H σ v hσ hB hr; cases hr; exact ⟨hσ _ _ hx, trivial⟩
@@ -1248,13 +1248,13 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     exact ⟨(ih2 (hσ.cons (letrecVal_mem hσ hB)) hB.cons hr).1, trivial⟩
   | ifT hc _ ihc iht =>
     intro H σ v hσ hB hr
-    have htt : (aevalM false false H σ _).tt = true := AVal.mem_tt (ihc hσ hB rfl).1
+    have htt : (aevalM false false H .empty σ _).tt = true := AVal.mem_tt (ihc hσ hB rfl).1
     obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
     simp only [aeval, aevalM, htt, hst, Option.map_some, ↓reduceIte]
     exact ⟨joinOpt_sound_l (iht hdt (AEnv.assume_bound hB hst) hr).1, trivial⟩
   | ifF hc _ ihc ihe =>
     intro H σ v hσ hB hr
-    have hff : (aevalM false false H σ _).ff = true := AVal.mem_ff (ihc hσ hB rfl).1
+    have hff : (aevalM false false H .empty σ _).ff = true := AVal.mem_ff (ihc hσ hB rfl).1
     obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
     simp only [aeval, aevalM, hff, hse, Option.map_some, ↓reduceIte]
     exact ⟨joinOpt_sound_r (ihe hde (AEnv.assume_bound hB hse) hr).1, trivial⟩

@@ -36,6 +36,11 @@ i#21 : [0, 3]
 $%loop#20 : ()
 !0 : [0, 2147483647]
 !0.length : 3
+!0 at n#16 : 0
+!0[2] at n#16 : 3
+!0[1] at n#16 : 2
+!0[0] at n#16 : 1
+!0 at i#21 : [0, 2147483647]
 [exit 0]
 
 $ diva c cert --check array_param.c

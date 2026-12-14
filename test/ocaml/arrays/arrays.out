@@ -9,7 +9,7 @@ arrays.ml:12:10-19: `!s + t.(i)`: may overflow 63-bit integers (result: [2, 4611
 arrays.ml:11:3-13:6: `for i = 0 to Array.length t - 1 do s := !s + t.(i) done`: the function called may fail (in the call `sum a`)
    11 |   for i = 0 to Array.length t - 1 do
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-arrays.ml:20:1-9: `b + sum a`: may overflow 63-bit integers (result: [0, 4611686018427388003])
+arrays.ml:20:1-9: `b + sum a`: may overflow 63-bit integers (result: [37, 4611686018427387940])
    20 | b + sum a + c
       | ^^^^^^^^^
 [exit 1]

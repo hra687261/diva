@@ -7,12 +7,6 @@ $ diva go print arrays.go
 [exit 0]
 
 $ diva go analyze arrays.go
-arrays.go:24:2-10: `a[2] += 3`: may overflow 64-bit integers (result: [3, 9223372036854775810])
-   24 | 	a[2] += 3
-      | 	^^^^^^^^^
-arrays.go:25:2-7: `a[3]++`: may overflow 64-bit integers (result: [1, 9223372036854775808])
-   25 | 	a[3]++
-      | 	^^^^^^
 arrays.go:10:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775810]) (in the call `sum(s)`)
    10 | 		t += v
       | 		^^^^^^
@@ -43,13 +37,10 @@ arrays.go:34:10-53: `sum(s) + sum(m) + n + len(s) + len(a) + b[0]`: may overflow
 arrays.go:34:10-60: `sum(s) + sum(m) + n + len(s) + len(a) + b[0] + b[2]`: may overflow 64-bit integers (result: [7, 9223372036854775827])
    34 | 	os.Exit(sum(s) + sum(m) + n + len(s) + len(a) + b[0] + b[2] + a[1])
       | 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-arrays.go:34:10-67: `sum(s) + sum(m) + n + len(s) + len(a) + b[0] + b[2] + a[1]`: may overflow 64-bit integers (result: [7, 18446744073709551614])
+arrays.go:34:10-67: `sum(s) + sum(m) + n + len(s) + len(a) + b[0] + b[2] + a[1]`: may overflow 64-bit integers (result: [7, 9223372036854775812])
    34 | 	os.Exit(sum(s) + sum(m) + n + len(s) + len(a) + b[0] + b[2] + a[1])
       | 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-arrays.go:31:8-12: `i * v`: may overflow 64-bit integers (result: [0, 27670116110564327421])
-   31 | 		n += i * v
-      | 		     ^^^^^
-arrays.go:31:3-12: `n += i * v`: may overflow 64-bit integers (result: [0, 18446744073709551614])
+arrays.go:31:3-12: `n += i * v`: may overflow 64-bit integers (result: [0, 9223372036854775822])
    31 | 		n += i * v
       | 		^^^^^^^^^^
 arrays.go:30:2-32:2: `for i, v := range a { n += i * v }`: the function called may fail
@@ -73,7 +64,7 @@ v#15 : 7
 _#18 : ()
 %i#21 : [0, 3]
 $%loop#20 : ()
-!0 : [0, 9223372036854775807]
+!0 : [0, 5]
 !0.length : 4
 !1 : [0, 3]
 !1.length : 3
@@ -85,6 +76,8 @@ n#49 : [0, 9223372036854775807]
 %i#63 : [0, 4]
 $%loop#62 : [7, 9223372036854775807]
 n#64 : [0, 9223372036854775807]
+!2 at v#15 : 0
+!2 at %i#21 : [0, 7]
 [exit 0]
 
 $ diva go cert --check arrays.go

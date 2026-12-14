@@ -1,5 +1,5 @@
 // Arrays and slices. A slice shares its elements: `fill` changes `m`.
-// `analyze` reports overflows that can't happen: it bounds all the elements together.
+// `analyze` reports overflows in the sums: it doesn't bound how many times a loop runs.
 package main
 
 import "os"
