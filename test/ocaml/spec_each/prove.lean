@@ -7,94 +7,94 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let inc x = ...`, with its contract. -/
-def inc₁₀_fn : RecFun where
-  name := ⟨10, "inc"⟩
+def inc₂_fn : RecFun where
+  name := ⟨2, "inc"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨8, "x"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨0, "x"⟩) (.int 1)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ ((-4611686018427387904) ≤ x₈) ∧ (x₈ ≤ 4611686018427387903) ∧ ((0 ≤ x₈) ∧ (x₈ ≤ 1000))
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₈ : Int) (r₁₁ : Int), arg0 = .int x₈ ∧ res = .int r₁₁ ∧ ((-4611686018427387904) ≤ r₁₁) ∧ (r₁₁ ≤ 4611686018427387903) ∧ (r₁₁ = (x₈ + 1))
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inc`. If the proof fails, write one by hand. -/
-theorem inc₁₀_body : inc₁₀_fn.BodyOk .none [inc₁₀_fn] := by
-  intro va μ ⟨x₈, hva, hpre⟩
+theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
+  intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [inc₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `inc` meets its contract: every call of `inc` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem inc₁₀_correct : inc₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inc₁₀_fn]) (.cons .nil inc₁₀_body) (by simp)
+theorem inc₂_correct : inc₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [inc₂_fn]) (.cons .nil inc₂_body) (by simp)
 
 /-- `let double x = ...`, without a contract: it gets the empty contract. Its proof
     says that `double` doesn't fail on integers. -/
-def double₁₄_fn : RecFun where
-  name := ⟨14, "double"⟩
+def double₆_fn : RecFun where
+  name := ⟨6, "double"⟩
   recursive := false
-  x := ⟨12, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨12, "x"⟩) (.var ⟨12, "x"⟩)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩)))
-  ρ := [(⟨10, "inc"⟩, inc₁₀_fn.clos)]
+  x := ⟨4, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩)) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨2, "inc"⟩, inc₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₂ : Int), arg0 = .int x₁₂ ∧ ((-4611686018427387904) ≤ x₁₂) ∧ (x₁₂ ≤ 4611686018427387903)
+      | [arg0], _ => ∃ (x₄ : Int), arg0 = .int x₄ ∧ ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₂ : Int) (result₅ : Int), arg0 = .int x₁₂ ∧ res = .int result₅ ∧ ((-4611686018427387904) ≤ result₅) ∧ (result₅ ≤ 4611686018427387903)
+      | [arg0], _, res, _ => ∃ (x₄ : Int) (result : Int), arg0 = .int x₄ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
-theorem double₁₄_body : double₁₄_fn.BodyOk .none [double₁₄_fn, inc₁₀_fn] := by
-  intro va μ ⟨x₁₂, hva, hpre⟩
+theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := by
+  intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  simp [double₁₄_fn, inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [double₆_fn, inc₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem double₁₄_correct : double₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [double₁₄_fn, inc₁₀_fn]) (.cons (.cons .nil inc₁₀_body) double₁₄_body) (by simp)
+theorem double₆_correct : double₆_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [double₆_fn, inc₂_fn]) (.cons (.cons .nil inc₂_body) double₆_body) (by simp)
 
 /-- `let quad x = ...`, with its contract. -/
-def quad₁₆_fn : RecFun where
-  name := ⟨16, "quad"⟩
+def quad₈_fn : RecFun where
+  name := ⟨8, "quad"⟩
   recursive := false
-  x := ⟨15, "x"⟩
-  body := (.app (.var ⟨14, "double"⟩) (.app (.var ⟨14, "double"⟩) (.app (.var ⟨10, "inc"⟩) (.var ⟨15, "x"⟩))))
-  ρ := [(⟨14, "double"⟩, double₁₄_fn.clos), (⟨10, "inc"⟩, inc₁₀_fn.clos)]
+  x := ⟨7, "x"⟩
+  body := (.app (.var ⟨6, "double"⟩) (.app (.var ⟨6, "double"⟩) (.app (.var ⟨2, "inc"⟩) (.var ⟨7, "x"⟩))))
+  ρ := [(⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₅ : Int), arg0 = .int x₁₅ ∧ ((-4611686018427387904) ≤ x₁₅) ∧ (x₁₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₅) ∧ (x₁₅ ≤ 1000))
+      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₅ : Int) (r₁₇ : Int), arg0 = .int x₁₅ ∧ res = .int r₁₇ ∧ ((-4611686018427387904) ≤ r₁₇) ∧ (r₁₇ ≤ 4611686018427387903) ∧ (r₁₇ ≥ 4)
+      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
-theorem quad₁₆_body : quad₁₆_fn.BodyOk .none [quad₁₆_fn, double₁₄_fn, inc₁₀_fn] := by
-  intro va μ ⟨x₁₅, hva, hpre⟩
+theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂_fn] := by
+  intro va μ ⟨x₇, hva, hpre⟩
   subst hva
-  simp [quad₁₆_fn, double₁₄_fn, inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [quad₈_fn, double₆_fn, inc₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem quad₁₆_correct : quad₁₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [quad₁₆_fn, double₁₄_fn, inc₁₀_fn]) (.cons (.cons (.cons .nil inc₁₀_body) double₁₄_body) quad₁₆_body) (by simp)
+theorem quad₈_correct : quad₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [quad₈_fn, double₆_fn, inc₂_fn]) (.cons (.cons (.cons .nil inc₂_body) double₆_body) quad₈_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (quad 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [quad₁₆_fn, double₁₄_fn, inc₁₀_fn] (.letin ⟨18, "_"⟩ (.app (.var ⟨16, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨16, "quad"⟩, quad₁₆_fn.clos), (⟨14, "double"⟩, double₁₄_fn.clos), (⟨10, "inc"⟩, inc₁₀_fn.clos)] μ := by
-  simp [quad₁₆_fn, double₁₄_fn, inc₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [quad₈_fn, double₆_fn, inc₂_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "quad"⟩, quad₈_fn.clos), (⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
+  simp [quad₈_fn, double₆_fn, inc₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (quad 3) in ())` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨18, "_"⟩ (.app (.var ⟨16, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨16, "quad"⟩, quad₁₆_fn.clos), (⟨14, "double"⟩, double₁₄_fn.clos), (⟨10, "inc"⟩, inc₁₀_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [quad₁₆_fn, double₁₄_fn, inc₁₀_fn]) (.cons (.cons (.cons .nil inc₁₀_body) double₁₄_body) quad₁₆_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "quad"⟩, quad₈_fn.clos), (⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [quad₈_fn, double₆_fn, inc₂_fn]) (.cons (.cons (.cons .nil inc₂_body) double₆_body) quad₈_body) (top1_wp μ)

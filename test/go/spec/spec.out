@@ -15,9 +15,9 @@ $ diva go opt spec.go
 [exit 0]
 
 $ diva go hints spec.go
-n#9 : [0, 3]
-$count#8 : [0, 2147483647]
-n#12 : 3
+n#1 : [0, 3]
+$count#0 : [0, 2147483647]
+n#4 : 3
 [exit 0]
 
 $ diva go cert --check spec.go
@@ -34,12 +34,12 @@ prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
- a := n₉
+ a := n₁
 prove.lean:30:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
- a := n₉
+ a := n₁
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
@@ -47,7 +47,7 @@ a possible counterexample may satisfy the constraints
   b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₄
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -57,7 +57,7 @@ a possible counterexample may satisfy the constraints
   b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₄
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -67,7 +67,7 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b + c ≤ -1
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₄
  b := m✝¹
  c := m✝
 prove.lean:57:12: error: omega could not prove the goal:
@@ -77,7 +77,7 @@ a possible counterexample may satisfy the constraints
   b + c ≤ -2147483649
   0 ≤ a ≤ 1000
 where
- a := n₁₂
+ a := n₄
  b := m✝¹
  c := m✝
 [exit 1]

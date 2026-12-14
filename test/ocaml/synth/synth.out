@@ -13,8 +13,8 @@ $ diva ocaml opt synth.ml
 [exit 0]
 
 $ diva ocaml hints synth.ml
-a#8 : 3
-b#9 : 4
+a#0 : 3
+b#1 : 4
 [exit 0]
 
 $ diva ocaml cert --check synth.ml

@@ -39,14 +39,16 @@ def subscript (i : Nat) : String :=
   String.map (fun c => Char.ofNat (c.toNat - '0'.toNat + '₀'.toNat)) (toString i)
 
 /-- The name `x` as a Lean name: its name in the source, then its id in subscript digits,
-    such as `n₇`. The names that the file adds (`arg0`, `res`, ...) don't end with a
-    subscript, so they differ. Other characters than letters, digits, `_`, `'` need `«»`. -/
+    such as `n₇`. A name that DIVA reserves (`Var.reserved`) has a negative id, which the
+    Lean name leaves out: `result`. No other name is `result`, since the names of the
+    program end with their id, and the names that the file adds are `arg0`, `res`, ...
+    Other characters than letters, digits, `_`, `'` need `«»`. -/
 def leanName (x : Var) : String :=
-  let s := x.name ++ subscript x.id
+  let s := if x.id < 0 then x.name else x.name ++ subscript x.id.toNat
   if x.name.all fun c => c.isAlphanum || c == '_' || c == '\'' then s else "«" ++ s ++ "»"
 
-/-- The Lean name `n` (`leanName`), followed by `s`. If `n` is quoted (`«%r₈»`), `s` goes inside
-    the quotes: `«%r₈_0»`. -/
+/-- The Lean name `n` (`leanName`), followed by `s`. If `n` is quoted (`«%r»`), `s` goes inside
+    the quotes: `«%r_0»`. -/
 def nameWith (n s : String) : String :=
   if n.endsWith "»" then (n.dropEnd 1).toString ++ s ++ "»" else n ++ s
 
@@ -56,7 +58,7 @@ def nameWith (n s : String) : String :=
 def declName (f : Var) : String :=
   let plain (s : String) := !s.isEmpty && s.all fun c => c.isAlphanum || c == '_' || c == '\''
   let name := f.name.replace "::" "."
-  if (name.splitOn ".").all plain then name ++ subscript f.id else leanName f
+  if f.id ≥ 0 && (name.splitOn ".").all plain then name ++ subscript f.id.toNat else leanName f
 
 /-- The Lean predicate (`Wp.lean`) that says that an integer is in the type `t`:
     `isSInt32`, `isUInt8`, ... for 8, 16, 32 and 64 bits, else `isSInt n` or `isUInt n`. -/

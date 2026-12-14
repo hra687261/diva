@@ -16,8 +16,8 @@ $ diva ocaml opt uncaught.ml
 [exit 0]
 
 $ diva ocaml hints uncaught.ml
-x#8 : -1
-x#8 : -2
+x#0 : -1
+x#0 : -2
 [exit 0]
 
 $ diva ocaml cert --check uncaught.ml

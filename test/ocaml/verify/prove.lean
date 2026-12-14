@@ -8,95 +8,95 @@ open Diva
 
 /-- `let abs x = ...`, without a contract: it gets the empty contract. Its proof
     says that `abs` doesn't fail on integers. -/
-def abs₁₀_fn : RecFun where
-  name := ⟨10, "abs"⟩
+def abs₂_fn : RecFun where
+  name := ⟨2, "abs"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  body := (.ite (.binop .lt (.var ⟨8, "x"⟩) (.int 0)) (.letin ⟨4, "%r"⟩ (.binop .sub (.int 0) (.var ⟨8, "x"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨8, "x"⟩))
+  x := ⟨0, "x"⟩
+  body := (.ite (.binop .lt (.var ⟨0, "x"⟩) (.int 0)) (.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.var ⟨0, "x"⟩)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.var ⟨0, "x"⟩))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ ((-4611686018427387904) ≤ x₈) ∧ (x₈ ≤ 4611686018427387903)
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₈ : Int) (result₅ : Int), arg0 = .int x₈ ∧ res = .int result₅ ∧ ((-4611686018427387904) ≤ result₅) ∧ (result₅ ≤ 4611686018427387903)
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (result : Int), arg0 = .int x₀ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
-theorem abs₁₀_body : abs₁₀_fn.BodyOk .none [abs₁₀_fn] := by
-  intro va μ ⟨x₈, hva, hpre⟩
+theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
+  intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [abs₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem abs₁₀_correct : abs₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [abs₁₀_fn]) (.cons .nil abs₁₀_body) (by simp)
+theorem abs₂_correct : abs₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [abs₂_fn]) (.cons .nil abs₂_body) (by simp)
 
 /-- `let dist a b = ...`, with its contract. -/
-def dist₁₄_fn : RecFun where
-  name := ⟨14, "dist"⟩
+def dist₆_fn : RecFun where
+  name := ⟨6, "dist"⟩
   recursive := false
-  x := ⟨11, "a"⟩
-  rest := [⟨12, "b"⟩]
-  body := (.app (.var ⟨10, "abs"⟩) (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨11, "a"⟩) (.var ⟨12, "b"⟩)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨4, "%r"⟩))))
-  ρ := [(⟨10, "abs"⟩, abs₁₀_fn.clos)]
+  x := ⟨3, "a"⟩
+  rest := [⟨4, "b"⟩]
+  body := (.app (.var ⟨2, "abs"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨3, "a"⟩) (.var ⟨4, "b"⟩)) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := [(⟨2, "abs"⟩, abs₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (a₁₁ : Int) (b₁₂ : Int), arg0 = .int a₁₁ ∧ arg1 = .int b₁₂ ∧ ((-4611686018427387904) ≤ a₁₁) ∧ (a₁₁ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₂) ∧ (b₁₂ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₁₁) ∧ ((a₁₁ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₂) ∧ (b₁₂ ≤ 1000))))
+      | [arg0, arg1], _ => ∃ (a₃ : Int) (b₄ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ ((-4611686018427387904) ≤ a₃) ∧ (a₃ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₄) ∧ (b₄ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₃) ∧ ((a₃ ≤ 1000) ∧ (((0 - 1000) ≤ b₄) ∧ (b₄ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₁₁ : Int) (b₁₂ : Int) (r₁₅ : Int), arg0 = .int a₁₁ ∧ arg1 = .int b₁₂ ∧ res = .int r₁₅ ∧ ((-4611686018427387904) ≤ r₁₅) ∧ (r₁₅ ≤ 4611686018427387903) ∧ ((r₁₅ ≥ 0) ∧ ((r₁₅ = (a₁₁ - b₁₂)) ∨ (r₁₅ = (b₁₂ - a₁₁))))
+      | [arg0, arg1], _, res, _ => ∃ (a₃ : Int) (b₄ : Int) (r₇ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃))))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
-theorem dist₁₄_body : dist₁₄_fn.BodyOk .none [dist₁₄_fn, abs₁₀_fn] := by
-  intro va0 va1 μ ⟨a₁₁, b₁₂, hva0, hva1, hpre⟩
+theorem dist₆_body : dist₆_fn.BodyOk .none [dist₆_fn, abs₂_fn] := by
+  intro va0 va1 μ ⟨a₃, b₄, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [dist₁₄_fn, abs₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dist₆_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem dist₁₄_correct : dist₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [dist₁₄_fn, abs₁₀_fn]) (.cons (.cons .nil abs₁₀_body) dist₁₄_body) (by simp)
+theorem dist₆_correct : dist₆_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [dist₆_fn, abs₂_fn]) (.cons (.cons .nil abs₂_body) dist₆_body) (by simp)
 
 /-- `let close a b d = ...`, with its contract. -/
-def close₁₉_fn : RecFun where
-  name := ⟨19, "close"⟩
+def close₁₁_fn : RecFun where
+  name := ⟨11, "close"⟩
   recursive := false
-  x := ⟨16, "a"⟩
-  rest := [⟨17, "b"⟩, ⟨18, "d"⟩]
+  x := ⟨8, "a"⟩
+  rest := [⟨9, "b"⟩, ⟨10, "d"⟩]
   body := (.assert (.bool false))
-  ρ := [(⟨14, "dist"⟩, dist₁₄_fn.clos), (⟨10, "abs"⟩, abs₁₀_fn.clos)]
+  ρ := [(⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (a₁₆ : Int) (b₁₇ : Int) (d₁₈ : Int), arg0 = .int a₁₆ ∧ arg1 = .int b₁₇ ∧ arg2 = .int d₁₈ ∧ (((0 - 1000) ≤ a₁₆) ∧ ((a₁₆ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₇) ∧ (b₁₇ ≤ 1000))))
+      | [arg0, arg1, arg2], _ => ∃ (a₈ : Int) (b₉ : Int) (d₁₀ : Int), arg0 = .int a₈ ∧ arg1 = .int b₉ ∧ arg2 = .int d₁₀ ∧ (((0 - 1000) ≤ a₈) ∧ ((a₈ ≤ 1000) ∧ (((0 - 1000) ≤ b₉) ∧ (b₉ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (a₁₆ : Int) (b₁₇ : Int) (d₁₈ : Int) (r₂₀ : Bool), arg0 = .int a₁₆ ∧ arg1 = .int b₁₇ ∧ arg2 = .int d₁₈ ∧ res = .bool r₂₀ ∧ ((r₂₀ = true) ↔ (((a₁₆ - b₁₇) ≤ d₁₈) ∧ ((b₁₇ - a₁₆) ≤ d₁₈)))
+      | [arg0, arg1, arg2], _, res, _ => ∃ (a₈ : Int) (b₉ : Int) (d₁₀ : Int) (r₁₂ : Bool), arg0 = .int a₈ ∧ arg1 = .int b₉ ∧ arg2 = .int d₁₀ ∧ res = .bool r₁₂ ∧ ((r₁₂ = true) ↔ (((a₈ - b₉) ≤ d₁₀) ∧ ((b₉ - a₈) ≤ d₁₀)))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `close`. If the proof fails, write one by hand. -/
-theorem close₁₉_body : close₁₉_fn.BodyOk .none [close₁₉_fn, dist₁₄_fn, abs₁₀_fn] := by
-  intro va0 va1 va2 μ ⟨a₁₆, b₁₇, d₁₈, hva0, hva1, hva2, hpre⟩
+theorem close₁₁_body : close₁₁_fn.BodyOk .none [close₁₁_fn, dist₆_fn, abs₂_fn] := by
+  intro va0 va1 va2 μ ⟨a₈, b₉, d₁₀, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [close₁₉_fn, dist₁₄_fn, abs₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [close₁₁_fn, dist₆_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem close₁₉_correct : close₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [close₁₉_fn, dist₁₄_fn, abs₁₀_fn]) (.cons (.cons (.cons .nil abs₁₀_body) dist₁₄_body) close₁₉_body) (by simp)
+theorem close₁₁_correct : close₁₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [close₁₁_fn, dist₆_fn, abs₂_fn]) (.cons (.cons (.cons .nil abs₂_body) dist₆_body) close₁₁_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [close₁₉_fn, dist₁₄_fn, abs₁₀_fn] (.letin ⟨21, "_"⟩ (.ite (.app (.app (.app (.var ⟨19, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨19, "close"⟩, close₁₉_fn.clos), (⟨14, "dist"⟩, dist₁₄_fn.clos), (⟨10, "abs"⟩, abs₁₀_fn.clos)] μ := by
-  simp [close₁₉_fn, dist₁₄_fn, abs₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [close₁₁_fn, dist₆_fn, abs₂_fn] (.letin ⟨13, "_"⟩ (.ite (.app (.app (.app (.var ⟨11, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨11, "close"⟩, close₁₁_fn.clos), (⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
+  simp [close₁₁_fn, dist₆_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨21, "_"⟩ (.ite (.app (.app (.app (.var ⟨19, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨19, "close"⟩, close₁₉_fn.clos), (⟨14, "dist"⟩, dist₁₄_fn.clos), (⟨10, "abs"⟩, abs₁₀_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [close₁₉_fn, dist₁₄_fn, abs₁₀_fn]) (.cons (.cons (.cons .nil abs₁₀_body) dist₁₄_body) close₁₉_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨13, "_"⟩ (.ite (.app (.app (.app (.var ⟨11, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨11, "close"⟩, close₁₁_fn.clos), (⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [close₁₁_fn, dist₆_fn, abs₂_fn]) (.cons (.cons (.cons .nil abs₂_body) dist₆_body) close₁₁_body) (top1_wp μ)

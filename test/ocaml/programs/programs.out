@@ -11,16 +11,16 @@ $ diva ocaml opt programs.ml
 [exit 0]
 
 $ diva ocaml hints programs.ml
-%t1#9 : list of [1, 3] (length [0, 3])
-$length#8 : [0, 4611686018427387903]
-l#13 : []
-l#18 : []
-n#22 : 4
+%t1#1 : list of [1, 3] (length [0, 3])
+$length#0 : [0, 4611686018427387903]
+l#5 : []
+l#10 : []
+n#14 : 4
 !0 : [0, 4611686018427387903]
-i#27 : [1, 5]
-$%for#26 : ()
-n#33 : [1, 5]
-$fact#32 : [1, 4611686018427387903]
+i#19 : [1, 5]
+$%for#18 : ()
+n#25 : [1, 5]
+$fact#24 : [1, 4611686018427387903]
 [exit 0]
 
 $ diva ocaml cert --check programs.ml
@@ -38,27 +38,27 @@ a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₃
+ a := n₂₅
  b := m✝
- c := n₃₃ * m✝
+ c := n₂₅ * m✝
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₃
+ a := n₂₅
  b := m✝
- c := n₃₃ * m✝
+ c := n₂₅ * m✝
 prove.lean:41:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -4611686018427387905
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   2 ≤ a ≤ 4611686018427387903
 where
- a := n₃₃
+ a := n₂₅
  b := m✝
- c := n₃₃ * m✝
+ c := n₂₅ * m✝
 prove.lean:53:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903

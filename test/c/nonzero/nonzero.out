@@ -11,8 +11,8 @@ $ diva c opt nonzero.c
 [exit 0]
 
 $ diva c hints nonzero.c
-a#8 : 7
-b#9 : 2
+a#0 : 7
+b#1 : 2
 [exit 0]
 
 $ diva c cert --check nonzero.c

@@ -7,141 +7,141 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let clamp x lo hi = ...`, with its contract. -/
-def clamp₁₁_fn : RecFun where
-  name := ⟨11, "clamp"⟩
+def clamp₃_fn : RecFun where
+  name := ⟨3, "clamp"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
-  body := (.ite (.binop .lt (.var ⟨8, "x"⟩) (.var ⟨9, "lo"⟩)) (.var ⟨9, "lo"⟩) (.ite (.binop .gt (.var ⟨8, "x"⟩) (.var ⟨10, "hi"⟩)) (.var ⟨10, "hi"⟩) (.var ⟨8, "x"⟩)))
+  x := ⟨0, "x"⟩
+  rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
+  body := (.ite (.binop .lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.var ⟨1, "lo"⟩) (.ite (.binop .gt (.var ⟨0, "x"⟩) (.var ⟨2, "hi"⟩)) (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int) (result₁₂ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ res = .int result₁₂ ∧ (isSInt32 result₁₂) ∧ ((lo₉ ≤ result₁₂) ∧ (result₁₂ ≤ hi₁₀))
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (result₄ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .int result₄ ∧ (isSInt32 result₄) ∧ ((lo₁ ≤ result₄) ∧ (result₄ ≤ hi₂))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
-theorem clamp₁₁_body : clamp₁₁_fn.BodyOk .none [clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
+theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp₁₁_correct : clamp₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₁_fn]) (.cons .nil clamp₁₁_body) (by simp)
+theorem clamp₃_correct : clamp₃_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp₃_fn]) (.cons .nil clamp₃_body) (by simp)
 
 /-- `let clamp x lo hi = ...`, with its contract. -/
-def clamp₁₆_fn : RecFun where
-  name := ⟨16, "clamp"⟩
+def clamp₈_fn : RecFun where
+  name := ⟨8, "clamp"⟩
   recursive := false
-  x := ⟨13, "x"⟩
-  rest := [⟨14, "lo"⟩, ⟨15, "hi"⟩]
-  body := (.ite (.binop .gt (.var ⟨13, "x"⟩) (.var ⟨15, "hi"⟩)) (.var ⟨15, "hi"⟩) (.ite (.binop .lt (.var ⟨13, "x"⟩) (.var ⟨14, "lo"⟩)) (.var ⟨14, "lo"⟩) (.var ⟨13, "x"⟩)))
-  ρ := [(⟨11, "clamp"⟩, clamp₁₁_fn.clos)]
+  x := ⟨5, "x"⟩
+  rest := [⟨6, "lo"⟩, ⟨7, "hi"⟩]
+  body := (.ite (.binop .gt (.var ⟨5, "x"⟩) (.var ⟨7, "hi"⟩)) (.var ⟨7, "hi"⟩) (.ite (.binop .lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.var ⟨6, "lo"⟩) (.var ⟨5, "x"⟩)))
+  ρ := [(⟨3, "clamp"⟩, clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₁₃ : Int) (lo₁₄ : Int) (hi₁₅ : Int), arg0 = .int x₁₃ ∧ arg1 = .int lo₁₄ ∧ arg2 = .int hi₁₅ ∧ (isSInt32 x₁₃) ∧ (isSInt32 lo₁₄) ∧ (isSInt32 hi₁₅) ∧ (lo₁₄ ≤ hi₁₅)
+      | [arg0, arg1, arg2], _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ (isSInt32 x₅) ∧ (isSInt32 lo₆) ∧ (isSInt32 hi₇) ∧ (lo₆ ≤ hi₇)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₁₃ : Int) (lo₁₄ : Int) (hi₁₅ : Int) («%result₁₇» : Int), arg0 = .int x₁₃ ∧ arg1 = .int lo₁₄ ∧ arg2 = .int hi₁₅ ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇»)
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int) («%result₉» : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉»)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
-theorem clamp₁₆_body : clamp₁₆_fn.BodyOk .none [clamp₁₆_fn, clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₁₃, lo₁₄, hi₁₅, hva0, hva1, hva2, hpre⟩
+theorem clamp₈_body : clamp₈_fn.BodyOk .none [clamp₈_fn, clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₅, lo₆, hi₇, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₁₆_fn, clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp₈_fn, clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp₁₆_correct : clamp₁₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp₁₆_fn, clamp₁₁_fn]) (.cons (.cons .nil clamp₁₁_body) clamp₁₆_body) (by simp)
+theorem clamp₈_correct : clamp₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp₈_fn, clamp₃_fn]) (.cons (.cons .nil clamp₃_body) clamp₈_body) (by simp)
 
 /-- `let clamp_equiv x lo hi = ...`, with its contract. -/
-def clamp_equiv₁₉_fn : RecFun where
-  name := ⟨19, "clamp_equiv"⟩
+def clamp_equiv₁₁_fn : RecFun where
+  name := ⟨11, "clamp_equiv"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
-  body := (.binop .eq (.ite (.binop .lt (.var ⟨8, "x"⟩) (.var ⟨9, "lo"⟩)) (.var ⟨9, "lo"⟩) (.ite (.binop .gt (.var ⟨8, "x"⟩) (.var ⟨10, "hi"⟩)) (.var ⟨10, "hi"⟩) (.var ⟨8, "x"⟩))) (.letin ⟨13, "x"⟩ (.var ⟨8, "x"⟩) (.letin ⟨14, "lo"⟩ (.var ⟨9, "lo"⟩) (.letin ⟨15, "hi"⟩ (.var ⟨10, "hi"⟩) (.ite (.binop .gt (.var ⟨13, "x"⟩) (.var ⟨15, "hi"⟩)) (.var ⟨15, "hi"⟩) (.ite (.binop .lt (.var ⟨13, "x"⟩) (.var ⟨14, "lo"⟩)) (.var ⟨14, "lo"⟩) (.var ⟨13, "x"⟩)))))))
-  ρ := [(⟨16, "clamp"⟩, clamp₁₆_fn.clos), (⟨11, "clamp"⟩, clamp₁₁_fn.clos)]
+  x := ⟨0, "x"⟩
+  rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
+  body := (.binop .eq (.ite (.binop .lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.var ⟨1, "lo"⟩) (.ite (.binop .gt (.var ⟨0, "x"⟩) (.var ⟨2, "hi"⟩)) (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.letin ⟨5, "x"⟩ (.var ⟨0, "x"⟩) (.letin ⟨6, "lo"⟩ (.var ⟨1, "lo"⟩) (.letin ⟨7, "hi"⟩ (.var ⟨2, "hi"⟩) (.ite (.binop .gt (.var ⟨5, "x"⟩) (.var ⟨7, "hi"⟩)) (.var ⟨7, "hi"⟩) (.ite (.binop .lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.var ⟨6, "lo"⟩) (.var ⟨5, "x"⟩)))))))
+  ρ := [(⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int) (r₁₈ : Bool), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ res = .bool r₁₈ ∧ (r₁₈ = true)
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₀ : Bool), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₀ ∧ (r₁₀ = true)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp_equiv`. If the proof fails, write one by hand. -/
-theorem clamp_equiv₁₉_body : clamp_equiv₁₉_fn.BodyOk .none [clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
+theorem clamp_equiv₁₁_body : clamp_equiv₁₁_fn.BodyOk .none [clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_equiv` meets its contract: every call of `clamp_equiv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp_equiv₁₉_correct : clamp_equiv₁₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn]) (.cons (.cons (.cons .nil clamp₁₁_body) clamp₁₆_body) clamp_equiv₁₉_body) (by simp)
+theorem clamp_equiv₁₁_correct : clamp_equiv₁₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn]) (.cons (.cons (.cons .nil clamp₃_body) clamp₈_body) clamp_equiv₁₁_body) (by simp)
 
 /-- `let clamp_requires_a_b x lo hi = ...`, with its contract. -/
-def clamp_requires_a_b₂₀_fn : RecFun where
-  name := ⟨20, "clamp_requires_a_b"⟩
+def clamp_requires_a_b₁₂_fn : RecFun where
+  name := ⟨12, "clamp_requires_a_b"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
+  x := ⟨0, "x"⟩
+  rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := .unit
-  ρ := [(⟨19, "clamp_equiv"⟩, clamp_equiv₁₉_fn.clos), (⟨16, "clamp"⟩, clamp₁₆_fn.clos), (⟨11, "clamp"⟩, clamp₁₁_fn.clos)]
+  ρ := [(⟨11, "clamp_equiv"⟩, clamp_equiv₁₁_fn.clos), (⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp_requires_a_b`. If the proof fails, write one by hand. -/
-theorem clamp_requires_a_b₂₀_body : clamp_requires_a_b₂₀_fn.BodyOk .none [clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
+theorem clamp_requires_a_b₁₂_body : clamp_requires_a_b₁₂_fn.BodyOk .none [clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_a_b` meets its contract: every call of `clamp_requires_a_b` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp_requires_a_b₂₀_correct : clamp_requires_a_b₂₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn]) (.cons (.cons (.cons (.cons .nil clamp₁₁_body) clamp₁₆_body) clamp_equiv₁₉_body) clamp_requires_a_b₂₀_body) (by simp)
+theorem clamp_requires_a_b₁₂_correct : clamp_requires_a_b₁₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn]) (.cons (.cons (.cons (.cons .nil clamp₃_body) clamp₈_body) clamp_equiv₁₁_body) clamp_requires_a_b₁₂_body) (by simp)
 
 /-- `let clamp_requires_b_a x lo hi = ...`, with its contract. -/
-def clamp_requires_b_a₂₁_fn : RecFun where
-  name := ⟨21, "clamp_requires_b_a"⟩
+def clamp_requires_b_a₁₃_fn : RecFun where
+  name := ⟨13, "clamp_requires_b_a"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
+  x := ⟨0, "x"⟩
+  rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := .unit
-  ρ := [(⟨20, "clamp_requires_a_b"⟩, clamp_requires_a_b₂₀_fn.clos), (⟨19, "clamp_equiv"⟩, clamp_equiv₁₉_fn.clos), (⟨16, "clamp"⟩, clamp₁₆_fn.clos), (⟨11, "clamp"⟩, clamp₁₁_fn.clos)]
+  ρ := [(⟨12, "clamp_requires_a_b"⟩, clamp_requires_a_b₁₂_fn.clos), (⟨11, "clamp_equiv"⟩, clamp_equiv₁₁_fn.clos), (⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `clamp_requires_b_a`. If the proof fails, write one by hand. -/
-theorem clamp_requires_b_a₂₁_body : clamp_requires_b_a₂₁_fn.BodyOk .none [clamp_requires_b_a₂₁_fn, clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
+theorem clamp_requires_b_a₁₃_body : clamp_requires_b_a₁₃_fn.BodyOk .none [clamp_requires_b_a₁₃_fn, clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_b_a₂₁_fn, clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp_requires_b_a₁₃_fn, clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_b_a` meets its contract: every call of `clamp_requires_b_a` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem clamp_requires_b_a₂₁_correct : clamp_requires_b_a₂₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [clamp_requires_b_a₂₁_fn, clamp_requires_a_b₂₀_fn, clamp_equiv₁₉_fn, clamp₁₆_fn, clamp₁₁_fn]) (.cons (.cons (.cons (.cons (.cons .nil clamp₁₁_body) clamp₁₆_body) clamp_equiv₁₉_body) clamp_requires_a_b₂₀_body) clamp_requires_b_a₂₁_body) (by simp)
+theorem clamp_requires_b_a₁₃_correct : clamp_requires_b_a₁₃_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [clamp_requires_b_a₁₃_fn, clamp_requires_a_b₁₂_fn, clamp_equiv₁₁_fn, clamp₈_fn, clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons .nil clamp₃_body) clamp₈_body) clamp_equiv₁₁_body) clamp_requires_a_b₁₂_body) clamp_requires_b_a₁₃_body) (by simp)

@@ -15,9 +15,9 @@ $ diva go opt arith.go
 [exit 0]
 
 $ diva go hints arith.go
-x#8 : -7
-x#11 : -5
-r#21 : 4
+x#0 : -7
+x#3 : -5
+r#13 : 4
 [exit 0]
 
 $ diva go cert --check arith.go

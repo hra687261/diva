@@ -11,8 +11,8 @@ $ diva c opt weak_contract.c
 [exit 0]
 
 $ diva c hints weak_contract.c
-x#8 : 3
-x#8 : 4
+x#0 : 3
+x#0 : 4
 [exit 0]
 
 $ diva c cert --check weak_contract.c

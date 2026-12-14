@@ -13,8 +13,8 @@ $ diva c opt no_return.c
 [exit 0]
 
 $ diva c hints no_return.c
-x#8 : 0
-x#10 : 3
+x#0 : 0
+x#2 : 3
 [exit 0]
 
 $ diva c cert --check no_return.c

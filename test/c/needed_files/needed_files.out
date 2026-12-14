@@ -11,7 +11,7 @@ $ diva c opt needed_files.c lib.c unused.c
 [exit 0]
 
 $ diva c hints needed_files.c lib.c unused.c
-x#8 : 3
+x#0 : 3
 [exit 0]
 
 $ diva c cert --check needed_files.c lib.c unused.c

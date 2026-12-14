@@ -15,9 +15,9 @@ $ diva rust opt weak_recursion.rs
 [exit 0]
 
 $ diva rust hints weak_recursion.rs
-n#9 : [-1, 10]
-$sum#8 : [0, 2147483647]
-_#10 : ()
+n#1 : [-1, 10]
+$sum#0 : [0, 2147483647]
+_#2 : ()
 [exit 0]
 
 $ diva rust cert --check weak_recursion.rs
@@ -35,7 +35,7 @@ a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 100
   a + b ≥ 2147483648
 where
- a := n₉
+ a := n₁
  b := m✝
 prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
@@ -43,7 +43,7 @@ a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 100
   a + b ≥ 2147483648
 where
- a := n₉
+ a := n₁
  b := m✝
 [exit 1]
 

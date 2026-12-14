@@ -13,7 +13,7 @@ $ diva ocaml opt lib.ml multi_synth.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_synth.ml
-x#8 : 4
+x#0 : 4
 [exit 0]
 
 $ diva ocaml cert --check lib.ml multi_synth.ml
@@ -29,7 +29,7 @@ prove.lean:29:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
 where
- a := x₈
+ a := x₀
 [exit 1]
 
 $ diva ocaml synth --oracle ./llm.sh --lean prove.lean -o - lib.ml multi_synth.ml

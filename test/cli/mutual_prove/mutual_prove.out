@@ -13,10 +13,10 @@ $ diva opt mutual_prove.ml
 [exit 0]
 
 $ diva hints mutual_prove.ml
-n#10 : [0, 4]
-$ping#8 : [0, +∞]
-n#12 : [0, 3]
-$pong#9 : [0, +∞]
+n#2 : [0, 4]
+$ping#0 : [0, +∞]
+n#4 : [0, 3]
+$pong#1 : [0, +∞]
 [exit 0]
 
 $ diva cert --check mutual_prove.ml

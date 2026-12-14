@@ -7,11 +7,12 @@ Names (`Var`), operators (`BinOp`), expressions (`Expr`), and their free names.
 namespace Diva
 
 /-- A name of the program, after the frontend (`Resolve`). The frontend gives each symbol
-    of the program its own `id`: two `Var`s with the same `id` are the same symbol. So the
+    of the program its own `id`, from 0. The names that DIVA reserves (`Var.reserved`) have
+    negative ids. Two `Var`s with the same `id` are the same symbol. So the
     passes after the frontend never look at scopes. `name` is the name in the source, for
     the messages and the files that DIVA writes. -/
 structure Var where
-  id : Nat
+  id : Int
   name : String
   deriving DecidableEq, Hashable, Inhabited, Repr
 
@@ -20,7 +21,7 @@ structure Var where
 instance : BEq Var := ⟨fun a b => a.id == b.id && a.name == b.name⟩
 
 /-- `==` on two `Var`s written out: `simp` then computes it on numbers and strings. -/
-@[simp] theorem Var.mk_beq_mk (i j : Nat) (n m : String) :
+@[simp] theorem Var.mk_beq_mk (i j : Int) (n m : String) :
     (Var.mk i n == Var.mk j m) = (i == j && n == m) := rfl
 
 instance : LawfulBEq Var where
@@ -42,7 +43,7 @@ namespace Var
 
 /-- `_`: a name that is never read, such as the name of `let _ = e in ...` that a pass
     after the frontend adds. The frontend gives each `_` of the source its own `Var`. -/
-def wild : Var := ⟨0, "_"⟩
+def wild : Var := ⟨-1, "_"⟩
 
 /-- `x` is a name that is never read: `Var.wild`, or a `_` of the source, such as the
     parameter of `f(void)` in C. Each `_` of the source has its own `Var`, so that the
@@ -51,34 +52,35 @@ def anonymous (x : Var) : Bool := x.name == wild.name
 
 /-- The name of the checks of the `requires` at the start of a function's body:
     `let %requires = assert t in body` (`Binding.withRequires`). -/
-def requires : Var := ⟨1, "%requires"⟩
+def requires : Var := ⟨-2, "%requires"⟩
 
 /-- The name of the check that the C frontend adds to `a % b` (`Overflow.remMark`). -/
-def rem : Var := ⟨2, "%rem"⟩
+def rem : Var := ⟨-3, "%rem"⟩
 
 /-- The name that marks a copy of a function at a call (`Inline.copy`). -/
-def call : Var := ⟨3, "%call"⟩
+def call : Var := ⟨-4, "%call"⟩
 
 /-- The name of the result in an overflow check (`Overflow.wrap`). -/
-def overflow : Var := ⟨4, "%r"⟩
+def overflow : Var := ⟨-5, "%r"⟩
 
 /-- The result of a contract that DIVA makes, such as the empty contract. -/
-def result : Var := ⟨5, "result"⟩
+def result : Var := ⟨-6, "result"⟩
 
 /-- The name of the `let` of the check that the C frontend adds where a function that
     returns a value may end without `return`: `let %noReturn = assert false in ()`
     (`C.body`). -/
-def noReturn : Var := ⟨6, "%noReturn"⟩
+def noReturn : Var := ⟨-7, "%noReturn"⟩
 
 /-- The name of the `let` of the check that the C frontend adds where a local declared
     without a value is read: `let %uninit = assert %set_x in x` (`C.Local.flag`). -/
-def uninit : Var := ⟨7, "%uninit"⟩
+def uninit : Var := ⟨-8, "%uninit"⟩
 
-/-- The names above. The frontend gives the other names the ids from `firstId` on. -/
+/-- The names above. Their ids are negative, so a new one doesn't change the ids of the
+    names of the program, which start at `firstId`. -/
 def reserved : List Var := [wild, requires, rem, call, overflow, result, noReturn, uninit]
 
 /-- The first id that the frontend gives to a name of the program. -/
-def firstId : Nat := reserved.length
+def firstId : Nat := 0
 
 end Var
 

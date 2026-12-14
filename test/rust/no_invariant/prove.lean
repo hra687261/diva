@@ -10,79 +10,79 @@ open Diva
     invariant (`True` if the loop has none), then the `ensures` of the function around
     the loop. -/
 def loopContracts : Contracts := fun f => match f.id with
-  | 11 => some <| fun ρ => {
+  | 3 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (x₁₂ : Int) (x₈ : Int), arg0 = .int x₁₂ ∧ ρ.lookup ⟨8, "x"⟩ = some (.int x₈) ∧ (isSInt32 x₈) ∧ (isSInt32 x₁₂)
+        | [arg0], _ => ∃ (x₄ : Int) (x₀ : Int), arg0 = .int x₄ ∧ ρ.lookup ⟨0, "x"⟩ = some (.int x₀) ∧ (isSInt32 x₀) ∧ (isSInt32 x₄)
         | _, _ => False
-      post := fun _ _ res _ => ∃ («%result₁₆» : Int), res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» ≤ 0) }
-  | 20 => some <| fun ρ => {
+      post := fun _ _ res _ => ∃ («%result₈» : Int), res = .int «%result₈» ∧ (isSInt32 «%result₈») ∧ («%result₈» ≤ 0) }
+  | 12 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (x₂₁ : Int) (x₁₇ : Int), arg0 = .int x₂₁ ∧ ρ.lookup ⟨17, "x"⟩ = some (.int x₁₇) ∧ (isSInt32 x₁₇) ∧ (isSInt32 x₂₁)
+        | [arg0], _ => ∃ (x₁₃ : Int) (x₉ : Int), arg0 = .int x₁₃ ∧ ρ.lookup ⟨9, "x"⟩ = some (.int x₉) ∧ (isSInt32 x₉) ∧ (isSInt32 x₁₃)
         | _, _ => False
-      post := fun _ _ res _ => ∃ («%result₂₅» : Int), res = .int «%result₂₅» ∧ (isSInt32 «%result₂₅») ∧ ((«%result₂₅» ≤ 0) ∨ («%result₂₅» ≥ 1000)) }
+      post := fun _ _ res _ => ∃ («%result₁₇» : Int), res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000)) }
   | _ => none
 
 /-- `let halve x = ...`, with its contract. -/
-def halve₁₅_fn : RecFun where
-  name := ⟨15, "halve"⟩
+def halve₇_fn : RecFun where
+  name := ⟨7, "halve"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  body := (.letrec ⟨11, "%loop"⟩ ⟨12, "x"⟩ (.ite (.binop .gt (.var ⟨12, "x"⟩) (.int 0)) (.letin ⟨14, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .div (.var ⟨12, "x"⟩) (.int 2)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨14, "x"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨9, "x"⟩ (.var ⟨12, "x"⟩) (.var ⟨9, "x"⟩)))) (.app (.var ⟨11, "%loop"⟩) (.var ⟨8, "x"⟩)))
+  x := ⟨0, "x"⟩
+  body := (.letrec ⟨3, "%loop"⟩ ⟨4, "x"⟩ (.ite (.binop .gt (.var ⟨4, "x"⟩) (.int 0)) (.letin ⟨6, "x"⟩ (.letin ⟨-5, "%r"⟩ (.binop .div (.var ⟨4, "x"⟩) (.int 2)) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨3, "%loop"⟩) (.var ⟨6, "x"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨1, "x"⟩ (.var ⟨4, "x"⟩) (.var ⟨1, "x"⟩)))) (.app (.var ⟨3, "%loop"⟩) (.var ⟨0, "x"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt32 x₈)
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₈ : Int) («%result₁₆» : Int), arg0 = .int x₈ ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» ≤ 0)
+      | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₈» : Int), arg0 = .int x₀ ∧ res = .int «%result₈» ∧ (isSInt32 «%result₈») ∧ («%result₈» ≤ 0)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `halve`. If the proof fails, write one by hand. -/
-theorem halve₁₅_body : halve₁₅_fn.BodyOk loopContracts [halve₁₅_fn] := by
-  intro va μ ⟨x₈, hva, hpre⟩
+theorem halve₇_body : halve₇_fn.BodyOk loopContracts [halve₇_fn] := by
+  intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [halve₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [halve₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `halve` meets its contract: every call of `halve` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem halve₁₅_correct : halve₁₅_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [halve₁₅_fn]) (.cons .nil halve₁₅_body) (by simp)
+theorem halve₇_correct : halve₇_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [halve₇_fn]) (.cons .nil halve₇_body) (by simp)
 
 /-- `let grow x = ...`, with its contract. -/
-def grow₂₄_fn : RecFun where
-  name := ⟨24, "grow"⟩
+def grow₁₆_fn : RecFun where
+  name := ⟨16, "grow"⟩
   recursive := false
-  x := ⟨17, "x"⟩
-  body := (.letrec ⟨20, "%loop"⟩ ⟨21, "x"⟩ (.ite (.ite (.binop .gt (.var ⟨21, "x"⟩) (.int 0)) (.binop .lt (.var ⟨21, "x"⟩) (.int 1000)) (.bool false)) (.letin ⟨23, "x"⟩ (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨21, "x"⟩) (.int 2)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.app (.var ⟨20, "%loop"⟩) (.var ⟨23, "x"⟩))) (.letin ⟨3, "%call"⟩ .unit (.letin ⟨18, "x"⟩ (.var ⟨21, "x"⟩) (.var ⟨18, "x"⟩)))) (.app (.var ⟨20, "%loop"⟩) (.var ⟨17, "x"⟩)))
-  ρ := [(⟨15, "halve"⟩, halve₁₅_fn.clos)]
+  x := ⟨9, "x"⟩
+  body := (.letrec ⟨12, "%loop"⟩ ⟨13, "x"⟩ (.ite (.ite (.binop .gt (.var ⟨13, "x"⟩) (.int 0)) (.binop .lt (.var ⟨13, "x"⟩) (.int 1000)) (.bool false)) (.letin ⟨15, "x"⟩ (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨13, "x"⟩) (.int 2)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨12, "%loop"⟩) (.var ⟨15, "x"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨10, "x"⟩ (.var ⟨13, "x"⟩) (.var ⟨10, "x"⟩)))) (.app (.var ⟨12, "%loop"⟩) (.var ⟨9, "x"⟩)))
+  ρ := [(⟨7, "halve"⟩, halve₇_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₇ : Int), arg0 = .int x₁₇ ∧ (isSInt32 x₁₇)
+      | [arg0], _ => ∃ (x₉ : Int), arg0 = .int x₉ ∧ (isSInt32 x₉)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₇ : Int) («%result₂₅» : Int), arg0 = .int x₁₇ ∧ res = .int «%result₂₅» ∧ (isSInt32 «%result₂₅») ∧ ((«%result₂₅» ≤ 0) ∨ («%result₂₅» ≥ 1000))
+      | [arg0], _, res, _ => ∃ (x₉ : Int) («%result₁₇» : Int), arg0 = .int x₉ ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `grow`. If the proof fails, write one by hand. -/
-theorem grow₂₄_body : grow₂₄_fn.BodyOk loopContracts [grow₂₄_fn, halve₁₅_fn] := by
-  intro va μ ⟨x₁₇, hva, hpre⟩
+theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, halve₇_fn] := by
+  intro va μ ⟨x₉, hva, hpre⟩
   subst hva
-  simp [grow₂₄_fn, halve₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  simp [grow₁₆_fn, halve₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `grow` meets its contract: every call of `grow` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem grow₂₄_correct : grow₂₄_fn.Meets :=
-  RecFun.meets_of_verified (S := loopContracts) (Γ := [grow₂₄_fn, halve₁₅_fn]) (.cons (.cons .nil halve₁₅_body) grow₂₄_body) (by simp)
+theorem grow₁₆_correct : grow₁₆_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [grow₁₆_fn, halve₇_fn]) (.cons (.cons .nil halve₇_body) grow₁₆_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let _ = (halve 37) in (grow 3))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp loopContracts [grow₂₄_fn, halve₁₅_fn] (.letin ⟨26, "_"⟩ (.app (.var ⟨15, "halve"⟩) (.int 37)) (.app (.var ⟨24, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨24, "grow"⟩, grow₂₄_fn.clos), (⟨15, "halve"⟩, halve₁₅_fn.clos)] μ := by
-  simp [grow₂₄_fn, halve₁₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+    wp loopContracts [grow₁₆_fn, halve₇_fn] (.letin ⟨18, "_"⟩ (.app (.var ⟨7, "halve"⟩) (.int 37)) (.app (.var ⟨16, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨16, "grow"⟩, grow₁₆_fn.clos), (⟨7, "halve"⟩, halve₇_fn.clos)] μ := by
+  simp [grow₁₆_fn, halve₇_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (halve 37) in (grow 3))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨26, "_"⟩ (.app (.var ⟨15, "halve"⟩) (.int 37)) (.app (.var ⟨24, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨24, "grow"⟩, grow₂₄_fn.clos), (⟨15, "halve"⟩, halve₁₅_fn.clos)] μ :=
-  Holds.of_wp (S := loopContracts) (Γ := [grow₂₄_fn, halve₁₅_fn]) (.cons (.cons .nil halve₁₅_body) grow₂₄_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨18, "_"⟩ (.app (.var ⟨7, "halve"⟩) (.int 37)) (.app (.var ⟨16, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨16, "grow"⟩, grow₁₆_fn.clos), (⟨7, "halve"⟩, halve₇_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [grow₁₆_fn, halve₇_fn]) (.cons (.cons .nil halve₇_body) grow₁₆_body) (top1_wp μ)

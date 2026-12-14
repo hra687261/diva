@@ -11,7 +11,7 @@ $ diva c opt header.c lib.c
 [exit 0]
 
 $ diva c hints header.c lib.c
-x#8 : 41
+x#0 : 41
 [exit 0]
 
 $ diva c cert --check header.c lib.c

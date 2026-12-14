@@ -15,14 +15,14 @@ $ diva rust opt no_invariant.rs
 [exit 0]
 
 $ diva rust hints no_invariant.rs
-x#8 : 37
-x#9 : 0
-x#12 : [0, 37]
-$%loop#11 : 0
-x#17 : 3
-x#18 : [3, 1998]
-x#21 : [3, 1998]
-$%loop#20 : [3, 2147483646]
+x#0 : 37
+x#1 : 0
+x#4 : [0, 37]
+$%loop#3 : 0
+x#9 : 3
+x#10 : [3, 1998]
+x#13 : [3, 1998]
+$%loop#12 : [3, 2147483646]
 [exit 0]
 
 $ diva rust cert --check no_invariant.rs

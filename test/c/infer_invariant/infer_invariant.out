@@ -11,10 +11,10 @@ $ diva c opt infer_invariant.c
 [exit 0]
 
 $ diva c hints infer_invariant.c
-n#8 : 3
-i#10 : 3
-i#13 : [0, 3]
-$%loop#12 : 3
+n#0 : 3
+i#2 : 3
+i#5 : [0, 3]
+$%loop#4 : 3
 [exit 0]
 
 $ diva c cert --check infer_invariant.c
@@ -37,7 +37,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 1000
   a - b ≤ 0
 where
- a := n₈
+ a := n₀
  b := m✝
 [exit 1]
 

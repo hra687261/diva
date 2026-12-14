@@ -11,7 +11,7 @@ $ diva c opt anon_struct.c
 [exit 0]
 
 $ diva c hints anon_struct.c
-s#8 : {2; 5}
+s#0 : {2; 5}
 [exit 0]
 
 $ diva c cert --check anon_struct.c

@@ -11,9 +11,9 @@ $ diva opt calls.ml
 [exit 0]
 
 $ diva hints calls.ml
-x#8 : 3
-x#8 : 6
-x#10 : 3
+x#0 : 3
+x#0 : 6
+x#2 : 3
 [exit 0]
 
 $ diva cert --check calls.ml
@@ -34,7 +34,7 @@ a possible counterexample may satisfy the constraints
   b ≤ -1
   a ≥ 0
 where
- a := x₁₀
+ a := x₂
  b := a✝¹
 [exit 1]
 

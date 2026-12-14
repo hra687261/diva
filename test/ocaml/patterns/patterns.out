@@ -11,23 +11,23 @@ $ diva ocaml opt patterns.ml
 [exit 0]
 
 $ diva ocaml hints patterns.ml
-s#8 : Empty
-s#8 : Square 5
-s#8 : Rect {3; 4}
-%t2#19 : {1; 2}
-p#23 : {10; 20}
-l#29 : [-1; -2]
-l#29 : [0; 5]
-_#30 : ()
-d#41 : 7
-d#41 : 0
-o#42 : None
-o#42 : Some 5
-n#45 : 1
-n#45 : 5
-l1#48 : list of [1, 2] (length [0, 2])
-$zip#47 : list of {[1, 2]; 3}
-l2#49 : list of 3 (length [0, 1])
+s#0 : Empty
+s#0 : Square 5
+s#0 : Rect {3; 4}
+%t2#11 : {1; 2}
+p#15 : {10; 20}
+l#21 : [-1; -2]
+l#21 : [0; 5]
+_#22 : ()
+d#33 : 7
+d#33 : 0
+o#34 : None
+o#34 : Some 5
+n#37 : 1
+n#37 : 5
+l1#40 : list of [1, 2] (length [0, 2])
+$zip#39 : list of {[1, 2]; 3}
+l2#41 : list of 3 (length [0, 1])
 [exit 0]
 
 $ diva ocaml cert --check patterns.ml

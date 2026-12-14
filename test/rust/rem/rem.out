@@ -17,8 +17,8 @@ $ diva rust opt rem.rs
 [exit 0]
 
 $ diva rust hints rem.rs
-a#8 : -2147483648
-b#9 : -1
+a#0 : -2147483648
+b#1 : -1
 [exit 0]
 
 $ diva rust cert --check rem.rs

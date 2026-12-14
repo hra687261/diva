@@ -6,14 +6,14 @@ program never fails. `mayFail`, run by the kernel with the hints, checks it. -/
 
 /-- The program. -/
 def program : Diva.Expr :=
-  (.letand ⟨8, "even"⟩ ⟨10, "n"⟩ (.ite (.binop .eq (.var ⟨10, "n"⟩) (.int 0)) (.bool true) (.app (.var ⟨9, "odd"⟩) (.binop .sub (.var ⟨10, "n"⟩) (.int 1)))) (.letrec ⟨9, "odd"⟩ ⟨11, "n"⟩ (.ite (.binop .eq (.var ⟨11, "n"⟩) (.int 0)) (.bool false) (.app (.var ⟨8, "even"⟩) (.binop .sub (.var ⟨11, "n"⟩) (.int 1)))) (.app (.var ⟨8, "even"⟩) (.int 10))))
+  (.letand ⟨0, "even"⟩ ⟨2, "n"⟩ (.ite (.binop .eq (.var ⟨2, "n"⟩) (.int 0)) (.bool true) (.app (.var ⟨1, "odd"⟩) (.binop .sub (.var ⟨2, "n"⟩) (.int 1)))) (.letrec ⟨1, "odd"⟩ ⟨3, "n"⟩ (.ite (.binop .eq (.var ⟨3, "n"⟩) (.int 0)) (.bool false) (.app (.var ⟨0, "even"⟩) (.binop .sub (.var ⟨3, "n"⟩) (.int 1)))) (.app (.var ⟨0, "even"⟩) (.int 10))))
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨10, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨8, "even"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.param ⟨11, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 9))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.result ⟨9, "odd"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
+  (.param ⟨2, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨0, "even"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨3, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 9))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.result ⟨1, "odd"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :

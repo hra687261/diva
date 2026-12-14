@@ -46,20 +46,20 @@ $ diva ocaml opt labels.ml
 [exit 0]
 
 $ diva ocaml hints labels.ml
-width#8 : ⊥
-width#8 : 2
-height#9 : 3
-height#9 : 4
-%t1#13 : Some [1, 3] | None
-$count#12 : [0, 4611686018427387903]
-from#16 : [0, 12]
-n#17 : 10
-scale#22 : Some 2
-scale#22 : None
-x#23 : 5
-x#29 : 1
-y#30 : 10
-%t11#46 : ⊥
+width#0 : ⊥
+width#0 : 2
+height#1 : 3
+height#1 : 4
+%t1#5 : Some [1, 3] | None
+$count#4 : [0, 4611686018427387903]
+from#8 : [0, 12]
+n#9 : 10
+scale#14 : Some 2
+scale#14 : None
+x#15 : 5
+x#21 : 1
+y#22 : 10
+%t11#38 : ⊥
 [exit 0]
 
 $ diva ocaml cert --check labels.ml

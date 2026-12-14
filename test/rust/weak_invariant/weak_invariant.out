@@ -15,11 +15,11 @@ $ diva rust opt weak_invariant.rs
 [exit 0]
 
 $ diva rust hints weak_invariant.rs
-n#8 : 5
-s#10 : [0, 2147483647]
-i#15 : [0, 5]
-$%loop#14 : [0, 2147483647]
-s#16 : [0, 2147483647]
+n#0 : 5
+s#2 : [0, 2147483647]
+i#7 : [0, 5]
+$%loop#6 : [0, 2147483647]
+s#8 : [0, 2147483647]
 [exit 0]
 
 $ diva rust cert --check weak_invariant.rs
@@ -38,7 +38,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
- a := n₈
+ a := n₀
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:
@@ -48,7 +48,7 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
- a := n₈
+ a := n₀
  b := x✝¹
  c := x✝
 prove.lean:40:12: error: omega could not prove the goal:

@@ -18,13 +18,13 @@ $ diva c opt global_prove.c
 $ diva c hints global_prove.c
 !0 : [10, 2147483647]
 !1 : 0
-_#10 : ()
-v#15 : ⊥
-_#20 : ()
-_#21 : ()
-_#24 : ()
-$%loop#23 : ()
-_#31 : ⊥
+_#2 : ()
+v#7 : ⊥
+_#12 : ()
+_#13 : ()
+_#16 : ()
+$%loop#15 : ()
+_#23 : ⊥
 [exit 0]
 
 $ diva c cert --check global_prove.c
@@ -45,7 +45,7 @@ a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 49
 where
- a := count₈
+ a := count₀
  b := x✝
  c := x✝¹
 [exit 1]

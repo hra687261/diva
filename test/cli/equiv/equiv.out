@@ -11,10 +11,10 @@ $ diva opt equiv.ml
 [exit 0]
 
 $ diva hints equiv.ml
-x#8 : 5
-lo#9 : 0
-hi#10 : 10
-x#13 : ⊥
+x#0 : 5
+lo#1 : 0
+hi#2 : 10
+x#5 : ⊥
 [exit 0]
 
 $ diva cert --check equiv.ml
@@ -49,9 +49,9 @@ a possible counterexample may satisfy the constraints
   a - b ≤ -1
   a - c ≥ 1
 where
- a := x₈
- b := lo₉
- c := hi₁₀
+ a := x₀
+ b := lo₁
+ c := hi₂
 equiv_unchecked.lean:92:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
@@ -59,9 +59,9 @@ a possible counterexample may satisfy the constraints
   b - c ≥ 1
   -2147483648 ≤ a ≤ 2147483647
 where
- a := x₈
- b := lo₉
- c := hi₁₀
+ a := x₀
+ b := lo₁
+ c := hi₂
 [exit 1]
 
 $ diva equiv --fn nope clamp.rs equiv.ml
@@ -76,21 +76,21 @@ equiv_twice.lean:63:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   4611686018427387904 ≤ a ≤ 9223372036854775807
 where
- a := x₈
+ a := x₀
 equiv_twice.lean:63:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 9223372036854775807
 where
- a := x₈
+ a := x₀
 equiv_twice.lean:63:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
- a := x₈
+ a := x₀
 equiv_twice.lean:63:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ a ≤ -4611686018427387905
 where
- a := x₈
+ a := x₀
 [exit 1]
 

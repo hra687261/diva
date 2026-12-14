@@ -11,10 +11,10 @@ $ diva ocaml opt spec_each.ml
 [exit 0]
 
 $ diva ocaml hints spec_each.ml
-x#8 : 3
-x#11 : 4
-x#11 : 8
-x#14 : 3
+x#0 : 3
+x#3 : 4
+x#3 : 8
+x#6 : 3
 [exit 0]
 
 $ diva ocaml cert --check spec_each.ml
@@ -40,17 +40,17 @@ prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₁₁
+ a := x₃
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₁₁
+ a := x₃
 prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
- a := x₁₁
+ a := x₃
 prove.lean:85:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 3
@@ -58,7 +58,7 @@ a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ b ≤ 4611686018427387903
   0 ≤ a ≤ 1000
 where
- a := x₁₄
+ a := x₆
  b := m✝²
  c := m✝¹
  d := m✝
@@ -92,17 +92,17 @@ prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₁₂
+ a := x₄
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
- a := x₁₂
+ a := x₄
 prove.lean:57:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
- a := x₁₂
+ a := x₄
 prove.lean:84:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 3

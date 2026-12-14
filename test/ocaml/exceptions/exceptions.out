@@ -11,18 +11,18 @@ $ diva ocaml opt exceptions.ml
 [exit 0]
 
 $ diva ocaml hints exceptions.ml
-x#8 : 500
-x#8 : 50
-x#8 : -5
-x#8 : -3
-x#12 : 500
-x#12 : 50
-x#12 : -5
-x#17 : -3
-x#23 : 8
-x#23 : 7
-x#27 : 8
-x#27 : 7
+x#0 : 500
+x#0 : 50
+x#0 : -5
+x#0 : -3
+x#4 : 500
+x#4 : 50
+x#4 : -5
+x#9 : -3
+x#15 : 8
+x#15 : 7
+x#19 : 8
+x#19 : 7
 [exit 0]
 
 $ diva ocaml cert --check exceptions.ml

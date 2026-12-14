@@ -15,8 +15,8 @@ $ diva rust opt struct_prove.rs
 [exit 0]
 
 $ diva rust hints struct_prove.rs
-a#8 : 10
-a#14 : 1
+a#0 : 10
+a#6 : 1
 [exit 0]
 
 $ diva rust cert --check struct_prove.rs

@@ -11,8 +11,8 @@ $ diva opt oracle.ml
 [exit 0]
 
 $ diva hints oracle.ml
-n#9 : [0, 12]
-$f#8 : [10, +∞]
+n#1 : [0, 12]
+$f#0 : [10, +∞]
 [exit 0]
 
 $ diva cert --check oracle.ml
@@ -31,10 +31,10 @@ round 1: the oracle proposes
   an answer that isn't in the format: the answer is not only JSON
 rejected
 round 2: the oracle proposes
-  $f#8 : [10, 11]
+  $f#0 : [10, 11]
 rejected
 round 3: the oracle proposes
-  $f#8 : [10, 12]
+  $f#0 : [10, 12]
 accepted
 no runtime error is possible
 [exit 0]

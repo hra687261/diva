@@ -8,62 +8,62 @@ open Diva
 
 /-- The functions of `let rec ping and pong`: the name, the parameter and the
     body of each one. -/
-def ping₈_group : Group := [
-  (⟨8, "ping"⟩, ⟨10, "n"⟩, (.ite (.binop .le (.var ⟨10, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨9, "pong"⟩) (.binop .sub (.var ⟨10, "n"⟩) (.int 1)))))),
-  (⟨9, "pong"⟩, ⟨12, "n"⟩, (.ite (.binop .le (.var ⟨12, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨8, "ping"⟩) (.binop .sub (.var ⟨12, "n"⟩) (.int 1))))))]
+def ping₀_group : Group := [
+  (⟨0, "ping"⟩, ⟨2, "n"⟩, (.ite (.binop .le (.var ⟨2, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨1, "pong"⟩) (.binop .sub (.var ⟨2, "n"⟩) (.int 1)))))),
+  (⟨1, "pong"⟩, ⟨4, "n"⟩, (.ite (.binop .le (.var ⟨4, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨0, "ping"⟩) (.binop .sub (.var ⟨4, "n"⟩) (.int 1))))))]
 
 /-- `let rec ping n = ...`, with its contract. -/
-def ping₈_fn : RecFun where
-  name := ⟨8, "ping"⟩
+def ping₀_fn : RecFun where
+  name := ⟨0, "ping"⟩
   recursive := true
-  x := ⟨10, "n"⟩
-  body := (.ite (.binop .le (.var ⟨10, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨9, "pong"⟩) (.binop .sub (.var ⟨10, "n"⟩) (.int 1)))))
+  x := ⟨2, "n"⟩
+  body := (.ite (.binop .le (.var ⟨2, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 1) (.app (.var ⟨1, "pong"⟩) (.binop .sub (.var ⟨2, "n"⟩) (.int 1)))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₀ : Int), arg0 = .int n₁₀ ∧ (n₁₀ ≥ 0)
+      | [arg0], _ => ∃ (n₂ : Int), arg0 = .int n₂ ∧ (n₂ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₀ : Int) (r₁₁ : Int), arg0 = .int n₁₀ ∧ res = .int r₁₁ ∧ (r₁₁ ≥ 0) ∧ (r₁₁ ≤ (2 * n₁₀))
+      | [arg0], _, res, _ => ∃ (n₂ : Int) (r₃ : Int), arg0 = .int n₂ ∧ res = .int r₃ ∧ (r₃ ≥ 0) ∧ (r₃ ≤ (2 * n₂))
       | _, _, _, _ => False }
-  group := ping₈_group
+  group := ping₀_group
 
 /-- `let rec pong n = ...`, with its contract. -/
-def pong₉_fn : RecFun where
-  name := ⟨9, "pong"⟩
+def pong₁_fn : RecFun where
+  name := ⟨1, "pong"⟩
   recursive := true
-  x := ⟨12, "n"⟩
-  body := (.ite (.binop .le (.var ⟨12, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨8, "ping"⟩) (.binop .sub (.var ⟨12, "n"⟩) (.int 1)))))
+  x := ⟨4, "n"⟩
+  body := (.ite (.binop .le (.var ⟨4, "n"⟩) (.int 0)) (.int 0) (.binop .add (.int 2) (.app (.var ⟨0, "ping"⟩) (.binop .sub (.var ⟨4, "n"⟩) (.int 1)))))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₂ : Int), arg0 = .int n₁₂ ∧ (n₁₂ ≥ 0)
+      | [arg0], _ => ∃ (n₄ : Int), arg0 = .int n₄ ∧ (n₄ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₂ : Int) (r₁₃ : Int), arg0 = .int n₁₂ ∧ res = .int r₁₃ ∧ (r₁₃ ≥ 0) ∧ (r₁₃ ≤ n₁₂)
+      | [arg0], _, res, _ => ∃ (n₄ : Int) (r₅ : Int), arg0 = .int n₄ ∧ res = .int r₅ ∧ (r₅ ≥ 0) ∧ (r₅ ≤ n₄)
       | _, _, _, _ => False }
-  group := ping₈_group
+  group := ping₀_group
 
 /-- The proof obligation of `ping`. If the proof fails, write one by hand. -/
-theorem ping₈_body : ping₈_fn.BodyOk .none [ping₈_fn, pong₉_fn] := by
-  intro va μ ⟨n₁₀, hva, hpre⟩
+theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
+  intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  simp [pong₉_fn, ping₈_fn, ping₈_group, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [pong₁_fn, ping₀_fn, ping₀_group, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `pong`. If the proof fails, write one by hand. -/
-theorem pong₉_body : pong₉_fn.BodyOk .none [ping₈_fn, pong₉_fn] := by
-  intro va μ ⟨n₁₂, hva, hpre⟩
+theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
+  intro va μ ⟨n₄, hva, hpre⟩
   subst hva
-  simp [pong₉_fn, ping₈_fn, ping₈_group, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [pong₁_fn, ping₀_fn, ping₀_group, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `ping` meets its contract: every call of `ping` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem ping₈_correct : ping₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [ping₈_fn, pong₉_fn]) (.group [ping₈_fn, pong₉_fn] [] .nil ⟨ping₈_body, pong₉_body, trivial⟩) (by simp)
+theorem ping₀_correct : ping₀_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [ping₀_fn, pong₁_fn]) (.group [ping₀_fn, pong₁_fn] [] .nil ⟨ping₀_body, pong₁_body, trivial⟩) (by simp)
 
 /-- `pong` meets its contract: every call of `pong` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem pong₉_correct : pong₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [ping₈_fn, pong₉_fn]) (.group [ping₈_fn, pong₉_fn] [] .nil ⟨ping₈_body, pong₉_body, trivial⟩) (by simp)
+theorem pong₁_correct : pong₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [ping₀_fn, pong₁_fn]) (.group [ping₀_fn, pong₁_fn] [] .nil ⟨ping₀_body, pong₁_body, trivial⟩) (by simp)

@@ -11,8 +11,8 @@ $ diva opt max.ml
 [exit 0]
 
 $ diva hints max.ml
-a#8 : 1
-b#9 : 2
+a#0 : 1
+b#1 : 2
 [exit 0]
 
 $ diva cert --check max.ml

@@ -7,203 +7,203 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let util::clamp x lo hi = ...`, with its contract. -/
-def util.clamp₁₁_fn : RecFun where
-  name := ⟨11, "util::clamp"⟩
+def util.clamp₃_fn : RecFun where
+  name := ⟨3, "util::clamp"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  rest := [⟨9, "lo"⟩, ⟨10, "hi"⟩]
-  body := (.ite (.binop .lt (.var ⟨8, "x"⟩) (.var ⟨9, "lo"⟩)) (.var ⟨9, "lo"⟩) (.ite (.binop .gt (.var ⟨8, "x"⟩) (.var ⟨10, "hi"⟩)) (.var ⟨10, "hi"⟩) (.var ⟨8, "x"⟩)))
+  x := ⟨0, "x"⟩
+  rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
+  body := (.ite (.binop .lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.var ⟨1, "lo"⟩) (.ite (.binop .gt (.var ⟨0, "x"⟩) (.var ⟨2, "hi"⟩)) (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ (isSInt32 x₈) ∧ (isSInt32 lo₉) ∧ (isSInt32 hi₁₀) ∧ (lo₉ ≤ hi₁₀)
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₈ : Int) (lo₉ : Int) (hi₁₀ : Int) («%result₁₂» : Int), arg0 = .int x₈ ∧ arg1 = .int lo₉ ∧ arg2 = .int hi₁₀ ∧ res = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((lo₉ ≤ «%result₁₂») ∧ («%result₁₂» ≤ hi₁₀))
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) («%result₄» : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .int «%result₄» ∧ (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::clamp`. If the proof fails, write one by hand. -/
-theorem util.clamp₁₁_body : util.clamp₁₁_fn.BodyOk .none [util.clamp₁₁_fn] := by
-  intro va0 va1 va2 μ ⟨x₈, lo₉, hi₁₀, hva0, hva1, hva2, hpre⟩
+theorem util.clamp₃_body : util.clamp₃_fn.BodyOk .none [util.clamp₃_fn] := by
+  intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `util::clamp` meets its contract: every call of `util::clamp` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem util.clamp₁₁_correct : util.clamp₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.clamp₁₁_fn]) (.cons .nil util.clamp₁₁_body) (by simp)
+theorem util.clamp₃_correct : util.clamp₃_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [util.clamp₃_fn]) (.cons .nil util.clamp₃_body) (by simp)
 
 /-- `let geometry::shapes::side x = ...`, with its contract. -/
-def geometry.shapes.side₁₄_fn : RecFun where
-  name := ⟨14, "geometry::shapes::side"⟩
+def geometry.shapes.side₆_fn : RecFun where
+  name := ⟨6, "geometry::shapes::side"⟩
   recursive := false
-  x := ⟨13, "x"⟩
-  body := (.app (.app (.app (.var ⟨11, "util::clamp"⟩) (.var ⟨13, "x"⟩)) (.int 0)) (.int 1000))
-  ρ := [(⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨5, "x"⟩
+  body := (.app (.app (.app (.var ⟨3, "util::clamp"⟩) (.var ⟨5, "x"⟩)) (.int 0)) (.int 1000))
+  ρ := [(⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₃ : Int), arg0 = .int x₁₃ ∧ (isSInt32 x₁₃)
+      | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ (isSInt32 x₅)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₃ : Int) («%result₁₅» : Int), arg0 = .int x₁₃ ∧ res = .int «%result₁₅» ∧ (isSInt32 «%result₁₅») ∧ ((0 ≤ «%result₁₅») ∧ («%result₁₅» ≤ 1000))
+      | [arg0], _, res, _ => ∃ (x₅ : Int) («%result₇» : Int), arg0 = .int x₅ ∧ res = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::shapes::side`. If the proof fails, write one by hand. -/
-theorem geometry.shapes.side₁₄_body : geometry.shapes.side₁₄_fn.BodyOk .none [geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va μ ⟨x₁₃, hva, hpre⟩
+theorem geometry.shapes.side₆_body : geometry.shapes.side₆_fn.BodyOk .none [geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  simp [geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::side` meets its contract: every call of `geometry::shapes::side` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem geometry.shapes.side₁₄_correct : geometry.shapes.side₁₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) (by simp)
+theorem geometry.shapes.side₆_correct : geometry.shapes.side₆_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) (by simp)
 
 /-- `let geometry::doubled x = ...`, with its contract. -/
-def geometry.doubled₁₈_fn : RecFun where
-  name := ⟨18, "geometry::doubled"⟩
+def geometry.doubled₁₀_fn : RecFun where
+  name := ⟨10, "geometry::doubled"⟩
   recursive := false
-  x := ⟨16, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .mul (.var ⟨16, "x"⟩) (.int 2)) (.letin ⟨17, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
-  ρ := [(⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨8, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨8, "x"⟩) (.int 2)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₆ : Int), arg0 = .int x₁₆ ∧ (isSInt32 x₁₆) ∧ ((0 ≤ x₁₆) ∧ (x₁₆ ≤ 1000))
+      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt32 x₈) ∧ ((0 ≤ x₈) ∧ (x₈ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₆ : Int) («%result₁₉» : Int), arg0 = .int x₁₆ ∧ res = .int «%result₁₉» ∧ (isSInt32 «%result₁₉») ∧ («%result₁₉» = (2 * x₁₆))
+      | [arg0], _, res, _ => ∃ (x₈ : Int) («%result₁₁» : Int), arg0 = .int x₈ ∧ res = .int «%result₁₁» ∧ (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::doubled`. If the proof fails, write one by hand. -/
-theorem geometry.doubled₁₈_body : geometry.doubled₁₈_fn.BodyOk .none [geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va μ ⟨x₁₆, hva, hpre⟩
+theorem geometry.doubled₁₀_body : geometry.doubled₁₀_fn.BodyOk .none [geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::doubled` meets its contract: every call of `geometry::doubled` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem geometry.doubled₁₈_correct : geometry.doubled₁₈_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) (by simp)
+theorem geometry.doubled₁₀_correct : geometry.doubled₁₀_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) (by simp)
 
 /-- `let geometry::shapes::perimeter w h = ...`, with its contract. -/
-def geometry.shapes.perimeter₂₃_fn : RecFun where
-  name := ⟨23, "geometry::shapes::perimeter"⟩
+def geometry.shapes.perimeter₁₅_fn : RecFun where
+  name := ⟨15, "geometry::shapes::perimeter"⟩
   recursive := false
-  x := ⟨20, "w"⟩
-  rest := [⟨21, "h"⟩]
-  body := (.app (.var ⟨18, "geometry::doubled"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨20, "w"⟩) (.var ⟨21, "h"⟩)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))))
-  ρ := [(⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨12, "w"⟩
+  rest := [⟨13, "h"⟩]
+  body := (.app (.var ⟨10, "geometry::doubled"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨12, "w"⟩) (.var ⟨13, "h"⟩)) (.letin ⟨14, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := [(⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (w₂₀ : Int) (h₂₁ : Int), arg0 = .int w₂₀ ∧ arg1 = .int h₂₁ ∧ (isSInt32 w₂₀) ∧ (isSInt32 h₂₁) ∧ ((((0 ≤ w₂₀) ∧ (w₂₀ ≤ 100)) ∧ (0 ≤ h₂₁)) ∧ (h₂₁ ≤ 100))
+      | [arg0, arg1], _ => ∃ (w₁₂ : Int) (h₁₃ : Int), arg0 = .int w₁₂ ∧ arg1 = .int h₁₃ ∧ (isSInt32 w₁₂) ∧ (isSInt32 h₁₃) ∧ ((((0 ≤ w₁₂) ∧ (w₁₂ ≤ 100)) ∧ (0 ≤ h₁₃)) ∧ (h₁₃ ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (w₂₀ : Int) (h₂₁ : Int) («%result₂₄» : Int), arg0 = .int w₂₀ ∧ arg1 = .int h₂₁ ∧ res = .int «%result₂₄» ∧ (isSInt32 «%result₂₄») ∧ («%result₂₄» = (2 * (w₂₀ + h₂₁)))
+      | [arg0, arg1], _, res, _ => ∃ (w₁₂ : Int) (h₁₃ : Int) («%result₁₆» : Int), arg0 = .int w₁₂ ∧ arg1 = .int h₁₃ ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃)))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `geometry::shapes::perimeter`. If the proof fails, write one by hand. -/
-theorem geometry.shapes.perimeter₂₃_body : geometry.shapes.perimeter₂₃_fn.BodyOk .none [geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va0 va1 μ ⟨w₂₀, h₂₁, hva0, hva1, hpre⟩
+theorem geometry.shapes.perimeter₁₅_body : geometry.shapes.perimeter₁₅_fn.BodyOk .none [geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va0 va1 μ ⟨w₁₂, h₁₃, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::perimeter` meets its contract: every call of `geometry::shapes::perimeter` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem geometry.shapes.perimeter₂₃_correct : geometry.shapes.perimeter₂₃_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) geometry.shapes.perimeter₂₃_body) (by simp)
+theorem geometry.shapes.perimeter₁₅_correct : geometry.shapes.perimeter₁₅_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) (by simp)
 
 /-- `let util::inner::helper x = ...`, with its contract. -/
-def util.inner.helper₂₆_fn : RecFun where
-  name := ⟨26, "util::inner::helper"⟩
+def util.inner.helper₁₈_fn : RecFun where
+  name := ⟨18, "util::inner::helper"⟩
   recursive := false
-  x := ⟨25, "x"⟩
-  body := (.var ⟨25, "x"⟩)
-  ρ := [(⟨23, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₃_fn.clos), (⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨17, "x"⟩
+  body := (.var ⟨17, "x"⟩)
+  ρ := [(⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₂₅ : Int), arg0 = .int x₂₅ ∧ (isSInt32 x₂₅)
+      | [arg0], _ => ∃ (x₁₇ : Int), arg0 = .int x₁₇ ∧ (isSInt32 x₁₇)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₂₅ : Int) («%result₂₇» : Int), arg0 = .int x₂₅ ∧ res = .int «%result₂₇» ∧ (isSInt32 «%result₂₇») ∧ («%result₂₇» = x₂₅)
+      | [arg0], _, res, _ => ∃ (x₁₇ : Int) («%result₁₉» : Int), arg0 = .int x₁₇ ∧ res = .int «%result₁₉» ∧ (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::inner::helper`. If the proof fails, write one by hand. -/
-theorem util.inner.helper₂₆_body : util.inner.helper₂₆_fn.BodyOk .none [util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va μ ⟨x₂₅, hva, hpre⟩
+theorem util.inner.helper₁₈_body : util.inner.helper₁₈_fn.BodyOk .none [util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va μ ⟨x₁₇, hva, hpre⟩
   subst hva
-  simp [util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::helper` meets its contract: every call of `util::inner::helper` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem util.inner.helper₂₆_correct : util.inner.helper₂₆_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) geometry.shapes.perimeter₂₃_body) util.inner.helper₂₆_body) (by simp)
+theorem util.inner.helper₁₈_correct : util.inner.helper₁₈_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) (by simp)
 
 /-- `let util::inner::twice x = ...`, with its contract. -/
-def util.inner.twice₃₀_fn : RecFun where
-  name := ⟨30, "util::inner::twice"⟩
+def util.inner.twice₂₂_fn : RecFun where
+  name := ⟨22, "util::inner::twice"⟩
   recursive := false
-  x := ⟨28, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .mul (.app (.var ⟨26, "util::inner::helper"⟩) (.var ⟨28, "x"⟩)) (.int 2)) (.letin ⟨29, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
-  ρ := [(⟨26, "util::inner::helper"⟩, util.inner.helper₂₆_fn.clos), (⟨23, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₃_fn.clos), (⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨20, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.app (.var ⟨18, "util::inner::helper"⟩) (.var ⟨20, "x"⟩)) (.int 2)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₂₈ : Int), arg0 = .int x₂₈ ∧ (isSInt32 x₂₈) ∧ ((0 ≤ x₂₈) ∧ (x₂₈ ≤ 1000))
+      | [arg0], _ => ∃ (x₂₀ : Int), arg0 = .int x₂₀ ∧ (isSInt32 x₂₀) ∧ ((0 ≤ x₂₀) ∧ (x₂₀ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₂₈ : Int) («%result₃₁» : Int), arg0 = .int x₂₈ ∧ res = .int «%result₃₁» ∧ (isSInt32 «%result₃₁») ∧ («%result₃₁» = (2 * x₂₈))
+      | [arg0], _, res, _ => ∃ (x₂₀ : Int) («%result₂₃» : Int), arg0 = .int x₂₀ ∧ res = .int «%result₂₃» ∧ (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `util::inner::twice`. If the proof fails, write one by hand. -/
-theorem util.inner.twice₃₀_body : util.inner.twice₃₀_fn.BodyOk .none [util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va μ ⟨x₂₈, hva, hpre⟩
+theorem util.inner.twice₂₂_body : util.inner.twice₂₂_fn.BodyOk .none [util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va μ ⟨x₂₀, hva, hpre⟩
   subst hva
-  simp [util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::twice` meets its contract: every call of `util::inner::twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem util.inner.twice₃₀_correct : util.inner.twice₃₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) geometry.shapes.perimeter₂₃_body) util.inner.helper₂₆_body) util.inner.twice₃₀_body) (by simp)
+theorem util.inner.twice₂₂_correct : util.inner.twice₂₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) (by simp)
 
 /-- `let helper x = ...`, with its contract. -/
-def helper₃₄_fn : RecFun where
-  name := ⟨34, "helper"⟩
+def helper₂₆_fn : RecFun where
+  name := ⟨26, "helper"⟩
   recursive := false
-  x := ⟨32, "x"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨32, "x"⟩) (.int 1)) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
-  ρ := [(⟨30, "util::inner::twice"⟩, util.inner.twice₃₀_fn.clos), (⟨26, "util::inner::helper"⟩, util.inner.helper₂₆_fn.clos), (⟨23, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₃_fn.clos), (⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)]
+  x := ⟨24, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨24, "x"⟩) (.int 1)) (.letin ⟨25, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨22, "util::inner::twice"⟩, util.inner.twice₂₂_fn.clos), (⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₃₂ : Int), arg0 = .int x₃₂ ∧ (isSInt32 x₃₂) ∧ (x₃₂ ≤ 100)
+      | [arg0], _ => ∃ (x₂₄ : Int), arg0 = .int x₂₄ ∧ (isSInt32 x₂₄) ∧ (x₂₄ ≤ 100)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₃₂ : Int) («%result₃₅» : Int), arg0 = .int x₃₂ ∧ res = .int «%result₃₅» ∧ (isSInt32 «%result₃₅») ∧ («%result₃₅» = (x₃₂ + 1))
+      | [arg0], _, res, _ => ∃ (x₂₄ : Int) («%result₂₇» : Int), arg0 = .int x₂₄ ∧ res = .int «%result₂₇» ∧ (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `helper`. If the proof fails, write one by hand. -/
-theorem helper₃₄_body : helper₃₄_fn.BodyOk .none [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] := by
-  intro va μ ⟨x₃₂, hva, hpre⟩
+theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
+  intro va μ ⟨x₂₄, hva, hpre⟩
   subst hva
-  simp [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `helper` meets its contract: every call of `helper` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem helper₃₄_correct : helper₃₄_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) geometry.shapes.perimeter₂₃_body) util.inner.helper₂₆_body) util.inner.twice₃₀_body) helper₃₄_body) (by simp)
+theorem helper₂₆_correct : helper₂₆_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) helper₂₆_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn] (.letin ⟨36, "a"⟩ (.app (.var ⟨14, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨37, "p"⟩ (.app (.app (.var ⟨23, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨38, "s"⟩ (.app (.var ⟨18, "geometry::doubled"⟩) (.var ⟨36, "a"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨11, "util::clamp"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨36, "a"⟩) (.var ⟨37, "p"⟩)) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨38, "s"⟩)) (.letin ⟨40, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨30, "util::inner::twice"⟩) (.app (.var ⟨34, "helper"⟩) (.int 1)))) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (fun _ _ => True) [(⟨34, "helper"⟩, helper₃₄_fn.clos), (⟨30, "util::inner::twice"⟩, util.inner.twice₃₀_fn.clos), (⟨26, "util::inner::helper"⟩, util.inner.helper₂₆_fn.clos), (⟨23, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₃_fn.clos), (⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)] μ := by
-  simp [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] (.letin ⟨28, "a"⟩ (.app (.var ⟨6, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨29, "p"⟩ (.app (.app (.var ⟨15, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨30, "s"⟩ (.app (.var ⟨10, "geometry::doubled"⟩) (.var ⟨28, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨3, "util::clamp"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨28, "a"⟩) (.var ⟨29, "p"⟩)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.var ⟨30, "s"⟩)) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨22, "util::inner::twice"⟩) (.app (.var ⟨26, "helper"⟩) (.int 1)))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))) (fun _ _ => True) [(⟨26, "helper"⟩, helper₂₆_fn.clos), (⟨22, "util::inner::twice"⟩, util.inner.twice₂₂_fn.clos), (⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)] μ := by
+  simp [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨36, "a"⟩ (.app (.var ⟨14, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨37, "p"⟩ (.app (.app (.var ⟨23, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨38, "s"⟩ (.app (.var ⟨18, "geometry::doubled"⟩) (.var ⟨36, "a"⟩)) (.letin ⟨4, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨11, "util::clamp"⟩) (.letin ⟨4, "%r"⟩ (.binop .add (.letin ⟨4, "%r"⟩ (.binop .add (.var ⟨36, "a"⟩) (.var ⟨37, "p"⟩)) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩))) (.var ⟨38, "s"⟩)) (.letin ⟨40, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨30, "util::inner::twice"⟩) (.app (.var ⟨34, "helper"⟩) (.int 1)))) (.letin ⟨41, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))))) (fun _ _ => True) [(⟨34, "helper"⟩, helper₃₄_fn.clos), (⟨30, "util::inner::twice"⟩, util.inner.twice₃₀_fn.clos), (⟨26, "util::inner::helper"⟩, util.inner.helper₂₆_fn.clos), (⟨23, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₂₃_fn.clos), (⟨18, "geometry::doubled"⟩, geometry.doubled₁₈_fn.clos), (⟨14, "geometry::shapes::side"⟩, geometry.shapes.side₁₄_fn.clos), (⟨11, "util::clamp"⟩, util.clamp₁₁_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [helper₃₄_fn, util.inner.twice₃₀_fn, util.inner.helper₂₆_fn, geometry.shapes.perimeter₂₃_fn, geometry.doubled₁₈_fn, geometry.shapes.side₁₄_fn, util.clamp₁₁_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₁₁_body) geometry.shapes.side₁₄_body) geometry.doubled₁₈_body) geometry.shapes.perimeter₂₃_body) util.inner.helper₂₆_body) util.inner.twice₃₀_body) helper₃₄_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨28, "a"⟩ (.app (.var ⟨6, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨29, "p"⟩ (.app (.app (.var ⟨15, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨30, "s"⟩ (.app (.var ⟨10, "geometry::doubled"⟩) (.var ⟨28, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨3, "util::clamp"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨28, "a"⟩) (.var ⟨29, "p"⟩)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.var ⟨30, "s"⟩)) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨22, "util::inner::twice"⟩) (.app (.var ⟨26, "helper"⟩) (.int 1)))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))) (fun _ _ => True) [(⟨26, "helper"⟩, helper₂₆_fn.clos), (⟨22, "util::inner::twice"⟩, util.inner.twice₂₂_fn.clos), (⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) helper₂₆_body) (top1_wp μ)

@@ -8,97 +8,97 @@ open Diva
 
 /-- `let half x = ...`, without a contract: it gets the empty contract. Its proof
     says that `half` doesn't fail on integers. -/
-def half₉_fn : RecFun where
-  name := ⟨9, "half"⟩
+def half₁_fn : RecFun where
+  name := ⟨1, "half"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  body := (.binop .div (.var ⟨8, "x"⟩) (.int 2))
+  x := ⟨0, "x"⟩
+  body := (.binop .div (.var ⟨0, "x"⟩) (.int 2))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ True
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₈ : Int) (result₅ : Int), arg0 = .int x₈ ∧ res = .int result₅ ∧ True
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (result : Int), arg0 = .int x₀ ∧ res = .int result ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `half`. If the proof fails, write one by hand. -/
-theorem half₉_body : half₉_fn.BodyOk .none [half₉_fn] := by
-  intro va μ ⟨x₈, hva, hpre⟩
+theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
+  intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [half₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [half₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem half₉_correct : half₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [half₉_fn]) (.cons .nil half₉_body) (by simp)
+theorem half₁_correct : half₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [half₁_fn]) (.cons .nil half₁_body) (by simp)
 
 /-- `let inv x = ...`, without a contract: it gets the empty contract. Its proof
     says that `inv` doesn't fail on integers. -/
-def inv₁₁_fn : RecFun where
-  name := ⟨11, "inv"⟩
+def inv₃_fn : RecFun where
+  name := ⟨3, "inv"⟩
   recursive := false
-  x := ⟨10, "x"⟩
-  body := (.binop .div (.int 100) (.var ⟨10, "x"⟩))
-  ρ := [(⟨9, "half"⟩, half₉_fn.clos)]
+  x := ⟨2, "x"⟩
+  body := (.binop .div (.int 100) (.var ⟨2, "x"⟩))
+  ρ := [(⟨1, "half"⟩, half₁_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₀ : Int), arg0 = .int x₁₀ ∧ True
+      | [arg0], _ => ∃ (x₂ : Int), arg0 = .int x₂ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₀ : Int) (result₅ : Int), arg0 = .int x₁₀ ∧ res = .int result₅ ∧ True
+      | [arg0], _, res, _ => ∃ (x₂ : Int) (result : Int), arg0 = .int x₂ ∧ res = .int result ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
-theorem inv₁₁_body : inv₁₁_fn.BodyOk .none [inv₁₁_fn, half₉_fn] := by
-  intro va μ ⟨x₁₀, hva, hpre⟩
+theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
+  intro va μ ⟨x₂, hva, hpre⟩
   subst hva
-  simp [inv₁₁_fn, half₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [inv₃_fn, half₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem inv₁₁_correct : inv₁₁_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [inv₁₁_fn, half₉_fn]) (.cons (.cons .nil half₉_body) inv₁₁_body) (by simp)
+theorem inv₃_correct : inv₃_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [inv₃_fn, half₁_fn]) (.cons (.cons .nil half₁_body) inv₃_body) (by simp)
 
 /-- `unused`, which has no contract. -/
-def unused₁₃_val : Value := .clos [] ⟨12, "x"⟩ (.binop .div (.int 1) (.int 0)) [(⟨11, "inv"⟩, inv₁₁_fn.clos), (⟨9, "half"⟩, half₉_fn.clos)]
+def unused₅_val : Value := .clos [] ⟨4, "x"⟩ (.binop .div (.int 1) (.int 0)) [(⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)]
 
 /-- `let f x = ...`, with its contract. -/
-def f₁₅_fn : RecFun where
-  name := ⟨15, "f"⟩
+def f₇_fn : RecFun where
+  name := ⟨7, "f"⟩
   recursive := false
-  x := ⟨14, "x"⟩
-  body := (.binop .add (.app (.var ⟨9, "half"⟩) (.var ⟨14, "x"⟩)) (.app (.var ⟨11, "inv"⟩) (.var ⟨14, "x"⟩)))
-  ρ := [(⟨13, "unused"⟩, unused₁₃_val), (⟨11, "inv"⟩, inv₁₁_fn.clos), (⟨9, "half"⟩, half₉_fn.clos)]
+  x := ⟨6, "x"⟩
+  body := (.binop .add (.app (.var ⟨1, "half"⟩) (.var ⟨6, "x"⟩)) (.app (.var ⟨3, "inv"⟩) (.var ⟨6, "x"⟩)))
+  ρ := [(⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₄ : Int), arg0 = .int x₁₄ ∧ True
+      | [arg0], _ => ∃ (x₆ : Int), arg0 = .int x₆ ∧ True
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₄ : Int) (r₁₆ : Int), arg0 = .int x₁₄ ∧ res = .int r₁₆ ∧ True
+      | [arg0], _, res, _ => ∃ (x₆ : Int) (r₈ : Int), arg0 = .int x₆ ∧ res = .int r₈ ∧ True
       | _, _, _, _ => False }
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
-theorem f₁₅_body : f₁₅_fn.BodyOk .none [f₁₅_fn, inv₁₁_fn, half₉_fn] := by
-  intro va μ ⟨x₁₄, hva, hpre⟩
+theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
+  intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  simp [f₁₅_fn, unused₁₃_val, inv₁₁_fn, half₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [f₇_fn, unused₅_val, inv₃_fn, half₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `f` meets its contract: every call of `f` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem f₁₅_correct : f₁₅_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [f₁₅_fn, inv₁₁_fn, half₉_fn]) (.cons (.cons (.cons .nil half₉_body) inv₁₁_body) f₁₅_body) (by simp)
+theorem f₇_correct : f₇_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [f₇_fn, inv₃_fn, half₁_fn]) (.cons (.cons (.cons .nil half₁_body) inv₃_body) f₇_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(f 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [f₁₅_fn, inv₁₁_fn, half₉_fn] (.app (.var ⟨15, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "f"⟩, f₁₅_fn.clos), (⟨13, "unused"⟩, unused₁₃_val), (⟨11, "inv"⟩, inv₁₁_fn.clos), (⟨9, "half"⟩, half₉_fn.clos)] μ := by
-  simp [f₁₅_fn, unused₁₃_val, inv₁₁_fn, half₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [f₇_fn, inv₃_fn, half₁_fn] (.app (.var ⟨7, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "f"⟩, f₇_fn.clos), (⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)] μ := by
+  simp [f₇_fn, unused₅_val, inv₃_fn, half₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(f 3)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨15, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨15, "f"⟩, f₁₅_fn.clos), (⟨13, "unused"⟩, unused₁₃_val), (⟨11, "inv"⟩, inv₁₁_fn.clos), (⟨9, "half"⟩, half₉_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [f₁₅_fn, inv₁₁_fn, half₉_fn]) (.cons (.cons (.cons .nil half₉_body) inv₁₁_body) f₁₅_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨7, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "f"⟩, f₇_fn.clos), (⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [f₇_fn, inv₃_fn, half₁_fn]) (.cons (.cons (.cons .nil half₁_body) inv₃_body) f₇_body) (top1_wp μ)

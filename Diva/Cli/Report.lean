@@ -100,7 +100,7 @@ structure FnDef (A : Type) where
   body : Expr
   loc : Loc
   σ : AEnv A
-  key : List Nat
+  key : List Int
 
 /-- A step of `diagnose` at an expression: the messages of one of its parts, analyzed in the
     environment `σ`, or messages about the expression itself. -/
@@ -109,7 +109,7 @@ inductive Step (A : Type) where
   | part (D : List (Var × FnDef A)) (σ : AEnv A) (e : Expr) (l : Loc) (call : Option Span)
   /-- The body `e` of a function at its call `call`, with its parameters in the context of
       the call (`σ`). `key` names this body in this context. If no message, `fallback`. -/
-  | body (key : List Nat) (D : List (Var × FnDef A)) (σ : AEnv A) (e : Expr) (l : Loc)
+  | body (key : List Int) (D : List (Var × FnDef A)) (σ : AEnv A) (e : Expr) (l : Loc)
       (call : Span) (fallback : List Msg)
   /-- Messages about the expression itself. -/
   | msgs (ms : List Msg)
@@ -141,7 +141,7 @@ def usedSummary (sums : List (Summary A)) (vs : List (AVal A)) : Option (Nat × 
     parts are those of `mayFailExt`, and only the branches that can be taken are kept. The
     arguments are those of `diagnose`. -/
 def steps (H : Hints A) (joins : List Var) (place code : Span → String) (call : Option Span)
-    (D : List (Var × FnDef A)) (key : List Nat) :
+    (D : List (Var × FnDef A)) (key : List Int) :
     AEnv A → Expr → Loc → List (Step A)
   | _, .int _, _ | _, .bool _, _ | _, .unit, _ | _, .nil, _ => []
   | σ, .var x, l => [.msgs (if (σ.lookup x).isNone then [msg l s!"`{x}` may be unbound"] else [])]
@@ -402,13 +402,13 @@ where
       {Hints.joinAt H.len a.arrs})"]
 
 /-- The messages of each body diagnosed at a call, by key (`Step.body`). -/
-abbrev Memo := StateM (Std.HashMap (List Nat) (List Msg))
+abbrev Memo := StateM (Std.HashMap (List Int) (List Msg))
 
 /-- The messages for `e`, analyzed in `σ`. `call`: the call whose body `e` is in, where a
     broken `requires` is reported. `D`: the functions defined by `let` around `e`. `key`: the
     body `e` is in. `joins`: the join points of C. -/
 partial def diagnoseM (H : Hints A) (joins : List Var) (place code : Span → String)
-    (call : Option Span) (D : List (Var × FnDef A)) (key : List Nat) (σ : AEnv A) (e : Expr)
+    (call : Option Span) (D : List (Var × FnDef A)) (key : List Int) (σ : AEnv A) (e : Expr)
     (l : Loc) : Memo (List Msg) := do
   let mut out := []
   for st in steps H joins place code call D key σ e l do

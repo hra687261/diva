@@ -7,66 +7,66 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let digit x = ...`, with its contract. -/
-def digit₉_fn : RecFun where
-  name := ⟨9, "digit"⟩
+def digit₁_fn : RecFun where
+  name := ⟨1, "digit"⟩
   recursive := false
-  x := ⟨8, "x"⟩
-  body := (.binop .mod (.var ⟨8, "x"⟩) (.int 10))
+  x := ⟨0, "x"⟩
+  body := (.binop .mod (.var ⟨0, "x"⟩) (.int 10))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isUInt32 x₈)
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isUInt32 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₈ : Int) (result₁₀ : Int), arg0 = .int x₈ ∧ res = .int result₁₀ ∧ (isUInt32 result₁₀) ∧ (result₁₀ < 10)
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (result₂ : Int), arg0 = .int x₀ ∧ res = .int result₂ ∧ (isUInt32 result₂) ∧ (result₂ < 10)
       | _, _, _, _ => False }
 
 /-- The proof obligation of `digit`. If the proof fails, write one by hand. -/
-theorem digit₉_body : digit₉_fn.BodyOk .none [digit₉_fn] := by
-  intro va μ ⟨x₈, hva, hpre⟩
+theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
+  intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [digit₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [digit₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `digit` meets its contract: every call of `digit` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem digit₉_correct : digit₉_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [digit₉_fn]) (.cons .nil digit₉_body) (by simp)
+theorem digit₁_correct : digit₁_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [digit₁_fn]) (.cons .nil digit₁_body) (by simp)
 
 /-- `let dec x = ...`, with its contract. -/
-def dec₁₂_fn : RecFun where
-  name := ⟨12, "dec"⟩
+def dec₄_fn : RecFun where
+  name := ⟨4, "dec"⟩
   recursive := false
-  x := ⟨11, "x"⟩
-  body := (.binop .mod (.binop .add (.binop .sub (.var ⟨11, "x"⟩) (.int 1)) (.int 4294967296)) (.int 4294967296))
-  ρ := [(⟨9, "digit"⟩, digit₉_fn.clos)]
+  x := ⟨3, "x"⟩
+  body := (.binop .mod (.binop .add (.binop .sub (.var ⟨3, "x"⟩) (.int 1)) (.int 4294967296)) (.int 4294967296))
+  ρ := [(⟨1, "digit"⟩, digit₁_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁₁ : Int), arg0 = .int x₁₁ ∧ (isUInt32 x₁₁)
+      | [arg0], _ => ∃ (x₃ : Int), arg0 = .int x₃ ∧ (isUInt32 x₃)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁₁ : Int) (result₁₃ : Int), arg0 = .int x₁₁ ∧ res = .int result₁₃ ∧ (isUInt32 result₁₃) ∧ ((¬ (x₁₁ > 0)) ∨ (result₁₃ = (x₁₁ - 1)))
+      | [arg0], _, res, _ => ∃ (x₃ : Int) (result₅ : Int), arg0 = .int x₃ ∧ res = .int result₅ ∧ (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1)))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
-theorem dec₁₂_body : dec₁₂_fn.BodyOk .none [dec₁₂_fn, digit₉_fn] := by
-  intro va μ ⟨x₁₁, hva, hpre⟩
+theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
+  intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  simp [dec₁₂_fn, digit₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dec₄_fn, digit₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem dec₁₂_correct : dec₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [dec₁₂_fn, digit₉_fn]) (.cons (.cons .nil digit₉_body) dec₁₂_body) (by simp)
+theorem dec₄_correct : dec₄_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [dec₄_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₄_body) (by simp)
 
 /-- The proof obligation of the top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [dec₁₂_fn, digit₉_fn] (.letin ⟨14, "%c"⟩ (.app (.var ⟨9, "digit"⟩) (.app (.var ⟨12, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨14, "%c"⟩) (.int 2147483647)) (.var ⟨14, "%c"⟩) (.binop .sub (.var ⟨14, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨12, "dec"⟩, dec₁₂_fn.clos), (⟨9, "digit"⟩, digit₉_fn.clos)] μ := by
-  simp [dec₁₂_fn, digit₉_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [dec₄_fn, digit₁_fn] (.letin ⟨6, "%c"⟩ (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨4, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨6, "%c"⟩) (.int 2147483647)) (.var ⟨6, "%c"⟩) (.binop .sub (.var ⟨6, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨4, "dec"⟩, dec₄_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
+  simp [dec₄_fn, digit₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.letin ⟨14, "%c"⟩ (.app (.var ⟨9, "digit"⟩) (.app (.var ⟨12, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨14, "%c"⟩) (.int 2147483647)) (.var ⟨14, "%c"⟩) (.binop .sub (.var ⟨14, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨12, "dec"⟩, dec₁₂_fn.clos), (⟨9, "digit"⟩, digit₉_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [dec₁₂_fn, digit₉_fn]) (.cons (.cons .nil digit₉_body) dec₁₂_body) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.letin ⟨6, "%c"⟩ (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨4, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨6, "%c"⟩) (.int 2147483647)) (.var ⟨6, "%c"⟩) (.binop .sub (.var ⟨6, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨4, "dec"⟩, dec₄_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [dec₄_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₄_body) (top1_wp μ)

@@ -11,9 +11,9 @@ $ diva opt record_prove.ml
 [exit 0]
 
 $ diva hints record_prove.ml
-a#8 : 1
-a#12 : 2
-a#17 : ⊥
+a#0 : 1
+a#4 : 2
+a#9 : ⊥
 [exit 0]
 
 $ diva cert --check record_prove.ml

@@ -7,101 +7,101 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 open Diva
 
 /-- `let dec n = ...`, with its contract. -/
-def dec₁₀_fn : RecFun where
-  name := ⟨10, "dec"⟩
+def dec₂_fn : RecFun where
+  name := ⟨2, "dec"⟩
   recursive := false
-  x := ⟨8, "n"⟩
-  body := (.letin ⟨4, "%r"⟩ (.binop .sub (.var ⟨8, "n"⟩) (.int 1)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨4, "%r"⟩)) (.binop .le (.var ⟨4, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨4, "%r"⟩)))
+  x := ⟨0, "n"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨0, "n"⟩) (.int 1)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
   ρ := []
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ (isSInt32 n₈) ∧ (n₈ > 0)
+      | [arg0], _ => ∃ (n₀ : Int), arg0 = .int n₀ ∧ (isSInt32 n₀) ∧ (n₀ > 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₈ : Int) (result₁₁ : Int), arg0 = .int n₈ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁) ∧ (result₁₁ = (n₈ - 1))
+      | [arg0], _, res, _ => ∃ (n₀ : Int) (result₃ : Int), arg0 = .int n₀ ∧ res = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (n₀ - 1))
       | _, _, _, _ => False }
 
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
-theorem dec₁₀_body : dec₁₀_fn.BodyOk .none [dec₁₀_fn] := by
-  intro va μ ⟨n₈, hva, hpre⟩
+theorem dec₂_body : dec₂_fn.BodyOk .none [dec₂_fn] := by
+  intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  simp [dec₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem dec₁₀_correct : dec₁₀_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [dec₁₀_fn]) (.cons .nil dec₁₀_body) (by simp)
+theorem dec₂_correct : dec₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [dec₂_fn]) (.cons .nil dec₂_body) (by simp)
 
 /-- The functions of `let rec even and odd`: the name, the parameter and the
     body of each one. -/
-def even₁₂_group : Group := [
-  (⟨12, "even"⟩, ⟨14, "n"⟩, (.ite (.binop .eq (.var ⟨14, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨13, "odd"⟩) (.app (.var ⟨10, "dec"⟩) (.var ⟨14, "n"⟩))))),
-  (⟨13, "odd"⟩, ⟨16, "n"⟩, (.ite (.binop .eq (.var ⟨16, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨12, "even"⟩) (.app (.var ⟨10, "dec"⟩) (.var ⟨16, "n"⟩)))))]
+def even₄_group : Group := [
+  (⟨4, "even"⟩, ⟨6, "n"⟩, (.ite (.binop .eq (.var ⟨6, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨5, "odd"⟩) (.app (.var ⟨2, "dec"⟩) (.var ⟨6, "n"⟩))))),
+  (⟨5, "odd"⟩, ⟨8, "n"⟩, (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨4, "even"⟩) (.app (.var ⟨2, "dec"⟩) (.var ⟨8, "n"⟩)))))]
 
 /-- `let rec even n = ...`, with its contract. -/
-def even₁₂_fn : RecFun where
-  name := ⟨12, "even"⟩
+def even₄_fn : RecFun where
+  name := ⟨4, "even"⟩
   recursive := true
-  x := ⟨14, "n"⟩
-  body := (.ite (.binop .eq (.var ⟨14, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨13, "odd"⟩) (.app (.var ⟨10, "dec"⟩) (.var ⟨14, "n"⟩))))
-  ρ := [(⟨10, "dec"⟩, dec₁₀_fn.clos)]
+  x := ⟨6, "n"⟩
+  body := (.ite (.binop .eq (.var ⟨6, "n"⟩) (.int 0)) (.int 1) (.app (.var ⟨5, "odd"⟩) (.app (.var ⟨2, "dec"⟩) (.var ⟨6, "n"⟩))))
+  ρ := [(⟨2, "dec"⟩, dec₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₄ : Int), arg0 = .int n₁₄ ∧ (isSInt32 n₁₄) ∧ (n₁₄ ≥ 0)
+      | [arg0], _ => ∃ (n₆ : Int), arg0 = .int n₆ ∧ (isSInt32 n₆) ∧ (n₆ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₄ : Int) (result₁₅ : Int), arg0 = .int n₁₄ ∧ res = .int result₁₅ ∧ (isSInt32 result₁₅)
+      | [arg0], _, res, _ => ∃ (n₆ : Int) (result₇ : Int), arg0 = .int n₆ ∧ res = .int result₇ ∧ (isSInt32 result₇)
       | _, _, _, _ => False }
-  group := even₁₂_group
+  group := even₄_group
 
 /-- `let rec odd n = ...`, with its contract. -/
-def odd₁₃_fn : RecFun where
-  name := ⟨13, "odd"⟩
+def odd₅_fn : RecFun where
+  name := ⟨5, "odd"⟩
   recursive := true
-  x := ⟨16, "n"⟩
-  body := (.ite (.binop .eq (.var ⟨16, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨12, "even"⟩) (.app (.var ⟨10, "dec"⟩) (.var ⟨16, "n"⟩))))
-  ρ := [(⟨10, "dec"⟩, dec₁₀_fn.clos)]
+  x := ⟨8, "n"⟩
+  body := (.ite (.binop .eq (.var ⟨8, "n"⟩) (.int 0)) (.int 0) (.app (.var ⟨4, "even"⟩) (.app (.var ⟨2, "dec"⟩) (.var ⟨8, "n"⟩))))
+  ρ := [(⟨2, "dec"⟩, dec₂_fn.clos)]
   spec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁₆ : Int), arg0 = .int n₁₆ ∧ (isSInt32 n₁₆) ∧ (n₁₆ ≥ 0)
+      | [arg0], _ => ∃ (n₈ : Int), arg0 = .int n₈ ∧ (isSInt32 n₈) ∧ (n₈ ≥ 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁₆ : Int) (result₁₇ : Int), arg0 = .int n₁₆ ∧ res = .int result₁₇ ∧ (isSInt32 result₁₇)
+      | [arg0], _, res, _ => ∃ (n₈ : Int) (result₉ : Int), arg0 = .int n₈ ∧ res = .int result₉ ∧ (isSInt32 result₉)
       | _, _, _, _ => False }
-  group := even₁₂_group
+  group := even₄_group
 
 /-- The proof obligation of `even`. If the proof fails, write one by hand. -/
-theorem even₁₂_body : even₁₂_fn.BodyOk .none [even₁₂_fn, odd₁₃_fn, dec₁₀_fn] := by
-  intro va μ ⟨n₁₄, hva, hpre⟩
+theorem even₄_body : even₄_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
+  intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [odd₁₃_fn, even₁₂_fn, even₁₂_group, dec₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `odd`. If the proof fails, write one by hand. -/
-theorem odd₁₃_body : odd₁₃_fn.BodyOk .none [even₁₂_fn, odd₁₃_fn, dec₁₀_fn] := by
-  intro va μ ⟨n₁₆, hva, hpre⟩
+theorem odd₅_body : odd₅_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
+  intro va μ ⟨n₈, hva, hpre⟩
   subst hva
-  simp [odd₁₃_fn, even₁₂_fn, even₁₂_group, dec₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `even` meets its contract: every call of `even` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem even₁₂_correct : even₁₂_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [even₁₂_fn, odd₁₃_fn, dec₁₀_fn]) (.group [even₁₂_fn, odd₁₃_fn] [dec₁₀_fn] (.cons .nil dec₁₀_body) ⟨even₁₂_body, odd₁₃_body, trivial⟩) (by simp)
+theorem even₄_correct : even₄_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [even₄_fn, odd₅_fn, dec₂_fn]) (.group [even₄_fn, odd₅_fn] [dec₂_fn] (.cons .nil dec₂_body) ⟨even₄_body, odd₅_body, trivial⟩) (by simp)
 
 /-- `odd` meets its contract: every call of `odd` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
-theorem odd₁₃_correct : odd₁₃_fn.Meets :=
-  RecFun.meets_of_verified (S := .none) (Γ := [even₁₂_fn, odd₁₃_fn, dec₁₀_fn]) (.group [even₁₂_fn, odd₁₃_fn] [dec₁₀_fn] (.cons .nil dec₁₀_body) ⟨even₁₂_body, odd₁₃_body, trivial⟩) (by simp)
+theorem odd₅_correct : odd₅_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [even₄_fn, odd₅_fn, dec₂_fn]) (.group [even₄_fn, odd₅_fn] [dec₂_fn] (.cons .nil dec₂_body) ⟨even₄_body, odd₅_body, trivial⟩) (by simp)
 
 /-- The proof obligation of the top-level expression `(even 4)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
-    wp .none [even₁₂_fn, odd₁₃_fn, dec₁₀_fn] (.app (.var ⟨12, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨12, "even"⟩, even₁₂_fn.clos), (⟨13, "odd"⟩, odd₁₃_fn.clos), (⟨10, "dec"⟩, dec₁₀_fn.clos)] μ := by
-  simp [odd₁₃_fn, even₁₂_fn, even₁₂_group, dec₁₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+    wp .none [even₄_fn, odd₅_fn, dec₂_fn] (.app (.var ⟨4, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨4, "even"⟩, even₄_fn.clos), (⟨5, "odd"⟩, odd₅_fn.clos), (⟨2, "dec"⟩, dec₂_fn.clos)] μ := by
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(even 4)` runs without error. -/
-theorem top1_safe (μ : Store) : Holds (.app (.var ⟨12, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨12, "even"⟩, even₁₂_fn.clos), (⟨13, "odd"⟩, odd₁₃_fn.clos), (⟨10, "dec"⟩, dec₁₀_fn.clos)] μ :=
-  Holds.of_wp (S := .none) (Γ := [even₁₂_fn, odd₁₃_fn, dec₁₀_fn]) (.group [even₁₂_fn, odd₁₃_fn] [dec₁₀_fn] (.cons .nil dec₁₀_body) ⟨even₁₂_body, odd₁₃_body, trivial⟩) (top1_wp μ)
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨4, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨4, "even"⟩, even₄_fn.clos), (⟨5, "odd"⟩, odd₅_fn.clos), (⟨2, "dec"⟩, dec₂_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [even₄_fn, odd₅_fn, dec₂_fn]) (.group [even₄_fn, odd₅_fn] [dec₂_fn] (.cons .nil dec₂_body) ⟨even₄_body, odd₅_body, trivial⟩) (top1_wp μ)

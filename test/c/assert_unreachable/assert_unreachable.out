@@ -13,7 +13,7 @@ $ diva c opt assert_unreachable.c
 [exit 0]
 
 $ diva c hints assert_unreachable.c
-x#8 : 0
+x#0 : 0
 [exit 0]
 
 $ diva c cert --check assert_unreachable.c

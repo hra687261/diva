@@ -15,14 +15,14 @@ $ diva go opt recursion.go
 [exit 0]
 
 $ diva go hints recursion.go
-n#9 : [1, 5]
-$fact#8 : [1, 9223372036854775807]
-n#14 : [0, 10]
-$even#12 : bool
-n#16 : [0, 9]
-$odd#13 : bool
-r#19 : [2, 9223372036854775807]
-r#19 : [1, 9223372036854775807]
+n#1 : [1, 5]
+$fact#0 : [1, 9223372036854775807]
+n#6 : [0, 10]
+$even#4 : bool
+n#8 : [0, 9]
+$odd#5 : bool
+r#11 : [2, 9223372036854775807]
+r#11 : [1, 9223372036854775807]
 [exit 0]
 
 $ diva go cert --check recursion.go

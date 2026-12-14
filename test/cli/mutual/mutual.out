@@ -11,10 +11,10 @@ $ diva opt mutual.ml
 [exit 0]
 
 $ diva hints mutual.ml
-n#10 : [0, 10]
-$even#8 : bool
-n#11 : [0, 9]
-$odd#9 : bool
+n#2 : [0, 10]
+$even#0 : bool
+n#3 : [0, 9]
+$odd#1 : bool
 [exit 0]
 
 $ diva cert --check mutual.ml

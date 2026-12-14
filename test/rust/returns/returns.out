@@ -15,15 +15,15 @@ $ diva rust opt returns.rs
 [exit 0]
 
 $ diva rust hints returns.rs
-n#9 : [0, 5]
-$fact#8 : [0, 18446744073709551615]
-_#10 : ()
-n#15 : 91
-$first_divisor#14 : [2, 2147483647]
-d#16 : [2, 2147483647]
-_#17 : ()
-_#27 : ()
-_#28 : ()
+n#1 : [0, 5]
+$fact#0 : [0, 18446744073709551615]
+_#2 : ()
+n#7 : 91
+$first_divisor#6 : [2, 2147483647]
+d#8 : [2, 2147483647]
+_#9 : ()
+_#19 : ()
+_#20 : ()
 [exit 0]
 
 $ diva rust cert --check returns.rs
