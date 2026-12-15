@@ -416,12 +416,12 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap :=
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
-/-- The Go program of the file or module `path`, translated by the Go frontend
-    (`frontend/go`). With
-    `wrap`, an integer that overflows wraps around, as in Go (`--wrap`). -/
-def goReader (path : String) (wrap := false) : IO (Except String (Reader × List TypeHint)) := do
+/-- The Go program of the files `paths` of the package `main`, or of the module given by
+    its folder or its `go.mod`, translated by the Go frontend (`frontend/go`). With `wrap`, an
+    integer that overflows wraps around, as in Go (`--wrap`). -/
+def goReader (paths : List String) (wrap := false) : IO (Except String (Reader × List TypeHint)) := do
   let flags := if wrap then #["--wrap"] else #[]
-  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := flags.push path }
+  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
@@ -448,9 +448,8 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
   | .go, paths =>
     -- a module: the frontend reads its files again (`goFiles`)
     match ← projectFile .go p, paths with
-    | some mod, _ => goReader mod.toString (p.hasFlag "wrap")
-    | none, [path] => goReader path (p.hasFlag "wrap")
-    | none, _ => return .error "a Go program is one file, or a module given by its folder or its `go.mod`\n"
+    | some mod, _ => goReader [mod.toString] (p.hasFlag "wrap")
+    | none, paths => goReader paths (p.hasFlag "wrap")
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).
@@ -536,7 +535,7 @@ def fileProgram (p : Parsed) (path : String) : IO (Lang × SourceMap × Reader) 
     | .c => cReader [{ path }] ((extra.splitOn " ").filter (!·.isEmpty)) (checks := cChecks p)
     | .ocaml => ocamlReader [{ path }] (wrap := p.hasFlag "wrap")
     | .rust => rustReader [path] (p.hasFlag "conversion-check")
-    | .go => goReader path (p.hasFlag "wrap")
+    | .go => goReader [path] (p.hasFlag "wrap")
   match r with
   | .ok (read, _) => return (l, .ofFile path (← readSource path), read)
   | .error msg => frontendExit msg

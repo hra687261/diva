@@ -1,7 +1,8 @@
-// The Go frontend of DIVA (trusted). `go-frontend FILE.go` type-checks a Go file and
-// prints it as S-expressions for `Diva/Frontend/Sexp.lean`. `go-frontend DIR` does the same
-// for the package `main` of the module in `DIR` (or of its `go.mod`), with the packages of
-// the module that it imports (`project.go`). `go-frontend --files DIR` prints their files.
+// The Go frontend of DIVA (trusted). `go-frontend FILE.go...` type-checks the files of a
+// package `main` and prints them as S-expressions for `Diva/Frontend/Sexp.lean`.
+// `go-frontend DIR` does the same for the package `main` of the module in `DIR` (or of its
+// `go.mod`), with the packages of the module that it imports (`project.go`).
+// `go-frontend --files DIR` prints their files.
 //
 //   - A function or a global variable `X` of the package `p/q` of the module is `p/q.X`.
 //
@@ -1553,8 +1554,8 @@ func main() {
 		}
 		args = args[1:]
 	}
-	if len(args) != 1 {
-		fail("usage: go-frontend [--wrap] [--files] FILE.go|DIR|go.mod")
+	if len(args) == 0 {
+		fail("usage: go-frontend [--wrap] [--files] FILE.go... | DIR | go.mod")
 	}
 	fset := token.NewFileSet()
 	defer func() {
@@ -1566,7 +1567,7 @@ func main() {
 			fail(errorMessage(fset, u.pos, u.msg))
 		}
 	}()
-	srcs := load(fset, args[0])
+	srcs := load(fset, args)
 	if files {
 		paths := []string{"files"}
 		for _, src := range srcs {

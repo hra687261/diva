@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Compares `diva go run --wrap` (an overflow wraps around, as in Go) with `go build` on each
-# `test/go/<name>/<name>.go`, or on its folder if it has a `go.mod`: same exit code (modulo
-# 256), or a runtime error where Go panics (exit 2). `os.Exit(n)` gives `n`, and the end of
-# `main` gives `()`. Skipped: programs DIVA doesn't run, and those with a comment
-# `// gdiff: reason`. A program that Go rejects fails.
+# `test/go/<name>/<name>.go` with the other `.go` files of its folder, or on its folder if it
+# has a `go.mod`: same exit code (modulo 256), or a runtime error where Go panics (exit 2).
+# `os.Exit(n)` gives `n`, and the end of `main` gives `()`. Skipped: programs DIVA doesn't
+# run, and those with a comment `// gdiff: reason`. A program that Go rejects fails.
 # Run from the repository root, with go (`nix develop`).
 set -u
 diva_exe=$PWD/.lake/build/bin/diva
@@ -14,14 +14,14 @@ checked=0
 for test in test/go/*/*.go; do
   # each test is the file named after its folder
   [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.go}")" ] || continue
-  # a module: its folder, and `diva` gets its `go.mod`
+  # the `.go` files of the folder, or a module: its folder, and `diva` gets its `go.mod`
   dir=$(dirname "$test")
-  prog=$test
-  if [ -f "$dir/go.mod" ]; then prog=$dir/go.mod; fi
-  if [ "$prog" = "$test" ]; then
-    err=$(go build -o "$exe" "$test" 2>&1)
-  else
+  if [ -f "$dir/go.mod" ]; then
+    prog=("$dir/go.mod")
     err=$(cd "$dir" && go build -o "$exe" . 2>&1)
+  else
+    prog=("$dir"/*.go)
+    err=$(go build -o "$exe" "${prog[@]}" 2>&1)
   fi
   if [ $? -ne 0 ]; then
     echo "FAIL $test: go rejects it"
@@ -34,7 +34,7 @@ for test in test/go/*/*.go; do
     continue
   fi
   # what DIVA gives: an exit code, or `panic`
-  out=$("$diva_exe" go run --wrap "$prog" 2>&1)
+  out=$("$diva_exe" go run --wrap "${prog[@]}" 2>&1)
   case "$out" in
     "()") diva=0 ;;
     "runtime error"*) diva=panic ;;

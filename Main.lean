@@ -483,7 +483,7 @@ def moreDoc : Lang → String
   | .ocaml => "The other `.ml` files of the program, in any order."
   | .c => "The other `.c` files of the program."
   | .rust => "Not used: the files of the modules come from the `mod` items."
-  | .go => "Not used: a Go program has one file, for now."
+  | .go => "The other `.go` files of the package `main`, in any order."
 
 /-- How the contracts are written, in the language `l`. -/
 def contractDoc : Lang → String

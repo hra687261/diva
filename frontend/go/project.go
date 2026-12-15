@@ -41,13 +41,19 @@ func parseFile(fset *token.FileSet, path string) *ast.File {
 	return file
 }
 
-// load is the packages of the program `arg`: a file alone, or a module, given by its
-// folder or its `go.mod` (`project`).
-func load(fset *token.FileSet, arg string) []*source {
-	if info, err := os.Stat(arg); err == nil && (info.IsDir() || filepath.Base(arg) == "go.mod") {
-		return project(fset, arg)
+// load is the packages of the program `args`: the files of the package `main`, or a
+// module, given by its folder or its `go.mod` (`project`).
+func load(fset *token.FileSet, args []string) []*source {
+	if len(args) == 1 {
+		if info, err := os.Stat(args[0]); err == nil && (info.IsDir() || filepath.Base(args[0]) == "go.mod") {
+			return project(fset, args[0])
+		}
 	}
-	return []*source{{path: "main", files: []*ast.File{parseFile(fset, arg)}}}
+	src := &source{path: "main"}
+	for _, arg := range args {
+		src.files = append(src.files, parseFile(fset, arg))
+	}
+	return []*source{src}
 }
 
 // project is the package `main` in the folder of the module `arg`, and the packages of

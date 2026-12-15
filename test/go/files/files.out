@@ -1,0 +1,44 @@
+$ diva go run files.go twice.go
+11
+[exit 0]
+
+$ diva go print files.go twice.go
+(let Base = (ref 1) in (let twice = (fun x -> (let %requires = (assert (x <= 100)) in (let %r = (2 * x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))) in (let %r = ((twice 5) + !Base) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))
+[exit 0]
+
+$ diva go analyze files.go twice.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt files.go twice.go
+(let Base = (ref 1) in (let twice = (fun x -> (let %requires = (assert (x <= 100)) in (let %r = (2 * x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))) in (let %r = ((twice 5) + !Base) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))
+[exit 0]
+
+$ diva go hints files.go twice.go
+!0 : 1
+x#1 : 5
+[exit 0]
+
+$ diva go cert --check files.go twice.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean files.go twice.go
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`twice` may fail, or break a `requires` or a loop invariant
+prove.lean:29:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ b ≤ -4611686018427387905
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := Base₀
+ b := x₁
+prove.lean:42:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝¹
+[exit 1]
+

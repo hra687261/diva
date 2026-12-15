@@ -350,14 +350,12 @@ let close a b d = dist a b <= d
 
 ## Projects
 
-A C or OCaml program may have several files. List them, in any order:
+A C, OCaml or Go program may have several files. List them, in any order:
 ```bash
 diva c analyze main.c lib.c
 diva ocaml analyze main.ml lib.ml
+diva go analyze main.go lib.go
 ```
-A Rust program is a crate: give its root file or its `Cargo.toml`.
-A Go program is one file for now.
-
 Or give the folder of the project's build description, and DIVA finds the files:
 
 - C: the folder of the compilation database, `compile_commands.json`. It lists the
@@ -372,6 +370,16 @@ Or give the folder of the project's build description, and DIVA finds the files:
   supported.
   ```bash
   diva ocaml analyze bin
+  ```
+- Rust: the folder of the `Cargo.toml` of the crate, or its root file. The `mod` items
+  give its modules.
+  ```bash
+  diva rust analyze .
+  ```
+- Go: the folder of the `go.mod` of a module. DIVA reads its package `main`, and the
+  packages of the module that it imports.
+  ```bash
+  diva go analyze .
   ```
 
 In OCaml, the contract of a function can also be in the `.mli` file, just after its `val`.
@@ -410,7 +418,7 @@ int inc(int x);
 | `diva ocaml CMD FILE.ml ...` | the same commands on an OCaml program, read by the OCaml frontend. A program may have several files (see [Projects](#projects)). An overflow is a failure, though OCaml wraps around, unless `--wrap` makes it wrap around |
 | `diva c CMD FILE.c ...` | the same commands on a C program, read by clang and the C frontend. A program may have several `.c` files (see [Projects](#projects)): clang reads each one, and `extern` names a global variable of another file. A signed overflow is a failure. `unsigned` overflows and conversions wrap around, as in C, unless `--unsigned-overflow-check` or `--conversion-check` makes them failures |
 | `diva rust CMD FILE.rs` | the same commands on a Rust crate, given by its root file or its `Cargo.toml`, read by the Rust frontend. Contracts and loop invariants come from [diva-contracts](frontend/rust/diva-contracts). A cast with `as` wraps around, as in Rust, unless `--conversion-check` makes it a failure |
-| `diva go CMD FILE.go` | `run`, `print`, `analyze`, `opt`, `hints`, `cert`, `prove`, `spec`, `synth` and `verify` on a one-file Go program (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels, recursion and global variables. Contracts ([contract.go](frontend/go/contract.go)): `//@ requires e` and `//@ ensures e` (`result`, or its name, is the result) before a function, `//@ invariant e` before a `for`. A stub (for `synth`) is a body that is only `panic(...)`. Overflows fail unless `--wrap` |
+| `diva go CMD FILE.go ...` | `run`, `print`, `analyze`, `opt`, `hints`, `cert`, `prove`, `spec`, `synth` and `verify` on the files of a Go package `main`, or on a module, given by its folder or its `go.mod` (see [frontend/go](frontend/go)): integer and `bool` functions, with `if`, `switch`, `for`, `break`, `continue`, labels, recursion and global variables. Contracts ([contract.go](frontend/go/contract.go)): `//@ requires e` and `//@ ensures e` (`result`, or its name, is the result) before a function, `//@ invariant e` before a `for`. A stub (for `synth`) is a body that is only `panic(...)`. Overflows fail unless `--wrap` |
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions

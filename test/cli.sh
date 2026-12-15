@@ -26,8 +26,9 @@
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Those in
 # `test/rust/` are files `<name>.rs`, and every command is run as `diva rust CMD`, with
 # `print` too: they are read by the Rust frontend. Those in `test/go/` are files
-# `<name>.go`, and every command is run as `diva go CMD`, with `print` too. If the folder
-# has a `go.mod`, each command gets it instead of the file. Then
+# `<name>.go`, and every command is run as `diva go CMD`, with `print` too. The other
+# `.go` files of the folder come after `<name>.go`. If the folder has a `go.mod`, each
+# command gets it instead of the files. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
 # compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
 # and UBSan with `diva c run`, and `test/rdiff.sh` compares the programs of `test/rust/`
@@ -79,6 +80,9 @@ outputs() {
   done
   files+=("$(basename "$1")")
   for f in "$(dirname "$1")"/*.c; do
+    if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
+  done
+  for f in "$(dirname "$1")"/*.go; do
     if [ -f "$f" ] && [ "$f" != "$1" ]; then files+=("$(basename "$f")"); fi
   done
   # a compilation database, or the `dune` file of an executable, gives the files
