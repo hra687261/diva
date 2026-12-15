@@ -132,6 +132,9 @@ pub type ModId = usize;
 pub enum Def {
     Fn(FnId),
     Struct(StructId),
+    Enum(EnumId),
+    /// The variant `i` of an enum.
+    Variant(EnumId, usize),
     Mod(ModId),
     /// The crate `diva_contracts`
     Contracts,
@@ -143,7 +146,8 @@ pub struct Module {
     pub parent: Option<ModId>,
     /// The file where the module is written.
     pub file: usize,
-    /// The functions, the structs and the modules that it defines, and the names that it imports.
+    /// The functions, the structs, the enums and the modules that it defines, and the names
+    /// that it imports.
     pub names: HashMap<Ident, Def>,
 }
 
@@ -154,6 +158,30 @@ pub type StructId = usize;
 pub struct StructDef<'a> {
     pub module: ModId,
     pub item: &'a syn::ItemStruct,
+}
+
+/// An enum: its index in `Crate::enums`. `Option` and `Result` are the first two.
+pub type EnumId = usize;
+pub const OPTION: EnumId = 0;
+pub const RESULT: EnumId = 1;
+
+/// An enum.
+pub struct EnumDef<'a> {
+    /// Its module and its item, for an enum of the crate. `None` for `Option` and `Result`.
+    pub item: Option<(ModId, &'a syn::ItemEnum)>,
+    /// Its path from the root, such as `a::Shape`.
+    pub name: String,
+    /// The number of its type parameters.
+    pub params: usize,
+    /// The names of its variants.
+    pub variants: Vec<String>,
+}
+
+impl EnumDef<'_> {
+    /// `Option` (`Some(T)` or `None`) or `Result` (`Ok(T)` or `Err(E)`).
+    fn std(name: &str, params: usize, variants: [&str; 2]) -> Self {
+        EnumDef { item: None, name: name.to_string(), params, variants: variants.map(String::from).to_vec() }
+    }
 }
 
 /// A function of the crate.
@@ -171,6 +199,7 @@ pub struct Crate<'a> {
     pub modules: Vec<Module>,
     pub functions: Vec<FnDef<'a>>,
     pub structs: Vec<StructDef<'a>>,
+    pub enums: Vec<EnumDef<'a>>,
 }
 
 /// A name that `use` imports: `use path;`, `use path as name;` or `use path::*;`.
@@ -187,7 +216,8 @@ impl<'a> Crate<'a> {
     /// The modules and the functions of the files `sources`, from `load`, and the names
     /// that each module imports.
     pub fn new(sources: &'a [Source]) -> std::result::Result<Crate<'a>, FileError> {
-        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new(), structs: Vec::new() };
+        let enums = vec![EnumDef::std("Option", 1, ["Some", "None"]), EnumDef::std("Result", 2, ["Ok", "Err"])];
+        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new(), structs: Vec::new(), enums };
         let mut b = Builder { crate_, next: 0, imports: Vec::new() };
         b.file(0, None, String::new(), true)?;
         b.imports()?;
@@ -209,7 +239,7 @@ impl<'a> Crate<'a> {
         } else {
             match self.modules[m].names.get(*first) {
                 Some(d) => *d,
-                None => extern_crate(first)?,
+                None => prelude(first).or_else(|| extern_crate(first))?,
             }
         };
         for x in rest {
@@ -217,7 +247,8 @@ impl<'a> Crate<'a> {
                 Def::Mod(k) if *x == "super" => Def::Mod(self.modules[k].parent?),
                 Def::Mod(k) => *self.modules[k].names.get(*x)?,
                 Def::Contracts => Def::Contract(ContractItem::named(x)?),
-                Def::Fn(_) | Def::Struct(_) | Def::Contract(_) => return None,
+                Def::Enum(e) => Def::Variant(e, self.enums[e].variants.iter().position(|v| *x == v)?),
+                Def::Fn(_) | Def::Struct(_) | Def::Variant(..) | Def::Contract(_) => return None,
             };
         }
         Some(d)
@@ -291,6 +322,14 @@ impl<'a> Builder<'a> {
                     c.structs.push(StructDef { module: id, item: s });
                     c.modules[id].names.insert(s.ident.clone(), Def::Struct(sid));
                 }
+                syn::Item::Enum(e) => {
+                    let c = &mut self.crate_;
+                    let eid = c.enums.len();
+                    let variants = e.variants.iter().map(|v| v.ident.to_string()).collect();
+                    let (name, params) = (format!("{prefix}{}", e.ident), e.generics.params.len());
+                    c.enums.push(EnumDef { item: Some((id, e)), name, params, variants });
+                    c.modules[id].names.insert(e.ident.clone(), Def::Enum(eid));
+                }
                 syn::Item::Mod(m) if is_test(&m.attrs) => {}
                 syn::Item::Mod(m) => {
                     if let Some(a) = m.attrs.first() {
@@ -312,7 +351,7 @@ impl<'a> Builder<'a> {
                     flatten(id, &u.tree, leading_colon, &mut Vec::new(), &mut self.imports)
                         .map_err(|error| FileError { file, error })?;
                 }
-                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, structs, modules and `use`)")),
+                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, structs, enums, modules and `use`)")),
             }
         }
         Ok(id)
@@ -356,7 +395,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Adds the names of `d`, a module or `diva_contracts`, to the module `m`, except those
+    /// Adds the names of `d`, a module, an enum or `diva_contracts`, to the module `m`, except those
     /// that `m` already has. Gives whether a name was added.
     fn glob(&mut self, m: ModId, d: Def) -> bool {
         let c = &mut self.crate_;
@@ -366,7 +405,10 @@ impl<'a> Builder<'a> {
                 .iter()
                 .map(|(x, item)| (Ident::new(x, proc_macro2::Span::call_site()), Def::Contract(*item)))
                 .collect(),
-            Def::Fn(_) | Def::Struct(_) | Def::Contract(_) => Vec::new(),
+            Def::Enum(e) => (c.enums[e].variants.iter().enumerate())
+                .map(|(i, v)| (Ident::new(v, proc_macro2::Span::call_site()), Def::Variant(e, i)))
+                .collect(),
+            Def::Fn(_) | Def::Struct(_) | Def::Variant(..) | Def::Contract(_) => Vec::new(),
         };
         let mut added = false;
         for (x, d) in names {
@@ -377,6 +419,20 @@ impl<'a> Builder<'a> {
         }
         added
     }
+}
+
+/// The names of the prelude of Rust that the frontend knows: `Option`, `Result` and their
+/// variants.
+fn prelude(x: &Ident) -> Option<Def> {
+    Some(match x.to_string().as_str() {
+        "Option" => Def::Enum(OPTION),
+        "Result" => Def::Enum(RESULT),
+        "Some" => Def::Variant(OPTION, 0),
+        "None" => Def::Variant(OPTION, 1),
+        "Ok" => Def::Variant(RESULT, 0),
+        "Err" => Def::Variant(RESULT, 1),
+        _ => return None,
+    })
 }
 
 /// The crate named `x`, other than the crate itself: only `diva_contracts`.

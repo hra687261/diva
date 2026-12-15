@@ -1,0 +1,65 @@
+$ diva rust run enums.rs
+59
+[exit 0]
+
+$ diva rust print enums.rs
+(let area = (fun s -> (match s with Shape::Circle r -> (let %r = ((let %r = (3 * r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match s with Shape::Rect %p -> (let w = %p.0 in (let h = %p.1 in (let %r = (w * h) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) | _ -> (match s with Shape::Empty _ -> 0 | _ -> (assert false))))) in (let side = (fun s -> (let %join = (fun _ -> (match s with Shape::Rect %p -> (let w = %p.0 in w) | _ -> (let %join = (fun _ -> 0) in (match s with Shape::Circle _ -> (%join ()) | _ -> (match s with Shape::Empty _ -> (%join ()) | _ -> (assert false)))))) in (match s with Shape::Rect %p -> (let w = %p.0 in (if (w > 10) then 10 else (%join ()))) | _ -> (%join ())))) in (let half = (fun x -> (if ((let %a = x in (let %b = 2 in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b)))) = 0) then (Some (let %r = (x / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) else None)) in (let quarter = (fun x -> (let %join = (fun h -> (half h)) in (let %m = (half x) in (match %m with Some %x -> (let h = %x in (%join h)) | _ -> (match %m with None _ -> None | _ -> (assert false)))))) in (let parse_digit = (fun c -> (if (let %self = c in (if (48 <= %self) then (%self <= 57) else false)) then (Ok (let %r = (c - 48) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r))) else (Err (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let sum_digits = (fun a -> (fun b -> (let %join = (fun %v -> (Ok %v)) in (let %join = (fun %v -> (let %join = (fun %v -> (let %v = (let %r = (%v + %v) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (%join %v))) in (let %m = (parse_digit b) in (match %m with Ok %x -> (let %v = %x in (%join %v)) | _ -> (match %m with Err %e -> (Err %e) | _ -> (assert false)))))) in (let %m = (parse_digit a) in (match %m with Ok %x -> (let %v = %x in (%join %v)) | _ -> (match %m with Err %e -> (Err %e) | _ -> (assert false)))))))) in (let code = (fun n -> (if (n = 0) then 1 else (let %join = (fun _ -> 3) in (let %join = (fun _ -> 2) in (if (n = 1) then (%join ()) else (if (n = 2) then (%join ()) else (%join ()))))))) in (let r = (let %r = ((let %r = ((area (Shape::Circle 2)) + (area (Shape::Rect {2; 3}))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (area Shape::Empty)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %r = ((let %r = ((side (Shape::Rect {20; 1})) + (side (Shape::Rect {4; 1}))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (side Shape::Empty)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %r = ((let %self = (quarter 12) in (let %d = 0 in (match %self with Some %x -> %x | _ -> %d))) + (let %self = (quarter 6) in (let %d = 100 in (match %self with Some %x -> %x | _ -> %d)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let r = (let %r = (r + (let %r = ((let %r = ((code 0) + (code 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (code 9)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %m = (half 10) in (match %m with Some %x -> %x | _ -> (assert false)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %r = (r - 100) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (if (let %m = ((sum_digits 52) 120) in (match %m with Ok _ -> false | _ -> true)) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))) in (let %m = ((sum_digits 52) 53) in (match %m with Ok s -> (let r = (let %r = (r + (let %c = s in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (match %m with Err e -> (let r = (let %r = (r + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (assert false)))))) in (if (let %m = (half 3) in (match %m with Some _ -> false | _ -> true)) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))) in (let %m = (quarter 8) in (match %m with Some q -> (let r = (let %r = (r + q) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (let _ = () in (%join r)))))))))))))))
+[exit 0]
+
+$ diva rust analyze enums.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt enums.rs
+(let area = (fun s -> (match s with Shape::Circle r -> (let %r = ((let %r = (3 * r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) * r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match s with Shape::Rect %p -> (let w = %p.0 in (let h = %p.1 in (let %r = (w * h) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) | _ -> (match s with Shape::Empty _ -> 0 | _ -> (assert false))))) in (let side = (fun s -> (let %join = (fun _ -> (match s with Shape::Rect %p -> (let w = %p.0 in w) | _ -> (let %join = (fun _ -> 0) in (match s with Shape::Circle _ -> (%join ()) | _ -> (match s with Shape::Empty _ -> (%join ()) | _ -> (assert false)))))) in (match s with Shape::Rect %p -> (let w = %p.0 in (if (w > 10) then 10 else (%join ()))) | _ -> (%join ())))) in (let half = (fun x -> (if ((let %a = x in (let _ = (let %r = (%a / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod 2))) = 0) then (Some (let %r = (x / 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) else None)) in (let quarter = (fun x -> (let %join = (fun h -> (half h)) in (let %m = (half x) in (match %m with Some %x -> (let h = %x in (%join h)) | _ -> (match %m with None _ -> None | _ -> (assert false)))))) in (let parse_digit = (fun c -> (if (let %self = c in (if (48 <= %self) then (%self <= 57) else false)) then (Ok (let %r = (c - 48) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r))) else (Err -1))) in (let sum_digits = (fun a -> (fun b -> (let %join = (fun %v -> (Ok %v)) in (let %join = (fun %v -> (let %join = (fun %v -> (let %v = (let %r = (%v + %v) in (let _ = (assert (if (0 <= %r) then (%r <= 4294967295) else false)) in %r)) in (%join %v))) in (let %m = (parse_digit b) in (match %m with Ok %x -> (let %v = %x in (%join %v)) | _ -> (match %m with Err %e -> (Err %e) | _ -> (assert false)))))) in (let %m = (parse_digit a) in (match %m with Ok %x -> (let %v = %x in (%join %v)) | _ -> (match %m with Err %e -> (Err %e) | _ -> (assert false)))))))) in (let code = (fun n -> (if (n = 0) then 1 else (let %join = (fun _ -> 3) in (let %join = (fun _ -> 2) in (if (n = 1) then (%join ()) else (if (n = 2) then (%join ()) else (%join ()))))))) in (let r = (let %r = ((let %r = ((area (Shape::Circle 2)) + (area (Shape::Rect {2; 3}))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (area Shape::Empty)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %r = ((let %r = ((side (Shape::Rect {20; 1})) + (side (Shape::Rect {4; 1}))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (side Shape::Empty)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %r = ((let %self = (quarter 12) in (match %self with Some %x -> %x | _ -> 0)) + (let %self = (quarter 6) in (match %self with Some %x -> %x | _ -> 100))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let %join = (fun r -> (let r = (let %r = (r + (let %r = ((let %r = ((code 0) + (code 2)) in 3) + (code 9)) in 6)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let r = (let %r = (r + (let %m = (half 10) in (match %m with Some %x -> %x | _ -> (assert false)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %r = (r - 100) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r))))) in (if (let %m = ((sum_digits 52) 120) in (match %m with Ok _ -> false | _ -> true)) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))) in (let %m = ((sum_digits 52) 53) in (match %m with Ok s -> (let r = (let %r = (r + (let %c = s in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (match %m with Err e -> (let r = (let %r = (r + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (assert false)))))) in (if (let %m = (half 3) in (match %m with Some _ -> false | _ -> true)) then (let r = (let %r = (r + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) else (%join r)))) in (let %m = (quarter 8) in (match %m with Some q -> (let r = (let %r = (r + q) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%join r)) | _ -> (%join r))))))))))))))
+[exit 0]
+
+$ diva rust hints enums.rs
+s#0 : Shape::Circle 2
+s#0 : Shape::Rect {2; 3}
+s#0 : Shape::Empty
+s#13 : Shape::Rect {20; 1}
+s#13 : Shape::Rect {4; 1}
+s#13 : Shape::Empty
+_#14 : ()
+_#17 : ()
+x#25 : 6
+x#25 : 12
+x#25 : 3
+x#25 : 4
+x#25 : 8
+x#25 : 10
+x#34 : 12
+x#34 : 6
+x#34 : 8
+h#35 : 6
+h#35 : 3
+h#35 : 4
+c#42 : 120
+c#42 : 52
+c#42 : 53
+a#49 : 52
+b#50 : 120
+b#50 : 53
+%v#51 : 9
+%v#53 : 4
+%v#54 : 5
+n#68 : 0
+n#68 : 2
+n#68 : 9
+_#69 : ()
+_#71 : ()
+r#90 : 137
+r#91 : 138
+r#92 : 147
+r#93 : 148
+[exit 0]
+
+$ diva rust cert --check enums.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean enums.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

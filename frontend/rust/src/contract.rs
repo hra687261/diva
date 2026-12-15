@@ -48,7 +48,7 @@ pub fn contract(
     fields: &[Vec<(String, Ty)>],
 ) -> Result<Option<Contract>> {
     let structs = Structs { krate, fields };
-    let param = |x: &Ident| params.iter().position(|p| *x == p.name).map(|i| (Term::Local(i), params[i].ty));
+    let param = |x: &Ident| params.iter().position(|p| *x == p.name).map(|i| (Term::Local(i), params[i].ty.clone()));
     let mut c = Contract { requires: Vec::new(), ensures: Vec::new() };
     for a in attrs {
         if a.path().is_ident("doc") {
@@ -71,7 +71,7 @@ pub fn contract(
                     [syn::Pat::Wild(_)] => None,
                     _ => return unsupported(closure.inputs.span(), "these parameters (only `|r|` or `|_|`)"),
                 };
-                let names = |x: &Ident| if Some(x) == r { Some((Term::Result, result)) } else { param(x) };
+                let names = |x: &Ident| if Some(x) == r { Some((Term::Result, result.clone())) } else { param(x) };
                 let term = term(&closure.body, &names, &structs, &format!("a parameter of `{f}`, or its result"))?;
                 c.ensures.push(Clause { span: closure.body.span(), term });
             }
@@ -153,7 +153,7 @@ fn place(e: &syn::Expr, names: &Names, structs: &Structs, scope: &str) -> Result
             };
             let fields = &structs.fields[s];
             match fields.iter().position(|(a, _)| x == a) {
-                Some(i) => Ok((Term::Field(Box::new(t), i), fields[i].1)),
+                Some(i) => Ok((Term::Field(Box::new(t), i), fields[i].1.clone())),
                 None => error(f.member.span(), format!("`{}` has no field `{x}`", structs.krate.structs[s].item.ident)),
             }
         }

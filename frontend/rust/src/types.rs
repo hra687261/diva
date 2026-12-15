@@ -46,7 +46,7 @@ impl IntTy {
 }
 
 /// A type. `Var` is a type not known yet: a variable of the unification.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Ty {
     Int(IntTy),
     Bool,
@@ -55,7 +55,22 @@ pub enum Ty {
     Unit,
     /// A struct of the crate (`modules::StructId`).
     Struct(usize),
+    /// An enum (`ir::EnumId`), with the types of its parameters: `Option<i32>`.
+    Enum(usize, Vec<Ty>),
+    /// The parameter `i` of a generic enum, in the types of its variants: `T` in `Some(T)`.
+    Param(usize),
     Var(usize),
+}
+
+impl Ty {
+    /// `self` with each parameter `Param(i)` replaced by `args[i]`.
+    pub fn subst(&self, args: &[Ty]) -> Ty {
+        match self {
+            Ty::Param(i) => args[*i].clone(),
+            Ty::Enum(e, ts) => Ty::Enum(*e, ts.iter().map(|t| t.subst(args)).collect()),
+            t => t.clone(),
+        }
+    }
 }
 
 /// `a` and `b` can.t be the same type.
@@ -87,33 +102,47 @@ impl Types {
         Ty::Var(self.vars.len() - 1)
     }
 
-    /// `t`, with the variables that are known replaced by their type.
-    pub fn resolve(&self, t: Ty) -> Ty {
+    /// `t`, with its variable replaced by its type, if it is known. The types inside an
+    /// enum type stay as they are (see `deep`).
+    pub fn resolve(&self, t: &Ty) -> Ty {
         match t {
-            Ty::Var(v) => match self.vars[v].value {
+            Ty::Var(v) => match &self.vars[*v].value {
                 Some(u) => self.resolve(u),
-                None => t,
+                None => t.clone(),
             },
-            _ => t,
+            _ => t.clone(),
+        }
+    }
+
+    /// `t`, with all its variables replaced, also inside enum types. An integer literal that
+    /// nothing else gives a type is an `i32`.
+    pub fn deep(&self, t: &Ty) -> Ty {
+        match self.resolve(t) {
+            Ty::Var(v) if self.vars[v].int => Ty::Int(IntTy::I32),
+            Ty::Enum(e, ts) => Ty::Enum(e, ts.iter().map(|t| self.deep(t)).collect()),
+            t => t,
         }
     }
 
     /// Make `a` and `b` the same type.
-    pub fn unify(&mut self, a: Ty, b: Ty) -> Result<(), Mismatch> {
+    pub fn unify(&mut self, a: &Ty, b: &Ty) -> Result<(), Mismatch> {
         let (a, b) = (self.resolve(a), self.resolve(b));
-        match (a, b) {
+        match (&a, &b) {
             _ if a == b => Ok(()),
             (Ty::Var(v), Ty::Var(w)) => {
-                self.vars[w].int |= self.vars[v].int;
-                self.vars[v].value = Some(b);
+                self.vars[*w].int |= self.vars[*v].int;
+                self.vars[*v].value = Some(b.clone());
                 Ok(())
             }
             (Ty::Var(v), t) | (t, Ty::Var(v)) => {
-                if self.vars[v].int && !matches!(t, Ty::Int(_)) {
+                if self.vars[*v].int && !matches!(t, Ty::Int(_)) {
                     return Err(Mismatch);
                 }
-                self.vars[v].value = Some(t);
+                self.vars[*v].value = Some(t.clone());
                 Ok(())
+            }
+            (Ty::Enum(e, ts), Ty::Enum(f, us)) if e == f => {
+                ts.iter().zip(us).try_for_each(|(t, u)| self.unify(t, u))
             }
             _ => Err(Mismatch),
         }
@@ -121,10 +150,9 @@ impl Types {
 
     /// The integer type of `t`, once the inference is done. An integer literal that nothing
     /// else gives a type is an `i32`. `None` if `t` isn't an integer type.
-    pub fn int(&self, t: Ty) -> Option<IntTy> {
-        match self.resolve(t) {
+    pub fn int(&self, t: &Ty) -> Option<IntTy> {
+        match self.deep(t) {
             Ty::Int(i) => Some(i),
-            Ty::Var(v) if self.vars[v].int => Some(IntTy::I32),
             _ => None,
         }
     }

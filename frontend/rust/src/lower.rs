@@ -10,13 +10,14 @@ use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
 use crate::contract::{ContractItem, Structs, contract, term};
 use crate::ir::{
-    Arith, Block, Cmp, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop, Result, Stmt,
-    Term, error, unsupported,
+    Arith, Arm, Block, Cmp, Ctor, EnumInfo, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop,
+    Pattern, Result, Stmt, Term, Variant, error, unsupported,
 };
-use crate::modules::{Crate, Def, ModId, StructDef};
+use crate::modules::{Crate, Def, EnumId, ModId, OPTION, RESULT, StructDef};
 use crate::types::{IntTy, Ty, Types};
 
-const TYPES: &str = "this type (only integers, `bool`, `char`, `()` and the structs of the crate)";
+const TYPES: &str =
+    "this type (only integers, `bool`, `char`, `()`, `Option`, `Result`, and the structs and enums of the crate)";
 
 /// `u32`, the type of the code of a `char`.
 const U32: IntTy = IntTy { bits: 32, signed: false };
@@ -38,8 +39,21 @@ fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
                     return Ok(Ty::Int(t));
                 }
             }
-            match c.path(m, &p.path) {
-                Some(Def::Struct(s)) => Ok(Ty::Struct(s)),
+            // the generic arguments of the last name: `Option<i32>`
+            let mut path = p.path.clone();
+            let args = match path.segments.last_mut().map(|s| std::mem::take(&mut s.arguments)) {
+                Some(syn::PathArguments::AngleBracketed(a)) => a.args.into_iter().collect(),
+                _ => Vec::new(),
+            };
+            match c.path(m, &path) {
+                Some(Def::Struct(s)) if args.is_empty() => Ok(Ty::Struct(s)),
+                Some(Def::Enum(e)) if args.len() == c.enums[e].params => {
+                    let ts = args.iter().map(|a| match a {
+                        syn::GenericArgument::Type(t) => type_of(c, m, t),
+                        _ => unsupported(a.span(), TYPES),
+                    });
+                    Ok(Ty::Enum(e, ts.collect::<Result<_>>()?))
+                }
                 _ => unsupported(ty.span(), TYPES),
             }
         }
@@ -64,6 +78,45 @@ fn struct_fields(c: &Crate, s: &StructDef) -> Result<Vec<(String, Ty)>> {
             Ok((name, type_of(c, s.module, &f.ty)?))
         })
         .collect()
+}
+
+/// The variants of the enum `e`: their constructors, with the types of their fields.
+/// `Option` is `Some(T)` or `None`, and `Result` is `Ok(T)` or `Err(E)`.
+fn enum_info(c: &Crate, id: EnumId) -> Result<EnumInfo> {
+    let e = &c.enums[id];
+    let Some((m, item)) = e.item else {
+        // the number of fields of each variant
+        let fields = if id == OPTION { [1, 0] } else { [1, 1] };
+        let variants = (e.variants.iter().zip(fields).enumerate())
+            .map(|(i, (v, n))| Variant { ctor: v.clone(), fields: vec![(None, Ty::Param(i)); n] })
+            .collect();
+        return Ok(EnumInfo { params: e.params, variants });
+    };
+    if !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
+        return unsupported(item.generics.span(), "generic enums (for now)");
+    }
+    let mut variants = Vec::new();
+    for v in &item.variants {
+        if let Some((_, d)) = &v.discriminant {
+            return unsupported(d.span(), "the value of a variant (for now)");
+        }
+        let fields = v
+            .fields
+            .iter()
+            .map(|f| Ok((f.ident.as_ref().map(Ident::to_string), type_of(c, m, &f.ty)?)))
+            .collect::<Result<_>>()?;
+        variants.push(Variant { ctor: format!("{}::{}", e.name, v.ident), fields });
+    }
+    Ok(EnumInfo { params: 0, variants })
+}
+
+/// The index of the field `m` among the fields `fields` of a variant.
+fn member(at: Span, fields: &[(Option<String>, Ty)], m: &syn::Member) -> Result<usize> {
+    let i = match m {
+        syn::Member::Named(x) => fields.iter().position(|(f, _)| f.as_ref().is_some_and(|f| x == f)),
+        syn::Member::Unnamed(i) => Some(i.index as usize).filter(|i| *i < fields.len()),
+    };
+    i.map_or_else(|| unsupported(at, "this field"), Ok)
 }
 
 /// The name defined by `p`, which is a name or `_`, and whether it is `mut`.
@@ -258,6 +311,8 @@ struct Lower<'a> {
     signatures: &'a [Signature],
     /// The fields of each struct, with their types.
     structs: &'a [Vec<(String, Ty)>],
+    /// The variants of each enum.
+    enums: &'a [EnumInfo],
     /// The type of the result of the function.
     result: Ty,
     types: Types,
@@ -282,16 +337,16 @@ impl Lower<'_> {
         self.scope.iter().rev().copied().find(|&l| *x == self.locals[l].name)
     }
 
-    fn unify(&mut self, at: Span, a: Ty, b: Ty) -> Result<()> {
+    fn unify(&mut self, at: Span, a: &Ty, b: &Ty) -> Result<()> {
         self.types
             .unify(a, b)
             .or_else(|_| unsupported(at, "this expression: DIVA can't find its type"))
     }
 
     /// `t` is an integer type.
-    fn integer(&mut self, at: Span, t: Ty) -> Result<()> {
+    fn integer(&mut self, at: Span, t: &Ty) -> Result<()> {
         let i = self.types.fresh_int();
-        self.unify(at, t, i)
+        self.unify(at, t, &i)
     }
 
     /// The `mut` local that `e`, the left side of `=` or `+=`, names.
@@ -307,20 +362,23 @@ impl Lower<'_> {
     }
 
     /// The index of the field `m` of the struct type `t`, and the type of the field.
-    fn field(&self, at: Span, t: Ty, m: &syn::Member) -> Result<(usize, Ty)> {
+    fn field(&self, at: Span, t: &Ty, m: &syn::Member) -> Result<(usize, Ty)> {
         let Ty::Struct(s) = self.types.resolve(t) else {
             return unsupported(at, "this field: DIVA can't find the type of the struct");
         };
         let syn::Member::Named(x) = m else { return unsupported(at, "fields without names (for now)") };
         let fields = &self.structs[s];
         match fields.iter().position(|(f, _)| x == f) {
-            Some(i) => Ok((i, fields[i].1)),
+            Some(i) => Ok((i, fields[i].1.clone())),
             None => unsupported(at, "this field"),
         }
     }
 
     /// `S { a: e1, b: e2 }`, or `S { a: e1, ..x }` for a local `x`.
     fn struct_value(&mut self, s: &syn::ExprStruct) -> Result<(Kind, Ty)> {
+        if let Some(c) = s.qself.is_none().then(|| self.variant(&s.path)).flatten() {
+            return self.ctor_struct(s, c);
+        }
         let sid = match self.krate.path(self.module, &s.path) {
             Some(Def::Struct(sid)) if s.qself.is_none() => sid,
             _ => return unsupported(s.path.span(), "this struct (only the structs of the crate)"),
@@ -329,9 +387,9 @@ impl Lower<'_> {
         let n = self.structs[sid].len();
         let mut fields = Vec::new();
         for f in &s.fields {
-            let (i, tf) = self.field(f.span(), ty, &f.member)?;
+            let (i, tf) = self.field(f.span(), &ty, &f.member)?;
             let (v, t) = self.expr(&f.expr)?;
-            self.unify(f.expr.span(), t, tf)?;
+            self.unify(f.expr.span(), &t, &tf)?;
             fields.push((i, v));
         }
         if let Some(rest) = &s.rest {
@@ -342,7 +400,8 @@ impl Lower<'_> {
             let Some(base) = base else {
                 return unsupported(rest.span(), "this `..` (only `..x` for a local `x`, for now)");
             };
-            self.unify(rest.span(), self.locals[base].ty, ty)?;
+            let tb = self.locals[base].ty.clone();
+            self.unify(rest.span(), &tb, &ty)?;
             for i in 0..n {
                 if !fields.iter().any(|(j, _)| *j == i) {
                     let x = Expr::new(rest.span(), Kind::Local(base));
@@ -353,18 +412,275 @@ impl Lower<'_> {
         Ok((Kind::Struct(fields), ty))
     }
 
+    /// The variant that `p` names, if it names one.
+    fn variant(&self, p: &syn::Path) -> Option<Ctor> {
+        match self.krate.path(self.module, p)? {
+            Def::Variant(enum_, variant) => Some(Ctor { enum_, variant }),
+            _ => None,
+        }
+    }
+
+    /// The type of the values of the variant `c`, with new variables for the parameters of
+    /// its enum, and the types of its fields.
+    fn instance(&mut self, c: Ctor) -> (Ty, Vec<Ty>) {
+        let enums = self.enums;
+        let info = &enums[c.enum_];
+        let args: Vec<Ty> = (0..info.params).map(|_| self.types.fresh()).collect();
+        let fields = info.variants[c.variant].fields.iter().map(|(_, t)| t.subst(&args)).collect();
+        (Ty::Enum(c.enum_, args), fields)
+    }
+
+    /// `C(args)`: the variant `c`, with the fields `args`.
+    fn ctor_call(&mut self, at: Span, c: Ctor, args: &[&syn::Expr]) -> Result<(Kind, Ty)> {
+        let (ty, tys) = self.instance(c);
+        if args.len() != tys.len() {
+            return unsupported(at, "this variant");
+        }
+        let mut fields = Vec::new();
+        for (i, (a, t)) in args.iter().zip(&tys).enumerate() {
+            let (v, ta) = self.expr(a)?;
+            self.unify(a.span(), &ta, t)?;
+            fields.push((i, v));
+        }
+        Ok((Kind::Ctor(c, fields), ty))
+    }
+
+    /// `C { a: e1, b: e2 }`: the variant `c`, with the fields `a` and `b`.
+    fn ctor_struct(&mut self, s: &syn::ExprStruct, c: Ctor) -> Result<(Kind, Ty)> {
+        if let Some(rest) = &s.rest {
+            return unsupported(rest.span(), "`..` in a variant");
+        }
+        let (ty, tys) = self.instance(c);
+        let enums = self.enums;
+        let names = &enums[c.enum_].variants[c.variant].fields;
+        let mut fields = Vec::new();
+        for f in &s.fields {
+            let i = member(f.span(), names, &f.member)?;
+            let (v, t) = self.expr(&f.expr)?;
+            self.unify(f.expr.span(), &t, &tys[i])?;
+            fields.push((i, v));
+        }
+        Ok((Kind::Ctor(c, fields), ty))
+    }
+
+    /// The pattern `p`, on a value of type `t`. Its names are added to the scope.
+    fn pattern_on(&mut self, p: &Pat, t: &Ty) -> Result<Pattern> {
+        let at = p.span();
+        match p {
+            Pat::Paren(q) => self.pattern_on(&q.pat, t),
+            Pat::Wild(_) => Ok(Pattern::Any),
+            // a name of a variant without fields, such as `None`, is that variant
+            Pat::Ident(i) if i.by_ref.is_none() && i.subpat.is_none() => {
+                match self.variant(&syn::Path::from(i.ident.clone())) {
+                    Some(c) if i.mutability.is_none() => self.ctor_pattern(at, c, t, Vec::new()),
+                    _ => {
+                        let local = Local { name: i.ident.to_string(), mutable: i.mutability.is_some(), ty: t.clone() };
+                        Ok(Pattern::Bind(self.define(local)))
+                    }
+                }
+            }
+            Pat::Path(q) if q.qself.is_none() => match self.variant(&q.path) {
+                Some(c) => self.ctor_pattern(at, c, t, Vec::new()),
+                None => unsupported(at, "this pattern"),
+            },
+            Pat::TupleStruct(q) if q.qself.is_none() => {
+                let Some(c) = self.variant(&q.path) else { return unsupported(at, "this pattern") };
+                let n = self.enums[c.enum_].variants[c.variant].fields.len();
+                // `..` matches the fields that the other patterns don't give
+                let elems: Vec<&Pat> = q.elems.iter().collect();
+                let fields: Vec<Option<&Pat>> = match elems.iter().position(|e| matches!(e, Pat::Rest(_))) {
+                    Some(r) if elems.len() - 1 <= n => (elems[..r].iter().map(|e| Some(*e)))
+                        .chain(std::iter::repeat_n(None, n + 1 - elems.len()))
+                        .chain(elems[r + 1..].iter().map(|e| Some(*e)))
+                        .collect(),
+                    None if elems.len() == n => elems.into_iter().map(Some).collect(),
+                    _ => return unsupported(at, "this pattern"),
+                };
+                self.ctor_pattern(at, c, t, fields)
+            }
+            Pat::Struct(q) if q.qself.is_none() => {
+                let Some(c) = self.variant(&q.path) else {
+                    return unsupported(at, "this pattern (only on the variants of an enum, for now)");
+                };
+                let enums = self.enums;
+                let names = &enums[c.enum_].variants[c.variant].fields;
+                let mut fields = vec![None; names.len()];
+                for f in &q.fields {
+                    fields[member(f.span(), names, &f.member)?] = Some(&*f.pat);
+                }
+                self.ctor_pattern(at, c, t, fields)
+            }
+            Pat::Lit(l) => {
+                let (e, tl) = self.expr(&syn::Expr::Lit(l.clone()))?;
+                self.unify(at, &tl, t)?;
+                Ok(Pattern::Lit(e))
+            }
+            Pat::Or(o) => {
+                let scope = self.scope.len();
+                let alts = o.cases.iter().map(|q| self.pattern_on(q, t)).collect::<Result<Vec<_>>>()?;
+                if self.scope.len() > scope {
+                    return unsupported(at, "names in a pattern with `|` (for now)");
+                }
+                Ok(Pattern::Or(alts))
+            }
+            _ => unsupported(at, "this pattern (for now)"),
+        }
+    }
+
+    /// The pattern of the variant `c`, on a value of type `t`, with the patterns `fields` of
+    /// its fields, in order. A field without pattern matches any value.
+    fn ctor_pattern(&mut self, at: Span, c: Ctor, t: &Ty, fields: Vec<Option<&Pat>>) -> Result<Pattern> {
+        let (ty, tys) = self.instance(c);
+        self.unify(at, &ty, t)?;
+        if fields.len() != tys.len() {
+            return unsupported(at, "this pattern");
+        }
+        let ps = fields.into_iter().zip(&tys).map(|(p, tf)| match p {
+            Some(p) => self.pattern_on(p, tf),
+            None => Ok(Pattern::Any),
+        });
+        Ok(Pattern::Ctor(c, ps.collect::<Result<_>>()?))
+    }
+
+    /// The arm `p if guard => body`, on a value of type `t`, and the type of `body`. The
+    /// names of `p` are in scope in `guard` and in `body`.
+    fn arm<B>(&mut self, p: &Pat, t: &Ty, guard: Option<&syn::Expr>, body: B) -> Result<(Arm, Ty)>
+    where
+        B: FnOnce(&mut Self) -> Result<(Expr, Ty)>,
+    {
+        let scope = self.scope.len();
+        let pat = self.pattern_on(p, t)?;
+        let guard = match guard {
+            Some(g) => {
+                let (c, tc) = self.expr(g)?;
+                self.unify(g.span(), &tc, &Ty::Bool)?;
+                Some(c)
+            }
+            None => None,
+        };
+        let (body, ty) = body(self)?;
+        self.scope.truncate(scope);
+        Ok((Arm { pat, guard, body }, ty))
+    }
+
+    /// `match s { p1 if g1 => e1, ... }`
+    fn match_(&mut self, mt: &syn::ExprMatch) -> Result<(Kind, Ty)> {
+        let (s, ts) = self.expr(&mt.expr)?;
+        let ty = self.types.fresh();
+        let mut arms = Vec::new();
+        for arm in &mt.arms {
+            // syn gives the guard with the pattern
+            let (p, guard) = match &arm.pat {
+                Pat::Guard(g) => (&*g.pat, Some(&*g.guard)),
+                p => (p, None),
+            };
+            let (a, t) = self.arm(p, &ts, guard, |l| l.expr(&arm.body))?;
+            self.unify(arm.body.span(), &t, &ty)?;
+            arms.push(a);
+        }
+        Ok((Kind::Match(Box::new(s), arms), ty))
+    }
+
+    /// `e?`, on an `Option` or a `Result`: the value in `Some` or `Ok`. For `None` or `Err`,
+    /// the function returns it. The function must return the same error type: the
+    /// conversion with `From` isn't supported.
+    fn try_(&mut self, at: Span, e: &syn::Expr) -> Result<(Kind, Ty)> {
+        let (v, t) = self.expr(e)?;
+        let (id, args) = match self.types.resolve(&t) {
+            Ty::Enum(id, args) if id == OPTION || id == RESULT => (id, args),
+            _ => return unsupported(at, "`?` on this (only on an `Option` or a `Result`)"),
+        };
+        // the result of the function: `Option<_>`, or `Result<_, E>` for the error type `E`
+        let mut result = args.clone();
+        result[0] = self.types.fresh();
+        if self.types.unify(&self.result, &Ty::Enum(id, result)).is_err() {
+            return unsupported(at, "`?` here (only where the function returns an `Option`, or a `Result` with the same error type)");
+        }
+        let scope = self.scope.len();
+        let x = self.define(Local { name: "%x".to_string(), mutable: false, ty: args[0].clone() });
+        let y = (id == RESULT).then(|| self.define(Local { name: "%e".to_string(), mutable: false, ty: args[1].clone() }));
+        self.scope.truncate(scope);
+        let local = |l| Expr::new(at, Kind::Local(l));
+        let (some, none) = (Ctor { enum_: id, variant: 0 }, Ctor { enum_: id, variant: 1 });
+        let (pats, fields) = match y {
+            Some(y) => (vec![Pattern::Bind(y)], vec![(0, local(y))]),
+            None => (Vec::new(), Vec::new()),
+        };
+        let back = Expr::new(at, Kind::Return(Some(Box::new(Expr::new(at, Kind::Ctor(none, fields))))));
+        let arms = vec![
+            Arm { pat: Pattern::Ctor(some, vec![Pattern::Bind(x)]), guard: None, body: local(x) },
+            Arm { pat: Pattern::Ctor(none, pats), guard: None, body: back },
+        ];
+        Ok((Kind::Match(Box::new(v), arms), args[0].clone()))
+    }
+
+    /// `r.unwrap()`, `r.expect("...")`, `r.unwrap_or(d)`, `r.is_some()`, `r.is_none()`,
+    /// `r.is_ok()` or `r.is_err()`, on an `Option` or a `Result` `r`, as a `match`. `None`
+    /// for another method.
+    fn option_method(&mut self, m: &syn::ExprMethodCall) -> Result<Option<(Kind, Ty)>> {
+        let at = m.span();
+        let name = m.method.to_string();
+        let is_str = |e: &syn::Expr| matches!(e, syn::Expr::Lit(syn::ExprLit { lit: Lit::Str(_), .. }));
+        match (name.as_str(), m.args.len()) {
+            ("unwrap" | "is_some" | "is_none" | "is_ok" | "is_err", 0) | ("unwrap_or", 1) => {}
+            ("expect", 1) if is_str(&m.args[0]) => {}
+            _ => return Ok(None),
+        }
+        let (r, t) = self.expr(&m.receiver)?;
+        let (id, args) = match self.types.resolve(&t) {
+            Ty::Enum(id, args) if id == OPTION || id == RESULT => (id, args),
+            _ => return unsupported(at, "this method (only on an `Option` or a `Result`, for now)"),
+        };
+        let some = Ctor { enum_: id, variant: 0 };
+        let arm = |pat, body| Arm { pat, guard: None, body };
+        let local = |l| Expr::new(at, Kind::Local(l));
+        let test = |yes| vec![arm(Pattern::Ctor(some, vec![Pattern::Any]), boolean(at, yes)), arm(Pattern::Any, boolean(at, !yes))];
+        let scope = self.scope.len();
+        let x = self.define(Local { name: "%x".to_string(), mutable: false, ty: args[0].clone() });
+        let value = arm(Pattern::Ctor(some, vec![Pattern::Bind(x)]), local(x));
+        let found = match name.as_str() {
+            "is_some" if id == OPTION => (Kind::Match(Box::new(r), test(true)), Ty::Bool),
+            "is_ok" if id == RESULT => (Kind::Match(Box::new(r), test(true)), Ty::Bool),
+            "is_none" if id == OPTION => (Kind::Match(Box::new(r), test(false)), Ty::Bool),
+            "is_err" if id == RESULT => (Kind::Match(Box::new(r), test(false)), Ty::Bool),
+            // the panic of `unwrap` is a failure
+            "unwrap" | "expect" => {
+                let panic = Expr::new(at, Kind::Assert(Box::new(boolean(at, false))));
+                (Kind::Match(Box::new(r), vec![value, arm(Pattern::Any, panic)]), args[0].clone())
+            }
+            // Rust computes the default `d` before the test
+            "unwrap_or" => {
+                let d = &m.args[0];
+                let (v, td) = self.expr(d)?;
+                self.unify(d.span(), &td, &args[0])?;
+                let xr = self.define(Local { name: "%self".to_string(), mutable: false, ty: t.clone() });
+                let xd = self.define(Local { name: "%d".to_string(), mutable: false, ty: args[0].clone() });
+                let test = Expr::new(at, Kind::Match(Box::new(local(xr)), vec![value, arm(Pattern::Any, local(xd))]));
+                let stmts = vec![
+                    Stmt::Let { span: m.receiver.span(), local: xr, value: r },
+                    Stmt::Let { span: d.span(), local: xd, value: v },
+                ];
+                (Kind::Block(Block::new(at, stmts, Some(Box::new(test)))), args[0].clone())
+            }
+            _ => return unsupported(at, "this method (for now)"),
+        };
+        self.scope.truncate(scope);
+        Ok(Some(found))
+    }
+
     /// `place = v`, where `v` has the type `t`. `x.a.b = v` is
     /// `x = SetField(x, a, SetField(x.a, b, v))`. `v` is computed first, as in Rust.
     fn assign(&mut self, place: &syn::Expr, v: Expr, t: Ty) -> Result<Kind> {
         let at = place.span();
         let syn::Expr::Field(f) = place else {
             let x = self.assigned(place)?;
-            self.unify(at, self.locals[x].ty, t)?;
+            let tx = self.locals[x].ty.clone();
+            self.unify(at, &tx, &t)?;
             return Ok(Kind::Assign(x, Box::new(v)));
         };
         let (_, tb) = self.expr(&f.base)?;
-        let (i, tf) = self.field(at, tb, &f.member)?;
-        self.unify(at, tf, t)?;
+        let (i, tf) = self.field(at, &tb, &f.member)?;
+        self.unify(at, &tf, &t)?;
         let (b, _) = self.expr(&f.base)?;
         self.assign(&f.base, Expr::new(at, Kind::SetField(Box::new(b), i, Box::new(v))), tb)
     }
@@ -394,9 +710,11 @@ impl Lower<'_> {
             },
             syn::Expr::Tuple(t) if t.elems.is_empty() => (Kind::Unit, Ty::Unit),
             syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
-                Some(l) => (Kind::Local(l), self.locals[l].ty),
-                None => match self.function(p) {
-                    Some(_) => return unsupported(at, "a function used as a value (for now)"),
+                Some(l) => (Kind::Local(l), self.locals[l].ty.clone()),
+                None => match p.qself.is_none().then(|| self.variant(&p.path)).flatten() {
+                    Some(c) if self.enums[c.enum_].variants[c.variant].fields.is_empty() => self.ctor_call(at, c, &[])?,
+                    Some(_) => return unsupported(at, "a variant used as a function (for now)"),
+                    None if self.function(p).is_some() => return unsupported(at, "a function used as a value (for now)"),
                     None => return unsupported(at, "this name"),
                 },
             },
@@ -404,14 +722,14 @@ impl Lower<'_> {
                 let (a, t) = self.expr(&u.expr)?;
                 match u.op {
                     UnOp::Neg(_) => {
-                        self.integer(at, t)?;
+                        self.integer(at, &t)?;
                         let zero = Expr::new(at, Kind::Int("0".to_string()));
-                        (Kind::Arith(Arith::Sub, Box::new(zero), Box::new(a), t), t)
+                        (Kind::Arith(Arith::Sub, Box::new(zero), Box::new(a), t.clone()), t)
                     }
                     UnOp::Not(_) => {
-                        if self.types.unify(t, Ty::Bool).is_err() {
-                            self.integer(at, t)?;
-                            (Kind::BitNot(Box::new(a), t), t)
+                        if self.types.unify(&t, &Ty::Bool).is_err() {
+                            self.integer(at, &t)?;
+                            (Kind::BitNot(Box::new(a), t.clone()), t)
                         } else {
                             (if_else(a, boolean(at, false), boolean(at, true)), Ty::Bool)
                         }
@@ -427,13 +745,13 @@ impl Lower<'_> {
             syn::Expr::Struct(s) => self.struct_value(s)?,
             syn::Expr::Field(f) => {
                 let (base, t) = self.expr(&f.base)?;
-                let (i, ty) = self.field(at, t, &f.member)?;
+                let (i, ty) = self.field(at, &t, &f.member)?;
                 (Kind::Field(Box::new(base), i), ty)
             }
             syn::Expr::Call(c) if is_std(&c.func, ["std", "process", "exit"]) => {
                 let Some(a) = c.args.first() else { return unsupported(at, "this call") };
                 let (v, t) = self.expr(a)?;
-                self.unify(a.span(), t, Ty::Int(IntTy::I32))?;
+                self.unify(a.span(), &t, &Ty::Int(IntTy::I32))?;
                 (Kind::Exit(Box::new(v)), self.types.fresh())
             }
             // `std::cmp::min(a, b)` is `a.min(b)`
@@ -453,20 +771,20 @@ impl Lower<'_> {
             }
             syn::Expr::Match(mt) => match checked_call(&mt.expr) {
                 Some((call, op)) => self.checked_match(mt, call, op)?,
-                None => return unsupported(at, "`match` (only on `a.checked_add(b)` and the other `checked_*` methods, for now)"),
+                None => self.match_(mt)?,
             },
             syn::Expr::If(i) => {
                 let (c, tc) = self.expr(&i.cond)?;
-                self.unify(i.cond.span(), tc, Ty::Bool)?;
+                self.unify(i.cond.span(), &tc, &Ty::Bool)?;
                 let (then, t) = self.block(&i.then_branch)?;
                 let otherwise = match &i.else_branch {
                     Some((_, e2)) => {
                         let (v, te) = self.expr(e2)?;
-                        self.unify(at, t, te)?;
+                        self.unify(at, &t, &te)?;
                         Some(Box::new(v))
                     }
                     None => {
-                        self.unify(at, t, Ty::Unit)?;
+                        self.unify(at, &t, &Ty::Unit)?;
                         None
                     }
                 };
@@ -484,12 +802,13 @@ impl Lower<'_> {
                     }
                     None => (None, Ty::Unit),
                 };
-                self.unify(at, t, self.result)?;
+                let result = self.result.clone();
+                self.unify(at, &t, &result)?;
                 (Kind::Return(v), self.types.fresh())
             }
             syn::Expr::While(w) if w.label.is_none() => {
                 let (c, tc) = self.expr(&w.cond)?;
-                self.unify(w.cond.span(), tc, Ty::Bool)?;
+                self.unify(w.cond.span(), &tc, &Ty::Bool)?;
                 (Kind::While(Some(Box::new(c)), self.loop_body(&w.body)?), Ty::Unit)
             }
             // a `loop` ends only with `break` (its value is `()`), `return` or a panic
@@ -501,6 +820,7 @@ impl Lower<'_> {
                 return unsupported(at, "labels on loops (for now)");
             }
             syn::Expr::Break(_) => return unsupported(at, "`break` with a label or a value (for now)"),
+            syn::Expr::Try(q) => self.try_(at, &q.expr)?,
             syn::Expr::Cast(c) => self.cast(c)?,
             syn::Expr::Macro(m) => self.macro_call(&m.mac)?,
             _ => return unsupported(at, "this expression (for now)"),
@@ -515,7 +835,7 @@ impl Lower<'_> {
             Ty::Int(to) => Ok((Kind::Cast(Box::new(e), from, to), Ty::Int(to))),
             // rustc only casts a `u8` to a `char`. The code stays the same.
             Ty::Char => {
-                self.unify(c.span(), from, Ty::Int(IntTy { bits: 8, signed: false }))?;
+                self.unify(c.span(), &from, &Ty::Int(IntTy { bits: 8, signed: false }))?;
                 Ok((e.kind, Ty::Char))
             }
             _ => unsupported(c.ty.span(), "casts to a type that isn't an integer type or `char` (for now)"),
@@ -531,19 +851,19 @@ impl Lower<'_> {
         N: FnOnce(&mut Self, Ty) -> Result<(Vec<Stmt>, Expr, Ty)>,
     {
         let (a, t) = self.expr(&m.receiver)?;
-        self.integer(m.receiver.span(), t)?;
+        self.integer(m.receiver.span(), &t)?;
         let (b, tb) = self.expr(&m.args[0])?;
-        self.unify(m.args[0].span(), tb, t)?;
+        self.unify(m.args[0].span(), &tb, &t)?;
         let scope = self.scope.len();
-        let xa = self.define(Local { name: "%a".to_string(), mutable: false, ty: t });
-        let xb = self.define(Local { name: "%b".to_string(), mutable: false, ty: t });
+        let xa = self.define(Local { name: "%a".to_string(), mutable: false, ty: t.clone() });
+        let xb = self.define(Local { name: "%b".to_string(), mutable: false, ty: t.clone() });
         let mut stmts = vec![
             Stmt::Let { span: m.receiver.span(), local: xa, value: a },
             Stmt::Let { span: m.args[0].span(), local: xb, value: b },
         ];
         let local = |x| Expr::new(at, Kind::Local(x));
         let exact = |op| Expr::new(at, Kind::Exact(op, Box::new(local(xa)), Box::new(local(xb))));
-        let fits = |e| Expr::new(at, Kind::Fits(Box::new(e), t));
+        let fits = |e| Expr::new(at, Kind::Fits(Box::new(e), t.clone()));
         let (cond, value) = match op {
             // `None` for `b == 0`, and when `a / b` doesn't fit: for `MIN / -1`, also with `%`
             Arith::Div | Arith::Rem => {
@@ -553,14 +873,14 @@ impl Lower<'_> {
             }
             // `a op b`, computed once, before the test
             _ => {
-                let xc = self.define(Local { name: "%c".to_string(), mutable: false, ty: t });
+                let xc = self.define(Local { name: "%c".to_string(), mutable: false, ty: t.clone() });
                 stmts.push(Stmt::Let { span: at, local: xc, value: exact(op) });
                 (fits(local(xc)), local(xc))
             }
         };
-        let (yes, ty) = some(self, value, t)?;
+        let (yes, ty) = some(self, value, t.clone())?;
         let (before, no, tn) = none(self, t)?;
-        self.unify(at, ty, tn)?;
+        self.unify(at, &ty, &tn)?;
         self.scope.truncate(scope);
         stmts.extend(before);
         let test = Expr::new(at, if_else(cond, yes, no));
@@ -592,17 +912,17 @@ impl Lower<'_> {
             // the panic of `unwrap` is the failure of the overflow check
             ("unwrap", 0) | ("expect", 1) if m.args.iter().all(is_str) => {
                 let (a, t) = self.expr(&call.receiver)?;
-                self.integer(call.receiver.span(), t)?;
+                self.integer(call.receiver.span(), &t)?;
                 let (b, tb) = self.expr(&call.args[0])?;
-                self.unify(call.args[0].span(), tb, t)?;
-                Ok((Kind::Arith(op, Box::new(a), Box::new(b), t), t))
+                self.unify(call.args[0].span(), &tb, &t)?;
+                Ok((Kind::Arith(op, Box::new(a), Box::new(b), t.clone()), t))
             }
             // Rust computes the default `d` before the test
             ("unwrap_or", 1) => self.checked(at, call, op, |_, v, t| Ok((v, t)), |s, t| {
                 let d = &m.args[0];
                 let (v, td) = s.expr(d)?;
-                s.unify(d.span(), td, t)?;
-                let x = s.define(Local { name: "%d".to_string(), mutable: false, ty: t });
+                s.unify(d.span(), &td, &t)?;
+                let x = s.define(Local { name: "%d".to_string(), mutable: false, ty: t.clone() });
                 Ok((vec![Stmt::Let { span: d.span(), local: x, value: v }], Expr::new(at, Kind::Local(x)), t))
             }),
             ("is_some", 0) => self.checked(at, call, op, |_, _, _| Ok((boolean(at, true), Ty::Bool)), nothing),
@@ -646,11 +966,8 @@ impl Lower<'_> {
         })
     }
 
-    /// `if let Some(x) = a.checked_op(b) { ... } else { ... }`, or with `None`.
+    /// `if let p = e { ... } else { ... }`: a `match` with the arms `p` and `_`.
     fn if_let(&mut self, i: &syn::ExprIf, l: &syn::ExprLet) -> Result<(Kind, Ty)> {
-        let Some((call, op)) = checked_call(&l.expr) else {
-            return unsupported(l.span(), "`if let` (only on `a.checked_add(b)` and the other `checked_*` methods, for now)");
-        };
         let at = i.span();
         let then = |s: &mut Self| {
             let (b, t) = s.block(&i.then_branch)?;
@@ -661,6 +978,14 @@ impl Lower<'_> {
                 Some((_, e)) => s.expr(e),
                 None => Ok((Expr::new(at, Kind::Unit), Ty::Unit)),
             }
+        };
+        let Some((call, op)) = checked_call(&l.expr) else {
+            let (s, ts) = self.expr(&l.expr)?;
+            let (yes, t) = self.arm(&l.pat, &ts, None, then)?;
+            let (no, te) = otherwise(self)?;
+            self.unify(at, &t, &te)?;
+            let arms = vec![yes, Arm { pat: Pattern::Any, guard: None, body: no }];
+            return Ok((Kind::Match(Box::new(s), arms), t));
         };
         let no_stmts = |r: Result<(Expr, Ty)>| r.map(|(e, t)| (Vec::new(), e, t));
         match option_pattern(&l.pat)? {
@@ -683,6 +1008,9 @@ impl Lower<'_> {
         if checked_op(m).is_some() {
             return unsupported(m.span(), CHECKED_USES);
         }
+        if let Some(r) = self.option_method(m)? {
+            return Ok(r);
+        }
         let args: Vec<&syn::Expr> = m.args.iter().collect();
         self.method(m.span(), &m.method, &m.receiver, &args)
     }
@@ -702,14 +1030,14 @@ impl Lower<'_> {
         }
         let (r, tr) = self.expr(receiver)?;
         let scope = self.scope.len();
-        let me = self.define(Local { name: "%self".to_string(), mutable: false, ty: tr });
+        let me = self.define(Local { name: "%self".to_string(), mutable: false, ty: tr.clone() });
         let mut stmts = vec![Stmt::Let { span: receiver.span(), local: me, value: r }];
         let other = match args.first() {
             Some(_) if exponent.is_some() => None,
             Some(a) => {
                 let (v, t) = self.expr(a)?;
-                self.unify(a.span(), t, tr)?;
-                let x = self.define(Local { name: "%other".to_string(), mutable: false, ty: tr });
+                self.unify(a.span(), &t, &tr)?;
+                let x = self.define(Local { name: "%other".to_string(), mutable: false, ty: tr.clone() });
                 stmts.push(Stmt::Let { span: a.span(), local: x, value: v });
                 Some(x)
             }
@@ -727,11 +1055,11 @@ impl Lower<'_> {
             let (lo, hi) = (u32::from(lo).to_string(), u32::from(hi).to_string());
             and(cmp(Cmp::Le, int(&lo), x()), cmp(Cmp::Le, x(), int(&hi)))
         };
-        let t = self.types.resolve(tr);
+        let t = self.types.resolve(&tr);
         let ascii = matches!(t, Ty::Char | Ty::Int(IntTy { bits: 8, signed: false }));
         let (value, ty) = match (name.to_string().as_str(), t, other) {
             ("abs", Ty::Int(i), None) if i.signed => {
-                let neg = Expr::new(at, Kind::Arith(Arith::Sub, Box::new(int("0")), Box::new(x()), tr));
+                let neg = Expr::new(at, Kind::Arith(Arith::Sub, Box::new(int("0")), Box::new(x()), tr.clone()));
                 (ite(cmp(Cmp::Lt, x(), int("0")), neg, x()), tr)
             }
             ("signum", Ty::Int(i), None) if i.signed => {
@@ -754,7 +1082,7 @@ impl Lower<'_> {
                 let n = exponent.expect("the exponent of `pow` is a literal");
                 let mut p = if n == 0 { int("1") } else { x() };
                 for _ in 1..n {
-                    p = Expr::new(at, Kind::Arith(Arith::Mul, Box::new(p), Box::new(x()), tr));
+                    p = Expr::new(at, Kind::Arith(Arith::Mul, Box::new(p), Box::new(x()), tr.clone()));
                 }
                 (p, tr)
             }
@@ -794,13 +1122,13 @@ impl Lower<'_> {
     /// only if the result does.
     fn pow(&mut self, at: Span, receiver: &syn::Expr, n: &syn::Expr) -> Result<(Kind, Ty)> {
         let (x, t) = self.expr(receiver)?;
-        self.integer(receiver.span(), t)?;
+        self.integer(receiver.span(), &t)?;
         let (e, tn) = self.expr(n)?;
-        self.unify(n.span(), tn, Ty::Int(U32))?;
+        self.unify(n.span(), &tn, &Ty::Int(U32))?;
         let scope = self.scope.len();
-        let xx = self.define(Local { name: "%x".to_string(), mutable: false, ty: t });
+        let xx = self.define(Local { name: "%x".to_string(), mutable: false, ty: t.clone() });
         let xn = self.define(Local { name: "%n".to_string(), mutable: true, ty: Ty::Int(U32) });
-        let xp = self.define(Local { name: "%p".to_string(), mutable: true, ty: t });
+        let xp = self.define(Local { name: "%p".to_string(), mutable: true, ty: t.clone() });
         self.scope.truncate(scope);
         let local = |l| Expr::new(at, Kind::Local(l));
         let int = |v: &str| Expr::new(at, Kind::Int(v.to_string()));
@@ -808,7 +1136,7 @@ impl Lower<'_> {
         let body = Block::new(
             at,
             vec![
-                Stmt::Expr(Expr::new(at, Kind::Update(Arith::Mul, xp, Box::new(local(xx)), t))),
+                Stmt::Expr(Expr::new(at, Kind::Update(Arith::Mul, xp, Box::new(local(xx)), t.clone()))),
                 Stmt::Expr(Expr::new(at, Kind::Update(Arith::Sub, xn, Box::new(int("1")), Ty::Int(U32)))),
             ],
             None,
@@ -830,8 +1158,8 @@ impl Lower<'_> {
         };
         let k = k.base10_parse::<u32>().or_else(|_| unsupported(k.span(), "this shift amount"))?;
         let (e, t) = self.expr(a)?;
-        self.integer(at, t)?;
-        Ok((Kind::Shift { left, e: Box::new(e), k, t }, t))
+        self.integer(at, &t)?;
+        Ok((Kind::Shift { left, e: Box::new(e), k, t: t.clone() }, t))
     }
 
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {
@@ -853,16 +1181,16 @@ impl Lower<'_> {
                     return unsupported(b.right.span(), "an assignment, a jump or a loop in the right side of `+=` on a field (for now)");
                 }
                 let (old, t) = self.expr(&b.left)?;
-                self.unify(at, t, tv)?;
-                self.integer(at, t)?;
-                let new = Expr::new(at, Kind::Arith(op, Box::new(old), Box::new(v), t));
+                self.unify(at, &t, &tv)?;
+                self.integer(at, &t)?;
+                let new = Expr::new(at, Kind::Arith(op, Box::new(old), Box::new(v), t.clone()));
                 return Ok((self.assign(&b.left, new, t)?, Ty::Unit));
             }
             let x = self.assigned(&b.left)?;
-            let t = self.locals[x].ty;
+            let t = self.locals[x].ty.clone();
             let (v, tv) = self.expr(&b.right)?;
-            self.unify(at, t, tv)?;
-            self.integer(at, t)?;
+            self.unify(at, &t, &tv)?;
+            self.integer(at, &t)?;
             return Ok((Kind::Update(op, x, Box::new(v), t), Ty::Unit));
         }
         let Some(op) = binary_op(&b.op) else { return unsupported(at, "this operator (for now)") };
@@ -870,14 +1198,16 @@ impl Lower<'_> {
         let (r, tr) = self.expr(&b.right)?;
         Ok(match op {
             Op::Arith(op) => {
-                self.unify(at, tl, tr)?;
-                self.integer(at, tl)?;
-                (Kind::Arith(op, Box::new(l), Box::new(r), tl), tl)
+                self.unify(at, &tl, &tr)?;
+                self.integer(at, &tl)?;
+                (Kind::Arith(op, Box::new(l), Box::new(r), tl.clone()), tl)
             }
             Op::Cmp(op) => {
-                self.unify(at, tl, tr)?;
-                if let Ty::Struct(_) = self.types.resolve(tl) {
-                    return unsupported(at, "comparisons of structs (for now)");
+                self.unify(at, &tl, &tr)?;
+                match self.types.resolve(&tl) {
+                    Ty::Struct(_) => return unsupported(at, "comparisons of structs (for now)"),
+                    Ty::Enum(..) => return unsupported(at, "comparisons of enums (for now)"),
+                    _ => {}
                 }
                 (Kind::Cmp(op, Box::new(l), Box::new(r)), Ty::Bool)
             }
@@ -897,8 +1227,8 @@ impl Lower<'_> {
         };
         let (start, ta) = self.expr(a)?;
         let (end, tb) = self.expr(b)?;
-        self.unify(r.span(), ta, tb)?;
-        self.integer(r.span(), ta)?;
+        self.unify(r.span(), &ta, &tb)?;
+        self.integer(r.span(), &ta)?;
         let (name, mutable) = pattern(&f.pat)?;
         if mutable {
             return unsupported(f.pat.span(), "`for mut` (for now)");
@@ -924,13 +1254,13 @@ impl Lower<'_> {
                 .mac
                 .parse_body()
                 .or_else(|e| error(e.span(), format!("the invariant can't be read: {e}")))?;
-            let names = |x: &Ident| self.local(x).map(|i| (Term::Local(i), self.types.resolve(self.locals[i].ty)));
+            let names = |x: &Ident| self.local(x).map(|i| (Term::Local(i), self.types.resolve(&self.locals[i].ty)));
             let structs = Structs { krate: self.krate, fields: self.structs };
             invariants.push(term(&e, &names, &structs, "a local here")?);
             rest = more;
         }
         let (body, t) = self.stmts(b.span(), rest)?;
-        self.unify(b.span(), t, Ty::Unit)?;
+        self.unify(b.span(), &t, &Ty::Unit)?;
         Ok(Loop { invariants, body })
     }
 
@@ -957,7 +1287,7 @@ impl Lower<'_> {
                 let Some((c, rest)) = args.split_first() else { return unsupported(at, "`assert!()`") };
                 message(at, rest)?;
                 let (c, t) = self.expr(c)?;
-                self.unify(at, t, Ty::Bool)?;
+                self.unify(at, &t, &Ty::Bool)?;
                 (Kind::Assert(Box::new(c)), Ty::Unit)
             }
         })
@@ -974,8 +1304,14 @@ impl Lower<'_> {
         }
     }
 
-    /// A call of a function of the crate.
+    /// A call of a function of the crate, or of a variant `C(args)`.
     fn call(&mut self, c: &syn::ExprCall) -> Result<(Kind, Ty)> {
+        if let syn::Expr::Path(p) = &*c.func {
+            if let Some(v) = p.qself.is_none().then(|| self.variant(&p.path)).flatten() {
+                let args: Vec<&syn::Expr> = c.args.iter().collect();
+                return self.ctor_call(c.span(), v, &args);
+            }
+        }
         let f = match &*c.func {
             syn::Expr::Path(p) => self.function(p),
             _ => None,
@@ -992,10 +1328,10 @@ impl Lower<'_> {
         let mut args = Vec::new();
         for (a, p) in c.args.iter().zip(&sig.params) {
             let (v, t) = self.expr(a)?;
-            self.unify(a.span(), t, p.ty)?;
+            self.unify(a.span(), &t, &p.ty)?;
             args.push(v);
         }
-        Ok((Kind::Call(f, args), sig.result))
+        Ok((Kind::Call(f, args), sig.result.clone()))
     }
 
     /// `b` and its type.
@@ -1044,7 +1380,7 @@ impl Lower<'_> {
         }
         let (value, ty) = self.expr(&init.expr)?;
         if let Some(a) = annotation {
-            self.unify(l.span(), ty, a)?;
+            self.unify(l.span(), &ty, &a)?;
         }
         let local = self.define(Local { name, mutable, ty });
         Ok(Stmt::Let { span: l.span(), local, value })
@@ -1060,16 +1396,24 @@ pub fn krate(c: &Crate) -> std::result::Result<File, FileError> {
         .iter()
         .map(|s| struct_fields(c, s).map_err(|error| FileError { file: c.modules[s.module].file, error }))
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    let enums = (0..c.enums.len())
+        .map(|e| {
+            enum_info(c, e).map_err(|error| {
+                let m = c.enums[e].item.map_or(0, |(m, _)| m);
+                FileError { file: c.modules[m].file, error }
+            })
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()?;
     let signatures = (0..c.functions.len())
         .map(|f| signature(c, c.functions[f].module, c.functions[f].item).map_err(in_file(f)))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let main = c.functions.iter().position(|f| f.module == 0 && f.item.sig.ident == "main");
     let mut lowered = Vec::new();
     for (id, sig) in signatures.iter().enumerate() {
-        lowered.push(function(c, id, sig, main, &signatures, &structs).map_err(in_file(id))?);
+        lowered.push(function(c, id, sig, main, &signatures, &structs, &enums).map_err(in_file(id))?);
     }
     let bases = c.sources.iter().map(|s| s.base).collect();
-    Ok(File { conversion_check: false, functions: lowered, structs, main, bases })
+    Ok(File { conversion_check: false, functions: lowered, structs, enums, main, bases })
 }
 
 /// The function `id` of the crate `c`, whose signature is `sig`.
@@ -1080,6 +1424,7 @@ fn function(
     main: Option<FnId>,
     signatures: &[Signature],
     structs: &[Vec<(String, Ty)>],
+    enums: &[EnumInfo],
 ) -> Result<Function> {
     let def = &c.functions[id];
     let f = def.item;
@@ -1088,7 +1433,8 @@ fn function(
         module: def.module,
         signatures,
         structs,
-        result: sig.result,
+        enums,
+        result: sig.result.clone(),
         types: Types::default(),
         locals: sig.params.clone(),
         scope: (0..sig.params.len()).collect(),
@@ -1096,7 +1442,7 @@ fn function(
         main,
     };
     let (body, t) = l.block(&f.block)?;
-    l.unify(f.block.span(), t, sig.result)?;
+    l.unify(f.block.span(), &t, &sig.result)?;
     Ok(Function {
         name: def.name.clone(),
         file: c.modules[def.module].file,
@@ -1106,8 +1452,8 @@ fn function(
         locals: l.locals,
         body,
         types: l.types,
-        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params, sig.result, structs)?,
-        result: sig.result,
+        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params, sig.result.clone(), structs)?,
+        result: sig.result.clone(),
         calls: l.calls.into_iter().collect(),
     })
 }

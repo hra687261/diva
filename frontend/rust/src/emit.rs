@@ -4,6 +4,7 @@
 //! - `x = e` is `let x = e in ...`.
 //! - The code after a statement that changes locals or jumps is a join point `%join`.
 //! - A loop is a `let rec %loop`. `break` calls the code after it, `continue` calls `%loop`.
+//! - A `match` tests its arms in order, with `ctorCase` for the variants of an enum.
 //! - Each integer operation is followed by its `overflow` check.
 //! - The body of `main` is the program, after the functions. Each function comes after
 //!   the functions that it calls.
@@ -13,8 +14,8 @@ use std::collections::HashMap;
 use proc_macro2::Span;
 
 use crate::ir::{
-    Arith, Block, Clause, Cmp, Contract, Expr, File, FileError, FnId, Function, Kind, LocalId, Loop, Result,
-    Stmt, Term, unsupported,
+    Arith, Arm, Block, Clause, Cmp, Contract, Ctor, Expr, File, FileError, FnId, Function, Kind, LocalId, Loop,
+    Pattern, Result, Stmt, Term, unsupported,
 };
 use crate::sexp::{At, Sexp};
 use crate::types::{IntTy, Ty};
@@ -136,28 +137,57 @@ fn char_range() -> Sexp {
     list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
 }
 
-/// The type `t`, for `prove`: an integer type is a machine type, and a struct is the record
-/// of the types of its fields.
-fn machine_type(file: &File, t: Ty) -> Sexp {
+/// The type `t`, for `prove`: an integer type is a machine type, a struct is the record of
+/// the types of its fields, and an enum is the variant type of its variants.
+fn machine_type(file: &File, t: &Ty) -> Sexp {
     match t {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
         Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
-        Ty::Struct(s) => list("record", file.structs[s].iter().map(|(_, t)| machine_type(file, *t))),
-        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+        Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| machine_type(file, t))),
+        Ty::Enum(e, args) => variant_type(file, *e, args, machine_type),
+        Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
     }
 }
 
 /// The type `t` of a parameter, for its type hint (a struct is the record of its fields).
-fn type_sexp(file: &File, t: Ty) -> Sexp {
+fn type_sexp(file: &File, t: &Ty) -> Sexp {
     match t {
         Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
-        Ty::Struct(s) => list("record", file.structs[s].iter().map(|(_, t)| type_sexp(file, *t))),
-        Ty::Unit | Ty::Var(_) => Sexp::atom("unit"),
+        Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| type_sexp(file, &t))),
+        Ty::Enum(e, args) => variant_type(file, *e, args, type_sexp),
+        Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
     }
+}
+
+/// The type of the enum `e` with the type arguments `args`: `(variant ("C") ("D" T))`, with
+/// the type `each(t)` of each field. A variant with several fields holds their record.
+fn variant_type(file: &File, e: usize, args: &[Ty], each: fn(&File, &Ty) -> Sexp) -> Sexp {
+    let variants = file.enums[e].variants.iter().map(|v| {
+        let mut tys: Vec<Sexp> = v.fields.iter().map(|(_, t)| each(file, &t.subst(args))).collect();
+        let arg = match tys.len() {
+            0 => None,
+            1 => tys.pop(),
+            _ => Some(list("record", tys)),
+        };
+        Sexp::List(std::iter::once(Sexp::str(&v.ctor)).chain(arg).collect())
+    });
+    list("variant", variants)
+}
+
+/// The variant `c` with the values `fields`, each with the index of its field: `C ()`
+/// without fields, `C v` with one, and `C {v1; v2}` with several.
+fn ctor(file: &File, at: At, c: Ctor, fields: Vec<(usize, Sexp)>) -> Sexp {
+    let mut fields = fields;
+    let v = match fields.len() {
+        0 => unit(at),
+        1 => fields.pop().expect("one field").1,
+        _ => struct_value(at, fields),
+    };
+    node("ctor", at, vec![Sexp::str(&file.enums[c.enum_].variants[c.variant].ctor), v])
 }
 
 /// The struct with the values `fields`, each with its index: the record of the values in
@@ -293,12 +323,12 @@ impl<'a> Emit<'a> {
 
     /// `t` with its variables replaced: an integer literal that nothing else gives a type is
     /// an `i32`.
-    fn resolved(&self, t: Ty) -> Ty {
-        self.f.types.int(t).map_or_else(|| self.f.types.resolve(t), Ty::Int)
+    fn resolved(&self, t: &Ty) -> Ty {
+        self.f.types.deep(t)
     }
 
     /// `a op b`, then the check that its result fits in the integer type `t`.
-    fn arith(&mut self, at: At, op: Arith, t: Ty, a: Sexp, b: Sexp) -> Sexp {
+    fn arith(&mut self, at: At, op: Arith, t: &Ty, a: Sexp, b: Sexp) -> Sexp {
         let t = self.f.types.int(t).expect("`lower` gives an integer type to each operation");
         let overflow = |e| {
             let mut args = vec![Sexp::atom(t.bits)];
@@ -321,7 +351,7 @@ impl<'a> Emit<'a> {
     /// `v as to`, where `v` has the type `from`. A `bool` gives `0` or `1`. An integer that
     /// doesn't fit in `to` wraps modulo `2^bits`, as in Rust. With `--conversion-check`, it
     /// fails instead.
-    fn cast(&mut self, at: At, span: Span, from: Ty, to: IntTy, v: Sexp) -> Result<Sexp> {
+    fn cast(&mut self, at: At, span: Span, from: &Ty, to: IntTy, v: Sexp) -> Result<Sexp> {
         let from = match self.resolved(from) {
             Ty::Bool => return Ok(ite(at, v, int(at, 1), int(at, 0))),
             Ty::Int(from) => from,
@@ -355,7 +385,7 @@ impl<'a> Emit<'a> {
     }
 
     /// `v` fits in the integer type `t`: `min <= v && v <= max`.
-    fn fits(&mut self, at: At, t: Ty, v: Sexp) -> Sexp {
+    fn fits(&mut self, at: At, t: &Ty, v: Sexp) -> Sexp {
         let t = self.f.types.int(t).expect("`lower` gives an integer type to `checked_*`");
         let x = self.fresh("%v");
         let lo = binop(at, "le", node("int", at, vec![Sexp::atom(t.min())]), var(at, &x));
@@ -365,7 +395,7 @@ impl<'a> Emit<'a> {
 
     /// `!a` on the integer type `t`: `-1 - a`, or `max - a` if `t` is unsigned. It never
     /// overflows.
-    fn bit_not(&mut self, at: At, t: Ty, a: Sexp) -> Sexp {
+    fn bit_not(&mut self, at: At, t: &Ty, a: Sexp) -> Sexp {
         let t = self.f.types.int(t).expect("`lower` gives an integer type to `!` on integers");
         let all = if t.signed { "-1".to_string() } else { t.max().to_string() };
         binop(at, "sub", node("int", at, vec![Sexp::atom(&all)]), a)
@@ -374,7 +404,7 @@ impl<'a> Emit<'a> {
     /// `a << k` (`left`) or `a >> k` on the integer type `t`. As in Rust, `k` must be less
     /// than the number of bits of `t`, and the bits shifted out of `a << k` are lost.
     /// `a >> k` rounds down, also for a negative `a`.
-    fn shift(&mut self, at: At, left: bool, k: u32, t: Ty, a: Sexp) -> Sexp {
+    fn shift(&mut self, at: At, left: bool, k: u32, t: &Ty, a: Sexp) -> Sexp {
         let t = self.f.types.int(t).expect("`lower` gives an integer type to a shift");
         if k >= t.bits {
             return node("assert", at, vec![bool_(at, false)]);
@@ -433,7 +463,7 @@ impl<'a> Emit<'a> {
             Kind::Local(x) => var(at, &self.name(*x)),
             Kind::Arith(op, a, b, t) => {
                 let (a, b) = (self.direct(a)?, self.direct(b)?);
-                self.arith(at, *op, *t, a, b)
+                self.arith(at, *op, t, a, b)
             }
             Kind::Cmp(op, a, b) => binop(at, cmp_name(*op), self.direct(a)?, self.direct(b)?),
             Kind::Call(f, args) => {
@@ -449,11 +479,19 @@ impl<'a> Emit<'a> {
                 let vs = fields.iter().map(|(i, e)| Ok((*i, self.direct(e)?))).collect::<Result<Vec<_>>>()?;
                 struct_value(at, vs)
             }
+            Kind::Ctor(c, fields) => {
+                let vs = fields.iter().map(|(i, e)| Ok((*i, self.direct(e)?))).collect::<Result<Vec<_>>>()?;
+                ctor(self.file, at, *c, vs)
+            }
+            Kind::Match(s, arms) => {
+                let v = self.direct(s)?;
+                self.match_on(at, s, v, arms, &mut |me, e| me.direct(e))?
+            }
             Kind::Field(e, i) => field(at, self.direct(e)?, *i),
             Kind::SetField(s, i, v) => set_field(at, self.direct(s)?, *i, self.direct(v)?),
             Kind::Cast(c, from, to) => {
                 let v = self.direct(c)?;
-                self.cast(at, e.span, *from, *to, v)?
+                self.cast(at, e.span, from, *to, v)?
             }
             Kind::Exact(op, a, b) => {
                 let (a, b) = (self.direct(a)?, self.direct(b)?);
@@ -461,7 +499,7 @@ impl<'a> Emit<'a> {
             }
             Kind::Fits(a, t) => {
                 let a = self.direct(a)?;
-                self.fits(at, *t, a)
+                self.fits(at, t, a)
             }
             Kind::Wrapping(op, a, b, t) => {
                 let (a, b) = (self.direct(a)?, self.direct(b)?);
@@ -469,11 +507,11 @@ impl<'a> Emit<'a> {
             }
             Kind::BitNot(a, t) => {
                 let a = self.direct(a)?;
-                self.bit_not(at, *t, a)
+                self.bit_not(at, t, a)
             }
             Kind::Shift { left, e, k, t } => {
                 let a = self.direct(e)?;
-                self.shift(at, *left, *k, *t, a)
+                self.shift(at, *left, *k, t, a)
             }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
@@ -487,6 +525,114 @@ impl<'a> Emit<'a> {
             }
             Kind::Block(b) => self.direct_block(b)?,
             _ => unreachable!("an expression without effects"),
+        })
+    }
+
+    /// The code of `match s { arms }`, where `v` is the code of the value of `s`. `body`
+    /// gives the code of the body of an arm. A local `s` is tested as it is, else its value
+    /// gets a name.
+    fn match_on<B>(&mut self, at: At, s: &Expr, v: Sexp, arms: &[Arm], body: &mut B) -> Result<Sexp>
+    where
+        B: FnMut(&mut Self, &Expr) -> Result<Sexp>,
+    {
+        if let Kind::Local(y) = &s.kind {
+            let y = self.name(*y);
+            return self.arms(at, &y, arms, body);
+        }
+        let x = self.fresh("%m");
+        let code = self.arms(at, &x, arms, body)?;
+        Ok(letin(at, &x, v, code))
+    }
+
+    /// The code of `arms` on the local `x`: the first arm that matches runs. Code reached from
+    /// several places (the next arms, or the body after `|`) is a join point `%join`.
+    fn arms<B>(&mut self, at: At, x: &str, arms: &[Arm], body: &mut B) -> Result<Sexp>
+    where
+        B: FnMut(&mut Self, &Expr) -> Result<Sexp>,
+    {
+        let Some((arm, rest)) = arms.split_first() else {
+            return Ok(node("assert", at, vec![bool_(at, false)]));
+        };
+        let mut defs = Vec::new();
+        let mut fail = self.arms(at, x, rest, body)?;
+        if !rest.is_empty() && arm.pat.tests() + usize::from(arm.guard.is_some()) > 1 {
+            let k = self.fresh("%join");
+            self.joins.push(k.clone());
+            defs.push((k.clone(), std::mem::replace(&mut fail, call(at, &k, &[]))));
+        }
+        let mut success = body(self, &arm.body)?;
+        if let Some(g) = &arm.guard {
+            success = ite(at, self.direct(g)?, success, fail.clone());
+        }
+        let mut names = Vec::new();
+        arm.pat.names(&mut |y| names.push(y));
+        if arm.pat.matches() > 1 && names.is_empty() {
+            let k = self.fresh("%join");
+            self.joins.push(k.clone());
+            defs.push((k.clone(), std::mem::replace(&mut success, call(at, &k, &[]))));
+        }
+        let mut code = self.test(at, x, &arm.pat, success, &fail)?;
+        for (k, def) in defs.into_iter().rev() {
+            code = letin(at, &k, lams(at, &[], def), code);
+        }
+        Ok(code)
+    }
+
+    /// The test of the pattern `p` on the value of the local `x`: `success` if it matches,
+    /// with the names of `p` defined, else `fail`.
+    fn test(&mut self, at: At, x: &str, p: &Pattern, success: Sexp, fail: &Sexp) -> Result<Sexp> {
+        Ok(match p {
+            Pattern::Any => success,
+            Pattern::Bind(y) => letin(at, &self.name(*y), var(at, x), success),
+            Pattern::Lit(e) => ite(at, binop(at, "eq", var(at, x), self.direct(e)?), success, fail.clone()),
+            Pattern::Or(ps) => {
+                let mut code = fail.clone();
+                for q in ps.iter().rev() {
+                    code = self.test(at, x, q, success.clone(), &code)?;
+                }
+                code
+            }
+            Pattern::Ctor(c, ps) => {
+                let name = self.file.enums[c.enum_].variants[c.variant].ctor.clone();
+                // the name of the value of the field, or of the record of the fields: the
+                // name of the pattern if it is a name
+                let named = |me: &Self, q: &Pattern| match q {
+                    Pattern::Bind(y) => Some(me.name(*y)),
+                    _ => None,
+                };
+                let (y, inner) = match ps.as_slice() {
+                    [] => ("_".to_string(), success),
+                    [Pattern::Any] => ("_".to_string(), success),
+                    [q] => match named(self, q) {
+                        Some(y) => (y, success),
+                        None => {
+                            let y = self.fresh("%p");
+                            let inner = self.test(at, &y, q, success, fail)?;
+                            (y, inner)
+                        }
+                    },
+                    _ => {
+                        let y = self.fresh("%p");
+                        let fs: Vec<Option<String>> = ps
+                            .iter()
+                            .map(|q| match q {
+                                Pattern::Any => None,
+                                _ => Some(named(self, q).unwrap_or_else(|| self.fresh("%p"))),
+                            })
+                            .collect();
+                        let mut inner = success;
+                        for (i, (q, f)) in ps.iter().zip(&fs).enumerate().rev() {
+                            let Some(f) = f else { continue };
+                            if named(self, q).is_none() {
+                                inner = self.test(at, f, q, inner, fail)?;
+                            }
+                            inner = letin(at, f, field(at, var(at, &y), i), inner);
+                        }
+                        (y, inner)
+                    }
+                };
+                node("ctorCase", at, vec![var(at, x), Sexp::str(&name), Sexp::str(&y), inner, fail.clone()])
+            }
         })
     }
 
@@ -523,12 +669,12 @@ impl<'a> Emit<'a> {
                 // `x += v`: `x` is read after `v`, as in Rust
                 let x = self.name(*x);
                 self.operands(at, &[v], |s, v| {
-                    let new = s.arith(at, *op, *t, var(at, &x), v[0].clone());
+                    let new = s.arith(at, *op, t, var(at, &x), v[0].clone());
                     Ok(letin(at, &x, new, next.code(at)))
                 })?
             }
             Kind::Arith(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
-                let r = s.arith(at, *op, *t, v[0].clone(), v[1].clone());
+                let r = s.arith(at, *op, t, v[0].clone(), v[1].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Cmp(op, a, b) => self.operands(at, &[a, b], |_, v| {
@@ -545,20 +691,28 @@ impl<'a> Emit<'a> {
                 let indices: Vec<usize> = fields.iter().map(|(i, _)| *i).collect();
                 self.operands(at, &es, |_, v| Ok(next.give(at, struct_value(at, indices.into_iter().zip(v).collect()))))?
             }
+            Kind::Ctor(c, fields) => {
+                let es: Vec<&Expr> = fields.iter().map(|(_, e)| e).collect();
+                let indices: Vec<usize> = fields.iter().map(|(i, _)| *i).collect();
+                self.operands(at, &es, |s, v| Ok(next.give(at, ctor(s.file, at, *c, indices.into_iter().zip(v).collect()))))?
+            }
+            Kind::Match(m, arms) => self.operands(at, &[m], |s, v| {
+                s.match_on(at, m, v[0].clone(), arms, &mut |s, e| s.exec(e, next.clone()))
+            })?,
             Kind::Field(e, i) => self.operands(at, &[e], |_, v| Ok(next.give(at, field(at, v[0].clone(), *i))))?,
             // `v` is computed first, as in Rust
             Kind::SetField(s, i, v) => {
                 self.operands(at, &[v, s], |_, w| Ok(next.give(at, set_field(at, w[1].clone(), *i, w[0].clone()))))?
             }
             Kind::Cast(c, from, to) => self.operands(at, &[c], |s, v| {
-                let r = s.cast(at, e.span, *from, *to, v[0].clone())?;
+                let r = s.cast(at, e.span, from, *to, v[0].clone())?;
                 Ok(next.give(at, r))
             })?,
             Kind::Exact(op, a, b) => self.operands(at, &[a, b], |_, v| {
                 Ok(next.give(at, binop(at, arith_name(*op), v[0].clone(), v[1].clone())))
             })?,
             Kind::Fits(a, t) => self.operands(at, &[a], |s, v| {
-                let r = s.fits(at, *t, v[0].clone());
+                let r = s.fits(at, t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Wrapping(op, a, b, t) => self.operands(at, &[a, b], |s, v| {
@@ -566,11 +720,11 @@ impl<'a> Emit<'a> {
                 Ok(next.give(at, r))
             })?,
             Kind::BitNot(a, t) => self.operands(at, &[a], |s, v| {
-                let r = s.bit_not(at, *t, v[0].clone());
+                let r = s.bit_not(at, t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Shift { left, e: a, k, t } => self.operands(at, &[a], |s, v| {
-                let r = s.shift(at, *left, *k, *t, v[0].clone());
+                let r = s.shift(at, *left, *k, t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
             Kind::Return(v) => match v {
@@ -693,7 +847,7 @@ impl<'a> Emit<'a> {
         let tys = if params.is_empty() {
             vec![Ty::Unit]
         } else {
-            params.iter().map(|x| self.resolved(self.f.locals[*x].ty)).collect()
+            params.iter().map(|x| self.resolved(&self.f.locals[*x].ty)).collect()
         };
         self.loops.push((ln.to_string(), tys));
         if l.invariants.is_empty() {
@@ -789,14 +943,14 @@ impl<'a> Emit<'a> {
             let params: Vec<Sexp> = if f.params == 0 {
                 vec![Sexp::atom("unit")]
             } else {
-                f.locals[..f.params].iter().map(|p| machine_type(self.file, p.ty)).collect()
+                f.locals[..f.params].iter().map(|p| machine_type(self.file, &p.ty)).collect()
             };
             fields.push(list("params", params));
-            fields.push(list("result", [machine_type(self.file, f.result)]));
+            fields.push(list("result", [machine_type(self.file, &f.result)]));
         }
         fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));
         let loops = self.loops.iter().map(|(ln, tys)| {
-            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(self.file, *t))).collect())
+            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(self.file, &*t))).collect())
         });
         fields.push(list("loops", loops));
         let invariants = self.invariants.iter().map(|(ln, ts)| {
@@ -825,7 +979,7 @@ fn function(file: &File, id: FnId, binding: Binding) -> Result<(Sexp, Vec<Sexp>)
     let at = emit.at(f.span);
     let names = emit.names(0..f.params);
     let hint = |at: At, i: usize| {
-        let ty = type_sexp(file, f.locals[i].ty);
+        let ty = type_sexp(file, &f.locals[i].ty);
         Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), Sexp::str(&names[i]), ty])
     };
     let mut hints = Vec::new();

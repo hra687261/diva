@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::Span;
 
+use crate::modules::EnumId;
 use crate::types::{IntTy, Ty, Types};
 
 /// An error of the frontend, with its position.
@@ -36,6 +37,13 @@ pub type LocalId = usize;
 
 /// A function of the file: its index in `File::functions`.
 pub type FnId = usize;
+
+/// The variant `variant` of the enum `enum_` (`File::enums`).
+#[derive(Clone, Copy)]
+pub struct Ctor {
+    pub enum_: EnumId,
+    pub variant: usize,
+}
 
 #[derive(Clone, Copy)]
 pub enum Arith {
@@ -87,6 +95,11 @@ pub enum Kind {
     Field(Box<Expr>, usize),
     /// The struct `e`, with the field `i` set to `v`: `x.a = v` is `x = SetField(x, i, v)`.
     SetField(Box<Expr>, usize, Box<Expr>),
+    /// `C(e1, e2)` or `C { a: e1, b: e2 }`: the fields in the order of the code, each with
+    /// its index.
+    Ctor(Ctor, Vec<(usize, Expr)>),
+    /// `match e { p1 => e1, ... }`
+    Match(Box<Expr>, Vec<Arm>),
     /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
     Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
     /// `a op b`, without overflow check: for `a.checked_add(b)`, and the other operators.
@@ -137,7 +150,14 @@ impl Expr {
                 add(b);
             }
             Kind::Call(_, args) => args.iter().for_each(add),
-            Kind::Struct(fields) => fields.iter().for_each(|(_, e)| add(e)),
+            Kind::Struct(fields) | Kind::Ctor(_, fields) => fields.iter().for_each(|(_, e)| add(e)),
+            Kind::Match(s, arms) => {
+                add(s);
+                for arm in arms {
+                    arm.guard.iter().for_each(&mut add);
+                    add(&arm.body);
+                }
+            }
             Kind::SetField(e, _, v) => {
                 add(e);
                 add(v);
@@ -170,9 +190,70 @@ impl Expr {
                 effects = true;
                 assigned.remove(var);
             }
+            // the names of the patterns aren't seen after the `match`
+            Kind::Match(_, arms) => {
+                for arm in arms {
+                    arm.pat.names(&mut |x| {
+                        assigned.remove(&x);
+                    });
+                }
+            }
             _ => {}
         }
         Expr { span, kind, effects, assigned }
+    }
+}
+
+/// An arm of a `match`: `pat if guard => body`.
+pub struct Arm {
+    pub pat: Pattern,
+    pub guard: Option<Expr>,
+    pub body: Expr,
+}
+
+/// A pattern of a `match`.
+pub enum Pattern {
+    /// `_`
+    Any,
+    /// A name, which gets the value.
+    Bind(LocalId),
+    /// A literal: an integer, a `bool` or a `char`.
+    Lit(Expr),
+    /// `C(p1, p2)` or `C { a: p1, b: p2 }`: the patterns of the fields, in their order.
+    Ctor(Ctor, Vec<Pattern>),
+    /// `p1 | p2`, without names.
+    Or(Vec<Pattern>),
+}
+
+impl Pattern {
+    /// Calls `f` on each name that the pattern defines.
+    pub fn names(&self, f: &mut impl FnMut(LocalId)) {
+        match self {
+            Pattern::Bind(x) => f(*x),
+            Pattern::Ctor(_, ps) | Pattern::Or(ps) => ps.iter().for_each(|p| p.names(f)),
+            Pattern::Any | Pattern::Lit(_) => {}
+        }
+    }
+
+    /// How many tests of the pattern may fail: the code for a value that doesn't match is
+    /// used that many times.
+    pub fn tests(&self) -> usize {
+        match self {
+            Pattern::Any | Pattern::Bind(_) => 0,
+            Pattern::Lit(_) => 1,
+            Pattern::Ctor(_, ps) => 1 + ps.iter().map(Pattern::tests).sum::<usize>(),
+            Pattern::Or(ps) => ps.iter().map(Pattern::tests).sum(),
+        }
+    }
+
+    /// How many ways the pattern may match: the code for a value that matches is used that
+    /// many times.
+    pub fn matches(&self) -> usize {
+        match self {
+            Pattern::Any | Pattern::Bind(_) | Pattern::Lit(_) => 1,
+            Pattern::Ctor(_, ps) => ps.iter().map(Pattern::matches).product(),
+            Pattern::Or(ps) => ps.iter().map(Pattern::matches).sum(),
+        }
     }
 }
 
@@ -266,9 +347,24 @@ pub struct File {
     pub functions: Vec<Function>,
     /// The fields of each struct, in order, with their types.
     pub structs: Vec<Vec<(String, Ty)>>,
+    pub enums: Vec<EnumInfo>,
     pub main: Option<FnId>,
     /// The byte where each file starts, in the text of all the files (`modules::Source`).
     pub bases: Vec<usize>,
+}
+
+/// An enum: the number of its type parameters, and its variants.
+pub struct EnumInfo {
+    pub params: usize,
+    pub variants: Vec<Variant>,
+}
+
+/// A variant of an enum: the name of its constructor, and its fields, in order, with their
+/// types. The fields of `C(T, U)` have no names. The types use `Ty::Param` for the
+/// parameters of the enum.
+pub struct Variant {
+    pub ctor: String,
+    pub fields: Vec<(Option<String>, Ty)>,
 }
 
 /// A term of a contract or of a loop invariant. Its arithmetic is on integers without
