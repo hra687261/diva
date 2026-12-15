@@ -533,7 +533,8 @@ make test-update -j4  # the same, and rewrite the expected outputs
   the name `assert`.
 - Messages: when the problem is with a function, underline its name or its whole line,
   not only the first character of the line.
-- OCaml: structural equality, strings, checking a `.ml` file against its `.mli` file.
+- OCaml: `=` on arrays and on values of a type variable, `compare` and `<` on
+  structures, strings, checking a `.ml` file against its `.mli` file.
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Rust: storing the result of a `checked_*` method in a variable (today it must be used
   right away, as in `a.checked_add(b).unwrap()`).

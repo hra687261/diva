@@ -824,6 +824,125 @@ let uses_earlier vbs =
   in
   go [] vbs
 
+(**** Structural equality ****)
+
+(* [x = y] on the names [x] and [y] of type [ty]. A list, variant or record type gets a
+   recursive function. [defs] maps the enclosing types to their functions. *)
+let rec structural_eq loc env defs ty x y =
+  let ty = Ctype.expand_head env ty in
+  let call f = app loc (app loc (var loc f) (var loc x)) (var loc y) in
+  match (kind env ty, Types.get_desc ty) with
+  | (`Int | `Bool | `Unit | `Var), _ -> binop loc Eq (var loc x) (var loc y)
+  | _, Ttuple ts ->
+      fields_eq loc env defs x y (List.map (fun (_, t) -> (t, false)) ts)
+  | _, Tarrow _ -> unsupported loc "`=` on functions: OCaml raises an exception"
+  | _, Tconstr (p, [ a ], _) when is_ref_type p ->
+      ref_eq loc env defs x y a
+  | _, Tconstr (p, args, _) -> (
+      match
+        List.find_opt (fun (t, _) -> Ctype.is_equal env false [ t ] [ ty ]) defs
+      with
+      | Some (_, f) -> call f
+      | None ->
+          let f = fresh () and u = fresh () and v = fresh () in
+          let defs = (ty, f) :: defs in
+          let body =
+            if Path.same p Predef.path_list then
+              list_eq loc env defs f u v (List.hd args)
+            else
+              match Env.find_type p env with
+              | decl -> decl_eq loc env defs u v decl args
+              | exception Not_found -> unsupported loc "`=` on this type"
+          in
+          mk loc (Letrec (f, u, mk loc (Lam (v, body)), call f)))
+  | _ -> unsupported loc "`=` on this type"
+
+(* [x = y] for the fields [tys] of the records [x] and [y]: each field is equal. A field
+   [(t, true)] is a ref (a mutable field), whose contents are compared. *)
+and fields_eq loc env defs x y tys =
+  let eqs =
+    List.mapi
+      (fun i (t, deref) ->
+        let read r =
+          let f = field loc (var loc r) i in
+          if deref then mk loc (Deref f) else f
+        in
+        let a = fresh () and b = fresh () in
+        letin loc a (read x)
+          (letin loc b (read y) (structural_eq loc env defs t a b)))
+      tys
+  in
+  match List.rev eqs with
+  | [] -> bool loc true
+  | last :: rest ->
+      List.fold_left (fun acc e -> ite loc e acc (bool loc false)) last rest
+
+(* [x = y] for the refs [x] and [y], with contents of type [t]: their contents are
+   equal. *)
+and ref_eq loc env defs x y t =
+  let a = fresh () and b = fresh () in
+  letin loc a
+    (mk loc (Deref (var loc x)))
+    (letin loc b
+       (mk loc (Deref (var loc y)))
+       (structural_eq loc env defs t a b))
+
+(* The body of the function [f] that compares the lists [u] and [v], whose elements have
+   the type [t]: both are [[]], or both are [h :: r] with equal heads and tails. *)
+and list_eq loc env defs f u v t =
+  let h1 = fresh () and r1 = fresh () and h2 = fresh () and r2 = fresh () in
+  let cons =
+    ite loc
+      (structural_eq loc env defs t h1 h2)
+      (app loc (app loc (var loc f) (var loc r1)) (var loc r2))
+      (bool loc false)
+  in
+  let nil =
+    mk loc (MatchList (var loc v, bool loc true, "_", "_", bool loc false))
+  in
+  mk loc
+    (MatchList
+       ( var loc u,
+         nil,
+         h1,
+         r1,
+         mk loc (MatchList (var loc v, bool loc false, h2, r2, cons)) ))
+
+(* [u = v] for the values [u] and [v] of the variant or record type [decl], with the
+   arguments [args]. Two variants are equal when they have the same constructor and equal
+   arguments. Two records are equal when their fields are. *)
+and decl_eq loc env defs u v (decl : Types.type_declaration) args =
+  let inst t = Ctype.apply env decl.type_params t args in
+  match decl.type_kind with
+  | Type_variant (cds, _) ->
+      (* the last [false] is never reached: [u] has one of the constructors *)
+      List.fold_right
+        (fun (cd : Types.constructor_declaration) next ->
+          let a = fresh () and b = fresh () in
+          let same =
+            match cd.cd_args with
+            | Cstr_tuple [] -> bool loc true
+            | Cstr_tuple [ t ] -> structural_eq loc env defs (inst t) a b
+            | Cstr_tuple ts ->
+                fields_eq loc env defs a b
+                  (List.map (fun t -> (inst t, false)) ts)
+            | Cstr_record _ ->
+                unsupported loc "`=` on a constructor with a record"
+          in
+          let c = Ident.name cd.cd_id in
+          let same_ctor =
+            mk loc (CtorCase (var loc v, c, b, same, bool loc false))
+          in
+          mk loc (CtorCase (var loc u, c, a, same_ctor, next)))
+        cds (bool loc false)
+  | Type_record (lds, _) ->
+      fields_eq loc env defs u v
+        (List.map
+           (fun (ld : Types.label_declaration) ->
+             ( inst ld.ld_type,
+               match ld.ld_mutable with Mutable -> true | Immutable -> false ))
+           lds)
+  | _ -> unsupported loc "`=` on this type"
 (* The translation of [e]. The sub-expressions are translated from the first to the
    last, with [let]: OCaml computes the arguments of a function from the last to the
    first. So the first construct that isn't supported is the one reported. *)
@@ -1208,10 +1327,21 @@ and apply ?(checked = true) loc f args =
          variable ['a], it is accepted: DIVA's result is OCaml's, or a failure that
          DIVA reports. *)
       (match (op, kind a.exp_env a.exp_type) with
-      | _, (`Int | `Var) | (Eq | Ne), (`Bool | `Unit) -> ()
-      | _ -> unsupported loc "`%s` on this type" (name ()));
-      ordered2 loc a b (fun a b ->
-          if checked then arith loc 63 op a b else binop loc op a b)
+      | _, (`Int | `Var) | (Eq | Ne), (`Bool | `Unit) ->
+          ordered2 loc a b (fun a b ->
+              if checked then arith loc 63 op a b else binop loc op a b)
+      (* structural equality: on lists, tuples, variants and records *)
+      | (Eq | Ne), `Other ->
+          ordered2 loc a b (fun a' b' ->
+              let x = fresh () and y = fresh () in
+              let eq = structural_eq loc a.exp_env [] a.exp_type x y in
+              let eq =
+                match op with
+                | Ne -> ite loc eq (bool loc false) (bool loc true)
+                | _ -> eq
+              in
+              letin loc x a' (letin loc y b' eq))
+      | _ -> unsupported loc "`%s` on this type" (name ()))
   | Some And, [ a; b ] ->
       let a = expr a in
       ite loc a (expr b) (bool loc false)

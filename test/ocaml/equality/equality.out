@@ -1,0 +1,64 @@
+$ diva ocaml run equality.ml
+9
+[exit 0]
+
+$ diva ocaml analyze equality.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt equality.ml
+(let leaf = (fun k -> (Node {Leaf; k; Leaf})) in (let count = (fun b -> (if b then 1 else 0)) in (let result = (let t1 = (let %t2 = (leaf 3) in (let %t1 = (leaf 1) in (Node {%t1; 2; %t2}))) in (let t2 = (let %t4 = (leaf 3) in (let %t3 = (leaf 1) in (Node {%t3; 2; %t4}))) in (let t3 = (Node {Leaf; 1; (Node {Leaf; 2; (leaf 3)})}) in (let %t147 = (count (let %t121 = ({1; Leaf} :: []) in (let %t122 = ({1; (leaf 0)} :: []) in (let rec %t123 %t124 = (fun %t125 -> (match %t124 with [] -> (match %t125 with [] -> true | _ :: _ -> false) | %t126 :: %t127 -> (match %t125 with [] -> false | %t128 :: %t129 -> (if (if (let %t130 = %t126.0 in (let %t131 = %t128.0 in (%t130 = %t131))) then (let %t132 = %t126.1 in (let %t133 = %t128.1 in (let rec %t134 %t135 = (fun %t136 -> (match %t135 with Leaf %t145 -> (match %t136 with Leaf %t146 -> true | _ -> false) | _ -> (match %t135 with Node %t137 -> (match %t136 with Node %t138 -> (if (let %t139 = %t137.0 in (let %t140 = %t138.0 in ((%t134 %t139) %t140))) then (if (let %t141 = %t137.1 in (let %t142 = %t138.1 in (%t141 = %t142))) then (let %t143 = %t137.2 in (let %t144 = %t138.2 in ((%t134 %t143) %t144))) else false) else false) | _ -> false) | _ -> false))) in ((%t134 %t132) %t133)))) else false) then ((%t123 %t127) %t129) else false)))) in ((%t123 %t121) %t122))))) in (let %t120 = (let %t119 = (count (let %t111 = {(ref 5)} in (let %t110 = {(ref 5)} in (let %t112 = %t110 in (let %t113 = %t111 in (let rec %t114 %t115 = (fun %t116 -> (let %t117 = !%t115.0 in (let %t118 = !%t116.0 in (%t117 = %t118)))) in ((%t114 %t112) %t113))))))) in (let %t109 = (let %t108 = (count (let %t98 = {1; 2} in (let %t97 = {1; 2} in (let %t99 = %t97 in (let %t100 = %t98 in (let rec %t101 %t102 = (fun %t103 -> (if (let %t104 = %t102.0 in (let %t105 = %t103.0 in (%t104 = %t105))) then (let %t106 = %t102.1 in (let %t107 = %t103.1 in (%t106 = %t107))) else false)) in ((%t101 %t99) %t100))))))) in (let %t96 = (let %t95 = (count (let %t80 = t1 in (let %t81 = t3 in (if (let rec %t82 %t83 = (fun %t84 -> (match %t83 with Leaf %t93 -> (match %t84 with Leaf %t94 -> true | _ -> false) | _ -> (match %t83 with Node %t85 -> (match %t84 with Node %t86 -> (if (let %t87 = %t85.0 in (let %t88 = %t86.0 in ((%t82 %t87) %t88))) then (if (let %t89 = %t85.1 in (let %t90 = %t86.1 in (%t89 = %t90))) then (let %t91 = %t85.2 in (let %t92 = %t86.2 in ((%t82 %t91) %t92))) else false) else false) | _ -> false) | _ -> false))) in ((%t82 %t80) %t81)) then false else true)))) in (let %t79 = (let %t78 = (count (let %t63 = t1 in (let %t64 = t2 in (let rec %t65 %t66 = (fun %t67 -> (match %t66 with Leaf %t76 -> (match %t67 with Leaf %t77 -> true | _ -> false) | _ -> (match %t66 with Node %t68 -> (match %t67 with Node %t69 -> (if (let %t70 = %t68.0 in (let %t71 = %t69.0 in ((%t65 %t70) %t71))) then (if (let %t72 = %t68.1 in (let %t73 = %t69.1 in (%t72 = %t73))) then (let %t74 = %t68.2 in (let %t75 = %t69.2 in ((%t65 %t74) %t75))) else false) else false) | _ -> false) | _ -> false))) in ((%t65 %t63) %t64))))) in (let %t62 = (let %t61 = (count (let %t52 = None in (let %t53 = (Some 1) in (if (let rec %t54 %t55 = (fun %t56 -> (match %t55 with None %t59 -> (match %t56 with None %t60 -> true | _ -> false) | _ -> (match %t55 with Some %t57 -> (match %t56 with Some %t58 -> (%t57 = %t58) | _ -> false) | _ -> false))) in ((%t54 %t52) %t53)) then false else true)))) in (let %t51 = (let %t50 = (count (let %t34 = (Some (4 :: [])) in (let %t35 = (Some (4 :: [])) in (let rec %t36 %t37 = (fun %t38 -> (match %t37 with None %t48 -> (match %t38 with None %t49 -> true | _ -> false) | _ -> (match %t37 with Some %t39 -> (match %t38 with Some %t40 -> (let rec %t41 %t42 = (fun %t43 -> (match %t42 with [] -> (match %t43 with [] -> true | _ :: _ -> false) | %t44 :: %t45 -> (match %t43 with [] -> false | %t46 :: %t47 -> (if (%t44 = %t46) then ((%t41 %t45) %t47) else false)))) in ((%t41 %t39) %t40)) | _ -> false) | _ -> false))) in ((%t36 %t34) %t35))))) in (let %t33 = (let %t32 = (count true) in (let %t25 = (let %t24 = (count (let %t15 = (1 :: (2 :: [])) in (let %t16 = (1 :: (2 :: (3 :: []))) in (if (let rec %t17 %t18 = (fun %t19 -> (match %t18 with [] -> (match %t19 with [] -> true | _ :: _ -> false) | %t20 :: %t21 -> (match %t19 with [] -> false | %t22 :: %t23 -> (if (%t20 = %t22) then ((%t17 %t21) %t23) else false)))) in ((%t17 %t15) %t16)) then false else true)))) in (let %t14 = (count (let %t5 = (1 :: (2 :: (3 :: []))) in (let %t6 = (1 :: (2 :: (3 :: []))) in (let rec %t7 %t8 = (fun %t9 -> (match %t8 with [] -> (match %t9 with [] -> true | _ :: _ -> false) | %t10 :: %t11 -> (match %t9 with [] -> false | %t12 :: %t13 -> (if (%t10 = %t12) then ((%t7 %t11) %t13) else false)))) in ((%t7 %t5) %t6))))) in (let %r = (%t14 + %t24) in %r))) in (let %r = (%t25 + 1) in %r))) in (let %r = (%t33 + %t50) in %r))) in (let %r = (%t51 + %t61) in %r))) in (let %r = (%t62 + %t78) in %r))) in (let %r = (%t79 + %t95) in %r))) in (let %r = (%t96 + 1) in %r))) in (let %r = (%t109 + %t119) in %r))) in (let %r = (%t120 + %t147) in %r)))))) in result)))
+[exit 0]
+
+$ diva ocaml hints equality.ml
+k#0 : 3
+k#0 : 1
+k#0 : 0
+b#4 : false
+b#4 : true
+b#4 : bool
+%t124#16 : [{1; Leaf}]
+$%t123#15 : false
+%t125#17 : [{1; Node {Leaf; 0; Leaf}}]
+%t135#29 : Leaf
+$%t134#28 : false
+%t136#30 : Node {Leaf; 0; Leaf}
+!0 : 5
+!1 : 5
+%t115#47 : {ref !1}
+$%t114#46 : true
+%t116#48 : {ref !0}
+%t102#57 : {1; 2}
+$%t101#56 : true
+%t103#58 : {1; 2}
+%t83#67 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+$%t82#66 : bool
+%t84#68 : Leaf | Node {Leaf; [1, 3]; Node {Leaf; [2, 3]; Leaf | Node ...} | Leaf}
+%t66#83 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+$%t65#82 : bool
+%t67#84 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+%t55#101 : None
+$%t54#100 : false
+%t56#102 : Some 1
+%t37#111 : Some [4]
+$%t36#110 : bool
+%t38#112 : Some [4]
+%t42#118 : list of 4 (length [0, 1])
+$%t41#117 : bool
+%t43#119 : list of 4 (length [0, 1])
+%t18#137 : list of [1, 2] (length [0, 2])
+$%t17#136 : bool
+%t19#138 : list of [1, 3] (length [0, 3])
+%t8#149 : list of [1, 3] (length [0, 3])
+$%t7#148 : bool
+%t9#150 : list of [1, 3] (length [0, 3])
+[exit 0]
+
+$ diva ocaml cert --check equality.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean equality.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
