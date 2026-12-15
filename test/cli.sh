@@ -26,7 +26,8 @@
 # command is run as `diva c CMD`: they are read by clang and the C frontend. Those in
 # `test/rust/` are files `<name>.rs`, and every command is run as `diva rust CMD`, with
 # `print` too: they are read by the Rust frontend. Those in `test/go/` are files
-# `<name>.go`, and every command is run as `diva go CMD`, with `print` too. Then
+# `<name>.go`, and every command is run as `diva go CMD`, with `print` too. If the folder
+# has a `go.mod`, each command gets it instead of the file. Then
 # `test/diff.sh` runs the programs of `test/diff/` under OCaml and under DIVA, and
 # compares their results, and `test/cdiff.sh` compares the programs of `test/c/` under clang
 # and UBSan with `diva c run`, and `test/rdiff.sh` compares the programs of `test/rust/`
@@ -84,6 +85,7 @@ outputs() {
   if [ -f "$(dirname "$1")/compile_commands.json" ]; then files=(compile_commands.json); fi
   if [ -f "$(dirname "$1")/dune" ]; then files=(dune); fi
   if [ -f "$(dirname "$1")/Cargo.toml" ]; then files=(Cargo.toml); fi
+  if [ -f "$(dirname "$1")/go.mod" ]; then files=(go.mod); fi
   for command in "${all[@]}"; do
     command="$2$command"
     echo "\$ diva $command ${files[*]}"
@@ -132,8 +134,10 @@ one() {
   if [ "$prefix" = "c " ]; then cp "$dir"/*.c "$dir"/*.h "$dir"/*.json "$work" 2>/dev/null; fi
   if [ "$prefix" = "ocaml " ]; then cp "$dir"/*.ml "$dir"/*.mli "$dir"/dune "$dir"/dune-project "$work" 2>/dev/null; fi
   if [ "$prefix" = "rust " ]; then cp "$dir"/*.rs "$dir"/Cargo.toml "$work" 2>/dev/null; fi
+  if [ "$prefix" = "go " ]; then cp "$dir"/*.go "$dir"/go.mod "$work" 2>/dev/null; fi
   cp "$dir"/commands "$dir"/*.sh "$dir"/*.rs "$work" 2>/dev/null
-  # the subfolders: the libraries of a dune project, or the modules of a crate
+  # the subfolders: the libraries of a dune project, the modules of a crate, or the
+  # packages of a Go module
   for d in "$dir"/*/; do if [ -d "$d" ]; then cp -r "$d" "$work"; fi; done
   outputs "$work/$(basename "$test")" "$prefix" >"$work/$(basename "${test%.*}").out"
   # the build folder that `dune describe` creates

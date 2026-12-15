@@ -1,0 +1,125 @@
+$ diva go run go.mod
+10
+[exit 0]
+
+$ diva go print go.mod
+(let mathx.Calls = (ref 0) in (let mathx.Add = (fun a -> (fun b -> (let %requires = (assert (a >= 0)) in (let %requires = (assert (b >= 0)) in (let _ = (mathx.Calls := (let %r = (!mathx.Calls + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let %r = (a + b) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))))) in (let twice = (fun x -> (let %r = (2 * x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let total = 0 in (let i = 0 in (let %k = (fun total -> (fun i -> (let _ = (mathx.Calls := (let %r = (!mathx.Calls + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (if (total > 100) then (let _ = (assert false) in ()) else (let %r = (total + !mathx.Calls) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))) in (let rec %loop total = (fun i -> (if (i < 3) then (let total = ((mathx.Add total) (twice i)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop total) i))) else ((%k total) i))) in ((%loop total) i))))))))
+[exit 0]
+
+$ diva go analyze go.mod
+project.go:16:16-30: `mathx.Calls + 1`: may overflow 64-bit integers (result: [1, 9223372036854775808])
+   16 | 	mathx.Calls = mathx.Calls + 1
+      | 	              ^^^^^^^^^^^^^^^
+project.go:18:3-18: `panic("too big")` may fail
+   18 | 		panic("too big")
+      | 		^^^^^^^^^^^^^^^^
+project.go:20:10-28: `total + mathx.Calls`: may overflow 64-bit integers (result: [0, 9223372036854775907])
+   20 | 	os.Exit(total + mathx.Calls)
+      | 	        ^^^^^^^^^^^^^^^^^^^
+mathx/ops.go:15:10-18: `Calls + 1`: may overflow 64-bit integers (result: [1, 9223372036854775808]) (in the call `mathx.Add(total, twice(i))`)
+   15 | 	Calls = Calls + 1
+      | 	        ^^^^^^^^^
+mathx/ops.go:16:9-13: `a + b`: may overflow 64-bit integers (result: [0, 9223372036854775811]) (in the call `mathx.Add(total, twice(i))`)
+   16 | 	return a + b
+      | 	       ^^^^^
+project.go:13:2-15:2: `for i := 0; i < 3; i++ { total = mathx.Add(total, twice(i...`: the function called may fail
+   13 | 	for i := 0; i < 3; i++ {
+      | 	^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go opt go.mod
+(let mathx.Calls = (ref 0) in (let mathx.Add = (fun a -> (fun b -> (let %requires = (assert (a >= 0)) in (let %requires = (assert (b >= 0)) in (let _ = (mathx.Calls := (let %r = (!mathx.Calls + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let %r = (a + b) in (let _ = (assert (%r <= 9223372036854775807)) in %r))))))) in (let twice = (fun x -> (let %r = (2 * x) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let %k = (fun total -> (fun i -> (let _ = (mathx.Calls := (let %r = (!mathx.Calls + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (if (total > 100) then (let _ = (assert false) in ()) else (let %r = (total + !mathx.Calls) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))) in (let rec %loop total = (fun i -> (if (i < 3) then (let total = ((mathx.Add total) (twice i)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then true else false)) in %r)) in ((%loop total) i))) else ((%k total) i))) in ((%loop 0) 0))))))
+[exit 0]
+
+$ diva go hints go.mod
+!0 : [0, 9223372036854775807]
+a#1 : [0, 9223372036854775807]
+b#2 : [0, 4]
+x#8 : [0, 2]
+total#13 : [0, 9223372036854775807]
+i#14 : 3
+total#21 : [0, 9223372036854775807]
+$%loop#20 : [0, 9223372036854775807]
+i#22 : [0, 3]
+[exit 0]
+
+$ diva go cert --check go.mod
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean go.mod
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`mathx.Add` may fail, or break a `requires` or a loop invariant
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 9223372036854775807
+  0 ≤ a ≤ 9223372036854775807
+where
+ a := a₁
+ b := b₂
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ c ≤ 9223372036854775807
+  0 ≤ b ≤ 9223372036854775807
+  b + c ≥ 9223372036854775808
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := «mathx.Calls₀»
+ b := a₁
+ c := b₂
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 9223372036854775807
+  0 ≤ a ≤ 9223372036854775807
+  a + b ≥ -9223372036854775808
+where
+ a := a₁
+ b := b₂
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ c ≤ 9223372036854775807
+  0 ≤ b ≤ 9223372036854775807
+  b + c ≥ 9223372036854775808
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := «mathx.Calls₀»
+ b := a₁
+ c := b₂
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 2
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝²
+ b := x✝¹
+ c := x✝
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  3 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝²
+ b := x✝¹
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  101 ≤ a ≤ 9223372036854775807
+where
+ a := x✝²
+ b := x✝¹
+ c := x✝
+prove.lean:57:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 100
+where
+ a := x✝²
+ b := x✝¹
+ c := x✝
+[exit 1]
+

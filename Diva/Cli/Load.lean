@@ -70,14 +70,14 @@ def readCompileCommands (db : String) : IO (List CFile) := do
   files.mapM fun f => return { f with path := ← relativePath f.path }
 
 /-- The file that describes the project given as argument, if one is given: in C, a
-    `compile_commands.json`, in OCaml, the `dune` file of an executable, and in Rust, a
-    `Cargo.toml`. A folder stands for this file in it. -/
+    `compile_commands.json`, in OCaml, the `dune` file of an executable, in Rust, a
+    `Cargo.toml`, and in Go, a `go.mod`. A folder stands for this file in it. -/
 def projectFile (l : Lang) (p : Parsed) : IO (Option System.FilePath) := do
   let some name := (match l with
     | .c => some "compile_commands.json"
     | .ocaml => some "dune"
     | .rust => some "Cargo.toml"
-    | .go => none
+    | .go => some "go.mod"
     | .diva => none) | return none
   let path : System.FilePath := p.positionalArg! "file" |>.as! String
   let file := if ← path.isDir then path / name else path
@@ -290,17 +290,26 @@ def rustCrate (p : Parsed) : IO RustCrate := do
   let files ← (strings "files").mapM relativePath
   return { files, entries := strings "entries", library }
 
+/-- The files of the Go module given as argument (`projectFile`), as the Go frontend reads
+    them: the package `main` and the packages of the module that it imports. -/
+def goFiles (mod : System.FilePath) : IO (List String) := do
+  let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := #["--files", mod.toString] }
+  if out.exitCode != 0 then frontendExit out.stderr
+  match Sexp.parse out.stdout with
+  | .ok (.list (_ :: files)) => (files.filterMap Sexp.name?).mapM relativePath
+  | _ => throw (IO.userError "the Go frontend gives no list of files")
+
 /-- The files of the program: the file given as argument, then the other files given
     after it. The file given may describe a project (`projectFile`), which gives the
     files. In OCaml, each `.ml` file comes with its `.mli` file (`ocamlFiles`). In C, each
     `.c` file comes with its header (`cFiles`). In Rust, the files are those of the crate
-    (`rustCrate`). -/
+    (`rustCrate`). In Go, they are those of the module (`goFiles`). -/
 def paths (l : Lang) (p : Parsed) : IO (List String) := do
   match l with
   | .c => return (← cFiles p).map (·.path)
   | .ocaml => return (← ocamlFiles p).map (·.path)
   | .rust => return (← rustCrate p).files
-  | .go => pure ()
+  | .go => if let some mod ← projectFile .go p then return ← goFiles mod
   | .diva => pure ()
   return argPaths p
 
@@ -407,7 +416,8 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap :=
   let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
-/-- The Go program of the file `path`, translated by the Go frontend (`frontend/go`). With
+/-- The Go program of the file or module `path`, translated by the Go frontend
+    (`frontend/go`). With
     `wrap`, an integer that overflows wraps around, as in Go (`--wrap`). -/
 def goReader (path : String) (wrap := false) : IO (Except String (Reader × List TypeHint)) := do
   let flags := if wrap then #["--wrap"] else #[]
@@ -428,14 +438,19 @@ def rustReader (paths : List String) (conversion := false) :
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
-    DIVA's parser gives no types. Only C and OCaml programs may have several files.
+    DIVA's parser gives no types. Only C, OCaml, Rust and Go programs may have several files.
     clang also looks for headers in the folders `dirs`. -/
 def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String := []) :
     IO (Except String (Reader × List TypeHint)) := do
   match l, paths with
   | .diva, [_] => return .ok (parseItemsLoc, [])
   | .rust, _ => rustReader paths (p.hasFlag "conversion-check")
-  | .go, [path] => goReader path (p.hasFlag "wrap")
+  | .go, paths =>
+    -- a module: the frontend reads its files again (`goFiles`)
+    match ← projectFile .go p, paths with
+    | some mod, _ => goReader mod.toString (p.hasFlag "wrap")
+    | none, [path] => goReader path (p.hasFlag "wrap")
+    | none, _ => return .error "a Go program is one file, or a module given by its folder or its `go.mod`\n"
   | .ocaml, _ =>
     -- in a dune project, the first file is the main module: the others may not all be
     -- needed. The files keep their library, in the same order (`ocamlFiles`).

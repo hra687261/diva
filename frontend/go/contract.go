@@ -18,40 +18,51 @@ import (
 // resultName is the name in DIVA of the result of a function, in its contract.
 const resultName = "%result"
 
-// clause is a line `//@ KIND e`. `start` is the byte of the file where `e` starts.
+// clause is a line `//@ KIND e` of the file `file`. `start` is the byte of the file where
+// `e` starts.
 type clause struct {
 	kind  string
 	text  string
 	start int
+	file  *token.File
 }
 
-// annotations is the comments with a line `//@`, by the line of their last comment.
-func annotations(fset *token.FileSet, file *ast.File) map[int]*ast.CommentGroup {
-	groups := map[int]*ast.CommentGroup{}
+// annotations adds the comments of `file` with a line `//@` to `annots`.
+func (t *translator) annotations(file *ast.File) {
 	for _, g := range file.Comments {
 		for _, c := range g.List {
 			if strings.HasPrefix(c.Text, "//@") {
-				groups[fset.Position(g.End()).Line] = g
+				t.annots[t.lineOf(g.End())] = g
 				break
 			}
 		}
 	}
-	return groups
+}
+
+// line is a line of a file.
+type line struct {
+	file *token.File
+	n    int
+}
+
+// lineOf is the line of the position `p`.
+func (t *translator) lineOf(p token.Pos) line {
+	return line{t.fset.File(p), t.fset.Position(p).Line}
 }
 
 // checkAnnotations stops at the first line `//@` that is neither before a function nor
 // before a loop.
 func (t *translator) checkAnnotations() {
-	var lines []int
-	for line := range t.annots {
-		if !t.annotUsed[t.annots[line]] {
-			lines = append(lines, line)
+	var first *ast.CommentGroup
+	for _, g := range t.annots {
+		if !t.annotUsed[g] && (first == nil || g.Pos() < first.Pos()) {
+			first = g
 		}
 	}
-	if len(lines) == 0 {
+	if first == nil {
 		return
 	}
-	for _, c := range t.annots[slices.Min(lines)].List {
+	for _, c := range first.List {
 		if strings.HasPrefix(c.Text, "//@") {
 			panic(unsupportedError{c.Pos(), "a line `//@` must be just before a function (`requires`, `ensures`) or a loop (`invariant`)"})
 		}
@@ -76,7 +87,7 @@ func (t *translator) clauses(doc *ast.CommentGroup, kinds ...string) []clause {
 		if !slices.Contains(kinds, kind) {
 			unsupported(c, "this line `//@` here (only `"+strings.Join(kinds, "`, `")+"`)")
 		}
-		cs = append(cs, clause{kind, e, at + len(kind) + 1})
+		cs = append(cs, clause{kind, e, at + len(kind) + 1, t.fset.File(c.Slash)})
 	}
 	return cs
 }
@@ -84,7 +95,8 @@ func (t *translator) clauses(doc *ast.CommentGroup, kinds ...string) []clause {
 // clauseTerm is the bytes of the expression of the clause `c`, and its term. `r` gives
 // the names.
 func (t *translator) clauseTerm(c clause, r termReader) (int, int, string) {
-	r.file = t.tokFile
+	r.file = c.file
+	r.base = t.base[c.file]
 	r.start = c.start
 	// the expression is parsed alone: its byte `i` is the byte `c.start + i` of the file
 	r.local = token.NewFileSet()
@@ -134,11 +146,12 @@ func (f *function) contract(d *ast.FuncDecl, params map[string]types.Object, nam
 // invariants is the terms of the lines `//@ invariant e` just before the loop `s`, whose
 // body is `body`. They may name the locals in scope at the start of `body`.
 func (f *function) invariants(s ast.Node, body *ast.BlockStmt) []string {
-	g := f.annots[f.fset.Position(s.Pos()).Line-1]
+	at := f.lineOf(s.Pos())
+	g := f.annots[line{at.file, at.n - 1}]
 	if g == nil {
 		return nil
 	}
-	scope := f.pkg.Scope().Innermost(body.Pos())
+	scope := f.info.Defs[f.decl.Name].Pkg().Scope().Innermost(body.Pos())
 	lookup := func(x string) (string, types.Type, bool) {
 		_, obj := scope.LookupParent(x, body.Pos())
 		n, ok := f.names[obj]
@@ -172,7 +185,9 @@ func (f *function) loopTypes(n ast.Node, name string, vars []types.Object) strin
 type termReader struct {
 	file  *token.File
 	local *token.FileSet
-	start int
+	// the byte of the program where the file starts, and that of the file where the
+	// expression starts
+	base, start int
 	// the name in DIVA and the type of each name
 	names func(string) (string, types.Type, bool)
 	// the type of the result, for an `ensures`
@@ -182,14 +197,14 @@ type termReader struct {
 	ensures bool
 }
 
-// offset is the byte of the file at the position `p` of the expression.
+// offset is the byte of the program at the position `p` of the expression.
 func (r *termReader) offset(p token.Pos) int {
-	return r.start + r.local.Position(p).Offset
+	return r.base + r.start + r.local.Position(p).Offset
 }
 
 // fail stops at the node `n` of the expression, with the message `msg`.
 func (r *termReader) fail(n ast.Node, msg string) {
-	panic(unsupportedError{r.file.Pos(r.offset(n.Pos())), msg})
+	panic(unsupportedError{r.file.Pos(r.offset(n.Pos()) - r.base), msg})
 }
 
 // place is the term of `e`, a name or a field (`p.X`), and its Go type.

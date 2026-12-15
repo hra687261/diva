@@ -1,13 +1,24 @@
 // The Go frontend of DIVA (trusted). `go-frontend FILE.go` type-checks a Go file and
-// prints it as S-expressions for `Diva/Frontend/Sexp.lean`.
+// prints it as S-expressions for `Diva/Frontend/Sexp.lean`. `go-frontend DIR` does the same
+// for the package `main` of the module in `DIR` (or of its `go.mod`), with the packages of
+// the module that it imports (`project.go`). `go-frontend --files DIR` prints their files.
+//
+//   - A function or a global variable `X` of the package `p/q` of the module is `p/q.X`.
 //
 //   - An assignment `x = v` is `let x = v in ...`, as in the C frontend.
+//
 //   - The code after an `if` or a loop is a function `%k` of the locals they assign.
+//
 //   - A loop is a recursive function `%loop` of the locals it assigns.
+//
 //   - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
+//
 //   - A global variable `x` is a ref: a read is `!x`, and `x = v` is `x := v`.
+//
 //   - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
+//
 //   - A body that is only `panic(...)` is a stub, for `diva go synth`.
+//
 //   - A contract is `//@ requires e` and `//@ ensures e` before a function, and a loop
 //     invariant is `//@ invariant e` before a `for` (`contract.go`).
 package main
@@ -16,7 +27,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"math/big"
@@ -50,11 +60,13 @@ type translator struct {
 	funcs map[*types.Func]*ast.FuncDecl
 	// the calls of each function, for the groups of recursive functions
 	calls map[*ast.FuncDecl][]*ast.FuncDecl
-	pkg   *types.Package
-	// the file, for the positions of the annotations
-	tokFile *token.File
+	// the package `main`, and the other packages, by their path in the module
+	pkg  *types.Package
+	pkgs map[*types.Package]string
+	// the byte of the program where each file starts: the files are one text
+	base map[*token.File]int
 	// the comments with a line `//@`, by the line of their last comment, and those used
-	annots    map[int]*ast.CommentGroup
+	annots    map[line]*ast.CommentGroup
 	annotUsed map[*ast.CommentGroup]bool
 	// the global variables: refs, by object, with their name
 	globals map[types.Object]string
@@ -86,9 +98,38 @@ type loopJumps struct {
 	loop      bool
 }
 
+// offset is the byte of the program at the position `p`.
+func (t *translator) offset(p token.Pos) int {
+	file := t.fset.File(p)
+	return t.base[file] + file.Offset(p)
+}
+
 // at is the bytes of the node `n`: `START STOP`.
 func (t *translator) at(n ast.Node) string {
-	return atom(t.fset.Position(n.Pos()).Offset) + " " + atom(t.fset.Position(n.End()).Offset)
+	return atom(t.offset(n.Pos())) + " " + atom(t.offset(n.End()))
+}
+
+// name is the name in DIVA of the function or global variable `obj`: `X`, or `p/q.X` in
+// the package `p/q` of the module.
+func (t *translator) name(obj types.Object) string {
+	if obj.Pkg() == nil || obj.Pkg() == t.pkg {
+		return obj.Name()
+	}
+	return t.pkgs[obj.Pkg()] + "." + obj.Name()
+}
+
+// pkgMember is the name `X` of `p.X`, if `e` is a member of an imported package `p`.
+func (t *translator) pkgMember(e ast.Expr) (*ast.Ident, bool) {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok {
+		return nil, false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return nil, false
+	}
+	_, isPkg := t.info.Uses[id].(*types.PkgName)
+	return sel.Sel, isPkg
 }
 
 // node is `(KIND START STOP args...)`.
@@ -308,6 +349,10 @@ func (f *function) expr(e ast.Expr) string {
 		}
 		unsupported(e, "this constant (only integers and booleans, for now)")
 	}
+	// a global variable of another package: its constants are above
+	if m, ok := f.pkgMember(e); ok {
+		return f.read(m)
+	}
 	switch e := e.(type) {
 	case *ast.ParenExpr:
 		return f.expr(e.X)
@@ -386,6 +431,9 @@ func (f *function) expr(e ast.Expr) string {
 // callee is the function of the file that `c` calls, if it calls one.
 func (f *function) callee(c *ast.CallExpr) *ast.FuncDecl {
 	id, ok := c.Fun.(*ast.Ident)
+	if m, isMember := f.pkgMember(c.Fun); isMember {
+		id, ok = m, true
+	}
 	if !ok {
 		return nil
 	}
@@ -415,12 +463,12 @@ func (f *function) call(c *ast.CallExpr) string {
 	}
 	d := f.callee(c)
 	if d == nil {
-		unsupported(c.Fun, "this function (only the functions of the file, for now)")
+		unsupported(c.Fun, "this function (only the functions of the program, for now)")
 	}
-	if d.Name.Name == "main" {
+	if d.Name.Name == "main" && f.info.Defs[d.Name].Pkg() == f.pkg {
 		unsupported(c, "a call of `main`")
 	}
-	code := f.varRef(c.Fun, d.Name.Name)
+	code := f.varRef(c.Fun, f.name(f.info.Defs[d.Name]))
 	if len(c.Args) == 0 {
 		return f.app(c, code, f.unit(c))
 	}
@@ -1003,6 +1051,9 @@ func (f *function) structLit(e *ast.CompositeLit, s *types.Struct) string {
 
 // root is the variable that `e`, the left side of `=`, changes: `p` for `p.X.Y`.
 func (f *function) root(e ast.Expr) (*ast.Ident, bool) {
+	if m, ok := f.pkgMember(e); ok {
+		return m, true
+	}
 	switch e := e.(type) {
 	case *ast.ParenExpr:
 		return f.root(e.X)
@@ -1029,6 +1080,9 @@ func (f *function) lvalue(e ast.Expr) *ast.Ident {
 // update is the new value of the variable `lvalue(e)` when `e` gets the value `v`:
 // `setField p i v` for `p.X`.
 func (f *function) update(e ast.Expr, v string) string {
+	if _, ok := f.pkgMember(e); ok {
+		return v
+	}
 	switch e := e.(type) {
 	case *ast.ParenExpr:
 		return f.update(e.X, v)
@@ -1150,7 +1204,7 @@ func (f *function) forLoop(s *ast.ForStmt, label types.Object, next func() strin
 				f.loopInvs = append(f.loopInvs, list(append([]string{str(name)}, invs...)...))
 			} else {
 				// `spec` puts the invariants of the loop there
-				f.bareLoops = append(f.bareLoops, atom(f.fset.Position(s.Pos()).Offset))
+				f.bareLoops = append(f.bareLoops, atom(f.offset(s.Pos())))
 			}
 			again := f.callWith(s, name, vars)
 			cont := again
@@ -1267,7 +1321,7 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 		extras = append(extras, c)
 	}
 	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.bodyInfo()...)...))
-	name := str(d.Name.Name)
+	name := str(t.name(t.info.Defs[d.Name]))
 	if head == "let" {
 		return list(append([]string{"let", name, t.lam(d, first, code)}, extras...)...), hints
 	}
@@ -1338,39 +1392,66 @@ func osPackage() *types.Package {
 	return pkg
 }
 
-type importer struct{}
+// importer gives the packages of the module checked so far, and `os`.
+type importer map[string]*types.Package
 
-func (importer) Import(path string) (*types.Package, error) {
+func (imp importer) Import(path string) (*types.Package, error) {
 	if path == "os" {
 		return osPackage(), nil
+	}
+	if p, ok := imp[path]; ok {
+		return p, nil
 	}
 	return nil, fmt.Errorf("DIVA doesn't support the package %q (only `os`, for `os.Exit`)", path)
 }
 
-// program is the S-expression of the program of the file `file`.
-func program(fset *token.FileSet, file *ast.File) string {
+// program is the S-expression of the program of the packages `srcs`, each after those it
+// imports: the package `main` is the last one.
+func program(fset *token.FileSet, srcs []*source) string {
 	info := &types.Info{
 		Types:      map[ast.Expr]types.TypeAndValue{},
 		Defs:       map[*ast.Ident]types.Object{},
 		Uses:       map[*ast.Ident]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
 	}
-	conf := types.Config{Importer: importer{}}
-	pkg, err := conf.Check(file.Name.Name, fset, []*ast.File{file}, info)
-	if err != nil {
-		if te, ok := err.(types.Error); ok {
-			panic(unsupportedError{te.Pos, te.Msg})
-		}
-		panic(unsupportedError{file.Pos(), err.Error()})
-	}
 	t := &translator{fset: fset, info: info, funcs: map[*types.Func]*ast.FuncDecl{}, calls: map[*ast.FuncDecl][]*ast.FuncDecl{},
-		pkg: pkg, tokFile: fset.File(file.Pos()), annots: annotations(fset, file), annotUsed: map[*ast.CommentGroup]bool{}}
+		pkgs: map[*types.Package]string{}, base: map[*token.File]int{}, annots: map[line]*ast.CommentGroup{},
+		annotUsed: map[*ast.CommentGroup]bool{}}
 	t.globals = map[types.Object]string{}
+	checked := importer{}
+	var files []*ast.File
+	for _, src := range srcs {
+		conf := types.Config{Importer: checked}
+		pkg, err := conf.Check(src.path, fset, src.files, info)
+		if err != nil {
+			if te, ok := err.(types.Error); ok {
+				panic(unsupportedError{te.Pos, te.Msg})
+			}
+			panic(unsupportedError{src.files[0].Pos(), err.Error()})
+		}
+		checked[src.path] = pkg
+		t.pkgs[pkg] = src.name
+		t.pkg = pkg
+		files = append(files, src.files...)
+	}
+	// the files are one text, each after the previous one, with a newline at its end
+	at := 0
+	var all []ast.Decl
+	for _, file := range files {
+		tf := fset.File(file.Pos())
+		t.base[tf] = at
+		at += tf.Size()
+		if src := sourceText[tf.Name()]; len(src) > 0 && src[len(src)-1] != '\n' {
+			at++
+		}
+		t.annotations(file)
+		all = append(all, file.Decls...)
+	}
 	// the items of the global variables
 	var vars []string
 	var decls []*ast.FuncDecl
 	var main *ast.FuncDecl
-	for _, d := range file.Decls {
+	for _, d := range all {
 		switch d := d.(type) {
 		case *ast.FuncDecl:
 			if d.Recv != nil {
@@ -1378,7 +1459,7 @@ func program(fset *token.FileSet, file *ast.File) string {
 			}
 			t.funcs[info.Defs[d.Name].(*types.Func)] = d
 			decls = append(decls, d)
-			if d.Name.Name == "main" {
+			if d.Name.Name == "main" && info.Defs[d.Name].Pkg() == t.pkg {
 				main = d
 			}
 		case *ast.GenDecl:
@@ -1444,9 +1525,9 @@ func contains(ds []*ast.FuncDecl, d *ast.FuncDecl) bool {
 
 // errorMessage is the error `msg` at `pos`, as DIVA prints its messages: `path:line:col:
 // msg`, then the line, and `^` under the column.
-func errorMessage(fset *token.FileSet, text string, pos token.Pos, msg string) string {
+func errorMessage(fset *token.FileSet, pos token.Pos, msg string) string {
 	p := fset.Position(pos)
-	lines := strings.Split(text, "\n")
+	lines := strings.Split(string(sourceText[p.Filename]), "\n")
 	line := ""
 	if p.Line >= 1 && p.Line <= len(lines) {
 		line = lines[p.Line-1]
@@ -1460,37 +1541,43 @@ func errorMessage(fset *token.FileSet, text string, pos token.Pos, msg string) s
 
 func main() {
 	args := os.Args[1:]
-	if len(args) > 0 && args[0] == "--wrap" {
-		wrap = true
+	files := false
+	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
+		switch args[0] {
+		case "--wrap":
+			wrap = true
+		case "--files":
+			files = true
+		default:
+			fail("unknown option " + args[0])
+		}
 		args = args[1:]
 	}
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: go-frontend [--wrap] FILE.go")
-		os.Exit(2)
-	}
-	path := args[0]
-	text, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fail("usage: go-frontend [--wrap] [--files] FILE.go|DIR|go.mod")
 	}
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, path, text, parser.SkipObjectResolution|parser.ParseComments)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
-	}
 	defer func() {
 		if r := recover(); r != nil {
 			u, ok := r.(unsupportedError)
 			if !ok {
 				panic(r)
 			}
-			fmt.Fprintln(os.Stderr, errorMessage(fset, string(text), u.pos, u.msg))
-			os.Exit(2)
+			fail(errorMessage(fset, u.pos, u.msg))
 		}
 	}()
-	fmt.Println(program(fset, file))
+	srcs := load(fset, args[0])
+	if files {
+		paths := []string{"files"}
+		for _, src := range srcs {
+			for _, f := range src.files {
+				paths = append(paths, str(fset.File(f.Pos()).Name()))
+			}
+		}
+		fmt.Println(list(paths...))
+		return
+	}
+	fmt.Println(program(fset, srcs))
 }
 
 // ends is true if the statement `s` always ends its code: it returns, jumps, or stops the
@@ -1591,7 +1678,7 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 			f.loopInvs = append(f.loopInvs, list(append([]string{str(name)}, invs...)...))
 		} else {
 			// `spec` puts the invariants of the loop there
-			f.bareLoops = append(f.bareLoops, atom(f.fset.Position(s.Pos()).Offset))
+			f.bareLoops = append(f.bareLoops, atom(f.offset(s.Pos())))
 		}
 		i := f.varRef(s, counter)
 		// `%i + 1` doesn't overflow: `%i < %n`
@@ -1686,9 +1773,9 @@ func (t *translator) globalVars(d *ast.GenDecl) []string {
 				}
 				v = f.expr(s.Values[i])
 			}
-			t.globals[obj] = id.Name
+			t.globals[obj] = t.name(obj)
 			info := list("info", list("result", list("ref", machineType(id, obj.Type()))))
-			items = append(items, list("let", str(id.Name), t.node("ref", s, v), info))
+			items = append(items, list("let", str(t.name(obj)), t.node("ref", s, v), info))
 		}
 	}
 	return items
