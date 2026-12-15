@@ -555,7 +555,9 @@ make test-update -j4  # the same, and rewrite the expected outputs
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.
-- Go: structs, slices, pointers, methods and strings.
+- Go: `append(s, t...)`, `copy`, pointers, methods and strings. `analyze` doesn't relate the
+  offset and the length of a slice to the length of its array, so it may report reads past
+  the array.
 - New frontends: Python (dicts, objects), C++ (records, from
   the C frontend), TypeScript (records, floats), Ada (records, from libadalang's AST).
 - Verify/Analyze programs using multiple languages.

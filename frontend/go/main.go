@@ -14,6 +14,10 @@
 //
 //   - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
 //
+//   - A slice is a record: its array, the offset of its first element in the array, its
+//     length and its capacity. `s[a:b]` shares the array of `s`. `append` writes in this
+//     array if the capacity allows, else in a new array of twice the capacity.
+//
 //   - A global variable `x` is a ref: a read is `!x`, and `x = v` is `x := v`.
 //
 //   - `panic(...)` fails. `os.Exit(e)` in `main` gives `e`.
@@ -363,9 +367,14 @@ func (f *function) expr(e ast.Expr) string {
 		}
 		return f.read(e)
 	case *ast.IndexExpr:
-		if _, _, ok := seqType(f.info.Types[e.X].Type); ok {
-			return f.node("get", e, f.seq(e.X), f.expr(e.Index))
+		if _, isArray, ok := seqType(f.info.Types[e.X].Type); ok {
+			if isArray {
+				return f.node("get", e, f.seq(e.X), f.expr(e.Index))
+			}
+			return f.element(e, e, func(a, j string) string { return f.node("get", e, a, j) })
 		}
+	case *ast.SliceExpr:
+		return f.sliceExpr(e)
 	case *ast.UnaryExpr:
 		a := f.expr(e.X)
 		switch e.Op {
@@ -397,20 +406,22 @@ func (f *function) expr(e ast.Expr) string {
 		}
 		unsupported(e, "this operator (for now)")
 	case *ast.CallExpr:
-		// `len(s)` of a slice. The length of an array is a constant.
-		if f.isBuiltin(e, "len") {
-			if _, _, ok := seqType(f.info.Types[e.Args[0]].Type); ok {
-				return f.node("len", e, f.seq(e.Args[0]))
+		// `len(s)` and `cap(s)` of a slice. Those of an array are constants.
+		if f.isBuiltin(e, "len") || f.isBuiltin(e, "cap") {
+			if _, isArray, ok := seqType(f.info.Types[e.Args[0]].Type); ok && !isArray {
+				i := sliceLen
+				if f.isBuiltin(e, "cap") {
+					i = sliceCap
+				}
+				return f.node("field", e, atom(i), f.seq(e.Args[0]))
 			}
-			unsupported(e, "`len` of this (only of an array or a slice, for now)")
+			unsupported(e, "this call (only on an array or a slice, for now)")
 		}
-		// `make([]T, n)`: `n` zeros
 		if f.isBuiltin(e, "make") {
-			elem, _, ok := seqType(tv.Type)
-			if !ok || len(e.Args) != 2 {
-				unsupported(e, "this `make` (only `make([]T, n)`, for now)")
-			}
-			return f.alloc(e, f.expr(e.Args[1]), elem)
+			return f.makeSlice(e, tv.Type)
+		}
+		if f.isBuiltin(e, "append") {
+			return f.appendSlice(e)
 		}
 		return f.call(e)
 	case *ast.CompositeLit:
@@ -916,11 +927,11 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	}
 	// an array of `n` zeros. A slice without a value (`nil`) has no elements.
 	if elem, isArray, ok := seqType(ty); ok {
-		length := int64(0)
-		if isArray {
-			length = ty.Underlying().(*types.Array).Len()
+		if !isArray {
+			zero := f.node("int", n, "0")
+			return f.record(n, []string{f.alloc(n, zero, elem), zero, zero, zero})
 		}
-		return f.alloc(n, f.node("int", n, atom(length)), elem)
+		return f.alloc(n, f.node("int", n, atom(ty.Underlying().(*types.Array).Len())), elem)
 	}
 	unsupported(n, "this type (only integers, `bool`, structs, arrays and slices, for now)")
 	return ""
@@ -933,6 +944,176 @@ func (f *function) alloc(n ast.Node, length string, elem types.Type) string {
 		unsupported(n, "an array of arrays (for now)")
 	}
 	return f.node("alloc", n, length, f.zero(n, elem))
+}
+
+// The fields of a slice.
+const (
+	sliceArray = iota
+	sliceOffset
+	sliceLen
+	sliceCap
+)
+
+// sliceField is the field `i` of the slice `s`: `sliceArray`, ...
+func (t *translator) sliceField(n ast.Node, s string, i int) string {
+	return t.node("field", n, atom(i), s)
+}
+
+// and is `a && b`.
+func (t *translator) and(n ast.Node, a, b string) string {
+	return t.ite(n, a, b, t.node("bool", n, "false"))
+}
+
+// check is `assert c`, then `body`. Go panics if `c` is false.
+func (t *translator) check(n ast.Node, c, body string) string {
+	return t.letin(n, "_", t.node("assert", n, c), body)
+}
+
+// element is `body(a, j)` for the element `x[i]` of the slice `x`: `a` is the array of `x`,
+// and `j` the index of the element in `a`. `x` and `i` are computed once. Go panics unless
+// `0 <= i < len(x)`.
+func (f *function) element(n ast.Node, ix *ast.IndexExpr, body func(a, j string) string) string {
+	s, i := f.fresh("%s"), f.fresh("%i")
+	sv, iv := f.varRef(ix.X, s), f.varRef(ix.Index, i)
+	inside := f.and(ix, f.binop(ix, "le", f.node("int", ix, "0"), iv), f.binop(ix, "lt", iv, f.sliceField(ix, sv, sliceLen)))
+	code := body(f.sliceField(ix, sv, sliceArray), f.binop(ix, "add", f.sliceField(ix, sv, sliceOffset), iv))
+	return f.letin(n, s, f.seq(ix.X), f.letin(n, i, f.expr(ix.Index), f.check(ix, inside, code)))
+}
+
+// sliceExpr is `x[lo:hi:max]`, of the slice or the array `x`: a slice that shares the array
+// of `x`. A bound left out is `0`, `len(x)` or `cap(x)`. Go panics unless
+// `0 <= lo <= hi <= max <= cap(x)`.
+func (f *function) sliceExpr(e *ast.SliceExpr) string {
+	ty := f.info.Types[e.X].Type
+	_, isArray, ok := seqType(ty)
+	if !ok {
+		unsupported(e, "this slice expression (only of an array or a slice, for now)")
+	}
+	x := f.fresh("%s")
+	xv := f.varRef(e.X, x)
+	var arr, off, length, capacity string
+	if isArray {
+		arr, off = xv, f.node("int", e, "0")
+		length = f.node("int", e, atom(ty.Underlying().(*types.Array).Len()))
+		capacity = length
+	} else {
+		arr, off = f.sliceField(e, xv, sliceArray), f.sliceField(e, xv, sliceOffset)
+		length, capacity = f.sliceField(e, xv, sliceLen), f.sliceField(e, xv, sliceCap)
+	}
+	// the bounds of the text go to new names, in the order of the text
+	var names, values []string
+	bound := func(b ast.Expr, missing string) string {
+		if b == nil {
+			return missing
+		}
+		y := f.fresh("%b")
+		names = append(names, y)
+		values = append(values, f.expr(b))
+		return f.varRef(b, y)
+	}
+	lo := bound(e.Low, f.node("int", e, "0"))
+	hi := bound(e.High, length)
+	limit := bound(e.Max, capacity)
+	le := func(a, b string) string { return f.binop(e, "le", a, b) }
+	// the checks that don't always hold
+	var conds []string
+	if e.Low != nil {
+		conds = append(conds, le(f.node("int", e, "0"), lo))
+	}
+	if e.Low != nil || e.High != nil {
+		conds = append(conds, le(lo, hi))
+	}
+	if e.High != nil || e.Max != nil {
+		conds = append(conds, le(hi, limit))
+	}
+	if e.Max != nil {
+		conds = append(conds, le(limit, capacity))
+	}
+	sub := func(a string) string { return f.binop(e, "sub", a, lo) }
+	code := f.record(e, []string{arr, off, hi, limit})
+	if e.Low != nil {
+		code = f.record(e, []string{arr, f.binop(e, "add", off, lo), sub(hi), sub(limit)})
+	}
+	if len(conds) > 0 {
+		c := conds[len(conds)-1]
+		for i := len(conds) - 2; i >= 0; i-- {
+			c = f.and(e, conds[i], c)
+		}
+		code = f.check(e, c, code)
+	}
+	for i := len(names) - 1; i >= 0; i-- {
+		code = f.letin(e, names[i], values[i], code)
+	}
+	return f.letin(e, x, f.seq(e.X), code)
+}
+
+// makeSlice is `make([]T, n)` or `make([]T, n, c)`: a slice of `n` zeros, in a new array of
+// `c` zeros. Go panics unless `0 <= n <= c`.
+func (f *function) makeSlice(e *ast.CallExpr, ty types.Type) string {
+	elem, isArray, ok := seqType(ty)
+	if !ok || isArray {
+		unsupported(e, "this `make` (only of a slice, for now)")
+	}
+	zero := f.node("int", e, "0")
+	n := f.fresh("%n")
+	nv := f.varRef(e.Args[1], n)
+	if len(e.Args) == 2 {
+		return f.letin(e, n, f.expr(e.Args[1]), f.record(e, []string{f.alloc(e, nv, elem), zero, nv, nv}))
+	}
+	c := f.fresh("%c")
+	cv := f.varRef(e.Args[2], c)
+	inside := f.and(e, f.binop(e, "le", zero, nv), f.binop(e, "le", nv, cv))
+	code := f.check(e, inside, f.record(e, []string{f.alloc(e, cv, elem), zero, nv, cv}))
+	return f.letin(e, n, f.expr(e.Args[1]), f.letin(e, c, f.expr(e.Args[2]), code))
+}
+
+// appendSlice is `append(s, v1, ..., vk)`: `s` with the values `v1`, ..., `vk` after its
+// elements. They are written in the array of `s` if its capacity allows. Else the elements
+// of `s` are copied first into a new array, of twice the capacity of `s`, or of the new
+// length if it is more.
+func (f *function) appendSlice(e *ast.CallExpr) string {
+	if e.Ellipsis.IsValid() {
+		unsupported(e, "`append(s, t...)` (for now)")
+	}
+	if len(e.Args) == 1 {
+		return f.expr(e.Args[0])
+	}
+	elem, _, _ := seqType(f.info.Types[e].Type)
+	num := func(i int) string { return f.node("int", e, atom(i)) }
+	field := func(s string, i int) string { return f.sliceField(e, f.varRef(e, s), i) }
+	s := f.fresh("%s")
+	sv := f.varRef(e, s)
+	// the values, computed after `s`
+	var names, values []string
+	for _, a := range e.Args[1:] {
+		names = append(names, f.fresh("%v"))
+		values = append(values, f.expr(a))
+	}
+	n := f.fresh("%n")
+	nv := f.varRef(e, n)
+	// the new array of capacity `%c`, with the elements of `s`, copied by `%copy`
+	c, a, j, loop := f.fresh("%c"), f.fresh("%a"), f.fresh("%j"), f.fresh("%copy")
+	cv, av, jv := f.varRef(e, c), f.varRef(e, a), f.varRef(e, j)
+	twice := f.binop(e, "mul", num(2), field(s, sliceCap))
+	next := f.app(e, f.varRef(e, loop), f.binop(e, "add", jv, num(1)))
+	set := f.node("set", e, av, jv, f.node("get", e, field(s, sliceArray), f.binop(e, "add", field(s, sliceOffset), jv)))
+	step := f.ite(e, f.binop(e, "lt", jv, field(s, sliceLen)), f.letin(e, "_", set, next), f.unit(e))
+	grown := f.letin(e, "_", f.app(e, f.varRef(e, loop), num(0)), f.record(e, []string{av, num(0), field(s, sliceLen), cv}))
+	grow := f.letin(e, c, f.ite(e, f.binop(e, "lt", twice, nv), nv, twice),
+		f.letin(e, a, f.alloc(e, cv, elem), f.node("letrec", e, str(loop), str(j), step, grown)))
+	// the values go after the elements of `s`, in the array of `%t`
+	t := f.fresh("%t")
+	code := f.record(e, []string{field(t, sliceArray), field(t, sliceOffset), nv, field(t, sliceCap)})
+	for i := len(values) - 1; i >= 0; i-- {
+		at := f.binop(e, "add", f.binop(e, "add", field(t, sliceOffset), field(s, sliceLen)), num(i))
+		code = f.letin(e, "_", f.node("set", e, field(t, sliceArray), at, f.varRef(e, names[i])), code)
+	}
+	code = f.letin(e, t, f.ite(e, f.binop(e, "le", nv, field(s, sliceCap)), sv, grow), code)
+	code = f.letin(e, n, f.binop(e, "add", field(s, sliceLen), num(len(values))), code)
+	for i := len(values) - 1; i >= 0; i-- {
+		code = f.letin(e, names[i], values[i], code)
+	}
+	return f.letin(e, s, f.expr(e.Args[0]), code)
 }
 
 // seq is the array or the slice `e`, without copying it: `a` in `a[i]`, `len(a)` or
@@ -968,12 +1149,21 @@ func (f *function) seqLit(e *ast.CompositeLit, ty types.Type, elem types.Type, i
 		set := f.node("set", el, f.varRef(el, a), f.node("int", el, atom(i)), values[i])
 		body = f.letin(el, "_", set, body)
 	}
-	return f.letin(e, a, f.alloc(e, f.node("int", e, atom(length)), elem), body)
+	size := f.node("int", e, atom(length))
+	if !isArray {
+		body = f.record(e, []string{body, f.node("int", e, "0"), size, size})
+	}
+	return f.letin(e, a, f.alloc(e, size, elem), body)
 }
 
 // setIndex is the code of `a[i] = g(a[i])`, then `body`. `a` and `i` are computed once,
 // before the new value.
 func (f *function) setIndex(n ast.Node, ix *ast.IndexExpr, g func(old string) string, body string) string {
+	if _, isArray, _ := seqType(f.info.Types[ix.X].Type); !isArray {
+		return f.element(n, ix, func(a, j string) string {
+			return f.letin(n, "_", f.node("set", n, a, j, g(f.node("get", ix, a, j))), body)
+		})
+	}
 	a, i := f.fresh("%a"), f.fresh("%i")
 	av, iv := f.varRef(ix.X, a), f.varRef(ix.Index, i)
 	set := f.node("set", n, av, iv, g(f.node("get", ix, av, iv)))
@@ -1696,7 +1886,12 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 		}
 		body := f.stmts(s.Body.List, again)
 		if value != nil {
-			body = f.letin(s, vx, f.node("get", s, f.varRef(s, arr), i), body)
+			get := f.node("get", s, f.varRef(s, arr), i)
+			if !isArray {
+				sv := f.varRef(s, arr)
+				get = f.node("get", s, f.sliceField(s, sv, sliceArray), f.binop(s, "add", f.sliceField(s, sv, sliceOffset), i))
+			}
+			body = f.letin(s, vx, get, body)
 		}
 		if key != nil {
 			body = f.letin(s, kx, i, body)
@@ -1706,7 +1901,11 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 		return f.node("letrec", s, str(name), str(counter), f.lams(s, f.lamParams(vars), body), call(f.node("int", s, "0")))
 	})
 	if isSeq {
-		return f.letin(s, arr, f.seq(s.X), f.letin(s, end, f.node("len", s, f.varRef(s, arr)), loop))
+		length := f.node("len", s, f.varRef(s, arr))
+		if !isArray {
+			length = f.sliceField(s, f.varRef(s, arr), sliceLen)
+		}
+		return f.letin(s, arr, f.seq(s.X), f.letin(s, end, length, loop))
 	}
 	return f.letin(s, end, f.expr(s.X), loop)
 }

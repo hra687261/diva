@@ -3,7 +3,7 @@ $ diva go run array_prove.go
 [exit 0]
 
 $ diva go print array_prove.go
-(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let %a = a in (let %i = 1 in (let _ = (%a.(%i) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let s = (Array.make 3 0) in (let %a = s in (let %i = i in (let _ = (%a.(%i) <- 7) in s.(i))))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let s = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 0) in (let _ = (%a.(1) <- 0) in (let _ = (%a.(2) <- 0) in %a)))) in s.(i)))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))
+(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let %a = a in (let %i = 1 in (let _ = (%a.(%i) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let s = (let %n = 3 in {(Array.make %n 0); 0; %n; %n}) in (let %s = s in (let %i = i in (let _ = (assert (if (0 <= %i) then (%i < %s.2) else false)) in (let _ = (%s.0.((%s.1 + %i)) <- 7) in (let %s = s in (let %i = i in (let _ = (assert (if (0 <= %i) then (%i < %s.2) else false)) in %s.0.((%s.1 + %i)))))))))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let s = (let %a = (Array.make 3 0) in {(let _ = (%a.(0) <- 0) in (let _ = (%a.(1) <- 0) in (let _ = (%a.(2) <- 0) in %a))); 0; 3; 3}) in (let %s = s in (let %i = i in (let _ = (assert (if (0 <= %i) then (%i < %s.2) else false)) in %s.0.((%s.1 + %i)))))))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))
 [exit 0]
 
 $ diva go analyze array_prove.go
@@ -11,7 +11,7 @@ no runtime error found, but not proved: the inlining of the calls that get a fun
 [exit 0]
 
 $ diva go opt array_prove.go
-(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let %a = a in (let _ = (%a.(1) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let s = (Array.make 3 0) in (let %a = s in (let %i = i in (let _ = (%a.(%i) <- 7) in s.(i))))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let s = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 0) in (let _ = (%a.(1) <- 0) in (let _ = (%a.(2) <- 0) in %a)))) in s.(i)))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))
+(let f = (fun x -> (let %requires = (assert (if (0 <= x) then (x < 100) else false)) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let %a = a in (let _ = (%a.(1) <- x) in (let %r = (a.(0) + a.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))))))) in (let g = (fun i -> (let %requires = (assert (if (0 <= i) then (i < 3) else false)) in (let s = {(Array.make 3 0); 0; 3; 3} in (let %s = s in (let %i = i in (let _ = (%s.0.(%i) <- 7) in (let %s = s in (let %i = i in %s.0.(%i))))))))) in (let h = (fun i -> (let %requires = (assert (if (0 <= i) then (i <= 3) else false)) in (let s = (let %a = (Array.make 3 0) in {(let _ = (%a.(0) <- 0) in (let _ = (%a.(1) <- 0) in (let _ = (%a.(2) <- 0) in %a))); 0; 3; 3}) in (let %s = s in (let %i = i in (let _ = (assert (%i < 3)) in %s.0.(%i))))))) in (let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)))))
 [exit 0]
 
 $ diva go hints array_prove.go
@@ -21,7 +21,7 @@ x#0 : 1
 i#12 : 2
 !1 : [0, 7]
 !1.length : 3
-i#19 : 0
+i#24 : 0
 !2 : 0
 !2.length : 3
 [exit 0]
@@ -36,9 +36,11 @@ $ diva go prove --check -o prove.lean array_prove.go
 wrote prove.lean
 `h` may fail, or break a `requires` or a loop invariant
 prove.lean:83:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 3
 where
- a := i₁₉
+ a := i₂₄
 [exit 1]
 
