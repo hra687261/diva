@@ -55,6 +55,8 @@ pub enum Ty {
     Unit,
     /// A struct of the crate (`modules::StructId`).
     Struct(usize),
+    /// A tuple, with the types of its components: `(i32, bool)`. `()` is `Unit`.
+    Tuple(Vec<Ty>),
     /// An enum (`ir::EnumId`), with the types of its parameters: `Option<i32>`.
     Enum(usize, Vec<Ty>),
     /// The parameter `i` of a generic enum, in the types of its variants: `T` in `Some(T)`.
@@ -67,6 +69,7 @@ impl Ty {
     pub fn subst(&self, args: &[Ty]) -> Ty {
         match self {
             Ty::Param(i) => args[*i].clone(),
+            Ty::Tuple(ts) => Ty::Tuple(ts.iter().map(|t| t.subst(args)).collect()),
             Ty::Enum(e, ts) => Ty::Enum(*e, ts.iter().map(|t| t.subst(args)).collect()),
             t => t.clone(),
         }
@@ -102,8 +105,8 @@ impl Types {
         Ty::Var(self.vars.len() - 1)
     }
 
-    /// `t`, with its variable replaced by its type, if it is known. The types inside an
-    /// enum type stay as they are (see `deep`).
+    /// `t`, with its variable replaced by its type, if it is known. The types inside a tuple
+    /// or an enum type stay as they are (see `deep`).
     pub fn resolve(&self, t: &Ty) -> Ty {
         match t {
             Ty::Var(v) => match &self.vars[*v].value {
@@ -114,11 +117,12 @@ impl Types {
         }
     }
 
-    /// `t`, with all its variables replaced, also inside enum types. An integer literal that
+    /// `t`, with all its variables replaced, also inside tuples and enum types. An integer literal that
     /// nothing else gives a type is an `i32`.
     pub fn deep(&self, t: &Ty) -> Ty {
         match self.resolve(t) {
             Ty::Var(v) if self.vars[v].int => Ty::Int(IntTy::I32),
+            Ty::Tuple(ts) => Ty::Tuple(ts.iter().map(|t| self.deep(t)).collect()),
             Ty::Enum(e, ts) => Ty::Enum(e, ts.iter().map(|t| self.deep(t)).collect()),
             t => t,
         }
@@ -140,6 +144,9 @@ impl Types {
                 }
                 self.vars[*v].value = Some(t.clone());
                 Ok(())
+            }
+            (Ty::Tuple(ts), Ty::Tuple(us)) if ts.len() == us.len() => {
+                ts.iter().zip(us).try_for_each(|(t, u)| self.unify(t, u))
             }
             (Ty::Enum(e, ts), Ty::Enum(f, us)) if e == f => {
                 ts.iter().zip(us).try_for_each(|(t, u)| self.unify(t, u))

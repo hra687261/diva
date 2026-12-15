@@ -13,20 +13,22 @@ use crate::ir::{
     Arith, Arm, Block, Cmp, Ctor, EnumInfo, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop,
     Pattern, Result, Stmt, Term, Variant, error, unsupported,
 };
-use crate::modules::{Crate, Def, EnumId, ModId, OPTION, RESULT, StructDef};
+use crate::modules::{Crate, Def, EnumId, FnDef, ModId, OPTION, Owner, RESULT, StructDef};
 use crate::types::{IntTy, Ty, Types};
 
-const TYPES: &str =
-    "this type (only integers, `bool`, `char`, `()`, `Option`, `Result`, and the structs and enums of the crate)";
+const TYPES: &str = "this type (only integers, `bool`, `char`, tuples, `Option`, `Result`, `&T`, and the structs and enums of the crate)";
 
 /// `u32`, the type of the code of a `char`.
 const U32: IntTy = IntTy { bits: 32, signed: false };
 
-/// The type named by `ty`, in the module `m` of the crate `c`.
-fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
+/// The type named by `ty`, in the module `m` of the crate `c`, where `Self` is `this`.
+fn type_of(c: &Crate, m: ModId, this: Option<Owner>, ty: &syn::Type) -> Result<Ty> {
     match ty {
         syn::Type::Tuple(t) if t.elems.is_empty() => Ok(Ty::Unit),
-        syn::Type::Paren(p) => type_of(c, m, &p.elem),
+        syn::Type::Tuple(t) => Ok(Ty::Tuple(t.elems.iter().map(|e| type_of(c, m, this, e)).collect::<Result<_>>()?)),
+        // `&T` is a `T`: what it points to doesn't change while the reference is used
+        syn::Type::Reference(r) if r.mutability.is_none() => type_of(c, m, this, &r.elem),
+        syn::Type::Paren(p) => type_of(c, m, this, &p.elem),
         syn::Type::Path(p) if p.qself.is_none() => {
             if let Some(id) = p.path.get_ident() {
                 if id == "bool" {
@@ -45,11 +47,11 @@ fn type_of(c: &Crate, m: ModId, ty: &syn::Type) -> Result<Ty> {
                 Some(syn::PathArguments::AngleBracketed(a)) => a.args.into_iter().collect(),
                 _ => Vec::new(),
             };
-            match c.path(m, &path) {
+            match c.path(m, this, &path) {
                 Some(Def::Struct(s)) if args.is_empty() => Ok(Ty::Struct(s)),
                 Some(Def::Enum(e)) if args.len() == c.enums[e].params => {
                     let ts = args.iter().map(|a| match a {
-                        syn::GenericArgument::Type(t) => type_of(c, m, t),
+                        syn::GenericArgument::Type(t) => type_of(c, m, this, t),
                         _ => unsupported(a.span(), TYPES),
                     });
                     Ok(Ty::Enum(e, ts.collect::<Result<_>>()?))
@@ -75,7 +77,7 @@ fn struct_fields(c: &Crate, s: &StructDef) -> Result<Vec<(String, Ty)>> {
         .iter()
         .map(|f| {
             let name = f.ident.as_ref().expect("a named field has a name").to_string();
-            Ok((name, type_of(c, s.module, &f.ty)?))
+            Ok((name, type_of(c, s.module, None, &f.ty)?))
         })
         .collect()
 }
@@ -103,7 +105,7 @@ fn enum_info(c: &Crate, id: EnumId) -> Result<EnumInfo> {
         let fields = v
             .fields
             .iter()
-            .map(|f| Ok((f.ident.as_ref().map(Ident::to_string), type_of(c, m, &f.ty)?)))
+            .map(|f| Ok((f.ident.as_ref().map(Ident::to_string), type_of(c, m, None, &f.ty)?)))
             .collect::<Result<_>>()?;
         variants.push(Variant { ctor: format!("{}::{}", e.name, v.ident), fields });
     }
@@ -267,16 +269,38 @@ fn message(at: Span, args: &[syn::Expr]) -> Result<()> {
     }
 }
 
-/// The types of the parameters and of the result of a function.
+/// How a method gets `self`.
+#[derive(Clone, Copy, PartialEq)]
+enum Receiver {
+    /// `self` or `mut self`
+    Value,
+    /// `&self`: the value, as for any `&T`
+    Shared,
+    /// `&mut self`: the method gives its result and the new value of `self`, which the
+    /// call writes back to the receiver
+    Mut,
+}
+
+/// The types of the parameters and of the result of a function. A method gets `self`
+/// first.
 struct Signature {
     params: Vec<Local>,
     result: Ty,
+    receiver: Option<Receiver>,
 }
 
-/// The signature of `f`. Only functions without generics, whose parameters are names,
-/// are supported.
-fn signature(c: &Crate, m: ModId, f: &syn::ItemFn) -> Result<Signature> {
-    let sig = &f.sig;
+/// The type of the values of `owner`.
+fn owner_type(owner: Owner) -> Ty {
+    match owner {
+        Owner::Struct(s) => Ty::Struct(s),
+        Owner::Enum(e) => Ty::Enum(e, Vec::new()),
+    }
+}
+
+/// The signature of the function `f`. Only functions without generics, whose parameters
+/// are names, are supported.
+fn signature(c: &Crate, f: &FnDef) -> Result<Signature> {
+    let (sig, m) = (f.sig, f.module);
     if sig.constness.is_some() || sig.asyncness.is_some() || sig.abi.is_some() {
         return unsupported(sig.span(), "`const`, `async` and `extern` functions");
     }
@@ -287,20 +311,32 @@ fn signature(c: &Crate, m: ModId, f: &syn::ItemFn) -> Result<Signature> {
         return unsupported(sig.generics.span(), "generic functions (for now)");
     }
     let mut params = Vec::new();
+    let mut receiver = None;
     for input in &sig.inputs {
         match input {
             syn::FnArg::Typed(p) => {
                 let (name, mutable) = pattern(&p.pat)?;
-                params.push(Local { name, mutable, ty: type_of(c, m, &p.ty)? });
+                params.push(Local { name, mutable, ty: type_of(c, m, f.owner, &p.ty)? });
             }
-            syn::FnArg::Receiver(r) => return unsupported(r.span(), "`self` (for now)"),
+            syn::FnArg::Receiver(r) => {
+                let other = || unsupported(r.span(), "this `self` (only `self`, `&self` and `&mut self`, for now)");
+                let Some(owner) = f.owner else { return other() };
+                let (kind, mutable) = match &r.kind {
+                    syn::ReceiverKind::Value => (Receiver::Value, r.mutability.is_some()),
+                    syn::ReceiverKind::Reference(_, _, None) => (Receiver::Shared, false),
+                    syn::ReceiverKind::Reference(_, _, Some(_)) => (Receiver::Mut, true),
+                    _ => return other(),
+                };
+                receiver = Some(kind);
+                params.push(Local { name: "self".to_string(), mutable, ty: owner_type(owner) });
+            }
         }
     }
     let result = match &sig.output {
         syn::ReturnType::Default => Ty::Unit,
-        syn::ReturnType::Type(_, t) => type_of(c, m, t)?,
+        syn::ReturnType::Type(_, t) => type_of(c, m, f.owner, t)?,
     };
-    Ok(Signature { params, result })
+    Ok(Signature { params, result, receiver })
 }
 
 /// The lowering of one function.
@@ -308,6 +344,10 @@ struct Lower<'a> {
     krate: &'a Crate<'a>,
     /// The module of the function: names are resolved there.
     module: ModId,
+    /// The type of the `impl` of the function, if it is in one: `Self`.
+    this: Option<Owner>,
+    /// `self`, in a method with `&mut self`: a `return` gives the result and `self`.
+    write_back: Option<LocalId>,
     signatures: &'a [Signature],
     /// The fields of each struct, with their types.
     structs: &'a [Vec<(String, Ty)>],
@@ -363,6 +403,11 @@ impl Lower<'_> {
 
     /// The index of the field `m` of the struct type `t`, and the type of the field.
     fn field(&self, at: Span, t: &Ty, m: &syn::Member) -> Result<(usize, Ty)> {
+        if let (Ty::Tuple(ts), syn::Member::Unnamed(i)) = (self.types.resolve(t), m) {
+            if let Some(ty) = ts.get(i.index as usize) {
+                return Ok((i.index as usize, ty.clone()));
+            }
+        }
         let Ty::Struct(s) = self.types.resolve(t) else {
             return unsupported(at, "this field: DIVA can't find the type of the struct");
         };
@@ -379,7 +424,7 @@ impl Lower<'_> {
         if let Some(c) = s.qself.is_none().then(|| self.variant(&s.path)).flatten() {
             return self.ctor_struct(s, c);
         }
-        let sid = match self.krate.path(self.module, &s.path) {
+        let sid = match self.krate.path(self.module, self.this, &s.path) {
             Some(Def::Struct(sid)) if s.qself.is_none() => sid,
             _ => return unsupported(s.path.span(), "this struct (only the structs of the crate)"),
         };
@@ -414,7 +459,7 @@ impl Lower<'_> {
 
     /// The variant that `p` names, if it names one.
     fn variant(&self, p: &syn::Path) -> Option<Ctor> {
-        match self.krate.path(self.module, p)? {
+        match self.krate.path(self.module, self.this, p)? {
             Def::Variant(enum_, variant) => Some(Ctor { enum_, variant }),
             _ => None,
         }
@@ -509,6 +554,16 @@ impl Lower<'_> {
                     fields[member(f.span(), names, &f.member)?] = Some(&*f.pat);
                 }
                 self.ctor_pattern(at, c, t, fields)
+            }
+            Pat::Tuple(q) if q.elems.is_empty() => {
+                self.unify(at, t, &Ty::Unit)?;
+                Ok(Pattern::Any)
+            }
+            Pat::Tuple(q) => {
+                let tys: Vec<Ty> = q.elems.iter().map(|_| self.types.fresh()).collect();
+                self.unify(at, t, &Ty::Tuple(tys.clone()))?;
+                let ps = q.elems.iter().zip(&tys).map(|(e, te)| self.pattern_on(e, te));
+                Ok(Pattern::Tuple(ps.collect::<Result<_>>()?))
             }
             Pat::Lit(l) => {
                 let (e, tl) = self.expr(&syn::Expr::Lit(l.clone()))?;
@@ -615,22 +670,18 @@ impl Lower<'_> {
     }
 
     /// `r.unwrap()`, `r.expect("...")`, `r.unwrap_or(d)`, `r.is_some()`, `r.is_none()`,
-    /// `r.is_ok()` or `r.is_err()`, on an `Option` or a `Result` `r`, as a `match`. `None`
-    /// for another method.
-    fn option_method(&mut self, m: &syn::ExprMethodCall) -> Result<Option<(Kind, Ty)>> {
+    /// `r.is_ok()` or `r.is_err()`, as a `match`, where `r` is the receiver, of type `t`: an
+    /// `Option` or a `Result`.
+    fn option_method(&mut self, m: &syn::ExprMethodCall, r: Expr, t: Ty) -> Result<(Kind, Ty)> {
         let at = m.span();
         let name = m.method.to_string();
         let is_str = |e: &syn::Expr| matches!(e, syn::Expr::Lit(syn::ExprLit { lit: Lit::Str(_), .. }));
         match (name.as_str(), m.args.len()) {
             ("unwrap" | "is_some" | "is_none" | "is_ok" | "is_err", 0) | ("unwrap_or", 1) => {}
             ("expect", 1) if is_str(&m.args[0]) => {}
-            _ => return Ok(None),
+            _ => return unsupported(at, "this method (for now)"),
         }
-        let (r, t) = self.expr(&m.receiver)?;
-        let (id, args) = match self.types.resolve(&t) {
-            Ty::Enum(id, args) if id == OPTION || id == RESULT => (id, args),
-            _ => return unsupported(at, "this method (only on an `Option` or a `Result`, for now)"),
-        };
+        let Ty::Enum(id, args) = self.types.resolve(&t) else { unreachable!("`method_call` checks the type") };
         let some = Ctor { enum_: id, variant: 0 };
         let arm = |pat, body| Arm { pat, guard: None, body };
         let local = |l| Expr::new(at, Kind::Local(l));
@@ -665,7 +716,7 @@ impl Lower<'_> {
             _ => return unsupported(at, "this method (for now)"),
         };
         self.scope.truncate(scope);
-        Ok(Some(found))
+        Ok(found)
     }
 
     /// `place = v`, where `v` has the type `t`. `x.a.b = v` is
@@ -709,6 +760,20 @@ impl Lower<'_> {
                 _ => return unsupported(at, "this literal (only integers, booleans, `char`s and bytes)"),
             },
             syn::Expr::Tuple(t) if t.elems.is_empty() => (Kind::Unit, Ty::Unit),
+            syn::Expr::Tuple(t) => {
+                let mut fields = Vec::new();
+                let mut tys = Vec::new();
+                for (i, e) in t.elems.iter().enumerate() {
+                    let (v, ty) = self.expr(e)?;
+                    fields.push((i, v));
+                    tys.push(ty);
+                }
+                (Kind::Struct(fields), Ty::Tuple(tys))
+            }
+            // `&e` is the value of `e`, and `*e` too: what a `&T` points to doesn't change
+            // while the reference is used
+            syn::Expr::Reference(r) if r.mutability.is_none() => return self.expr(&r.expr),
+            syn::Expr::Unary(u) if matches!(u.op, UnOp::Deref(_)) => return self.expr(&u.expr),
             syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
                 Some(l) => (Kind::Local(l), self.locals[l].ty.clone()),
                 None => match p.qself.is_none().then(|| self.variant(&p.path)).flatten() {
@@ -734,7 +799,7 @@ impl Lower<'_> {
                             (if_else(a, boolean(at, false), boolean(at, true)), Ty::Bool)
                         }
                     }
-                    _ => return unsupported(at, "`*` (for now)"),
+                    _ => return unsupported(at, "this operator (for now)"),
                 }
             }
             syn::Expr::Binary(b) => self.binary(b)?,
@@ -761,7 +826,8 @@ impl Lower<'_> {
             {
                 let syn::Expr::Path(p) = &*c.func else { unreachable!("`is_std` checks a path") };
                 let args: Vec<&syn::Expr> = c.args.iter().collect();
-                self.method(at, &p.path.segments[2].ident, args[0], &args[1..])?
+                let (r, tr) = self.expr(args[0])?;
+                self.method(at, &p.path.segments[2].ident, (args[0].span(), r, tr), &args[1..])?
             }
             syn::Expr::Call(c) => self.call(c)?,
             syn::Expr::MethodCall(m) => self.method_call(m)?,
@@ -804,6 +870,10 @@ impl Lower<'_> {
                 };
                 let result = self.result.clone();
                 self.unify(at, &t, &result)?;
+                let v = match self.write_back {
+                    Some(x) => Some(Box::new(self.with_self(at, v.map(|v| *v), x))),
+                    None => v,
+                };
                 (Kind::Return(v), self.types.fresh())
             }
             syn::Expr::While(w) if w.label.is_none() => {
@@ -831,7 +901,7 @@ impl Lower<'_> {
     /// `e as t`, where `t` is an integer type or `char`.
     fn cast(&mut self, c: &syn::ExprCast) -> Result<(Kind, Ty)> {
         let (e, from) = self.expr(&c.expr)?;
-        match type_of(self.krate, self.module, &c.ty)? {
+        match type_of(self.krate, self.module, self.this, &c.ty)? {
             Ty::Int(to) => Ok((Kind::Cast(Box::new(e), from, to), Ty::Int(to))),
             // rustc only casts a `u8` to a `char`. The code stays the same.
             Ty::Char => {
@@ -1008,18 +1078,70 @@ impl Lower<'_> {
         if checked_op(m).is_some() {
             return unsupported(m.span(), CHECKED_USES);
         }
-        if let Some(r) = self.option_method(m)? {
-            return Ok(r);
+        let (r, tr) = self.expr(&m.receiver)?;
+        match self.types.resolve(&tr) {
+            Ty::Enum(id, _) if id == OPTION || id == RESULT => self.option_method(m, r, tr),
+            Ty::Struct(s) => self.user_method(m, Owner::Struct(s), r, tr),
+            Ty::Enum(e, _) => self.user_method(m, Owner::Enum(e), r, tr),
+            _ => {
+                let args: Vec<&syn::Expr> = m.args.iter().collect();
+                self.method(m.span(), &m.method, (m.receiver.span(), r, tr), &args)
+            }
         }
-        let args: Vec<&syn::Expr> = m.args.iter().collect();
-        self.method(m.span(), &m.method, &m.receiver, &args)
+    }
+
+    /// `r.f(args)`, for a function `f` of the `impl` of `owner`: the call `owner::f(r, args)`,
+    /// where `r` is the receiver, of type `tr`. With `&mut self`, the call gives the result
+    /// and the new value of `self`, which is written back to the receiver: a `mut` local or
+    /// a field of one.
+    fn user_method(&mut self, m: &syn::ExprMethodCall, owner: Owner, r: Expr, tr: Ty) -> Result<(Kind, Ty)> {
+        let at = m.span();
+        let f = match self.krate.methods.get(&(owner, m.method.to_string())) {
+            Some(&f) if self.signatures[f].receiver.is_some() => f,
+            _ => return unsupported(m.method.span(), "this method"),
+        };
+        self.calls.insert(f);
+        let signatures = self.signatures;
+        let sig = &signatures[f];
+        let mut args = vec![r];
+        for (a, p) in m.args.iter().zip(&sig.params[1..]) {
+            let (v, t) = self.expr(a)?;
+            self.unify(a.span(), &t, &p.ty)?;
+            args.push(v);
+        }
+        if sig.receiver != Some(Receiver::Mut) {
+            return Ok((Kind::Call(f, args), sig.result.clone()));
+        }
+        if !matches!(&*m.receiver, syn::Expr::Path(_) | syn::Expr::Field(_)) {
+            return unsupported(m.receiver.span(), "this receiver of a method with `&mut self` (only a `mut` local or its fields, for now)");
+        }
+        // `let %r = f(r, args); r = %r.1; %r.0`
+        let scope = self.scope.len();
+        let pair = Ty::Tuple(vec![sig.result.clone(), tr.clone()]);
+        let x = self.define(Local { name: "%r".to_string(), mutable: false, ty: pair });
+        self.scope.truncate(scope);
+        let part = |i| Expr::new(at, Kind::Field(Box::new(Expr::new(at, Kind::Local(x))), i));
+        let back = self.assign(&m.receiver, part(1), tr)?;
+        let stmts = vec![
+            Stmt::Let { span: at, local: x, value: Expr::new(at, Kind::Call(f, args)) },
+            Stmt::Expr(Expr::new(at, back)),
+        ];
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(part(0))))), sig.result.clone()))
+    }
+
+    /// `(v, self)`, where `self` is the local `x`: what a method with `&mut self` gives.
+    /// Without `v`, `((), self)`.
+    fn with_self(&self, at: Span, v: Option<Expr>, x: LocalId) -> Expr {
+        let v = v.unwrap_or_else(|| Expr::new(at, Kind::Unit));
+        Expr::new(at, Kind::Struct(vec![(0, v), (1, Expr::new(at, Kind::Local(x)))]))
     }
 
     /// `receiver.name(args)` at `at`, for a method `name` of the integer types or of `char`.
-    /// The call is replaced by the code of the method, on a local `%self` set to `receiver`,
-    /// and a local `%other` set to the argument. `pow` with an exponent that isn't a literal
-    /// is a loop (`Lower::pow`).
-    fn method(&mut self, at: Span, name: &Ident, receiver: &syn::Expr, args: &[&syn::Expr]) -> Result<(Kind, Ty)> {
+    /// `receiver` is the span, the code and the type of the receiver. The call is replaced
+    /// by the code of the method, on a local `%self` set to the receiver, and a local
+    /// `%other` set to the argument. `pow` with an exponent that isn't a literal is a loop
+    /// (`Lower::pow`).
+    fn method(&mut self, at: Span, name: &Ident, receiver: (Span, Expr, Ty), args: &[&syn::Expr]) -> Result<(Kind, Ty)> {
         let exponent = match (name.to_string().as_str(), args) {
             ("pow", [syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(n), .. })]) => Some(n.base10_parse::<u32>().or_else(|_| unsupported(n.span(), "this exponent"))?),
             ("pow", [n]) => return self.pow(at, receiver, n),
@@ -1028,10 +1150,10 @@ impl Lower<'_> {
         if args.len() > 1 {
             return unsupported(at, "this method (for now)");
         }
-        let (r, tr) = self.expr(receiver)?;
+        let (rspan, r, tr) = receiver;
         let scope = self.scope.len();
         let me = self.define(Local { name: "%self".to_string(), mutable: false, ty: tr.clone() });
-        let mut stmts = vec![Stmt::Let { span: receiver.span(), local: me, value: r }];
+        let mut stmts = vec![Stmt::Let { span: rspan, local: me, value: r }];
         let other = match args.first() {
             Some(_) if exponent.is_some() => None,
             Some(a) => {
@@ -1120,9 +1242,9 @@ impl Lower<'_> {
     /// `x.pow(n)` for an exponent `n` that isn't a literal: `%p = 1`, then `%p *= x`, `n`
     /// times. Each product is checked. A product of fewer factors is smaller, so it overflows
     /// only if the result does.
-    fn pow(&mut self, at: Span, receiver: &syn::Expr, n: &syn::Expr) -> Result<(Kind, Ty)> {
-        let (x, t) = self.expr(receiver)?;
-        self.integer(receiver.span(), &t)?;
+    fn pow(&mut self, at: Span, receiver: (Span, Expr, Ty), n: &syn::Expr) -> Result<(Kind, Ty)> {
+        let (rspan, x, t) = receiver;
+        self.integer(rspan, &t)?;
         let (e, tn) = self.expr(n)?;
         self.unify(n.span(), &tn, &Ty::Int(U32))?;
         let scope = self.scope.len();
@@ -1143,7 +1265,7 @@ impl Lower<'_> {
         );
         let repeat = Kind::While(Some(Box::new(more)), Loop { invariants: Vec::new(), body });
         let stmts = vec![
-            Stmt::Let { span: receiver.span(), local: xx, value: x },
+            Stmt::Let { span: rspan, local: xx, value: x },
             Stmt::Let { span: n.span(), local: xn, value: e },
             Stmt::Let { span: at, local: xp, value: int("1") },
             Stmt::Expr(Expr::new(at, repeat)),
@@ -1205,7 +1327,7 @@ impl Lower<'_> {
             Op::Cmp(op) => {
                 self.unify(at, &tl, &tr)?;
                 match self.types.resolve(&tl) {
-                    Ty::Struct(_) => return unsupported(at, "comparisons of structs (for now)"),
+                    Ty::Struct(_) | Ty::Tuple(_) => return unsupported(at, "comparisons of structs and tuples (for now)"),
                     Ty::Enum(..) => return unsupported(at, "comparisons of enums (for now)"),
                     _ => {}
                 }
@@ -1298,7 +1420,7 @@ impl Lower<'_> {
         if p.qself.is_some() {
             return None;
         }
-        match self.krate.path(self.module, &p.path)? {
+        match self.krate.path(self.module, self.this, &p.path)? {
             Def::Fn(f) => Some(f),
             _ => None,
         }
@@ -1348,7 +1470,7 @@ impl Lower<'_> {
         let mut ty = self.types.fresh();
         for (i, s) in ss.iter().enumerate() {
             match s {
-                syn::Stmt::Local(l) => stmts.push(self.let_(l)?),
+                syn::Stmt::Local(l) => stmts.extend(self.let_(l)?),
                 syn::Stmt::Expr(e, None) if i + 1 == ss.len() => {
                     let (v, t) = self.expr(e)?;
                     value = Some(Box::new(v));
@@ -1366,12 +1488,12 @@ impl Lower<'_> {
         Ok((Block::new(span, stmts, value), ty))
     }
 
-    fn let_(&mut self, l: &syn::Local) -> Result<Stmt> {
+    /// The statements of `let p = e;`.
+    fn let_(&mut self, l: &syn::Local) -> Result<Vec<Stmt>> {
         let (pat, annotation) = match &l.pat {
-            Pat::Type(p) => (&*p.pat, Some(type_of(self.krate, self.module, &p.ty)?)),
+            Pat::Type(p) => (&*p.pat, Some(type_of(self.krate, self.module, self.this, &p.ty)?)),
             p => (p, None),
         };
-        let (name, mutable) = pattern(pat)?;
         let Some(init) = &l.init else {
             return unsupported(l.span(), "`let` without a value (for now)");
         };
@@ -1382,8 +1504,30 @@ impl Lower<'_> {
         if let Some(a) = annotation {
             self.unify(l.span(), &ty, &a)?;
         }
-        let local = self.define(Local { name, mutable, ty });
-        Ok(Stmt::Let { span: l.span(), local, value })
+        let mut stmts = Vec::new();
+        self.bind_let(l.span(), pat, value, ty, &mut stmts)?;
+        Ok(stmts)
+    }
+
+    /// The statements of `let p = v`, where `v` has the type `t`, added to `stmts`. `p` is
+    /// a name, `_`, or a tuple of such patterns: `let (a, b) = v` is
+    /// `let %t = v; let a = %t.0; let b = %t.1`.
+    fn bind_let(&mut self, at: Span, p: &Pat, v: Expr, t: Ty, stmts: &mut Vec<Stmt>) -> Result<()> {
+        let Pat::Tuple(q) = p else {
+            let (name, mutable) = pattern(p)?;
+            let local = self.define(Local { name, mutable, ty: t });
+            stmts.push(Stmt::Let { span: at, local, value: v });
+            return Ok(());
+        };
+        let tys: Vec<Ty> = q.elems.iter().map(|_| self.types.fresh()).collect();
+        self.unify(at, &t, &Ty::Tuple(tys.clone()))?;
+        let x = self.define(Local { name: "%t".to_string(), mutable: false, ty: t });
+        stmts.push(Stmt::Let { span: at, local: x, value: v });
+        for (i, (e, te)) in q.elems.iter().zip(tys).enumerate() {
+            let part = Expr::new(at, Kind::Field(Box::new(Expr::new(at, Kind::Local(x))), i));
+            self.bind_let(e.span(), e, part, te, stmts)?;
+        }
+        Ok(())
     }
 }
 
@@ -1405,9 +1549,9 @@ pub fn krate(c: &Crate) -> std::result::Result<File, FileError> {
         })
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let signatures = (0..c.functions.len())
-        .map(|f| signature(c, c.functions[f].module, c.functions[f].item).map_err(in_file(f)))
+        .map(|f| signature(c, &c.functions[f]).map_err(in_file(f)))
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    let main = c.functions.iter().position(|f| f.module == 0 && f.item.sig.ident == "main");
+    let main = c.functions.iter().position(|f| f.module == 0 && f.owner.is_none() && f.sig.ident == "main");
     let mut lowered = Vec::new();
     for (id, sig) in signatures.iter().enumerate() {
         lowered.push(function(c, id, sig, main, &signatures, &structs, &enums).map_err(in_file(id))?);
@@ -1427,10 +1571,12 @@ fn function(
     enums: &[EnumInfo],
 ) -> Result<Function> {
     let def = &c.functions[id];
-    let f = def.item;
     let mut l = Lower {
         krate: c,
         module: def.module,
+        this: def.owner,
+        // `self` is the first parameter
+        write_back: (sig.receiver == Some(Receiver::Mut)).then_some(0),
         signatures,
         structs,
         enums,
@@ -1441,19 +1587,33 @@ fn function(
         calls: BTreeSet::new(),
         main,
     };
-    let (body, t) = l.block(&f.block)?;
-    l.unify(f.block.span(), &t, &sig.result)?;
+    let (mut body, t) = l.block(def.block)?;
+    let span = def.block.span();
+    l.unify(span, &t, &sig.result)?;
+    let contract = contract(def.attrs, c, def.module, &def.sig.ident, &sig.params, sig.result.clone(), structs)?;
+    let mut result = sig.result.clone();
+    // a method with `&mut self` gives `(v, self)`, where `v` is the value of its body
+    if let Some(x) = l.write_back {
+        if contract.is_some() {
+            return unsupported(def.sig.ident.span(), "a contract on a method with `&mut self` (for now)");
+        }
+        let v = l.define(Local { name: "%v".to_string(), mutable: false, ty: t });
+        let value = l.with_self(span, Some(Expr::new(span, Kind::Local(v))), x);
+        let stmts = vec![Stmt::Let { span, local: v, value: Expr::new(span, Kind::Block(body)) }];
+        body = Block::new(span, stmts, Some(Box::new(value)));
+        result = Ty::Tuple(vec![result, l.locals[x].ty.clone()]);
+    }
     Ok(Function {
         name: def.name.clone(),
         file: c.modules[def.module].file,
-        span: f.span(),
-        name_span: f.sig.ident.span(),
+        span: def.span,
+        name_span: def.sig.ident.span(),
         params: sig.params.len(),
         locals: l.locals,
         body,
         types: l.types,
-        contract: contract(&f.attrs, c, def.module, &f.sig.ident, &sig.params, sig.result.clone(), structs)?,
-        result: sig.result.clone(),
+        contract,
+        result,
         calls: l.calls.into_iter().collect(),
     })
 }

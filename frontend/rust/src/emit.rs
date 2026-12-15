@@ -137,8 +137,8 @@ fn char_range() -> Sexp {
     list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
 }
 
-/// The type `t`, for `prove`: an integer type is a machine type, a struct is the record of
-/// the types of its fields, and an enum is the variant type of its variants.
+/// The type `t`, for `prove`: an integer type is a machine type, a struct or a tuple is the
+/// record of the types of its parts, and an enum is the variant type of its variants.
 fn machine_type(file: &File, t: &Ty) -> Sexp {
     match t {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
@@ -146,18 +146,21 @@ fn machine_type(file: &File, t: &Ty) -> Sexp {
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
         Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| machine_type(file, t))),
+        Ty::Tuple(ts) => list("record", ts.iter().map(|t| machine_type(file, t))),
         Ty::Enum(e, args) => variant_type(file, *e, args, machine_type),
         Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
     }
 }
 
-/// The type `t` of a parameter, for its type hint (a struct is the record of its fields).
+/// The type `t` of a parameter, for its type hint (a struct or a tuple is the record of its
+/// parts).
 fn type_sexp(file: &File, t: &Ty) -> Sexp {
     match t {
         Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
         Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| type_sexp(file, &t))),
+        Ty::Tuple(ts) => list("record", ts.iter().map(|t| type_sexp(file, t))),
         Ty::Enum(e, args) => variant_type(file, *e, args, type_sexp),
         Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
     }
@@ -613,27 +616,37 @@ impl<'a> Emit<'a> {
                     },
                     _ => {
                         let y = self.fresh("%p");
-                        let fs: Vec<Option<String>> = ps
-                            .iter()
-                            .map(|q| match q {
-                                Pattern::Any => None,
-                                _ => Some(named(self, q).unwrap_or_else(|| self.fresh("%p"))),
-                            })
-                            .collect();
-                        let mut inner = success;
-                        for (i, (q, f)) in ps.iter().zip(&fs).enumerate().rev() {
-                            let Some(f) = f else { continue };
-                            if named(self, q).is_none() {
-                                inner = self.test(at, f, q, inner, fail)?;
-                            }
-                            inner = letin(at, f, field(at, var(at, &y), i), inner);
-                        }
+                        let inner = self.parts(at, &y, ps, success, fail)?;
                         (y, inner)
                     }
                 };
                 node("ctorCase", at, vec![var(at, x), Sexp::str(&name), Sexp::str(&y), inner, fail.clone()])
             }
+            Pattern::Tuple(ps) => self.parts(at, x, ps, success, fail)?,
         })
+    }
+
+    /// The tests of the patterns `ps` on the fields of the record `x`: the fields of a
+    /// variant, or the components of a tuple. A field gets a name, unless its pattern is
+    /// `_`: the name of its pattern, if it is a name, else a new name `%p`.
+    fn parts(&mut self, at: At, x: &str, ps: &[Pattern], success: Sexp, fail: &Sexp) -> Result<Sexp> {
+        let names: Vec<Option<(String, bool)>> = ps
+            .iter()
+            .map(|q| match q {
+                Pattern::Any => None,
+                Pattern::Bind(y) => Some((self.name(*y), true)),
+                _ => Some((self.fresh("%p"), false)),
+            })
+            .collect();
+        let mut code = success;
+        for (i, (q, f)) in ps.iter().zip(&names).enumerate().rev() {
+            let Some((f, bound)) = f else { continue };
+            if !bound {
+                code = self.test(at, f, q, code, fail)?;
+            }
+            code = letin(at, f, field(at, var(at, x), i), code);
+        }
+        Ok(code)
     }
 
     /// The code of the block `b`, which has no assignment, no jump and no loop.

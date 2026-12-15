@@ -184,14 +184,36 @@ impl EnumDef<'_> {
     }
 }
 
-/// A function of the crate.
+/// A function of the crate, or a function of an `impl` (a method, if it takes `self`).
 pub struct FnDef<'a> {
     pub module: ModId,
-    pub item: &'a syn::ItemFn,
-    /// The path of the function from the root, such as `a::b::f`.
+    pub attrs: &'a [syn::Attribute],
+    pub sig: &'a syn::Signature,
+    pub block: &'a syn::Block,
+    /// The span of the whole function.
+    pub span: proc_macro2::Span,
+    /// The type of its `impl`, if it is in one.
+    pub owner: Option<Owner>,
+    /// The path of the function from the root, such as `a::b::f`, or `a::S::f` in an `impl`.
     pub name: String,
     /// The function and its modules are `pub`: another crate may call it.
     pub public: bool,
+}
+
+/// The type of an `impl`: a struct or an enum of the crate.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Owner {
+    Struct(StructId),
+    Enum(EnumId),
+}
+
+impl Owner {
+    fn def(self) -> Def {
+        match self {
+            Owner::Struct(s) => Def::Struct(s),
+            Owner::Enum(e) => Def::Enum(e),
+        }
+    }
 }
 
 pub struct Crate<'a> {
@@ -200,6 +222,8 @@ pub struct Crate<'a> {
     pub functions: Vec<FnDef<'a>>,
     pub structs: Vec<StructDef<'a>>,
     pub enums: Vec<EnumDef<'a>>,
+    /// The functions of the `impl`s, by their type and their name.
+    pub methods: HashMap<(Owner, String), FnId>,
 }
 
 /// A name that `use` imports: `use path;`, `use path as name;` or `use path::*;`.
@@ -217,19 +241,23 @@ impl<'a> Crate<'a> {
     /// that each module imports.
     pub fn new(sources: &'a [Source]) -> std::result::Result<Crate<'a>, FileError> {
         let enums = vec![EnumDef::std("Option", 1, ["Some", "None"]), EnumDef::std("Result", 2, ["Ok", "Err"])];
-        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new(), structs: Vec::new(), enums };
-        let mut b = Builder { crate_, next: 0, imports: Vec::new() };
+        let methods = HashMap::new();
+        let crate_ = Crate { sources, modules: Vec::new(), functions: Vec::new(), structs: Vec::new(), enums, methods };
+        let mut b = Builder { crate_, next: 0, imports: Vec::new(), impls: Vec::new() };
         b.file(0, None, String::new(), true)?;
         b.imports()?;
+        b.impls()?;
         Ok(b.crate_)
     }
 
     /// What `path` refers to in the module `m`. With `leading_colon` (`::a::b`), the first
-    /// name is a crate.
-    fn resolve(&self, m: ModId, leading_colon: bool, path: &[&Ident]) -> Option<Def> {
+    /// name is a crate. `Self` is the type `this` of the `impl` around the code.
+    fn resolve(&self, m: ModId, this: Option<Owner>, leading_colon: bool, path: &[&Ident]) -> Option<Def> {
         let (first, rest) = path.split_first()?;
         let mut d = if leading_colon {
             extern_crate(first)?
+        } else if *first == "Self" {
+            this?.def()
         } else if *first == "crate" {
             Def::Mod(0)
         } else if *first == "self" {
@@ -247,26 +275,30 @@ impl<'a> Crate<'a> {
                 Def::Mod(k) if *x == "super" => Def::Mod(self.modules[k].parent?),
                 Def::Mod(k) => *self.modules[k].names.get(*x)?,
                 Def::Contracts => Def::Contract(ContractItem::named(x)?),
-                Def::Enum(e) => Def::Variant(e, self.enums[e].variants.iter().position(|v| *x == v)?),
-                Def::Fn(_) | Def::Struct(_) | Def::Variant(..) | Def::Contract(_) => return None,
+                Def::Enum(e) => match self.enums[e].variants.iter().position(|v| *x == v) {
+                    Some(i) => Def::Variant(e, i),
+                    None => Def::Fn(*self.methods.get(&(Owner::Enum(e), x.to_string()))?),
+                },
+                Def::Struct(s) => Def::Fn(*self.methods.get(&(Owner::Struct(s), x.to_string()))?),
+                Def::Fn(_) | Def::Variant(..) | Def::Contract(_) => return None,
             };
         }
         Some(d)
     }
 
-    /// What the path `p` refers to in the module `m`. A path with generic arguments refers to
-    /// nothing.
-    pub fn path(&self, m: ModId, p: &syn::Path) -> Option<Def> {
+    /// What the path `p` refers to in the module `m`, where `Self` is `this`. A path with
+    /// generic arguments refers to nothing.
+    pub fn path(&self, m: ModId, this: Option<Owner>, p: &syn::Path) -> Option<Def> {
         if p.segments.iter().any(|s| !s.arguments.is_none()) {
             return None;
         }
         let names: Vec<&Ident> = p.segments.iter().map(|s| &s.ident).collect();
-        self.resolve(m, p.leading_colon.is_some(), &names)
+        self.resolve(m, this, p.leading_colon.is_some(), &names)
     }
 
     /// The item of `diva_contracts` that the path `p` refers to in the module `m`.
     pub fn contract_item(&self, m: ModId, p: &syn::Path) -> Option<ContractItem> {
-        match self.path(m, p)? {
+        match self.path(m, None, p)? {
             Def::Contract(c) => Some(c),
             _ => None,
         }
@@ -280,6 +312,9 @@ struct Builder<'a> {
     next: usize,
     /// The imports of the modules, read before the names that they refer to are known.
     imports: Vec<Import<'a>>,
+    /// The `impl`s, with their module and their functions, read before the names of their
+    /// types are known.
+    impls: Vec<(ModId, &'a syn::ItemImpl, Vec<FnId>)>,
 }
 
 impl<'a> Builder<'a> {
@@ -313,7 +348,8 @@ impl<'a> Builder<'a> {
                     let fid = c.functions.len();
                     let public = public && is_pub(&f.vis);
                     let name = format!("{prefix}{}", f.sig.ident);
-                    c.functions.push(FnDef { module: id, item: f, name, public });
+                    let (attrs, sig, block, span, owner) = (&f.attrs[..], &f.sig, &*f.block, f.span(), None);
+                    c.functions.push(FnDef { module: id, attrs, sig, block, span, owner, name, public });
                     c.modules[id].names.insert(f.sig.ident.clone(), Def::Fn(fid));
                 }
                 syn::Item::Struct(s) => {
@@ -330,6 +366,7 @@ impl<'a> Builder<'a> {
                     c.enums.push(EnumDef { item: Some((id, e)), name, params, variants });
                     c.modules[id].names.insert(e.ident.clone(), Def::Enum(eid));
                 }
+                syn::Item::Impl(i) => self.impl_(file, id, i, &prefix, public)?,
                 syn::Item::Mod(m) if is_test(&m.attrs) => {}
                 syn::Item::Mod(m) => {
                     if let Some(a) = m.attrs.first() {
@@ -351,10 +388,62 @@ impl<'a> Builder<'a> {
                     flatten(id, &u.tree, leading_colon, &mut Vec::new(), &mut self.imports)
                         .map_err(|error| FileError { file, error })?;
                 }
-                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, structs, enums, modules and `use`)")),
+                _ => return Err(error_in(file, item.span(), "this item (for now, only functions, structs, enums, `impl`s, modules and `use`)")),
             }
         }
         Ok(id)
+    }
+
+    /// Adds the functions of the `impl` `i` of the module `m`, in the file `file`. Their
+    /// names start with `prefix`, the path of `m`. Only `impl T`, without a trait or generics.
+    fn impl_(&mut self, file: usize, m: ModId, i: &'a syn::ItemImpl, prefix: &str, public: bool) -> std::result::Result<(), FileError> {
+        if let Some((t, _)) = &i.trait_ {
+            return Err(error_in(file, t.span(), "an `impl` of a trait (for now)"));
+        }
+        if !i.generics.params.is_empty() || i.generics.where_clause.is_some() || i.unsafety.is_some() {
+            return Err(error_in(file, i.generics.span(), "generic or `unsafe` `impl`s (for now)"));
+        }
+        let syn::Type::Path(ty) = &*i.self_ty else {
+            return Err(error_in(file, i.self_ty.span(), "this type (only a struct or an enum of the crate)"));
+        };
+        let Some(last) = ty.path.segments.last() else {
+            return Err(error_in(file, i.self_ty.span(), "this type (only a struct or an enum of the crate)"));
+        };
+        let mut fids = Vec::new();
+        for item in &i.items {
+            let syn::ImplItem::Fn(f) = item else {
+                return Err(error_in(file, item.span(), "this item of an `impl` (only functions, for now)"));
+            };
+            let c = &mut self.crate_;
+            fids.push(c.functions.len());
+            let name = format!("{prefix}{}::{}", last.ident, f.sig.ident);
+            let public = public && is_pub(&f.vis);
+            let (attrs, sig, block, span) = (&f.attrs[..], &f.sig, &f.block, f.span());
+            c.functions.push(FnDef { module: m, attrs, sig, block, span, owner: None, name, public });
+        }
+        self.impls.push((m, i, fids));
+        Ok(())
+    }
+
+    /// Gives its type to each function of an `impl`, once the names of the types are known.
+    fn impls(&mut self) -> std::result::Result<(), FileError> {
+        let c = &mut self.crate_;
+        for (m, i, fids) in &self.impls {
+            let syn::Type::Path(ty) = &*i.self_ty else { unreachable!("checked by `impl_`") };
+            let owner = match c.path(*m, None, &ty.path) {
+                Some(Def::Struct(s)) => Owner::Struct(s),
+                Some(Def::Enum(e)) => Owner::Enum(e),
+                _ => {
+                    let what = "this type (only a struct or an enum of the crate)";
+                    return Err(error_in(c.modules[*m].file, i.self_ty.span(), what));
+                }
+            };
+            for &f in fids {
+                c.functions[f].owner = Some(owner);
+                c.methods.insert((owner, c.functions[f].sig.ident.to_string()), f);
+            }
+        }
+        Ok(())
     }
 
     /// Adds the names of the imports to their modules. An import may need the name of
@@ -366,7 +455,7 @@ impl<'a> Builder<'a> {
             let mut left = Vec::new();
             for i in todo {
                 let c = &mut self.crate_;
-                match (c.resolve(i.module, i.leading_colon, &i.path), i.name) {
+                match (c.resolve(i.module, None, i.leading_colon, &i.path), i.name) {
                     (Some(d), Some(x)) => {
                         c.modules[i.module].names.insert(x.clone(), d);
                         added = true;
@@ -386,7 +475,7 @@ impl<'a> Builder<'a> {
             }
         }
         let c = &self.crate_;
-        match todo.iter().find(|i| c.resolve(i.module, i.leading_colon, &i.path).is_none()) {
+        match todo.iter().find(|i| c.resolve(i.module, None, i.leading_colon, &i.path).is_none()) {
             Some(i) => {
                 let what = "this `use` (only the modules of the crate and `diva_contracts`)";
                 Err(error_in(c.modules[i.module].file, i.span, what))

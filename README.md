@@ -537,8 +537,8 @@ make test-update -j4  # the same, and rewrite the expected outputs
 - OCaml: nested modules (`module M = struct ... end`), and libraries from opam.
 - Rust: storing the result of a `checked_*` method in a variable (today it must be used
   right away, as in `a.checked_add(b).unwrap()`).
-- Rust: `while let`, `==` on enums, and the Unicode methods of `char`, such as
-  `c.is_alphabetic()`.
+- Rust: `while let`, `==` on enums and tuples, traits, `&mut` parameters, and the
+  Unicode methods of `char`, such as `c.is_alphabetic()`.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

@@ -221,6 +221,8 @@ pub enum Pattern {
     Lit(Expr),
     /// `C(p1, p2)` or `C { a: p1, b: p2 }`: the patterns of the fields, in their order.
     Ctor(Ctor, Vec<Pattern>),
+    /// `(p1, p2)`: the patterns of the components of a tuple.
+    Tuple(Vec<Pattern>),
     /// `p1 | p2`, without names.
     Or(Vec<Pattern>),
 }
@@ -230,7 +232,7 @@ impl Pattern {
     pub fn names(&self, f: &mut impl FnMut(LocalId)) {
         match self {
             Pattern::Bind(x) => f(*x),
-            Pattern::Ctor(_, ps) | Pattern::Or(ps) => ps.iter().for_each(|p| p.names(f)),
+            Pattern::Ctor(_, ps) | Pattern::Tuple(ps) | Pattern::Or(ps) => ps.iter().for_each(|p| p.names(f)),
             Pattern::Any | Pattern::Lit(_) => {}
         }
     }
@@ -242,7 +244,7 @@ impl Pattern {
             Pattern::Any | Pattern::Bind(_) => 0,
             Pattern::Lit(_) => 1,
             Pattern::Ctor(_, ps) => 1 + ps.iter().map(Pattern::tests).sum::<usize>(),
-            Pattern::Or(ps) => ps.iter().map(Pattern::tests).sum(),
+            Pattern::Tuple(ps) | Pattern::Or(ps) => ps.iter().map(Pattern::tests).sum(),
         }
     }
 
@@ -251,7 +253,7 @@ impl Pattern {
     pub fn matches(&self) -> usize {
         match self {
             Pattern::Any | Pattern::Bind(_) | Pattern::Lit(_) => 1,
-            Pattern::Ctor(_, ps) => ps.iter().map(Pattern::matches).product(),
+            Pattern::Ctor(_, ps) | Pattern::Tuple(ps) => ps.iter().map(Pattern::matches).product(),
             Pattern::Or(ps) => ps.iter().map(Pattern::matches).sum(),
         }
     }
