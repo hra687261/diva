@@ -229,35 +229,15 @@ inductive HintKey where
   | cell (s : Nat)
   /-- The lengths of the arrays created at the allocation site `s`. -/
   | len (s : Nat)
-  /-- The elements of the arrays of site `s` at the start of the function whose last
-      parameter is `x`, except those that have an `entryAt` hint. -/
-  | entry (x : Var) (s : Nat)
-  /-- The element `k` of the arrays of site `s` at the start of the function whose last
-      parameter is `x`. -/
-  | entryAt (x : Var) (s k : Nat)
-  /-- The elements below the index `p` of the arrays of the site `s` when that body starts,
-      for its parameter `p`: those without their own hint `entryAt`. The others have the
-      hint `entry`. -/
-  | entryBelow (x : Var) (s : Nat) (p : Var)
-  /-- `true` if the site `s` may have several arrays when that body starts. Without this
-      hint: one array. -/
-  | entryShared (x : Var) (s : Nat)
   deriving DecidableEq, Repr, Inhabited
 
 /-- The key as `diva hints` prints it: `x#3` for the parameter `x` of id 3, `$f#2` for
-    the result of `f`, `!s` for the site `s`, `!s.length` for its lengths, and
-    `!s[k] at x#3` for its element `k` when the body of the function with the last
-    parameter `x` starts, `!s[<p#4] at x#3` for its elements below `p`, and `!s.shared at x#3`
-    if it may have several arrays. -/
+    the result of `f`, `!s` for the site `s`, and `!s.length` for its lengths. -/
 def HintKey.text : HintKey → String
   | .param x => x.text
   | .result f => "$" ++ f.text
   | .cell s => s!"!{s}"
   | .len s => s!"!{s}.length"
-  | .entry x s => s!"!{s} at {x.text}"
-  | .entryAt x s k => s!"!{s}[{k}] at {x.text}"
-  | .entryBelow x s p => s!"!{s}[<{p.text}] at {x.text}"
-  | .entryShared x s => s!"!{s}.shared at {x.text}"
 
 instance : ToString HintKey := ⟨HintKey.text⟩
 
@@ -385,7 +365,7 @@ else the hint `!s`. A write at a constant index of a single array replaces the e
 A write at the end of a segment (the elements below an index `x + d`, as in FunArray,
 Cousot, Cousot and Logozzo, POPL 2011) makes it grow by one. Other writes add the value.
 The elements are dropped after a call and in `Expr.mixed` code. A function only called
-with all its arguments starts with its hints `entry`, which `mayFailM` checks at each
+with all its arguments starts with its `entries`, which `mayFailM` checks at each
 call. -/
 
 /-- The parameters of the nested `fun`s at the start of `b`.
@@ -489,16 +469,42 @@ def joinAll (c : Contents A) (v : Flat A) : Contents A :=
     elems := c.elems.map fun (k, a) => (k, a.join v)
     below := c.below.map fun (x, d, low) => (x, d, low.join v) }
 
-/-- Each element may be that of `c` or that of `d`. -/
+/-- The value of the elements without their own value, wherever `below` ends. -/
+def all (c : Contents A) : Flat A := c.rest.join c.low
+
+/-- Each element may be that of `c` or that of `d`. If both have a `below`, with different
+    ends, that of `c` is kept. -/
 def join (c d : Contents A) : Contents A :=
-  -- the same `below` in both: kept. Else its elements go to `rest`.
   let below := match c.below, d.below with
-    | some (x, k, a), some (y, l, b) => if x == y && k == l then some (x, k, a.join b) else none
-    | _, _ => none
-  { rest := if below.isSome then c.rest.join d.rest else (c.rest.join c.low).join (d.rest.join d.low)
+    | some (x, k, a), some (y, l, b) =>
+      if x == y && k == l then some (x, k, a.join b) else some (x, k, a.join d.all)
+    | some (x, k, a), none => some (x, k, a.join d.rest)
+    | none, some (y, l, b) => some (y, l, b.join c.rest)
+    | none, none => none
+  -- the elements of `d.below`, if it isn't kept
+  let lost := match c.below, d.below with
+    | some (x, k, _), some (y, l, b) => if x == y && k == l then Flat.bot else b
+    | _, _ => Flat.bot
+  { rest := (c.rest.join d.rest).join lost
     elems := (c.idx ++ d.idx).eraseDups.map fun k => (k, (c.elem k).join (d.elem k))
     below
     single := c.single && d.single }
+
+/-- Each element of `c` is in the same element of `d`. -/
+def leq (c d : Contents A) : Bool :=
+  let same := match c.below, d.below with
+    | some (x, k, _), some (y, l, _) => x == y && k == l
+    | _, _ => false
+  -- the elements without their own value
+  let lowOk := match d.below with
+    | some (_, _, b) => (if same then c.low else c.all).leq b
+    | none => true
+  let restOk := (if same then c.rest else c.all).leq d.rest
+  -- the elements with their own value
+  let elemsOk := (c.idx ++ d.idx).all fun k => match d.elems.lookup k with
+    | some v => (c.elem k).leq v
+    | none => (c.elem k).leq d.rest && (d.below.isNone || (c.elem k).leq d.low)
+  lowOk && restOk && elemsOk && (!d.single || c.single)
 
 /-- `c` may hold an array of the site `s`. -/
 def mentions (c : Contents A) (s : Nat) : Bool :=
@@ -519,7 +525,7 @@ end Contents
 /-- What the analysis knows of a function that is only used in calls with all its
     arguments. -/
 structure FnInfo where
-  /-- Its last parameter: the hints `entry` of its body are those of this parameter. -/
+  /-- Its last parameter: the key of its `AState.entries`. -/
   last : Var
   /-- The number of its parameters. -/
   arity : Nat
@@ -528,6 +534,10 @@ structure FnInfo where
   /-- The sites of the arrays that it may reach without its arguments: through its free
       names, or the functions of `AState.fns` it calls. -/
   reach : List Nat
+
+/-- For each `(x, s)`: the arrays of the site `s` at the start of the function whose last
+    parameter is `x` (`AState.entries`). -/
+abbrev Entries (A : Type) := List ((Var × Nat) × Contents A)
 
 /-- The state of the analysis of the store, only with `ext`. Without it, the analysis
     leaves it `empty`. -/
@@ -539,6 +549,10 @@ structure AState (A : Type) where
   fns : List (Var × FnInfo) := []
   /-- `(y, x, d)`: the name `y` is `x + d`. From `let y = x + d`, through `let`s. -/
   defs : List (Var × Var × Int) := []
+  /-- `((x, s), c)`: the hint on the arrays of the site `s` at the start of the function whose
+      last parameter is `x`. Each call checks it (`entryFails`). Without it, the function
+      starts without the elements of `s`. -/
+  entries : Entries A := []
 
 namespace AState
 variable [NumDomain A]
@@ -626,9 +640,8 @@ def write (μ : AState A) (ss : List Nat) (i : Expr) (ai : A) (v : Flat A) : ASt
 
 /-- `μ` after `Array.make` at the site `s`, with elements `v`, in the environment `σ`. -/
 def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : AState A :=
-  let inHints := H.any fun (k, a) => match k with
-    | .cell _ | .entry _ _ | .entryAt _ _ _ | .entryBelow _ _ _ => a.mentions s
-    | _ => false
+  let inHints := H.any (fun (k, a) => match k with | .cell _ => a.mentions s | _ => false) ||
+    μ.entries.any (·.2.mentions s)
   let fresh := !σ.any (·.2.flat.mentions s) && !inHints && !μ.store.any (·.2.mentions s)
   if fresh then μ.set s { rest := v, single := true }
   else match μ.get? s with
@@ -640,37 +653,21 @@ def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : A
 def join (μ₁ μ₂ : AState A) : AState A :=
   { μ₁ with store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d) }
 
-/-- The hint `entryBelow` of the site `s` for the body of the function with the last
-    parameter `x`: its parameter and its value. The body starts with the first one. -/
-def entryBelow? (H : Hints A) (x : Var) (s : Nat) : Option (Var × Flat A) :=
-  H.findSome? fun (k, a) => match k with
-    | .entryBelow y t p => if y == x && t == s then some (p, a) else none
-    | _ => none
-
-/-- The hints `entry` of the body of the function with the last parameter `x`: the
-    elements of each site at its start. -/
-def entryOf (H : Hints A) (x : Var) : List (Nat × Contents A) :=
-  let sites := H.filterMap fun (k, a) => match k with
-    | .entry y s => if y == x then some (s, a) else none
-    | _ => none
-  sites.map fun (s, r) =>
-    (s, { rest := r
-          elems := H.filterMap fun (k, a) => match k with
-            | .entryAt y t i => if y == x && t == s then some (i, a) else none
-            | _ => none
-          below := (entryBelow? H x s).map fun (p, a) => (p, 0, a)
-          single := (H.lookup (.entryShared x s)).all (!·.tt) })
+/-- The current elements at the start of the function whose last parameter is `x`: its
+    `entries`. -/
+def entryOf (μ : AState A) (x : Var) : List (Nat × Contents A) :=
+  μ.entries.filterMap fun ((y, s), c) => if y == x then some (s, c) else none
 
 /-- The state at the start of the function whose last parameter is `x`. If the function
-    is in `fns`, the arrays hold the values of its `entry` hints. Otherwise nothing is known
+    is in `fns`, the arrays hold the values of its `entries`. Otherwise nothing is known
     about the arrays. -/
-def enter (μ : AState A) (H : Hints A) (x : Var) : AState A :=
-  if μ.fns.any (·.2.last == x) then { μ with store := entryOf H x } else μ.forget
+def enter (μ : AState A) (x : Var) : AState A :=
+  if μ.fns.any (·.2.last == x) then { μ with store := μ.entryOf x } else μ.forget
 
 /-- The state for `b` in `fun x -> b`: that at the start of the body if `b` is the last
     body (`enter`). -/
-def body (ext : Bool) (H : Hints A) (x : Var) (b : Expr) (μ : AState A) : AState A :=
-  if ext && !b.isLam then (μ.enter H x).guard true b else μ
+def body (ext : Bool) (x : Var) (b : Expr) (μ : AState A) : AState A :=
+  if ext && !b.isLam then (μ.enter x).guard true b else μ
 
 /-- `μ`, with the function `f`, defined as `fn` in `σ`, in `fns` if every use of `f` in
     `scopes` is a call with all its arguments. -/
@@ -700,18 +697,18 @@ def callee? (μ : AState A) (e : Expr) : Option FnInfo :=
   | (.var f, args) => (μ.fns.lookup f).filter (·.arity == args.length)
   | _ => none
 
-/-- The claims that the call `e`, in `σ`, makes on the `entry`, `entryAt`, `entryBelow` and
-    `entryShared` hints of the function it calls, for each site the function may reach
-    (`FnInfo.reach`, the argument sites `args`) or that already has an `entry` hint. -/
+/-- The claims that the call `e`, in `σ`, makes on the `entries` of the function it calls,
+    for each site the function may reach (`FnInfo.reach`, the argument sites `args`) or that
+    already has an entry. -/
 def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : List Nat) :
-    List (HintKey × Flat A) :=
+    List ((Var × Nat) × Contents A) :=
   match μ.callee? e with
   | some fn =>
     let x := fn.last
-    let old := entryOf H x
+    let old := μ.entryOf x
     let sites := ((fn.reach ++ args).filter (μ.get? · |>.isSome) ++ old.map (·.1)).eraseDups
     let pairs := fn.params.zip e.spine.2
-    sites.flatMap fun s =>
+    sites.map fun s =>
       let c := (μ.contents H s).norm H σ s
       let idx := (c.idx ++ ((old.lookup s).map (·.idx)).getD []).eraseDups
       -- the argument `a` is the end of `below`
@@ -724,41 +721,33 @@ def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : L
         | _, some (y, d) =>
           (σ.get y).within Flat.ints && !(cmpLe (add (σ.get y).int (const d)) (const 0)).2
         | _, none => false
-      let below := pairs.filterMap fun (p, a) =>
-        if atEnd a then some (p, c.low)
-        -- below `0`: no element. This starts the `below` of a loop.
-        else if nonPos a then some (p, Flat.bot)
-        else if (H.lookup (.entryBelow x s p)).isSome then some (p, c.rest.join c.low)
-        else none
-      -- the elements of `below` are below the parameter that the body starts with
-      let covered := match entryBelow? H x s with
-        | some (p, _) => pairs.any fun (q, a) => q == p && atEnd a
-        | none => false
-      let rest := if c.below.isNone || covered then c.rest else c.rest.join c.low
-      (.entry x s, rest) ::
-        (if c.single then [] else [(.entryShared x s, Flat.bools true false)]) ++
-        idx.map (fun k => (.entryAt x s k, c.elemIn σ k)) ++
-        below.map fun (p, v) => (.entryBelow x s p, v)
+      -- the parameter of `below` at the start: that of the entry, else one whose argument
+      -- is the end of `below`, else one whose argument is `0` or less (a loop starts)
+      let seg : Option (Var × Expr) := match (old.lookup s).bind (·.below) with
+        | some (p, _, _) => (pairs.lookup p).map (p, ·)
+        | none =>
+          (pairs.find? fun (_, a) => atEnd a).orElse fun _ => pairs.find? fun (_, a) => nonPos a
+      let below := seg.map fun (p, a) =>
+        (p, (0 : Int), if atEnd a then c.low else if nonPos a then Flat.bot else c.all)
+      -- the elements of the current `below` are below `p` only if `p` is its end
+      let rest := if seg.any fun (_, a) => atEnd a then c.rest else c.all
+      ((x, s), { rest, elems := idx.map fun k => (k, c.elemIn σ k), below, single := c.single })
   | none => []
 
-/-- A claim of `entryClaims` at the call `e`, in `σ`, may not hold. A missing `entryAt` hint
-    is the `entry` hint, and a missing `entryShared` hint means one array. -/
+/-- A claim of `entryClaims` at the call `e`, in `σ`, isn't in its entry. -/
 def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   if ext then
-    (μ.entryClaims H σ e []).any fun (k, a) =>
-      match H.lookup k, k with
-      | some h, _ => !a.leq h
-      | none, .entryAt y s _ => ((H.lookup (.entry y s)).map (!a.leq ·)).getD false
-      | none, .entryShared y s => (H.lookup (.entry y s)).isSome
-      | none, _ => false
+    (μ.entryClaims H σ e []).any fun (k, c) => match μ.entries.lookup k with
+      | some h => !c.leq h
+      | none => false
   else false
 
 end AState
 
 /-! Without `ext`, the state stays the same. -/
 
-@[simp] theorem AState.body_false [NumDomain A] {H : Hints A} {x : Var} {b : Expr}
-    {μ : AState A} : μ.body false H x b = μ := by simp [AState.body]
+@[simp] theorem AState.body_false [NumDomain A] {x : Var} {b : Expr}
+    {μ : AState A} : μ.body false x b = μ := by simp [AState.body]
 
 @[simp] theorem AState.direct_false [NumDomain A] {f : Var} {fn : Expr} {σ : AEnv A}
     {es : List Expr} {μ : AState A} : μ.direct false f fn σ es = μ := by simp [AState.direct]
@@ -950,8 +939,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
         -- summary of the inner function
         (aevalM opt ext H μ σb b).sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
       | _ =>
-        [⟨P, [], (aevalM opt ext H (μ.body ext H x b) σb b).flat, mayFailM opt ext H (μ.body ext H x b) σb b,
-          if ext then raisesM opt ext H (μ.body ext H x b) σb b else Flat.bot⟩]
+        [⟨P, [], (aevalM opt ext H (μ.body ext x b) σb b).flat, mayFailM opt ext H (μ.body ext x b) σb b,
+          if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot⟩]
     -- the summaries for each precondition of `x` that the hints give
     match (H.param x :: H.moreParams x).flatMap summs with
     | S :: Ss => { AVal.summary S with more := Ss }
@@ -962,9 +951,9 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let P := H.param x
     let Ps := restPres H b
     let R := H.result f
-    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its hints `entry`
+    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
     let μ' := μ.direct ext f (.lam x b) σ [b, e2]
-    let μb := μ'.body ext H x b
+    let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
     -- the exceptions the last body may raise (only with `ext`), assuming those `E` for the
@@ -988,8 +977,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     -- the functions of the group, then the code after the group (`groupVals`)
     let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
-      bodyInfo ext b (aevalM opt ext H (μ.body ext H x b) σb b) (mayFailM opt ext H (μ.body ext H x b) σb b)
-        (if ext then raisesM opt ext H (μ.body ext H x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
+      bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
+        (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
     aevalAfterM opt ext H μ σg r
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
@@ -1085,16 +1074,16 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
   | .app f a =>
     mayFailM opt ext H μ σ f || mayFailM opt ext H μ σ a ||
       callMayFail (aevalM opt ext H μ σ f) (aevalM opt ext H μ σ a) ||
-      -- with `ext`: the current elements fit the hints `entry` of the body called
+      -- with `ext`: the current elements fit the entries of the function called
       μ.entryFails ext H σ (.app f a)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
     let P := H.param x
     let Ps := restPres H b
     let R := H.result f
-    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its hints `entry`
+    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
     let μ' := μ.direct ext f (.lam x b) σ [b, e2]
-    let μb := μ'.body ext H x b
+    let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
     -- the exceptions the last body may raise (only with `ext`), assuming those `E` for the
@@ -1118,8 +1107,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     -- the functions of the group, then the code after the group (`groupVals`)
     let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
-      bodyInfo ext b (aevalM opt ext H (μ.body ext H x b) σb b) (mayFailM opt ext H (μ.body ext H x b) σb b)
-        (if ext then raisesM opt ext H (μ.body ext H x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
+      bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
+        (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
     mayFailAfterM opt ext H μ σg r
   | .ite c t e =>
     -- a branch counts only if it can be taken
@@ -1228,9 +1217,9 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     let P := H.param x
     let Ps := restPres H b
     let R := H.result f
-    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its hints `entry`
+    -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
     let μ' := μ.direct ext f (.lam x b) σ [b, e2]
-    let μb := μ'.body ext H x b
+    let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
     let raisesIn (E : Flat A) :=
@@ -1249,8 +1238,8 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     -- the functions of the group, then the code after the group (`groupVals`)
     let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
-      bodyInfo ext b (aevalM opt ext H (μ.body ext H x b) σb b) (mayFailM opt ext H (μ.body ext H x b) σb b)
-        (if ext then raisesM opt ext H (μ.body ext H x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
+      bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
+        (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
     raisesAfterM opt ext H μ σg r
   | .ite c t e =>
     let ac := aevalM opt ext H μ σ c
@@ -1350,12 +1339,12 @@ def chainInfoM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ 
     Expr → List (Flat A × Bool × Flat A)
   | .letand _ y c r =>
     let σb := (y, AVal.ofFlat (H.param y)) :: σ
-    bodyInfo ext c (aevalM opt ext H (μ.body ext H y c) σb c) (mayFailM opt ext H (μ.body ext H y c) σb c)
-      (if ext then raisesM opt ext H (μ.body ext H y c) σb c else Flat.bot) :: chainInfoM opt ext H μ σ r
+    bodyInfo ext c (aevalM opt ext H (μ.body ext y c) σb c) (mayFailM opt ext H (μ.body ext y c) σb c)
+      (if ext then raisesM opt ext H (μ.body ext y c) σb c else Flat.bot) :: chainInfoM opt ext H μ σ r
   | .letrec _ y c _ =>
     let σb := (y, AVal.ofFlat (H.param y)) :: σ
-    [bodyInfo ext c (aevalM opt ext H (μ.body ext H y c) σb c) (mayFailM opt ext H (μ.body ext H y c) σb c)
-      (if ext then raisesM opt ext H (μ.body ext H y c) σb c else Flat.bot)]
+    [bodyInfo ext c (aevalM opt ext H (μ.body ext y c) σb c) (mayFailM opt ext H (μ.body ext y c) σb c)
+      (if ext then raisesM opt ext H (μ.body ext y c) σb c else Flat.bot)]
   | _ => []
 
 /-- `aevalM` on the code after a group, whose chain goes on with `r` (`Expr.group`), with
@@ -1426,8 +1415,8 @@ def letandEnv [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ :
     (b r : Expr) : AEnv A :=
   groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
     let σb := (x, AVal.ofFlat (H.param x)) :: σ'
-    bodyInfo ext b (aevalM opt ext H (μ.body ext H x b) σb b) (mayFailM opt ext H (μ.body ext H x b) σb b)
-      (if ext then raisesM opt ext H (μ.body ext H x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
+    bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
+      (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
 
 theorem aevalM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {μ : AState A} {σ : AEnv A} {f x : Var}
     {b r : Expr} :

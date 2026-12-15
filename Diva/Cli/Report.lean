@@ -122,7 +122,7 @@ inductive Step (A : Type) where
 def bodyStep (H : Hints A) (μ : AState A) (D : List (Var × FnDef A)) (σ : AEnv A) (x : Var) (b : Expr)
     (l : Loc) : List (Step A) :=
   (H.params x).filterMap fun P =>
-    if P.leq Flat.bot then none else some (.part D (μ.body true H x b) ((x, AVal.ofFlat P) :: σ) b l none)
+    if P.leq Flat.bot then none else some (.part D (μ.body true x b) ((x, AVal.ofFlat P) :: σ) b l none)
 
 /-- The steps of the other functions of a group, whose chain goes on with `e`
     (`Expr.group`), then that of the code after the group. The bodies are analyzed in
@@ -237,11 +237,11 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, .lam x b, l => bodyStep H μ D σ x b (l.kid 0)
   | σ, e@(.app f a), l =>
     let (g, args) := Inline.spine e l
-    -- the current elements of the arrays don't fit the hints `entry` of the body called
+    -- the current elements of the arrays don't fit the entry of the function called
     let entry :=
       if μ.entryFails true H σ e then
-        [msg l s!"{snippet code e l}: the elements of an array may not be in the hints of the \
-          body called (`entry`)"]
+        [msg l s!"{snippet code e l}: the elements of an array may not be in the hints of \
+          the function called"]
       else []
     -- a call of a function of `D` with all its arguments, and the summary that it uses
     let used := match g with
@@ -259,7 +259,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
       args.map (fun (a : LExpr) => (Step.part D μ σ a.expr a.loc call : Step A)) ++
         (if S.fails then
           [Step.body (d.key ++ [h.id, i, l.span.start, l.span.stop]) D
-            ((d.params.getLast?.map (d.μ.body true H · d.body)).getD d.μ) env d.body d.loc l.span
+            ((d.params.getLast?.map (d.μ.body true · d.body)).getD d.μ) env d.body d.loc l.span
             [msg l s!"{snippet code e l}: the function called may fail"]]
          else []) ++ [.msgs entry]
     | none =>
@@ -451,14 +451,14 @@ partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var) (place co
   return out.eraseDups
 
 /-- The messages for the program `e` (see `diagnoseM`). -/
-def diagnose (H : Hints A) (joins : List Var) (place code : Span → String) (σ : AEnv A)
-    (e : Expr) (l : Loc) : List Msg :=
-  (diagnoseM H .empty joins place code none [] [] σ e l).run' {}
+def diagnose (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span → String)
+    (σ : AEnv A) (e : Expr) (l : Loc) : List Msg :=
+  (diagnoseM H μ joins place code none [] [] σ e l).run' {}
 /-- The message for the top-level item `e`, if it may raise an exception that isn't
     caught. -/
-def uncaughtItem (H : Hints A) (place code : Span → String) (σ : AEnv A) (e : Expr) (l : Loc) :
-    List Msg :=
-  let r := raisesExt H .empty σ e
+def uncaughtItem (H : Hints A) (μ : AState A) (place code : Span → String) (σ : AEnv A)
+    (e : Expr) (l : Loc) : List Msg :=
+  let r := raisesExt H μ σ e
   if r.leq Flat.bot then []
   else
     let p := place l.span
@@ -470,23 +470,23 @@ mutual
 /-- The messages for the exceptions that the program `e` may raise without catching
     them: one for each top-level item of `e` that may raise one. `e`'s top-level items
     are its `let`s and `let rec`s, one inside the other, and the expression at the end. -/
-def uncaught (H : Hints A) (place code : Span → String) :
+def uncaught (H : Hints A) (μ : AState A) (place code : Span → String) :
     AEnv A → Expr → Loc → List Msg
   | σ, .letin x e1 e2, l =>
-    uncaughtItem H place code σ e1 (l.kid 0) ++
-      uncaught H place code ((x, aevalExt H .empty σ e1) :: σ) e2 (l.kid 1)
+    uncaughtItem H μ place code σ e1 (l.kid 0) ++
+      uncaught H μ place code ((x, aevalExt H μ σ e1) :: σ) e2 (l.kid 1)
   | σ, .letrec f x b e2, l =>
-    uncaught H place code ((f, aevalExt H .empty σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
+    uncaught H μ place code ((f, aevalExt H μ σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
   | σ, .letand f x b r, l =>
-    uncaughtAfter H place code (letandEnv false true H .empty σ f x b r) r (l.kid 1)
-  | σ, e, l => uncaughtItem H place code σ e l
+    uncaughtAfter H μ place code (letandEnv false true H μ σ f x b r) r (l.kid 1)
+  | σ, e, l => uncaughtItem H μ place code σ e l
 
 /-- `uncaught` on the code after a group, whose chain goes on with `e`
     (`Expr.group`). `σ` has the functions of the group. -/
-def uncaughtAfter (H : Hints A) (place code : Span → String) (σ : AEnv A) :
+def uncaughtAfter (H : Hints A) (μ : AState A) (place code : Span → String) (σ : AEnv A) :
     Expr → Loc → List Msg
-  | .letand _ _ _ r, l => uncaughtAfter H place code σ r (l.kid 1)
-  | .letrec _ _ _ e2, l => uncaught H place code σ e2 (l.kid 1)
+  | .letand _ _ _ r, l => uncaughtAfter H μ place code σ r (l.kid 1)
+  | .letrec _ _ _ e2, l => uncaught H μ place code σ e2 (l.kid 1)
   | _, _ => []
 
 end
@@ -501,17 +501,19 @@ def unprovedParts : String :=
     analysis that aren't proved yet (`unprovedParts`) show it. -/
 def unprovedSafe : String := s!"no runtime error found, but not proved: {unprovedParts}"
 
-/-- The program that the unproved analysis reads (`Inline.expand`), with its hints. -/
+/-- The program that the unproved analysis reads (`Inline.expand`), with its hints and the
+    state with the entries of its functions (`AState.entries`). -/
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
-    (fuel : Option Nat := none) : LExpr × Hints A :=
+    (fuel : Option Nat := none) : LExpr × Hints A × AState A :=
   let e' := Inline.expand .fnArgs [] [] fuel [] e l
-  (e', inferHints σ e'.expr fixed (ext := true))
+  let (H, E) := inferAll σ e'.expr fixed (ext := true)
+  (e', H, { entries := E })
 
 /-- Whether the unproved analysis (`mayFailExt`) says that `e` may fail. -/
 def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := [])
     (fuel : Option Nat := none) : Bool :=
-  let (e', HS) := unprovedHints σ e fixed (fuel := fuel)
-  mayFailExt HS .empty σ e'.expr
+  let (e', HS, μ) := unprovedHints σ e fixed (fuel := fuel)
+  mayFailExt HS μ σ e'.expr
 
 /-- The lines of the messages `ms`: each text once, then the lines that `excerpt` gives
     for its span (the source line, with `^` under the code). A copy of a function gives
@@ -534,10 +536,10 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (excerpt : Span → List String := fun _ => []) : List String :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
   let H := inferHints σ e fixed
-  let (⟨e', l'⟩, HS) := unprovedHints σ e fixed l fuel
+  let (⟨e', l'⟩, HS, μ) := unprovedHints σ e fixed l fuel
   if !mayFail H σ e then ["no runtime error is possible"]
-  else if mayFailExt HS .empty σ e' then
-    let ds := diagnose HS joins place code σ e' l' ++ uncaught HS place code σ e' l'
+  else if mayFailExt HS μ σ e' then
+    let ds := diagnose HS μ joins place code σ e' l' ++ uncaught HS μ place code σ e' l'
     match lines excerpt ds with
     | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
     | ds => ds
@@ -551,8 +553,8 @@ def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
     (fuel : Option Nat := none) (joins : List Var := [])
     (excerpt : Span → List String := fun _ => []) : List String :=
-  let (⟨e', l'⟩, HS) := unprovedHints σ e [] l fuel
-  let ds := (diagnose HS joins place code σ e' l').filter (·.kind == .requires)
+  let (⟨e', l'⟩, HS, μ) := unprovedHints σ e [] l fuel
+  let ds := (diagnose HS μ joins place code σ e' l').filter (·.kind == .requires)
   lines excerpt ds
 
 end Diva.Report

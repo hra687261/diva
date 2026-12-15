@@ -58,10 +58,8 @@ _#105 : ()
 !2.length : 2
 !3 : [0, 4]
 !3.length : 2
-!3 at %set_a#102 : 0
-!3[1] at %set_a#102 : 4
-!2 at %set_a#102 : false
-!2[1] at %set_a#102 : true
+!3 at %set_a#102 : [1] 4, others 0
+!2 at %set_a#102 : [1] true, others false
 [exit 0]
 
 $ diva c cert --check uninit.c

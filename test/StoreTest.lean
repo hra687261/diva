@@ -19,7 +19,7 @@ proved yet: `analyze` says so when only this analysis shows that a program can't
   [Report.unprovedSafe]
 #guard (hints "let a = Array.make 10 0 in for i = 0 to 9 do a.(i) <- i done; a.(5)").out ==
   ["!0 : [0, 9]", "!0.length : 10", s!"i#{n0+4} : [0, 10]", s!"$%for#{n0+3} : ()",
-   s!"!0 at i#{n0+4} : 0", s!"!0[<i#{n0+4}] at i#{n0+4} : [0, 9]"]
+   s!"!0 at i#{n0+4} : [<i#{n0+4}] [0, 9], others 0"]
 #guard (analyze "Array.make (0 - 1) 0").out == ["`Array.make (0 - 1) 0`: the length may be negative (-1)"]
 
 -- what is read is what was written, element by element along the code: `a.(0)` is `true`,
