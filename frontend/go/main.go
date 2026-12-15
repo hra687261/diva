@@ -971,13 +971,15 @@ func (t *translator) check(n ast.Node, c, body string) string {
 
 // element is `body(a, j)` for the element `x[i]` of the slice `x`: `a` is the array of `x`,
 // and `j` the index of the element in `a`. `x` and `i` are computed once. Go panics unless
-// `0 <= i < len(x)`.
+// `0 <= i < len(x)`. The length goes to a local `%l`, so that the analysis narrows `i` by
+// the check.
 func (f *function) element(n ast.Node, ix *ast.IndexExpr, body func(a, j string) string) string {
-	s, i := f.fresh("%s"), f.fresh("%i")
-	sv, iv := f.varRef(ix.X, s), f.varRef(ix.Index, i)
-	inside := f.and(ix, f.binop(ix, "le", f.node("int", ix, "0"), iv), f.binop(ix, "lt", iv, f.sliceField(ix, sv, sliceLen)))
+	s, i, l := f.fresh("%s"), f.fresh("%i"), f.fresh("%l")
+	sv, iv, lv := f.varRef(ix.X, s), f.varRef(ix.Index, i), f.varRef(ix, l)
+	inside := f.and(ix, f.binop(ix, "le", f.node("int", ix, "0"), iv), f.binop(ix, "lt", iv, lv))
 	code := body(f.sliceField(ix, sv, sliceArray), f.binop(ix, "add", f.sliceField(ix, sv, sliceOffset), iv))
-	return f.letin(n, s, f.seq(ix.X), f.letin(n, i, f.expr(ix.Index), f.check(ix, inside, code)))
+	code = f.letin(n, l, f.sliceField(ix, sv, sliceLen), f.check(ix, inside, code))
+	return f.letin(n, s, f.seq(ix.X), f.letin(n, i, f.expr(ix.Index), code))
 }
 
 // sliceExpr is `x[lo:hi:max]`, of the slice or the array `x`: a slice that shares the array
@@ -1091,16 +1093,17 @@ func (f *function) appendSlice(e *ast.CallExpr) string {
 	}
 	n := f.fresh("%n")
 	nv := f.varRef(e, n)
-	// the new array of capacity `%c`, with the elements of `s`, copied by `%copy`
-	c, a, j, loop := f.fresh("%c"), f.fresh("%a"), f.fresh("%j"), f.fresh("%copy")
-	cv, av, jv := f.varRef(e, c), f.varRef(e, a), f.varRef(e, j)
+	// the new array of capacity `%c`, with the elements of `s`, copied by `%copy`. The length
+	// of `s` is a local `%l`, so that the analysis narrows `%j` by `%j < %l`.
+	c, a, j, l, loop := f.fresh("%c"), f.fresh("%a"), f.fresh("%j"), f.fresh("%l"), f.fresh("%copy")
+	cv, av, jv, lv := f.varRef(e, c), f.varRef(e, a), f.varRef(e, j), f.varRef(e, l)
 	twice := f.binop(e, "mul", num(2), field(s, sliceCap))
 	next := f.app(e, f.varRef(e, loop), f.binop(e, "add", jv, num(1)))
 	set := f.node("set", e, av, jv, f.node("get", e, field(s, sliceArray), f.binop(e, "add", field(s, sliceOffset), jv)))
-	step := f.ite(e, f.binop(e, "lt", jv, field(s, sliceLen)), f.letin(e, "_", set, next), f.unit(e))
-	grown := f.letin(e, "_", f.app(e, f.varRef(e, loop), num(0)), f.record(e, []string{av, num(0), field(s, sliceLen), cv}))
+	step := f.ite(e, f.binop(e, "lt", jv, lv), f.letin(e, "_", set, next), f.unit(e))
+	grown := f.letin(e, "_", f.app(e, f.varRef(e, loop), num(0)), f.record(e, []string{av, num(0), lv, cv}))
 	grow := f.letin(e, c, f.ite(e, f.binop(e, "lt", twice, nv), nv, twice),
-		f.letin(e, a, f.alloc(e, cv, elem), f.node("letrec", e, str(loop), str(j), step, grown)))
+		f.letin(e, a, f.alloc(e, cv, elem), f.letin(e, l, field(s, sliceLen), f.node("letrec", e, str(loop), str(j), step, grown))))
 	// the values go after the elements of `s`, in the array of `%t`
 	t := f.fresh("%t")
 	code := f.record(e, []string{field(t, sliceArray), field(t, sliceOffset), nv, field(t, sliceCap)})
