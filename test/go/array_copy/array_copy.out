@@ -1,0 +1,105 @@
+$ diva go run array_copy.go
+183
+[exit 0]
+
+$ diva go print array_copy.go
+(let clear = (fun a -> (let %s = a in (let %n = (Array.length %s) in (let %k = (fun _ -> (let %c = a in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (let rec %loop %i = (if (%i < %n) then (let i = %i in (let %a = a in (let %i = i in (let _ = (%a.(%i) <- 0) in (%loop (%i + 1)))))) else (%k ())) in (%loop 0)))))) in (let set = (fun g -> (fun i -> (fun v -> (let %a = g.0 in (let %i = i in (let _ = (%a.(%i) <- v) in (let g = {(let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); %c.1}) with 1 = (let %r = (g.1 + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))} in (let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); %c.1})))))))) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let b = (let %c = a in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let %a = b in (let %i = 0 in (let _ = (%a.(%i) <- 10) in (let c = (clear (let %c = a in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (let g = {(let %c = a in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); 0} in (let h = (((set (let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); %c.1})) 1) 20) in (let %a = h.0 in (let %i = 2 in (let _ = (%a.(%i) <- 30) in (let m = (let %a = (Array.make 2 (Array.make 2 0)) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (Array.make 2 0)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a)))) in (let %a = m.(1) in (let %i = 0 in (let _ = (%a.(%i) <- 5) in (let row = (let %c = m.(1) in (let %b = (Array.make 2 0) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let %a = row in (let %i = 1 in (let _ = (%a.(%i) <- 6) in (let t = 0 in (let %s = (let %c = a in (let %b = (Array.make 3 0) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let %n = (Array.length %s) in (let %k = (fun t -> (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (a.(0) + b.(0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + c.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + g.0.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + h.0.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + h.0.(2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + h.1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + m.(1).(0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + m.(1).(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + row.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + t) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + a.(2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let rec %loop %i = (fun t -> (if (%i < %n) then (let i = %i in (let v = %s.(%i) in (let %a = a in (let %i = 2 in (let _ = (%a.(%i) <- 100) in (let t = (let %r = (t + (let %r = (i * v) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop (%i + 1)) t))))))) else (%k t))) in ((%loop 0) t)))))))))))))))))))))))))))
+[exit 0]
+
+$ diva go analyze array_copy.go
+array_copy.go:43:10-105: `a[0] + b[0] + c[1] + g.Cells[1] + h.Cells[1] + h.Cells[2]...`: may overflow 64-bit integers (result: [1, 9223372036854776334])
+   43 | 	os.Exit(a[0] + b[0] + c[1] + g.Cells[1] + h.Cells[1] + h.Cells[2] + h.N + m[1][0] + m[1][1] + row[1] + t + a[2])
+      | 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+array_copy.go:43:10-112: `a[0] + b[0] + c[1] + g.Cells[1] + h.Cells[1] + h.Cells[2]...`: may overflow 64-bit integers (result: [1, 9223372036854775907])
+   43 | 	os.Exit(a[0] + b[0] + c[1] + g.Cells[1] + h.Cells[1] + h.Cells[2] + h.N + m[1][0] + m[1][1] + row[1] + t + a[2])
+      | 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+array_copy.go:41:3-12: `t += i * v`: may overflow 64-bit integers (result: [0, 9223372036854776007])
+   41 | 		t += i * v
+      | 		^^^^^^^^^^
+array_copy.go:39:2-42:2: `for i, v := range a { a[2] = 100 // `range` reads a copy ...`: the function called may fail
+   39 | 	for i, v := range a {
+      | 	^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go opt array_copy.go
+(let clear = (fun a -> (let %s = a in (let %n = (Array.length %s) in (let %k = (fun _ -> (let %c = a in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let rec %loop %i = (if (%i < %n) then (let i = %i in (let %a = a in (let %i = i in (let _ = (%a.(%i) <- 0) in (%loop (%i + 1)))))) else (%k ())) in (%loop 0)))))) in (let set = (fun g -> (fun i -> (fun v -> (let %a = g.0 in (let %i = i in (let _ = (%a.(%i) <- v) in (let g = {(let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); %c.1}) with 1 = (let %r = (g.1 + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))} in (let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); %c.1})))))))) in (let a = (let %a = (Array.make 3 0) in (let _ = (%a.(0) <- 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a)))) in (let b = (let %c = a in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let %a = b in (let _ = (%a.(0) <- 10) in (let c = (clear (let %c = a in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let g = {(let %c = a in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); 0} in (let h = (((set (let %c = g in {(let %c = %c.0 in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); 0})) 1) 20) in (let %a = h.0 in (let _ = (%a.(2) <- 30) in (let m = (let %a = (Array.make 2 (Array.make 2 0)) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (Array.make 2 0)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a)))) in (let %a = m.(1) in (let _ = (%a.(0) <- 5) in (let row = (let %c = m.(1) in (let %b = (Array.make 2 0) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let %a = row in (let _ = (%a.(1) <- 6) in (let %s = (let %c = a in (let %b = (Array.make 3 0) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let %n = (Array.length %s) in (let %k = (fun t -> (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (a.(0) + b.(0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + c.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + g.0.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + h.0.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + h.0.(2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + 1) in (let _ = (assert (%r <= 9223372036854775807)) in %r)) + m.(1).(0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + m.(1).(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + row.(1)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + t) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + a.(2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let rec %loop %i = (fun t -> (if (%i < %n) then (let i = %i in (let v = %s.(%i) in (let %a = a in (let _ = (%a.(2) <- 100) in (let t = (let %r = (t + (let %r = (i * v) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop (%i + 1)) t)))))) else (%k t))) in ((%loop 0) 0))))))))))))))))))))))
+[exit 0]
+
+$ diva go hints array_copy.go
+a#0 : array !5
+_#3 : ()
+!0 : [0, 100]
+!0.length : 3
+%j#8 : [0, 3]
+$%each#7 : ()
+%i#13 : [0, 3]
+$%loop#12 : array !0
+g#19 : {array !7; 0}
+i#20 : 1
+v#21 : 20
+!1 : [0, 100]
+!1.length : 3
+%j#30 : [0, 3]
+$%each#29 : ()
+!2 : [0, 100]
+!2.length : 3
+%j#40 : [0, 3]
+$%each#39 : ()
+!3 : [0, 100]
+!3.length : 3
+!4 : [0, 10]
+!4.length : 3
+%j#53 : [0, 3]
+$%each#52 : ()
+!5 : [0, 100]
+!5.length : 3
+%j#64 : [0, 3]
+$%each#63 : ()
+!6 : [0, 100]
+!6.length : 3
+%j#72 : [0, 3]
+$%each#71 : ()
+!7 : [0, 100]
+!7.length : 3
+%j#81 : [0, 3]
+$%each#80 : ()
+!8 : array !9 | array !10
+!8.length : 2
+!9 : [0, 5]
+!9.length : 2
+%j#91 : [0, 2]
+$%each#90 : ()
+!10 : [0, 5]
+!10.length : 2
+!11 : [0, 6]
+!11.length : 2
+%j#102 : [0, 2]
+$%each#101 : ()
+!12 : [0, 100]
+!12.length : 3
+%j#114 : [0, 3]
+$%each#113 : ()
+t#119 : [0, 9223372036854775807]
+%i#133 : [0, 3]
+$%loop#132 : [1, 9223372036854775807]
+t#134 : [0, 9223372036854775807]
+!0 at %j#8 : [<%j#8] [0, 100], others 0
+!1 at %j#30 : [<%j#30] [0, 100], others 0
+!2 at %j#40 : [<%j#40] [0, 100], others 0
+!4 at %j#53 : [<%j#53] [0, 3], others 0
+!3 at %j#53 : [0] 1, [1] 2, [2] 3, others 0
+!5 at %j#64 : [<%j#64] [0, 100], others 0
+!6 at %j#72 : [<%j#72] [0, 100], others 0
+!7 at %j#81 : [<%j#81] [0, 100], others 0
+!11 at %j#102 : [<%j#102] [0, 5], others 0
+!12 at %j#114 : [<%j#114] [0, 100], others 0
+[exit 0]
+
+$ diva go cert --check array_copy.go
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean array_copy.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+

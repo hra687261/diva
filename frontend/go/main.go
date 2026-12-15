@@ -14,6 +14,9 @@
 //
 //   - An overflow is a failure, though Go wraps around. With `--wrap`, it wraps around.
 //
+//   - An array is copied where Go copies it: on `=`, on a call, on `return`, and for `range`
+//     with a value. A struct with an array in a field is copied with it.
+//
 //   - A slice is a record: its array, the offset of its first element in the array, its
 //     length and its capacity. `s[a:b]` shares the array of `s`. `append` writes in this
 //     array if the capacity allows, else in a new array of twice the capacity.
@@ -211,10 +214,20 @@ func seqType(ty types.Type) (elem types.Type, isArray bool, ok bool) {
 	return nil, false, false
 }
 
-// arrayCopy rejects the array `n`: Go copies an array where it is assigned, passed or
-// returned, and DIVA's arrays are shared.
-func arrayCopy(n ast.Node) {
-	unsupported(n, "a copy of an array (only its elements, its length and `range` over it, for now)")
+// hasArray is true if a value of type `ty` holds an array: it is one, or a struct with an
+// array in a field. Go copies this array where the value is assigned, passed or returned.
+func hasArray(ty types.Type) bool {
+	switch t := ty.Underlying().(type) {
+	case *types.Array:
+		return true
+	case *types.Struct:
+		for i := range t.NumFields() {
+			if hasArray(t.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // fieldTypes is `(record T ...)`, with the type `each(t)` of each field of the struct `s`.
@@ -231,10 +244,7 @@ func typeSexp(n ast.Node, ty types.Type) string {
 	if isBool(ty) {
 		return "bool"
 	}
-	if _, isArray, ok := seqType(ty); ok {
-		if isArray {
-			arrayCopy(n)
-		}
+	if _, _, ok := seqType(ty); ok {
 		return "any"
 	}
 	if s, ok := structType(ty); ok {
@@ -259,10 +269,7 @@ func machineType(n ast.Node, ty types.Type) string {
 	if ty == nil {
 		return "unit"
 	}
-	if _, isArray, ok := seqType(ty); ok {
-		if isArray {
-			arrayCopy(n)
-		}
+	if _, _, ok := seqType(ty); ok {
 		return "any"
 	}
 	if isBool(ty) {
@@ -361,17 +368,9 @@ func (f *function) expr(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.ParenExpr:
 		return f.expr(e.X)
-	case *ast.Ident:
-		if _, isArray, _ := seqType(tv.Type); isArray {
-			arrayCopy(e)
-		}
-		return f.read(e)
-	case *ast.IndexExpr:
-		if _, isArray, ok := seqType(f.info.Types[e.X].Type); ok {
-			if isArray {
-				return f.node("get", e, f.seq(e.X), f.expr(e.Index))
-			}
-			return f.element(e, e, func(a, j string) string { return f.node("get", e, a, j) })
+	case *ast.Ident, *ast.IndexExpr, *ast.SelectorExpr:
+		if p, ok := f.place(e); ok {
+			return f.copyOf(e, tv.Type, p)
 		}
 	case *ast.SliceExpr:
 		return f.sliceExpr(e)
@@ -395,6 +394,9 @@ func (f *function) expr(e ast.Expr) string {
 			return f.ite(e, a, f.node("bool", e, "true"), b)
 		}
 		if op, ok := cmp[e.Op]; ok {
+			if _, isBasic := f.info.Types[e.X].Type.Underlying().(*types.Basic); !isBasic {
+				unsupported(e, "comparisons of arrays and structs (for now)")
+			}
 			return f.binop(e, op, a, b)
 		}
 		if op, ok := arith[e.Op]; ok {
@@ -430,10 +432,6 @@ func (f *function) expr(e ast.Expr) string {
 		}
 		if elem, isArray, ok := seqType(tv.Type); ok {
 			return f.seqLit(e, tv.Type, elem, isArray)
-		}
-	case *ast.SelectorExpr:
-		if i, ok := f.fieldIndex(e); ok {
-			return f.node("field", e, atom(i), f.expr(e.X))
 		}
 	}
 	unsupported(e, "this expression (for now)")
@@ -918,9 +916,6 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	if s, ok := structType(ty); ok {
 		fields := make([]string, s.NumFields())
 		for i := range fields {
-			if _, isArray, _ := seqType(s.Field(i).Type()); isArray {
-				unsupported(n, "an array in a struct (for now)")
-			}
 			fields[i] = f.zero(n, s.Field(i).Type())
 		}
 		return f.record(n, fields)
@@ -937,13 +932,56 @@ func (f *function) zero(n ast.Node, ty types.Type) string {
 	return ""
 }
 
-// alloc is a new array of `length` elements, each the zero of `elem`. An element can't
-// be an array: reading it would copy it.
+// alloc is a new array of `length` elements, each the zero of `elem`. If `elem` holds an
+// array, each element gets its own zero, so that the elements don't share this array.
 func (f *function) alloc(n ast.Node, length string, elem types.Type) string {
-	if _, isArray, _ := seqType(elem); isArray {
-		unsupported(n, "an array of arrays (for now)")
+	if !hasArray(elem) {
+		return f.node("alloc", n, length, f.zero(n, elem))
 	}
-	return f.node("alloc", n, length, f.zero(n, elem))
+	a := f.fresh("%a")
+	av := f.varRef(n, a)
+	fill := f.times(n, f.node("len", n, av), func(j string) string {
+		return f.node("set", n, av, j, f.zero(n, elem))
+	}, av)
+	// the array starts with one zero for all its elements, then `fill` gives each its own
+	return f.letin(n, a, f.node("alloc", n, length, f.zero(n, elem)), fill)
+}
+
+// times is the code of `body(%j)` for each `%j` from `0` to `length - 1`, then of `after`.
+// `length` goes to a local `%l`, so that the analysis narrows `%j` by `%j < %l`.
+func (f *function) times(n ast.Node, length string, body func(j string) string, after string) string {
+	j, l, loop := f.fresh("%j"), f.fresh("%l"), f.fresh("%each")
+	jv := f.varRef(n, j)
+	next := f.app(n, f.varRef(n, loop), f.binop(n, "add", jv, f.node("int", n, "1")))
+	step := f.ite(n, f.binop(n, "lt", jv, f.varRef(n, l)), f.letin(n, "_", body(jv), next), f.unit(n))
+	start := f.letin(n, "_", f.app(n, f.varRef(n, loop), f.node("int", n, "0")), after)
+	return f.letin(n, l, length, f.node("letrec", n, str(loop), str(j), step, start))
+}
+
+// copyOf is the value `v` of type `ty`, copied as Go copies it on `=`, on a call or on
+// `return`: each array in it is a new array, with copies of the elements.
+func (f *function) copyOf(n ast.Node, ty types.Type, v string) string {
+	if !hasArray(ty) {
+		return v
+	}
+	c := f.fresh("%c")
+	cv := f.varRef(n, c)
+	if s, ok := structType(ty); ok {
+		fields := make([]string, s.NumFields())
+		for i := range fields {
+			fields[i] = f.copyOf(n, s.Field(i).Type(), f.node("field", n, atom(i), cv))
+		}
+		return f.letin(n, c, v, f.record(n, fields))
+	}
+	arr := ty.Underlying().(*types.Array)
+	b := f.fresh("%b")
+	bv := f.varRef(n, b)
+	length := f.node("int", n, atom(arr.Len()))
+	fill := f.times(n, length, func(j string) string {
+		return f.node("set", n, bv, j, f.copyOf(n, arr.Elem(), f.node("get", n, cv, j)))
+	}, bv)
+	// the array starts with zeros, then `fill` sets its elements
+	return f.letin(n, c, v, f.letin(n, b, f.alloc(n, length, arr.Elem()), fill))
 }
 
 // The fields of a slice.
@@ -1093,17 +1131,14 @@ func (f *function) appendSlice(e *ast.CallExpr) string {
 	}
 	n := f.fresh("%n")
 	nv := f.varRef(e, n)
-	// the new array of capacity `%c`, with the elements of `s`, copied by `%copy`. The length
-	// of `s` is a local `%l`, so that the analysis narrows `%j` by `%j < %l`.
-	c, a, j, l, loop := f.fresh("%c"), f.fresh("%a"), f.fresh("%j"), f.fresh("%l"), f.fresh("%copy")
-	cv, av, jv, lv := f.varRef(e, c), f.varRef(e, a), f.varRef(e, j), f.varRef(e, l)
+	// the new array of capacity `%c`, with the elements of `s`
+	c, a := f.fresh("%c"), f.fresh("%a")
+	cv, av := f.varRef(e, c), f.varRef(e, a)
 	twice := f.binop(e, "mul", num(2), field(s, sliceCap))
-	next := f.app(e, f.varRef(e, loop), f.binop(e, "add", jv, num(1)))
-	set := f.node("set", e, av, jv, f.node("get", e, field(s, sliceArray), f.binop(e, "add", field(s, sliceOffset), jv)))
-	step := f.ite(e, f.binop(e, "lt", jv, lv), f.letin(e, "_", set, next), f.unit(e))
-	grown := f.letin(e, "_", f.app(e, f.varRef(e, loop), num(0)), f.record(e, []string{av, num(0), lv, cv}))
-	grow := f.letin(e, c, f.ite(e, f.binop(e, "lt", twice, nv), nv, twice),
-		f.letin(e, a, f.alloc(e, cv, elem), f.letin(e, l, field(s, sliceLen), f.node("letrec", e, str(loop), str(j), step, grown))))
+	copied := f.times(e, field(s, sliceLen), func(j string) string {
+		return f.node("set", e, av, j, f.node("get", e, field(s, sliceArray), f.binop(e, "add", field(s, sliceOffset), j)))
+	}, f.record(e, []string{av, num(0), field(s, sliceLen), cv}))
+	grow := f.letin(e, c, f.ite(e, f.binop(e, "lt", twice, nv), nv, twice), f.letin(e, a, f.alloc(e, cv, elem), copied))
 	// the values go after the elements of `s`, in the array of `%t`
 	t := f.fresh("%t")
 	code := f.record(e, []string{field(t, sliceArray), field(t, sliceOffset), nv, field(t, sliceCap)})
@@ -1120,15 +1155,35 @@ func (f *function) appendSlice(e *ast.CallExpr) string {
 }
 
 // seq is the array or the slice `e`, without copying it: `a` in `a[i]`, `len(a)` or
-// `range a`. Anywhere else, `expr` rejects an array.
+// `a[i:j]`.
 func (f *function) seq(e ast.Expr) string {
-	switch x := e.(type) {
-	case *ast.ParenExpr:
-		return f.seq(x.X)
-	case *ast.Ident:
-		return f.read(x)
+	if p, ok := f.place(e); ok {
+		return p
 	}
 	return f.expr(e)
+}
+
+// place is the value of the variable, the field or the element `e`, without copying it, if
+// `e` is one: `x`, `p.X` or `a[i]`.
+func (f *function) place(e ast.Expr) (string, bool) {
+	switch x := e.(type) {
+	case *ast.ParenExpr:
+		return f.place(x.X)
+	case *ast.Ident:
+		return f.read(x), true
+	case *ast.SelectorExpr:
+		if i, ok := f.fieldIndex(x); ok {
+			return f.node("field", x, atom(i), f.seq(x.X)), true
+		}
+	case *ast.IndexExpr:
+		if _, isArray, ok := seqType(f.info.Types[x.X].Type); ok {
+			if isArray {
+				return f.node("get", x, f.seq(x.X), f.expr(x.Index)), true
+			}
+			return f.element(x, x, func(a, j string) string { return f.node("get", x, a, j) }), true
+		}
+	}
+	return "", false
 }
 
 // seqLit is the array or the slice `e`: `[]int{1, 2}`, `[3]int{1, 2}`. Its elements
@@ -1817,7 +1872,7 @@ func (f *function) isStub(b *ast.BlockStmt) bool {
 // In an invariant of the loop, `i` is the counter.
 func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() string) string {
 	ty := f.info.Types[s.X].Type
-	_, isArray, isSeq := seqType(ty)
+	elem, isArray, isSeq := seqType(ty)
 	if _, _, ok := intType(ty); !ok && !isSeq {
 		unsupported(s.X, "`range` over this (only over an integer, an array or a slice, for now)")
 	}
@@ -1832,10 +1887,6 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 		return f.info.Defs[e.(*ast.Ident)]
 	}
 	key, value := defined(s.Key), defined(s.Value)
-	// Go reads the elements of an array from a copy made before the loop
-	if isArray && value != nil && f.writesTo(s.Body, s.X) {
-		unsupported(s, "a `range` with a value over an array that the loop changes (for now)")
-	}
 	// the counter of a slice is an `int`
 	counterTy := ty
 	if isSeq {
@@ -1894,7 +1945,7 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 				sv := f.varRef(s, arr)
 				get = f.node("get", s, f.sliceField(s, sv, sliceArray), f.binop(s, "add", f.sliceField(s, sv, sliceOffset), i))
 			}
-			body = f.letin(s, vx, get, body)
+			body = f.letin(s, vx, f.copyOf(s, elem, get), body)
 		}
 		if key != nil {
 			body = f.letin(s, kx, i, body)
@@ -1908,39 +1959,14 @@ func (f *function) rangeLoop(s *ast.RangeStmt, label types.Object, next func() s
 		if !isArray {
 			length = f.sliceField(s, f.varRef(s, arr), sliceLen)
 		}
-		return f.letin(s, arr, f.seq(s.X), f.letin(s, end, length, loop))
+		// with a value, Go reads the elements of an array from a copy made before the loop
+		x := f.seq(s.X)
+		if isArray && value != nil {
+			x = f.copyOf(s.X, ty, x)
+		}
+		return f.letin(s, arr, x, f.letin(s, end, length, loop))
 	}
 	return f.letin(s, end, f.expr(s.X), loop)
-}
-
-// writesTo is true if the statement `n` writes an element of the array `x`, a name:
-// `x[i] = v`, `x[i] += v` or `x[i]++`.
-func (f *function) writesTo(n ast.Node, x ast.Expr) bool {
-	id, ok := x.(*ast.Ident)
-	if !ok {
-		return false
-	}
-	obj := f.info.ObjectOf(id)
-	found := false
-	check := func(l ast.Expr) {
-		if ix, ok := f.index(l); ok {
-			if a, ok := ix.X.(*ast.Ident); ok && f.info.ObjectOf(a) == obj {
-				found = true
-			}
-		}
-	}
-	ast.Inspect(n, func(n ast.Node) bool {
-		switch s := n.(type) {
-		case *ast.AssignStmt:
-			for _, l := range s.Lhs {
-				check(l)
-			}
-		case *ast.IncDecStmt:
-			check(s.X)
-		}
-		return true
-	})
-	return found
 }
 
 // lamParams is the names of the locals `vars`: the parameters of a loop function after
