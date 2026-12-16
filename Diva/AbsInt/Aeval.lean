@@ -254,6 +254,10 @@ def Hints.param [NumDomain A] (H : Hints A) (x : Var) : Flat A :=
 def Hints.moreParams [NumDomain A] (H : Hints A) (x : Var) : List (Flat A) :=
   ((H.filter fun k => k.1 == .param x).map (·.2)).drop 1
 
+/-- Any value that the preconditions of `x` allow: their join. -/
+def Hints.anyParam [NumDomain A] (H : Hints A) (x : Var) : Flat A :=
+  (H.moreParams x).foldl Flat.join (H.param x)
+
 def Hints.result [NumDomain A] (H : Hints A) (f : Var) : Flat A :=
   (H.lookup (.result f)).getD Flat.top
 
@@ -553,6 +557,9 @@ structure AState (A : Type) where
       last parameter is `x`. Each call checks it (`entryFails`). Without it, the function
       starts without the elements of `s`. -/
   entries : Entries A := []
+  /-- `((x, s), c)`: the arrays of the site `s` at the end of the function whose last parameter
+      is `x`, for a function of `fns` defined by `let`. A call goes on with them (`afterCall`). -/
+  exits : Entries A := []
 
 namespace AState
 variable [NumDomain A]
@@ -657,6 +664,21 @@ def join (μ₁ μ₂ : AState A) : AState A :=
     `entries`. -/
 def entryOf (μ : AState A) (x : Var) : List (Nat × Contents A) :=
   μ.entries.filterMap fun ((y, s), c) => if y == x then some (s, c) else none
+
+/-- The state after a call of the function whose last parameter is `x`: the arrays hold the
+    values of its `exits`, and the other sites are unknown. `below` is dropped, as its end is
+    a name of the function. -/
+def afterCall (μ : AState A) (x : Var) : AState A :=
+  { μ with store := μ.exits.filterMap fun ((y, s), c) =>
+      if y == x then some (s, { c with rest := c.all, below := none }) else none }
+
+/-- `μ`, with the `exits` of the function `fn` whose last parameter is `x`: the sites of `μe`,
+    the state at the end of its last body. Not the sites that `fn` allocates: a new array
+    there isn't one of the caller. -/
+def withExits (μ μe : AState A) (x : Var) (fn : Expr) : AState A :=
+  let allocs (s : Nat) := fn.count (fun | .alloc t _ _ => t == s | _ => false) > 0
+  { μ with exits := (μe.store.filter fun (s, _) => !allocs s).map (fun (s, c) => ((x, s), c)) ++
+      μ.exits.filter (·.1.1 != x) }
 
 /-- The state at the start of the function whose last parameter is `x`. If the function
     is in `fns`, the arrays hold the values of its `entries`. Otherwise nothing is known
@@ -1282,7 +1304,8 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     match σ.afterAssert e1 with
     | some σ' =>
       storeM opt ext H (((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1) ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
-    | none => μ.forget
+    -- `e1` fails, so the code after it never runs: any state will do
+    | none => μ
   | .ite c t e =>
     if !c.pure then μ.forget
     else
@@ -1294,7 +1317,27 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       | some μ₁, some μ₂ => μ₁.join μ₂
       | some μ₁, none => μ₁
       | none, some μ₂ => μ₂
-      | none, none => μ.forget
+      -- no branch runs: any state will do
+      | none, none => μ
+  -- a call of a function of `fns`, with arguments in its preconditions: its `exits`
+  | .app f a =>
+    match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
+    | some fn, p :: ps =>
+      if ext && (Expr.app f a).spine.2.all Expr.pure &&
+          (aevalM opt ext H μ σ a).within (H.anyParam p) && argsFitM opt ext H μ σ ps f
+      then μ.afterCall fn.last
+      else μ.forget
+    | _, _ => μ.forget
+  -- a function of `fns`: the state at the end of its last body gives its `exits`
+  | .lam y b =>
+    match (lamParams (.lam y b)).getLast? with
+    | some x =>
+      if ext && μ.fns.any (·.2.last == x) then
+        let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
+        let μe := if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
+        μ.withExits μe x (.lam y b)
+      else μ
+    | none => μ
   | .set a i v =>
     if a.pure && i.pure && v.pure then
       μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
@@ -1302,6 +1345,24 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   | .alloc s n v =>
     if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget
   | e => if e.pure then μ else μ.forget
+
+/-- The state at the end of the last body of the `fun`s that `e` starts with, each parameter in
+    its preconditions (`AState.exits`). -/
+def exitM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
+  | .lam y b =>
+    let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
+    if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
+  | _ => μ
+
+/-- Each argument of the call `e` is in the preconditions of its parameter. `ps` are the
+    parameters, the last one first. -/
+def argsFitM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (ps : List Var) :
+    Expr → Bool
+  | .app g b =>
+    match ps with
+    | p :: ps => (aevalM opt ext H μ σ b).within (H.anyParam p) && argsFitM opt ext H μ σ ps g
+    | [] => false
+  | _ => ps.isEmpty
 
 -- The functions on the fields `fs` of `record fs`. Each one gives what its function on
 -- `Expr` gives for the list `Expr.ofList fs` (`aevalM_ofList`, ...), so the proofs of

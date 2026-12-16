@@ -1,59 +1,61 @@
 $ diva c run arrays.c
-50
+59
 [exit 0]
 
 $ diva c analyze arrays.c
-arrays.c:11:3-12: `a[1] += 10`: may overflow 32-bit integers (result: [10, 2147483656])
-   11 |   a[1] += 10;
-      |   ^^^^^^^^^^
-arrays.c:17:10-17: `s + b[0]`: may overflow 32-bit integers (result: [4, 2147483651])
-   17 |   return s + b[0] + b[1] + b[2];
+arrays.c:19:10-17: `s + b[0]`: may overflow 32-bit integers (result: [4, 2147483651])
+   19 |   return s + b[0] + b[1] + b[2] + big / 100000000;
       |          ^^^^^^^^
-arrays.c:17:10-24: `s + b[0] + b[1]`: may overflow 32-bit integers (result: [9, 2147483652])
-   17 |   return s + b[0] + b[1] + b[2];
+arrays.c:19:10-24: `s + b[0] + b[1]`: may overflow 32-bit integers (result: [9, 2147483652])
+   19 |   return s + b[0] + b[1] + b[2] + big / 100000000;
       |          ^^^^^^^^^^^^^^^
-arrays.c:17:10-31: `s + b[0] + b[1] + b[2]`: may overflow 32-bit integers (result: [10, 2147483648])
-   17 |   return s + b[0] + b[1] + b[2];
+arrays.c:19:10-31: `s + b[0] + b[1] + b[2]`: may overflow 32-bit integers (result: [10, 2147483648])
+   19 |   return s + b[0] + b[1] + b[2] + big / 100000000;
       |          ^^^^^^^^^^^^^^^^^^^^^^
-arrays.c:15:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 4294967294])
-   15 |     s += a[i];
+arrays.c:19:10-49: `s + b[0] + b[1] + b[2] + big / 100000000`: may overflow 32-bit integers (result: [10, 2147483663])
+   19 |   return s + b[0] + b[1] + b[2] + big / 100000000;
+      |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+arrays.c:16:5-13: `s += a[i]`: may overflow 32-bit integers (result: [0, 2147483673])
+   16 |     s += a[i];
       |     ^^^^^^^^^
 prelude: `((%join i) s)`: the function called may fail
-arrays.c:14:3-16:3: `for (int i = 0; i < 5; i++) { s += a[i]; }`: the function called may fail
-   14 |   for (int i = 0; i < 5; i++) {
+arrays.c:15:3-17:3: `for (int i = 0; i < 5; i++) { s += a[i]; }`: the function called may fail
+   15 |   for (int i = 0; i < 5; i++) {
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-arrays.c:8:3-10:3: `for (int i = 0; i < 5; i++) { a[i] = i * i; }`: the function called may fail
-    8 |   for (int i = 0; i < 5; i++) {
+arrays.c:9:3-11:3: `for (int i = 0; i < 5; i++) { a[i] = i * i; }`: the function called may fail
+    9 |   for (int i = 0; i < 5; i++) {
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva c opt arrays.c
-(let %set_a = (Array.make 5 false) in (let a = (Array.make 5 0) in (let b = (Array.make 3 0) in (let _ = (b.(0) <- 4) in (let _ = (b.(1) <- 5) in (let %join = (fun i -> (let _ = (a.(1) <- (let %r = ((let %uninit = (assert %set_a.(1)) in a.(1)) + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%set_a.(1) <- true) in (let _ = (b.(2) <- (let %r = (b.(2) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %join = (fun i -> (fun s -> (let %r = ((let %r = ((let %r = (s + b.(0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (let rec %loop i = (fun s -> (if (i < 5) then (let s = (let %r = (s + (let %i = i in (let %uninit = (assert %set_a.(%i)) in a.(%i)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))))) in (let rec %loop i = (if (i < 5) then (let %i = i in (let _ = (a.(%i) <- (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let _ = (%set_a.(%i) <- true) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i))))) else (%join i)) in (%loop 0))))))))
+(let %set_a = (Array.make 5 false) in (let a = (Array.make 5 0) in (let b = (Array.make 3 0) in (let _ = (b.(0) <- 4) in (let _ = (b.(1) <- 5) in (let %join = (fun i -> (let _ = (a.(1) <- (let %r = ((let %uninit = (assert %set_a.(1)) in a.(1)) + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%set_a.(1) <- true) in (let _ = (b.(2) <- (let %r = (b.(2) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %join = (fun i -> (fun s -> (let big = (let %r = ((let %uninit = (assert %set_a.(3)) in a.(3)) * 100000000) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let %r = ((let %r = ((let %r = ((let %r = (s + b.(0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (let %r = (big / 100000000) in %r)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let rec %loop i = (fun s -> (if (i < 5) then (let s = (let %r = (s + (let %i = i in (let %uninit = (assert %set_a.(%i)) in a.(%i)))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0))))))) in (let rec %loop i = (if (i < 5) then (let %i = i in (let _ = (a.(%i) <- (let %r = (i * i) in (let _ = (assert (%r <= 2147483647)) in %r))) in (let _ = (%set_a.(%i) <- true) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i))))) else (%join i)) in (%loop 0))))))))
 [exit 0]
 
 $ diva c hints arrays.c
 !0 : bool
 !0.length : 5
-!1 : [0, 2147483647]
+!1 : [0, 26]
 !1.length : 5
 !2 : [0, 5]
 !2.length : 3
 i#6 : 5
 i#16 : 5
 s#17 : [0, 2147483647]
-i#23 : [0, 5]
-$%loop#22 : [0, 2147483647]
-s#24 : [0, 2147483647]
-i#32 : [0, 5]
-$%loop#31 : [0, 2147483647]
-!0 at s#24 : true
-!1 at s#24 : [1] [10, 2147483647], others [0, 2147483646]
-!2 at s#24 : [0] 4, [1] 5, [2] 1, others 0
+i#28 : [0, 5]
+$%loop#27 : [0, 2147483647]
+s#29 : [0, 2147483647]
+i#37 : [0, 5]
+$%loop#36 : [0, 2147483647]
+!0 at s#29 : true
+!1 at s#29 : [1] [10, 26], others [0, 16]
+!2 at s#29 : [0] 4, [1] 5, [2] 1, others 0
+!0 at s#17 : [1] true, others true
+!1 at s#17 : [1] [10, 26], others [0, 16]
 !2 at s#17 : [0] 4, [1] 5, [2] 1, others 0
-!1 at i#32 : [<i#32] [0, 2147483646], others 0
-!0 at i#32 : [<i#32] true, others false
-!2 at i#32 : [0] 4, [1] 5, others 0
-!1 at i#6 : [0, 2147483646]
+!1 at i#37 : [<i#37] [0, 16], others 0
+!0 at i#37 : [<i#37] true, others false
+!2 at i#37 : [0] 4, [1] 5, others 0
+!1 at i#6 : [0, 16]
 !0 at i#6 : true
 !2 at i#6 : [0] 4, [1] 5, others 0
 [exit 0]

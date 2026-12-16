@@ -464,6 +464,10 @@ def inferAll (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := fal
   let ts := (constsOf e).eraseDups
   let (H, E) := up ext K fixed ts σ e H₀ []
   let (H, E) := down ext K fixed ts σ e [] H E
+  -- Restart from no entries, with the hints found (Halbwachs and Henry, SAS 2012). In a loop
+  -- such as `a[i] = i * i`, the elements were widened while `i` still grew. Now `i` is known.
+  let (H, E) := up ext K fixed ts σ e H []
+  let (H, E) := down ext K fixed ts σ e [] H E
   (H.filter fun (k, a) => !Flat.top.leq a || (H.filter (·.1 == k)).length > 1,
    E.map fun (k, c) => (k, c.tidy))
 
