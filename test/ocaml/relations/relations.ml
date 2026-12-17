@@ -17,6 +17,14 @@ let fill2 t =
     t.(i) <- 2 * i
   done
 
+(* Intervals go through relations: `m <= 10` bounds `n` too, as `m = n + 2`. So `11 - n` is
+   at least 3, and never 0. `commands` analyzes `safe` for any `n`. *)
+let safe n =
+  if n < -100 || n > 100 then 0
+  else
+    let m = n + 2 in
+    if m <= 10 then 100 / (11 - n) else 0
+
 let a = make 3
 let b = make 7
 ;;
@@ -25,4 +33,4 @@ fill a;
 fill b;
 fill2 b;
 (* the last element of `b`: `Array.length b - 1` is less than the length of `b` *)
-a.(2) + b.(Array.length b - 1)
+a.(2) + b.(Array.length b - 1) + safe 1

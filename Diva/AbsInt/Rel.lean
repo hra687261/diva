@@ -1,31 +1,43 @@
 /-!
 # Relations (generic)
 
-Facts of any kind `F` about terms of any type `T`, whose values are in `V`, such as
-`x - y ∈ [0, 5]` or `x = y`. A kind of fact is an instance of `Relation`: what a fact means
-(`holds`), with its operations and their proofs. Propagators derive new facts from known
-ones, each with its proof. So any list of propagators, run any number of times, gives only
-facts that hold. To add one, write it with its proof and put it in the list given to `close`.
+Facts of any kind `F` about pairs of terms of any type `T`, whose values are in `V`, such
+as `x - y ∈ [0, 5]` or `y = 2 * x + 1`. A kind of fact is an instance of `Relation`: what a
+fact means (`holds`), with its operations and their proofs. Facts that chain compose: a fact
+from `a` to `b` and one from `b` to `c` give one from `a` to `c`. `reach` follows these chains
+from one term, as shortest paths (Bellman-Ford): it never builds the facts of every pair.
+
+Propagators derive more facts from the known ones, each with its proof, such as the flip
+`b - a ∈ -d` of `a - b ∈ d`. To add one, write it with its proof and put it in the list
+given to `saturate`.
 -/
 
 namespace Diva.AbsInt
 
-/-- Facts of the kind `F`, about terms of type `T` whose values are in `V`. -/
+/-- Facts of the kind `F`, from a term to another, of type `T`, whose values are in `V`. -/
 class Relation (F : Type) (T V : outParam Type) where
   /-- `f` holds when each term has the value `v` gives it. -/
   holds : (T → V) → F → Prop
-  /-- The terms `f` is about. -/
-  terms : F → List T
+  /-- The term `f` goes from. -/
+  src : F → T
+  /-- The term `f` goes to. -/
+  dst : F → T
   /-- `f` gives `g`. -/
   implies : F → F → Bool
   /-- One fact that says what `f` and `g` both say, if there is one, such as the meet of two
       ranges of the same difference. -/
   merge : F → F → Option F
+  /-- The fact from `src f` to `dst g`, if `dst f = src g`. -/
+  compose : F → F → Option F
   /-- `f` holds whatever the values, such as `x - x ∈ [0, 0]`. -/
   trivial : F → Bool
+  /-- `f` never holds, such as `x - x ∈ [1, 2]`: the facts that give it contradict. -/
+  empty : F → Bool
   implies_sound : ∀ {v f g}, implies f g = true → holds v f → holds v g
   merge_sound : ∀ {v f g h}, merge f g = some h → holds v f → holds v g → holds v h
+  compose_sound : ∀ {v f g h}, compose f g = some h → holds v f → holds v g → holds v h
   trivial_sound : ∀ {v f}, trivial f = true → holds v f
+  empty_sound : ∀ {v f}, empty f = true → ¬ holds v f
 
 /-- A rule that gives new facts from the facts `fs`, with the proof that they hold. -/
 structure Propagator (F T V : Type) [Relation F T V] where
@@ -34,6 +46,13 @@ structure Propagator (F T V : Type) [Relation F T V] where
 
 namespace Relation
 variable {F T V : Type} [Relation F T V] [DecidableEq T]
+
+/-- The terms of `f`. -/
+def terms (f : F) : List T := [src f, dst f]
+
+/-- `fs` and the facts that the propagators `ps` give from them. -/
+def saturate (ps : List (Propagator F T V)) (fs : List F) : List F :=
+  fs ++ ps.flatMap (·.run fs)
 
 /-- `fs` with the fact `f`: merged into a fact it merges with, else added. Unchanged if a
     fact of `fs` gives `f`. -/
@@ -44,23 +63,41 @@ def insert (fs : List F) (f : F) : List F :=
     | none => f :: fs
 
 /-- The facts of `fs` connected to the terms `ts`: they share a term with them, or with
-    another connected fact. -/
-def connected (fs : List F) (ts : List T) : List F :=
-  let ts := (List.range fs.length).foldl (init := ts) fun ts _ =>
-    (ts ++ (fs.filter fun f => (terms f).any ts.contains).flatMap terms).eraseDups
+    another connected fact. Only the terms of `link` connect: a constant doesn't. -/
+def connected (link : T → Bool) (fs : List F) (ts : List T) : List F :=
+  -- `ts`: the terms reached. `fresh`: those of the last round. A round that adds none stops.
+  let rec go : Nat → List T → List T → List T
+    | 0, ts, _ => ts
+    | k + 1, ts, fresh =>
+      let new := ((fs.filter fun f => (terms f).any fresh.contains).flatMap terms).filter
+        fun t => link t && !ts.contains t
+      if new.isEmpty then ts else go k (ts ++ new.eraseDups) new.eraseDups
+  let start := ts.filter link
+  let ts := go fs.length start start
   fs.filter fun f => (terms f).any ts.contains
 
-/-- `fs` and the facts that the propagators `ps` give, until there are no new ones, in at
-    most as many rounds as there are terms. -/
-def close (ps : List (Propagator F T V)) (fs : List F) : List F :=
+/-- The facts from `s` that chains of facts of `fs` give, one for each term they reach. Each
+    round makes the chains one fact longer, so as many rounds as there are terms are enough
+    without a contradiction. A round that adds nothing stops. -/
+def reach (fs : List F) (s : T) : List F :=
   let n := (fs.flatMap terms).eraseDups.length
-  let start := fs.foldl insert []
-  (List.range n).foldl (init := start) fun fs _ =>
-    (ps.flatMap (·.run fs)).foldl insert fs
+  let start := (fs.filter (src · = s)).foldl insert []
+  -- `known`: the facts from `s` so far. `fresh`: those of the last round.
+  let rec go : Nat → List F → List F → List F
+    | 0, known, _ => known
+    | k + 1, known, fresh =>
+      let next := (fresh.flatMap fun f => fs.filterMap (compose f ·)).foldl insert known
+      let added := next.filter fun f => !known.any (implies · f)
+      if added.isEmpty then next else go k next added
+  go n start start
 
-/-- The facts `fs` give `q`, with the facts that the propagators `ps` add. -/
-def entails (ps : List (Propagator F T V)) (fs : List F) (q : F) : Bool :=
-  trivial q || (close ps (connected fs (terms q))).any (implies · q)
+/-- The facts `fs` give `q`. -/
+def gives (fs : List F) (q : F) : Bool :=
+  trivial q || (reach fs (src q)).any (implies · q)
+
+/-- The facts `fs` contradict, through a chain from one of the terms `ts`. -/
+def contradict (fs : List F) (ts : List T) : Bool :=
+  fs.any empty || ts.any fun t => (reach fs t).any empty
 
 end Relation
 

@@ -1,0 +1,32 @@
+$ diva c run unsigned_relations.c
+0
+[exit 0]
+
+$ diva c analyze unsigned_relations.c
+no runtime error is possible
+[exit 0]
+
+$ diva c opt unsigned_relations.c
+(let f = (fun y -> 0) in (f 3))
+[exit 0]
+
+$ diva c hints unsigned_relations.c
+y#0 : 3
+[exit 0]
+
+$ diva c cert --check unsigned_relations.c
+[diva] running Lean on unsigned_relations.lean
+wrote unsigned_relations.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva c prove --check -o prove.lean unsigned_relations.c
+no function has a contract: write one in a `/*@ ... */` comment before the function
+[exit 1]
+
+$ diva c analyze --entry f unsigned_relations.c
+unsigned_relations.c:6:3-8: `assert` may fail
+    6 |   assert(x > y);
+      |   ^^^^^^
+[exit 1]
+

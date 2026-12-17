@@ -304,17 +304,17 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
      .msgs (if vc.within Flat.anyBool then []
        else [msg (l.kid 0) s!"{snippet code c (l.kid 0)} may not be a boolean ({vc})"])] ++
       (if vc.tt then
-        ((σ.assume c true).map fun σ' => [.part D (μ.assumeRel true c true) σ' t (l.kid 1) call]).getD []
+        ((μ.branch false true H c true σ).map fun σ' => [.part D (μ.assumeRel true c true) σ' t (l.kid 1) call]).getD []
        else []) ++
       (if vc.ff then
-        ((σ.assume c false).map fun σ' => [.part D (μ.assumeRel true c false) σ' e (l.kid 2) call]).getD []
+        ((μ.branch false true H c false σ).map fun σ' => [.part D (μ.assumeRel true c false) σ' e (l.kid 2) call]).getD []
        else [])
   | σ, e@(.assert c), l =>
     let vc := aevalExt H μ σ c
     [.part D μ σ c (l.kid 0) call,
      .msgs (if !vc.within Flat.anyBool then
          [msg l s!"{snippet code e l}: the condition may not be a boolean ({vc})"]
-       else if vc.ff then [msg l s!"{snippet code e l} may fail"]
+       else if vc.ff && !μ.proves true H σ c then [msg l s!"{snippet code e l} may fail"]
        else [])]
   | σ, e@(.matchList s n x xs c), l =>
     let vs := aevalExt H μ σ s

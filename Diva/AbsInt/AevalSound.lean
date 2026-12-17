@@ -1250,13 +1250,13 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     intro H σ v hσ hB hr
     have htt : (aevalM false false H .empty σ _).tt = true := AVal.mem_tt (ihc hσ hB rfl).1
     obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
-    simp only [aeval, aevalM, htt, hst, Option.map_some, ↓reduceIte]
+    simp only [aeval, aevalM, AState.branch_false, AState.assumeRel_false, htt, hst, Option.map_some, ↓reduceIte]
     exact ⟨joinOpt_sound_l (iht hdt (AEnv.assume_bound hB hst) hr).1, trivial⟩
   | ifF hc _ ihc ihe =>
     intro H σ v hσ hB hr
     have hff : (aevalM false false H .empty σ _).ff = true := AVal.mem_ff (ihc hσ hB rfl).1
     obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
-    simp only [aeval, aevalM, hff, hse, Option.map_some, ↓reduceIte]
+    simp only [aeval, aevalM, AState.branch_false, AState.assumeRel_false, hff, hse, Option.map_some, ↓reduceIte]
     exact ⟨joinOpt_sound_r (ihe hde (AEnv.assume_bound hB hse) hr).1, trivial⟩
   | assert | ctor => intro H σ v hσ hB hr; cases hr; exact ⟨.flat rfl, trivial⟩
   | listLen _ _ => intro H σ v hσ hB hr; cases hr; exact ⟨.flat (top_sound _), trivial⟩

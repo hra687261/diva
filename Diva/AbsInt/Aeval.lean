@@ -591,9 +591,15 @@ def rootOf (μ : AState A) : Expr → Option (Var × Int)
   | _ => none
 
 /-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`, and the
-    facts get `x = e1` (`letFacts`). -/
+    facts get `x = e1` (`letFacts`), or the condition `c` if `e1` is `assert c`. -/
 def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
-  let μ := { μ with rels := letFacts x e1 ++ μ.rels }
+  -- after `assert c`, the facts of `c` hold
+  let facts := match e1 with
+    | .assert c => condFacts c true
+    | _ => letFacts x e1
+  -- the facts about an older `x` (a name that DIVA reserves, such as `%r`, is bound many times)
+  let old := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x)
+  let μ := { μ with rels := facts.filter Diff.between ++ old }
   match μ.rootOf e1 with
   | some r => { μ with defs := (x, r) :: μ.defs }
   | none => μ
@@ -601,7 +607,58 @@ def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
 /-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives (only
     with `ext`). -/
 def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
-  if ext then { μ with rels := condFacts c b ++ μ.rels } else μ
+  if ext then { μ with rels := (condFacts c b).filter Diff.between ++ μ.rels } else μ
+
+/-- The fact `t - zero ∈ d`, where `d` describes the values of `t` in `σ`, if they are integers.
+
+    Note: kind of like adding a edge to the artificial vertex in difference logic graphs. -/
+def termFact (H : Hints A) (σ : AEnv A) : Term → Option (Diff Term A)
+  | .var x =>
+    let a := σ.get x
+    if a.within Flat.ints then some ⟨.var x, .zero, a.int⟩ else none
+  | .len x =>
+    let a := σ.get x
+    if a.arrsOnly then some ⟨.len x, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
+  | .zero => none
+
+/-- The facts of `μ` connected to the terms `ts`, with the values in `σ` of their terms
+    (`termFact`), and those the propagators give. None if no relation is connected to `ts`. -/
+def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Term) : List (Diff Term A) :=
+  match Relation.connected Term.links μ.rels ts with
+  -- no relation: the values of `σ` say it all
+  | [] => []
+  | fs =>
+    let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
+    Relation.saturate Diff.propagators (fs ++ ts.filterMap (termFact H σ))
+
+/-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (with `ext`, not `opt`).
+    `none` if the facts contradict. -/
+def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) (σ : AEnv A) :
+    Option (AEnv A) :=
+  (σ.assume c b).bind fun σ =>
+    if opt || !ext then some σ
+    else
+      let ts := (condFacts c b : List (Diff Term A)).flatMap Relation.terms
+      let fs := (μ.assumeRel ext c b).facts H σ ts
+      if fs.isEmpty then some σ
+      else if Relation.contradict fs ts then none
+      else
+        -- `zero - x ∈ d` for each `x` that chains reach from `zero`: `x` is in `0 - d`
+        let fromZero := Relation.reach fs .zero
+        some <| σ.map fun (x, a) =>
+          match fromZero.find? fun f => f.b = .var x with
+          | some f =>
+            if a.within Flat.ints then (x, AVal.ofInt (meet a.int (sub (const 0) f.d))) else (x, a)
+          | none => (x, a)
+
+/-- With `ext`, the facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms,
+    or `&&` of them (`exactFacts`), and each of its facts follows. -/
+def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
+  ext && match (exactFacts c : Option (List (Diff Term A))) with
+    | some qs =>
+      let fs := μ.facts H σ (qs.flatMap Relation.terms)
+      qs.all (Relation.gives fs)
+    | none => false
 
 /-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts give `i < len a`. `ea` and
     `ei` are the expressions of `a` and `i`. -/
@@ -609,7 +666,10 @@ def inBoundsAt (μ : AState A) (H : Hints A) (ea ei : Expr) (a i : AVal A) : Boo
   inBounds H a i ||
     i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
       match ea, termOf [] ei with
-      | .var t, some (x, d) => Relation.entails Diff.propagators μ.rels (Diff.le x (.len t) (-1 - d))
+      | .var t, some (x, d) =>
+        let q := Diff.le x (.len t) (-1 - d)
+        Relation.gives (Relation.saturate Diff.propagators
+          (Relation.connected Term.links μ.rels (Relation.terms q))) q
       | _, _ => false
 
 /-- The current elements of the site `s`, if known. -/
@@ -790,6 +850,13 @@ end AState
 
 @[simp] theorem AState.assumeRel_false [NumDomain A] {c : Expr} {b : Bool} {μ : AState A} :
     μ.assumeRel false c b = μ := by simp [AState.assumeRel]
+
+@[simp] theorem AState.branch_false [NumDomain A] {opt : Bool} {H : Hints A} {c : Expr}
+    {b : Bool} {μ : AState A} {σ : AEnv A} : μ.branch opt false H c b σ = σ.assume c b := by
+  simp [AState.branch]
+
+@[simp] theorem AState.proves_false [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A}
+    {c : Expr} : μ.proves false H σ c = false := by simp [AState.proves]
 
 @[simp] theorem AState.body_false [NumDomain A] {x : Var} {b : Expr}
     {μ : AState A} : μ.body false x b = μ := by simp [AState.body]
@@ -1028,8 +1095,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
     joinOpt
-      (if (aevalM opt ext H μ σ c).tt then (σ.assume c true).map (aevalM opt ext H μ · t) else none)
-      (if (aevalM opt ext H μ σ c).ff then (σ.assume c false).map (aevalM opt ext H μ · e) else none)
+      (if (aevalM opt ext H μ σ c).tt then (μ.branch opt ext H c true σ).map (aevalM opt ext H (μ.assumeRel ext c true) · t) else none)
+      (if (aevalM opt ext H μ σ c).ff then (μ.branch opt ext H c false σ).map (aevalM opt ext H (μ.assumeRel ext c false) · e) else none)
   | .assert _ => AVal.unitV
   | .ctor c v =>
     if ext then AVal.ofFlat { Flat.bot with ctors := [c], args := [(c, (aevalM opt ext H μ σ v).flat)] }
@@ -1159,11 +1226,11 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     -- a branch counts only if it can be taken
     let ac := aevalM opt ext H μ σ c
     mayFailM opt ext H μ σ c || !ac.within Flat.anyBool ||
-      (ac.tt && ((σ.assume c true).map (mayFailM opt ext H (μ.assumeRel ext c true) · t)).getD false) ||
-      (ac.ff && ((σ.assume c false).map (mayFailM opt ext H (μ.assumeRel ext c false) · e)).getD false)
+      (ac.tt && ((μ.branch opt ext H c true σ).map (mayFailM opt ext H (μ.assumeRel ext c true) · t)).getD false) ||
+      (ac.ff && ((μ.branch opt ext H c false σ).map (mayFailM opt ext H (μ.assumeRel ext c false) · e)).getD false)
   | .assert c =>
     let ac := aevalM opt ext H μ σ c
-    mayFailM opt ext H μ σ c || !ac.within Flat.anyBool || ac.ff
+    mayFailM opt ext H μ σ c || !ac.within Flat.anyBool || (ac.ff && !μ.proves ext H σ c)
   | .matchList s n x xs c =>
     -- a branch counts only if it can be taken (as in `aevalM`)
     let vs := aevalM opt ext H μ σ s
@@ -1289,9 +1356,9 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
   | .ite c t e =>
     let ac := aevalM opt ext H μ σ c
     ((raisesM opt ext H μ σ c).join
-      (if ac.tt then ((σ.assume c true).map (raisesM opt ext H μ · t)).getD Flat.bot
+      (if ac.tt then ((μ.branch opt ext H c true σ).map (raisesM opt ext H (μ.assumeRel ext c true) · t)).getD Flat.bot
        else Flat.bot)).join
-      (if ac.ff then ((σ.assume c false).map (raisesM opt ext H μ · e)).getD Flat.bot
+      (if ac.ff then ((μ.branch opt ext H c false σ).map (raisesM opt ext H (μ.assumeRel ext c false) · e)).getD Flat.bot
        else Flat.bot)
   | .matchList s n x xs c =>
     let vs := aevalM opt ext H μ σ s
@@ -1334,8 +1401,8 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     else
       -- the branches that can be taken, as in `aevalM`
       let ac := aevalM opt ext H μ σ c
-      let ht := if ac.tt then (σ.assume c true).map (storeM opt ext H μ · t) else none
-      let he := if ac.ff then (σ.assume c false).map (storeM opt ext H μ · e) else none
+      let ht := if ac.tt then (μ.branch opt ext H c true σ).map (storeM opt ext H μ · t) else none
+      let he := if ac.ff then (μ.branch opt ext H c false σ).map (storeM opt ext H μ · e) else none
       match ht, he with
       | some μ₁, some μ₂ => μ₁.join μ₂
       | some μ₁, none => μ₁

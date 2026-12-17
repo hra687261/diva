@@ -133,8 +133,8 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
   | .ite c t e =>
     let ac := aevalM true ext H μ σ c
     claims ext H μ ov C σ c ++
-      (if ac.tt then ((σ.assume c true).map (claims ext H μ ov C · t)).getD [] else []) ++
-      (if ac.ff then ((σ.assume c false).map (claims ext H μ ov C · e)).getD [] else [])
+      (if ac.tt then ((μ.branch true ext H c true σ).map (claims ext H (μ.assumeRel ext c true) ov C · t)).getD [] else []) ++
+      (if ac.ff then ((μ.branch true ext H c false σ).map (claims ext H (μ.assumeRel ext c false) ov C · e)).getD [] else [])
   -- a value written to the store: a claim on the contents of each site written to
   | .ref site v => .hint (.cell site) (aevalM true ext H μ σ v).flat :: claims ext H μ ov C σ v
   | .alloc site n v =>
