@@ -587,8 +587,25 @@ def rootOf (μ : AState A) : Expr → Option (Var × Int)
   | .letin y e1 e2 =>
     match μ.rootOf e1 with
     | some r => { μ with defs := (y, r) :: μ.defs }.rootOf e2
-    | none => μ.rootOf e2
+    -- this `y` is not the `y` outside the `let`
+    | none => ({ μ with defs := μ.defs.filter (·.1 != y) }.rootOf e2).filter (·.1 != y)
   | _ => none
+
+/-- `μ` when `x` is bound again, to the old `x` plus `k` if `k` is some. A root `x + d` of
+    `defs` or an end of `below` becomes `x + (d - k)`. Without `k`, it is dropped. -/
+def rebind (x : Var) (k : Option Int) (μ : AState A) : AState A :=
+  let shift : Var × Int → Option (Var × Int) := fun (y, d) =>
+    if y == x then k.map fun k => (y, d - k) else some (y, d)
+  { μ with
+    defs := μ.defs.filterMap fun (z, r) => if z == x then none else (shift r).map ((z, ·))
+    store := μ.store.map fun (s, c) =>
+      match c.below with
+      | some (y, d, v) =>
+        match shift (y, d) with
+        | some (y, d) => (s, { c with below := some (y, d, v) })
+        -- the elements below the end are now in `rest`
+        | none => (s, { c with rest := c.all, below := none })
+      | none => (s, c) }
 
 /-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`, and the
     facts get `x = e1` (`letFacts`), or the condition `c` if `e1` is `assert c`. -/
@@ -601,8 +618,13 @@ def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let old := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x)
   let μ := { μ with rels := facts.filter Diff.between ++ old }
   match μ.rootOf e1 with
-  | some r => { μ with defs := (x, r) :: μ.defs }
-  | none => μ
+  | some (y, d) =>
+    -- `let x = x + d`: the new `x` has no root
+    if y == x then μ.rebind x (some d)
+    else
+      let μ := μ.rebind x none
+      { μ with defs := (x, (y, d)) :: μ.defs }
+  | none => μ.rebind x none
 
 /-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives (only
     with `ext`). -/
