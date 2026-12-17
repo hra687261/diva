@@ -1,4 +1,5 @@
 import Diva.AbsInt.AVal
+import Diva.AbsInt.Diff
 
 /-!
 # Abstract evaluation (proved, except the `ext` part)
@@ -560,6 +561,9 @@ structure AState (A : Type) where
   /-- `((x, s), c)`: the arrays of the site `s` at the end of the function whose last parameter
       is `x`, for a function of `fns` defined by `let`. A call goes on with them (`afterCall`). -/
   exits : Entries A := []
+  /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
+      the `if`s around. -/
+  rels : List (Diff Term A) := []
 
 namespace AState
 variable [NumDomain A]
@@ -586,11 +590,27 @@ def rootOf (μ : AState A) : Expr → Option (Var × Int)
     | none => μ.rootOf e2
   | _ => none
 
-/-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`. -/
+/-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`, and the
+    facts get `x = e1` (`letFacts`). -/
 def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
+  let μ := { μ with rels := letFacts x e1 ++ μ.rels }
   match μ.rootOf e1 with
   | some r => { μ with defs := (x, r) :: μ.defs }
   | none => μ
+
+/-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives (only
+    with `ext`). -/
+def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
+  if ext then { μ with rels := condFacts c b ++ μ.rels } else μ
+
+/-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts give `i < len a`. `ea` and
+    `ei` are the expressions of `a` and `i`. -/
+def inBoundsAt (μ : AState A) (H : Hints A) (ea ei : Expr) (a i : AVal A) : Bool :=
+  inBounds H a i ||
+    i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
+      match ea, termOf [] ei with
+      | .var t, some (x, d) => Relation.entails Diff.propagators μ.rels (Diff.le x (.len t) (-1 - d))
+      | _, _ => false
 
 /-- The current elements of the site `s`, if known. -/
 def get? (μ : AState A) (s : Nat) : Option (Contents A) := μ.store.lookup s
@@ -767,6 +787,9 @@ def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Exp
 end AState
 
 /-! Without `ext`, the state stays the same. -/
+
+@[simp] theorem AState.assumeRel_false [NumDomain A] {c : Expr} {b : Bool} {μ : AState A} :
+    μ.assumeRel false c b = μ := by simp [AState.assumeRel]
 
 @[simp] theorem AState.body_false [NumDomain A] {x : Var} {b : Expr}
     {μ : AState A} : μ.body false x b = μ := by simp [AState.body]
@@ -1136,8 +1159,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     -- a branch counts only if it can be taken
     let ac := aevalM opt ext H μ σ c
     mayFailM opt ext H μ σ c || !ac.within Flat.anyBool ||
-      (ac.tt && ((σ.assume c true).map (mayFailM opt ext H μ · t)).getD false) ||
-      (ac.ff && ((σ.assume c false).map (mayFailM opt ext H μ · e)).getD false)
+      (ac.tt && ((σ.assume c true).map (mayFailM opt ext H (μ.assumeRel ext c true) · t)).getD false) ||
+      (ac.ff && ((σ.assume c false).map (mayFailM opt ext H (μ.assumeRel ext c false) · e)).getD false)
   | .assert c =>
     let ac := aevalM opt ext H μ σ c
     mayFailM opt ext H μ σ c || !ac.within Flat.anyBool || ac.ff
@@ -1182,13 +1205,13 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     if ext then
       let aa := aevalM opt ext H μ σ a
       mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ i || !aa.arrsOnly ||
-        !inBounds H aa (aevalM opt ext H μ σ i)
+        !μ.inBoundsAt H a i aa (aevalM opt ext H μ σ i)
     else true
   | .set a i v =>
     if ext then
       let aa := aevalM opt ext H μ σ a
       mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ i || mayFailM opt ext H μ σ v ||
-        !aa.arrsOnly || !inBounds H aa (aevalM opt ext H μ σ i) ||
+        !aa.arrsOnly || !μ.inBoundsAt H a i aa (aevalM opt ext H μ σ i) ||
         !fitsAt H aa.arrs (aevalM opt ext H μ σ v)
     else true
   | .len a =>

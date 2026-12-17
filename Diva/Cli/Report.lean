@@ -303,9 +303,11 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     [.part D μ σ c (l.kid 0) call,
      .msgs (if vc.within Flat.anyBool then []
        else [msg (l.kid 0) s!"{snippet code c (l.kid 0)} may not be a boolean ({vc})"])] ++
-      (if vc.tt then ((σ.assume c true).map fun σ' => [.part D μ σ' t (l.kid 1) call]).getD []
+      (if vc.tt then
+        ((σ.assume c true).map fun σ' => [.part D (μ.assumeRel true c true) σ' t (l.kid 1) call]).getD []
        else []) ++
-      (if vc.ff then ((σ.assume c false).map fun σ' => [.part D μ σ' e (l.kid 2) call]).getD []
+      (if vc.ff then
+        ((σ.assume c false).map fun σ' => [.part D (μ.assumeRel true c false) σ' e (l.kid 2) call]).getD []
        else [])
   | σ, e@(.assert c), l =>
     let vc := aevalExt H μ σ c
@@ -348,11 +350,11 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
       writeMsgs l e [site] (aevalExt H μ σ v))]
   | σ, e@(.get a i), l =>
     [.part D μ σ a (l.kid 0) call, .part D μ σ i (l.kid 1) call,
-     .msgs (accessMsgs l e (aevalExt H μ σ a) (aevalExt H μ σ i))]
+     .msgs (accessMsgs μ l e a i (aevalExt H μ σ a) (aevalExt H μ σ i))]
   | σ, e@(.set a i v), l =>
     let aa := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call, .part D μ σ i (l.kid 1) call, .part D μ σ v (l.kid 2) call,
-     .msgs (match accessMsgs l e aa (aevalExt H μ σ i) with
+     .msgs (match accessMsgs μ l e a i aa (aevalExt H μ σ i) with
        | [] => writeMsgs l e aa.arrs (aevalExt H μ σ v)
        | ms => ms)]
   | σ, e@(.len a), l =>
@@ -409,10 +411,10 @@ where
       if v.flat.leq (H.cell s) then none
       else some (msg l s!"{snippet code e l}: the value written ({v}) is not in the hint \
         `!{s}` ({H.cell s})")
-  /-- The messages of the access `e` to the array `a` at the index `i`. -/
-  accessMsgs (l : Loc) (e : Expr) (a i : AVal A) : List Msg :=
+  /-- The messages of the access `e` to the array `ea` at the index `ei`, of values `a` and `i`. -/
+  accessMsgs (μ : AState A) (l : Loc) (e ea ei : Expr) (a i : AVal A) : List Msg :=
     if !a.arrsOnly then [msg l s!"{snippet code e l}: may not be an array ({a})"]
-    else if inBounds H a i then []
+    else if μ.inBoundsAt H ea ei a i then []
     else [msg l s!"{snippet code e l}: the index ({i}) may be out of bounds (length: \
       {Hints.joinAt H.len a.arrs})"]
 

@@ -1,0 +1,33 @@
+$ diva ocaml run relations.ml
+14
+[exit 0]
+
+$ diva ocaml analyze relations.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt relations.ml
+(let make = (fun n -> (Array.make n 0)) in (let fill = (fun t -> (let %hi = (let %r = ((Array.length t) - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) in (let rec %for i = (if (i <= %hi) then (let _ = (t.(i) <- i) in (%for (i + 1))) else ()) in (%for 0)))) in (let fill2 = (fun t -> (let n = (Array.length t) in (let %hi = (let %r = (n - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)) in (let rec %for i = (if (i <= %hi) then (let _ = (t.(i) <- (let %r = (2 * i) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (%for (i + 1))) else ()) in (%for 0))))) in (let a = (make 3) in (let b = (make 7) in (let _ = (fill a) in (let _ = (fill b) in (let _ = (fill2 b) in (let %t2 = b.((let %r = ((Array.length b) - 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in (let %t1 = a.(2) in (let %r = (%t1 + %t2) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))))))))))
+[exit 0]
+
+$ diva ocaml hints relations.ml
+n#0 : 3
+n#0 : 7
+!0 : [0, 12]
+!0.length : [3, 7]
+t#2 : array !0
+i#7 : [0, 7]
+$%for#6 : ()
+t#10 : array !0
+i#16 : [0, 7]
+$%for#15 : ()
+[exit 0]
+
+$ diva ocaml cert --check relations.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean relations.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
