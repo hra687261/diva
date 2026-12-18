@@ -117,11 +117,9 @@ def analyze (sm : SourceMap)
   match readEntries read sm types entries with
   | .error r => r
   | .ok (⟨e, l⟩, σ, joins) =>
-    let H := inferHints σ e
-    let msgs := Report.report σ e (l := l) (place := sm.format) (code := sm.code)
+    let (msgs, fails) := Report.report σ e (l := l) (place := sm.format) (code := sm.code)
       (excerpt := sm.excerpt) (fuel := fuel) (joins := joins)
-    let fails := Report.mayFailUnproved σ e (fuel := fuel)
-    { out := msgs, code := if mayFail H σ e && fails then 1 else 0 }
+    { out := msgs, code := if fails then 1 else 0 }
 
 /-- The item has a loop without an invariant: a function of `info.loops` that
     has no entry in `info.invariants`. -/
@@ -170,7 +168,7 @@ def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : 
   match readEntries read sm types entries with
   | .error r => return r
   | .ok (⟨e, l⟩, σ, joins) => do
-    let rs ← Oracle.consult oracle σ e rounds (if sm.files.isEmpty then none else some ⟨sm, l⟩) fuel joins
+    let (rs, H) ← Oracle.consult oracle σ e rounds (if sm.files.isEmpty then none else some ⟨sm, l⟩) fuel joins
     let shown := rs.zipIdx.flatMap fun (r, i) =>
       [s!"round {i + 1}: the oracle proposes"] ++
         (match r.error with
@@ -179,10 +177,8 @@ def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : 
            if r.hints.isEmpty then ["  nothing"] else r.hints.map fun (x, a) => s!"  {x} : {a}") ++
         [if r.accepted then "accepted" else "rejected"]
     let fixed := (rs.getLast?.map (·.hints)).getD []
-    let H := inferHints σ e fixed
-    let msgs := Report.report σ e fixed l (sm.format) (sm.code) fuel joins sm.excerpt
-    let fails := Report.mayFailUnproved σ e fixed fuel
-    return { out := shown ++ msgs, code := if mayFail H σ e && fails then 1 else 0 }
+    let (msgs, fails) := Report.report σ e fixed l (sm.format) (sm.code) fuel joins sm.excerpt H
+    return { out := shown ++ msgs, code := if fails then 1 else 0 }
 
 /-- `diva opt`: print the program `sm` optimised with what the analysis knows. With
     `infer`, functions without a contract get the inferred one, checked at their start

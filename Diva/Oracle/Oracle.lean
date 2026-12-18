@@ -50,11 +50,6 @@ def parseFacts (keys : List HintKey) (answer : String) : Except String (Hints A)
 def render (H : Hints A) : String :=
   "\n".intercalate (H.map fun (x, a) => s!"  {x} : {a}")
 
-/-- The program `e`, whose free variables `σ` describes, is safe with the hints
-    `fixed`, and the ones inferred. -/
-def verifies (σ : AEnv A) (e : Expr) (fixed : Hints A) : Bool :=
-  !mayFail (inferHints σ e fixed) σ e
-
 /-- `s` with two spaces at the start of each line. -/
 private def indent (s : String) : String :=
   "\n".intercalate ((s.trimAsciiEnd.toString.splitOn "\n").map ("  " ++ ·))
@@ -63,10 +58,10 @@ private def indent (s : String) : String :=
     previous answer, and `rejected` says why it was rejected (`none` in the first
     round). With `src`, the question also shows the source, and the places where the
     program may fail have their positions in it. `fuel` and `joins` are those of
-    `Report.report`. -/
+    `Report.report`. `H`: the hints inferred with `fixed`. -/
 def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
     (src : Option Source := none) (fuel : Option Nat := none)
-    (joins : List Var := []) : String :=
+    (joins : List Var := []) (H : Hints A := inferHints σ e fixed) : String :=
   let rejected := match rejected with
     | none => ""
     | some why => s!"\nYour previous answer was rejected: {why}\n"
@@ -91,12 +86,12 @@ unique):
 
 Where it may fail{positions}:
 
-{"\n".intercalate ((Report.report σ e fixed loc place code (fuel := fuel) (joins := joins)).map ("  " ++ ·))}
+{"\n".intercalate ((Report.report σ e fixed loc place code (fuel := fuel) (joins := joins) (H := H)).1.map ("  " ++ ·))}
 
 What DIVA knows about the values (`x` is the parameter `x`, `$f` is the result of the
 function `f`):
 
-{render (inferHints σ e fixed)}
+{render H}
 {rejected}
 Give facts about these values that rule out these failures. Each fact is checked: a
 wrong one is rejected. If the program can really fail, give no fact.
@@ -118,25 +113,28 @@ structure Round (A : Type) where
 /-- Ask `oracle` for hints, at most `rounds` times, until the program `e` is safe with
     them. `σ` describes the free variables of `e`. `src` is the source of `e`, for the
     positions in the questions. `fuel` and `joins` are those of
-    `Report.report`. Returns the rounds.
-    If `e` is safe without hints, the oracle isn't asked. -/
+    `Report.report`. Returns the rounds, and the hints inferred with the facts of the last
+    one. If `e` is safe without hints, the oracle isn't asked. -/
 def consult [Monad m] (oracle : String → m String) (σ : AEnv A) (e : Expr)
     (rounds : Nat := 3) (src : Option Source := none)
-    (fuel : Option Nat := none) (joins : List Var := []) : m (List (Round A)) :=
-  if verifies σ e [] then return [] else go rounds [] none
+    (fuel : Option Nat := none) (joins : List Var := []) : m (List (Round A) × Hints A) :=
+  let H₀ := inferHints σ e []
+  if !mayFail H₀ σ e then return ([], H₀) else go H₀ rounds [] H₀ none
 where
-  go : Nat → Hints A → Option String → m (List (Round A))
-    | 0, _, _ => return []
-    | k + 1, fixed, rejected => do
-      let answer ← oracle (prompt σ e fixed rejected src fuel joins)
+  /-- `H₀` and `H`: the hints inferred without facts, and with `fixed`. -/
+  go (H₀ : Hints A) : Nat → (fixed H : Hints A) → Option String → m (List (Round A) × Hints A)
+    | 0, _, H, _ => return ([], H)
+    | k + 1, fixed, H, rejected => do
+      let answer ← oracle (prompt σ e fixed rejected src fuel joins H)
       match parseFacts (hintKeys e).eraseDups answer with
       | .error msg =>
-        return { hints := [], error := some msg, accepted := false } ::
-          (← go k [] (some s!"it isn't in the format: {msg}"))
+        let (rs, H') ← go H₀ k [] H₀ (some s!"it isn't in the format: {msg}")
+        return ({ hints := [], error := some msg, accepted := false } :: rs, H')
       | .ok hints =>
-        if verifies σ e hints then return [{ hints, accepted := true }]
-        if hints.isEmpty then return [{ hints, accepted := false }]
-        return { hints, accepted := false } ::
-          (← go k hints (some s!"the checker rejected these facts:\n{render hints}"))
+        let H' := inferHints σ e hints
+        if !mayFail H' σ e then return ([{ hints, accepted := true }], H')
+        if hints.isEmpty then return ([{ hints, accepted := false }], H')
+        let (rs, H'') ← go H₀ k hints H' (some s!"the checker rejected these facts:\n{render hints}")
+        return ({ hints, accepted := false } :: rs, H'')
 
 end Diva.Oracle
