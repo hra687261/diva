@@ -25,7 +25,12 @@ $ diva ocaml prove --check -o prove.lean lib.ml multi_synth.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `Lib.twice` may fail, or break a `requires` or a loop invariant
-prove.lean:29:12: error: omega could not prove the goal:
+prove.lean:33:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 99
+where
+ a := x₀
+prove.lean:33:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
 where

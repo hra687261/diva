@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def line_comments₂_fn : RecFun where
 theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments₂_fn] := by
   intro va μ ⟨y₀, hva, hpre⟩
   subst hva
-  simp [line_comments₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "y"⟩] (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (10 / y₀)))
+    (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.and (.and .tt (.and .tt (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))))) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) .tt))) (.not (.eq (.tmp 1) (.lit 0)))) .tt)) (.app 0 [(.tmp 0)]))))
+    (by decide +kernel) rfl (fun r h => .intro y₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) y₀)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → (((True ∧ (True ∧ (¬ (y₀ = (0 : Int))))) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-2147483648 : Int) ≤ t0) → (True ∧ (True ∧ True))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → True))) ∧ (¬ (t1 = (0 : Int)))) ∧ True)) ∧ (isSInt32 t0) ∧ (t0 = (10 / y₀)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `line_comments` meets its contract: every call of `line_comments` on arguments that satisfy
@@ -52,7 +56,11 @@ def comment_after₆_fn : RecFun where
 theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after₆_fn, line_comments₂_fn] := by
   intro va μ ⟨z₄, hva, hpre⟩
   subst hva
-  simp [comment_after₆_fn, line_comments₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨4, "z"⟩] (fun result₇ : Int => (isSInt32 result₇))
+    (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.and (.and .tt (.and .tt (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))))) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) .tt))) (.not (.eq (.tmp 1) (.lit 0)))) .tt)) (.app 0 [(.tmp 0)]))))
+    (by decide +kernel) rfl (fun r h => .intro z₄ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) z₄)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → (((True ∧ (True ∧ (¬ (z₄ = (0 : Int))))) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-2147483648 : Int) ≤ t0) → (True ∧ (True ∧ True))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → True))) ∧ (¬ (t1 = (0 : Int)))) ∧ True)) ∧ (isSInt32 t0))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `comment_after` meets its contract: every call of `comment_after` on arguments that satisfy
@@ -79,7 +87,11 @@ def on_prototype₁₀_fn : RecFun where
 theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  simp [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨8, "x"⟩] (fun result₁₁ : Int => (isSInt32 result₁₁))
+    (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.and (.and .tt (.and .tt (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))))) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) .tt))) (.not (.eq (.tmp 1) (.lit 0)))) .tt)) (.app 0 [(.tmp 0)]))))
+    (by decide +kernel) rfl (fun r h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) x₈)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → (((True ∧ (True ∧ (¬ (x₈ = (0 : Int))))) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-2147483648 : Int) ≤ t0) → (True ∧ (True ∧ True))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → True))) ∧ (¬ (t1 = (0 : Int)))) ∧ True)) ∧ (isSInt32 t0))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `on_prototype` meets its contract: every call of `on_prototype` on arguments that satisfy

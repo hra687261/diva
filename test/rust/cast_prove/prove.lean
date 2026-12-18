@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def to_i8₂_fn : RecFun where
 theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  simp [to_i8₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "a"⟩] (fun «%result₃» : Int => (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
+    (.allTmp (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.allTmp (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.and (.and (.and (.and (.and .tt (.and .tt (.not (.eq (.lit 256) (.lit 0))))) (.and .tt .tt)) (.and .tt (.not (.eq (.lit 256) (.lit 0))))) (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.tmp 0) (.lit 127)) .tt) (.imp (.not (.le (.tmp 0) (.lit 127))) (.and .tt (.and .tt .tt)))))) (.app 0 [(.tmp 1)]))))
+    (by decide +kernel) rfl (fun r h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → (((((True ∧ (True ∧ (¬ ((256 : Int) = (0 : Int))))) ∧ (True ∧ True)) ∧ (True ∧ (¬ ((256 : Int) = (0 : Int))))) ∧ ((True ∧ (True ∧ True)) ∧ (((t0 ≤ (127 : Int)) → True) ∧ ((¬ (t0 ≤ (127 : Int))) → (True ∧ (True ∧ True)))))) ∧ (isSInt8 t1) ∧ (t1 = (a₀ - 256)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `to_i8` meets its contract: every call of `to_i8` on arguments that satisfy

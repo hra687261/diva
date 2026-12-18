@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def share₃_fn : RecFun where
 theorem share₃_body : share₃_fn.BodyOk .none [share₃_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  simp [share₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "a"⟩] (fun result₄ : Int => (isSInt32 result₄) ∧ ((0 ≤ result₄) ∧ (result₄ ≤ 100)))
+    (.allTmp (.eq (.tmp 0) (.add (.var ⟨0, "a"⟩) (.lit 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.allTmp (.eq (.tmp 2) (.div (.lit 100) (.tmp 0))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.and (.and .tt (.and (.and (.and .tt (.and .tt .tt)) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) .tt))) (.not (.eq (.tmp 1) (.lit 0)))) .tt)) (.not (.eq (.tmp 0) (.lit 0))))) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) .tt))) (.not (.eq (.tmp 3) (.lit 0)))) .tt)) (.app 0 [(.tmp 2)]))))))
+    (by decide +kernel) rfl (fun r h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (a₀ + (1 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → (∀ t2 : Int, (t2 = (Int.tdiv (100 : Int) t0)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → (((True ∧ (((True ∧ (True ∧ True)) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-2147483648 : Int) ≤ t0) → (True ∧ (True ∧ True))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → True))) ∧ (¬ (t1 = (0 : Int)))) ∧ True)) ∧ (¬ (t0 = (0 : Int))))) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-2147483648 : Int) ≤ t2) → (True ∧ (True ∧ True))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → True))) ∧ (¬ (t3 = (0 : Int)))) ∧ True)) ∧ (isSInt32 t2) ∧ ((0 ≤ t2) ∧ (t2 ≤ 100)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy

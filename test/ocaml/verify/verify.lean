@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def abs₂_fn : RecFun where
 theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "x"⟩] (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
+    (.allTmp (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩))) (.allTmp (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 2) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 2) (.var ⟨0, "x"⟩)))) (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.and .tt (.and .tt .tt)) (.and (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.and .tt (.and .tt .tt))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) .tt))) (.not (.eq (.tmp 1) (.lit 0)))) .tt))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) .tt))) (.app 0 [(.tmp 2)])))))
+    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = ((0 : Int) - x₀)) → (∀ t1 : Int, ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → (∀ t2 : Int, (((x₀ < (0 : Int)) → (t2 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t2 = x₀))) → (((True ∧ (True ∧ True)) ∧ (((x₀ < (0 : Int)) → ((True ∧ (True ∧ True)) ∧ ((((True ∧ (True ∧ True)) ∧ ((((-4611686018427387904 : Int) ≤ t0) → (True ∧ (True ∧ True))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → True))) ∧ (¬ (t1 = (0 : Int)))) ∧ True))) ∧ ((¬ (x₀ < (0 : Int))) → True))) ∧ ((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = x₀) ∨ (t2 = (0 - x₀))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy

@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def clamp₁_fn : RecFun where
 theorem clamp₁_body : clamp₁_fn.BodyOk .none [clamp₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [clamp₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => ((r₂ ≥ 0) ∧ (r₂ ≤ 100)))
+    (.allTmp (.and (.imp (.lt (.lit 100) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.lit 100))) (.imp (.not (.lt (.lit 100) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.tmp 0)))) (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) .tt) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.and (.and .tt (.and .tt .tt)) (.and (.imp (.lt (.lit 100) (.var ⟨0, "x"⟩)) .tt) (.imp (.not (.lt (.lit 100) (.var ⟨0, "x"⟩))) .tt)))))) (.app 0 [(.tmp 1)]))))
+    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, ((((100 : Int) < x₀) → (t0 = (100 : Int))) ∧ ((¬ ((100 : Int) < x₀)) → (t0 = x₀))) → (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = t0))) → (((True ∧ (True ∧ True)) ∧ (((x₀ < (0 : Int)) → True) ∧ ((¬ (x₀ < (0 : Int))) → ((True ∧ (True ∧ True)) ∧ ((((100 : Int) < x₀) → True) ∧ ((¬ ((100 : Int) < x₀)) → True)))))) ∧ ((t1 ≥ 0) ∧ (t1 ≤ 100)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy

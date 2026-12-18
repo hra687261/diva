@@ -1,0 +1,28 @@
+$ diva run many_ifs.ml
+12
+[exit 0]
+
+$ diva analyze many_ifs.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt many_ifs.ml
+(let f = (fun x -> (let a0 = (if (x < 0) then (0 - x) else x) in (let a1 = (if (a0 < 10) then (a0 + 1) else a0) in (let a2 = (if (a1 < 20) then (a1 + 1) else a1) in (let a3 = (if (a2 < 30) then (a2 + 1) else a2) in (let a4 = (if (a3 < 40) then (a3 + 1) else a3) in (let a5 = (if (a4 < 50) then (a4 + 1) else a4) in (let a6 = (if (a5 < 60) then (a5 + 1) else a5) in (let a7 = (if (a6 < 70) then (a6 + 1) else a6) in a7))))))))) in (f 5))
+[exit 0]
+
+$ diva hints many_ifs.ml
+x#0 : 5
+[exit 0]
+
+$ diva cert --check many_ifs.ml
+[diva] running Lean on many_ifs.lean
+wrote many_ifs.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean many_ifs.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

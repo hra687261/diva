@@ -1,6 +1,7 @@
 import Diva.Verify.Hoare
 import Lean.Elab.Tactic.Basic
 import Lean.Meta.Tactic.Assert
+import Lean.Elab.Tactic.ElabTerm
 
 /-!
 # Weakest preconditions (proved)
@@ -960,6 +961,17 @@ macro "split_lists" : tactic =>
       | (apply And.intro)
       | (split <;> simp_all [Value.lengthNat, Value.isList, Value.isProperList]))) <;>
     first | omega | simp_all)
+
+open Lean Meta Elab Tactic in
+/-- `kernel_show P`: the goal becomes `P`, as with `show`, but only the kernel checks that `P`
+    is the goal, when it checks the theorem. The kernel shares its work on the terms. `show`
+    doesn't, and takes a time exponential in the number of `allTmp`s of a `Formula`. -/
+elab "kernel_show " t:term : tactic => withMainContext do
+  let g ← getMainGoal
+  let p ← instantiateMVars (← elabTerm t (mkSort .zero))
+  let g' ← mkFreshExprSyntheticOpaqueMVar p (← g.getTag)
+  g.assign g'
+  replaceMainGoal [g'.mvarId!]
 
 /-- A contract holds if its precondition implies the weakest precondition, with the
     contracts `S` of the functions defined by `let rec`. -/

@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -25,7 +25,11 @@ def inv₁_fn : RecFun where
 theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [inv₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => True)
+    (.and (.and .tt (.and .tt (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))))) (.app 0 [(.div (.lit 100) (.var ⟨0, "x"⟩))]))
+    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((True ∧ (True ∧ (¬ (x₀ = (0 : Int))))) ∧ True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy

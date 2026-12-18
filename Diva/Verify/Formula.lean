@@ -30,7 +30,7 @@ inductive Formula.Term where
   | mul (a b : Term)
   | div (a b : Term)
   | mod (a b : Term)
-  deriving Repr, Inhabited, BEq
+  deriving Repr, Inhabited, BEq, DecidableEq
 
 /-- A formula. The names are integers (`allInt`, `exInt`) or booleans (`allBool`,
     `exBool`, `bvar`). `letP k ps body rest` names `k` the predicate on the integers
@@ -56,7 +56,7 @@ inductive Formula where
   | app (k : Nat) (ts : List Formula.Term)
   | letP (k : Nat) (ps : List Var) (body rest : Formula)
   | allTmp (h p : Formula)
-  deriving Repr, Inhabited, BEq
+  deriving Repr, Inhabited, BEq, DecidableEq
 
 namespace Formula
 

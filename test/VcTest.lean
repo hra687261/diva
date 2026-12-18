@@ -26,7 +26,7 @@ def isUnit : SVal → Formula
 def letAssert : Expr :=
   .letin vy (.binop .add (.var vx) (.int 1)) (.assert (.binop .lt (.var vx) (.var vy)))
 
-example (k : Int) : (vc σx 0 letAssert isUnit).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] σx 0 letAssert isUnit).denote { ints := fun _ => k } =
     ∀ n : Int, n = k + 1 →
       ((True ∧ True ∧ True) ∧ ((True ∧ True ∧ True) ∧ k < n)) ∧ True := rfl
 
@@ -37,7 +37,7 @@ def absDiv : Expr :=
   .ite (.binop .lt (.var vx) (.int 0)) (.binop .sub (.int 0) (.var vx))
     (.binop .div (.int 10) (.var vx))
 
-example (k : Int) : (vc σx 0 absDiv fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] σx 0 absDiv fun _ => .tt).denote { ints := fun _ => k } =
     ∀ n : Int, ((k < 0 → n = 0 - k) ∧ (¬ k < 0 → n = Int.tdiv 10 k)) →
       ((True ∧ True ∧ True) ∧ (k < 0 → True ∧ True ∧ True) ∧
         (¬ k < 0 → True ∧ True ∧ ¬ k = 0)) ∧ True := rfl
@@ -48,7 +48,7 @@ def twoIfs : Expr :=
   .letin vy (.ite (.binop .lt (.var vx) (.int 0)) (.int 0) (.var vx))
     (.ite (.binop .lt (.var vy) (.int 5)) (.var vy) (.int 5))
 
-example (k : Int) : (vc σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k } =
     ∀ a : Int, ((k < 0 → a = 0) ∧ (¬ k < 0 → a = k)) →
       ∀ b : Int, b = a →
         ∀ c : Int, ((b < 5 → c = b) ∧ (¬ b < 5 → c = 5)) →
@@ -56,13 +56,13 @@ example (k : Int) : (vc σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k }
             ((True ∧ True ∧ True) ∧ (b < 5 → True) ∧ (¬ b < 5 → True))) ∧ True := rfl
 
 -- Code that `vc` doesn't cover yet gives `ff`.
-example : vc σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
+example : vc [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
 
 -- `vc_sound` in use: the formula of `letAssert`, proved by `omega`, gives `wp`, so the
 -- program doesn't fail and gives `()`, for every integer `x`.
 example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
-  refine vc_sound (σ := σx) (n := 0) (Q := isUnit) (ρF := { ints := fun _ => k }) ?_ rfl
+  refine vc_sound (Γ := []) (σ := σx) (n := 0) (Q := isUnit) (ρF := { ints := fun _ => k }) ?_ rfl
     ?_ ?_ ?_
   · show ∀ n : Int, n = k + 1 →
       ((True ∧ True ∧ True) ∧ ((True ∧ True ∧ True) ∧ k < n)) ∧ True

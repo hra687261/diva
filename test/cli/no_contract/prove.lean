@@ -1,4 +1,4 @@
-import Diva.Verify.Wp
+import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
@@ -26,7 +26,11 @@ def half₁_fn : RecFun where
 theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [half₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨0, "x"⟩] (fun result : Int => True)
+    (.and (.and .tt (.and .tt (.not (.eq (.lit 2) (.lit 0))))) (.app 0 [(.div (.var ⟨0, "x"⟩) (.lit 2))]))
+    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((True ∧ (True ∧ (¬ ((2 : Int) = (0 : Int))))) ∧ True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
@@ -54,7 +58,11 @@ def inv₃_fn : RecFun where
 theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₂, hva, hpre⟩
   subst hva
-  simp [inv₃_fn, half₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨2, "x"⟩] (fun result : Int => True)
+    (.and (.and .tt (.and .tt (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))))) (.app 0 [(.div (.lit 100) (.var ⟨2, "x"⟩))]))
+    (by decide +kernel) rfl (fun r h => .intro x₂ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((True ∧ (True ∧ (¬ (x₂ = (0 : Int))))) ∧ True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy

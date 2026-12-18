@@ -4,8 +4,10 @@ import Diva.Verify.Wp
 /-!
 # Proof obligations as formulas (trusted)
 
-`vc σ n e Q` is a `Formula` that implies `wp S [] e K` (`vc_sound`). It covers integers,
-booleans, `let`, `if`, `assert` and the binary operators. On other code it gives `ff`.
+`vc fs σ n e Q` is a `Formula` that implies `wp S Γ e K` (`vc_sound`), where `fs` are the
+names of the functions of `Γ`. It covers integers, booleans, `let`, `if`, `assert` and the
+binary operators. On other code it gives `ff`. `vc_body` applies it to the body of a
+function on integers, for `diva prove`.
 
 `gen` computes three things for `e`: the facts that define its numbered integers
 (`hyps`), the condition for `e` to run without failure (`safe`), and its value (`val`).
@@ -95,33 +97,34 @@ def joinVal (m : Nat) (p : Formula) : SVal → SVal → Option (List Formula × 
   | _, _ => none
 
 /-- The hyps, the condition and the value of `e`. `σ` gives the value of each name in
-    scope. The numbered integers of `e` start at `n`. -/
-def gen (σ : List (Var × SVal)) (n : Nat) : Expr → Option Gen
+    scope. A name of `fs`, the functions with a contract, isn't covered. The numbered
+    integers of `e` start at `n`. -/
+def gen (fs : List Var) (σ : List (Var × SVal)) (n : Nat) : Expr → Option Gen
   | .int k => some ⟨[], .tt, .int (.lit k)⟩
   | .bool b => some ⟨[], .tt, .bool (if b then .tt else .ff)⟩
   | .unit => some ⟨[], .tt, .unit⟩
-  | .var x => (σ.lookup x).map fun s => ⟨[], .tt, s⟩
+  | .var x => if fs.contains x then none else (σ.lookup x).map fun s => ⟨[], .tt, s⟩
   | .binop op a b => do
-    let ga ← gen σ n a
-    let gb ← gen σ (n + ga.hyps.length) b
+    let ga ← gen fs σ n a
+    let gb ← gen fs σ (n + ga.hyps.length) b
     let (c, v) ← binVal op ga.val gb.val
     return ⟨ga.hyps ++ gb.hyps, .and ga.safe (.and gb.safe c), v⟩
   | .letin x a b => do
-    let ga ← gen σ n a
+    let ga ← gen fs σ n a
     let m := n + ga.hyps.length
     let (hx, sx) := nameVal m ga.val
-    let gb ← gen ((x, sx) :: σ) (m + hx.length) b
+    let gb ← gen fs ((x, sx) :: σ) (m + hx.length) b
     return ⟨ga.hyps ++ (hx ++ gb.hyps), .and ga.safe gb.safe, gb.val⟩
   | .ite c t e => do
-    let gc ← gen σ n c
+    let gc ← gen fs σ n c
     let p ← gc.val.asBool
-    let gt ← gen σ (n + gc.hyps.length) t
-    let ge ← gen σ (n + gc.hyps.length + gt.hyps.length) e
+    let gt ← gen fs σ (n + gc.hyps.length) t
+    let ge ← gen fs σ (n + gc.hyps.length + gt.hyps.length) e
     let (hv, v) ← joinVal (n + gc.hyps.length + gt.hyps.length + ge.hyps.length) p gt.val ge.val
     return ⟨gc.hyps ++ (gt.hyps ++ (ge.hyps ++ hv)),
       .and gc.safe (.and (.imp p gt.safe) (.imp (.not p) ge.safe)), v⟩
   | .assert c => do
-    let gc ← gen σ n c
+    let gc ← gen fs σ n c
     let p ← gc.val.asBool
     return ⟨gc.hyps, .and gc.safe p, .unit⟩
   | _ => none
@@ -133,8 +136,9 @@ def wrap : List Formula → Formula → Formula
 
 /-- The proof obligation of `e` for the postcondition `Q`: `e` runs without failure, and
     `Q` holds for its value. `ff` if `gen` doesn't cover `e`. -/
-def vc (σ : List (Var × SVal)) (n : Nat) (e : Expr) (Q : SVal → Formula) : Formula :=
-  match gen σ n e with
+def vc (fs : List Var) (σ : List (Var × SVal)) (n : Nat) (e : Expr) (Q : SVal → Formula) :
+    Formula :=
+  match gen fs σ n e with
   | some g => wrap g.hyps (.and g.safe (Q g.val))
   | none => .ff
 
@@ -516,8 +520,20 @@ theorem SBelow.cons {k : Nat} {σ : List (Var × SVal)} {x : Var} {s : SVal}
   · exact hs
   · exact h p hp
 
-theorem gen_ok : ∀ {e : Expr} {σ : List (Var × SVal)} {n : Nat} {g : Gen},
-    gen σ n e = some g → SBelow n σ → g.Ok n
+/-- What `gen` gives for a name. -/
+theorem gen_var {fs : List Var} {σ : List (Var × SVal)} {n : Nat} {x : Var} {g : Gen}
+    (hg : gen fs σ n (.var x) = some g) :
+    fs.contains x = false ∧ ∃ s, σ.lookup x = some s ∧ g = ⟨[], .tt, s⟩ := by
+  simp only [gen] at hg
+  split at hg
+  case isTrue => cases hg
+  case isFalse hf =>
+    simp only [Option.map_eq_some_iff] at hg
+    obtain ⟨s, hs, rfl⟩ := hg
+    exact ⟨by simpa using hf, s, hs, rfl⟩
+
+theorem gen_ok {fs : List Var} : ∀ {e : Expr} {σ : List (Var × SVal)} {n : Nat} {g : Gen},
+    gen fs σ n e = some g → SBelow n σ → g.Ok n
   | .int _, _, _, _, hg, _ => by
     simp only [gen, Option.some.injEq] at hg
     subst hg
@@ -531,8 +547,7 @@ theorem gen_ok : ∀ {e : Expr} {σ : List (Var × SVal)} {n : Nat} {g : Gen},
     subst hg
     exact ⟨trivial, trivial, trivial⟩
   | .var x, σ, n, g, hg, hσ => by
-    simp only [gen, Option.map_eq_some_iff] at hg
-    obtain ⟨s, hs, rfl⟩ := hg
+    obtain ⟨_, s, hs, rfl⟩ := gen_var hg
     obtain ⟨y, hy⟩ := lookup_mem hs
     exact ⟨trivial, trivial, by simpa using hσ _ hy⟩
   | .binop op a b, σ, n, g, hg, hσ => by
@@ -607,12 +622,17 @@ theorem wp_assert {S : Contracts} {Γ : List RecFun} {c : Expr} {K : CPost} {ρ 
   rw [wp.eq_def]
   split <;> simp_all
 
-theorem gen_sound {S : Contracts} : ∀ {e : Expr} {σ : List (Var × SVal)} {n : Nat}
-    {g : Gen}, gen σ n e = some g →
+/-- A name that isn't a name of `Γ` isn't found in `Γ`. -/
+theorem find_none {Γ : List RecFun} {x : Var} (h : (Γ.map (·.name)).contains x = false) :
+    Γ.find? (·.name == x) = none := by
+  simpa [List.find?_eq_none] using h
+
+theorem gen_sound {S : Contracts} {Γ : List RecFun} :
+    ∀ {e : Expr} {σ : List (Var × SVal)} {n : Nat} {g : Gen}, gen (Γ.map (·.name)) σ n e = some g →
     ∀ {ρF : Formula.Env} {ρ : Diva.Env} {μ : Store} {K : CPost} {ns : List Int},
       ρF.tmps.length = n → Agree σ ρ ρF → SBelow n σ →
       HypsHold g.hyps ρF ns → g.safe.denote (ρF.pushAll ns) →
-      (∀ v, g.val.Is (ρF.pushAll ns) v → K (.val v) μ) → wp S [] e K ρ μ
+      (∀ v, g.val.Is (ρF.pushAll ns) v → K (.val v) μ) → wp S Γ e K ρ μ
   | .int k, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, hK => by
     simp only [gen, Option.some.injEq] at hg
     subst hg
@@ -629,11 +649,10 @@ theorem gen_sound {S : Contracts} : ∀ {e : Expr} {σ : List (Var × SVal)} {n 
     simp only [wp]
     exact hK _ rfl
   | .var x, σ, n, g, hg, ρF, ρ, μ, K, ns, _, hag, _, hh, _, hK => by
-    simp only [gen, Option.map_eq_some_iff] at hg
-    obtain ⟨s, hs, rfl⟩ := hg
+    obtain ⟨hf, s, hs, rfl⟩ := gen_var hg
     obtain ⟨v, hv, his⟩ := hag x s hs
     rw [HypsHold.nil hh] at hK
-    simp only [wp, List.find?_nil]
+    simp only [wp, find_none hf]
     exact ⟨v, hv, hK v (by rw [pushAll_nil]; exact his)⟩
   | .binop op a b, σ, n, g, hg, ρF, ρ, μ, K, ns, hn, hag, hσ, hh, hs, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -780,12 +799,12 @@ theorem gen_sound {S : Contracts} : ∀ {e : Expr} {σ : List (Var × SVal)} {n 
   | .setField .., _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _ => by simp [gen] at hg
 
 /-- `vc` is sound: its formula, in `ρF`, gives `wp` of `e` for `K`, if `Q` gives `K`. -/
-theorem vc_sound {S : Contracts} {σ : List (Var × SVal)} {n : Nat} {e : Expr}
+theorem vc_sound {S : Contracts} {Γ : List RecFun} {σ : List (Var × SVal)} {n : Nat} {e : Expr}
     {Q : SVal → Formula} {ρF : Formula.Env} {ρ : Diva.Env} {μ : Store} {K : CPost}
-    (h : (vc σ n e Q).denote ρF) (hn : ρF.tmps.length = n) (hσ : Agree σ ρ ρF)
+    (h : (vc (Γ.map (·.name)) σ n e Q).denote ρF) (hn : ρF.tmps.length = n) (hσ : Agree σ ρ ρF)
     (hσb : SBelow n σ)
     (hQ : ∀ ns s v, (Q s).denote (ρF.pushAll ns) → s.Is (ρF.pushAll ns) v → K (.val v) μ) :
-    wp S [] e K ρ μ := by
+    wp S Γ e K ρ μ := by
   unfold vc at h
   split at h
   case h_1 g hg =>
@@ -793,5 +812,86 @@ theorem vc_sound {S : Contracts} {σ : List (Var × SVal)} {n : Nat} {e : Expr}
     obtain ⟨ns, hns, hsafe, hq⟩ := wrap_sound hok.hyps hn h
     exact gen_sound hg hn hσ hσb hns hsafe fun v hv => hQ ns g.val v hq hv
   case h_2 => exact h.elim
+
+/-! ## The body of a function on integers -/
+
+/-- The integer that the name `x` holds in `ρ`, or `0`. -/
+def intOf (ρ : Diva.Env) (x : Var) : Int :=
+  match ρ.lookup x with
+  | some (.int n) => n
+  | _ => 0
+
+/-- The name `x` holds an integer in `ρ`. -/
+def holdsInt (ρ : Diva.Env) (x : Var) : Bool :=
+  match ρ.lookup x with
+  | some (.int _) => true
+  | _ => false
+
+/-- The integer parameters `xs`: each one is its own name in the formula. -/
+def params (xs : List Var) : List (Var × SVal) := xs.map fun x => (x, .int (.var x))
+
+/-- The postcondition on an integer result: the predicate `0` holds on it. -/
+def intPost : SVal → Formula
+  | .int t => .app 0 [t]
+  | _ => .ff
+
+/-- The formula environment of a body that runs in `ρ`: the integers of `ρ`, and the
+    postcondition `post` as the predicate `0`. -/
+def bodyEnv (ρ : Diva.Env) (post : Int → Prop) : Formula.Env where
+  ints := intOf ρ
+  preds := fun _ ns => match ns with
+    | [r] => post r
+    | _ => False
+
+/-- A name of `params xs` is in `xs`, and stands for itself. -/
+theorem lookup_params {x : Var} {s : SVal} :
+    ∀ {xs : List Var}, (params xs).lookup x = some s → x ∈ xs ∧ s = .int (.var x)
+  | [], h => by simp [params] at h
+  | y :: xs, h => by
+    simp only [params, List.map_cons, List.lookup] at h
+    split at h
+    case h_1 hxy =>
+      cases h
+      have hyx : x = y := beq_iff_eq.mp hxy
+      subst hyx
+      exact ⟨List.mem_cons_self .., rfl⟩
+    case h_2 =>
+      obtain ⟨hx, hs⟩ := lookup_params h
+      exact ⟨List.mem_cons_of_mem _ hx, hs⟩
+
+theorem agree_params {ρ : Diva.Env} {post : Int → Prop} {xs : List Var}
+    (hx : xs.all (holdsInt ρ) = true) : Agree (params xs) ρ (bodyEnv ρ post) := by
+  intro x s h
+  obtain ⟨hmem, rfl⟩ := lookup_params h
+  have hint := List.all_eq_true.mp hx x hmem
+  simp only [holdsInt] at hint
+  split at hint
+  case h_1 n hn =>
+    exact ⟨.int n, hn, by simp [SVal.Is, Term.denote, bodyEnv, intOf, hn]⟩
+  case h_2 => cases hint
+
+theorem sbelow_params (xs : List Var) : SBelow 0 (params xs) := by
+  intro p hp
+  simp only [params, List.mem_map] at hp
+  obtain ⟨x, _, rfl⟩ := hp
+  trivial
+
+/-- The body `e` of a function whose parameters `xs` hold integers in `ρ`: the formula
+    `f` of `e` for `post` on its result gives `wp`, if `post` gives `K`. `diva prove` gives
+    `f` written out, and `hf` lets the kernel compute it once. -/
+theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
+    {μ : Store} (xs : List Var) (post : Int → Prop) (f : Formula)
+    (hf : vc (Γ.map (·.name)) (params xs) 0 e intPost = f) (hx : xs.all (holdsInt ρ) = true)
+    (hK : ∀ r, post r → K (.val (.int r)) μ) (h : f.denote (bodyEnv ρ post)) :
+    wp S Γ e K ρ μ := by
+  subst hf
+  apply vc_sound h rfl (agree_params hx) (sbelow_params xs)
+  intro ns s v hq hs
+  cases s
+  case int t =>
+    rw [hs]
+    exact hK _ hq
+  case bool => exact hq.elim
+  case unit => exact hq.elim
 
 end Diva.Vc

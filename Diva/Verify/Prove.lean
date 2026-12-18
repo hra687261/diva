@@ -1,5 +1,6 @@
 import Diva.Frontend.Resolve
 import Diva.Verify.Cert
+import Diva.Verify.Vc
 import Diva.Transform.Inline
 import Diva.Frontend.Lang
 
@@ -8,8 +9,8 @@ import Diva.Frontend.Lang
 
 `diva prove` writes a Lean file. For each top-level function `f` with a contract:
 - `f_fn`: `f` and its contract, as a `RecFun`;
-- `f_body`: its proof obligation (`RecFun.BodyOk`), proved by `simp` and `split_omega`,
-  or by hand in the file;
+- `f_body`: its proof obligation (`RecFun.BodyOk`), proved by `vc` (`Vc.vc_body`) if `vc`
+  covers `f`, else by `simp` and `split_omega`, or by hand in the file;
 - `f_correct`: `f` meets its contract (`RecFun.Meets`).
 
 For the `i`-th top-level expression `;; e`:
@@ -87,49 +88,51 @@ def badFields (kinds : Var → Kind) : Term → List Term
 
 mutual
 
-/-- `t` as a Lean `Int`. `kinds` gives the kind of each name. -/
-partial def intTerm (kinds : Var → Kind) : Term → String
+/-- `t` as a Lean `Int`. `kinds` gives the kind of each name. `sub` gives the text of
+    some names instead of their Lean name. -/
+partial def intTerm (kinds : Var → Kind) (sub : Var → Option String) : Term → String
   | .int n => Cert.int n
-  | .var x => leanName x
-  | .length a => s!"(Diva.Value.length {intTerm kinds a})"
+  | .var x => (sub x).getD (leanName x)
+  | .length a => s!"(Diva.Value.length {intTerm kinds sub a})"
   | t@(.field ..) => match fieldName kinds t with
     | some (n, _) => n
     -- not a field of a record name: `funSpec` rejects the contract before
     | none => "False"
   | .binop op a b =>
-    if op.isCmp then propTerm kinds (.binop op a b)
-    else s!"({intTerm kinds a} {binOp op} {intTerm kinds b})"
-  | t => propTerm kinds t
+    if op.isCmp then propTerm kinds sub (.binop op a b)
+    else s!"({intTerm kinds sub a} {binOp op} {intTerm kinds sub b})"
+  | t => propTerm kinds sub t
 
 /-- `t` as a Lean `Prop`: a boolean `b` is `b = true`, and `=` on booleans is `↔`. -/
-partial def propTerm (kinds : Var → Kind) : Term → String
+partial def propTerm (kinds : Var → Kind) (sub : Var → Option String) : Term → String
   | .bool b => if b then "True" else "False"
-  | .var x => s!"({leanName x} = true)"
-  | .and a b => s!"({propTerm kinds a} ∧ {propTerm kinds b})"
-  | .or a b => s!"({propTerm kinds a} ∨ {propTerm kinds b})"
-  | .not a => s!"(¬ {propTerm kinds a})"
+  | .var x => s!"({(sub x).getD (leanName x)} = true)"
+  | .and a b => s!"({propTerm kinds sub a} ∧ {propTerm kinds sub b})"
+  | .or a b => s!"({propTerm kinds sub a} ∨ {propTerm kinds sub b})"
+  | .not a => s!"(¬ {propTerm kinds sub a})"
   | .binop op a b =>
     let bools := match a.kind? <|> b.kind?, a, b with
       | some k, _, _ => k == .bool
       | none, .var x, _ => kinds x == .bool
       | none, t@(.field ..), _ => (fieldName kinds t).map (·.2) == some .bool
       | none, _, _ => false
-    if bools && op == .eq then s!"({propTerm kinds a} ↔ {propTerm kinds b})"
-    else if bools && op == .ne then s!"(¬ ({propTerm kinds a} ↔ {propTerm kinds b}))"
-    else s!"({intTerm kinds a} {binOp op} {intTerm kinds b})"
-  | .inRange t a => s!"({intPred t} {intTerm kinds a})"
+    if bools && op == .eq then s!"({propTerm kinds sub a} ↔ {propTerm kinds sub b})"
+    else if bools && op == .ne then s!"(¬ ({propTerm kinds sub a} ↔ {propTerm kinds sub b}))"
+    else s!"({intTerm kinds sub a} {binOp op} {intTerm kinds sub b})"
+  | .inRange t a => s!"({intPred t} {intTerm kinds sub a})"
   | t@(.field ..) => match fieldName kinds t with
     | some (n, .bool) => s!"({n} = true)"
-    | _ => intTerm kinds t
-  | t => intTerm kinds t
+    | _ => intTerm kinds sub t
+  | t => intTerm kinds sub t
 
 end
 
 /-- The clauses `ts` joined by `∧`, or `True` if there are none. -/
-def conj (kinds : Var → Kind) (ts : List Term) : String :=
+def conj (kinds : Var → Kind) (ts : List Term) (sub : Var → Option String := fun _ => none) :
+    String :=
   match ts with
   | [] => "True"
-  | _ => " ∧ ".intercalate (ts.map (propTerm kinds))
+  | _ => " ∧ ".intercalate (ts.map (propTerm kinds sub))
 
 /-! ## The Lean names of a value
 
@@ -613,6 +616,13 @@ def simpsOf (defs loopSimps : List String) : String :=
      "lenV", "derefV", "assignV", "Value.elems", "fieldV", "setFieldV", "and_assoc"] ++
     loopSimps)
 
+/-- The names of the arguments in a proof, `va` or `va0`, `va1`, ..., and of their equations
+    `hva` or `hva0`, `hva1`, ..., one for each parameter of `xs`. -/
+def argVars (xs : List Var) : List String × List String :=
+  match xs with
+  | [_] => (["va"], ["hva"])
+  | _ => ((List.range xs.length).map (s!"va{·}"), (List.range xs.length).map (s!"hva{·}"))
+
 /-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
     then `omega`. `xs` are the parameters. `loops` says that the function has loops
     (`split_subst_omega`). `gvars` are the global variables in the contract (`globalCells`):
@@ -622,9 +632,7 @@ def defaultProof (xs : List Var) (simps : String) (kinds : Var → Kind := fun _
     String :=
   let hgs := (List.range gvars.length).map (s!"hg{·}")
   let simps := ", ".intercalate (simps :: hgs)
-  let (vs, hs) := match xs with
-    | [_] => (["va"], ["hva"])
-    | _ => ((List.range xs.length).map (s!"va{·}"), (List.range xs.length).map (s!"hva{·}"))
+  let (vs, hs) := argVars xs
   -- a boolean or a list parameter: one case for each of its values
   -- (after `subst`, a list has the name of the argument: `va`)
   -- (a record has a Lean name per field: each boolean or list field gets its cases)
@@ -676,13 +684,120 @@ def {fn.n}_fn : RecFun where
   spec := {spec}{groupField}
 "
 
+/-! ## Proofs by `vc`
+
+For a function in what `vc` covers, the proof obligation is the formula of `vc` (`Vc.lean`).
+The file gives the formula written out, and the kernel checks that `vc` computes it
+(`decide +kernel`). The file also gives the formula as a Lean `Prop`, which the kernel checks
+(`kernel_show`). Then `omega` proves it, without unfolding `wp`.
+-/
+
+/-- The term `t` of a formula as a Lean `Int`. The `i`-th numbered integer is `t{i}`. -/
+def formulaTerm : Formula.Term → String
+  | .var x => leanName x
+  | .tmp i => s!"t{i}"
+  | .lit n => s!"({n} : Int)"
+  | .add a b => s!"({formulaTerm a} + {formulaTerm b})"
+  | .sub a b => s!"({formulaTerm a} - {formulaTerm b})"
+  | .mul a b => s!"({formulaTerm a} * {formulaTerm b})"
+  | .div a b => s!"(Int.tdiv {formulaTerm a} {formulaTerm b})"
+  | .mod a b => s!"(Int.tmod {formulaTerm a} {formulaTerm b})"
+
+/-- The term `t` of a formula as a Lean term of type `Formula.Term`. -/
+def termExpr : Formula.Term → String
+  | .var x => s!"(.var {Cert.var x})"
+  | .tmp i => s!"(.tmp {i})"
+  | .lit n => s!"(.lit {Cert.int n})"
+  | .add a b => s!"(.add {termExpr a} {termExpr b})"
+  | .sub a b => s!"(.sub {termExpr a} {termExpr b})"
+  | .mul a b => s!"(.mul {termExpr a} {termExpr b})"
+  | .div a b => s!"(.div {termExpr a} {termExpr b})"
+  | .mod a b => s!"(.mod {termExpr a} {termExpr b})"
+
+/-- The formula `p` as a Lean term of type `Formula`. -/
+def formulaExpr : Formula → String
+  | .tt => ".tt"
+  | .ff => ".ff"
+  | .bvar x => s!"(.bvar {Cert.var x})"
+  | .eq a b => s!"(.eq {termExpr a} {termExpr b})"
+  | .le a b => s!"(.le {termExpr a} {termExpr b})"
+  | .lt a b => s!"(.lt {termExpr a} {termExpr b})"
+  | .not p => s!"(.not {formulaExpr p})"
+  | .and p q => s!"(.and {formulaExpr p} {formulaExpr q})"
+  | .or p q => s!"(.or {formulaExpr p} {formulaExpr q})"
+  | .imp p q => s!"(.imp {formulaExpr p} {formulaExpr q})"
+  | .iff p q => s!"(.iff {formulaExpr p} {formulaExpr q})"
+  | .allInt x p => s!"(.allInt {Cert.var x} {formulaExpr p})"
+  | .exInt x p => s!"(.exInt {Cert.var x} {formulaExpr p})"
+  | .allBool x p => s!"(.allBool {Cert.var x} {formulaExpr p})"
+  | .exBool x p => s!"(.exBool {Cert.var x} {formulaExpr p})"
+  | .app k ts => s!"(.app {k} [{", ".intercalate (ts.map termExpr)}])"
+  | .letP k ps body rest =>
+    s!"(.letP {k} [{", ".intercalate (ps.map Cert.var)}] {formulaExpr body} {formulaExpr rest})"
+  | .allTmp h p => s!"(.allTmp {formulaExpr h} {formulaExpr p})"
+
+/-- The formula `p` as a Lean `Prop`, as `Vc.vc_body` reads it. `k` numbered integers are
+    bound around `p`. `post t` is the text of the postcondition on the result `t`. `none`
+    for the formulas that `vc` doesn't give. -/
+def formulaProp (post : String → String) (k : Nat) : Formula → Option String
+  | .tt => "True"
+  | .ff => "False"
+  | .eq a b => s!"({formulaTerm a} = {formulaTerm b})"
+  | .le a b => s!"({formulaTerm a} ≤ {formulaTerm b})"
+  | .lt a b => s!"({formulaTerm a} < {formulaTerm b})"
+  | .not p => return s!"(¬ {← formulaProp post k p})"
+  | .and p q => return s!"({← formulaProp post k p} ∧ {← formulaProp post k q})"
+  | .or p q => return s!"({← formulaProp post k p} ∨ {← formulaProp post k q})"
+  | .imp p q => return s!"({← formulaProp post k p} → {← formulaProp post k q})"
+  | .iff p q => return s!"({← formulaProp post k p} ↔ {← formulaProp post k q})"
+  | .allTmp h p =>
+    return s!"(∀ t{k} : Int, {← formulaProp post (k + 1) h} → {← formulaProp post (k + 1) p})"
+  | .app 0 [t] => post (formulaTerm t)
+  | _ => none
+
+/-- The proof of `f_body` by `Vc.vc_body`, for a function `fn` whose parameters and result
+    are integers, without global variables or loops, and whose body `vc` covers. `fns`: the
+    functions with a contract. -/
+def vcProof (st : State) (fn : Fn) (fns : List Var) : Option String := do
+  let (rest, inner) := splitLams fn.body
+  let xs := fn.x :: rest
+  let sp := typedSpec fn.sp xs fn.info.params fn.info.result
+  let kinds := sp.kindOf
+  let ints := xs.all fun x => kinds x == .int && !x.anonymous
+  guard (ints && kinds sp.result == .int && st.globals.isEmpty && !fn.loops &&
+    !givesUnit inner)
+  guard (Vc.gen fns (Vc.params xs) 0 inner).isSome
+  let f := Vc.vc fns (Vc.params xs) 0 inner Vc.intPost
+  -- the postcondition, with the result `r` replaced by the term `t`
+  let post (t : String) : String :=
+    conj kinds sp.ensuresTerms fun y => if y == sp.result then some t else none
+  let goal ← formulaProp post 0 f
+  let (vs, hs) := argVars xs
+  let names := xs.map leanName
+  let r := leanName sp.result
+  -- `post` gives the `post` of the contract: the arguments are `.int`s of the parameters
+  let rfls := ", ".intercalate (List.replicate (xs.length + 1) "rfl")
+  let hK := (names ++ ["r"]).foldr (fun n acc => s!".intro {n} ({acc})") s!"⟨{rfls}, h⟩"
+  -- the types of C, such as `isSInt32 x`, as bounds for `omega`
+  let typePreds := "isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, " ++
+    "isUInt32, isUInt64"
+  return s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ hs)}, hpre⟩
+  subst {" ".intercalate hs}
+  apply Vc.vc_body [{", ".intercalate (xs.map Cert.var)}] (fun {r} : Int => {post r})
+    {formulaExpr f}
+    (by decide +kernel) rfl (fun r h => {hK})
+  kernel_show {goal}
+  try simp only [{typePreds}] at hpre ⊢
+  all_goals split_omega"
+
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
-    first of which has `fn`. `proofs`: tactics by function, else `defaultProof`. -/
+    first of which has `fn`. `proofs`: tactics by function, else `vcProof`, else
+    `defaultProof`. -/
 def bodyTheorem (proofs : List (Var × String)) (st : State) (fn : Fn) (gs : List (List Var)) :
     String :=
   let xs := fn.x :: (splitLams fn.body).1
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
-  let proof := (proofs.lookup fn.f).getD
+  let proof := (proofs.lookup fn.f).getD <| (vcProof st fn gs.flatten).getD
     (defaultProof xs (simpsOf st.defs st.loopSimps) sp.kindOf
       fn.loops (st.globals.map (·.var)))
   s!"/-- The proof obligation of `{fn.f}`. If the proof fails, write one by hand. -/
@@ -993,7 +1108,7 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
   let st ← (blocks (items.zip scans)).foldlM step init
   if st.fns.isEmpty && items.all (·.invariants.isEmpty) then
     throw s!"no function has a contract: write one {l.contractPlace}"
-  let text := s!"import Diva.Verify.Wp
+  let text := s!"import Diva.Verify.Vc
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
 function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
