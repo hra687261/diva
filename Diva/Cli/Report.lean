@@ -242,6 +242,9 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
       if μ.entryFails true H σ e then
         [msg l s!"{snippet code e l}: the elements of an array may not be in the hints of \
           the function called"]
+      else if μ.relFails true H σ e then
+        [msg l s!"{snippet code e l}: the relations between the arguments may not be those \
+          that the function called starts with"]
       else []
     -- a call of a function of `D` with all its arguments, and the summary that it uses
     let used := match g with
@@ -508,8 +511,8 @@ def unprovedSafe : String := s!"no runtime error found, but not proved: {unprove
 def unprovedHints (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     (fuel : Option Nat := none) : LExpr × Hints A × AState A :=
   let e' := Inline.expand .fnArgs [] [] fuel [] e l
-  let (H, E) := inferAll σ e'.expr fixed (ext := true)
-  (e', H, { entries := E })
+  let (H, E, R) := inferAll σ e'.expr fixed (ext := true)
+  (e', H, { entries := E, entryRels := R })
 
 /-- Whether the unproved analysis (`mayFailExt`) says that `e` may fail. -/
 def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := [])

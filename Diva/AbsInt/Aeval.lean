@@ -555,10 +555,19 @@ structure FnInfo where
   /-- The sites of the arrays that it may reach without its arguments: through its free
       names, or the functions of `AState.fns` it calls. -/
   reach : List Nat
+  /-- The names it uses from outside, without those that DIVA reserves. Each call sees the
+      same value for them, so the facts at its start may relate them to its parameters. -/
+  free : List Var := []
+  /-- It calls itself/ is a loop. -/
+  recursive : Bool := false
 
 /-- For each `(x, s)`: the arrays of the site `s` at the start of the function whose last
     parameter is `x` (`AState.entries`). -/
 abbrev Entries (A : Type) := List ((Var × Nat) × Contents A)
+
+/-- For each `x`: the facts at the start of the function whose last parameter is `x`
+    (`AState.entryRels`). -/
+abbrev EntryRels (A : Type) := List (Var × List (Diff Term A))
 
 /-- The state of the analysis of the store, only with `ext`. Without it, the analysis
     leaves it `empty`. -/
@@ -577,6 +586,10 @@ structure AState (A : Type) where
   /-- `((x, s), c)`: the arrays of the site `s` at the end of the function whose last parameter
       is `x`, for a function of `fns` defined by `let`. A call goes on with them (`afterCall`). -/
   exits : Entries A := []
+  /-- `(x, fs)`: the facts `fs` at the start of the function of `fns` whose last parameter is
+      `x`, between two of its parameters, or one and a free name. Each call checks them
+      (`relFails`). -/
+  entryRels : EntryRels A := []
   /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
       the `if`s around. -/
   rels : List (Diff Term A) := []
@@ -622,6 +635,17 @@ def rebind (x : Var) (k : Option Int) (μ : AState A) : AState A :=
         -- the elements below the end are now in `rest`
         | none => (s, { c with rest := c.all, below := none })
       | none => (s, c) }
+
+/-- A root of `defs`, an end of `below` or a fact is about `x`. -/
+def mentions (μ : AState A) (x : Var) : Bool :=
+  μ.defs.any (fun (z, y, _) => z == x || y == x) ||
+    μ.store.any (fun (_, c) => c.below.any (·.1 == x)) ||
+    μ.rels.any fun f => (Relation.terms f).any (·.mentions x)
+
+/-- `μ` without anything about `x`, for a new `x`: the roots and ends of `below` (`rebind`), and
+    the facts. -/
+def forgetName (μ : AState A) (x : Var) : AState A :=
+  { μ.rebind x none with rels := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x) }
 
 /-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`, and the
     facts get `x = e1` (`letFacts`), or the condition `c` if `e1` is `assert c`. -/
@@ -805,12 +829,17 @@ def withExits (μ μe : AState A) (x : Var) (fn : Expr) : AState A :=
     is in `fns`, the arrays hold the values of its `entries`. Otherwise nothing is known
     about the arrays. -/
 def enter (μ : AState A) (x : Var) : AState A :=
-  if μ.fns.any (·.2.last == x) then { μ with store := μ.entryOf x } else μ.forget
+  if μ.fns.any (·.2.last == x) then
+    { μ with store := μ.entryOf x, rels := (μ.entryRels.lookup x).getD [] ++ μ.rels }
+  else μ.forget
 
-/-- The state for `b` in `fun x -> b`: that at the start of the body if `b` is the last
-    body (`enter`). -/
+/-- The state for `b` in `fun x -> b`: without the facts and roots about another `x`, and that
+    at the start of the body if `b` is the last body (`enter`). -/
 def body (ext : Bool) (x : Var) (b : Expr) (μ : AState A) : AState A :=
-  if ext && !b.isLam then (μ.enter x).guard true b else μ
+  if ext then
+    let μ := if μ.mentions x then μ.forgetName x else μ
+    if !b.isLam then (μ.enter x).guard true b else μ
+  else μ
 
 /-- `μ`, with the function `f`, defined as `fn` in `σ`, in `fns` if every use of `f` in
     `scopes` is a call with all its arguments. -/
@@ -824,7 +853,10 @@ def direct (ext : Bool) (f : Var) (fn : Expr) (σ : AEnv A) (scopes : List Expr)
         -- the sites of the free names, and those that the functions they call reach
         let reach := (freeNames [] fn).flatMap fun y =>
           (σ.get y).flat.sites ++ ((μ.fns.lookup y).map (·.reach)).getD []
-        let info := { last := x, arity := ps.length, params := ps, reach := reach.eraseDups }
+        let names := freeNames [] fn
+        let free := names.filter fun y => y.id ≥ 0
+        let info := { last := x, arity := ps.length, params := ps, reach := reach.eraseDups, free,
+                      recursive := names.contains f }
         { μ with fns := (f, info) :: μ.fns }
       else μ
     | none => μ
@@ -877,6 +909,55 @@ def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : L
       ((x, s), { rest, elems := idx.map fun k => (k, c.elemIn σ k), below, single := c.single })
   | none => []
 
+/-- The parameters of the function `fn` that the call `e` calls, each with its argument as a
+    term plus a constant, if it is one. -/
+def paramTerms (fn : FnInfo) (e : Expr) : List (Var × Term × Int) :=
+  (fn.params.zip e.spine.2).filterMap fun (p, a) => (termOf [] a).map fun (t, d) => (p, t, d)
+
+/-- For a call `e` to a loop: the relations here between its parameters and free names
+    (`FnInfo.free`), as facts at its start. -/
+def relClaim (μ : AState A) (σ : AEnv A) (e : Expr) : Option (Var × List (Diff Term A)) :=
+  ((μ.callee? e).filter (·.recursive)).map fun fn =>
+    -- each integer parameter `p` is `t + d`, with `t` a term here
+    let ps := (paramTerms fn e).filter fun (_, t, _) => match t with
+      | .var y => (σ.get y).within Flat.ints
+      | _ => true
+    let fs := Relation.saturate Diff.propagators
+      (Relation.connected Term.links μ.rels (ps.map (·.2.1)))
+    let free : Term → Bool
+      | .var y | .len y => fn.free.contains y
+      | .zero => false
+    (fn.last, ps.flatMap fun (p, t, d) =>
+      let chains := Relation.reach fs t
+      -- `p - q`, for a parameter `q = t' + d'` after `p` (the flip gives `q - p`): `t - t'`
+      -- plus `d - d'`
+      let after := ((ps.dropWhile fun (q, _, _) => q != p).drop 1)
+      let pairs := after.filterMap fun (q, t', d') =>
+        if t' == t then some (Diff.eq (.var p) (.var q) (d - d'))
+        else (chains.find? (·.b == t')).map fun f => ⟨.var p, .var q, add f.d (const (d - d'))⟩
+      -- `p - u`, for a free name `u`: `t - u` plus `d`
+      let frees := (chains.filter (free ·.b)).map fun f => ⟨.var p, f.b, add f.d (const d)⟩
+      pairs ++ frees ++ (if free t then [Diff.eq (.var p) t d] else []))
+
+/-- With `ext`, a fact at the start of the function that `e` calls (`entryRels`) may not hold at
+    this call: it isn't given by the facts here about the arguments. -/
+def relFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
+  ext && match μ.callee? e with
+  | some fn =>
+    let ps := paramTerms fn e
+    -- a term of the function as a term here plus a constant
+    let here : Term → Option (Term × Int)
+      | .var p => if fn.params.contains p then (ps.lookup p) else some (.var p, 0)
+      | t => some (t, 0)
+    -- each fact `a - b ∈ d`, with `a = ta + da` and `b = tb + db`: `ta - tb ∈ d - (da - db)`
+    let qs := ((μ.entryRels.lookup fn.last).getD []).map fun f =>
+      match here f.a, here f.b with
+      | some (a, da), some (b, db) => some (⟨a, b, sub f.d (const (da - db))⟩ : Diff Term A)
+      | _, _ => none
+    let fs := μ.facts H σ (qs.filterMap id |>.flatMap Relation.terms)
+    qs.any fun | some q => !Relation.gives fs q | none => true
+  | none => false
+
 /-- A claim of `entryClaims` at the call `e`, in `σ`, isn't in its entry. -/
 def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   if ext then
@@ -910,6 +991,9 @@ end AState
 
 @[simp] theorem AState.entryFails_false [NumDomain A] {μ : AState A} {H : Hints A}
     {σ : AEnv A} {e : Expr} : μ.entryFails false H σ e = false := by simp [AState.entryFails]
+
+@[simp] theorem AState.relFails_false [NumDomain A] {μ : AState A} {H : Hints A}
+    {σ : AEnv A} {e : Expr} : μ.relFails false H σ e = false := by simp [AState.relFails]
 
 /-! ## Constructors and exceptions (unproved, see `aevalM`)
 
@@ -1227,8 +1311,9 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
   | .app f a =>
     mayFailM opt ext H μ σ f || mayFailM opt ext H μ σ a ||
       callMayFail (aevalM opt ext H μ σ f) (aevalM opt ext H μ σ a) ||
-      -- with `ext`: the current elements fit the entries of the function called
-      μ.entryFails ext H σ (.app f a)
+      -- with `ext`: the current elements fit the entries of the function called, and the facts
+      -- at its start hold (not with `opt`: the checker checks them)
+      μ.entryFails ext H σ (.app f a) || μ.relFails (ext && !opt) H σ (.app f a)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
     let P := H.param x

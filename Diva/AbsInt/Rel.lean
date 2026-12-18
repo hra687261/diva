@@ -99,6 +99,7 @@ def reach (fs : List F) (s : T) : List F :=
     a fact of `fs` joined with one of `gs`. -/
 def joinAll (fs gs : List F) : List F := fs.filterMap fun f => gs.findSome? (join f ·)
 
+omit [DecidableEq T] in
 theorem joinAll_sound {v : T → V} {fs gs : List F}
     (h : (∀ f ∈ fs, holds v f) ∨ (∀ g ∈ gs, holds v g)) : ∀ k ∈ joinAll fs gs, holds v k := by
   intro k hk

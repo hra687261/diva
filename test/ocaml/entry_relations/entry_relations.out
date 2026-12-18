@@ -1,0 +1,51 @@
+$ diva ocaml run entry_relations.ml
+3
+[exit 0]
+
+$ diva ocaml analyze entry_relations.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt entry_relations.ml
+(let copy = (fun a -> (let n = (Array.length a) in (let b = (Array.make n 0) in (let rec go i = (fun j -> (if (i < n) then (let _ = (b.(j) <- a.(i)) in ((go (let %r = (i + 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) (let %r = (j + 1) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) else ())) in (let _ = ((go 0) 0) in b))))) in (copy (let %t1 = (Array.make 3 1) in (let _ = (%t1.(1) <- 2) in (let _ = (%t1.(2) <- 3) in %t1)))).(2))
+[exit 0]
+
+$ diva ocaml hints entry_relations.ml
+a#0 : array !2
+!0 : [0, 3]
+!0.length : 3
+i#4 : [0, 3]
+$go#3 : ()
+j#5 : [0, 4611686018427387903]
+n#11 : ⊥
+!1 : ⊥
+!1.length : ⊥
+i#14 : ⊥
+$go#13 : ⊥
+j#15 : ⊥
+!2 : [1, 3]
+!2.length : 3
+!0 at j#5 : [0, 3]
+i#4 - j#5 at j#5 : 0
+[exit 0]
+
+$ diva ocaml cert --check entry_relations.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean entry_relations.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry shift entry_relations.ml
+entry_relations.ml:18:22-31: `b.(j) <- i`: the index ([0, 100]) may be out of bounds (length: [1, 100])
+   18 |       if i < n then (b.(j) <- i; go (i + 1) (j + 1)) else ()
+      |                      ^^^^^^^^^^
+entry_relations.ml:20:5-10: `go 0 0`: the function called may fail
+   20 |     go 0 0;
+      |     ^^^^^^
+entry_relations.ml:21:5-10: `go 0 1`: the function called may fail
+   21 |     go 0 1;
+      |     ^^^^^^
+[exit 1]
+

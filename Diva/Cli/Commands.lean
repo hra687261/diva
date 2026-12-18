@@ -221,8 +221,9 @@ def hints (sm : SourceMap)
   match readEntries read sm types entries with
   | .error r => r
   | .ok (⟨e, _⟩, σ, _) =>
-    let (H, E) := inferAll σ e (ext := true)
-    { out := H.map (fun (x, a) => s!"{x} : {a}") ++ E.map fun ((x, s), c) => c.text x s }
+    let (H, E, R) := inferAll σ e (ext := true)
+    { out := H.map (fun (x, a) => s!"{x} : {a}") ++ E.map (fun ((x, s), c) => c.text x s) ++
+        R.flatMap fun (x, fs) => fs.map (Diff.text x) }
 
 /-- `diva cert`: parse the program `sm`, and print its certificate
     (`Cert.certificate`): a Lean file stating that the program never fails, with the

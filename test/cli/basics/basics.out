@@ -41,6 +41,7 @@ a#16 : [1, 6]
 $range#15 : list of [1, 5]
 b#17 : 5
 x#18 : ⊥
+a#16 - b#17 at b#17 : [-4, 1]
 [exit 0]
 
 $ diva cert --check basics.ml

@@ -210,24 +210,24 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
   | app hf ha hbody _ _ ihb =>
     intro H σ k hσ hB hr
     cases hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_eq_true, or_false,
+    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
     refine Or.inr (callMayFail_sound (aeval_sound hσ hB hf) (aeval_sound hσ hB ha) hbody ?_)
     intro H' σ' hd hb
     exact ihb (H := H') hd hb rfl
   | appNotFn hf hv =>
     intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_eq_true, or_false,
+    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
     exact Or.inr (callMayFail_notFn (aeval_sound hσ hB hf) hv)
   | appErrF _ ih =>
     intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_eq_true, or_false,
+    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
     exact Or.inl (Or.inl (ih hσ hB hr))
   | appErrA _ _ _ ih =>
     intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_eq_true, or_false,
+    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
     exact Or.inl (Or.inr (ih hσ hB hr))
   | letin h1 _ _ ih2 =>

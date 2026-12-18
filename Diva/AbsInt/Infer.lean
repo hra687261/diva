@@ -63,14 +63,21 @@ def lastResOpt (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (b : Exp
 inductive Claim (A : Type) where
   | hint (k : HintKey) (a : Flat A)
   | entry (k : Var × Nat) (c : Contents A)
+  /-- The facts at a call, at the start of the function whose last parameter is `x`
+      (`AState.entryRels`). -/
+  | rels (x : Var) (fs : List (Diff Term A))
 
 /-- The claims on hints of `cs`. -/
 def Claim.hints (cs : List (Claim A)) : List (HintKey × Flat A) :=
-  cs.filterMap fun | .hint k a => some (k, a) | .entry .. => none
+  cs.filterMap fun | .hint k a => some (k, a) | _ => none
 
 /-- The claims on entries of `cs`. -/
 def Claim.entries (cs : List (Claim A)) : List ((Var × Nat) × Contents A) :=
-  cs.filterMap fun | .entry k c => some (k, c) | .hint .. => none
+  cs.filterMap fun | .entry k c => some (k, c) | _ => none
+
+/-- The claims on the facts at the start of functions of `cs`. -/
+def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Term A)) :=
+  cs.filterMap fun | .rels x fs => some (x, fs) | _ => none
 
 mutual
 
@@ -118,7 +125,9 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
         (μ.entryClaims H σ (.app f a)
           ((Expr.app f a).spine.2.flatMap fun b => (aevalM true ext H μ σ b).flat.sites)).map
           fun (k, c) => .entry k c
-       else [])
+       else []) ++
+      -- the facts about the arguments, for the start of the function called
+      (if ext then ((μ.relClaim σ (.app f a)).map fun (x, fs) => [.rels x fs]).getD [] else [])
   | .letrec f x b e2 =>
     -- the state as in `aevalM`
     let μ' := μ.direct ext f (.lam x b) σ [b, e2]
@@ -356,6 +365,16 @@ def Hints.within (H H' : Hints A) : Bool :=
 def Entries.within (E E' : Entries A) : Bool :=
   E.all fun (k, c) => (E'.lookup k).any c.leq
 
+/-- The facts of `R` give those of `R'` with the same key. -/
+def EntryRels.within (R R' : EntryRels A) : Bool :=
+  R.all fun (x, fs) => (R'.lookup x).any fun gs => gs.all fun g => fs.any (Relation.implies · g)
+
+/-- The facts of `old` that are also in `new`, each with its values changed by `f` from those
+    of `old` and `new`. -/
+def EntryRels.step (f : A → A → A) (old new : List (Diff Term A)) : List (Diff Term A) :=
+  old.filterMap fun g => (new.find? fun k => k.a == g.a && k.b == g.b).map fun k =>
+    ⟨g.a, g.b, f g.d k.d⟩
+
 /-- The hint keys of the program, and which ones get one hint per context. -/
 structure Keys where
   keys : List HintKey
@@ -369,13 +388,15 @@ def Keys.of (e : Expr) : Keys :=
     | _ => false⟩
 
 /-- The hints that the claims give: their join, or their contexts for a key with one hint per
-    context. A key without claims keeps its hints if `keep`, else gets `bot`. The entries:
-    the join of their claims. An entry without claims stays if `keep`, else goes. -/
-def collect (ext : Bool) (K : Keys) (H : Hints A) (E : Entries A) (σ : AEnv A) (e : Expr)
-    (keep : Bool := false) : Hints A × Entries A :=
-  let cs := claims ext H { entries := E } [] [] σ e
+    context. A key without claims keeps its hints if `keep`, else gets `bot`. The entries and
+    the facts at the start of functions: the join of their claims. One without claims stays if
+    `keep`, else goes. -/
+def collect (ext : Bool) (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (σ : AEnv A)
+    (e : Expr) (keep : Bool := false) : Hints A × Entries A × EntryRels A :=
+  let cs := claims ext H { entries := E, entryRels := R } [] [] σ e
   let hs := Claim.hints cs
   let es := Claim.entries cs
+  let rs := Claim.facts cs
   let H' := K.keys.flatMap fun k =>
     match hs.filterMap fun (k', a) => if k' == k then some a else none with
     | [] => if keep then H.filter (·.1 == k) else [(k, Flat.bot)]
@@ -387,7 +408,12 @@ def collect (ext : Bool) (K : Keys) (H : Hints A) (E : Entries A) (σ : AEnv A) 
     match es.filterMap fun (k', c) => if k' == k then some c else none with
     | [] => (E.lookup k).map (k, ·)
     | c :: cs => some (k, cs.foldl Contents.join c)
-  (H', E')
+  let xs := ((if keep then R.map (·.1) else []) ++ rs.map (·.1)).eraseDups
+  let R' := xs.filterMap fun x =>
+    match rs.filterMap fun (x', fs) => if x' == x then some fs else none with
+    | [] => (R.lookup x).map (x, ·)
+    | fs :: fss => some (x, fss.foldl Relation.joinAll fs)
+  (H', E', R')
 
 /-- `H`, with the hints of `fixed` replacing those of `H` for the same keys. For example,
     `pin [(x, a)] [(x, b), (y, c)] = [(x, a), (y, c)]`. The inference calls `pin` after
@@ -397,24 +423,28 @@ def pin (fixed H : Hints A) : Hints A :=
 
 /-- Each claim, except those on the keys of `fixed`, is in a hint of its key, or in the
     entry of its key. A key without hints is `top`. A key without entry isn't covered. -/
-def covers (ext : Bool) (fixed H : Hints A) (E : Entries A) (σ : AEnv A) (e : Expr) : Bool :=
-  (claims ext H { entries := E } [] [] σ e).all fun
+def covers (ext : Bool) (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (σ : AEnv A)
+    (e : Expr) : Bool :=
+  (claims ext H { entries := E, entryRels := R } [] [] σ e).all fun
     | .hint k a =>
       (fixed.lookup k).isSome ||
         match H.filter (·.1 == k) with
         | [] => true
         | hs => hs.any fun h => a.leq h.2
     | .entry k c => (E.lookup k).any c.leq
+    | .rels x fs => (R.lookup x).any fun gs => gs.all (Relation.gives fs)
 
 /-- Grow `H` and `E` until they cover their claims, or stop changing. A key gets its hint
     widened with the thresholds `ts`, or with one hint per context, all the contexts found
-    so far. An entry is widened part by part. It ends: a bound moves to one of finitely many
-    thresholds, and a part appears at most once. -/
+    so far. An entry is widened part by part. A fact at the start of a function stays while
+    the claims give it, with its values widened. It ends: a bound moves to one of finitely
+    many thresholds, a part appears at most once, and a fact only goes. -/
 partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : AEnv A)
-    (e : Expr) (H : Hints A) (E : Entries A) : Hints A × Entries A :=
-  if covers ext fixed H E σ e then (H, E)
+    (e : Expr) (H : Hints A) (E : Entries A) (R : EntryRels A) :
+    Hints A × Entries A × EntryRels A :=
+  if covers ext fixed H E R σ e then (H, E, R)
   else
-    let (now, nowE) := collect ext K H E σ e (keep := true)
+    let (now, nowE, nowR) := collect ext K H E R σ e (keep := true)
     let H' := pin fixed ((now.map (·.1)).eraseDups.flatMap fun k =>
       let found := (now.filter (·.1 == k)).map (·.2)
       if K.perContext k then
@@ -426,17 +456,21 @@ partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : A
         let old := (H.lookup k).getD Flat.bot
         [(k, old.widenWith ts (found.headD Flat.bot))])
     let E' : Entries A := nowE.map fun (k, c) => (k, ((E.lookup k).map (·.widenWith ts c)).getD c)
-    if H'.within H && H.within H' && E'.within E && E.within E' then (H, E)
-    else up ext K fixed ts σ e H' E'
+    -- a fact stays if the claims still give it, with its values widened
+    let R' : EntryRels A := nowR.map fun (x, fs) =>
+      (x, ((R.lookup x).map (EntryRels.step (NumDomain.widenWith ts) · fs)).getD fs)
+    if H'.within H && H.within H' && E'.within E && E.within E' && R'.within R && R.within R'
+    then (H, E, R)
+    else up ext K fixed ts σ e H' E' R'
 
 /-- Shrink `H` and `E` to their claims while they still cover theirs: the hints of a key
     with one hint per context are its contexts, the others are narrowed. It ends: narrowing
     moves a bound only inward, from infinity or a threshold, and it stops at hints seen
     before (`seen`). -/
 partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : AEnv A)
-    (e : Expr) (seen : List (Hints A × Entries A)) (H : Hints A) (E : Entries A) :
-    Hints A × Entries A :=
-  let (now, nowE) := collect ext K H E σ e
+    (e : Expr) (seen : List (Hints A × Entries A × EntryRels A)) (H : Hints A) (E : Entries A)
+    (R : EntryRels A) : Hints A × Entries A × EntryRels A :=
+  let (now, nowE, nowR) := collect ext K H E R σ e
   let H' := pin fixed ((now.map (·.1)).eraseDups.flatMap fun k =>
     let found := now.filter (·.1 == k)
     if K.perContext k then found
@@ -444,32 +478,48 @@ partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ :
       let new := (found.head?.map (·.2)).getD Flat.bot
       [(k, ((H.lookup k).getD Flat.bot).narrow ts new)])
   let E' : Entries A := nowE.map fun (k, c) => (k, ((E.lookup k).map (·.narrow ts c)).getD c)
-  let same (G : Hints A × Entries A) :=
+  let R' : EntryRels A := nowR.map fun (x, fs) =>
+    (x, ((R.lookup x).map (EntryRels.step (NumDomain.narrow ts) · fs)).getD fs)
+  let same (G : Hints A × Entries A × EntryRels A) :=
     G.1.within H' && H'.within G.1 && G.1.length == H'.length &&
-      G.2.within E' && E'.within G.2 && G.2.length == E'.length
-  if covers ext fixed H' E' σ e && !((H, E) :: seen).any same then
-    down ext K fixed ts σ e ((H, E) :: seen) H' E'
-  else (H, E)
+      G.2.1.within E' && E'.within G.2.1 && G.2.1.length == E'.length &&
+      G.2.2.within R' && R'.within G.2.2
+  if covers ext fixed H' E' R' σ e && !((H, E, R) :: seen).any same then
+    down ext K fixed ts σ e ((H, E, R) :: seen) H' E' R'
+  else (H, E, R)
 
 /-- The hints for the program `e`, and with `ext` the entries of its functions
-    (`AState.entries`). `σ` gives the values of the variables that `e` uses without
-    defining them. The hints of `fixed` (given by the user or an LLM) are used unchanged.
-    A key that no code reaches, such as the parameter of a function that nothing calls,
-    gets `bot`. A hint that allows any value (`top`) is left out, because a missing hint
-    means `top`, unless its key has other hints (contexts). -/
+    (`AState.entries`) and the facts at their start (`AState.entryRels`). `σ` gives the
+    values of the variables that `e` uses without defining them. The hints of `fixed` (given
+    by the user or an LLM) are used unchanged. A key that no code reaches, such as the
+    parameter of a function that nothing calls, gets `bot`. A hint that allows any value
+    (`top`) is left out, because a missing hint means `top`, unless its key has other hints
+    (contexts). -/
 def inferAll (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := false) :
-    Hints A × Entries A :=
+    Hints A × Entries A × EntryRels A :=
   let K := Keys.of e
   let H₀ := pin fixed (K.keys.map (·, Flat.bot))
   let ts := (constsOf e).eraseDups
-  let (H, E) := up ext K fixed ts σ e H₀ []
-  let (H, E) := down ext K fixed ts σ e [] H E
+  let (H, E, R) := up ext K fixed ts σ e H₀ [] []
+  let (H, _, R) := down ext K fixed ts σ e [] H E R
   -- Restart from no entries, with the hints found (Halbwachs and Henry, SAS 2012). In a loop
   -- such as `a[i] = i * i`, the elements were widened while `i` still grew. Now `i` is known.
-  let (H, E) := up ext K fixed ts σ e H []
-  let (H, E) := down ext K fixed ts σ e [] H E
+  -- The facts at the start of functions stay: without them, the facts of the calls would come
+  -- from these hints only.
+  let (H, E, R) := up ext K fixed ts σ e H [] R
+  let (H, E, R) := down ext K fixed ts σ e [] H E R
   (H.filter fun (k, a) => !Flat.top.leq a || (H.filter (·.1 == k)).length > 1,
-   E.map fun (k, c) => (k, c.tidy))
+   E.map fun (k, c) => (k, c.tidy),
+   R.filter fun (_, fs) => !fs.isEmpty)
+
+/-- The fact `f` at the start of the function whose last parameter is `x`, as `diva hints`
+    prints it: `i#4 - j#5 at j#5 : 0`. -/
+def Diff.text [ToString A] (x : Var) (f : Diff Term A) : String :=
+  let term : Term → String
+    | .var y => y.text
+    | .len y => s!"len {y.text}"
+    | .zero => "0"
+  s!"{term f.a} - {term f.b} at {x.text} : {f.d}"
 
 /-- The entry `c` of the site `s` at the start of the function whose last parameter is `x`,
     as `diva hints` prints it: `!0 at i#4 : [1] 5, [<i#4] [0, 9], others 0`. Without element
