@@ -243,11 +243,19 @@ impl Next {
     }
 }
 
-/// The code after `e` is used at most once in the code of `e`: `e` doesn't branch.
-fn once(e: &Expr) -> bool {
+/// `e` branches: the code after it would be copied in each branch, so it gets a join point.
+fn branches(e: &Expr) -> bool {
+    if !e.effects {
+        return false;
+    }
     match &e.kind {
-        _ if !e.effects || e.kind.jumps() => true,
-        Kind::Assign(_, v) | Kind::Update(_, _, v, _) => !v.effects,
+        Kind::If(..) | Kind::Match(..) | Kind::While(..) | Kind::For { .. } => true,
+        // the code after a block follows its value, or its last statement
+        Kind::Block(b) => match (&b.value, b.stmts.last()) {
+            (Some(v), _) => branches(v),
+            (None, Some(Stmt::Expr(s))) => branches(s),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -787,7 +795,7 @@ impl<'a> Emit<'a> {
     /// The code of `e`, then `rest`, with the value of `e` named `x`. If `e` branches,
     /// `rest` is a join point: a function of `x` and of the locals that `e` changes.
     fn bind(&mut self, e: &Expr, x: &str, rest: Sexp) -> Result<Sexp> {
-        if once(e) {
+        if !branches(e) {
             return self.exec(e, Next::Let(x.to_string(), rest));
         }
         let at = self.at(e.span);
@@ -829,7 +837,7 @@ impl<'a> Emit<'a> {
                 // the code after a jump is translated too, so that what DIVA doesn't
                 // support there is rejected
                 let rest = self.stmts(b, i + 1, next)?;
-                if once(e) {
+                if !branches(e) {
                     // `rest` is used at most once
                     return self.exec(e, Next::Then(rest));
                 }

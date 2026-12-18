@@ -3,7 +3,7 @@ $ diva rust run impls.rs
 [exit 0]
 
 $ diva rust print impls.rs
-(let Counter::new = (fun step -> {0; step}) in (let Counter::get = (fun self -> self.0) in (let Counter::tick = (fun self -> (let %join = (fun self -> (fun %v -> {%v; self})) in (let self = {self with 0 = (let %r = (self.0 + self.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = () in ((%join self) %v))))) in (let Counter::add = (fun self -> (fun k -> (let %join = (fun self -> (fun %v -> {%v; self})) in (let old = self.0 in (let %join = (fun _ -> (let self = {self with 0 = (let %r = (self.0 + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = old in ((%join self) %v)))) in (if (k < 0) then {old; self} else (%join ()))))))) in (let Counter::twice = (fun self -> {(let %r = (2 * self.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); self.1}) in (let Dir::flip = (fun self -> (match self with Dir::Left _ -> Dir::Right | _ -> (match self with Dir::Right _ -> Dir::Left | _ -> (assert false)))) in (let Dir::sign = (fun self -> (match self with Dir::Left _ -> (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match self with Dir::Right _ -> 1 | _ -> (assert false)))) in (let div_rem = (fun a -> (fun b -> {(let %r = (a / b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b))))})) in (let swap = (fun p -> {p.1; p.0}) in (let c = (Counter::new 3) in (let %join = (fun c -> (let %join = (fun c -> (let %join = (fun c -> (fun old -> (let %join = (fun c -> (fun same -> (let d = (Counter::twice c) in (let p = {(Counter::new 1); (Counter::new 5)} in (let %join = (fun p -> (let %t = ((div_rem 17) 5) in (let q = %t.0 in (let r = %t.1 in (let t = {1; 2} in (let t = {t with 0 = (let %r = (t.0 + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %t = (swap {7; true}) in (let flag = %t.0 in (let k = %t.1 in (let e = (Counter::get p.0) in (let %join = (fun e -> (let s = (let %m = ((div_rem 9) 3) in (let %join = (fun _ -> (let %p = %m.1 in (if (%p = 0) then 2 else 3))) in (let %p = %m.0 in (if (%p = 3) then (let %p = %m.1 in (if (%p = 0) then 1 else (%join ()))) else (%join ()))))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (old + same) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get d)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get p.1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + t.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + t.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Dir::sign (Dir::flip Dir::Left))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (if flag then (let e = k in (%join e)) else (%join e))))))))))))) in (let %r = (Counter::tick p.1) in (let p = {p with 1 = %r.1} in (let _ = %r.0 in (%join p))))))))) in (let %r = ((Counter::add c) (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let c = %r.1 in (let same = %r.0 in ((%join c) same))))))) in (let %r = ((Counter::add c) 4) in (let c = %r.1 in (let old = %r.0 in ((%join c) old)))))) in (let %r = (Counter::tick c) in (let c = %r.1 in (let _ = %r.0 in (%join c)))))) in (let %r = (Counter::tick c) in (let c = %r.1 in (let _ = %r.0 in (%join c)))))))))))))))
+(let Counter::new = (fun step -> {0; step}) in (let Counter::get = (fun self -> self.0) in (let Counter::tick = (fun self -> (let self = {self with 0 = (let %r = (self.0 + self.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = () in {%v; self}))) in (let Counter::add = (fun self -> (fun k -> (let old = self.0 in (let %join = (fun _ -> (let self = {self with 0 = (let %r = (self.0 + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = old in {%v; self}))) in (if (k < 0) then {old; self} else (%join ())))))) in (let Counter::twice = (fun self -> {(let %r = (2 * self.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); self.1}) in (let Dir::flip = (fun self -> (match self with Dir::Left _ -> Dir::Right | _ -> (match self with Dir::Right _ -> Dir::Left | _ -> (assert false)))) in (let Dir::sign = (fun self -> (match self with Dir::Left _ -> (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match self with Dir::Right _ -> 1 | _ -> (assert false)))) in (let div_rem = (fun a -> (fun b -> {(let %r = (a / b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b))))})) in (let swap = (fun p -> {p.1; p.0}) in (let c = (Counter::new 3) in (let %r = (Counter::tick c) in (let c = %r.1 in (let _ = %r.0 in (let %r = (Counter::tick c) in (let c = %r.1 in (let _ = %r.0 in (let %r = ((Counter::add c) 4) in (let c = %r.1 in (let old = %r.0 in (let %r = ((Counter::add c) (let %r = (0 - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let c = %r.1 in (let same = %r.0 in (let d = (Counter::twice c) in (let p = {(Counter::new 1); (Counter::new 5)} in (let %r = (Counter::tick p.1) in (let p = {p with 1 = %r.1} in (let _ = %r.0 in (let %t = ((div_rem 17) 5) in (let q = %t.0 in (let r = %t.1 in (let t = {1; 2} in (let t = {t with 0 = (let %r = (t.0 + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %t = (swap {7; true}) in (let flag = %t.0 in (let k = %t.1 in (let e = (Counter::get p.0) in (let %join = (fun e -> (let s = (let %m = ((div_rem 9) 3) in (let %join = (fun _ -> (let %p = %m.1 in (if (%p = 0) then 2 else 3))) in (let %p = %m.0 in (if (%p = 3) then (let %p = %m.1 in (if (%p = 0) then 1 else (%join ()))) else (%join ()))))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (old + same) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get d)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get p.1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + r) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + t.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + t.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Dir::sign (Dir::flip Dir::Left))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (if flag then (let e = k in (%join e)) else (%join e)))))))))))))))))))))))))))))))))))))))
 [exit 0]
 
 $ diva rust analyze impls.rs
@@ -11,7 +11,7 @@ no runtime error found, but not proved: the inlining of the calls that get a fun
 [exit 0]
 
 $ diva rust opt impls.rs
-(let Counter::new = (fun step -> {0; step}) in (let Counter::get = (fun self -> self.0) in (let Counter::tick = (fun self -> (let %join = (fun self -> (fun %v -> {%v; self})) in (let self = {self with 0 = (let %r = (self.0 + self.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = () in ((%join self) %v))))) in (let Counter::add = (fun self -> (fun k -> (let %join = (fun self -> (fun %v -> {%v; self})) in (let old = self.0 in (let %join = (fun _ -> (let self = {self with 0 = (let %r = (self.0 + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = old in ((%join self) %v)))) in (if (k < 0) then {old; self} else (%join ()))))))) in (let Counter::twice = (fun self -> {(let %r = (2 * self.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); self.1}) in (let Dir::flip = (fun self -> (match self with Dir::Left _ -> Dir::Right | _ -> (match self with Dir::Right _ -> Dir::Left | _ -> (assert false)))) in (let Dir::sign = (fun self -> (match self with Dir::Left _ -> -1 | _ -> (match self with Dir::Right _ -> 1 | _ -> (assert false)))) in (let div_rem = (fun a -> (fun b -> {(let %r = (a / b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b))))})) in (let swap = (fun p -> {p.1; p.0}) in (let c = (Counter::new 3) in (let %join = (fun c -> (let %join = (fun c -> (let %join = (fun c -> (fun old -> (let %join = (fun c -> (fun same -> (let d = (Counter::twice c) in (let p = {(Counter::new 1); (Counter::new 5)} in (let %join = (fun p -> (let %t = ((div_rem 17) 5) in (let %t = (swap {7; true}) in (let e = (Counter::get p.0) in (let %join = (fun e -> (let s = (let %m = ((div_rem 9) 3) in 1) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (old + same) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get d)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (Counter::get p.1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + 3) in (let _ = (assert (%r <= 2147483647)) in %r)) + 2) in (let _ = (assert (%r <= 2147483647)) in %r)) + 11) in (let _ = (assert (%r <= 2147483647)) in %r)) + 2) in (let _ = (assert (%r <= 2147483647)) in %r)) + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + 1) in (let _ = (assert (%r <= 2147483647)) in %r)) + (Dir::sign (Dir::flip Dir::Left))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (%join 7)))))) in (let %r = (Counter::tick p.1) in (let p = {p with 1 = %r.1} in (%join p)))))))) in (let %r = ((Counter::add c) -1) in (let c = %r.1 in (let same = %r.0 in ((%join c) same))))))) in (let %r = ((Counter::add c) 4) in (let c = %r.1 in (let old = %r.0 in ((%join c) old)))))) in (let %r = (Counter::tick c) in (let c = %r.1 in (let _ = %r.0 in (%join c)))))) in (let %r = (Counter::tick c) in (let c = %r.1 in (%join c))))))))))))))
+(let Counter::new = (fun step -> {0; step}) in (let Counter::get = (fun self -> self.0) in (let Counter::tick = (fun self -> (let self = {self with 0 = (let %r = (self.0 + self.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = () in {%v; self}))) in (let Counter::add = (fun self -> (fun k -> (let old = self.0 in (let %join = (fun _ -> (let self = {self with 0 = (let %r = (self.0 + k) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))} in (let %v = old in {%v; self}))) in (if (k < 0) then {old; self} else (%join ())))))) in (let Counter::twice = (fun self -> {(let %r = (2 * self.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); self.1}) in (let Dir::flip = (fun self -> (match self with Dir::Left _ -> Dir::Right | _ -> (match self with Dir::Right _ -> Dir::Left | _ -> (assert false)))) in (let Dir::sign = (fun self -> (match self with Dir::Left _ -> -1 | _ -> (match self with Dir::Right _ -> 1 | _ -> (assert false)))) in (let div_rem = (fun a -> (fun b -> {(let %r = (a / b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); (let %a = a in (let %b = b in (let _ = (let %r = (%a / %b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%a mod %b))))})) in (let swap = (fun p -> {p.1; p.0}) in (let c = (Counter::new 3) in (let %r = (Counter::tick c) in (let c = %r.1 in (let %r = (Counter::tick c) in (let c = %r.1 in (let %r = ((Counter::add c) 4) in (let c = %r.1 in (let %r = ((Counter::add c) -1) in (let c = %r.1 in (let d = (Counter::twice c) in (let p = {(Counter::new 1); (Counter::new 5)} in (let %r = (Counter::tick p.1) in (let p = {p with 1 = %r.1} in (let %t = ((div_rem 17) 5) in (let %t = (swap {7; true}) in (let e = (Counter::get p.0) in (let %join = (fun e -> (let s = (let %m = ((div_rem 9) 3) in 1) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = (16 + (Counter::get d)) in 36) + (Counter::get p.1)) in 41) + 3) in 44) + 2) in 46) + 11) in 57) + 2) in 59) + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + 1) in (let _ = (assert (%r <= 2147483647)) in %r)) + (Dir::sign (Dir::flip Dir::Left))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (%join 7)))))))))))))))))))))))))))
 [exit 0]
 
 $ diva rust hints impls.rs
@@ -21,41 +21,24 @@ step#0 : 5
 self#2 : {0; 1}
 self#2 : {20; 3}
 self#2 : {5; 5}
-self#4 : {0; 5}
-self#4 : {3; 3}
 self#4 : {0; 3}
-self#5 : {5; 5}
-self#5 : {6; 3}
-self#5 : {3; 3}
-%v#6 : ()
-self#12 : {10; 3}
-self#12 : {6; 3}
-k#13 : -1
-k#13 : 4
-self#14 : {9; 3}
-self#14 : {14; 3}
-self#14 : {5; 3}
-self#14 : {10; 3}
-%v#15 : 10
-%v#15 : 6
-_#18 : ()
-self#24 : {10; 3}
-self#27 : Dir::Left
-self#33 : Dir::Right
-a#38 : 17
-a#38 : 9
-b#39 : 5
-b#39 : 3
-p#46 : {7; true}
-c#49 : {3; 3}
-c#50 : {6; 3}
-c#51 : {10; 3}
-old#52 : 6
-c#53 : {10; 3}
-same#54 : 10
-p#57 : {{0; 1}; {5; 5}}
-e#68 : 7
-_#70 : ⊥
+self#4 : {3; 3}
+self#4 : {0; 5}
+self#9 : {6; 3}
+self#9 : {10; 3}
+k#10 : 4
+k#10 : -1
+_#12 : ()
+self#18 : {10; 3}
+self#21 : Dir::Left
+self#27 : Dir::Right
+a#32 : 17
+a#32 : 9
+b#33 : 5
+b#33 : 3
+p#40 : {7; true}
+e#70 : 7
+_#72 : ⊥
 [exit 0]
 
 $ diva rust cert --check impls.rs
