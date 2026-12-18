@@ -387,13 +387,18 @@ def Keys.of (e : Expr) : Keys :=
     | .param x => !rec_.contains x
     | _ => false⟩
 
-/-- The hints that the claims give: their join, or their contexts for a key with one hint per
+/-- The claims of the program `e` with the hints `H`, the entries `E` and the facts `R` at the
+    start of functions. -/
+def claimsOf (ext : Bool) (H : Hints A) (E : Entries A) (R : EntryRels A) (σ : AEnv A)
+    (e : Expr) : List (Claim A) :=
+  claims ext H { entries := E, entryRels := R } [] [] σ e
+
+/-- The hints that the claims `cs` give: their join, or their contexts for a key with one hint per
     context. A key without claims keeps its hints if `keep`, else gets `bot`. The entries and
     the facts at the start of functions: the join of their claims. One without claims stays if
     `keep`, else goes. -/
-def collect (ext : Bool) (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (σ : AEnv A)
-    (e : Expr) (keep : Bool := false) : Hints A × Entries A × EntryRels A :=
-  let cs := claims ext H { entries := E, entryRels := R } [] [] σ e
+def collect (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (cs : List (Claim A))
+    (keep : Bool := false) : Hints A × Entries A × EntryRels A :=
   let hs := Claim.hints cs
   let es := Claim.entries cs
   let rs := Claim.facts cs
@@ -421,11 +426,10 @@ def collect (ext : Bool) (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels
 def pin (fixed H : Hints A) : Hints A :=
   H.map fun (k, a) => (k, (fixed.lookup k).getD a)
 
-/-- Each claim, except those on the keys of `fixed`, is in a hint of its key, or in the
-    entry of its key. A key without hints is `top`. A key without entry isn't covered. -/
-def covers (ext : Bool) (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (σ : AEnv A)
-    (e : Expr) : Bool :=
-  (claims ext H { entries := E, entryRels := R } [] [] σ e).all fun
+/-- Each claim of `cs`, except those on the keys of `fixed`, is in a hint of its key, or in
+    the entry of its key. A key without hints is `top`. A key without entry isn't covered. -/
+def covers (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (cs : List (Claim A)) : Bool :=
+  cs.all fun
     | .hint k a =>
       (fixed.lookup k).isSome ||
         match H.filter (·.1 == k) with
@@ -440,11 +444,11 @@ def covers (ext : Bool) (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (�
     the claims give it, with its values widened. It ends: a bound moves to one of finitely
     many thresholds, a part appears at most once, and a fact only goes. -/
 partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : AEnv A)
-    (e : Expr) (H : Hints A) (E : Entries A) (R : EntryRels A) :
-    Hints A × Entries A × EntryRels A :=
-  if covers ext fixed H E R σ e then (H, E, R)
+    (e : Expr) (H : Hints A) (E : Entries A) (R : EntryRels A)
+    (cs : List (Claim A) := claimsOf ext H E R σ e) : Hints A × Entries A × EntryRels A :=
+  if covers fixed H E R cs then (H, E, R)
   else
-    let (now, nowE, nowR) := collect ext K H E R σ e (keep := true)
+    let (now, nowE, nowR) := collect K H E R cs (keep := true)
     let H' := pin fixed ((now.map (·.1)).eraseDups.flatMap fun k =>
       let found := (now.filter (·.1 == k)).map (·.2)
       if K.perContext k then
@@ -461,7 +465,7 @@ partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : A
       (x, ((R.lookup x).map (EntryRels.step (NumDomain.widenWith ts) · fs)).getD fs)
     if H'.within H && H.within H' && E'.within E && E.within E' && R'.within R && R.within R'
     then (H, E, R)
-    else up ext K fixed ts σ e H' E' R'
+    else up ext K fixed ts σ e H' E' R' (claimsOf ext H' E' R' σ e)
 
 /-- Shrink `H` and `E` to their claims while they still cover theirs: the hints of a key
     with one hint per context are its contexts, the others are narrowed. It ends: narrowing
@@ -469,8 +473,9 @@ partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : A
     before (`seen`). -/
 partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : AEnv A)
     (e : Expr) (seen : List (Hints A × Entries A × EntryRels A)) (H : Hints A) (E : Entries A)
-    (R : EntryRels A) : Hints A × Entries A × EntryRels A :=
-  let (now, nowE, nowR) := collect ext K H E R σ e
+    (R : EntryRels A) (cs : List (Claim A) := claimsOf ext H E R σ e) :
+    Hints A × Entries A × EntryRels A :=
+  let (now, nowE, nowR) := collect K H E R cs
   let H' := pin fixed ((now.map (·.1)).eraseDups.flatMap fun k =>
     let found := now.filter (·.1 == k)
     if K.perContext k then found
@@ -484,8 +489,10 @@ partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ :
     G.1.within H' && H'.within G.1 && G.1.length == H'.length &&
       G.2.1.within E' && E'.within G.2.1 && G.2.1.length == E'.length &&
       G.2.2.within R' && R'.within G.2.2
-  if covers ext fixed H' E' R' σ e && !((H, E, R) :: seen).any same then
-    down ext K fixed ts σ e ((H, E, R) :: seen) H' E' R'
+  -- the claims of the new hints, for the check and for the next step
+  let cs' := claimsOf ext H' E' R' σ e
+  if covers fixed H' E' R' cs' && !((H, E, R) :: seen).any same then
+    down ext K fixed ts σ e ((H, E, R) :: seen) H' E' R' cs'
   else (H, E, R)
 
 /-- The hints for the program `e`, and with `ext` the entries of its functions
