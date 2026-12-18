@@ -27,9 +27,9 @@ theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] (fun r₄ : Int => ((lo₁ ≤ r₄) ∧ (r₄ ≤ hi₂)))
-    (.allTmp (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.and (.and (.and .tt (.and .tt .tt)) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) .tt) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.and .tt (.and .tt .tt)) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) .tt) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) .tt)))))) (.app 0 [(.tmp 1)]))))
+    (.allTmp (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.tmp 1)])))
     (by decide +kernel) rfl (fun r h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
-  kernel_show (∀ t0 : Int, (((hi₂ < x₀) → (t0 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t0 = x₀))) → (∀ t1 : Int, (((x₀ < lo₁) → (t1 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t1 = t0))) → (((True ∧ (True ∧ True)) ∧ (((x₀ < lo₁) → True) ∧ ((¬ (x₀ < lo₁)) → ((True ∧ (True ∧ True)) ∧ (((hi₂ < x₀) → True) ∧ ((¬ (hi₂ < x₀)) → True)))))) ∧ ((lo₁ ≤ t1) ∧ (t1 ≤ hi₂)))))
+  kernel_show (∀ t0 : Int, (((hi₂ < x₀) → (t0 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t0 = x₀))) → (∀ t1 : Int, (((x₀ < lo₁) → (t1 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t1 = t0))) → ((lo₁ ≤ t1) ∧ (t1 ≤ hi₂))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

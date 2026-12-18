@@ -30,11 +30,6 @@ a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
 where
  a := x₀
-prove.lean:33:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  0 ≤ a ≤ 99
-where
- a := x₀
 [exit 1]
 
 $ diva ocaml synth --oracle ./llm.sh --lean prove.lean -o - lib.ml multi_synth.ml

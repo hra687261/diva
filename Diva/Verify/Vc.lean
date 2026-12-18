@@ -1,4 +1,4 @@
-import Diva.Verify.Formula
+import Diva.Verify.Simplify
 import Diva.Verify.Wp
 
 /-!
@@ -877,15 +877,15 @@ theorem sbelow_params (xs : List Var) : SBelow 0 (params xs) := by
   trivial
 
 /-- The body `e` of a function whose parameters `xs` hold integers in `ρ`: the formula
-    `f` of `e` for `post` on its result gives `wp`, if `post` gives `K`. `diva prove` gives
-    `f` written out, and `hf` lets the kernel compute it once. -/
+    of `e` for `post` on its result, simplified to `f`, gives `wp`, if `post` gives `K`.
+    `diva prove` gives `f` written out, and `hf` lets the kernel compute it once. -/
 theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
     {μ : Store} (xs : List Var) (post : Int → Prop) (f : Formula)
-    (hf : vc (Γ.map (·.name)) (params xs) 0 e intPost = f) (hx : xs.all (holdsInt ρ) = true)
-    (hK : ∀ r, post r → K (.val (.int r)) μ) (h : f.denote (bodyEnv ρ post)) :
-    wp S Γ e K ρ μ := by
+    (hf : simplify (vc (Γ.map (·.name)) (params xs) 0 e intPost) = f)
+    (hx : xs.all (holdsInt ρ) = true) (hK : ∀ r, post r → K (.val (.int r)) μ)
+    (h : f.denote (bodyEnv ρ post)) : wp S Γ e K ρ μ := by
   subst hf
-  apply vc_sound h rfl (agree_params hx) (sbelow_params xs)
+  apply vc_sound ((simplify_sound _ _).mp h) rfl (agree_params hx) (sbelow_params xs)
   intro ns s v hq hs
   cases s
   case int t =>

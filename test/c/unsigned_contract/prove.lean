@@ -26,9 +26,9 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun result₂ : Int => (isUInt32 result₂) ∧ (result₂ < 10))
-    (.and (.and .tt (.and .tt (.not (.eq (.lit 10) (.lit 0))))) (.app 0 [(.mod (.var ⟨0, "x"⟩) (.lit 10))]))
+    (.and (.not (.eq (.lit 10) (.lit 0))) (.app 0 [(.mod (.var ⟨0, "x"⟩) (.lit 10))]))
     (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((True ∧ (True ∧ (¬ ((10 : Int) = (0 : Int))))) ∧ (isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10))
+  kernel_show ((¬ ((10 : Int) = (0 : Int))) ∧ (isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
@@ -57,9 +57,9 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] (fun result₅ : Int => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
-    (.and (.and (.and (.and .tt (.and .tt .tt)) (.and .tt .tt)) (.and .tt (.not (.eq (.lit 4294967296) (.lit 0))))) (.app 0 [(.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296))]))
+    (.and (.not (.eq (.lit 4294967296) (.lit 0))) (.app 0 [(.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296))]))
     (by decide +kernel) rfl (fun r h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((True ∧ (True ∧ True)) ∧ (True ∧ True)) ∧ (True ∧ (¬ ((4294967296 : Int) = (0 : Int))))) ∧ (isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1))))
+  kernel_show ((¬ ((4294967296 : Int) = (0 : Int))) ∧ (isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

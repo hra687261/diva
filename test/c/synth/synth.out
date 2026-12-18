@@ -33,13 +33,6 @@ a possible counterexample may satisfy the constraints
 where
  a := a₀
  b := b₁
-prove.lean:34:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  -2147483648 ≤ b ≤ 2147483647
-  -2147483648 ≤ a ≤ 2147483647
-where
- a := a₀
- b := b₁
 [exit 1]
 
 $ diva c synth --oracle ./llm.sh --lean prove.lean -o synth.new synth.c

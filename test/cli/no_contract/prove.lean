@@ -27,9 +27,9 @@ theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun result : Int => True)
-    (.and (.and .tt (.and .tt (.not (.eq (.lit 2) (.lit 0))))) (.app 0 [(.div (.var ⟨0, "x"⟩) (.lit 2))]))
+    (.and (.not (.eq (.lit 2) (.lit 0))) (.app 0 [(.div (.var ⟨0, "x"⟩) (.lit 2))]))
     (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((True ∧ (True ∧ (¬ ((2 : Int) = (0 : Int))))) ∧ True)
+  kernel_show ((¬ ((2 : Int) = (0 : Int))) ∧ True)
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
@@ -59,9 +59,9 @@ theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₂, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨2, "x"⟩] (fun result : Int => True)
-    (.and (.and .tt (.and .tt (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))))) (.app 0 [(.div (.lit 100) (.var ⟨2, "x"⟩))]))
+    (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.app 0 [(.div (.lit 100) (.var ⟨2, "x"⟩))]))
     (by decide +kernel) rfl (fun r h => .intro x₂ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((True ∧ (True ∧ (¬ (x₂ = (0 : Int))))) ∧ True)
+  kernel_show ((¬ (x₂ = (0 : Int))) ∧ True)
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

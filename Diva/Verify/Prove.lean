@@ -687,8 +687,8 @@ def {fn.n}_fn : RecFun where
 /-! ## Proofs by `vc`
 
 For a function in what `vc` covers, the proof obligation is the formula of `vc` (`Vc.lean`).
-The file gives the formula written out, and the kernel checks that `vc` computes it
-(`decide +kernel`). The file also gives the formula as a Lean `Prop`, which the kernel checks
+The file gives the formula simplified (`Formula.simplify`) and written out, and the kernel
+checks that `vc` and `simplify` compute it (`decide +kernel`). The file also gives the formula as a Lean `Prop`, which the kernel checks
 (`kernel_show`). Then `omega` proves it, without unfolding `wp`.
 -/
 
@@ -767,7 +767,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option String := do
   guard (ints && kinds sp.result == .int && st.globals.isEmpty && !fn.loops &&
     !givesUnit inner)
   guard (Vc.gen fns (Vc.params xs) 0 inner).isSome
-  let f := Vc.vc fns (Vc.params xs) 0 inner Vc.intPost
+  let f := Formula.simplify (Vc.vc fns (Vc.params xs) 0 inner Vc.intPost)
   -- the postcondition, with the result `r` replaced by the term `t`
   let post (t : String) : String :=
     conj kinds sp.ensuresTerms fun y => if y == sp.result then some t else none
