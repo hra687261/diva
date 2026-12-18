@@ -1159,12 +1159,17 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   | .binop op a b => abinopE op a b (aevalM opt ext H μ σ a) (aevalM opt ext H μ σ b)
   -- after `assert c`, `c` holds (`afterAssert`). If `c` can't hold, `e2` never runs.
   | .letin x e1 e2 =>
-    -- with `ext`, the current elements of the arrays after `e1` (`storeM`)
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      aevalM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
-        ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+      if ext then
+        -- the value and the state after `e1` (`aevalStoreM`)
+        let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
+        let v := match v with
+          | some v => v
+          | none => aevalM opt ext H μ₁ σ e1
+        aevalM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
+      else aevalM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
     -- the summaries for the precondition `P` of `x`: the body, analyzed with `x` in `P`
@@ -1305,8 +1310,14 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     mayFailM opt ext H μ₁ σ e1 ||
       match σ.afterAssert e1 with
       | some σ' =>
-        mayFailM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
-          ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+        if ext then
+          -- the value and the state after `e1` (`aevalStoreM`)
+          let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
+          let v := match v with
+            | some v => v
+            | none => aevalM opt ext H μ₁ σ e1
+          mayFailM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
+        else mayFailM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
       | none => false
   | .app f a =>
     mayFailM opt ext H μ σ f || mayFailM opt ext H μ σ a ||
@@ -1447,8 +1458,14 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     (raisesM opt ext H μ₁ σ e1).join
       (match σ.afterAssert e1 with
        | some σ' =>
-         raisesM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
-           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+         if ext then
+           -- the value and the state after `e1` (`aevalStoreM`)
+           let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
+           let v := match v with
+             | some v => v
+             | none => aevalM opt ext H μ₁ σ e1
+           raisesM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
+         else raisesM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
        | none => Flat.bot)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
@@ -1512,62 +1529,85 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
 
 /-- The state after `e`: the current elements of the arrays (only with `ext`, see
     `AState.read`). Without them where `e` may change the store in other ways than
-    `let`, `if`, `a.(i) <- v` and `Array.make`. -/
-def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
+    `let`, `if`, `a.(i) <- v` and `Array.make`. With the state, the value of `e` if it is a
+    `let` or an `if`, else none: `e1` in `let x = e1 in e2` is then analyzed once, not once
+    for its value and once for its state at each `let` it is in. -/
+def aevalStoreM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    Expr → Option (AVal A) × AState A
   | .letin x e1 e2 =>
     -- the state as in `aevalM`
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      storeM opt ext H (((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1) ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+      let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
+      let v := match v with
+        | some v => v
+        | none => aevalM opt ext H μ₁ σ e1
+      let μ₂ := (μ₂.guard ext e2).bindLet x e1
+      let σ₂ := (x, v) :: σ'
+      match aevalStoreM opt ext H μ₂ σ₂ e2 with
+      | (some v, μ₃) => (some v, μ₃)
+      | (none, μ₃) => (some (aevalM opt ext H μ₂ σ₂ e2), μ₃)
     -- `e1` fails, so the code after it never runs: any state will do
-    | none => μ
+    | none => (some AVal.bot, μ)
   | .ite c t e =>
-    if !c.pure then μ.forget
-    else
-      -- the branches that can be taken, as in `aevalM`
-      let ac := aevalM opt ext H μ σ c
-      let ht := if ac.tt then (μ.branch opt ext H c true σ).map (storeM opt ext H μ · t) else none
-      let he := if ac.ff then (μ.branch opt ext H c false σ).map (storeM opt ext H μ · e) else none
-      match ht, he with
-      | some μ₁, some μ₂ => μ₁.join μ₂
-      | some μ₁, none => μ₁
-      | none, some μ₂ => μ₂
-      -- no branch runs: any state will do
-      | none, none => μ
+    -- the branches that can be taken, as in `aevalM`
+    let ac := aevalM opt ext H μ σ c
+    let μt := μ.assumeRel ext c true
+    let μe := μ.assumeRel ext c false
+    let ht := if ac.tt then (μ.branch opt ext H c true σ).map fun σ =>
+        match aevalStoreM opt ext H μt σ t with
+        | (some v, μ') => (v, μ')
+        | (none, μ') => (aevalM opt ext H μt σ t, μ')
+      else none
+    let he := if ac.ff then (μ.branch opt ext H c false σ).map fun σ =>
+        match aevalStoreM opt ext H μe σ e with
+        | (some v, μ') => (v, μ')
+        | (none, μ') => (aevalM opt ext H μe σ e, μ')
+      else none
+    let μ' :=
+      if !c.pure then μ.forget
+      else
+        match ht, he with
+        | some (_, μ₁), some (_, μ₂) => μ₁.join μ₂
+        | some (_, μ₁), none => μ₁
+        | none, some (_, μ₂) => μ₂
+        -- no branch runs: any state will do
+        | none, none => μ
+    (some (joinOpt (ht.map (·.1)) (he.map (·.1))), μ')
   -- a call of a function of `fns`, with arguments in its preconditions: its `exits`
   | .app f a =>
-    match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
-    | some fn, p :: ps =>
-      if ext && (Expr.app f a).spine.2.all Expr.pure &&
-          (aevalM opt ext H μ σ a).within (H.anyParam p) && argsFitM opt ext H μ σ ps f
-      then μ.afterCall fn.last
-      else μ.forget
-    | _, _ => μ.forget
+    (none, match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
+      | some fn, p :: ps =>
+        if ext && (Expr.app f a).spine.2.all Expr.pure &&
+            (aevalM opt ext H μ σ a).within (H.anyParam p) && argsFitM opt ext H μ σ ps f
+        then μ.afterCall fn.last
+        else μ.forget
+      | _, _ => μ.forget)
   -- a function of `fns`: the state at the end of its last body gives its `exits`
   | .lam y b =>
-    match (lamParams (.lam y b)).getLast? with
-    | some x =>
-      if ext && μ.fns.any (·.2.last == x) then
-        let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-        let μe := if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
-        μ.withExits μe x (.lam y b)
-      else μ
-    | none => μ
+    (none, match (lamParams (.lam y b)).getLast? with
+      | some x =>
+        if ext && μ.fns.any (·.2.last == x) then
+          let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
+          let μe := if b.isLam then exitM opt ext H μ σb b else (aevalStoreM opt ext H (μ.body ext y b) σb b).2
+          μ.withExits μe x (.lam y b)
+        else μ
+      | none => μ)
   | .set a i v =>
-    if a.pure && i.pure && v.pure then
-      μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
-    else μ.forget
+    (none, if a.pure && i.pure && v.pure then
+        μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
+      else μ.forget)
   | .alloc s n v =>
-    if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget
-  | e => if e.pure then μ else μ.forget
+    (none, if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget)
+  | e => (none, if e.pure then μ else μ.forget)
 
 /-- The state at the end of the last body of the `fun`s that `e` starts with, each parameter in
     its preconditions (`AState.exits`). -/
 def exitM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
   | .lam y b =>
     let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-    if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
+    if b.isLam then exitM opt ext H μ σb b else (aevalStoreM opt ext H (μ.body ext y b) σb b).2
   | _ => μ
 
 /-- Each argument of the call `e` is in the preconditions of its parameter. `ps` are the
@@ -1645,6 +1685,13 @@ def raisesAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (�
   | _ => Flat.ctorV
 
 end
+
+/-- The value of `e` and the state after it (`aevalStoreM`). -/
+def aevalStore [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
+    AVal A × AState A :=
+  match aevalStoreM opt ext H μ σ e with
+  | (some v, μ') => (v, μ')
+  | (none, μ') => (aevalM opt ext H μ σ e, μ')
 
 section OfList
 variable [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A)

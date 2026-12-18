@@ -103,9 +103,13 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
     -- the code after `e1` first: its calls give the contexts of the parameters of `e1`, if
     -- `e1` is a function. `e1` is then analyzed in these contexts. The state as in `aevalM`.
     let μ₁ := μ.first ext x e1 e2 σ
-    let μ₂ := if ext then ((storeM true ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ
+    let (v1, μ₂) :=
+      if ext then
+        let (v, μ') := aevalStore true ext H μ₁ σ e1
+        (v, (μ'.guard ext e2).bindLet x e1)
+      else (aevalM true ext H μ₁ σ e1, μ)
     let after := ((σ.afterAssert e1).map fun σ' =>
-      claims ext H μ₂ ov ((x, callee C e1) :: C) ((x, aevalM true ext H μ₁ σ e1) :: σ') e2).getD []
+      claims ext H μ₂ ov ((x, callee C e1) :: C) ((x, v1) :: σ') e2).getD []
     let found := (lamParams e1).filterMap fun p =>
       match (Claim.hints after).filterMap fun (k, a) => if k == .param p then some a else none with
       | [] => none

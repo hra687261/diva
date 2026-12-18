@@ -108,7 +108,7 @@ structure FnDef (A : Type) where
     environment `σ`, or messages about the expression itself. -/
 inductive Step (A : Type) where
   /-- The part `e`. `D`: the functions defined by `let` around it. `μ`: the state of the
-      analysis of the store there (`storeM`). -/
+      analysis of the store there (`aevalStoreM`). -/
   | part (D : List (Var × FnDef A)) (μ : AState A) (σ : AEnv A) (e : Expr) (l : Loc) (call : Option Span)
   /-- The body `e` of a function at its call `call`, with its parameters in the context of
       the call (`σ`). `key` names this body in this context. If no message, `fallback`. -/
@@ -161,8 +161,8 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.letin x e1 e2), l =>
     -- the state for `e1` and for `e2`, as in `aevalM`
     let μ₁ := μ.first true x e1 e2 σ
-    let μ₂ := ((storeM false true H μ₁ σ e1).guard true e2).bindLet x e1
-    let v1 := aevalExt H μ₁ σ e1
+    let (v1, μ₂) := aevalStore false true H μ₁ σ e1
+    let μ₂ := (μ₂.guard true e2).bindLet x e1
     -- the code after `e1`. After an `assert` whose condition can't hold, `afterAssert` is
     -- `none`: the code after it never runs, and gets no messages.
     let after (call : Option Span) : List (Step A) :=
