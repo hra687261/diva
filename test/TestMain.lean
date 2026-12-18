@@ -8,6 +8,7 @@ import CommandsTest
 import DeductiveTest
 import PortOracleTest
 import FormulaTest
+import VcTest
 
 /-! The test driver of `lake test`. Building it builds the test modules above, which
 checks their `#guard`s. Running it runs the end-to-end tests of `test/cli.sh`. -/
