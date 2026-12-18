@@ -17,9 +17,13 @@ all:
 
 JOBS = $(patsubst -j%,-j %,$(filter-out -j,$(filter -j%,$(MAKEFLAGS))))
 
+# `make test STATS=1` prints the CPU time and the heartbeats of the tests.
+# `make test STATS=FILE` also writes them to `FILE`, one line per test.
+STATSARG = $(if $(STATS),--stats$(if $(filter-out 1,$(STATS)),=$(STATS)))
+
 test: all
 	lake build DivaTest
-	test/cli.sh $(JOBS) $(UPDATE)
+	test/cli.sh $(JOBS) $(UPDATE) $(STATSARG)
 
 test-update: UPDATE = --update
 test-update: test

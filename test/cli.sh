@@ -37,14 +37,24 @@
 #
 # The tests run in parallel: `-j 4` runs 4 at a time (by default, as many as there are
 # processors).
+#
+# `--stats` prints the CPU time of the tests' commands in seconds, the heartbeats of their Lean
+# checks (`diva --stats`) in thousands, as `maxHeartbeats`, and the tests with the most
+# heartbeats. The heartbeats are the same at each run, unlike the time. `--stats=FILE` also
+# writes to `FILE` a line `test cpu heartbeats` for each test.
+# Lean then checks each file on one thread, so the tests take longer.
 set -u
 update=""
 jobs=$(nproc)
+stats=""
+statsFile=""
 while [ $# -gt 0 ]; do
   case $1 in
     --update) update=--update ;;
     -j) jobs=$2; shift ;;
-    *) echo "usage: test/cli.sh [--update] [-j N]"; exit 2 ;;
+    --stats) stats=yes ;;
+    --stats=*) stats=yes; statsFile=$(realpath -m "${1#--stats=}") ;;
+    *) echo "usage: test/cli.sh [--update] [-j N] [--stats[=FILE]]"; exit 2 ;;
   esac
   shift
 done
@@ -94,7 +104,7 @@ outputs() {
     command="$2$command"
     echo "\$ diva $command ${files[*]}"
     # `$command` unquoted: `cert --check` is two arguments
-    (cd "$(dirname "$1")" && "$diva" $command "${files[@]}" 2>&1)
+    (cd "$(dirname "$1")" && "$diva" "${statsArgs[@]}" $command "${files[@]}" 2>&1)
     echo "[exit $?]"
     echo
   done
@@ -104,6 +114,9 @@ outputs() {
 # failed. $1 is the test, $2 is `--update` or nothing.
 one() {
   local test=$1 dir prefix="" work d
+  # with `--stats`, the heartbeats of the Lean checks of `outputs` go to a file of `statsdir`
+  local statsArgs=()
+  if [ -n "$stats" ]; then statsArgs=(--stats "$statsdir/$(echo "$test" | tr / _).hb"); fi
   dir=$(dirname "$test")
   if [ "${test#test/c/}" != "$test" ]; then
     prefix="c "
@@ -174,10 +187,25 @@ progress() {
   echo >>"$results/done"
   printf '\r[%d/%d] %s\033[K' "$(wc -l <"$results/done")" "${#tests[@]}" "$1" >&2
 }
+# The test $1, with its output in the file $2. With `--stats`, its CPU time goes to a file of
+# `statsdir`.
+run_one() {
+  if [ -n "$stats" ]; then
+    local TIMEFORMAT="%U %S"
+    { time one "$1" "$update" >"$2" 2>&1; } 2>"$statsdir/$(echo "$1" | tr / _).time"
+  else
+    one "$1" "$update" >"$2" 2>&1
+  fi
+}
+if [ -n "$stats" ]; then
+  statsdir=$(mktemp -d)
+  # `time` writes `1.5`, not `1,5`, for `awk`
+  export LC_NUMERIC=C
+fi
 i=0
 for test in "${tests[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
-  { one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1; progress "$test"; } &
+  { run_one "$test" "$results/$(printf %03d $i)"; progress "$test"; } &
   i=$((i + 1))
 done
 wait
@@ -192,6 +220,21 @@ for r in "$results"/*; do
   fi
 done
 rm -rf "$results"
+
+# the stats of each test, then the totals and the tests with the most heartbeats
+if [ -n "$stats" ]; then
+  for test in "${tests[@]}"; do
+    n=$statsdir/$(echo "$test" | tr / _)
+    cpu=$(awk '{print $1 + $2}' "$n.time" 2>/dev/null)
+    hb=$(cat "$n.hb" 2>/dev/null | awk '{s += $2} END {print s + 0}')
+    echo "$test ${cpu:-0} $hb"
+  done >"$statsdir/all"
+  awk '{c += $2; h += $3} END {printf "stats: CPU %.1f s, %d thousand heartbeats\n", c, h}' "$statsdir/all"
+  echo "the 10 tests with the most heartbeats:"
+  sort -k3 -nr "$statsdir/all" | head -10
+  if [ -n "$statsFile" ]; then cp "$statsdir/all" "$statsFile"; fi
+  rm -rf "$statsdir"
+fi
 
 # the differential tests, if OCaml is installed
 if [ -x .lake/build/bin/ocaml-frontend ] && command -v ocaml >/dev/null; then

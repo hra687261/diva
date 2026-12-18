@@ -940,6 +940,12 @@ def divaCmd : Cmd :=
 unsafe def main (args : List String) : IO UInt32 := do
   -- `proofEnv` loads the tactics of Lean's library, which are added by initializers
   Lean.enableInitializersExecution
+  -- `diva --stats FILE CMD ...`: the heartbeats of each Lean check go to `FILE`
+  let args ← match args with
+    | "--stats" :: f :: rest => do
+      CheckFile.statsFile.set (some f)
+      pure rest
+    | _ => pure args
   let code ← try divaCmd.validate args
     catch e =>
       IO.eprintln s!"error: {e}"
