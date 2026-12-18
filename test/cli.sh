@@ -163,15 +163,26 @@ one() {
 # The tests run in parallel, `jobs` at a time.
 # Each one writes its result to a file of `results`. They are printed in order at the end.
 results=$(mktemp -d)
-i=0
 # each test is the file named after its folder
+tests=()
 for test in $(find test/cli test/ocaml test/c test/rust test/go -name "*.ml" -o -name "*.c" -o -name "*.rs" -o -name "*.go" | sort); do
-  [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.*}")" ] || continue
+  [ "$(basename "$(dirname "$test")")" = "$(basename "${test%.*}")" ] && tests+=("$test")
+done
+# On a terminal, a line shows how many tests are done.
+progress() {
+  [ -t 2 ] || return 0
+  echo >>"$results/done"
+  printf '\r[%d/%d] %s\033[K' "$(wc -l <"$results/done")" "${#tests[@]}" "$1" >&2
+}
+i=0
+for test in "${tests[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
-  one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1 &
+  { one "$test" "$update" >"$results/$(printf %03d $i)" 2>&1; progress "$test"; } &
   i=$((i + 1))
 done
 wait
+[ -t 2 ] && printf '\r\033[K' >&2
+rm -f "$results/done"
 for r in "$results"/*; do
   if [ "$(tail -n 1 "$r")" = fail ]; then
     sed '$d' "$r"
