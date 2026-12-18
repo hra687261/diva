@@ -25,7 +25,7 @@ def abs₂_fn : RecFun where
 theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -53,7 +53,7 @@ def dist₇_fn : RecFun where
 theorem dist₇_body : dist₇_fn.BodyOk .none [dist₇_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [dist₇_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dist₇_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -81,7 +81,7 @@ def close₁₂_fn : RecFun where
 theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_fn, abs₂_fn] := by
   intro va0 va1 va2 μ ⟨a₉, b₁₀, d₁₁, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy
@@ -93,7 +93,7 @@ theorem close₁₂_correct : close₁₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₂_fn, dist₇_fn, abs₂_fn] (.letin ⟨14, "_"⟩ (.ite (.app (.app (.app (.var ⟨12, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨12, "close"⟩, close₁₂_fn.clos), (⟨7, "dist"⟩, dist₇_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
-  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/

@@ -25,7 +25,7 @@ def Lib.twice₂_fn : RecFun where
 theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [Lib.twice₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [Lib.twice₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `Lib.twice` meets its contract: every call of `Lib.twice` on arguments that satisfy
@@ -40,7 +40,7 @@ def Lib.ratio₇_val : Value := .clos [] ⟨4, "n"⟩ (.lam ⟨5, "d"⟩ (.letin
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.twice₂_fn] (.letin ⟨8, "a"⟩ (.app (.var ⟨2, "Lib.twice"⟩) (.int 12)) (.letin ⟨10, "_"⟩ (.app (.app (.var ⟨7, "Lib.ratio"⟩) (.var ⟨8, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨8, "a"⟩) (.int 24)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit)) (fun _ _ => True) [(⟨7, "Lib.ratio"⟩, Lib.ratio₇_val), (⟨2, "Lib.twice"⟩, Lib.twice₂_fn.clos)] μ := by
-  simp [Lib.ratio₇_val, Lib.twice₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [Lib.ratio₇_val, Lib.twice₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (Lib.twice 12) in (let _ = ((Lib.ratio a) (let %r = (a - 24) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))) in ()))` runs without error. -/

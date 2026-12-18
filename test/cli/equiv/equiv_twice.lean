@@ -29,7 +29,7 @@ def clamp₆_fn : RecFun where
 theorem clamp₆_body : clamp₆_fn.BodyOk .none [clamp₆_fn] := by
   intro va0 va1 va2 μ ⟨x₃, lo₄, hi₅, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp₆_fn, twice₂_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clamp₆_fn, twice₂_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
@@ -59,7 +59,7 @@ def twice_equiv₁₂_fn : RecFun where
 theorem twice_equiv₁₂_body : twice_equiv₁₂_fn.BodyOk .none [twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_equiv` meets its contract: every call of `twice_equiv` on arguments that satisfy
@@ -86,7 +86,7 @@ def twice_requires_a_b₁₃_fn : RecFun where
 theorem twice_requires_a_b₁₃_body : twice_requires_a_b₁₃_fn.BodyOk .none [twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_requires_a_b` meets its contract: every call of `twice_requires_a_b` on arguments that satisfy
@@ -113,7 +113,7 @@ def twice_requires_b_a₁₄_fn : RecFun where
 theorem twice_requires_b_a₁₄_body : twice_requires_b_a₁₄_fn.BodyOk .none [twice_requires_b_a₁₄_fn, twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [twice_requires_b_a₁₄_fn, twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice_requires_b_a₁₄_fn, twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, twice₁₀_val, clamp₆_fn, twice₂_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_requires_b_a` meets its contract: every call of `twice_requires_b_a` on arguments that satisfy

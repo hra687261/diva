@@ -25,7 +25,7 @@ def add₃_fn : RecFun where
 theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
   intro va μ ⟨x₁, total₀, hg0, hva, hpre⟩
   subst hva
-  simp [add₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  simp [add₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
@@ -52,7 +52,7 @@ def double₆_fn : RecFun where
 theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, add₃_fn] := by
   intro va μ ⟨x₅, total₀, hg0, hva, hpre⟩
   subst hva
-  simp [double₆_fn, add₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  simp [double₆_fn, add₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -65,7 +65,7 @@ theorem double₆_correct : double₆_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [double₆_fn, add₃_fn] (.letin ⟨8, "_"⟩ (.app (.var ⟨3, "add"⟩) (.int 5)) (.letin ⟨9, "_"⟩ (.app (.var ⟨6, "double"⟩) (.int 3)) (.app (.var ⟨3, "add"⟩) (.int 1)))) (fun _ _ => True) [(⟨6, "double"⟩, double₆_fn.clos), (⟨3, "add"⟩, add₃_fn.clos), (⟨0, "total"⟩, (.ref 0))] [[(.int 0)]] := by
-  simp [double₆_fn, add₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [double₆_fn, add₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (add 5) in (let _ = (double 3) in (add 1)))` runs without error. -/

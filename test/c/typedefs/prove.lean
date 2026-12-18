@@ -25,7 +25,7 @@ def next₂_fn : RecFun where
 theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  simp [next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -55,7 +55,7 @@ def twice₉_fn : RecFun where
 theorem twice₉_body : twice₉_fn.BodyOk .none [twice₉_fn, next₂_fn] := by
   intro va μ ⟨a₇, hva, hpre⟩
   subst hva
-  simp [twice₉_fn, first₆_val, next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [twice₉_fn, first₆_val, next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -82,7 +82,7 @@ def swapped₁₃_fn : RecFun where
 theorem swapped₁₃_body : swapped₁₃_fn.BodyOk .none [swapped₁₃_fn, twice₉_fn, next₂_fn] := by
   intro va μ ⟨p₁₁_0, p₁₁_1, hva, hpre⟩
   subst hva
-  simp [swapped₁₃_fn, twice₉_fn, first₆_val, next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [swapped₁₃_fn, twice₉_fn, first₆_val, next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `swapped` meets its contract: every call of `swapped` on arguments that satisfy
@@ -94,7 +94,7 @@ theorem swapped₁₃_correct : swapped₁₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [swapped₁₃_fn, twice₉_fn, next₂_fn] (.letin ⟨15, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.int 255) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨17, "small"⟩ (.binop .mod (.binop .add (.binop .mod (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨15, "small"⟩) (.int 1)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.int 256)) (.int 256)) (.int 256)) (.letin ⟨18, "t"⟩ (.app (.var ⟨9, "twice"⟩) (.int 4)) (.letin ⟨19, "p"⟩ (.record [(.app (.var ⟨2, "next"⟩) (.var ⟨18, "t"⟩)), (.int 3)]) (.letin ⟨20, "s"⟩ (.app (.var ⟨13, "swapped"⟩) (.var ⟨19, "p"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨19, "p"⟩) 0) (.field (.var ⟨19, "p"⟩) 1)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨20, "s"⟩) 0)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))))) (fun _ _ => True) [(⟨13, "swapped"⟩, swapped₁₃_fn.clos), (⟨9, "twice"⟩, twice₉_fn.clos), (⟨6, "first"⟩, first₆_val), (⟨2, "next"⟩, next₂_fn.clos)] μ := by
-  simp [swapped₁₃_fn, twice₉_fn, first₆_val, next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [swapped₁₃_fn, twice₉_fn, first₆_val, next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = {(next t); 3} in (let s = (swapped p) in (let %r = ((let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))` runs without error. -/

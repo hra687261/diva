@@ -25,7 +25,7 @@ def add₃_fn : RecFun where
 theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [add₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [add₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy

@@ -25,7 +25,7 @@ def clampX₁_fn : RecFun where
 theorem clampX₁_body : clampX₁_fn.BodyOk .none [clampX₁_fn] := by
   intro va μ ⟨p₀_0, p₀_1, hva, hpre⟩
   subst hva
-  simp [clampX₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [clampX₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `clampX` meets its contract: every call of `clampX` on arguments that satisfy
@@ -53,7 +53,7 @@ def lowest₈_fn : RecFun where
 theorem lowest₈_body : lowest₈_fn.BodyOk .none [lowest₈_fn, clampX₁_fn] := by
   intro va0 va1 μ ⟨p₃_0, p₃_1, d₄, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [lowest₈_fn, clampX₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [lowest₈_fn, clampX₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `lowest` meets its contract: every call of `lowest` on arguments that satisfy
@@ -80,7 +80,7 @@ def sumOfShifted₁₃_fn : RecFun where
 theorem sumOfShifted₁₃_body : sumOfShifted₁₃_fn.BodyOk .none [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
   intro va μ ⟨hva, hpre⟩
   subst hva
-  simp [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sumOfShifted` meets its contract: every call of `sumOfShifted` on arguments that satisfy
@@ -107,7 +107,7 @@ def next₁₇_fn : RecFun where
 theorem next₁₇_body : next₁₇_fn.BodyOk .none [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
   intro va μ ⟨p₁₅_0, p₁₅_1, hva, hpre⟩
   subst hva
-  simp [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -119,7 +119,7 @@ theorem next₁₇_correct : next₁₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] (.letin ⟨20, "p"⟩ (.record [(.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.int 3)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))), (.int 4)]) (.letin ⟨21, "_"⟩ (.app (.var ⟨1, "clampX"⟩) (.var ⟨20, "p"⟩)) (.letin ⟨22, "_"⟩ (.app (.app (.var ⟨8, "lowest"⟩) (.var ⟨20, "p"⟩)) (.int 2)) (.letin ⟨23, "_"⟩ (.app (.var ⟨17, "next"⟩) (.var ⟨20, "p"⟩)) (.app (.var ⟨13, "sumOfShifted"⟩) .unit))))) (fun _ _ => True) [(⟨17, "next"⟩, next₁₇_fn.clos), (⟨13, "sumOfShifted"⟩, sumOfShifted₁₃_fn.clos), (⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)] μ := by
-  simp [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {(let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); 4} in (let _ = (clampX p) in (let _ = ((lowest p) 2) in (let _ = (next p) in (sumOfShifted ())))))` runs without error. -/

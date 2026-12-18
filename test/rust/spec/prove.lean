@@ -25,7 +25,7 @@ def count₀_fn : RecFun where
 theorem count₀_body : count₀_fn.BodyOk .none [count₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
-  simp [count₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -52,7 +52,7 @@ def sum2₉_fn : RecFun where
 theorem sum2₉_body : sum2₉_fn.BodyOk .none [sum2₉_fn, count₀_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  simp [sum2₉_fn, count₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [sum2₉_fn, count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem sum2₉_correct : sum2₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum2₉_fn, count₀_fn] (.app (.var ⟨9, "sum2"⟩) (.int 3)) (fun _ _ => True) [(⟨9, "sum2"⟩, sum2₉_fn.clos), (⟨0, "count"⟩, count₀_fn.clos)] μ := by
-  simp [sum2₉_fn, count₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [sum2₉_fn, count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(sum2 3)` runs without error. -/

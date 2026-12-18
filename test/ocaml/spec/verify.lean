@@ -25,7 +25,7 @@ def double₂_fn : RecFun where
 theorem double₂_body : double₂_fn.BodyOk .none [double₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [double₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [double₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -52,7 +52,7 @@ def quad₅_fn : RecFun where
 theorem quad₅_body : quad₅_fn.BodyOk .none [quad₅_fn, double₂_fn] := by
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  simp [quad₅_fn, double₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [quad₅_fn, double₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -64,7 +64,7 @@ theorem quad₅_correct : quad₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₅_fn, double₂_fn] (.letin ⟨7, "_"⟩ (.app (.var ⟨5, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨5, "quad"⟩, quad₅_fn.clos), (⟨2, "double"⟩, double₂_fn.clos)] μ := by
-  simp [quad₅_fn, double₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [quad₅_fn, double₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (quad 3) in ())` runs without error. -/

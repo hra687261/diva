@@ -25,7 +25,7 @@ def dec₂_fn : RecFun where
 theorem dec₂_body : dec₂_fn.BodyOk .none [dec₂_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  simp [dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [dec₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
@@ -75,14 +75,14 @@ def odd₅_fn : RecFun where
 theorem even₄_body : even₄_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `odd`. If the proof fails, write one by hand. -/
 theorem odd₅_body : odd₅_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
   intro va μ ⟨n₈, hva, hpre⟩
   subst hva
-  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `even` meets its contract: every call of `even` on arguments that satisfy
@@ -99,7 +99,7 @@ theorem odd₅_correct : odd₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [even₄_fn, odd₅_fn, dec₂_fn] (.app (.var ⟨4, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨4, "even"⟩, even₄_fn.clos), (⟨5, "odd"⟩, odd₅_fn.clos), (⟨2, "dec"⟩, dec₂_fn.clos)] μ := by
-  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(even 4)` runs without error. -/

@@ -25,7 +25,7 @@ def Lib.next₃_fn : RecFun where
 theorem Lib.next₃_body : Lib.next₃_fn.BodyOk .none [Lib.next₃_fn] := by
   intro va μ ⟨x₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
-  simp [Lib.next₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  simp [Lib.next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `Lib.next` meets its contract: every call of `Lib.next` on arguments that satisfy
@@ -55,7 +55,7 @@ def twice₁₂_fn : RecFun where
 theorem twice₁₂_body : twice₁₂_fn.BodyOk .none [twice₁₂_fn, Lib.next₃_fn] := by
   intro va μ ⟨x₁₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
-  simp [twice₁₂_fn, Lib.add₁₀_val, Lib.next₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  simp [twice₁₂_fn, Lib.add₁₀_val, Lib.next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -68,7 +68,7 @@ theorem twice₁₂_correct : twice₁₂_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [twice₁₂_fn, Lib.next₃_fn] (.letin ⟨17, "_"⟩ (.letin ⟨14, "%t4"⟩ (.deref (.var ⟨0, "Lib.total"⟩)) (.letin ⟨15, "%t3"⟩ (.app (.var ⟨12, "twice"⟩) (.int 4)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨15, "%t3"⟩) (.var ⟨14, "%t4"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))) .unit) (fun _ _ => True) [(⟨12, "twice"⟩, twice₁₂_fn.clos), (⟨10, "Lib.add"⟩, Lib.add₁₀_val), (⟨3, "Lib.next"⟩, Lib.next₃_fn.clos), (⟨0, "Lib.total"⟩, (.ref 0))] [[(.int 0)]] := by
-  simp [twice₁₂_fn, Lib.add₁₀_val, Lib.next₃_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [twice₁₂_fn, Lib.add₁₀_val, Lib.next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())` runs without error. -/

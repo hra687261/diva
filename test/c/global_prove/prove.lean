@@ -36,7 +36,7 @@ def tick₅_fn : RecFun where
 theorem tick₅_body : tick₅_fn.BodyOk loopContracts [tick₅_fn] := by
   intro va μ ⟨count₀, total₁, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [tick₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
+  simp [tick₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `tick` meets its contract: every call of `tick` on arguments that satisfy
@@ -63,7 +63,7 @@ def add₁₀_fn : RecFun where
 theorem add₁₀_body : add₁₀_fn.BodyOk loopContracts [add₁₀_fn, tick₅_fn] := by
   intro va μ ⟨v₇, count₀, total₁, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [add₁₀_fn, tick₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
+  simp [add₁₀_fn, tick₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
@@ -90,7 +90,7 @@ def reset₂₁_fn : RecFun where
 theorem reset₂₁_body : reset₂₁_fn.BodyOk loopContracts [reset₂₁_fn, add₁₀_fn, tick₅_fn] := by
   intro va μ ⟨count₀, total₁, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
+  simp [reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_subst_omega
 
 /-- `reset` meets its contract: every call of `reset` on arguments that satisfy
@@ -117,7 +117,7 @@ def twice₂₆_fn : RecFun where
 theorem twice₂₆_body : twice₂₆_fn.BodyOk loopContracts [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn] := by
   intro va μ ⟨count₀, total₁, hg0, hg1, hva, hpre⟩
   subst hva
-  simp [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
+  simp [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0, hg1] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -130,7 +130,7 @@ theorem twice₂₆_correct : twice₂₆_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp loopContracts [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn] (.letin ⟨28, "_"⟩ (.app (.var ⟨5, "tick"⟩) .unit) (.letin ⟨29, "_"⟩ (.app (.var ⟨21, "reset"⟩) .unit) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨0, "count"⟩)) (.deref (.var ⟨1, "total"⟩))) (.letin ⟨30, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (fun _ _ => True) [(⟨26, "twice"⟩, twice₂₆_fn.clos), (⟨21, "reset"⟩, reset₂₁_fn.clos), (⟨10, "add"⟩, add₁₀_fn.clos), (⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))] [[(.int 10)], [(.int 0)]] := by
-  simp [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  simp [twice₂₆_fn, reset₂₁_fn, add₁₀_fn, tick₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (let _ = (reset ()) in (let %r = (!count + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/

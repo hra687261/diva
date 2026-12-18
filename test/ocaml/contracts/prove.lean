@@ -28,7 +28,7 @@ theorem both₂_body : both₂_fn.BodyOk .none [both₂_fn] := by
   subst hva0 hva1
   cases a₀
   cases b₁
-  all_goals simp [both₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  all_goals simp [both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
   all_goals split_omega
 
 /-- `both` meets its contract: every call of `both` on arguments that satisfy
@@ -56,7 +56,7 @@ theorem length₄_body : length₄_fn.BodyOk .none [length₄_fn, both₂_fn] :=
   intro va μ ⟨l₅, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [length₄_fn, both₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  all_goals simp [length₄_fn, both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
   all_goals split_lists
 
 /-- `length` meets its contract: every call of `length` on arguments that satisfy
@@ -84,7 +84,7 @@ theorem has_two₁₅_body : has_two₁₅_fn.BodyOk .none [has_two₁₅_fn, le
   intro va μ ⟨l₁₀, hva, hpre⟩
   subst hva
   cases va
-  all_goals simp [has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  all_goals simp [has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
   all_goals split_lists
 
 /-- `has_two` meets its contract: every call of `has_two` on arguments that satisfy
@@ -96,7 +96,7 @@ theorem has_two₁₅_correct : has_two₁₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [has_two₁₅_fn, length₄_fn, both₂_fn] (.ite (.app (.app (.var ⟨2, "both"⟩) (.bool true)) (.app (.var ⟨15, "has_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin ⟨17, "_"⟩ (.app (.var ⟨4, "length"⟩) (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [(⟨15, "has_two"⟩, has_two₁₅_fn.clos), (⟨4, "length"⟩, length₄_fn.clos), (⟨2, "both"⟩, both₂_fn.clos)] μ := by
-  simp [has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())` runs without error. -/

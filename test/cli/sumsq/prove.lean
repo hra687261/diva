@@ -26,7 +26,7 @@ def sumsq₀_fn : RecFun where
 theorem sumsq₀_body : sumsq₀_fn.BodyOk .none [sumsq₀_fn] := by
   intro va0 va1 μ ⟨n₁, acc₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [sumsq₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [sumsq₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy
@@ -38,7 +38,7 @@ theorem sumsq₀_correct : sumsq₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sumsq₀_fn] (.app (.app (.var ⟨0, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨0, "sumsq"⟩, sumsq₀_fn.clos)] μ := by
-  simp [sumsq₀_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [sumsq₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `((sumsq 10) 0)` runs without error. -/

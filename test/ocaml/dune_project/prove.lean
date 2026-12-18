@@ -25,7 +25,7 @@ def Util.next₂_fn : RecFun where
 theorem Util.next₂_body : Util.next₂_fn.BodyOk .none [Util.next₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  simp [Util.next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  simp [Util.next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
   all_goals split_omega
 
 /-- `Util.next` meets its contract: every call of `Util.next` on arguments that satisfy
@@ -37,7 +37,7 @@ theorem Util.next₂_correct : Util.next₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Util.next₂_fn] (.letin ⟨4, "_"⟩ (.app (.var ⟨2, "Util.next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨2, "Util.next"⟩, Util.next₂_fn.clos)] μ := by
-  simp [Util.next₂_fn, wp, wpList, BinOp.denote, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  simp [Util.next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Util.next 3) in ())` runs without error. -/

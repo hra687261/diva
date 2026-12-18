@@ -39,11 +39,12 @@ def header (inputCtx : Parser.InputContext) :
   return (← imported (HeaderSyntax.imports header), parserState)
 
 /-- The environment and Lean's messages after Lean checks the file `input`, named
-    `fileName`. -/
+    `fileName`. The proofs are checked in parallel, as the command `lean` does. -/
 def elabFile (fileName input : String) : IO (Environment × MessageLog) := do
   let inputCtx := Parser.mkInputContext input fileName
   let (env, parserState) ← header inputCtx
-  let s ← IO.processCommands inputCtx parserState (Command.mkState env {} {})
+  let opts := Elab.async.set {} true
+  let s ← IO.processCommands inputCtx parserState (Command.mkState env {} opts)
   return (s.commandState.env, s.commandState.messages)
 
 /-- `collectAxioms` needs a monad that holds an environment. -/

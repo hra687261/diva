@@ -786,6 +786,30 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     intro Γ K _ hw
     simp [wp] at hw
 
+/-! The cases of `BinOp.denote`, one lemma each. `simp` with `BinOp.denote` itself goes
+through its `match` at each try, which is slow on large proof obligations. -/
+
+section
+variable (x y : Int) (a b : Bool)
+@[simp] theorem BinOp.denote_add : BinOp.add.denote (.int x) (.int y) = .ok (.int (x + y)) := rfl
+@[simp] theorem BinOp.denote_sub : BinOp.sub.denote (.int x) (.int y) = .ok (.int (x - y)) := rfl
+@[simp] theorem BinOp.denote_mul : BinOp.mul.denote (.int x) (.int y) = .ok (.int (x * y)) := rfl
+@[simp] theorem BinOp.denote_div : BinOp.div.denote (.int x) (.int y) =
+    if y = 0 then .err .divZero else .ok (.int (x.tdiv y)) := rfl
+@[simp] theorem BinOp.denote_mod : BinOp.mod.denote (.int x) (.int y) =
+    if y = 0 then .err .divZero else .ok (.int (x.tmod y)) := rfl
+@[simp] theorem BinOp.denote_eq : BinOp.eq.denote (.int x) (.int y) = .ok (.bool (x == y)) := rfl
+@[simp] theorem BinOp.denote_ne : BinOp.ne.denote (.int x) (.int y) = .ok (.bool (x != y)) := rfl
+@[simp] theorem BinOp.denote_lt : BinOp.lt.denote (.int x) (.int y) = .ok (.bool (x < y)) := rfl
+@[simp] theorem BinOp.denote_le : BinOp.le.denote (.int x) (.int y) = .ok (.bool (x ≤ y)) := rfl
+@[simp] theorem BinOp.denote_gt : BinOp.gt.denote (.int x) (.int y) = .ok (.bool (x > y)) := rfl
+@[simp] theorem BinOp.denote_ge : BinOp.ge.denote (.int x) (.int y) = .ok (.bool (x ≥ y)) := rfl
+@[simp] theorem BinOp.denote_eq_bool : BinOp.eq.denote (.bool a) (.bool b) = .ok (.bool (a == b)) := rfl
+@[simp] theorem BinOp.denote_ne_bool : BinOp.ne.denote (.bool a) (.bool b) = .ok (.bool (a != b)) := rfl
+@[simp] theorem BinOp.denote_eq_unit : BinOp.eq.denote .unit .unit = .ok (.bool true) := rfl
+@[simp] theorem BinOp.denote_ne_unit : BinOp.ne.denote .unit .unit = .ok (.bool false) := rfl
+end
+
 /-- `if c then .err k else .ok v` is `.ok w` exactly when `c` is false and `v = w`.
     `BinOp.denote .div` is `if y = 0 then .err .divZero else .ok ...`, so with this
     lemma `simp` turns "the division gives a value" into "the divisor isn't `0`". -/
