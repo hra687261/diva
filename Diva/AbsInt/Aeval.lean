@@ -774,9 +774,12 @@ def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : A
     | none => μ
 
 /-- `μ₁` and `μ₂` after the two branches of an `if`: each current element may be that of
-    either branch. -/
+    either branch. The facts and roots are those that hold after both. -/
 def join (μ₁ μ₂ : AState A) : AState A :=
-  { μ₁ with store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d) }
+  { μ₁ with
+    store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d)
+    rels := Relation.joinAll μ₁.rels μ₂.rels
+    defs := μ₁.defs.filter fun (x, r) => μ₁.defs.lookup x == some r && μ₂.defs.lookup x == some r }
 
 /-- The current elements at the start of the function whose last parameter is `x`: its
     `entries`. -/

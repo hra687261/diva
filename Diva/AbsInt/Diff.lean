@@ -29,6 +29,7 @@ instance : Relation (Diff T D) T Int where
   dst f := f.b
   implies f g := f.a = g.a && f.b = g.b && leq f.d g.d
   merge f g := if f.a = g.a && f.b = g.b then some ⟨f.a, f.b, meet f.d g.d⟩ else none
+  join f g := if f.a = g.a && f.b = g.b then some ⟨f.a, f.b, AbsDomain.join f.d g.d⟩ else none
   -- transitivity: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`
   compose f g := if f.b = g.a then some ⟨f.a, g.b, add f.d g.d⟩ else none
   trivial f := f.a = f.b && leq (const 0) f.d
@@ -46,6 +47,17 @@ instance : Relation (Diff T D) T Int where
       show γ (meet f.d g.d) (v f.a - v f.b)
       rw [← hab.1, ← hab.2] at hg
       exact meet_sound hf hg
+    · cases h
+  join_sound {v f g k} h hfg := by
+    split at h
+    · rename_i hab
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hab
+      cases h
+      show γ (AbsDomain.join f.d g.d) (v f.a - v f.b)
+      rcases hfg with hf | hg
+      · exact join_sound_l hf
+      · rw [← hab.1, ← hab.2] at hg
+        exact join_sound_r hg
     · cases h
   compose_sound {v f g k} h hf hg := by
     split at h

@@ -27,6 +27,9 @@ class Relation (F : Type) (T V : outParam Type) where
   /-- One fact that says what `f` and `g` both say, if there is one, such as the meet of two
       ranges of the same difference. -/
   merge : F → F → Option F
+  /-- One fact that holds when `f` or `g` holds, if there is one, such as the join of two
+      ranges of the same difference. -/
+  join : F → F → Option F
   /-- The fact from `src f` to `dst g`, if `dst f = src g`. -/
   compose : F → F → Option F
   /-- `f` holds whatever the values, such as `x - x ∈ [0, 0]`. -/
@@ -35,6 +38,7 @@ class Relation (F : Type) (T V : outParam Type) where
   empty : F → Bool
   implies_sound : ∀ {v f g}, implies f g = true → holds v f → holds v g
   merge_sound : ∀ {v f g h}, merge f g = some h → holds v f → holds v g → holds v h
+  join_sound : ∀ {v f g h}, join f g = some h → holds v f ∨ holds v g → holds v h
   compose_sound : ∀ {v f g h}, compose f g = some h → holds v f → holds v g → holds v h
   trivial_sound : ∀ {v f}, trivial f = true → holds v f
   empty_sound : ∀ {v f}, empty f = true → ¬ holds v f
@@ -90,6 +94,20 @@ def reach (fs : List F) (s : T) : List F :=
       let added := next.filter fun f => !known.any (implies · f)
       if added.isEmpty then next else go k next added
   go n start start
+
+/-- The facts that hold after one of two branches of an `if`, whose facts are `fs` and `gs`:
+    a fact of `fs` joined with one of `gs`. -/
+def joinAll (fs gs : List F) : List F := fs.filterMap fun f => gs.findSome? (join f ·)
+
+theorem joinAll_sound {v : T → V} {fs gs : List F}
+    (h : (∀ f ∈ fs, holds v f) ∨ (∀ g ∈ gs, holds v g)) : ∀ k ∈ joinAll fs gs, holds v k := by
+  intro k hk
+  obtain ⟨f, hf, hfk⟩ := List.mem_filterMap.mp hk
+  obtain ⟨g, hg, hgk⟩ := List.exists_of_findSome?_eq_some hfk
+  apply join_sound hgk
+  rcases h with hfs | hgs
+  · exact .inl (hfs f hf)
+  · exact .inr (hgs g hg)
 
 /-- The facts `fs` give `q`. -/
 def gives (fs : List F) (q : F) : Bool :=

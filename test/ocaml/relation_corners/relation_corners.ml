@@ -64,7 +64,13 @@ let next t i =
 (* a strict bound on the other side: y > x gives x <= y - 1 *)
 let flip x y =
   if -1000 <= x && x <= 1000 && -1000 <= y && y <= 1000 && y > x then assert (x <= y - 1)
+
+(* a fact from one branch only doesn't hold after the `if` (reported) *)
+let branch x y =
+  (if x > 0 then (assert (x < y); ()) else ());
+  assert (x < y)
 ;;
 chain 1 2 3 4 5; cycle 1 2; tight 1 2; sum 2 5; equal 3 3; join 1 2; shadow (-1);
 antisym 4 4; mixed 0 0; back 0; diseq 1 2; flip 1 2;
+branch 1 2;
 next [| 1; 2 |] 0
