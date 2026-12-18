@@ -29,6 +29,7 @@ import Diva.Cli.Load
 import Diva.Verify.Cert
 import Diva.Verify.Hoare
 import Diva.Verify.Wp
+import Diva.Verify.Formula
 import Diva.Verify.CheckFile
 import Diva.Oracle.ParseProof
 import Diva.Verify.Prove

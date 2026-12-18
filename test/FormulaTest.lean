@@ -1,0 +1,48 @@
+import Diva.Verify.Formula
+
+/-!
+# Formulas of the proof obligations
+
+Each test states what `Formula.denote` gives for a formula, and checks it by `rfl`: Lean
+computes the meaning, with no `simp`.
+-/
+
+open Diva Formula
+
+local notation "vx" => (⟨0, "x"⟩ : Var)
+local notation "vy" => (⟨1, "y"⟩ : Var)
+local notation "vb" => (⟨2, "b"⟩ : Var)
+
+-- an atom on a name given by the environment
+example : (le (.lit 0) (.var vx)).denote { ints := fun _ => 5 } = ((0 : Int) ≤ 5) := rfl
+
+-- a quantifier binds its name: `x + x` reads the `n` of `∀ n`
+example : (allInt vx (le (.lit 0) (.add (.var vx) (.var vx)))).denote {} =
+    ∀ n : Int, 0 ≤ n + n := rfl
+
+-- an inner quantifier on `x` hides the outer one, and `y` stays the outer one
+example : (allInt vx (allInt vy (exInt vx (lt (.var vy) (.var vx))))).denote {} =
+    ∀ _ : Int, ∀ m : Int, ∃ k : Int, m < k := rfl
+
+-- a boolean name, and the connectives
+example : (allBool vb (imp (bvar vb) (or (bvar vb) ff))).denote {} =
+    ∀ b : Bool, b = true → b = true ∨ False := rfl
+
+-- `letP` names `0 ≤ y` once, and each `app` uses it with its own argument
+example : (allInt vx (letP 0 [vy] (le (.lit 0) (.var vy))
+      (and (app 0 [.lit 1]) (app 0 [.mul (.var vx) (.var vx)])))).denote {} =
+    ∀ n : Int, (0 : Int) ≤ 1 ∧ 0 ≤ n * n := rfl
+
+-- the body of `letP` sees the names of the place of `letP`, here `x`
+example : (allInt vx (letP 0 [vy] (lt (.var vx) (.var vy))
+      (app 0 [.add (.var vx) (.lit 1)]))).denote {} =
+    ∀ n : Int, n < n + 1 := rfl
+
+-- `div` and `mod` round toward zero, as `BinOp.denote` does
+example : (eq (.div (.lit (-7)) (.lit 2)) (.lit (-3))).denote {} := rfl
+example : (eq (.mod (.lit (-7)) (.lit 2)) (.lit (-1))).denote {} := rfl
+
+-- a formula with its proof: the meaning is a plain `Prop`, for `omega`
+example : (allInt vx (imp (lt (.lit 0) (.var vx)) (le (.lit 1) (.var vx)))).denote {} := by
+  show ∀ n : Int, 0 < n → 1 ≤ n
+  omega
