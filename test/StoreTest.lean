@@ -30,7 +30,7 @@ proved yet: `analyze` says so when only this analysis shows that a program can't
   [Report.unprovedSafe]
 -- `a.(2) <- a.(2) + 3` reads `0`, so `!0` doesn't grow with each write
 #guard (hints "let a = Array.make 4 0 in a.(2) <- a.(2) + 3; a.(2)").out ==
-  ["!0 : [0, 3]", "!0.length : 4"]
+  ["!0 : 0 ∪ 3", "!0.length : 4"]
 
 -- a parameter knows the sites of its arrays: here two sites, of lengths 3 and 1
 #guard (analyze "let f a = a.(0) in f (Array.make 3 1) + f (Array.make 1 2)").out ==

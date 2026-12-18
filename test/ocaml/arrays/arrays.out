@@ -22,10 +22,10 @@ $ diva ocaml opt arrays.ml
 [exit 0]
 
 $ diva ocaml hints arrays.ml
-!0 : [2, 8]
+!0 : 2 ∪ 4 ∪ 8
 !0.length : 3
 t#10 : array !0
-!1 : [0, 4611686018427387903]
+!1 : 0 ∪ [2, 4611686018427387903]
 i#16 : [0, 3]
 $%for#15 : ()
 t#23 : array !2

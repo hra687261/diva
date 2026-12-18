@@ -16,14 +16,17 @@ open AbsInt AbsDomain NumDomain
 
 variable {A : Type} [NumDomain A]
 
+/-- The integers from `lo` to `hi`. A join of `lo` and `hi` could leave out those between. -/
+def rangeOf (lo hi : Int) : A := meet (assumeLe (const lo) top).2 (assumeLe top (const hi)).1
+
 /-- The values of the type `t`. -/
 partial def flat [Inhabited A] : Ty → Flat A
   -- a ref given by other code: any value, because the analysis describes a ref by the
   -- place of the program that creates it (see `withEntries`)
   | .ref _ => Flat.top
   | .int => Flat.ofInt AbsDomain.top
-  | .range lo hi => Flat.ofInt (AbsDomain.join (const lo) (const hi))
-  | .machine t => Flat.ofInt (AbsDomain.join (const t.min) (const t.max))
+  | .range lo hi => Flat.ofInt (rangeOf lo hi)
+  | .machine t => Flat.ofInt (rangeOf t.min t.max)
   | .bool => Flat.bools true true
   | .unit => Flat.unitV
   | .ctor => Flat.ctorV

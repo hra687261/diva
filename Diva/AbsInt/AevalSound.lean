@@ -168,6 +168,40 @@ theorem narrowNe_bound {σ' : AEnv A} {l r : Expr} (hb : σ.Bound ρ)
     cases h
     exact hb
 
+theorem lookup_join (σ₁ σ₂ : AEnv A) (x : Var) :
+    (σ₁.join σ₂).lookup x = (σ₁.lookup x).map (·.join (σ₂.get x)) := by
+  induction σ₁ with
+  | nil => rfl
+  | cons p σ₁ ih =>
+    obtain ⟨y, a⟩ := p
+    by_cases hxy : x = y
+    · subst hxy
+      simp [join, List.lookup]
+    · have hb : (x == y) = false := beq_false_of_ne hxy
+      simp only [join, List.map_cons, List.lookup, hb] at ih ⊢
+      exact ih
+
+theorem join_bound {σ₁ σ₂ : AEnv A} (hb : σ₁.Bound ρ) : (σ₁.join σ₂).Bound ρ := by
+  intro x hx
+  rw [lookup_join, Option.isSome_map] at hx
+  exact hb x hx
+
+theorem joinOpt_bound {o₁ o₂ : Option (AEnv A)} {σ' : AEnv A}
+    (h₁ : ∀ σ₁, o₁ = some σ₁ → σ₁.Bound ρ) (h₂ : ∀ σ₂, o₂ = some σ₂ → σ₂.Bound ρ)
+    (h : joinOpt o₁ o₂ = some σ') : σ'.Bound ρ := by
+  cases o₁ with
+  | some σ₁ =>
+    cases o₂ with
+    | some σ₂ =>
+      simp only [joinOpt, Option.some.injEq] at h
+      subst h
+      exact join_bound (h₁ _ rfl)
+    | none =>
+      simp only [joinOpt, Option.some.injEq] at h
+      subst h
+      exact h₁ _ rfl
+  | none => exact h₂ _ h
+
 /-- Narrowing doesn't add variables. -/
 theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     (h : σ.assume c b = some σ') : σ'.Bound ρ := by
@@ -190,25 +224,14 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     all_goals
       cases h
       exact hb
-  -- `a && b` true, or `a || b` false: narrowed by `a`, then by the other side
+  -- `if a then t else e`: narrowed by `a`, then by `t` or `e`, on each way
   case ite a t e iha iht ihe =>
-    cases b
-    case true =>
-      by_cases he : e = .bool false
-      · simp only [assume, he, ↓reduceIte, Option.bind_eq_some_iff] at h
-        obtain ⟨σ1, h1, h2⟩ := h
-        exact iht (iha hb h1) h2
-      · simp only [assume, he, ↓reduceIte] at h
-        cases h
-        exact hb
-    case false =>
-      by_cases ht : t = .bool true
-      · simp only [assume, ht, ↓reduceIte, Option.bind_eq_some_iff] at h
-        obtain ⟨σ1, h1, h2⟩ := h
-        exact ihe (iha hb h1) h2
-      · simp only [assume, ht, ↓reduceIte] at h
-        cases h
-        exact hb
+    simp only [assume] at h
+    refine joinOpt_bound (fun σ₁ h₁ => ?_) (fun σ₁ h₁ => ?_) h
+    · obtain ⟨σ₀, h₀, h₁⟩ := Option.bind_eq_some_iff.mp h₁
+      exact iht (iha hb h₀) h₁
+    · obtain ⟨σ₀, h₀, h₁⟩ := Option.bind_eq_some_iff.mp h₁
+      exact ihe (iha hb h₀) h₁
   -- a literal: `σ` itself, or `none`
   case bool c =>
     simp only [assume] at h
@@ -220,6 +243,41 @@ theorem assume_bound {σ' : AEnv A} {c : Expr} {b : Bool} (hb : σ.Bound ρ)
     simp only [assume] at h
     cases h
     exact hb
+
+theorem join_describes_l {σ₁ σ₂ : AEnv A} (h : σ₁.Describes ρ) : (σ₁.join σ₂).Describes ρ := by
+  intro x v hv
+  have hx := h x v hv
+  unfold AEnv.get at hx ⊢
+  rw [lookup_join]
+  cases hl : σ₁.lookup x
+  · exact AVal.mem_top _
+  · simp only [hl, Option.getD_some] at hx
+    exact AVal.mem_join_l hx
+
+theorem join_describes_r {σ₁ σ₂ : AEnv A} (h : σ₂.Describes ρ) : (σ₁.join σ₂).Describes ρ := by
+  intro x v hv
+  have hx := h x v hv
+  show (((σ₁.join σ₂).lookup x).getD AVal.top).mem v
+  rw [lookup_join]
+  cases σ₁.lookup x
+  · exact AVal.mem_top _
+  · exact AVal.mem_join_r hx
+
+/-- The first way was taken, with an environment that describes `ρ`. -/
+theorem joinOpt_describes_l {o₁ o₂ : Option (AEnv A)} {σ₁ : AEnv A} (h : σ₁.Describes ρ)
+    (h₁ : o₁ = some σ₁) : ∃ σ', joinOpt o₁ o₂ = some σ' ∧ σ'.Describes ρ := by
+  subst h₁
+  cases o₂
+  · exact ⟨σ₁, rfl, h⟩
+  · exact ⟨_, rfl, join_describes_l h⟩
+
+/-- The second way was taken, with an environment that describes `ρ`. -/
+theorem joinOpt_describes_r {o₁ o₂ : Option (AEnv A)} {σ₂ : AEnv A} (h : σ₂.Describes ρ)
+    (h₂ : o₂ = some σ₂) : ∃ σ', joinOpt o₁ o₂ = some σ' ∧ σ'.Describes ρ := by
+  subst h₂
+  cases o₁
+  · exact ⟨σ₂, rfl, h⟩
+  · exact ⟨_, rfl, join_describes_r h⟩
 
 theorem atom_sound {e : Expr} {μ μ' : Store} {v : Value} (hσ : σ.Describes ρ)
     (h : Eval ρ μ e (.ok v) μ') : (σ.atom e).mem v := by
@@ -373,11 +431,43 @@ theorem intConst_eval {e : Expr} {k : Int} {μ μ' : Store} {v : Value}
   all_goals simp [intConst] at hk
 
 omit [NumDomain A] in
+/-- If `e` gives `v`, `unchecked e` gives `v` too. -/
+theorem unchecked_eval {e : Expr} {v : Value} {μ μ' : Store}
+    (h : Eval ρ μ e (.ok v) μ') : ∃ μ₁ μ₂, Eval ρ μ₁ (unchecked e) (.ok v) μ₂ := by
+  unfold unchecked
+  split
+  next y e1 z c w =>
+    split
+    next hc =>
+      obtain ⟨rfl, hzy⟩ := hc
+      -- `e` is `let w = e1 in let z = assert c in w`: `w` is the value of `e1`
+      generalize hres : Outcome.ok v = res at h
+      cases h with
+      | letinErr _ => cases hres
+      | letin h1 h2 =>
+        cases h2 with
+        | letinErr _ => cases hres
+        | letin _ h3 =>
+          cases h3 with
+          | varErr _ => cases hres
+          | var hl =>
+            cases hres
+            have hwz : (w == z) = false := beq_false_of_ne (Ne.symm hzy)
+            simp only [List.lookup, hwz, beq_self_eq_true, Option.some.injEq] at hl
+            subst hl
+            exact ⟨_, _, h1⟩
+    next => exact ⟨_, _, h⟩
+  next => exact ⟨_, _, h⟩
+
+omit [NumDomain A] in
 /-- If `e` gives `n`, the expression of `withOffset e` gives `n` minus the offset. -/
 theorem withOffset_eval {e : Expr} {n : Int} {μ μ' : Store}
     (h : Eval ρ μ e (.ok (.int n)) μ') :
     ∃ μ₁ μ₂, Eval ρ μ₁ (withOffset e).1 (.ok (.int (n - (withOffset e).2))) μ₂ := by
+  obtain ⟨μ, μ', h⟩ := unchecked_eval h
   unfold withOffset
+  dsimp only
+  generalize unchecked e = e at h ⊢
   split
   next k hk =>
     cases intConst_eval hk h
@@ -617,30 +707,18 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
       case ge.true  => exact refineLe_sound hσ hr hl hres
       case ge.false => exact refineLt_sound hσ hl hr (by omega)
     | _ => cases hres
-  -- `a && b` true, or `a || b` false: narrowed by `a`, then by the other side, which ran
-  -- after `a`
+  -- `if a then t else e`: the way that ran, `t` or `e` after `a`, gives an environment
   case ite a t e iha iht ihe =>
-    cases b
-    case true =>
-      by_cases he : e = .bool false
-      · subst he
-        cases h with
-        | ifT ha ht =>
-          obtain ⟨σ1, h1, d1⟩ := iha hσ ha
-          obtain ⟨σ2, h2, d2⟩ := iht d1 ht
-          exact ⟨σ2, by simp only [assume, ↓reduceIte, h1, Option.bind_some, h2], d2⟩
-        | ifF _ he => cases he
-      · exact ⟨σ, by simp only [assume, he, ↓reduceIte], hσ⟩
-    case false =>
-      by_cases ht : t = .bool true
-      · subst ht
-        cases h with
-        | ifT _ ht => cases ht
-        | ifF ha he =>
-          obtain ⟨σ1, h1, d1⟩ := iha hσ ha
-          obtain ⟨σ2, h2, d2⟩ := ihe d1 he
-          exact ⟨σ2, by simp only [assume, ↓reduceIte, h1, Option.bind_some, h2], d2⟩
-      · exact ⟨σ, by simp only [assume, ht, ↓reduceIte], hσ⟩
+    simp only [assume]
+    cases h with
+    | ifT ha ht =>
+      obtain ⟨σ1, h1, d1⟩ := iha hσ ha
+      obtain ⟨σ2, h2, d2⟩ := iht d1 ht
+      exact AEnv.joinOpt_describes_l d2 (by simp only [h1, Option.bind_some, h2])
+    | ifF ha he =>
+      obtain ⟨σ1, h1, d1⟩ := iha hσ ha
+      obtain ⟨σ2, h2, d2⟩ := ihe d1 he
+      exact AEnv.joinOpt_describes_r d2 (by simp only [h1, Option.bind_some, h2])
   -- a literal gives itself
   case bool c =>
     cases h

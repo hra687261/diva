@@ -7,9 +7,10 @@ An `ItvUnion` is an interval, its `hull`, with holes, its `gaps`. It describes t
 of the hull that are in no gap. After `x ≠ 0`, `x` is `[-∞, -1] ∪ [1, +∞]`: the hull
 `[-∞, +∞]` with the gap `[0, 0]`.
 
-Gaps come only from `assumeNe` and `meet`. `join` and `widen` keep a gap of one side
-only if no integer of the other side is in it, so they add no gaps. `widen` keeps only
-gaps of its first side, so a chain of widenings ends. Arithmetic uses the hulls.
+Gaps come from `assumeNe`, `meet`, and `join` of two intervals apart: `x < 0 || x > 10`
+gives `[-∞, -1] ∪ [11, +∞]`. `join` and `widen` keep a gap of one side only if no integer of
+the other side is in it. `widen` adds no gaps and keeps only gaps of its first side, so a
+chain of widenings ends. Arithmetic uses the hulls.
 -/
 
 namespace Diva.AbsInt
@@ -76,10 +77,18 @@ def asConst (u : ItvUnion) : Option Int := u.hull.asConst
 /-- Inclusion: the hull of `a` is in that of `b`, and no integer of `a` is in a gap of `b`. -/
 def leq (a b : ItvUnion) : Bool := a.hull.leq b.hull && b.gaps.all (outside a)
 
-/-- The gaps of `a` and of `b` that hold no integer of the other side. -/
+/-- The integers after the end of `a` and before the start of `b`, as a gap, if there are any. -/
+def between (a b : Itv) : List (Int × Int) :=
+  match a, b with
+  | .range _ (fin hi), .range (fin lo) _ => if hi + 1 < lo then [(hi + 1, lo - 1)] else []
+  | _, _ => []
+
+/-- The gaps of `a` and of `b` that hold no integer of the other side, and the integers
+    between the two hulls if they are apart: `[0, 2] ⊔ [8, 9]` has the gap `[3, 7]`. -/
 def join (a b : ItvUnion) : ItvUnion :=
   ⟨a.hull.join b.hull,
-   a.gaps.filter (outside b) ++ b.gaps.filter fun g => outside a g && !a.gaps.contains g⟩
+   (a.gaps.filter (outside b) ++ b.gaps.filter fun g => outside a g && !a.gaps.contains g) ++
+     (between a.hull b.hull ++ between b.hull a.hull)⟩
 
 def meet (a b : ItvUnion) : ItvUnion := norm ⟨a.hull.meet b.hull, a.gaps ++ b.gaps⟩
 
@@ -253,22 +262,61 @@ theorem mem_leq {a b : ItvUnion} {n : Int} (h : a.mem n) (hl : a.leq b = true) :
   intro g hg
   exact outside_sound (hl.2 g hg) h
 
+/-- An integer of `a` or of `b` is in no gap between them. -/
+theorem between_sound {a b : Itv} {n : Int} (h : a.mem n ∨ b.mem n) :
+    ∀ g ∈ between a b, inGap n g = false := by
+  intro g hg
+  unfold between at hg
+  split at hg
+  next hi lo =>
+    split at hg
+    next =>
+      simp only [List.mem_singleton] at hg
+      subst hg
+      apply not_inGap.mpr
+      cases h
+      case inl ha =>
+        simp only [Itv.mem, Bound.fin_le_fin] at ha
+        omega
+      case inr hb =>
+        simp only [Itv.mem, Bound.fin_le_fin] at hb
+        omega
+    next => cases hg
+  next => cases hg
+
+theorem between_both {a b : Itv} {n : Int} (h : a.mem n ∨ b.mem n) :
+    ∀ g ∈ between a b ++ between b a, inGap n g = false := by
+  intro g hg
+  cases List.mem_append.mp hg
+  case inl hg => exact between_sound h g hg
+  case inr hg => exact between_sound h.symm g hg
+
 theorem mem_join_l {a b : ItvUnion} {n : Int} (h : a.mem n) : (a.join b).mem n := by
   refine ⟨Itv.mem_join_l h.1, ?_⟩
   intro g hg
   cases List.mem_append.mp hg
-  case inl ha => exact h.2 g (List.mem_filter.mp ha).1
-  case inr hb =>
-    have ho := (List.mem_filter.mp hb).2
-    simp only [Bool.and_eq_true] at ho
-    exact outside_sound ho.1 h
+  -- the gaps between the hulls
+  case inr hb => exact between_both (Or.inl h.1) g hb
+  -- the gaps of `a` and `b`
+  case inl hg =>
+    cases List.mem_append.mp hg
+    case inl ha => exact h.2 g (List.mem_filter.mp ha).1
+    case inr hb =>
+      have ho := (List.mem_filter.mp hb).2
+      simp only [Bool.and_eq_true] at ho
+      exact outside_sound ho.1 h
 
 theorem mem_join_r {a b : ItvUnion} {n : Int} (h : b.mem n) : (a.join b).mem n := by
   refine ⟨Itv.mem_join_r h.1, ?_⟩
   intro g hg
   cases List.mem_append.mp hg
-  case inl ha => exact outside_sound (List.mem_filter.mp ha).2 h
-  case inr hb => exact h.2 g (List.mem_filter.mp hb).1
+  -- the gaps between the hulls
+  case inr hb => exact between_both (Or.inr h.1) g hb
+  -- the gaps of `a` and `b`
+  case inl hg =>
+    cases List.mem_append.mp hg
+    case inl ha => exact outside_sound (List.mem_filter.mp ha).2 h
+    case inr hb => exact h.2 g (List.mem_filter.mp hb).1
 
 theorem mem_meet {a b : ItvUnion} {n : Int} (ha : a.mem n) (hb : b.mem n) : (a.meet b).mem n := by
   apply mem_norm

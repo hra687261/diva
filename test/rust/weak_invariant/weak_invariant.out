@@ -16,10 +16,10 @@ $ diva rust opt weak_invariant.rs
 
 $ diva rust hints weak_invariant.rs
 n#0 : 5
-s#2 : [0, 2147483647]
+s#2 : 0 ∪ [2, 2147483647]
 i#7 : [0, 5]
 $%loop#6 : [0, 2147483647]
-s#8 : [0, 2147483647]
+s#8 : 0 ∪ [2, 2147483647]
 [exit 0]
 
 $ diva rust cert --check weak_invariant.rs

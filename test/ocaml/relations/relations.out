@@ -14,7 +14,7 @@ $ diva ocaml hints relations.ml
 n#0 : 3
 n#0 : 7
 !0 : [0, 12]
-!0.length : [3, 7]
+!0.length : 3 ∪ 7
 t#2 : array !0
 i#7 : [0, 7]
 $%for#6 : ()

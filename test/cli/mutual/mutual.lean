@@ -10,7 +10,7 @@ def program : Diva.Expr :=
 
 /-- The hints of the analysis. The kernel checks them again. -/
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
-  (.param ⟨2, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 10))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨2, "n"⟩, { int := ⟨(.range (.fin 0) (.fin 10)), [(9, 9)]⟩, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.result ⟨0, "even"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.param ⟨3, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 9))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.result ⟨1, "odd"⟩, { int := (.ofItv .bot), tt := true, ff := true, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]

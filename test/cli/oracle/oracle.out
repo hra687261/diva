@@ -11,7 +11,7 @@ $ diva opt oracle.ml
 [exit 0]
 
 $ diva hints oracle.ml
-n#1 : [0, 12]
+n#1 : 0 ∪ [3, 12]
 $f#0 : [10, +∞]
 [exit 0]
 

@@ -53,9 +53,18 @@ def intConst : Expr → Option Int
     | _, _ => none
   | _ => none
 
+/-- `e` without the overflow check around it: `let r = e1 in let _ = assert c in r` gives
+    the value of `e1`. -/
+def unchecked (e : Expr) : Expr :=
+  match e with
+  | .letin y e1 (.letin z (.assert _) (.var w)) => if w = y ∧ z ≠ y then e1 else e
+  | _ => e
+
 /-- `e` as `x + k`: a constant expression gives `(.int k, 0)`, `x + k` and `k + x` give
-    `(x, k)`, `x - k` gives `(x, -k)`, and any other `e` gives `(e, 0)`. -/
+    `(x, k)`, `x - k` gives `(x, -k)`, and any other `e` gives `(e, 0)`. The overflow check
+    around `e` is left out (`unchecked`). -/
 def withOffset (e : Expr) : Expr × Int :=
+  let e := unchecked e
   match intConst e, e with
   | some k, _ => (.int k, 0)
   | none, .binop .add a b =>
@@ -151,6 +160,15 @@ def narrowNe (σ : AEnv A) (l r : Expr) : Option (AEnv A) :=
     else none
   else some σ
 
+/-- Each variable of `σ₁`, with its values in `σ₁` or in `σ₂`. -/
+def join (σ₁ σ₂ : AEnv A) : AEnv A := σ₁.map fun (x, a) => (x, a.join (σ₂.get x))
+
+/-- `σ₁` or `σ₂`, the environments of the ways that may be taken (`none`: can't be taken). -/
+def joinOpt : Option (AEnv A) → Option (AEnv A) → Option (AEnv A)
+  | some σ₁, some σ₂ => some (σ₁.join σ₂)
+  | some σ₁, none => some σ₁
+  | none, o => o
+
 /-- `σ` narrowed by `c` evaluating to `b`, or `none` if it can't. -/
 def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | .binop .eq l r, true  => σ.refineEq l r
@@ -165,12 +183,10 @@ def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | .binop .gt l r, false => σ.refineLe l r
   | .binop .ge l r, true  => σ.refineLe r l
   | .binop .ge l r, false => σ.refineLt l r
-  -- `a && b` (`if a then b else false`) is true: both are. `a || b` (`if a then true else
-  -- b`) is false: both are.
-  | .ite a t e, true =>
-    if e = .bool false then (σ.assume a true).bind (·.assume t true) else some σ
-  | .ite a t e, false =>
-    if t = .bool true then (σ.assume a false).bind (·.assume e false) else some σ
+  -- `if a then t else e` is `b`: `a` is true and `t` is `b`, or `a` is false and `e` is `b`.
+  -- So `a || b` true gives `x < 0` or `x > 10`, with a gap between.
+  | .ite a t e, b =>
+    joinOpt ((σ.assume a true).bind (·.assume t b)) ((σ.assume a false).bind (·.assume e b))
   -- a literal: `none` if it isn't `b`, so the code after `assert false` never runs
   | .bool c, b => if c == b then some σ else none
   | _, _ => some σ

@@ -45,10 +45,11 @@ private def notZero : ItvUnion := (ItvUnion.assumeNe ItvUnion.top (.const 0)).1
 #guard toString (ItvUnion.assumeNe (iu 0 0) (.const 0)).1          = "⊥"
 -- the gap stays after a join with values outside it, and goes with values in it
 #guard toString (notZero.join (iu 5 7))                          = "[-∞, -1] ∪ [1, +∞]"
-#guard toString ((iu (-5) 5).meet notZero |>.join (iu 8 9))     = "[-5, -1] ∪ [1, 9]"
+#guard toString ((iu (-5) 5).meet notZero |>.join (iu 8 9))     = "[-5, -1] ∪ [1, 5] ∪ [8, 9]"
 #guard toString (notZero.join (iu (-1) 1))                       = "[-∞, +∞]"
--- a join without gaps gives the hull, as for intervals
-#guard toString ((ItvUnion.const 1).join (.const 3))               = "[1, 3]"
+-- a join of two intervals apart leaves out the integers between them
+#guard toString ((ItvUnion.const 1).join (.const 3))               = "1 ∪ 3"
+#guard toString ((iu 1 2).join (iu 3 4))                           = "[1, 4]"
 -- `widen` keeps the gaps of its first side that hold no value of the second side
 #guard toString (((iu (-5) 5).meet notZero).widen (iu 0 10 |>.meet notZero)) = "[-5, -1] ∪ [1, +∞]"
 #guard toString ((iu 1 3).widen ((iu (-5) 5).meet notZero))      = "[-∞, +∞]"

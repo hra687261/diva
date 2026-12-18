@@ -15,7 +15,7 @@ $ diva rust opt mutual.rs
 [exit 0]
 
 $ diva rust hints mutual.rs
-n#2 : [0, 4]
+n#2 : [0, 2] ∪ 4
 $ping#0 : [0, 1]
 n#5 : [0, 3]
 $pong#1 : [0, 1]

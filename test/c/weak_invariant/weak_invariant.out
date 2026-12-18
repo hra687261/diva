@@ -13,10 +13,10 @@ $ diva c opt weak_invariant.c
 $ diva c hints weak_invariant.c
 n#0 : 5
 i#3 : 5
-s#4 : [0, 2147483647]
+s#4 : 0 ∪ [2, 2147483647]
 i#7 : [0, 5]
 $%loop#6 : [0, 2147483647]
-s#8 : [0, 2147483647]
+s#8 : 0 ∪ [2, 2147483647]
 [exit 0]
 
 $ diva c cert --check weak_invariant.c
