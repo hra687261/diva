@@ -1162,14 +1162,8 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      if ext then
-        -- the value and the state after `e1` (`aevalStoreM`)
-        let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
-        let v := match v with
-          | some v => v
-          | none => aevalM opt ext H μ₁ σ e1
-        aevalM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
-      else aevalM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+      aevalM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+        ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
     -- the summaries for the precondition `P` of `x`: the body, analyzed with `x` in `P`
@@ -1310,14 +1304,8 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     mayFailM opt ext H μ₁ σ e1 ||
       match σ.afterAssert e1 with
       | some σ' =>
-        if ext then
-          -- the value and the state after `e1` (`aevalStoreM`)
-          let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
-          let v := match v with
-            | some v => v
-            | none => aevalM opt ext H μ₁ σ e1
-          mayFailM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
-        else mayFailM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+        mayFailM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+          ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
       | none => false
   | .app f a =>
     mayFailM opt ext H μ σ f || mayFailM opt ext H μ σ a ||
@@ -1458,14 +1446,8 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     (raisesM opt ext H μ₁ σ e1).join
       (match σ.afterAssert e1 with
        | some σ' =>
-         if ext then
-           -- the value and the state after `e1` (`aevalStoreM`)
-           let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
-           let v := match v with
-             | some v => v
-             | none => aevalM opt ext H μ₁ σ e1
-           raisesM opt ext H ((μ₂.guard ext e2).bindLet x e1) ((x, v) :: σ') e2
-         else raisesM opt ext H μ ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
+         raisesM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
        | none => Flat.bot)
   | .letrec f x b e2 =>
     -- `f` as in `aevalM`
@@ -1504,11 +1486,18 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
       (if ac.ff then ((μ.branch opt ext H c false σ).map (raisesM opt ext H (μ.assumeRel ext c false) · e)).getD Flat.bot
        else Flat.bot)
   | .matchList s n x xs c =>
+    -- the branches as in `aevalM`
     let vs := aevalM opt ext H μ σ s
+    if ext then
+      ((raisesM opt ext H μ σ s).join
+        (if vs.mayBeNilI then raisesM opt ext H μ σ n else Flat.bot)).join
+        (if vs.headsI.leq Flat.bot then Flat.bot
+         else raisesM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+    else
     ((raisesM opt ext H μ σ s).join
-      (if vs.mayBeNilI then raisesM opt ext H μ σ n else Flat.bot)).join
-      (if vs.headsI.leq Flat.bot then Flat.bot
-       else raisesM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+      (if vs.mayBeNil then raisesM opt ext H μ σ n else Flat.bot)).join
+      (if vs.heads.leq Flat.bot then Flat.bot
+       else raisesM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
   | .tryw a k h =>
     -- the exceptions of `h`, called on those of `a`
     let ea := raisesM opt ext H μ σ a
@@ -1529,85 +1518,63 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
 
 /-- The state after `e`: the current elements of the arrays (only with `ext`, see
     `AState.read`). Without them where `e` may change the store in other ways than
-    `let`, `if`, `a.(i) <- v` and `Array.make`. With the state, the value of `e` if it is a
-    `let` or an `if`, else none: `e1` in `let x = e1 in e2` is then analyzed once, not once
-    for its value and once for its state at each `let` it is in. -/
-def aevalStoreM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
-    Expr → Option (AVal A) × AState A
+    `let`, `if`, `a.(i) <- v` and `Array.make`. -/
+def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
   | .letin x e1 e2 =>
     -- the state as in `aevalM`
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      let (v, μ₂) := aevalStoreM opt ext H μ₁ σ e1
-      let v := match v with
-        | some v => v
-        | none => aevalM opt ext H μ₁ σ e1
-      let μ₂ := (μ₂.guard ext e2).bindLet x e1
-      let σ₂ := (x, v) :: σ'
-      match aevalStoreM opt ext H μ₂ σ₂ e2 with
-      | (some v, μ₃) => (some v, μ₃)
-      | (none, μ₃) => (some (aevalM opt ext H μ₂ σ₂ e2), μ₃)
+      storeM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+        ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     -- `e1` fails, so the code after it never runs: any state will do
-    | none => (some AVal.bot, μ)
+    | none => μ
   | .ite c t e =>
-    -- the branches that can be taken, as in `aevalM`
-    let ac := aevalM opt ext H μ σ c
-    let μt := μ.assumeRel ext c true
-    let μe := μ.assumeRel ext c false
-    let ht := if ac.tt then (μ.branch opt ext H c true σ).map fun σ =>
-        match aevalStoreM opt ext H μt σ t with
-        | (some v, μ') => (v, μ')
-        | (none, μ') => (aevalM opt ext H μt σ t, μ')
-      else none
-    let he := if ac.ff then (μ.branch opt ext H c false σ).map fun σ =>
-        match aevalStoreM opt ext H μe σ e with
-        | (some v, μ') => (v, μ')
-        | (none, μ') => (aevalM opt ext H μe σ e, μ')
-      else none
-    let μ' :=
-      if !c.pure then μ.forget
-      else
-        match ht, he with
-        | some (_, μ₁), some (_, μ₂) => μ₁.join μ₂
-        | some (_, μ₁), none => μ₁
-        | none, some (_, μ₂) => μ₂
-        -- no branch runs: any state will do
-        | none, none => μ
-    (some (joinOpt (ht.map (·.1)) (he.map (·.1))), μ')
+    if !c.pure then μ.forget
+    else
+      -- the branches that can be taken, as in `aevalM`
+      let ac := aevalM opt ext H μ σ c
+      let ht := if ac.tt then (μ.branch opt ext H c true σ).map (storeM opt ext H (μ.assumeRel ext c true) · t) else none
+      let he := if ac.ff then (μ.branch opt ext H c false σ).map (storeM opt ext H (μ.assumeRel ext c false) · e) else none
+      match ht, he with
+      | some μ₁, some μ₂ => μ₁.join μ₂
+      | some μ₁, none => μ₁
+      | none, some μ₂ => μ₂
+      -- no branch runs: any state will do
+      | none, none => μ
   -- a call of a function of `fns`, with arguments in its preconditions: its `exits`
   | .app f a =>
-    (none, match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
-      | some fn, p :: ps =>
-        if ext && (Expr.app f a).spine.2.all Expr.pure &&
-            (aevalM opt ext H μ σ a).within (H.anyParam p) && argsFitM opt ext H μ σ ps f
-        then μ.afterCall fn.last
-        else μ.forget
-      | _, _ => μ.forget)
+    match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
+    | some fn, p :: ps =>
+      if ext && (Expr.app f a).spine.2.all Expr.pure &&
+          (aevalM opt ext H μ σ a).within (H.anyParam p) && argsFitM opt ext H μ σ ps f
+      then μ.afterCall fn.last
+      else μ.forget
+    | _, _ => μ.forget
   -- a function of `fns`: the state at the end of its last body gives its `exits`
   | .lam y b =>
-    (none, match (lamParams (.lam y b)).getLast? with
-      | some x =>
-        if ext && μ.fns.any (·.2.last == x) then
-          let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-          let μe := if b.isLam then exitM opt ext H μ σb b else (aevalStoreM opt ext H (μ.body ext y b) σb b).2
-          μ.withExits μe x (.lam y b)
-        else μ
-      | none => μ)
+    match (lamParams (.lam y b)).getLast? with
+    | some x =>
+      if ext && μ.fns.any (·.2.last == x) then
+        let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
+        let μe := if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
+        μ.withExits μe x (.lam y b)
+      else μ
+    | none => μ
   | .set a i v =>
-    (none, if a.pure && i.pure && v.pure then
-        μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
-      else μ.forget)
+    if a.pure && i.pure && v.pure then
+      μ.write (aevalM opt ext H μ σ a).arrs i (aevalM opt ext H μ σ i).int (aevalM opt ext H μ σ v).flat
+    else μ.forget
   | .alloc s n v =>
-    (none, if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget)
-  | e => (none, if e.pure then μ else μ.forget)
+    if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget
+  | e => if e.pure then μ else μ.forget
 
 /-- The state at the end of the last body of the `fun`s that `e` starts with, each parameter in
     its preconditions (`AState.exits`). -/
 def exitM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
   | .lam y b =>
     let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-    if b.isLam then exitM opt ext H μ σb b else (aevalStoreM opt ext H (μ.body ext y b) σb b).2
+    if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
   | _ => μ
 
 /-- Each argument of the call `e` is in the preconditions of its parameter. `ps` are the
@@ -1686,12 +1653,501 @@ def raisesAfterM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (�
 
 end
 
-/-- The value of `e` and the state after it (`aevalStoreM`). -/
+/-! ## The analysis in one pass
+
+`aevalM`, `mayFailM`, `raisesM` and `storeM` each analyze the parts of an expression again.
+So the body of a `fun` in a `fun` is analyzed many times: three times per `fun`, and more
+for a `let rec`. `runM` gives the four results in one pass. It is equal to them (`runM_eq`),
+and the compiled code uses it in their place (`@[csimp]`). The proofs use the four functions.
+-/
+
+/-- What the analysis gives for an expression: its value (`aevalM`), whether it may fail
+    (`mayFailM`), its exceptions (`raisesM`), and the state after it (`storeM`). -/
+structure Run (A : Type) where
+  val : AVal A
+  fails : Bool
+  raises : Flat A
+  store : AState A
+
+/-- What the analysis gives for the list `Expr.ofList fs`: the value of each field
+    (`fieldsOfM`), its value (`listM`), whether it may fail and its exceptions. -/
+structure RunList (A : Type) where
+  fields : List (Flat A)
+  val : AVal A
+  fails : Bool
+  raises : Flat A
+
+/-- The state after `e`, when `e` isn't a `let`, an `if`, a call, a `fun`, `a.(i) <- v` or
+    `Array.make`: `μ`, without the current elements if `e` may change the store (as in
+    `storeM`). -/
+def AState.stay (μ : AState A) (e : Expr) : AState A :=
+  if e.pure then μ else μ.forget
+
+/-- `g c`, where `v` is `g false`: `g` runs only if `c`. -/
+def rerun (g : Bool → α) (c : Bool) (v : α) : α :=
+  if c then g c else v
+
+theorem rerun_self (g : Bool → α) (c : Bool) : rerun g c (g false) = g c := by
+  cases c <;> rfl
+
+mutual
+
+/-- `aevalM`, `mayFailM`, `raisesM` and `storeM` in one pass (`runM_eq`). Each part is
+    analyzed once. The body of a function is analyzed once for each precondition. A
+    `let rec` body may be analyzed again: for its exceptions, and if it may fail. -/
+def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → Run A
+  | .int n => ⟨AVal.ofInt (const n), false, Flat.bot, μ.stay (.int n)⟩
+  | .bool b => ⟨AVal.bools b !b, false, Flat.bot, μ.stay (.bool b)⟩
+  | .unit => ⟨AVal.unitV, false, Flat.bot, μ.stay .unit⟩
+  | .nil => ⟨if ext then AVal.itemsOf [] else AVal.listOf Flat.bot, false, Flat.bot, μ.stay .nil⟩
+  | .cons a b =>
+    let ra := runM opt ext H μ σ a
+    let rb := runM opt ext H μ σ b
+    ⟨if ext then ra.val.consI rb.val else ra.val.cons rb.val,
+     ra.fails || rb.fails || !rb.val.within Flat.listV, ra.raises.join rb.raises,
+     μ.stay (.cons a b)⟩
+  | .var x => ⟨σ.get x, (σ.lookup x).isNone, Flat.bot, μ.stay (.var x)⟩
+  | .binop op a b =>
+    let ra := runM opt ext H μ σ a
+    let rb := runM opt ext H μ σ b
+    ⟨abinopE op a b ra.val rb.val, ra.fails || rb.fails || opMayFail op ra.val rb.val,
+     ra.raises.join rb.raises, μ.stay (.binop op a b)⟩
+  | .letin x e1 e2 =>
+    let μ₁ := μ.first ext x e1 e2 σ
+    let r1 := runM opt ext H μ₁ σ e1
+    match σ.afterAssert e1 with
+    | some σ' =>
+      let r2 := runM opt ext H (if ext then (r1.store.guard ext e2).bindLet x e1 else μ)
+        ((x, r1.val) :: σ') e2
+      ⟨r2.val, r1.fails || r2.fails, r1.raises.join r2.raises, r2.store⟩
+    | none => ⟨AVal.bot, r1.fails || false, r1.raises.join Flat.bot, μ⟩
+  | .lam x b =>
+    -- one pass on the body for each summary
+    let summs (P : Flat A) : List (Summary A) :=
+      let σb := (x, AVal.ofFlat P) :: σ
+      match b with
+      | .lam _ _ =>
+        (runM opt ext H μ σb b).val.sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
+      | _ =>
+        let r := runM opt ext H (μ.body ext x b) σb b
+        [⟨P, [], r.val.flat, r.fails, if ext then r.raises else Flat.bot⟩]
+    ⟨match (H.param x :: H.moreParams x).flatMap summs with
+     | S :: Ss => { AVal.summary S with more := Ss }
+     | [] => AVal.fnV,
+     false, Flat.bot,
+     match (lamParams (.lam x b)).getLast? with
+     | some y =>
+       if ext && μ.fns.any (·.2.last == y) then
+         let σb := (x, AVal.ofFlat (H.anyParam x)) :: σ
+         let μe := if b.isLam then exitR opt ext H μ σb b else (runM opt ext H (μ.body ext x b) σb b).store
+         μ.withExits μe y (.lam x b)
+       else μ
+     | none => μ⟩
+  | .app f a =>
+    let rf := runM opt ext H μ σ f
+    let ra := runM opt ext H μ σ a
+    ⟨apply opt rf.val ra.val,
+     rf.fails || ra.fails || callMayFail rf.val ra.val ||
+       μ.entryFails ext H σ (.app f a) || μ.relFails (ext && !opt) H σ (.app f a),
+     (rf.raises.join ra.raises).join (callRaises opt rf.val ra.val),
+     match μ.callee? (.app f a), ((μ.callee? (.app f a)).map (·.params.reverse)).getD [] with
+     | some fn, p :: ps =>
+       if ext && (Expr.app f a).spine.2.all Expr.pure && ra.val.within (H.anyParam p) &&
+           argsFitR opt ext H μ σ ps f
+       then μ.afterCall fn.last
+       else μ.forget
+     | _, _ => μ.forget⟩
+  | .letrec f x b e2 =>
+    let P := H.param x
+    let Ps := restPres H b
+    let R := H.result f
+    let μ' := μ.direct ext f (.lam x b) σ [b, e2]
+    let μb := μ'.body ext x b
+    let env (F : Bool) (E : Flat A) :=
+      (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
+    let raisesIn (E : Flat A) :=
+      let r := runM opt ext H μb (env false E) b
+      if b.isLam then (r.val.sum.map Summary.raises).getD Flat.ctorV else r.raises
+    let E := if ext then
+        let E₀ := raisesIn Flat.bot
+        if E₀.leq Flat.bot then E₀
+        else if (raisesIn E₀).leq E₀ then E₀ else Flat.ctorV
+      else Flat.bot
+    -- one pass for whether the last body may fail, and for its result when it can't
+    let r := runM opt ext H μb (env false E) b
+    let fails := lastFailsOf b r.val r.fails
+    let res := lastResOf b (rerun (fun F => (runM opt ext H μb (env F E) b).val) fails r.val)
+    let S : Summary A := ⟨P, Ps, R, fails, E⟩
+    let r2 := runM opt ext H μ' ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
+    ⟨r2.val, r2.fails, r2.raises, μ.stay (.letrec f x b e2)⟩
+  | .letand f x b r =>
+    let σg := groupVals opt ext H σ (Expr.letand f x b r).group.1 (fun σ' =>
+      let σb := (x, AVal.ofFlat (H.param x)) :: σ'
+      let rb := runM opt ext H (μ.body ext x b) σb b
+      bodyInfo ext b rb.val rb.fails (if ext then rb.raises else Flat.bot) ::
+        chainR opt ext H μ σ' r) ++ σ
+    let ra := afterR opt ext H μ σg r
+    ⟨ra.1, ra.2.1, ra.2.2, μ.stay (.letand f x b r)⟩
+  | .ite c t e =>
+    let rc := runM opt ext H μ σ c
+    let ac := rc.val
+    let rt := if ac.tt then (μ.branch opt ext H c true σ).map (runM opt ext H (μ.assumeRel ext c true) · t)
+      else none
+    let re := if ac.ff then (μ.branch opt ext H c false σ).map (runM opt ext H (μ.assumeRel ext c false) · e)
+      else none
+    ⟨joinOpt (rt.map (·.val)) (re.map (·.val)),
+     rc.fails || !ac.within Flat.anyBool || (ac.tt && (rt.map (·.fails)).getD false) ||
+       (ac.ff && (re.map (·.fails)).getD false),
+     (rc.raises.join (if ac.tt then (rt.map (·.raises)).getD Flat.bot else Flat.bot)).join
+       (if ac.ff then (re.map (·.raises)).getD Flat.bot else Flat.bot),
+     if !c.pure then μ.forget
+     else
+       match rt.map (·.store), re.map (·.store) with
+       | some μ₁, some μ₂ => μ₁.join μ₂
+       | some μ₁, none => μ₁
+       | none, some μ₂ => μ₂
+       | none, none => μ⟩
+  | .assert c =>
+    let rc := runM opt ext H μ σ c
+    ⟨AVal.unitV, rc.fails || !rc.val.within Flat.anyBool || (rc.val.ff && !μ.proves ext H σ c),
+     rc.raises, μ.stay (.assert c)⟩
+  | .ctor c v =>
+    let rv := runM opt ext H μ σ v
+    ⟨if ext then AVal.ofFlat { Flat.bot with ctors := [c], args := [(c, rv.val.flat)] }
+     else AVal.ctorV,
+     rv.fails, rv.raises, μ.stay (.ctor c v)⟩
+  | .raise v =>
+    let rv := runM opt ext H μ σ v
+    ⟨AVal.bot, if ext then rv.fails || !rv.val.ctorsOnly else true,
+     rv.raises.join rv.val.ctorPart, μ.stay (.raise v)⟩
+  | .matchList s n x xs c =>
+    let rs := runM opt ext H μ σ s
+    let vs := rs.val
+    if ext then
+      let rn := if vs.mayBeNilI then some (runM opt ext H μ σ n) else none
+      let rc := if vs.headsI.leq Flat.bot then none
+        else some (runM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+      ⟨joinOpt (rn.map (·.val)) (rc.map (·.val)),
+       rs.fails || !vs.within Flat.listV || (vs.mayBeNilI && (rn.map (·.fails)).getD false) ||
+         (!vs.headsI.leq Flat.bot && (rc.map (·.fails)).getD false),
+       (rs.raises.join ((rn.map (·.raises)).getD Flat.bot)).join ((rc.map (·.raises)).getD Flat.bot),
+       μ.stay (.matchList s n x xs c)⟩
+    else
+      let rn := if vs.mayBeNil then some (runM opt ext H μ σ n) else none
+      let rc := if vs.heads.leq Flat.bot then none
+        else some (runM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
+      ⟨joinOpt (rn.map (·.val)) (rc.map (·.val)),
+       rs.fails || !vs.within Flat.listV || (vs.mayBeNil && (rn.map (·.fails)).getD false) ||
+         (!vs.heads.leq Flat.bot && (rc.map (·.fails)).getD false),
+       (rs.raises.join ((rn.map (·.raises)).getD Flat.bot)).join ((rc.map (·.raises)).getD Flat.bot),
+       μ.stay (.matchList s n x xs c)⟩
+  | .ref site v =>
+    let rv := runM opt ext H μ σ v
+    ⟨if ext then AVal.ofFlat { Flat.bot with refs := [site] } else AVal.top,
+     if ext then rv.fails || !fitsAt H [site] rv.val else true,
+     rv.raises, μ.stay (.ref site v)⟩
+  | .alloc site n v =>
+    let rn := runM opt ext H μ σ n
+    let rv := runM opt ext H μ σ v
+    ⟨if ext then AVal.ofFlat { Flat.bot with arrs := [site] } else AVal.top,
+     if ext then
+       rn.fails || rv.fails || !rn.val.within Flat.ints || (cmpLe (const 0) rn.val.int).2 ||
+         !rn.val.flat.leq (H.len site) || !fitsAt H [site] rv.val
+     else true,
+     rn.raises.join rv.raises,
+     if n.pure && v.pure then μ.alloc H σ site rv.val.flat else μ.forget⟩
+  | .deref r =>
+    let rr := runM opt ext H μ σ r
+    ⟨if ext then AVal.ofFlat (Hints.joinAt H.cell rr.val.refs) else AVal.top,
+     if ext then rr.fails || !rr.val.refsOnly else true, rr.raises, μ.stay (.deref r)⟩
+  | .get a i =>
+    let ra := runM opt ext H μ σ a
+    let ri := runM opt ext H μ σ i
+    ⟨if ext then AVal.ofFlat (Hints.joinAt (μ.read H σ · i ri.val.int) ra.val.arrs) else AVal.top,
+     if ext then ra.fails || ri.fails || !ra.val.arrsOnly || !μ.inBoundsAt H a i ra.val ri.val
+     else true,
+     ra.raises.join ri.raises, μ.stay (.get a i)⟩
+  | .len a =>
+    let ra := runM opt ext H μ σ a
+    ⟨if ext then AVal.ofFlat (Hints.joinAt H.len ra.val.arrs) else AVal.top,
+     if ext then ra.fails || !ra.val.arrsOnly else true, ra.raises, μ.stay (.len a)⟩
+  | .listLen a =>
+    let ra := runM opt ext H μ σ a
+    ⟨AVal.ofInt (if ext then ra.val.lenI else AbsDomain.top),
+     ra.fails || !ra.val.within Flat.listV, ra.raises, μ.stay (.listLen a)⟩
+  | .assign r v =>
+    let rr := runM opt ext H μ σ r
+    let rv := runM opt ext H μ σ v
+    ⟨if ext then AVal.unitV else AVal.top,
+     if ext then rr.fails || rv.fails || !rr.val.refsOnly || !fitsAt H rr.val.refs rv.val else true,
+     rr.raises.join rv.raises, μ.stay (.assign r v)⟩
+  | .set a i v =>
+    let ra := runM opt ext H μ σ a
+    let ri := runM opt ext H μ σ i
+    let rv := runM opt ext H μ σ v
+    ⟨if ext then AVal.unitV else AVal.top,
+     if ext then
+       ra.fails || ri.fails || rv.fails || !ra.val.arrsOnly ||
+         !μ.inBoundsAt H a i ra.val ri.val || !fitsAt H ra.val.arrs rv.val
+     else true,
+     (ra.raises.join ri.raises).join rv.raises,
+     if a.pure && i.pure && v.pure then μ.write ra.val.arrs i ri.val.int rv.val.flat
+     else μ.forget⟩
+  | .tryw a k h =>
+    let ra := runM opt ext H μ σ a
+    let ea := ra.raises
+    let rh := if ea.leq Flat.bot then none else some (runM opt ext H μ ((k, AVal.ofFlat ea) :: σ) h)
+    ⟨if ext then ra.val.join ((rh.map (·.val)).getD AVal.bot) else AVal.top,
+     if ext then ra.fails || (!ea.leq Flat.bot && (rh.map (·.fails)).getD false) else true,
+     (rh.map (·.raises)).getD Flat.bot, μ.stay (.tryw a k h)⟩
+  | .ctorCase s c x h m =>
+    let rs := runM opt ext H μ σ s
+    let vs := rs.val
+    let rh := if vs.mayBeCtor c then some (runM opt ext H μ (hitEnv σ s vs c x) h) else none
+    let rm := if vs.mayBeOtherCtor c then some (runM opt ext H μ (σ.bind s (vs.withoutCtor c)) m)
+      else none
+    ⟨if ext then joinOpt (rh.map (·.val)) (rm.map (·.val)) else AVal.top,
+     if ext then
+       rs.fails || !vs.ctorsOnly || (vs.mayBeCtor c && (rh.map (·.fails)).getD false) ||
+         (vs.mayBeOtherCtor c && (rm.map (·.fails)).getD false)
+     else true,
+     (rs.raises.join ((rh.map (·.raises)).getD Flat.bot)).join ((rm.map (·.raises)).getD Flat.bot),
+     μ.stay (.ctorCase s c x h m)⟩
+  | .record fs =>
+    let rl := runListM opt ext H μ σ fs
+    ⟨AVal.recordOf (some rl.fields), rl.fails, rl.raises, μ.stay (.record fs)⟩
+  | .field e i =>
+    let re := runM opt ext H μ σ e
+    ⟨match re.val.fields with
+     | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
+     | none => AVal.top,
+     re.fails || !re.val.hasField i, re.raises, μ.stay (.field e i)⟩
+  | .setField e i v =>
+    let re := runM opt ext H μ σ e
+    let rv := runM opt ext H μ σ v
+    ⟨if re.val.record then AVal.recordOf (re.val.fields.map (·.set i rv.val.flat))
+     else AVal.ofFlat Flat.bot,
+     re.fails || rv.fails || !re.val.hasField i, re.raises.join rv.raises, μ.stay (.setField e i v)⟩
+
+/-- `runM` on the fields `fs` of a record, as `fieldsOfM`, `listM`, `mayFailListM` and
+    `raisesListM` (`runListM_eq`). -/
+def runListM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    List Expr → RunList A
+  | [] => ⟨[], if ext then AVal.itemsOf [] else AVal.listOf Flat.bot, false, Flat.bot⟩
+  | f :: fs =>
+    let r := runM opt ext H μ σ f
+    let rs := runListM opt ext H μ σ fs
+    ⟨r.val.flat :: rs.fields, if ext then r.val.consI rs.val else r.val.cons rs.val,
+     r.fails || rs.fails || !rs.val.within Flat.listV, r.raises.join rs.raises⟩
+
+/-- `chainInfoM`, with `runM` (`chainR_eq`). -/
+def chainR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    Expr → List (Flat A × Bool × Flat A)
+  | .letand _ y c r =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    let rc := runM opt ext H (μ.body ext y c) σb c
+    bodyInfo ext c rc.val rc.fails (if ext then rc.raises else Flat.bot) :: chainR opt ext H μ σ r
+  | .letrec _ y c _ =>
+    let σb := (y, AVal.ofFlat (H.param y)) :: σ
+    let rc := runM opt ext H (μ.body ext y c) σb c
+    [bodyInfo ext c rc.val rc.fails (if ext then rc.raises else Flat.bot)]
+  | _ => []
+
+/-- `aevalAfterM`, `mayFailAfterM` and `raisesAfterM`, with `runM` (`afterR_eq`). -/
+def afterR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    Expr → AVal A × Bool × Flat A
+  | .letand _ _ _ r => afterR opt ext H μ σ r
+  | .letrec _ _ _ e2 =>
+    let r := runM opt ext H μ σ e2
+    (r.val, r.fails, r.raises)
+  | _ => (AVal.top, true, Flat.ctorV)
+
+/-- `argsFitM`, with `runM` (`argsFitR_eq`). -/
+def argsFitR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A)
+    (ps : List Var) : Expr → Bool
+  | .app g b =>
+    match ps with
+    | p :: ps => (runM opt ext H μ σ b).val.within (H.anyParam p) && argsFitR opt ext H μ σ ps g
+    | [] => false
+  | _ => ps.isEmpty
+
+/-- `exitM`, with `runM` (`exitR_eq`). -/
+def exitR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
+  | .lam y b =>
+    let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
+    if b.isLam then exitR opt ext H μ σb b else (runM opt ext H (μ.body ext y b) σb b).store
+  | _ => μ
+
+end
+
+section Eq
+variable [NumDomain A] (opt ext : Bool) (H : Hints A)
+
+mutual
+
+/-- `runM` gives what `aevalM`, `mayFailM`, `raisesM` and `storeM` give. -/
+theorem runM_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
+    runM opt ext H μ σ e =
+      ⟨aevalM opt ext H μ σ e, mayFailM opt ext H μ σ e, raisesM opt ext H μ σ e, storeM opt ext H μ σ e⟩
+  | μ, σ, .int n => by simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay]
+  | μ, σ, .bool b => by simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay]
+  | μ, σ, .unit => by simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay]
+  | μ, σ, .nil => by simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay]
+  | μ, σ, .var x => by simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay]
+  | μ, σ, .cons a b => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a, runM_eq μ σ b]
+  | μ, σ, .binop op a b => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a, runM_eq μ σ b]
+  | μ, σ, .letin x e1 e2 => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ e1]
+    rcases h : σ.afterAssert e1 with _ | σ' <;> simp [runM_eq _ _ e2]
+  | μ, σ, .lam x b => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ b, exitR_eq _ _ b]
+  | μ, σ, .app f a => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, runM_eq μ σ f, runM_eq μ σ a, argsFitR_eq _ _ _ f]
+  | μ, σ, .letrec f x b e2 => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq _ _ b, runM_eq _ _ e2,
+      rerun_self]
+  | μ, σ, .letand f x b r => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq _ _ b, chainR_eq _ _ r,
+      afterR_eq _ _ r]
+  | μ, σ, .ite c t e => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ c]
+    cases (aevalM opt ext H μ σ c).tt <;> cases (aevalM opt ext H μ σ c).ff <;>
+      cases μ.branch opt ext H c true σ <;> cases μ.branch opt ext H c false σ <;>
+      simp [runM_eq _ _ t, runM_eq _ _ e]
+  | μ, σ, .assert c => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ c]
+  | μ, σ, .ctor c v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ v]
+  | μ, σ, .raise v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ v]
+  | μ, σ, .matchList s n x xs c => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq _ _ s]
+    by_cases hx : ext = true
+    · simp only [ite_eq_left hx]
+      cases (aevalM opt ext H μ σ s).mayBeNilI <;> cases (aevalM opt ext H μ σ s).headsI.leq Flat.bot <;>
+        simp [runM_eq _ _ n, runM_eq _ _ c]
+    · simp only [ite_eq_right hx]
+      cases (aevalM opt ext H μ σ s).mayBeNil <;> cases (aevalM opt ext H μ σ s).heads.leq Flat.bot <;>
+        simp [runM_eq _ _ n, runM_eq _ _ c]
+  | μ, σ, .ref site v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ v]
+  | μ, σ, .alloc site n v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, runM_eq μ σ n, runM_eq μ σ v]
+  | μ, σ, .deref r => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ r]
+  | μ, σ, .get a i => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a, runM_eq μ σ i]
+  | μ, σ, .len a => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a]
+  | μ, σ, .listLen a => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a]
+  | μ, σ, .assign r v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ r, runM_eq μ σ v]
+  | μ, σ, .set a i v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, runM_eq μ σ a, runM_eq μ σ i,
+      runM_eq μ σ v]
+  | μ, σ, .tryw a k h => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq _ _ a]
+    cases (raisesM opt ext H μ σ a).leq Flat.bot <;> simp [runM_eq _ _ h]
+  | μ, σ, .ctorCase s c x h m => by
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq _ _ s]
+    cases (aevalM opt ext H μ σ s).mayBeCtor c <;> cases (aevalM opt ext H μ σ s).mayBeOtherCtor c <;>
+      simp [runM_eq _ _ h, runM_eq _ _ m]
+  | μ, σ, .record fs => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runListM_eq μ σ fs]
+  | μ, σ, .field e i => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ e]
+  | μ, σ, .setField e i v => by
+    simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ e, runM_eq μ σ v]
+
+/-- `runListM` gives what `fieldsOfM`, `listM`, `mayFailListM` and `raisesListM` give. -/
+theorem runListM_eq : ∀ (μ : AState A) (σ : AEnv A) (fs : List Expr),
+    runListM opt ext H μ σ fs =
+      ⟨fieldsOfM opt ext H μ σ fs, listM opt ext H μ σ fs, mayFailListM opt ext H μ σ fs,
+        raisesListM opt ext H μ σ fs⟩
+  | μ, σ, [] => by simp [runListM, fieldsOfM, listM, mayFailListM, raisesListM]
+  | μ, σ, f :: fs => by
+    simp [runListM, fieldsOfM, listM, mayFailListM, raisesListM, runM_eq μ σ f, runListM_eq μ σ fs]
+
+theorem chainR_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
+    chainR opt ext H μ σ e = chainInfoM opt ext H μ σ e
+  | μ, σ, e => by
+    cases e with
+    | letand _ y c r => simp [chainR, chainInfoM, runM_eq _ _ c, chainR_eq μ σ r]
+    | letrec _ y c _ => simp [chainR, chainInfoM, runM_eq _ _ c]
+    | _ => simp [chainR, chainInfoM]
+
+theorem afterR_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
+    afterR opt ext H μ σ e =
+      (aevalAfterM opt ext H μ σ e, mayFailAfterM opt ext H μ σ e, raisesAfterM opt ext H μ σ e)
+  | μ, σ, e => by
+    cases e with
+    | letand _ _ _ r => simp [afterR, aevalAfterM, mayFailAfterM, raisesAfterM, afterR_eq μ σ r]
+    | letrec _ _ _ e2 => simp [afterR, aevalAfterM, mayFailAfterM, raisesAfterM, runM_eq μ σ e2]
+    | _ => simp [afterR, aevalAfterM, mayFailAfterM, raisesAfterM]
+
+theorem argsFitR_eq : ∀ (μ : AState A) (σ : AEnv A) (ps : List Var) (e : Expr),
+    argsFitR opt ext H μ σ ps e = argsFitM opt ext H μ σ ps e
+  | μ, σ, ps, e => by
+    cases e with
+    | app g b => cases ps <;> simp [argsFitR, argsFitM, runM_eq μ σ b, argsFitR_eq μ σ _ g]
+    | _ => simp [argsFitR, argsFitM]
+
+theorem exitR_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
+    exitR opt ext H μ σ e = exitM opt ext H μ σ e
+  | μ, σ, e => by
+    cases e with
+    | lam y b => simp [exitR, exitM, runM_eq _ _ b, exitR_eq _ _ b]
+    | _ => simp [exitR, exitM]
+
+end
+
+end Eq
+
+/-- `aevalM`, as the compiled code computes it (`aevalM_eq_run`). -/
+def aevalRun [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
+    AVal A :=
+  (runM opt ext H μ σ e).val
+
+/-- `mayFailM`, as the compiled code computes it. -/
+def mayFailRun [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
+    Bool :=
+  (runM opt ext H μ σ e).fails
+
+/-- `raisesM`, as the compiled code computes it. -/
+def raisesRun [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
+    Flat A :=
+  (runM opt ext H μ σ e).raises
+
+/-- `storeM`, as the compiled code computes it. -/
+def storeRun [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
+    AState A :=
+  (runM opt ext H μ σ e).store
+
+@[csimp] theorem aevalM_eq_run : @aevalM = @aevalRun := by
+  funext A _ opt ext H μ σ e
+  simp [aevalRun, runM_eq]
+
+@[csimp] theorem mayFailM_eq_run : @mayFailM = @mayFailRun := by
+  funext A _ opt ext H μ σ e
+  simp [mayFailRun, runM_eq]
+
+@[csimp] theorem raisesM_eq_run : @raisesM = @raisesRun := by
+  funext A _ opt ext H μ σ e
+  simp [raisesRun, runM_eq]
+
+@[csimp] theorem storeM_eq_run : @storeM = @storeRun := by
+  funext A _ opt ext H μ σ e
+  simp [storeRun, runM_eq]
+
+/-- The value of `e` and the state after it, in one pass. -/
 def aevalStore [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) :
     AVal A × AState A :=
-  match aevalStoreM opt ext H μ σ e with
-  | (some v, μ') => (v, μ')
-  | (none, μ') => (aevalM opt ext H μ σ e, μ')
+  let r := runM opt ext H μ σ e
+  (r.val, r.store)
+
 
 section OfList
 variable [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A)
