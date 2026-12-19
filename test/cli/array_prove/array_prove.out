@@ -1,0 +1,30 @@
+$ diva run array_prove.ml
+nothing to run: the program has no top-level expression (`;; e`)
+[exit 1]
+
+$ diva analyze array_prove.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt array_prove.ml
+(let second = (fun x -> (let a = (Array.make 3 x) in (let _ = (a.(1) <- (x + 1)) in (a.(1) + (Array.length a))))) in second)
+[exit 0]
+
+$ diva hints array_prove.ml
+x#0 : ⊥
+!0 : ⊥
+!0.length : ⊥
+[exit 0]
+
+$ diva cert --check array_prove.ml
+[diva] running Lean on array_prove.lean
+wrote array_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean array_prove.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

@@ -56,3 +56,25 @@ example : (allVal (veq (.tmp 0) .nil) (eq (.len (.tmp 0)) (.lit 0))).denote {} :
   intro v hv
   subst hv
   rfl
+
+-- stores: `ref 1` makes a cell after the cells of the store at the start, `!` reads it, and
+-- `:=` changes it
+example : (ok (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0))).denote
+    { tmps := [.ref 0] } := rfl
+example : (gives (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0)) (.int (.lit 1))).denote
+    { tmps := [.ref 0] } := rfl
+example : (gives (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.lit 2))))
+    (.deref (.tmp 0)) (.int (.lit 2))).denote { tmps := [.ref 0] } := rfl
+example : (gives .init (.ref (.int (.lit 0))) (.tmp 0)).denote
+    { tmps := [.ref 1], store := [[.unit]] } := rfl
+-- `!r` fails where `r` isn't a reference
+example : ¬ (ok .init (.deref (.int (.lit 1)))).denote {} := Bool.false_ne_true
+-- arrays: `Array.make 2 0` has length 2, `a.(1) <- 5` changes its element `1`, and `a.(2)`
+-- fails
+example : (gives (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0)))) (.len (.tmp 0))
+    (.int (.lit 2))).denote { tmps := [.arr 0] } := rfl
+example : (gives (.after (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
+      (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 5))))
+    (.get (.tmp 0) (.int (.lit 1))) (.int (.lit 5))).denote { tmps := [.arr 0] } := rfl
+example : ¬ (ok (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
+    (.get (.tmp 0) (.int (.lit 2)))).denote { tmps := [.arr 0] } := Bool.false_ne_true

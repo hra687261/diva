@@ -757,6 +757,34 @@ end
 
 mutual
 
+/-- The outcome of the operation `o` in the store `s`, as a Lean `Outcome`. -/
+def opOutcome (s : Formula.STerm) : Formula.Op → String
+  | .ref v => s!"(refV {formulaSTerm s} {formulaVTerm v}).1"
+  | .deref r => s!"(derefV {formulaSTerm s} {formulaVTerm r})"
+  | .assign r v => s!"(assignV {formulaSTerm s} {formulaVTerm r} {formulaVTerm v}).1"
+  | .alloc n v => s!"(allocV {formulaSTerm s} {formulaVTerm n} {formulaVTerm v}).1"
+  | .get a i => s!"(getV {formulaSTerm s} {formulaVTerm a} {formulaVTerm i})"
+  | .set a i v =>
+    s!"(setV {formulaSTerm s} {formulaVTerm a} {formulaVTerm i} {formulaVTerm v}).1"
+  | .len a => s!"(lenV {formulaSTerm s} {formulaVTerm a})"
+
+/-- The store term `s` of a formula as a Lean `Store`. The store at the start is `μ`. -/
+def formulaSTerm : Formula.STerm → String
+  | .init => "μ"
+  | .after s (.ref v) => s!"({formulaSTerm s} ++ [[{formulaVTerm v}]])"
+  | .after s (.assign r v) =>
+    s!"(assignV {formulaSTerm s} {formulaVTerm r} {formulaVTerm v}).2"
+  | .after s (.alloc n v) =>
+    s!"(allocV {formulaSTerm s} {formulaVTerm n} {formulaVTerm v}).2"
+  | .after s (.set a i v) =>
+    s!"(setV {formulaSTerm s} {formulaVTerm a} {formulaVTerm i} {formulaVTerm v}).2"
+  -- the operations that read the store leave it as it is
+  | .after s (.deref _) | .after s (.get _ _) | .after s (.len _) => formulaSTerm s
+
+end
+
+mutual
+
 /-- The term `t` of a formula as a Lean term of type `Formula.Term`. -/
 def termExpr : Formula.Term → String
   | .var x => s!"(.var {Cert.var x})"
@@ -779,6 +807,21 @@ def vtermExpr : Formula.VTerm → String
 
 end
 
+/-- The operation `o` of a formula as a Lean term of type `Formula.Op`. -/
+def opExpr : Formula.Op → String
+  | .ref v => s!"(.ref {vtermExpr v})"
+  | .deref r => s!"(.deref {vtermExpr r})"
+  | .assign r v => s!"(.assign {vtermExpr r} {vtermExpr v})"
+  | .alloc n v => s!"(.alloc {vtermExpr n} {vtermExpr v})"
+  | .get a i => s!"(.get {vtermExpr a} {vtermExpr i})"
+  | .set a i v => s!"(.set {vtermExpr a} {vtermExpr i} {vtermExpr v})"
+  | .len a => s!"(.len {vtermExpr a})"
+
+/-- The store term `s` of a formula as a Lean term of type `Formula.STerm`. -/
+def stermExpr : Formula.STerm → String
+  | .init => ".init"
+  | .after s o => s!"(.after {stermExpr s} {opExpr o})"
+
 /-- The formula `p` as a Lean term of type `Formula`. -/
 def formulaExpr : Formula → String
   | .tt => ".tt"
@@ -789,6 +832,8 @@ def formulaExpr : Formula → String
   | .lt a b => s!"(.lt {termExpr a} {termExpr b})"
   | .isList v => s!"(.isList {vtermExpr v})"
   | .isInt v => s!"(.isInt {vtermExpr v})"
+  | .ok s o => s!"(.ok {stermExpr s} {opExpr o})"
+  | .gives s o v => s!"(.gives {stermExpr s} {opExpr o} {vtermExpr v})"
   | .veq a b => s!"(.veq {vtermExpr a} {vtermExpr b})"
   | .not p => s!"(.not {formulaExpr p})"
   | .and p q => s!"(.and {formulaExpr p} {formulaExpr q})"
@@ -816,6 +861,8 @@ def formulaProp (pred : Nat → List String → Option String) (k : Nat) : Formu
   | .lt a b => s!"({formulaTerm a} < {formulaTerm b})"
   | .isList v => s!"(Value.isProperList {formulaVTerm v} = true)"
   | .isInt v => s!"(Value.isInt {formulaVTerm v} = true)"
+  | .ok s o => s!"(Outcome.isOk {opOutcome s o} = true)"
+  | .gives s o v => s!"({opOutcome s o} = .ok {formulaVTerm v})"
   | .veq a b => s!"({formulaVTerm a} = {formulaVTerm b})"
   | .not p => return s!"(¬ {← formulaProp pred k p})"
   | .and p q => return s!"({← formulaProp pred k p} ∧ {← formulaProp pred k q})"
@@ -1032,8 +1079,8 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     | some (gxs, gsp) => if called.contains g then some (gxs, gsp) else none
     | none => none
   let fs := (fns.zip funs).map fun (g, o) => (g, o.map (·.1.length))
-  guard (Vc.gen locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 inner).isSome
-  let f := Formula.simplify (Vc.vc locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 inner Vc.intPost)
+  guard (Vc.gen locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 (some .init) inner).isSome
+  let f := Formula.simplify (Vc.vcInt locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 inner)
   -- the postcondition, with the result `r` replaced by the term `t`
   let post (t : String) : String :=
     conj kinds sp.ensuresTerms fun y => if y == sp.result then some t else none

@@ -110,7 +110,7 @@ example : vc [] [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
 example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
   refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
-    (ρF := { ints := fun _ => k }) ?_ trivial (fun _ _ _ h => by simp at h) rfl ?_ ?_ ?_
+    (ρF := { ints := fun _ => k, store := μ }) ?_ trivial (fun _ _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
     omega
@@ -130,3 +130,34 @@ example (S : Contracts) (k : Int) (μ : Store) :
       obtain ⟨v, rfl, hv⟩ := hc
       exact hv
     | int _ | bool _ | val _ | fn _ _ _ _ => exact hq.elim
+
+/-! ## The store -/
+
+/-- `ref 1` in the store at the start. -/
+def ref1 : Op := .ref (.int (.lit 1))
+
+/-- The store after `ref 1`. -/
+def s1 : STerm := .after .init ref1
+
+-- `!(ref 1)`: the new reference is the numbered value `0`. `!` checks that the cell holds
+-- a value, and names it `1`.
+example : vc [] [] [] 0 (.deref (.ref 0 (.int 1))) (fun _ => .tt) =
+    .and (.ok .init ref1) (.allVal (.gives .init ref1 (.tmp 0))
+      (.and (.ok s1 (.deref (.tmp 0))) (.allVal (.gives s1 (.deref (.tmp 0)) (.tmp 1)) .tt))) :=
+  rfl
+
+-- `ref 1 := 2`: `:=` checks that the reference is a cell of the store.
+example : vc [] [] [] 0 (.assign (.ref 0 (.int 1)) (.int 2)) (fun _ => .tt) =
+    .and (.ok .init ref1) (.allVal (.gives .init ref1 (.tmp 0))
+      (.and (.ok s1 (.assign (.tmp 0) (.int (.lit 2)))) .tt)) := rfl
+
+/-- `Array.make 2 0` in the store at the start. -/
+def make2 : Op := .alloc (.int (.lit 2)) (.int (.lit 0))
+
+-- `(Array.make 2 0).(1)`: the new array is the numbered value `0`. `.(1)` checks that `1`
+-- is an index of the array, and names the element `1`.
+example : vc [] [] [] 0 (.get (.alloc 0 (.int 2) (.int 0)) (.int 1)) (fun _ => .tt) =
+    .and (.ok .init make2) (.allVal (.gives .init make2 (.tmp 0))
+      (.and (.ok (.after .init make2) (.get (.tmp 0) (.int (.lit 1))))
+        (.allVal (.gives (.after .init make2) (.get (.tmp 0) (.int (.lit 1))) (.tmp 1)) .tt))) :=
+  rfl

@@ -33,4 +33,9 @@ private def neg : Formula := .lt (.var x) (.lit 0)
 #guard simplify (.allVal (.isList (.tmp 0)) (.and .tt (.eq (.len (.tmp 0)) (.lit 0)))) ==
   .allVal (.isList (.tmp 0)) (.eq (.len (.tmp 0)) (.lit 0))
 
+-- the atoms on stores stay as they are
+#guard simplify (.and .tt (.ok .init (.deref (.var x)))) == .ok .init (.deref (.var x))
+#guard simplify (.allVal (.gives .init (.len (.var x)) (.tmp 0)) (.and .tt .ff)) ==
+  .allVal (.gives .init (.len (.var x)) (.tmp 0)) .ff
+
 end SimplifyTest

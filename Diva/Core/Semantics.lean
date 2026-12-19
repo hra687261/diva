@@ -45,6 +45,11 @@ inductive Outcome where
   | err : Err → Outcome
   deriving Repr, Inhabited
 
+/-- The outcome is a value, not an error. -/
+def Outcome.isOk : Outcome → Bool
+  | .ok _ => true
+  | .err _ => false
+
 /-- Denotation of a binary operator on values.
 Ill-typed operands (e.g. `true + 1`) give `typeError`, division by zero gives
 `divZero`.

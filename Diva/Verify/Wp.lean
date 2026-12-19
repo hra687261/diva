@@ -918,11 +918,13 @@ elab "div_facts" : tactic => withMainContext do
 /-- `omega` with `div_facts`. If it fails, `simp` first, with the hypotheses as rewrite
     rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds.
     Then `simp_all`, which also rewrites the hypotheses with each other: `μ'[0]? = μ[0]?` and
-    `μ[0]? = some [.int x]` give what `μ'` holds. If all fail, `omega` again, for its error
-    message. -/
+    `μ[0]? = some [.int x]` give what `μ'` holds. Then `simp_all` with the reads and writes
+    of references, such as `derefV`. If all fail, `omega` again, for its error message. -/
 macro "omega_store" : tactic =>
   `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega) |
-    (simp_all <;> div_facts <;> omega) | (div_facts; omega))
+    (simp_all <;> div_facts <;> omega) |
+    (simp_all [Outcome.isOk, refV, derefV, assignV, allocV, getV, setV,
+      lenV] <;> div_facts <;> omega) | (div_facts; omega))
 
 open Lean Meta Elab Tactic in
 /-- Introduce a hypothesis `μ[l]? = c`, which says what the store `μ` holds at the address
@@ -950,10 +952,26 @@ elab "intro_value" : tactic => withMainContext do
     return
   unless isValueEq ty do
     throwError "not an equality of values"
-  evalTactic (← `(tactic| (intro h; (try subst h); try simp only [Value.isProperList,
-    Value.isInt, Value.allInts, Bool.and_eq_true, Value.length, Value.lengthNat,
-    Value.cons.injEq, Value.int.injEq, reduceCtorEq, not_false_eq_true, not_true_eq_false,
-    true_implies, false_implies, and_imp, implies_true])))
+  -- `.int a = .int b` becomes `a = b`, so that `subst` can use it
+  evalTactic (← `(tactic|
+    (intro h; (try simp only [Value.int.injEq] at h); (try subst h); try simp only
+     [Value.isProperList, Value.isInt, Value.allInts, Bool.and_eq_true, Value.length,
+     Value.lengthNat, Value.cons.injEq, Value.int.injEq, reduceCtorEq, not_false_eq_true,
+     not_true_eq_false, true_implies, false_implies, and_imp, implies_true])))
+
+open Lean Meta Elab Tactic in
+/-- Introduce a hypothesis that an operation on the store gives a value, such as
+    `derefV μ r = .ok v` or `getV μ a i = .ok v`. Compute the operation with `simp` and the
+    hypotheses before, and substitute the value it gives. Fails on any other hypothesis. The
+    proofs by `vc` of code with references and arrays give such hypotheses. -/
+elab "intro_cell" : tactic => withMainContext do
+  let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
+  let ty ← instantiateMVars ty
+  unless ty.isAppOfArity ``Eq 3 && ty.appFn!.appFn!.appArg!.isConstOf ``Outcome do
+    throwError "not an outcome"
+  evalTactic (← `(tactic|
+    (intro h; simp [refV, derefV, assignV, allocV, getV, setV, lenV, *] at h; (try subst h);
+     try simp only [Value.isInt, Value.int.injEq, true_implies, forall_eq'])))
 
 open Lean in
 /-- What `useGuards` does next with a hypothesis. -/
@@ -1035,9 +1053,10 @@ elab "subst_values" : tactic => do
     leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
     (`use_guards`), substitute the equalities of values (`subst_values`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
-    simplifies the goal (`intro_store`). -/
+    simplifies the goal (`intro_store`). A read of a reference is computed (`intro_cell`). -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | intro_store | intro_value | (intro) | (apply And.intro))) <;>
+  `(tactic| (repeat' (first | intro_store | intro_value | intro_cell | (intro) |
+    (apply And.intro))) <;>
     use_guards <;> (try subst_values) <;> omega_store)
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
