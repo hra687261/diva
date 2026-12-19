@@ -7,7 +7,7 @@ import Diva.Verify.Formula
 proof obligations of `vc` go through it before `diva prove` prints them.
 
 The rules so far: `True` and `False` disappear from `∧`, `∨`, `→`, `↔` and `¬`, and a
-numbered integer whose formula is `True` disappears.
+numbered integer or value whose formula is `True` disappears.
 -/
 
 namespace Diva.Formula
@@ -54,6 +54,12 @@ def mkAllTmp : Formula → Formula → Formula
   | ff, _ => tt
   | h, p => allTmp h p
 
+/-- `allVal h p`, or `True` if `p` is `True` or `h` is `False`. -/
+def mkAllVal : Formula → Formula → Formula
+  | _, tt => tt
+  | ff, _ => tt
+  | h, p => allVal h p
+
 /-- `p` with the rules of this file applied everywhere. -/
 def simplify : Formula → Formula
   | not p => mkNot (simplify p)
@@ -67,6 +73,7 @@ def simplify : Formula → Formula
   | exBool x p => exBool x (simplify p)
   | letP k ps body rest => letP k ps (simplify body) (simplify rest)
   | allTmp h p => mkAllTmp (simplify h) (simplify p)
+  | allVal h p => mkAllVal (simplify h) (simplify p)
   | p => p
 
 /-! ## Soundness -/
@@ -98,6 +105,11 @@ theorem mkIff_denote (ρ : Env) (p q : Formula) :
 theorem mkAllTmp_denote (ρ : Env) (h p : Formula) :
     (mkAllTmp h p).denote ρ ↔ ∀ n : Int, h.denote (ρ.push n) → p.denote (ρ.push n) := by
   unfold mkAllTmp
+  split <;> simp [denote]
+
+theorem mkAllVal_denote (ρ : Env) (h p : Formula) :
+    (mkAllVal h p).denote ρ ↔ ∀ v : Value, h.denote (ρ.pushV v) → p.denote (ρ.pushV v) := by
+  unfold mkAllVal
   split <;> simp [denote]
 
 /-- `simplify` keeps the meaning of a formula. -/
@@ -132,6 +144,11 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
     rw [simplify, mkAllTmp_denote]
     exact forall_congr' fun n =>
       imp_congr (simplify_sound h (ρ.push n)) (simplify_sound p (ρ.push n))
-  | tt, _ | ff, _ | bvar _, _ | eq _ _, _ | le _ _, _ | lt _ _, _ | app _ _, _ => Iff.rfl
+  | allVal h p, ρ => by
+    rw [simplify, mkAllVal_denote]
+    exact forall_congr' fun v =>
+      imp_congr (simplify_sound h (ρ.pushV v)) (simplify_sound p (ρ.pushV v))
+  | tt, _ | ff, _ | bvar _, _ | eq _ _, _ | le _ _, _ | lt _ _, _ | app _ _, _
+  | isList _, _ | veq _ _, _ => Iff.rfl
 
 end Diva.Formula

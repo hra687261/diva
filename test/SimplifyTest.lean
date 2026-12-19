@@ -27,4 +27,10 @@ private def neg : Formula := .lt (.var x) (.lit 0)
 #guard simplify (.allTmp (.eq (.tmp 0) (.var x)) (.and .tt (.lt (.tmp 0) (.lit 1)))) ==
   .allTmp (.eq (.tmp 0) (.var x)) (.lt (.tmp 0) (.lit 1))
 
+-- the same for a numbered value
+#guard simplify (.allVal (.isList (.tmp 0)) (.and .tt .tt)) == .tt
+#guard simplify (.allVal .ff (.isList (.tmp 0))) == .tt
+#guard simplify (.allVal (.isList (.tmp 0)) (.and .tt (.eq (.len (.tmp 0)) (.lit 0)))) ==
+  .allVal (.isList (.tmp 0)) (.eq (.len (.tmp 0)) (.lit 0))
+
 end SimplifyTest

@@ -1,4 +1,4 @@
-import Diva.Core.Ast
+import Diva.Core.Semantics
 
 /-!
 # Formulas of the proof obligations (trusted)
@@ -11,12 +11,14 @@ A formula may name a predicate once (`letP`) and use it many times (`app`). The 
 a branch is such a predicate, used in each branch. So a formula stays as small as its
 program.
 
-The integers that a formula introduces (`allTmp`) have no name: the `i`-th one is
-`Term.tmp i`, in the order of the `allTmp`s from the outside in. They never clash with
-the names of the program.
+The integers and the values that a formula introduces (`allTmp`, `allVal`) have no name:
+the `i`-th one is `Term.tmp i` or `VTerm.tmp i`, in the order of the `allTmp`s and
+`allVal`s from the outside in. They never clash with the names of the program.
 -/
 
 namespace Diva
+
+mutual
 
 /-- An integer term of a formula. `div` and `mod` round toward zero (`Int.tdiv`,
     `Int.tmod`), as `BinOp.denote` does. -/
@@ -25,18 +27,33 @@ inductive Formula.Term where
   /-- The integer of the `i`-th `allTmp` around. -/
   | tmp (i : Nat)
   | lit (n : Int)
-  | add (a b : Term)
-  | sub (a b : Term)
-  | mul (a b : Term)
-  | div (a b : Term)
-  | mod (a b : Term)
+  | add (a b : Formula.Term)
+  | sub (a b : Formula.Term)
+  | mul (a b : Formula.Term)
+  | div (a b : Formula.Term)
+  | mod (a b : Formula.Term)
+  /-- The number of elements of the list `v` (`Value.length`). -/
+  | len (v : Formula.VTerm)
   deriving Repr, Inhabited, BEq, DecidableEq
+
+/-- A term of a formula for a value of the program, such as a list. -/
+inductive Formula.VTerm where
+  /-- The value of the name `x`. -/
+  | var (x : Var)
+  /-- The value of the `i`-th `allVal` around. -/
+  | tmp (i : Nat)
+  | int (t : Formula.Term)
+  | nil
+  | cons (a b : Formula.VTerm)
+  deriving Repr, Inhabited, BEq, DecidableEq
+
+end
 
 /-- A formula. The names are integers (`allInt`, `exInt`) or booleans (`allBool`,
     `exBool`, `bvar`). `letP k ps body rest` names `k` the predicate on the integers
     `ps` that `body` states, in `rest`. `app k ts` applies the predicate `k` to `ts`.
     `allTmp h p`: for every integer `n` such that `h` holds, `p` holds, where `n` is the
-    next `Term.tmp`. -/
+    next `Term.tmp`. `allVal h p` is the same for a value, the next `VTerm.tmp`. -/
 inductive Formula where
   | tt
   | ff
@@ -44,6 +61,9 @@ inductive Formula where
   | eq (a b : Formula.Term)
   | le (a b : Formula.Term)
   | lt (a b : Formula.Term)
+  /-- `v` is a list whose tails are all lists (`Value.isProperList`). -/
+  | isList (v : Formula.VTerm)
+  | veq (a b : Formula.VTerm)
   | not (p : Formula)
   | and (p q : Formula)
   | or (p q : Formula)
@@ -56,18 +76,21 @@ inductive Formula where
   | app (k : Nat) (ts : List Formula.Term)
   | letP (k : Nat) (ps : List Var) (body rest : Formula)
   | allTmp (h p : Formula)
+  | allVal (h p : Formula)
   deriving Repr, Inhabited, BEq, DecidableEq
 
 namespace Formula
 
 /-- The values of the names of a formula, the predicates named by `letP`, and the
-    integers of the `allTmp`s around (`tmps`). Names are compared by their ids: the
-    frontend gives each symbol its own id. -/
+    integers and values of the `allTmp`s and `allVal`s around (`tmps`). An integer is
+    there as `.int n`. Names are compared by their ids: the frontend gives each symbol its
+    own id. -/
 structure Env where
   ints : Var → Int := fun _ => 0
   bools : Var → Bool := fun _ => false
+  vals : Var → Value := fun _ => .unit
   preds : Nat → List Int → Prop := fun _ _ => False
-  tmps : List Int := []
+  tmps : List Value := []
 
 namespace Env
 
@@ -88,25 +111,46 @@ def setInts (ρ : Env) : List Var → List Int → Env
 def setPred (ρ : Env) (k : Nat) (P : List Int → Prop) : Env :=
   { ρ with preds := fun j => if j = k then P else ρ.preds j }
 
-/-- `ρ` with the integers `ns` after its `tmps`. -/
-def pushAll (ρ : Env) (ns : List Int) : Env :=
-  { ρ with tmps := ρ.tmps ++ ns }
+/-- `ρ` with the values `vs` after its `tmps`. -/
+def pushAll (ρ : Env) (vs : List Value) : Env :=
+  { ρ with tmps := ρ.tmps ++ vs }
 
 /-- `ρ` with the integer `n` after its `tmps`. -/
-def push (ρ : Env) (n : Int) : Env := ρ.pushAll [n]
+def push (ρ : Env) (n : Int) : Env := ρ.pushAll [.int n]
+
+/-- `ρ` with the value `v` after its `tmps`. -/
+def pushV (ρ : Env) (v : Value) : Env := ρ.pushAll [v]
 
 end Env
 
-/-- The value of a term. -/
+/-- The integer that `v` holds, or `0`. -/
+def toInt : Value → Int
+  | .int n => n
+  | _ => 0
+
+mutual
+
+/-- The value of an integer term. -/
 def Term.denote (ρ : Env) : Term → Int
   | .var x => ρ.ints x
-  | .tmp i => ρ.tmps.getD i 0
+  | .tmp i => toInt (ρ.tmps.getD i .unit)
   | .lit n => n
   | .add a b => a.denote ρ + b.denote ρ
   | .sub a b => a.denote ρ - b.denote ρ
   | .mul a b => a.denote ρ * b.denote ρ
   | .div a b => (a.denote ρ).tdiv (b.denote ρ)
   | .mod a b => (a.denote ρ).tmod (b.denote ρ)
+  | .len v => (v.denote ρ).length
+
+/-- The value of a value term. -/
+def VTerm.denote (ρ : Env) : VTerm → Value
+  | .var x => ρ.vals x
+  | .tmp i => ρ.tmps.getD i .unit
+  | .int t => .int (t.denote ρ)
+  | .nil => .nil
+  | .cons a b => .cons (a.denote ρ) (b.denote ρ)
+
+end
 
 /-- The meaning of a formula. The body of `letP` sees the names and predicates of the
     place of `letP`, and its parameters. -/
@@ -117,6 +161,8 @@ def denote (ρ : Env) : Formula → Prop
   | eq a b => a.denote ρ = b.denote ρ
   | le a b => a.denote ρ ≤ b.denote ρ
   | lt a b => a.denote ρ < b.denote ρ
+  | isList v => (v.denote ρ).isProperList = true
+  | veq a b => a.denote ρ = b.denote ρ
   | not p => ¬ p.denote ρ
   | and p q => p.denote ρ ∧ q.denote ρ
   | or p q => p.denote ρ ∨ q.denote ρ
@@ -129,50 +175,95 @@ def denote (ρ : Env) : Formula → Prop
   | app k ts => ρ.preds k (ts.map (·.denote ρ))
   | letP k ps body rest => rest.denote (ρ.setPred k fun ns => body.denote (ρ.setInts ps ns))
   | allTmp h p => ∀ n : Int, h.denote (ρ.push n) → p.denote (ρ.push n)
+  | allVal h p => ∀ v : Value, h.denote (ρ.pushV v) → p.denote (ρ.pushV v)
 
 /-! ## Terms and formulas that only read the first `k` tmps
 
 Their meaning doesn't change when more tmps come after (`denote_pushAll`). -/
+
+mutual
 
 /-- Each `tmp i` of the term has `i < k`. -/
 def Term.Below (k : Nat) : Term → Prop
   | .var _ | .lit _ => True
   | .tmp i => i < k
   | .add a b | .sub a b | .mul a b | .div a b | .mod a b => a.Below k ∧ b.Below k
+  | .len v => v.Below k
 
-/-- Each `tmp i` of the formula has `i < k`, and the formula has no `allTmp`. -/
+/-- Each `tmp i` of the value term has `i < k`. -/
+def VTerm.Below (k : Nat) : VTerm → Prop
+  | .var _ | .nil => True
+  | .tmp i => i < k
+  | .int t => t.Below k
+  | .cons a b => a.Below k ∧ b.Below k
+
+end
+
+/-- Each `tmp i` of the formula has `i < k`, and the formula has no `allTmp` or
+    `allVal`. -/
 def Below (k : Nat) : Formula → Prop
   | tt | ff | bvar _ => True
   | eq a b | le a b | lt a b => a.Below k ∧ b.Below k
+  | isList v => v.Below k
+  | veq a b => a.Below k ∧ b.Below k
   | not p | allInt _ p | exInt _ p | allBool _ p | exBool _ p => p.Below k
   | and p q | or p q | imp p q | iff p q | letP _ _ p q => p.Below k ∧ q.Below k
   | app _ ts => ∀ t ∈ ts, t.Below k
-  | allTmp _ _ => False
+  | allTmp _ _ | allVal _ _ => False
+
+mutual
 
 theorem Term.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {t : Term}, t.Below k → t.Below l
   | .var _, _ | .lit _, _ => trivial
   | .tmp _, h => Nat.lt_of_lt_of_le h hkl
   | .add _ _, ⟨ha, hb⟩ | .sub _ _, ⟨ha, hb⟩ | .mul _ _, ⟨ha, hb⟩ | .div _ _, ⟨ha, hb⟩
-  | .mod _ _, ⟨ha, hb⟩ => ⟨ha.mono hkl, hb.mono hkl⟩
+  | .mod _ _, ⟨ha, hb⟩ => ⟨Term.Below.mono hkl ha, Term.Below.mono hkl hb⟩
+  | .len _, h => VTerm.Below.mono hkl h
+
+theorem VTerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {v : VTerm}, v.Below k → v.Below l
+  | .var _, _ | .nil, _ => trivial
+  | .tmp _, h => Nat.lt_of_lt_of_le h hkl
+  | .int _, h => Term.Below.mono hkl h
+  | .cons _ _, ⟨ha, hb⟩ => ⟨VTerm.Below.mono hkl ha, VTerm.Below.mono hkl hb⟩
+
+end
 
 theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k → p.Below l
   | tt, _ | ff, _ | bvar _, _ => trivial
   | eq _ _, ⟨ha, hb⟩ | le _ _, ⟨ha, hb⟩ | lt _ _, ⟨ha, hb⟩ => ⟨ha.mono hkl, hb.mono hkl⟩
+  | isList _, h => VTerm.Below.mono hkl h
+  | veq _ _, ⟨ha, hb⟩ => ⟨VTerm.Below.mono hkl ha, VTerm.Below.mono hkl hb⟩
   | not p, h | allInt _ p, h | exInt _ p, h | allBool _ p, h | exBool _ p, h =>
     Below.mono (p := p) hkl h
   | and _ _, ⟨hp, hq⟩ | or _ _, ⟨hp, hq⟩ | imp _ _, ⟨hp, hq⟩ | iff _ _, ⟨hp, hq⟩
   | letP _ _ _ _, ⟨hp, hq⟩ => ⟨hp.mono hkl, hq.mono hkl⟩
   | app _ _, h => fun t ht => (h t ht).mono hkl
 
-theorem Term.denote_pushAll (ρ : Env) (ns : List Int) :
-    ∀ {t : Term}, t.Below ρ.tmps.length → t.denote (ρ.pushAll ns) = t.denote ρ
+/-- A tmp before the new ones keeps its value. -/
+theorem getD_pushAll (ρ : Env) (vs : List Value) {i : Nat} (h : i < ρ.tmps.length) :
+    (ρ.pushAll vs).tmps.getD i .unit = ρ.tmps.getD i .unit := by
+  simp only [Env.pushAll, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+mutual
+
+theorem Term.denote_pushAll (ρ : Env) (vs : List Value) :
+    ∀ {t : Term}, t.Below ρ.tmps.length → t.denote (ρ.pushAll vs) = t.denote ρ
   | .var _, _ | .lit _, _ => rfl
-  | .tmp i, h => by
-    simp only [Term.denote, Env.pushAll, List.getD_eq_getElem?_getD,
-      List.getElem?_append_left h]
+  | .tmp _, h => by simp only [Term.denote, getD_pushAll ρ vs h]
   | .add _ _, ⟨ha, hb⟩ | .sub _ _, ⟨ha, hb⟩ | .mul _ _, ⟨ha, hb⟩ | .div _ _, ⟨ha, hb⟩
   | .mod _ _, ⟨ha, hb⟩ => by
-    simp only [Term.denote, denote_pushAll ρ ns ha, denote_pushAll ρ ns hb]
+    simp only [Term.denote, Term.denote_pushAll ρ vs ha, Term.denote_pushAll ρ vs hb]
+  | .len _, h => by simp only [Term.denote, VTerm.denote_pushAll ρ vs h]
+
+theorem VTerm.denote_pushAll (ρ : Env) (vs : List Value) :
+    ∀ {v : VTerm}, v.Below ρ.tmps.length → v.denote (ρ.pushAll vs) = v.denote ρ
+  | .var _, _ | .nil, _ => rfl
+  | .tmp _, h => by simp only [VTerm.denote, getD_pushAll ρ vs h]
+  | .int _, h => by simp only [VTerm.denote, Term.denote_pushAll ρ vs h]
+  | .cons _ _, ⟨ha, hb⟩ => by
+    simp only [VTerm.denote, VTerm.denote_pushAll ρ vs ha, VTerm.denote_pushAll ρ vs hb]
+
+end
 
 /-- `setInts` leaves the tmps as they are. -/
 theorem Env.setInts_tmps (ρ : Env) : ∀ (xs : List Var) (ns : List Int),
@@ -181,38 +272,41 @@ theorem Env.setInts_tmps (ρ : Env) : ∀ (xs : List Var) (ns : List Int),
   | [], _ | _ :: _, [] => rfl
 
 /-- `setInts` and `pushAll` change different fields. -/
-theorem Env.setInts_pushAll (ρ : Env) (ms : List Int) : ∀ (xs : List Var) (ns : List Int),
+theorem Env.setInts_pushAll (ρ : Env) (ms : List Value) : ∀ (xs : List Var) (ns : List Int),
     (ρ.pushAll ms).setInts xs ns = (ρ.setInts xs ns).pushAll ms
   | x :: xs, n :: ns => Env.setInts_pushAll (ρ.setInt x n) ms xs ns
   | [], _ | _ :: _, [] => rfl
 
-theorem denote_pushAll (ns : List Int) :
-    ∀ {p : Formula} (ρ : Env), p.Below ρ.tmps.length → (p.denote (ρ.pushAll ns) ↔ p.denote ρ)
+theorem denote_pushAll (vs : List Value) :
+    ∀ {p : Formula} (ρ : Env), p.Below ρ.tmps.length → (p.denote (ρ.pushAll vs) ↔ p.denote ρ)
   | tt, _, _ | ff, _, _ | bvar _, _, _ => Iff.rfl
   | eq _ _, ρ, ⟨ha, hb⟩ | le _ _, ρ, ⟨ha, hb⟩ | lt _ _, ρ, ⟨ha, hb⟩ => by
-    simp only [denote, Term.denote_pushAll ρ ns ha, Term.denote_pushAll ρ ns hb]
-  | not p, ρ, h => not_congr (denote_pushAll ns ρ h)
+    simp only [denote, Term.denote_pushAll ρ vs ha, Term.denote_pushAll ρ vs hb]
+  | isList _, ρ, h => by simp only [denote, VTerm.denote_pushAll ρ vs h]
+  | veq _ _, ρ, ⟨ha, hb⟩ => by
+    simp only [denote, VTerm.denote_pushAll ρ vs ha, VTerm.denote_pushAll ρ vs hb]
+  | not p, ρ, h => not_congr (denote_pushAll vs ρ h)
   | and p q, ρ, ⟨hp, hq⟩ | or p q, ρ, ⟨hp, hq⟩ | imp p q, ρ, ⟨hp, hq⟩ | iff p q, ρ, ⟨hp, hq⟩ => by
-    simp only [denote, denote_pushAll ns ρ hp, denote_pushAll ns ρ hq]
-  | allInt x p, ρ, h => forall_congr' fun n => denote_pushAll ns (ρ.setInt x n) h
-  | exInt x p, ρ, h => exists_congr fun n => denote_pushAll ns (ρ.setInt x n) h
-  | allBool x p, ρ, h => forall_congr' fun b => denote_pushAll ns (ρ.setBool x b) h
-  | exBool x p, ρ, h => exists_congr fun b => denote_pushAll ns (ρ.setBool x b) h
+    simp only [denote, denote_pushAll vs ρ hp, denote_pushAll vs ρ hq]
+  | allInt x p, ρ, h => forall_congr' fun n => denote_pushAll vs (ρ.setInt x n) h
+  | exInt x p, ρ, h => exists_congr fun n => denote_pushAll vs (ρ.setInt x n) h
+  | allBool x p, ρ, h => forall_congr' fun b => denote_pushAll vs (ρ.setBool x b) h
+  | exBool x p, ρ, h => exists_congr fun b => denote_pushAll vs (ρ.setBool x b) h
   | app k ts, ρ, h => by
-    have hts : ts.map (·.denote (ρ.pushAll ns)) = ts.map (·.denote ρ) :=
-      List.map_congr_left fun t ht => Term.denote_pushAll ρ ns (h t ht)
+    have hts : ts.map (·.denote (ρ.pushAll vs)) = ts.map (·.denote ρ) :=
+      List.map_congr_left fun t ht => Term.denote_pushAll ρ vs (h t ht)
     simp only [denote, hts]
     rfl
   | letP k ps body rest, ρ, ⟨hb, hr⟩ => by
-    have hP : (fun ms => body.denote ((ρ.pushAll ns).setInts ps ms)) =
+    have hP : (fun ms => body.denote ((ρ.pushAll vs).setInts ps ms)) =
         (fun ms => body.denote (ρ.setInts ps ms)) := by
       funext ms
       rw [Env.setInts_pushAll]
       apply propext
-      exact denote_pushAll ns (ρ.setInts ps ms) (by rw [Env.setInts_tmps]; exact hb)
+      exact denote_pushAll vs (ρ.setInts ps ms) (by rw [Env.setInts_tmps]; exact hb)
     simp only [denote, hP]
-    exact denote_pushAll ns (ρ.setPred k _) hr
-  | allTmp _ _, _, h => h.elim
+    exact denote_pushAll vs (ρ.setPred k _) hr
+  | allTmp _ _, _, h | allVal _ _, _, h => h.elim
 
 end Formula
 

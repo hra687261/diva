@@ -699,6 +699,8 @@ checks that `vc` and `simplify` compute it (`decide +kernel`). The file also giv
 (`kernel_show`). Then `omega` proves it, without unfolding `wp`.
 -/
 
+mutual
+
 /-- The term `t` of a formula as a Lean `Int`. The `i`-th numbered integer is `t{i}`. -/
 def formulaTerm : Formula.Term → String
   | .var x => leanName x
@@ -709,6 +711,19 @@ def formulaTerm : Formula.Term → String
   | .mul a b => s!"({formulaTerm a} * {formulaTerm b})"
   | .div a b => s!"(Int.tdiv {formulaTerm a} {formulaTerm b})"
   | .mod a b => s!"(Int.tmod {formulaTerm a} {formulaTerm b})"
+  | .len v => s!"(Value.length {formulaVTerm v})"
+
+/-- The value term `v` of a formula as a Lean `Value`. The `i`-th numbered value is `t{i}`. -/
+def formulaVTerm : Formula.VTerm → String
+  | .var x => leanName x
+  | .tmp i => s!"t{i}"
+  | .int t => s!"(Value.int {formulaTerm t})"
+  | .nil => "Value.nil"
+  | .cons a b => s!"(Value.cons {formulaVTerm a} {formulaVTerm b})"
+
+end
+
+mutual
 
 /-- The term `t` of a formula as a Lean term of type `Formula.Term`. -/
 def termExpr : Formula.Term → String
@@ -720,6 +735,17 @@ def termExpr : Formula.Term → String
   | .mul a b => s!"(.mul {termExpr a} {termExpr b})"
   | .div a b => s!"(.div {termExpr a} {termExpr b})"
   | .mod a b => s!"(.mod {termExpr a} {termExpr b})"
+  | .len v => s!"(.len {vtermExpr v})"
+
+/-- The value term `v` of a formula as a Lean term of type `Formula.VTerm`. -/
+def vtermExpr : Formula.VTerm → String
+  | .var x => s!"(.var {Cert.var x})"
+  | .tmp i => s!"(.tmp {i})"
+  | .int t => s!"(.int {termExpr t})"
+  | .nil => ".nil"
+  | .cons a b => s!"(.cons {vtermExpr a} {vtermExpr b})"
+
+end
 
 /-- The formula `p` as a Lean term of type `Formula`. -/
 def formulaExpr : Formula → String
@@ -729,6 +755,8 @@ def formulaExpr : Formula → String
   | .eq a b => s!"(.eq {termExpr a} {termExpr b})"
   | .le a b => s!"(.le {termExpr a} {termExpr b})"
   | .lt a b => s!"(.lt {termExpr a} {termExpr b})"
+  | .isList v => s!"(.isList {vtermExpr v})"
+  | .veq a b => s!"(.veq {vtermExpr a} {vtermExpr b})"
   | .not p => s!"(.not {formulaExpr p})"
   | .and p q => s!"(.and {formulaExpr p} {formulaExpr q})"
   | .or p q => s!"(.or {formulaExpr p} {formulaExpr q})"
@@ -742,6 +770,7 @@ def formulaExpr : Formula → String
   | .letP k ps body rest =>
     s!"(.letP {k} [{", ".intercalate (ps.map Cert.var)}] {formulaExpr body} {formulaExpr rest})"
   | .allTmp h p => s!"(.allTmp {formulaExpr h} {formulaExpr p})"
+  | .allVal h p => s!"(.allVal {formulaExpr h} {formulaExpr p})"
 
 /-- The formula `p` as a Lean `Prop`, as `Vc.vc_body` reads it. `k` numbered integers are
     bound around `p`. `pred j ts` is the text of the predicate `j` on the terms `ts`. `none`
@@ -752,6 +781,8 @@ def formulaProp (pred : Nat → List String → Option String) (k : Nat) : Formu
   | .eq a b => s!"({formulaTerm a} = {formulaTerm b})"
   | .le a b => s!"({formulaTerm a} ≤ {formulaTerm b})"
   | .lt a b => s!"({formulaTerm a} < {formulaTerm b})"
+  | .isList v => s!"(Value.isProperList {formulaVTerm v} = true)"
+  | .veq a b => s!"({formulaVTerm a} = {formulaVTerm b})"
   | .not p => return s!"(¬ {← formulaProp pred k p})"
   | .and p q => return s!"({← formulaProp pred k p} ∧ {← formulaProp pred k q})"
   | .or p q => return s!"({← formulaProp pred k p} ∨ {← formulaProp pred k q})"
@@ -759,6 +790,8 @@ def formulaProp (pred : Nat → List String → Option String) (k : Nat) : Formu
   | .iff p q => return s!"({← formulaProp pred k p} ↔ {← formulaProp pred k q})"
   | .allTmp h p =>
     return s!"(∀ t{k} : Int, {← formulaProp pred (k + 1) h} → {← formulaProp pred (k + 1) p})"
+  | .allVal h p =>
+    return s!"(∀ t{k} : Value, {← formulaProp pred (k + 1) h} → {← formulaProp pred (k + 1) p})"
   | .app j ts => pred j (ts.map formulaTerm)
   | _ => none
 

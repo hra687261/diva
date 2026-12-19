@@ -46,3 +46,13 @@ example : (eq (.mod (.lit (-7)) (.lit 2)) (.lit (-1))).denote {} := rfl
 example : (allInt vx (imp (lt (.lit 0) (.var vx)) (le (.lit 1) (.var vx)))).denote {} := by
   show ∀ n : Int, 0 < n → 1 ≤ n
   omega
+
+-- lists: `[1; 2]` is a list of length 2, and a numbered value is its tail
+example : (isList (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))).denote {} := rfl
+example : (eq (.len (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.lit 2)).denote {} :=
+  rfl
+example : (allVal (veq (.tmp 0) .nil) (eq (.len (.tmp 0)) (.lit 0))).denote {} := by
+  show ∀ v : Value, v = .nil → (Value.length (([] ++ [v]).getD 0 .unit)) = 0
+  intro v hv
+  subst hv
+  rfl

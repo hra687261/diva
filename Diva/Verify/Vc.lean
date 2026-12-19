@@ -266,15 +266,15 @@ def HypsOk : Nat → List Formula → Prop
 theorem pushAll_nil (ρ : Formula.Env) : ρ.pushAll [] = ρ := by
   simp [Formula.Env.pushAll]
 
-theorem pushAll_append (ρ : Formula.Env) (a b : List Int) :
+theorem pushAll_append (ρ : Formula.Env) (a b : List Value) :
     (ρ.pushAll a).pushAll b = ρ.pushAll (a ++ b) := by
   simp [Formula.Env.pushAll, List.append_assoc]
 
-theorem push_pushAll (ρ : Formula.Env) (n : Int) (ns : List Int) :
-    (ρ.push n).pushAll ns = ρ.pushAll (n :: ns) := by
+theorem push_pushAll (ρ : Formula.Env) (n : Int) (ns : List Value) :
+    (ρ.push n).pushAll ns = ρ.pushAll (.int n :: ns) := by
   simp [Formula.Env.push, pushAll_append]
 
-theorem length_pushAll (ρ : Formula.Env) (ns : List Int) :
+theorem length_pushAll (ρ : Formula.Env) (ns : List Value) :
     (ρ.pushAll ns).tmps.length = ρ.tmps.length + ns.length := by
   simp [Formula.Env.pushAll]
 
@@ -289,12 +289,12 @@ theorem SVal.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {s : SVal}, s.Below k 
   | .fn .., h => fun t ht => (h t ht).mono hkl
 
 /-- The terms `ts` keep their values when numbered integers come after. -/
-theorem map_denote_pushAll {ρ : Formula.Env} (ns : List Int) {ts : List Term}
+theorem map_denote_pushAll {ρ : Formula.Env} (ns : List Value) {ts : List Term}
     (h : ∀ t ∈ ts, t.Below ρ.tmps.length) :
     ts.map (·.denote (ρ.pushAll ns)) = ts.map (·.denote ρ) :=
   List.map_congr_left fun t ht => Term.denote_pushAll ρ ns (h t ht)
 
-theorem SVal.is_pushAll {ρ : Formula.Env} (ns : List Int) {v : Value} :
+theorem SVal.is_pushAll {ρ : Formula.Env} (ns : List Value) {v : Value} :
     ∀ {s : SVal}, s.Below ρ.tmps.length → (s.Is (ρ.pushAll ns) v ↔ s.Is ρ v)
   | .int _, h => by simp only [SVal.Is, Term.denote_pushAll ρ ns h]
   | .bool _, h => by simp only [SVal.Is, Formula.denote_pushAll ns ρ h]
@@ -314,7 +314,7 @@ theorem lookup_mem : ∀ {σ : List (Var × SVal)} {x : Var} {s : SVal},
       exact ⟨z, List.mem_cons_of_mem _ hz⟩
 
 theorem Agree.pushAll {σ : List (Var × SVal)} {ρ : Diva.Env} {ρF : Formula.Env}
-    (h : Agree σ ρ ρF) (hσ : SBelow ρF.tmps.length σ) (ns : List Int) :
+    (h : Agree σ ρ ρF) (hσ : SBelow ρF.tmps.length σ) (ns : List Value) :
     Agree σ ρ (ρF.pushAll ns) := by
   intro x s hs
   obtain ⟨v, hv, his⟩ := h x s hs
@@ -322,7 +322,7 @@ theorem Agree.pushAll {σ : List (Var × SVal)} {ρ : Diva.Env} {ρF : Formula.E
   exact ⟨v, hv, (SVal.is_pushAll ns (hσ _ hy)).mpr his⟩
 
 /-- `Links` reads only the predicates, which `pushAll` keeps. -/
-theorem Links.pushAll {Γ : List RecFun} {ρ : Formula.Env} (h : Links Γ ρ) (ns : List Int) :
+theorem Links.pushAll {Γ : List RecFun} {ρ : Formula.Env} (h : Links Γ ρ) (ns : List Value) :
     Links Γ (ρ.pushAll ns) := h
 
 theorem SBelow.mono {k l : Nat} (hkl : k ≤ l) {σ : List (Var × SVal)} (h : SBelow k σ) :
@@ -526,7 +526,7 @@ theorem wrap_guard_true {q p : Formula} :
       (wrap (s.map (guard q)) p).denote ρ → (wrap s p).denote ρ
   | [], _, _, _, h => h
   | .hyp _ :: s, ρ, hb, hq, h => fun n hn => by
-    have hq' : q.denote (ρ.push n) := (Formula.denote_pushAll [n] ρ hb).mpr hq
+    have hq' : q.denote (ρ.push n) := (Formula.denote_pushAll [.int n] ρ hb).mpr hq
     exact wrap_guard_true (by rw [length_push]; exact hb.mono (Nat.le_succ _)) hq'
       (h n fun _ => hn)
   | .check _ :: s, ρ, hb, hq, ⟨hc, h⟩ => ⟨hc hq, wrap_guard_true hb hq h⟩
@@ -538,10 +538,10 @@ theorem wrap_guard_false {q p : Formula} :
       ∃ ns, ns.length = tmps s ∧ p.denote (ρ.pushAll ns)
   | [], ρ, _, _, h => ⟨[], rfl, by rw [pushAll_nil]; exact h⟩
   | .hyp _ :: s, ρ, hb, hq, h => by
-    have hq' : ¬ q.denote (ρ.push 0) := fun h' => hq ((Formula.denote_pushAll [0] ρ hb).mp h')
+    have hq' : ¬ q.denote (ρ.push 0) := fun h' => hq ((Formula.denote_pushAll [.int 0] ρ hb).mp h')
     obtain ⟨ns, hns, hp⟩ := wrap_guard_false (by rw [length_push]; exact hb.mono (Nat.le_succ _))
       hq' (h 0 fun h' => (hq' h').elim)
-    exact ⟨0 :: ns, by simp [tmps, hns], by rw [← push_pushAll]; exact hp⟩
+    exact ⟨.int 0 :: ns, by simp [tmps, hns], by rw [← push_pushAll]; exact hp⟩
   | .check _ :: s, ρ, hb, hq, ⟨_, h⟩ => by
     obtain ⟨ns, hns, hp⟩ := wrap_guard_false (s := s) hb hq h
     exact ⟨ns, by simp [tmps, hns], hp⟩
@@ -549,10 +549,10 @@ theorem wrap_guard_false {q p : Formula} :
 /-- Integers for the facts `hs` give `p` after them. -/
 theorem wrap_hyps {p : Formula} :
     ∀ {hs : List Formula} {ρ : Formula.Env} {ns : List Int},
-      (wrap (hyps hs) p).denote ρ → HypsHold hs ρ ns → p.denote (ρ.pushAll ns)
-  | [], ρ, [], h, _ => by rw [pushAll_nil]; exact h
+      (wrap (hyps hs) p).denote ρ → HypsHold hs ρ ns → p.denote (ρ.pushAll (ns.map .int))
+  | [], ρ, [], h, _ => by rw [List.map_nil, pushAll_nil]; exact h
   | _ :: _, ρ, n :: ns, h, ⟨hn, hns⟩ => by
-    rw [← push_pushAll]
+    rw [List.map_cons, ← push_pushAll]
     exact wrap_hyps (h n hn) hns
   | [], _, _ :: _, _, hh | _ :: _, _, [], _, hh => hh.elim
 
@@ -574,11 +574,11 @@ theorem HypsOk.hold : ∀ {hs : List Formula} {k : Nat} {ρ : Formula.Env},
 
 theorem tmp_push (ρ : Formula.Env) (n : Int) :
     (Term.tmp ρ.tmps.length).denote (ρ.push n) = n := by
-  simp [Term.denote, Formula.Env.push, Formula.Env.pushAll]
+  simp [Term.denote, Formula.Env.push, Formula.Env.pushAll, toInt]
 
 /-- `tmp_push`, with `push` unfolded. -/
 theorem tmp_pushAll (ρ : Formula.Env) (n : Int) :
-    (Term.tmp ρ.tmps.length).denote (ρ.pushAll [n]) = n :=
+    (Term.tmp ρ.tmps.length).denote (ρ.pushAll [.int n]) = n :=
   tmp_push ρ n
 
 theorem isTrue_push (ρ : Formula.Env) (n : Int) :
@@ -613,7 +613,7 @@ theorem nameVal_ok {m : Nat} {s : SVal} {hx : List Formula} {sx : SVal}
     classical
     refine ⟨ofBool (p.denote ρ), ?_⟩
     simp only [Formula.denote, Formula.denote_pushAll _ ρ hs, Formula.Env.push] at *
-    rw [show (isTrue ρ.tmps.length).denote (ρ.pushAll [ofBool (p.denote ρ)]) ↔ _ from
+    rw [show (isTrue ρ.tmps.length).denote (ρ.pushAll [.int (ofBool (p.denote ρ))]) ↔ _ from
       isTrue_push ρ _]
     by_cases hp : p.denote ρ <;> simp [ofBool, hp]
   | unit =>
@@ -625,7 +625,7 @@ theorem nameVal_ok {m : Nat} {s : SVal} {hx : List Formula} {sx : SVal}
 theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formula}
     {sx : SVal} {ns : List Int} (h : nameVal ρ.tmps.length s = some (hx, sx))
     (hs : s.Below ρ.tmps.length) (hh : HypsHold hx ρ ns)
-    (hv : s.Is ρ v) : sx.Is (ρ.pushAll ns) v := by
+    (hv : s.Is ρ v) : sx.Is (ρ.pushAll (ns.map .int)) v := by
   cases s with
   | int t =>
     simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
@@ -641,8 +641,8 @@ theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formu
       simp only [Formula.denote, tmp_push] at h1
       rw [h1]
       exact Term.denote_pushAll ρ _ hs
-    show v = .int ((Term.tmp ρ.tmps.length).denote (ρ.pushAll [n]))
-    rw [show (Term.tmp ρ.tmps.length).denote (ρ.pushAll [n]) = n from tmp_push ρ n, hn]
+    show v = .int ((Term.tmp ρ.tmps.length).denote (ρ.pushAll [.int n]))
+    rw [show (Term.tmp ρ.tmps.length).denote (ρ.pushAll [.int n]) = n from tmp_push ρ n, hn]
     exact hv
   | bool p =>
     simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
@@ -662,7 +662,7 @@ theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formu
     simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     cases ns with
-    | nil => rw [pushAll_nil]; exact hv
+    | nil => rw [List.map_nil, pushAll_nil]; exact hv
     | cons _ _ => exact hh.elim
   | fn => exact hv.elim
 
@@ -724,8 +724,8 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
     {s : SVal} {ns : List Int}
     (h : joinVal ρ.tmps.length p a b = some (hv, s)) (hp : p.Below ρ.tmps.length)
     (ha : a.Below ρ.tmps.length) (hb : b.Below ρ.tmps.length) (hh : HypsHold hv ρ ns) :
-    ∀ v, (p.denote ρ → a.Is ρ v → s.Is (ρ.pushAll ns) v) ∧
-      (¬ p.denote ρ → b.Is ρ v → s.Is (ρ.pushAll ns) v) := by
+    ∀ v, (p.denote ρ → a.Is ρ v → s.Is (ρ.pushAll (ns.map .int)) v) ∧
+      (¬ p.denote ρ → b.Is ρ v → s.Is (ρ.pushAll (ns.map .int)) v) := by
   intro v
   cases a with
   | int a =>
@@ -735,9 +735,9 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       obtain ⟨rfl, rfl⟩ := h
       obtain ⟨n, rfl, hf⟩ := hh.single
       simp only [Formula.denote, Formula.Env.push, Formula.denote_pushAll _ ρ hp] at hf
-      have ht : (Term.tmp ρ.tmps.length).denote (ρ.pushAll [n]) = n := tmp_push ρ n
+      have ht : (Term.tmp ρ.tmps.length).denote (ρ.pushAll [.int n]) = n := tmp_push ρ n
       rw [ht, Term.denote_pushAll ρ _ ha, Term.denote_pushAll ρ _ hb] at hf
-      simp only [SVal.Is, ht]
+      simp only [SVal.Is, List.map_cons, List.map_nil, ht]
       exact ⟨fun hpd hva => hva.trans (by rw [hf.1 hpd]),
         fun hpd hvb => hvb.trans (by rw [hf.2 hpd])⟩
     | bool _ | unit | fn => simp [joinVal] at h
@@ -758,7 +758,7 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       simp only [joinVal, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       cases ns with
-      | nil => rw [pushAll_nil]; exact ⟨fun _ hv => hv, fun _ hv => hv⟩
+      | nil => rw [List.map_nil, pushAll_nil]; exact ⟨fun _ hv => hv, fun _ hv => hv⟩
       | cons _ _ => exact hh.elim
     | int _ | bool _ | fn => simp [joinVal] at h
   | fn => simp [joinVal] at h
@@ -1019,15 +1019,15 @@ theorem gen_sound {S : Contracts} {Γ : List RecFun} {fs : List (Var × Option N
       have hwx := wrap_hyps hwa hnx
       rw [← hl1] at hnv
       have hsx := nameVal_sound hnv (by rw [hl1]; exact oka) hnx hva
-      have hl2 : ((ρF.pushAll na).pushAll nx).tmps.length = n + tmps ga.steps + hxs.length := by
-        rw [length_pushAll, hl1, hnx.length]
-      have hag' : Agree σ ρ ((ρF.pushAll na).pushAll nx) := by
+      have hl2 : ((ρF.pushAll na).pushAll (nx.map .int)).tmps.length = n + tmps ga.steps + hxs.length := by
+        rw [length_pushAll, hl1, List.length_map, hnx.length]
+      have hag' : Agree σ ρ ((ρF.pushAll na).pushAll (nx.map .int)) := by
         rw [pushAll_append]
         exact hag.pushAll (by rw [hn]; exact hσ) _
-      refine gen_sound hgb (hfs.cons hx') ((hL.pushAll na).pushAll nx) hl2 (hag'.cons hsx)
+      refine gen_sound hgb (hfs.cons hx') ((hL.pushAll na).pushAll (nx.map .int)) hl2 (hag'.cons hsx)
         (SBelow.cons hxb (hσ.mono (by omega))) hwx fun nb cb μ₂ hlb hwb hcb => ?_
       rw [pushAll_append, pushAll_append] at hwb hcb
-      exact hK (na ++ (nx ++ nb)) cb μ₂
+      exact hK (na ++ (nx.map .int ++ nb)) cb μ₂
         (by simp [tmps_append, tmps_hyps, hla, hlb, hnx.length]) (by simpa using hwb)
         (by simpa using hcb)
   | .ite c t e, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
@@ -1053,11 +1053,11 @@ theorem gen_sound {S : Contracts} {Γ : List RecFun} {fs : List (Var × Option N
     have hp1 : p.Below (ρF.pushAll nc).tmps.length := by rw [hl1]; exact hpb
     have hag1 := hag.pushAll (by rw [hn]; exact hσ) nc
     -- after the branch taken: the numbered integer of the `if`, and its fact
-    have join : ∀ (ns : List Int) (v : Value) (μ' : Store),
+    have join : ∀ (ns : List Value) (v : Value) (μ' : Store),
         ns.length = tmps gt.steps + tmps ge.steps →
         (wrap (hyps hv) P).denote ((ρF.pushAll nc).pushAll ns) →
         (∀ nv, HypsHold hv ((ρF.pushAll nc).pushAll ns) nv →
-          sv.Is (((ρF.pushAll nc).pushAll ns).pushAll nv) v) → K (.val v) μ' := by
+          sv.Is (((ρF.pushAll nc).pushAll ns).pushAll (nv.map .int)) v) → K (.val v) μ' := by
       intro ns v μ' hl hw3 hs
       have hl3 : ((ρF.pushAll nc).pushAll ns).tmps.length =
           n + tmps gc.steps + tmps gt.steps + tmps ge.steps := by
@@ -1067,7 +1067,7 @@ theorem gen_sound {S : Contracts} {Γ : List RecFun} {fs : List (Var × Option N
       have hP := wrap_hyps hw3 hnv
       have hs' := hs nv hnv
       rw [pushAll_append, pushAll_append] at hP hs'
-      exact hK (nc ++ (ns ++ nv)) (.val v) μ'
+      exact hK (nc ++ (ns ++ nv.map .int)) (.val v) μ'
         (by simp [tmps_append, tmps_guard, tmps_hyps, hlc, hl, hnv.length]; omega) hP
         (SVal.of_val hs')
     refine ⟨rfl, fun hbt => ?_, fun hbf => ?_⟩
@@ -1179,7 +1179,7 @@ theorem gen_sound {S : Contracts} {Γ : List RecFun} {fs : List (Var × Option N
       -- the result is the numbered integer `r`
       have htmp := tmp_push ((ρF.pushAll nf).pushAll na) r
       rw [hl2] at htmp
-      have hts2 := map_denote_pushAll [r] (ρ := (ρF.pushAll nf).pushAll na)
+      have hts2 := map_denote_pushAll [.int r] (ρ := (ρF.pushAll nf).pushAll na)
         (ts := ts ++ [t]) (by
           rw [hl2]
           intro u hu
@@ -1196,7 +1196,7 @@ theorem gen_sound {S : Contracts} {Γ : List RecFun} {fs : List (Var × Option N
         exact hr)
       simp only [wrap] at hP
       simp only [Formula.Env.push, pushAll_append] at hP htmp
-      refine hK (nf ++ na ++ [r]) _ μ' (by simp [tmps_append, tmps, hlf, hla]) hP
+      refine hK (nf ++ na ++ [.int r]) _ μ' (by simp [tmps_append, tmps, hlf, hla]) hP
         (SVal.of_val ?_)
       show _ = Value.int (Term.denote _ (.tmp _))
       rw [htmp]
