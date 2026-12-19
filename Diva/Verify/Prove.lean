@@ -11,6 +11,8 @@ import Diva.Frontend.Lang
 - `f_fn`: `f` and its contract, as a `RecFun`;
 - `f_body`: its proof obligation (`RecFun.BodyOk`), proved by `vc` (`Vc.vc_body`) if `vc`
   covers `f`, else by `simp` and `split_omega`, or by hand in the file;
+- `f_ispec` and `f_link`: the contract of `f` on integers, for the calls of `f` in a proof
+  by `vc`, and its proof that it says what the contract of `f_fn` says;
 - `f_correct`: `f` meets its contract (`RecFun.Meets`).
 
 For the `i`-th top-level expression `;; e`:
@@ -583,6 +585,11 @@ structure State where
   globals : List Global := []
   /-- The names before the current item, with what they write (`scan`). -/
   fnWrites : List (Var × List Var) := []
+  /-- The functions on integers so far, with their parameters and their contract with
+      types (`intSpecDef`). A proof by `vc` reads their contracts at their calls. -/
+  ints : List (Var × List Var × Spec) := []
+  /-- The functions whose `f_ispec` and `f_link` the file has so far. -/
+  specsDone : List Var := []
 
 /-- The environment `env` as a Lean term, or the first name whose value isn't known. -/
 def envTerm (env : List (Var × Option String)) : Except Var String := do
@@ -737,73 +744,160 @@ def formulaExpr : Formula → String
   | .allTmp h p => s!"(.allTmp {formulaExpr h} {formulaExpr p})"
 
 /-- The formula `p` as a Lean `Prop`, as `Vc.vc_body` reads it. `k` numbered integers are
-    bound around `p`. `post t` is the text of the postcondition on the result `t`. `none`
+    bound around `p`. `pred j ts` is the text of the predicate `j` on the terms `ts`. `none`
     for the formulas that `vc` doesn't give. -/
-def formulaProp (post : String → String) (k : Nat) : Formula → Option String
+def formulaProp (pred : Nat → List String → Option String) (k : Nat) : Formula → Option String
   | .tt => "True"
   | .ff => "False"
   | .eq a b => s!"({formulaTerm a} = {formulaTerm b})"
   | .le a b => s!"({formulaTerm a} ≤ {formulaTerm b})"
   | .lt a b => s!"({formulaTerm a} < {formulaTerm b})"
-  | .not p => return s!"(¬ {← formulaProp post k p})"
-  | .and p q => return s!"({← formulaProp post k p} ∧ {← formulaProp post k q})"
-  | .or p q => return s!"({← formulaProp post k p} ∨ {← formulaProp post k q})"
-  | .imp p q => return s!"({← formulaProp post k p} → {← formulaProp post k q})"
-  | .iff p q => return s!"({← formulaProp post k p} ↔ {← formulaProp post k q})"
+  | .not p => return s!"(¬ {← formulaProp pred k p})"
+  | .and p q => return s!"({← formulaProp pred k p} ∧ {← formulaProp pred k q})"
+  | .or p q => return s!"({← formulaProp pred k p} ∨ {← formulaProp pred k q})"
+  | .imp p q => return s!"({← formulaProp pred k p} → {← formulaProp pred k q})"
+  | .iff p q => return s!"({← formulaProp pred k p} ↔ {← formulaProp pred k q})"
   | .allTmp h p =>
-    return s!"(∀ t{k} : Int, {← formulaProp post (k + 1) h} → {← formulaProp post (k + 1) p})"
-  | .app 0 [t] => post (formulaTerm t)
+    return s!"(∀ t{k} : Int, {← formulaProp pred (k + 1) h} → {← formulaProp pred (k + 1) p})"
+  | .app j ts => pred j (ts.map formulaTerm)
   | _ => none
 
-/-- The proof of `f_body` by `Vc.vc_body`, for a function `fn` whose parameters and result
-    are integers, without global variables or loops, and whose body `vc` covers. `fns`: the
-    functions with a contract. -/
-def vcProof (st : State) (fn : Fn) (fns : List Var) : Option String := do
+/-- The parameters and the contract with types of `fn`, if `fn` is a function on integers:
+    its parameters and its result are integers, and there are no global variables. -/
+def intSig (st : State) (fn : Fn) : Option (List Var × Spec) := do
   let (rest, inner) := splitLams fn.body
   let xs := fn.x :: rest
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
   let kinds := sp.kindOf
   let ints := xs.all fun x => kinds x == .int && !x.anonymous
-  guard (ints && kinds sp.result == .int && st.globals.isEmpty && !fn.loops &&
-    !givesUnit inner)
-  guard (Vc.gen fns (Vc.params xs) 0 inner).isSome
-  let f := Formula.simplify (Vc.vc fns (Vc.params xs) 0 inner Vc.intPost)
+  guard (ints && kinds sp.result == .int && st.globals.isEmpty && !givesUnit inner)
+  return (xs, sp)
+
+/-- Lean patterns for the lists of `n` integers that aren't `n` long. -/
+def otherLengths (n : Nat) : String :=
+  let shorter := (List.range n).map fun k => "[" ++ ", ".intercalate (List.replicate k "_") ++ "]"
+  let longer := String.join (List.replicate (n + 1) "_ :: ") ++ "_"
+  " | ".intercalate (shorter ++ [longer])
+
+/-- `f_ispec`, the contract `sp` of the function on integers `f` with parameters `xs`, as
+    a `Vc.IntSpec`, and `f_link`, which says that it says what `f_fn.spec` says. -/
+def intSpecDef (f : Var) (xs : List Var) (sp : Spec) : String :=
+  let fn := declName f
+  let kinds := sp.kindOf
+  let names := xs.map leanName
+  let r := leanName sp.result
+  let pattern (ns : List String) := "[" ++ ", ".intercalate ns ++ "]"
+  let n := xs.length
+  let rfls := ", ".intercalate (List.replicate n "rfl")
+  let unders := ", ".intercalate (List.replicate n "_")
+  -- each argument has its own equation `hi`, from `h0` on
+  let hyps := (List.range n).map (s!"h{·}")
+  let cases := String.join (hyps.map (s!"\n      cases {·}"))
+  s!"/-- The contract of `{f}` on integers, for the calls in the proofs by `vc`. -/
+def {fn}_ispec : Vc.IntSpec where
+  pre := fun
+    | {pattern names} => {conj kinds sp.requiresTerms}
+    | _ => False
+  post := fun
+    | {pattern (names ++ [r])} => {conj kinds sp.ensuresTerms}
+    | _ => False
+
+/-- `{fn}_ispec` says what the contract of `{f}` says. -/
+theorem {fn}_link : {fn}_ispec.Link {fn}_fn.spec := by
+  constructor
+  · intro ns _ h
+    match ns with
+    | {pattern names} => exact ⟨{", ".intercalate names}, {rfls}, h⟩
+    | {otherLengths n} => exact h.elim
+  · intro ns _ v _ _ h
+    match ns with
+    | {pattern names} =>
+      obtain ⟨{unders}, r, {", ".intercalate hyps}, hv, h⟩ := h{cases}
+      exact ⟨r, hv, h⟩
+    | {otherLengths n} => exact h.elim
+"
+
+/-- The proof of `f_body` by `Vc.vc_body`, for a function on integers without loops. `fns`:
+    the functions with a contract. Also gives the functions whose `f_link` the proof uses. -/
+def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × List Var) := do
+  let inner := (splitLams fn.body).2
+  let (xs, sp) ← intSig st fn
+  let kinds := sp.kindOf
+  guard !fn.loops
+  -- the functions of `Γ` that the body calls, as `vc` reads them
+  let called := freeNames xs inner
+  let funs := fns.map fun g =>
+    match st.ints.lookup g with
+    | some (gxs, gsp) => if called.contains g then some (gxs, gsp) else none
+    | none => none
+  let fs := (fns.zip funs).map fun (g, o) => (g, o.map (·.1.length))
+  guard (Vc.gen fs (Vc.params xs) 0 inner).isSome
+  let f := Formula.simplify (Vc.vc fs (Vc.params xs) 0 inner Vc.intPost)
   -- the postcondition, with the result `r` replaced by the term `t`
   let post (t : String) : String :=
     conj kinds sp.ensuresTerms fun y => if y == sp.result then some t else none
-  let goal ← formulaProp post 0 f
+  -- the predicates of the formula: `0` is `post`, `2 * i + 1` and `2 * i + 2` are the
+  -- precondition and the postcondition of the function `i` of `fns`
+  let pred (j : Nat) (ts : List String) : Option String :=
+    match j, ts with
+    | 0, [t] => some s!"({post t})"
+    | 0, _ => none
+    | j + 1, ts => do
+      let (gxs, gsp) ← (funs[j / 2]?).join
+      let sub (names : List Var) (y : Var) : Option String :=
+        ((names.zip ts).find? (·.1 == y)).map (·.2)
+      if j % 2 == 0 then
+        guard (ts.length == gxs.length)
+        some s!"({conj gsp.kindOf gsp.requiresTerms (sub gxs)})"
+      else
+        guard (ts.length == gxs.length + 1)
+        some s!"({conj gsp.kindOf gsp.ensuresTerms (sub (gxs ++ [gsp.result]))})"
+  let goal ← formulaProp pred 0 f
   let (vs, hs) := argVars xs
   let names := xs.map leanName
   let r := leanName sp.result
   -- `post` gives the `post` of the contract: the arguments are `.int`s of the parameters
   let rfls := ", ".intercalate (List.replicate (xs.length + 1) "rfl")
   let hK := (names ++ ["r"]).foldr (fun n acc => s!".intro {n} ({acc})") s!"⟨{rfls}, h⟩"
+  -- `fs` and `specs`, as Lean terms, and the proofs of `FunsOk` and `SpecsOk`
+  let fsTerm := ", ".intercalate (fs.map fun (g, o) =>
+    s!"({Cert.var g}, {match o with | some k => s!"some {k}" | none => "none"})")
+  let specsTerm := ", ".intercalate ((fns.zip funs).map fun (g, o) =>
+    if o.isSome then s!"some {declName g}_ispec" else "none")
+  let funsOk := ", ".intercalate ((funs.map fun o =>
+    if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
+  let specsOk := ", ".intercalate (((fns.zip funs).map fun (g, o) =>
+    if o.isSome then s!"{declName g}_link" else "trivial") ++ ["trivial"])
   -- the types of C, such as `isSInt32 x`, as bounds for `omega`
   let typePreds := "isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, " ++
     "isUInt32, isUInt64"
-  return s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ hs)}, hpre⟩
+  let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
+  return (s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ hs)}, hpre⟩
   subst {" ".intercalate hs}
   apply Vc.vc_body [{", ".intercalate (xs.map Cert.var)}] (fun {r} : Int => {post r})
+    [{fsTerm}] [{specsTerm}]
     {formulaExpr f}
-    (by decide +kernel) rfl (fun r h => {hK})
+    (by decide +kernel) rfl (by exact ⟨{funsOk}⟩) (by exact ⟨{specsOk}⟩) (fun r _ h => {hK})
   kernel_show {goal}
   try simp only [{typePreds}] at hpre ⊢
-  all_goals split_omega"
+  all_goals split_omega", callees)
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
     first of which has `fn`. `proofs`: tactics by function, else `vcProof`, else
-    `defaultProof`. -/
+    `defaultProof`. Also gives the functions whose `f_link` the proof uses. -/
 def bodyTheorem (proofs : List (Var × String)) (st : State) (fn : Fn) (gs : List (List Var)) :
-    String :=
+    String × List Var :=
   let xs := fn.x :: (splitLams fn.body).1
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
-  let proof := (proofs.lookup fn.f).getD <| (vcProof st fn gs.flatten).getD
-    (defaultProof xs (simpsOf st.defs st.loopSimps) sp.kindOf
-      fn.loops (st.globals.map (·.var)))
-  s!"/-- The proof obligation of `{fn.f}`. If the proof fails, write one by hand. -/
+  let default := defaultProof xs (simpsOf st.defs st.loopSimps) sp.kindOf fn.loops
+    (st.globals.map (·.var))
+  let (proof, callees) : String × List Var := match proofs.lookup fn.f with
+    | some p => (p, [])
+    | none => (vcProof st fn gs.flatten).getD (default, [])
+  (s!"/-- The proof obligation of `{fn.f}`. If the proof fails, write one by hand. -/
 theorem {(Thm.body fn.f).text} : {fn.n}_fn.BodyOk {st.contracts} {gamma gs.flatten} := by
 {proof}
-"
+", callees)
 
 /-- The theorem `f_correct` of `fn`, from the theorems `f_body` of the groups `gs`. -/
 def correctTheorem (st : State) (fn : Fn) (gs : List (List Var)) : String :=
@@ -944,11 +1038,15 @@ def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : Sta
   let gs := fns.map (·.f) :: st.groups
   let mut st := { st with groups := gs }
   if diagnose.isEmpty then
-    let bodies := fns.map fun fn => bodyTheorem proofs st fn gs
+    let results := fns.map fun fn => bodyTheorem proofs st fn gs
+    let bodies := results.map (·.1)
+    -- the `f_ispec` and `f_link` of the functions that the proofs call, once
+    let needed := (results.flatMap (·.2)).eraseDups.filter (!st.specsDone.contains ·)
+    let specs := needed.filterMap fun g => (st.ints.lookup g).map fun (xs, sp) => intSpecDef g xs sp
     let corrects := fns.map fun fn => correctTheorem st fn gs
     let thms := fns.map (fun fn => Thm.body fn.f) ++ fns.map (fun fn => Thm.correct fn.f)
-    return { st with out := st.out ++ (bodies ++ corrects).toArray,
-                     thms := st.thms ++ thms.toArray }
+    return { st with out := st.out ++ (specs ++ bodies ++ corrects).toArray,
+                     thms := st.thms ++ thms.toArray, specsDone := needed ++ st.specsDone }
   for fn in fns do
     if diagnose.contains fn.f then
       let (text, cs) ← clauseChecks st fn gs
@@ -968,7 +1066,11 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
   -- `f` gets a `RecFun`
   let withFn (fn : Fn) (env : String) : Except String (State × Option String × Option Fn) := do
     let text ← fnDef st fn env gname
-    return ({ st with out := st.out.push text, defs := (n ++ "_fn") :: st.defs },
+    -- a function on integers: its contract on integers, for the calls in `vcProof`
+    let ints := match intSig st fn with
+      | some (xs, sp) => (fn.f, xs, sp) :: st.ints
+      | none => st.ints
+    return ({ st with out := st.out.push text, defs := (n ++ "_fn") :: st.defs, ints },
       some s!"{n}_fn.clos", some fn)
   -- the function: whether it can call itself, its parameter, and its body
   let fnInfo : Option (Bool × Var × Expr) := match b with

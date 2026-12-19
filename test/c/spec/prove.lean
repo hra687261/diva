@@ -21,11 +21,40 @@ def count₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁ : Int) (result₄ : Int), arg0 = .int n₁ ∧ res = .int result₄ ∧ (isSInt32 result₄) ∧ (result₄ = n₁)
       | _, _, _, _ => False }
 
+/-- The contract of `count` on integers, for the calls in the proofs by `vc`. -/
+def count₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [n₁] => (isSInt32 n₁) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 1000))
+    | _ => False
+  post := fun
+    | [n₁, result₄] => (isSInt32 result₄) ∧ (result₄ = n₁)
+    | _ => False
+
+/-- `count₀_ispec` says what the contract of `count` says. -/
+theorem count₀_link : count₀_ispec.Link count₀_fn.spec := by
+  constructor
+  · intro ns _ h
+    match ns with
+    | [n₁] => exact ⟨n₁, rfl, h⟩
+    | [] | _ :: _ :: _ => exact h.elim
+  · intro ns _ v _ _ h
+    match ns with
+    | [n₁] =>
+      obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    | [] | _ :: _ :: _ => exact h.elim
+
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
 theorem count₀_body : count₀_fn.BodyOk .none [count₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
-  simp [count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨1, "n"⟩] (fun result₄ : Int => (isSInt32 result₄) ∧ (result₄ = n₁))
+    [(⟨0, "count"⟩, some 1)] [some count₀_ispec]
+    (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 1 [(.tmp 0)])) (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 2 [(.tmp 0), (.tmp 2)])) (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.lit 1) (.tmp 2)))) (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-2147483648)) (.tmp 3)) (.iff (.not (.eq (.tmp 4) (.lit 0))) (.le (.tmp 3) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 3))) (.iff (.not (.eq (.tmp 4) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.not (.eq (.tmp 4) (.lit 0)))) (.allTmp (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 5) (.tmp 3)))) (.app 0 [(.tmp 5)]))))))))))
+    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₀_link, trivial⟩) (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t0 = (n₁ - (1 : Int)))) → (∀ t1 : Int, ((¬ (n₁ ≤ (0 : Int))) → ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((¬ (n₁ ≤ (0 : Int))) → (¬ (t1 = (0 : Int)))) ∧ (((¬ (n₁ ≤ (0 : Int))) → ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000)))) ∧ (∀ t2 : Int, ((¬ (n₁ ≤ (0 : Int))) → ((isSInt32 t2) ∧ (t2 = t0))) → (∀ t3 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t3 = ((1 : Int) + t2))) → (∀ t4 : Int, ((¬ (n₁ ≤ (0 : Int))) → ((((-2147483648 : Int) ≤ t3) → ((¬ (t4 = (0 : Int))) ↔ (t3 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t3)) → ((¬ (t4 = (0 : Int))) ↔ False)))) → (((¬ (n₁ ≤ (0 : Int))) → (¬ (t4 = (0 : Int)))) ∧ (∀ t5 : Int, (((n₁ ≤ (0 : Int)) → (t5 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t5 = t3))) → ((isSInt32 t5) ∧ (t5 = n₁)))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -52,7 +81,12 @@ def sum2₇_fn : RecFun where
 theorem sum2₇_body : sum2₇_fn.BodyOk .none [sum2₇_fn, count₀_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  simp [sum2₇_fn, count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨5, "n"⟩] (fun result₈ : Int => (isSInt32 result₈) ∧ (result₈ ≥ 0))
+    [(⟨7, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [none, some count₀_ispec]
+    (.and (.app 3 [(.var ⟨5, "n"⟩)]) (.allTmp (.app 4 [(.var ⟨5, "n"⟩), (.tmp 0)]) (.and (.app 3 [(.var ⟨5, "n"⟩)]) (.allTmp (.app 4 [(.var ⟨5, "n"⟩), (.tmp 1)]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.app 0 [(.tmp 2)]))))))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, count₀_link, trivial⟩) (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (((isSInt32 n₅) ∧ ((0 ≤ n₅) ∧ (n₅ ≤ 1000))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = n₅)) → (((isSInt32 n₅) ∧ ((0 ≤ n₅) ∧ (n₅ ≤ 1000))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = n₅)) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ ((isSInt32 t2) ∧ (t2 ≥ 0)))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy

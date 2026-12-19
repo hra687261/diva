@@ -26,9 +26,10 @@ theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] (fun «%result₃» : Int => (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
-    (.allTmp (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.allTmp (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.and (.and (.not (.eq (.lit 256) (.lit 0))) (.not (.eq (.lit 256) (.lit 0)))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (fun r h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → (((¬ ((256 : Int) = (0 : Int))) ∧ (¬ ((256 : Int) = (0 : Int)))) ∧ (isSInt8 t1) ∧ (t1 = (a₀ - 256)))))
+    [(⟨2, "to_i8"⟩, none)] [none]
+    (.and (.not (.eq (.lit 256) (.lit 0))) (.and (.not (.eq (.lit 256) (.lit 0))) (.allTmp (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.allTmp (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.app 0 [(.tmp 1)])))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((¬ ((256 : Int) = (0 : Int))) ∧ ((¬ ((256 : Int) = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → ((isSInt8 t1) ∧ (t1 = (a₀ - 256)))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

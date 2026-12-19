@@ -22,11 +22,41 @@ def mul₀_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₁ : Int) (b₂ : Int) (r₃ : Int), arg0 = .int a₁ ∧ arg1 = .int b₂ ∧ res = .int r₃ ∧ (r₃ ≥ 0)
       | _, _, _, _ => False }
 
+/-- The contract of `mul` on integers, for the calls in the proofs by `vc`. -/
+def mul₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [a₁, b₂] => (a₁ ≥ 0)
+    | _ => False
+  post := fun
+    | [a₁, b₂, r₃] => (r₃ ≥ 0)
+    | _ => False
+
+/-- `mul₀_ispec` says what the contract of `mul` says. -/
+theorem mul₀_link : mul₀_ispec.Link mul₀_fn.spec := by
+  constructor
+  · intro ns _ h
+    match ns with
+    | [a₁, b₂] => exact ⟨a₁, b₂, rfl, rfl, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+  · intro ns _ v _ _ h
+    match ns with
+    | [a₁, b₂] =>
+      obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+
 /-- The proof obligation of `mul`. If the proof fails, write one by hand. -/
 theorem mul₀_body : mul₀_fn.BodyOk .none [mul₀_fn] := by
   intro va0 va1 μ ⟨a₁, b₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [mul₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨1, "a"⟩, ⟨2, "b"⟩] (fun r₃ : Int => (r₃ ≥ 0))
+    [(⟨0, "mul"⟩, some 2)] [some mul₀_ispec]
+    (.and (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.app 1 [(.var ⟨1, "a"⟩), (.sub (.var ⟨2, "b"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.app 2 [(.var ⟨1, "a"⟩), (.sub (.var ⟨2, "b"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨2, "b"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨1, "a"⟩) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
+    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨mul₀_link, trivial⟩) (fun r _ h => .intro a₁ (.intro b₂ (.intro r (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show (((¬ (b₂ ≤ (0 : Int))) → ((a₁ ≥ 0))) ∧ (∀ t0 : Int, ((¬ (b₂ ≤ (0 : Int))) → ((t0 ≥ 0))) → (∀ t1 : Int, (((b₂ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (b₂ ≤ (0 : Int))) → (t1 = (a₁ + t0)))) → ((t1 ≥ 0)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `mul` meets its contract: every call of `mul` on arguments that satisfy
@@ -55,9 +85,10 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, mul₀_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] (fun r₇ : Int => ((r₇ ≥ a₄) ∧ (r₇ ≥ b₅)))
+    [(⟨6, "max"⟩, none), (⟨0, "mul"⟩, none)] [none, none]
     (.allTmp (.and (.imp (.lt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩)) (.eq (.tmp 0) (.var ⟨5, "b"⟩))) (.imp (.not (.lt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.eq (.tmp 0) (.var ⟨4, "a"⟩)))) (.app 0 [(.tmp 0)]))
-    (by decide +kernel) rfl (fun r h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (∀ t0 : Int, (((a₄ < b₅) → (t0 = b₅)) ∧ ((¬ (a₄ < b₅)) → (t0 = a₄))) → ((t0 ≥ a₄) ∧ (t0 ≥ b₅)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show (∀ t0 : Int, (((a₄ < b₅) → (t0 = b₅)) ∧ ((¬ (a₄ < b₅)) → (t0 = a₄))) → (((t0 ≥ a₄) ∧ (t0 ≥ b₅))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
@@ -82,11 +113,41 @@ def max3₁₁_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₈ : Int) (b₉ : Int) (c₁₀ : Int) (r₁₂ : Int), arg0 = .int a₈ ∧ arg1 = .int b₉ ∧ arg2 = .int c₁₀ ∧ res = .int r₁₂ ∧ ((r₁₂ ≥ a₈) ∧ ((r₁₂ ≥ b₉) ∧ (r₁₂ ≥ c₁₀)))
       | _, _, _, _ => False }
 
+/-- The contract of `max` on integers, for the calls in the proofs by `vc`. -/
+def max₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [a₄, b₅] => True
+    | _ => False
+  post := fun
+    | [a₄, b₅, r₇] => ((r₇ ≥ a₄) ∧ (r₇ ≥ b₅))
+    | _ => False
+
+/-- `max₆_ispec` says what the contract of `max` says. -/
+theorem max₆_link : max₆_ispec.Link max₆_fn.spec := by
+  constructor
+  · intro ns _ h
+    match ns with
+    | [a₄, b₅] => exact ⟨a₄, b₅, rfl, rfl, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+  · intro ns _ v _ _ h
+    match ns with
+    | [a₄, b₅] =>
+      obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+
 /-- The proof obligation of `max3`. If the proof fails, write one by hand. -/
 theorem max3₁₁_body : max3₁₁_fn.BodyOk .none [max3₁₁_fn, max₆_fn, mul₀_fn] := by
   intro va0 va1 va2 μ ⟨a₈, b₉, c₁₀, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [max3₁₁_fn, max₆_fn, mul₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "c"⟩] (fun r₁₂ : Int => ((r₁₂ ≥ a₈) ∧ ((r₁₂ ≥ b₉) ∧ (r₁₂ ≥ c₁₀))))
+    [(⟨11, "max3"⟩, none), (⟨6, "max"⟩, some 2), (⟨0, "mul"⟩, none)] [none, some max₆_ispec, none]
+    (.and (.app 3 [(.var ⟨8, "a"⟩), (.var ⟨9, "b"⟩)]) (.allTmp (.app 4 [(.var ⟨8, "a"⟩), (.var ⟨9, "b"⟩), (.tmp 0)]) (.and (.app 3 [(.tmp 0), (.var ⟨10, "c"⟩)]) (.allTmp (.app 4 [(.tmp 0), (.var ⟨10, "c"⟩), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, max₆_link, trivial, trivial⟩) (fun r _ h => .intro a₈ (.intro b₉ (.intro c₁₀ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
+  kernel_show ((True) ∧ (∀ t0 : Int, (((t0 ≥ a₈) ∧ (t0 ≥ b₉))) → ((True) ∧ (∀ t1 : Int, (((t1 ≥ t0) ∧ (t1 ≥ c₁₀))) → (((t1 ≥ a₈) ∧ ((t1 ≥ b₉) ∧ (t1 ≥ c₁₀))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `max3` meets its contract: every call of `max3` on arguments that satisfy
@@ -114,7 +175,12 @@ def area₁₅_fn : RecFun where
 theorem area₁₅_body : area₁₅_fn.BodyOk .none [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn] := by
   intro va0 va1 μ ⟨w₁₃, h₁₄, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨13, "w"⟩, ⟨14, "h"⟩] (fun r₁₆ : Int => (r₁₆ ≥ 0))
+    [(⟨15, "area"⟩, none), (⟨11, "max3"⟩, none), (⟨6, "max"⟩, some 2), (⟨0, "mul"⟩, some 2)] [none, none, some max₆_ispec, some mul₀_ispec]
+    (.and (.app 5 [(.var ⟨13, "w"⟩), (.lit 0)]) (.allTmp (.app 6 [(.var ⟨13, "w"⟩), (.lit 0), (.tmp 0)]) (.and (.app 7 [(.tmp 0), (.var ⟨14, "h"⟩)]) (.allTmp (.app 8 [(.tmp 0), (.var ⟨14, "h"⟩), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial, max₆_link, mul₀_link, trivial⟩) (fun r _ h => .intro w₁₃ (.intro h₁₄ (.intro r (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show ((True) ∧ (∀ t0 : Int, (((t0 ≥ w₁₃) ∧ (t0 ≥ (0 : Int)))) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 ≥ 0)) → ((t1 ≥ 0))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `area` meets its contract: every call of `area` on arguments that satisfy

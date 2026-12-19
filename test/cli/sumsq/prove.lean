@@ -22,11 +22,41 @@ def sumsq₀_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (n₁ : Int) (acc₂ : Int) (result : Int), arg0 = .int n₁ ∧ arg1 = .int acc₂ ∧ res = .int result ∧ (result ≥ 0)
       | _, _, _, _ => False }
 
+/-- The contract of `sumsq` on integers, for the calls in the proofs by `vc`. -/
+def sumsq₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [n₁, acc₂] => (n₁ ≥ 0) ∧ (n₁ ≤ 10) ∧ (acc₂ ≥ 0)
+    | _ => False
+  post := fun
+    | [n₁, acc₂, result] => (result ≥ 0)
+    | _ => False
+
+/-- `sumsq₀_ispec` says what the contract of `sumsq` says. -/
+theorem sumsq₀_link : sumsq₀_ispec.Link sumsq₀_fn.spec := by
+  constructor
+  · intro ns _ h
+    match ns with
+    | [n₁, acc₂] => exact ⟨n₁, acc₂, rfl, rfl, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+  · intro ns _ v _ _ h
+    match ns with
+    | [n₁, acc₂] =>
+      obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+
 /-- The proof obligation of `sumsq`. If the proof fails, write one by hand. -/
 theorem sumsq₀_body : sumsq₀_fn.BodyOk .none [sumsq₀_fn] := by
   intro va0 va1 μ ⟨n₁, acc₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [sumsq₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body [⟨1, "n"⟩, ⟨2, "acc"⟩] (fun result : Int => (result ≥ 0))
+    [(⟨0, "sumsq"⟩, some 2)] [some sumsq₀_ispec]
+    (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨2, "acc"⟩) (.mul (.var ⟨1, "n"⟩) (.var ⟨1, "n"⟩))))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 1 [(.sub (.var ⟨1, "n"⟩) (.lit 1)), (.tmp 0)]))) (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 2 [(.sub (.var ⟨1, "n"⟩) (.lit 1)), (.tmp 0), (.tmp 1)]))) (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.tmp 1))))) (.allTmp (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.var ⟨2, "acc"⟩))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.tmp 3)]))))))
+    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) (fun r _ h => .intro n₁ (.intro acc₂ (.intro r (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show (∀ t0 : Int, ((¬ (n₁ = (0 : Int))) → (t0 = (acc₂ + (n₁ * n₁)))) → (((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (((n₁ - (1 : Int)) ≥ 0) ∧ ((n₁ - (1 : Int)) ≤ 10) ∧ (t0 ≥ 0)))) ∧ (∀ t1 : Int, ((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → ((t1 ≥ 0)))) → (∀ t2 : Int, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (t0 < (0 : Int))) → (t2 = t1)))) → (∀ t3 : Int, (((n₁ = (0 : Int)) → (t3 = acc₂)) ∧ ((¬ (n₁ = (0 : Int))) → (t3 = t2))) → ((t3 ≥ 0)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy

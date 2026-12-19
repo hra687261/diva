@@ -32,7 +32,7 @@ multi_errors.ml:5:11-22: `Lib.twice 12`: may break `requires 0 <= x && x < 10` a
 lib.ml:6:5-18: `Lib.twice` may not meet `ensures r < 18`
     6 |     ensures r < 18 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:33:12: error: omega could not prove the goal:
+prove.lean:34:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   0 ≤ a ≤ 9
@@ -40,7 +40,7 @@ a possible counterexample may satisfy the constraints
 where
  a := x₀
  b := t1✝
-prove.lean:48:12: error: omega could not prove the goal:
+prove.lean:49:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]
 

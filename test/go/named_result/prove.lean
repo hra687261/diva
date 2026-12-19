@@ -37,9 +37,10 @@ theorem double₅_body : double₅_fn.BodyOk loopContracts [double₅_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] (fun «%result₆» : Int => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀)))
-    (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.allTmp (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.allTmp (.eq (.tmp 4) (.tmp 2)) (.and (.not (.eq (.tmp 3) (.lit 0))) (.app 0 [(.tmp 4)])))))))
-    (by decide +kernel) rfl (fun r h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → (∀ t2 : Int, (t2 = (t1 + n₀)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → (∀ t4 : Int, (t4 = t2) → ((¬ (t3 = (0 : Int))) ∧ (isSInt32 t4) ∧ (t4 = (2 * n₀))))))))
+    [(⟨5, "double"⟩, none)] [none]
+    (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.allTmp (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.allTmp (.eq (.tmp 4) (.tmp 2)) (.app 0 [(.tmp 4)])))))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → (∀ t2 : Int, (t2 = (t1 + n₀)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (∀ t4 : Int, (t4 = t2) → ((isSInt32 t4) ∧ (t4 = (2 * n₀)))))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

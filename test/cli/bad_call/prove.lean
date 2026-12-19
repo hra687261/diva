@@ -26,9 +26,10 @@ theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => True)
+    [(⟨1, "inv"⟩, none)] [none]
     (.and (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))) (.app 0 [(.div (.lit 100) (.var ⟨0, "x"⟩))]))
-    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((¬ (x₀ = (0 : Int))) ∧ True)
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((¬ (x₀ = (0 : Int))) ∧ (True))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

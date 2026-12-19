@@ -26,9 +26,10 @@ theorem clamp₁_body : clamp₁_fn.BodyOk .none [clamp₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => ((r₂ ≥ 0) ∧ (r₂ ≤ 100)))
-    (.allTmp (.and (.imp (.lt (.lit 100) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.lit 100))) (.imp (.not (.lt (.lit 100) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.tmp 1)])))
-    (by decide +kernel) rfl (fun r h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, ((((100 : Int) < x₀) → (t0 = (100 : Int))) ∧ ((¬ ((100 : Int) < x₀)) → (t0 = x₀))) → (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = t0))) → ((t1 ≥ 0) ∧ (t1 ≤ 100))))
+    [(⟨1, "clamp"⟩, none)] [none]
+    (.allTmp (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.and (.imp (.lt (.lit 100) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.lit 100))) (.imp (.not (.lt (.lit 100) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.tmp 1)])))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, ((¬ (x₀ < (0 : Int))) → ((((100 : Int) < x₀) → (t0 = (100 : Int))) ∧ ((¬ ((100 : Int) < x₀)) → (t0 = x₀)))) → (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = t0))) → (((t1 ≥ 0) ∧ (t1 ≤ 100)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
 

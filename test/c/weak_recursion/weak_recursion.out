@@ -24,21 +24,25 @@ $ diva c prove --check -o prove.lean weak_recursion.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `sum` may fail, or break a `requires` or a loop invariant
-prove.lean:29:12: error: omega could not prove the goal:
+prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  0 ≤ b ≤ 2147483647
-  1 ≤ a ≤ 100
-  a + b ≥ 2147483648
+  c ≤ -1
+  0 ≤ b ≤ 99
+  0 ≤ a ≤ 2147483647
+  a + b ≥ 2147483647
 where
- a := n₁
- b := m✝
-prove.lean:29:12: error: omega could not prove the goal:
+ a := t2✝
+ b := t0✝
+ c := t1✝
+prove.lean:58:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  0 ≤ b ≤ 2147483647
-  1 ≤ a ≤ 100
-  a + b ≥ 2147483648
+  c ≤ -1
+  0 ≤ b ≤ 99
+  0 ≤ a ≤ 2147483647
+  a + b ≥ 2147483647
 where
- a := n₁
- b := m✝
+ a := t2✝
+ b := t0✝
+ c := t1✝
 [exit 1]
 
