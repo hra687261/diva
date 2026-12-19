@@ -919,12 +919,14 @@ elab "div_facts" : tactic => withMainContext do
     rules: a `requires` such as `0 <= i < 3` shows that an index in the store is in bounds.
     Then `simp_all`, which also rewrites the hypotheses with each other: `μ'[0]? = μ[0]?` and
     `μ[0]? = some [.int x]` give what `μ'` holds. Then `simp_all` with the reads and writes
-    of references, such as `derefV`. If all fail, `omega` again, for its error message. -/
+    of references, such as `derefV`, and the equations `x = t` it gives are substituted. If all
+    fail, `omega` again, for its error message. -/
 macro "omega_store" : tactic =>
   `(tactic| first | (div_facts; omega) | (simp [*] <;> div_facts <;> omega) |
     (simp_all <;> div_facts <;> omega) |
-    (simp_all [Outcome.isOk, refV, derefV, assignV, allocV, getV, setV,
-      lenV] <;> div_facts <;> omega) | (div_facts; omega))
+    (simp_all [Outcome.isOk, refV, derefV, assignV, allocV, getV, setV, lenV,
+      payloadV, fieldV, setFieldV, Value.elems] <;> (try subst_vars) <;>
+      (try simp only [Value.isInt]) <;> div_facts <;> omega) | (div_facts; omega))
 
 open Lean Meta Elab Tactic in
 /-- Introduce a hypothesis `μ[l]? = c`, which says what the store `μ` holds at the address
@@ -970,7 +972,8 @@ elab "intro_cell" : tactic => withMainContext do
   unless ty.isAppOfArity ``Eq 3 && ty.appFn!.appFn!.appArg!.isConstOf ``Outcome do
     throwError "not an outcome"
   evalTactic (← `(tactic|
-    (intro h; simp [refV, derefV, assignV, allocV, getV, setV, lenV, *] at h; (try subst h);
+    (intro h; simp [refV, derefV, assignV, allocV, getV, setV, lenV, payloadV,
+       fieldV, setFieldV, Value.elems, *] at h; (try subst h);
      try simp only [Value.isInt, Value.int.injEq, true_implies, forall_eq'])))
 
 open Lean in
@@ -1051,13 +1054,20 @@ elab "subst_values" : tactic => do
 
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
     leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
-    (`use_guards`), substitute the equalities of values (`subst_values`), and run `omega`.
+    (`use_guards`), substitute the equalities of values (`subst_values`) and the equations
+    `x = t` (`subst_vars`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
-    simplifies the goal (`intro_store`). A read of a reference is computed (`intro_cell`). -/
+    simplifies the goal (`intro_store`). A read of a reference is computed (`intro_cell`).
+    If `omega_store` fails, the argument of a constructor and the fields of a record are
+    computed, and it runs again.
+    If all fail, `omega` again, for its error message. -/
 macro "split_omega" : tactic =>
   `(tactic| (repeat' (first | intro_store | intro_value | intro_cell | (intro) |
     (apply And.intro))) <;>
-    use_guards <;> (try subst_values) <;> omega_store)
+    use_guards <;> (try subst_values) <;> (try subst_vars) <;>
+    first | omega_store | (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems,
+      Outcome.isOk, Outcome.ok.injEq, ↓reduceIte] at * <;> (try subst_values) <;> omega_store) |
+    (div_facts; omega))
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the

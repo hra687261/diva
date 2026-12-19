@@ -41,12 +41,12 @@ global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` 
 `twice` may fail, or break a `requires` or a loop invariant
 prove.lean:121:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  100 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 49
   -2147483648 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 49
+  100 ≤ a ≤ 2147483647
 where
- a := count₀
+ a := x✝¹
  b := x✝
- c := x✝¹
+ c := count₀
 [exit 1]
 

@@ -175,6 +175,6 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | tt, _ | ff, _ | bvar _, _ | eq _ _, _ | le _ _, _ | lt _ _, _ | app _ _, _
   | isList _, _ => Iff.rfl
   | isInt _, _ => Iff.rfl
-  | ok _ _, _ | gives _ _ _, _ => Iff.rfl
+  | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ => Iff.rfl
 
 end Diva.Formula

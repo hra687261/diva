@@ -33,60 +33,60 @@ wrote prove.lean
 prove.lean:62:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
-  0 ≤ a ≤ 2147483646
+  1 ≤ a ≤ 2147483647
 where
- a := t0✝
+ a := n₁
  b := t1✝
 prove.lean:62:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
-  0 ≤ a ≤ 2147483646
+  1 ≤ a ≤ 2147483647
 where
- a := t0✝
+ a := n₁
  b := t1✝
 prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
  a := n₄
- b := t1✝
- c := t2✝
+ b := t0✝
+ c := t1✝
 prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  c ≤ -2147483649
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  b + c ≤ -2147483649
   0 ≤ a ≤ 1000
 where
  a := n₄
- b := t1✝
- c := t2✝
+ b := t0✝
+ c := t1✝
  d := t3✝
 prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  b + c ≥ 2147483648
   0 ≤ a ≤ 1000
 where
  a := n₄
- b := t1✝
- c := t2✝
+ b := t0✝
+ c := t1✝
 prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  -2147483648 ≤ c ≤ -1
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  -2147483648 ≤ b + c ≤ -1
   0 ≤ a ≤ 1000
 where
  a := n₄
- b := t1✝
- c := t2✝
+ b := t0✝
+ c := t1✝
  d := t3✝
 [exit 1]
 

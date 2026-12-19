@@ -34,48 +34,48 @@ wrote prove.lean
 `sum` may fail, or break a `requires` or a loop invariant
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  b + c ≥ 2147483648
   0 ≤ a ≤ 100
-  a + b - c ≥ 1
-where
- a := t2✝
- b := t4✝
- c := t5✝
-prove.lean:106:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  d ≤ -1
-  c ≤ -2147483649
-  -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
-  0 ≤ a ≤ 100
-  a + b - c ≥ 1
-where
- a := t2✝
- b := t4✝
- c := t7✝
- d := t6✝
-prove.lean:106:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
-  -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
-  0 ≤ a ≤ 100
-  a + b - c ≥ 1
-where
- a := t2✝
- b := t4✝
- c := t7✝
-prove.lean:106:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ -1
-  -2147483648 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 100
-  a - b ≤ 0
+  a - b ≥ 1
 where
  a := t2✝
  b := t3✝
+ c := t4✝
+prove.lean:106:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  d ≤ -1
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≤ -2147483649
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := t2✝
+ b := t3✝
+ c := t4✝
+ d := t6✝
+prove.lean:106:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := t2✝
+ b := t3✝
+ c := t4✝
+prove.lean:106:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ -1
+  0 ≤ b ≤ 100
+  -2147483648 ≤ a ≤ 2147483647
+  a - b ≥ 0
+where
+ a := t3✝
+ b := t2✝
  c := t10✝
 [exit 1]
 

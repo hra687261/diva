@@ -31,42 +31,42 @@ wrote prove.lean
 `sum` may fail, or break a `requires` or a loop invariant
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483648
+  -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  -2147483647 ≤ b - c ≤ 2147483648
+  b + c ≥ 2147483648
   0 ≤ a ≤ 100
-  a + b - c ≥ 1
+  a - b ≥ 1
 where
  a := n₀
- b := t3✝
- c := t4✝
+ b := t2✝
+ c := t3✝
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   e ≤ -1
   d ≤ -1
-  -2147483647 ≤ c ≤ 2147483647
-  b ≤ -2147483649
-  -2147483649 ≤ b - c ≤ 2147483646
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483646
+  b + c ≤ -2147483649
   0 ≤ a ≤ 100
-  a - c ≥ 0
+  a - b ≥ 1
 where
  a := n₀
- b := t6✝
- c := t9✝
+ b := t2✝
+ c := t3✝
  d := t8✝
  e := t5✝
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  -2147483647 ≤ c ≤ 2147483647
-  b ≥ 2147483648
-  -2147483649 ≤ b - c ≤ 2147483646
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483646
+  b + c ≥ 2147483648
   0 ≤ a ≤ 100
-  a - c ≥ 0
+  a - b ≥ 1
 where
  a := n₀
- b := t6✝
- c := t9✝
+ b := t2✝
+ c := t3✝
  d := t8✝
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

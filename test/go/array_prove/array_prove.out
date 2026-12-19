@@ -35,12 +35,48 @@ $ diva go prove --check -o prove.lean array_prove.go
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `h` may fail, or break a `requires` or a loop invariant
-prove.lean:90:12: error: omega could not prove the goal:
+prove.lean:104:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:90:12: error: omega could not prove the goal:
+prove.lean:104:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  0 ≤ a ≤ 3
+  b ≤ -1
+  0 ≤ a ≤ 2
 where
- a := i₂₆
+ a := t2✝
+ b := t5✝
+prove.lean:104:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ -1
+  0 ≤ a ≤ 2
+where
+ a := t2✝
+ b := t5✝
+prove.lean:104:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≤ -1
+  b ≤ -9223372036854775809
+  0 ≤ a ≤ 2
+where
+ a := t2✝
+ b := t10✝
+ c := t5✝
+prove.lean:104:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≤ -1
+  b ≥ 9223372036854775808
+  0 ≤ a ≤ 2
+where
+ a := t2✝
+ b := t10✝
+ c := t5✝
+prove.lean:104:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≤ -1
+  b ≤ -1
+  0 ≤ a ≤ 2
+where
+ a := t2✝
+ b := t10✝
+ c := t5✝
 [exit 1]
 

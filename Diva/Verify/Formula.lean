@@ -61,6 +61,18 @@ inductive Formula.Op where
   | len (a : Formula.VTerm)
   deriving Repr, Inhabited, BEq, DecidableEq
 
+/-- An operation on values that doesn't read the store: `C v`, `C` without argument
+    (`C ()`), the argument of `v` if `v` is `C` applied to it, the record of the elements of
+    the list `l`, `v.i` and `{v with i = w}`. -/
+inductive Formula.VOp where
+  | ctor (c : Var) (v : Formula.VTerm)
+  | const (c : Var)
+  | payload (c : Var) (v : Formula.VTerm)
+  | record (l : Formula.VTerm)
+  | field (i : Nat) (v : Formula.VTerm)
+  | setField (i : Nat) (v w : Formula.VTerm)
+  deriving Repr, Inhabited, BEq, DecidableEq
+
 /-- A term of a formula for a store, built from the store at the start. -/
 inductive Formula.STerm where
   /-- The store at the start. -/
@@ -91,6 +103,12 @@ inductive Formula where
   | ok (s : Formula.STerm) (o : Formula.Op)
   /-- The operation `o` gives `v` in the store `s`. -/
   | gives (s : Formula.STerm) (o : Formula.Op) (v : Formula.VTerm)
+  /-- `v` is a constructor applied to a value (`Value.isCtor`). -/
+  | isCtor (v : Formula.VTerm)
+  /-- The operation `o` on values doesn't fail. -/
+  | vok (o : Formula.VOp)
+  /-- The operation `o` on values gives `v`. -/
+  | vgives (o : Formula.VOp) (v : Formula.VTerm)
   | not (p : Formula)
   | and (p q : Formula)
   | or (p q : Formula)
@@ -191,6 +209,15 @@ def Op.denote (ρ : Env) (μ : Store) : Op → Outcome × Store
   | .set a i v => setV μ (a.denote ρ) (i.denote ρ) (v.denote ρ)
   | .len a => (lenV μ (a.denote ρ), μ)
 
+/-- The outcome of the operation `o` on values. -/
+def VOp.denote (ρ : Env) : VOp → Outcome
+  | .ctor c v => .ok (.ctor c (v.denote ρ))
+  | .const c => .ok (.ctor c .unit)
+  | .payload c v => payloadV c (v.denote ρ)
+  | .record l => .ok (.record (l.denote ρ).elems)
+  | .field i v => fieldV (v.denote ρ) i
+  | .setField i v w => setFieldV (v.denote ρ) i (w.denote ρ)
+
 /-- The store of a store term. -/
 def STerm.denote (ρ : Env) : STerm → Store
   | .init => ρ.store
@@ -210,6 +237,9 @@ def denote (ρ : Env) : Formula → Prop
   | veq a b => a.denote ρ = b.denote ρ
   | ok s o => (o.denote ρ (s.denote ρ)).1.isOk = true
   | gives s o v => (o.denote ρ (s.denote ρ)).1 = .ok (v.denote ρ)
+  | isCtor v => (v.denote ρ).isCtor = true
+  | vok o => (o.denote ρ).isOk = true
+  | vgives o v => o.denote ρ = .ok (v.denote ρ)
   | not p => ¬ p.denote ρ
   | and p q => p.denote ρ ∧ q.denote ρ
   | or p q => p.denote ρ ∨ q.denote ρ
@@ -253,6 +283,12 @@ def Op.Below (k : Nat) : Op → Prop
   | .assign a b | .alloc a b | .get a b => a.Below k ∧ b.Below k
   | .set a i v => a.Below k ∧ i.Below k ∧ v.Below k
 
+/-- Each `tmp i` of the arguments of the operation on values has `i < k`. -/
+def VOp.Below (k : Nat) : VOp → Prop
+  | .ctor _ v | .payload _ v | .record v | .field _ v => v.Below k
+  | .const _ => True
+  | .setField _ v w => v.Below k ∧ w.Below k
+
 /-- Each `tmp i` of the store term has `i < k`. -/
 def STerm.Below (k : Nat) : STerm → Prop
   | .init => True
@@ -268,6 +304,9 @@ def Below (k : Nat) : Formula → Prop
   | veq a b => a.Below k ∧ b.Below k
   | ok s o => s.Below k ∧ o.Below k
   | gives s o v => s.Below k ∧ o.Below k ∧ v.Below k
+  | isCtor v => v.Below k
+  | vok o => o.Below k
+  | vgives o v => o.Below k ∧ v.Below k
   | not p | allInt _ p | exInt _ p | allBool _ p | exBool _ p => p.Below k
   | and p q | or p q | imp p q | iff p q | letP _ _ p q => p.Below k ∧ q.Below k
   | app _ ts => ∀ t ∈ ts, t.Below k
@@ -297,6 +336,11 @@ theorem Op.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {o : Op}, o.Below k → 
   | .set _ _ _, ⟨ha, hi, hv⟩ =>
     ⟨VTerm.Below.mono hkl ha, VTerm.Below.mono hkl hi, VTerm.Below.mono hkl hv⟩
 
+theorem VOp.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {o : VOp}, o.Below k → o.Below l
+  | .ctor _ _, h | .payload _ _, h | .record _, h | .field _ _, h => VTerm.Below.mono hkl h
+  | .const _, _ => trivial
+  | .setField _ _ _, ⟨hv, hw⟩ => ⟨VTerm.Below.mono hkl hv, VTerm.Below.mono hkl hw⟩
+
 theorem STerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {s : STerm}, s.Below k → s.Below l
   | .init, _ => trivial
   | .after _ _, ⟨hs, ho⟩ => ⟨STerm.Below.mono hkl hs, Op.Below.mono hkl ho⟩
@@ -310,6 +354,9 @@ theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k �
   | ok _ _, ⟨hs, ho⟩ => ⟨STerm.Below.mono hkl hs, Op.Below.mono hkl ho⟩
   | gives _ _ _, ⟨hs, ho, hv⟩ =>
     ⟨STerm.Below.mono hkl hs, Op.Below.mono hkl ho, VTerm.Below.mono hkl hv⟩
+  | isCtor _, h => VTerm.Below.mono hkl h
+  | vok _, h => VOp.Below.mono hkl h
+  | vgives _ _, ⟨ho, hv⟩ => ⟨VOp.Below.mono hkl ho, VTerm.Below.mono hkl hv⟩
   | not p, h | allInt _ p, h | exInt _ p, h | allBool _ p, h | exBool _ p, h =>
     Below.mono (p := p) hkl h
   | and _ _, ⟨hp, hq⟩ | or _ _, ⟨hp, hq⟩ | imp _ _, ⟨hp, hq⟩ | iff _ _, ⟨hp, hq⟩
@@ -351,6 +398,14 @@ theorem Op.denote_pushAll (ρ : Env) (vs : List Value) (μ : Store) :
     simp only [Op.denote, VTerm.denote_pushAll ρ vs ha, VTerm.denote_pushAll ρ vs hi,
       VTerm.denote_pushAll ρ vs hv]
 
+theorem VOp.denote_pushAll (ρ : Env) (vs : List Value) :
+    ∀ {o : VOp}, o.Below ρ.tmps.length → o.denote (ρ.pushAll vs) = o.denote ρ
+  | .ctor _ _, h | .payload _ _, h | .record _, h | .field _ _, h => by
+    simp only [VOp.denote, VTerm.denote_pushAll ρ vs h]
+  | .const _, _ => rfl
+  | .setField _ _ _, ⟨hv, hw⟩ => by
+    simp only [VOp.denote, VTerm.denote_pushAll ρ vs hv, VTerm.denote_pushAll ρ vs hw]
+
 theorem STerm.denote_pushAll (ρ : Env) (vs : List Value) :
     ∀ {s : STerm}, s.Below ρ.tmps.length → s.denote (ρ.pushAll vs) = s.denote ρ
   | .init, _ => rfl
@@ -383,6 +438,10 @@ theorem denote_pushAll (vs : List Value) :
   | gives _ _ _, ρ, ⟨hs, ho, hv⟩ => by
     simp only [denote, STerm.denote_pushAll ρ vs hs, Op.denote_pushAll ρ vs _ ho,
       VTerm.denote_pushAll ρ vs hv]
+  | isCtor _, ρ, h => by simp only [denote, VTerm.denote_pushAll ρ vs h]
+  | vok _, ρ, h => by simp only [denote, VOp.denote_pushAll ρ vs h]
+  | vgives _ _, ρ, ⟨ho, hv⟩ => by
+    simp only [denote, VOp.denote_pushAll ρ vs ho, VTerm.denote_pushAll ρ vs hv]
   | not p, ρ, h => not_congr (denote_pushAll vs ρ h)
   | and p q, ρ, ⟨hp, hq⟩ | or p q, ρ, ⟨hp, hq⟩ | imp p q, ρ, ⟨hp, hq⟩ | iff p q, ρ, ⟨hp, hq⟩ => by
     simp only [denote, denote_pushAll vs ρ hp, denote_pushAll vs ρ hq]

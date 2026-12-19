@@ -12,6 +12,8 @@ open Diva Formula
 local notation "vx" => (⟨0, "x"⟩ : Var)
 local notation "vy" => (⟨1, "y"⟩ : Var)
 local notation "vb" => (⟨2, "b"⟩ : Var)
+local notation "vS" => (⟨3, "Some"⟩ : Var)
+local notation "vN" => (⟨4, "None"⟩ : Var)
 
 -- an atom on a name given by the environment
 example : (le (.lit 0) (.var vx)).denote { ints := fun _ => 5 } = ((0 : Int) ≤ 5) := rfl
@@ -78,3 +80,19 @@ example : (gives (.after (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
     (.get (.tmp 0) (.int (.lit 1))) (.int (.lit 5))).denote { tmps := [.arr 0] } := rfl
 example : ¬ (ok (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
     (.get (.tmp 0) (.int (.lit 2)))).denote { tmps := [.arr 0] } := Bool.false_ne_true
+-- constructors: `payload` gives the argument of `Some 1` for `Some`, and fails for `None`
+example : (vgives (.payload vS (.tmp 0)) (.int (.lit 1))).denote
+    { tmps := [.ctor vS (.int 1)] } := rfl
+example : ¬ (vok (.payload vN (.tmp 0))).denote { tmps := [.ctor vS (.int 1)] } :=
+  Bool.false_ne_true
+example : (isCtor (.tmp 0)).denote { tmps := [.ctor vN .unit] } := rfl
+-- records: `record` of the list `[1; 2]`, its field `1`, and the record with field `0` set to
+-- `3`. Field `2` doesn't exist.
+example : (vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)).denote
+    { tmps := [.record [.int 1, .int 2]] } := rfl
+example : (vgives (.field 1 (.tmp 0)) (.int (.lit 2))).denote
+    { tmps := [.record [.int 1, .int 2]] } := rfl
+example : ¬ (vok (.field 2 (.tmp 0))).denote { tmps := [.record [.int 1, .int 2]] } :=
+  Bool.false_ne_true
+example : (vgives (.setField 0 (.tmp 0) (.int (.lit 3))) (.tmp 1)).denote
+    { tmps := [.record [.int 1, .int 2], .record [.int 3, .int 2]] } := rfl

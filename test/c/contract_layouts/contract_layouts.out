@@ -47,13 +47,13 @@ contract_layouts.c:9:5-29: `line_comments` may not meet `ensures \result == 10 /
 prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  0 ≤ b ≤ 10
-  b - c ≤ -1
+  0 ≤ c ≤ 10
+  b - c ≥ 1
   1 ≤ a ≤ 2147483647
 where
  a := y₀
- b := Int.tdiv 10 y₀
- c := 10 / y₀
+ b := 10 / y₀
+ c := Int.tdiv 10 y₀
  d := t1✝
 prove.lean:116:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.

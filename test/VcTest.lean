@@ -161,3 +161,35 @@ example : vc [] [] [] 0 (.get (.alloc 0 (.int 2) (.int 0)) (.int 1)) (fun _ => .
       (.and (.ok (.after .init make2) (.get (.tmp 0) (.int (.lit 1))))
         (.allVal (.gives (.after .init make2) (.get (.tmp 0) (.int (.lit 1))) (.tmp 1)) .tt))) :=
   rfl
+
+/-! ## Constructors -/
+
+local notation "vS" => (⟨3, "Some"⟩ : Var)
+
+-- `Some x`: the value is the numbered value `0`.
+example : vc [] [] σx 0 (.ctor vS (.var vx)) (fun _ => .tt) =
+    .allVal (.vgives (.ctor vS (.int (.var vx))) (.tmp 0)) .tt := rfl
+
+-- `match Some x with Some y -> y + 1 | _ -> 0`, simplified: `s` is a constructor, and in the
+-- branch `Some y`, `y` is the numbered value `1`, which must be an integer.
+example : simplify (vc [] [] σx 0 (.ctorCase (.ctor vS (.var vx)) vS vy
+      (.binop .add (.var vy) (.int 1)) (.int 0)) (fun _ => .tt)) =
+    .allVal (.vgives (.ctor vS (.int (.var vx))) (.tmp 0))
+      (.and (.isCtor (.tmp 0))
+        (.allVal (.imp (.vok (.payload vS (.tmp 0))) (.vgives (.payload vS (.tmp 0)) (.tmp 1)))
+          (.imp (.vok (.payload vS (.tmp 0))) (.isInt (.tmp 1))))) := rfl
+
+/-! ## Records -/
+
+/-- The list `[x; 1]` as a value term. -/
+def xOne : VTerm := .cons (.int (.var vx)) (.cons (.int (.lit 1)) .nil)
+
+-- `{x; 1}.0`, simplified: the record is the numbered value `0`, and its field `0` must exist.
+example : simplify (vc [] [] σx 0 (.field (.record [.var vx, .int 1]) 0) (fun _ => .tt)) =
+    .allVal (.vgives (.record xOne) (.tmp 0)) (.vok (.field 0 (.tmp 0))) := rfl
+
+-- `{{x; 1} with 1 = 2}`, simplified: the record must have a field `1`.
+example : simplify (vc [] [] σx 0 (.setField (.record [.var vx, .int 1]) 1 (.int 2))
+      (fun _ => .tt)) =
+    .allVal (.vgives (.record xOne) (.tmp 0)) (.vok (.setField 1 (.tmp 0) (.int (.lit 2)))) :=
+  rfl

@@ -27,12 +27,12 @@ wrote prove.lean
 prove.lean:61:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -1
-  b ≥ 2147483648
-  0 ≤ a ≤ 2147483647
-  -100 ≤ a - b ≤ -1
+  0 ≤ b ≤ 2147483647
+  1 ≤ a ≤ 100
+  a + b ≥ 2147483648
 where
- a := t2✝
- b := t3✝
+ a := n₁
+ b := t2✝
  c := t1✝
 prove.lean:61:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

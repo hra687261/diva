@@ -37,35 +37,35 @@ a possible counterexample may satisfy the constraints
   d ≤ -1
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
-  1 ≤ a ≤ 4611686018427387902
+  2 ≤ a ≤ 4611686018427387903
 where
- a := t0✝
+ a := n₂₅
  b := t2✝
  c := n₂₅ * t2✝
  d := t1✝
 prove.lean:73:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   e ≤ -1
-  d ≤ -1
-  c ≤ -4611686018427387905
+  d ≤ -4611686018427387905
+  c ≤ -1
   -4611686018427387904 ≤ b ≤ 4611686018427387903
-  1 ≤ a ≤ 4611686018427387902
+  2 ≤ a ≤ 4611686018427387903
 where
- a := t0✝
+ a := n₂₅
  b := t2✝
- c := t5✝
- d := t4✝
+ c := t4✝
+ d := n₂₅ * t2✝
  e := t1✝
 prove.lean:73:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
-  1 ≤ a ≤ 4611686018427387902
+  2 ≤ a ≤ 4611686018427387903
 where
- a := t0✝
+ a := n₂₅
  b := t2✝
- c := t5✝
+ c := n₂₅ * t2✝
  d := t1✝
 prove.lean:85:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

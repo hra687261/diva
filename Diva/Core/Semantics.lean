@@ -127,6 +127,11 @@ def assignV (μ : Store) : Value → Value → Outcome × Store
     | none => (.err .outOfBounds, μ)
   | _, _ => (.err .typeError, μ)
 
+/-- `v` without its constructor, if `v` is the constructor `c` applied to a value. -/
+def payloadV (c : Var) : Value → Outcome
+  | .ctor c' w => if c' = c then .ok w else .err .typeError
+  | _ => .err .typeError
+
 /-! ## Records -/
 
 /-- The elements of the list `v`. `Expr.ofList fs` always gives a list, so `record fs`

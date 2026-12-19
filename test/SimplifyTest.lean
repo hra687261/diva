@@ -37,5 +37,7 @@ private def neg : Formula := .lt (.var x) (.lit 0)
 #guard simplify (.and .tt (.ok .init (.deref (.var x)))) == .ok .init (.deref (.var x))
 #guard simplify (.allVal (.gives .init (.len (.var x)) (.tmp 0)) (.and .tt .ff)) ==
   .allVal (.gives .init (.len (.var x)) (.tmp 0)) .ff
+#guard simplify (.and (.isCtor (.var x)) (.vok (.payload x (.var x)))) ==
+  .and (.isCtor (.var x)) (.vok (.payload x (.var x)))
 
 end SimplifyTest

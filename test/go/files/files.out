@@ -39,6 +39,6 @@ prove.lean:42:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := x✝¹
+ a := x✝
 [exit 1]
 

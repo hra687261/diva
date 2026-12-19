@@ -34,12 +34,9 @@ lib.ml:6:5-18: `Lib.twice` may not meet `ensures r < 18`
       |     ^^^^^^^^^^^^^^
 prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≤ -1
-  0 ≤ a ≤ 9
-  9 ≤ a ≤ 2305843009213693951
+  a ≤ -1
 where
- a := x₀
- b := t1✝
+ a := t1✝
 prove.lean:51:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]

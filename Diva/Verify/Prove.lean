@@ -755,6 +755,15 @@ def formulaVTerm : Formula.VTerm → String
 
 end
 
+/-- The outcome of the operation `o` on values, as a Lean `Outcome`. -/
+def vopOutcome : Formula.VOp → String
+  | .ctor c v => s!"(Outcome.ok (Value.ctor {Cert.var c} {formulaVTerm v}))"
+  | .const c => s!"(Outcome.ok (Value.ctor {Cert.var c} Value.unit))"
+  | .payload c v => s!"(payloadV {Cert.var c} {formulaVTerm v})"
+  | .record l => s!"(Outcome.ok (Value.record (Value.elems {formulaVTerm l})))"
+  | .field i v => s!"(fieldV {formulaVTerm v} {i})"
+  | .setField i v w => s!"(setFieldV {formulaVTerm v} {i} {formulaVTerm w})"
+
 mutual
 
 /-- The outcome of the operation `o` in the store `s`, as a Lean `Outcome`. -/
@@ -817,6 +826,15 @@ def opExpr : Formula.Op → String
   | .set a i v => s!"(.set {vtermExpr a} {vtermExpr i} {vtermExpr v})"
   | .len a => s!"(.len {vtermExpr a})"
 
+/-- The operation `o` on values as a Lean term of type `Formula.VOp`. -/
+def vopExpr : Formula.VOp → String
+  | .ctor c v => s!"(.ctor {Cert.var c} {vtermExpr v})"
+  | .const c => s!"(.const {Cert.var c})"
+  | .payload c v => s!"(.payload {Cert.var c} {vtermExpr v})"
+  | .record l => s!"(.record {vtermExpr l})"
+  | .field i v => s!"(.field {i} {vtermExpr v})"
+  | .setField i v w => s!"(.setField {i} {vtermExpr v} {vtermExpr w})"
+
 /-- The store term `s` of a formula as a Lean term of type `Formula.STerm`. -/
 def stermExpr : Formula.STerm → String
   | .init => ".init"
@@ -834,6 +852,9 @@ def formulaExpr : Formula → String
   | .isInt v => s!"(.isInt {vtermExpr v})"
   | .ok s o => s!"(.ok {stermExpr s} {opExpr o})"
   | .gives s o v => s!"(.gives {stermExpr s} {opExpr o} {vtermExpr v})"
+  | .isCtor v => s!"(.isCtor {vtermExpr v})"
+  | .vok o => s!"(.vok {vopExpr o})"
+  | .vgives o v => s!"(.vgives {vopExpr o} {vtermExpr v})"
   | .veq a b => s!"(.veq {vtermExpr a} {vtermExpr b})"
   | .not p => s!"(.not {formulaExpr p})"
   | .and p q => s!"(.and {formulaExpr p} {formulaExpr q})"
@@ -863,6 +884,9 @@ def formulaProp (pred : Nat → List String → Option String) (k : Nat) : Formu
   | .isInt v => s!"(Value.isInt {formulaVTerm v} = true)"
   | .ok s o => s!"(Outcome.isOk {opOutcome s o} = true)"
   | .gives s o v => s!"({opOutcome s o} = .ok {formulaVTerm v})"
+  | .isCtor v => s!"(Value.isCtor {formulaVTerm v} = true)"
+  | .vok o => s!"(Outcome.isOk {vopOutcome o} = true)"
+  | .vgives o v => s!"({vopOutcome o} = .ok {formulaVTerm v})"
   | .veq a b => s!"({formulaVTerm a} = {formulaVTerm b})"
   | .not p => return s!"(¬ {← formulaProp pred k p})"
   | .and p q => return s!"({← formulaProp pred k p} ∧ {← formulaProp pred k q})"

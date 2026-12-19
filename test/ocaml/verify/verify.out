@@ -45,26 +45,26 @@ prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   -4611686018427387904 ≤ c ≤ -1
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000
-  -1000 ≤ a + b ≤ 1000
+  -4611686018427387904 ≤ a - b ≤ 4611686018427387903
 where
- a := b₄
- b := t0✝
+ a := a₃
+ b := b₄
  c := t2✝
  d := t1✝
 prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   -4611686018427387904 ≤ c ≤ 4611686018427387903
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
-  b - c ≥ 1
-  b + c ≤ -1
+  -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000
-  -1000 ≤ a + b ≤ 1000
+  -4611686018427387904 ≤ a - b ≤ 4611686018427387903
+  a - b - c ≥ 1
+  a - b + c ≤ -1
 where
- a := b₄
- b := t0✝
+ a := a₃
+ b := b₄
  c := t2✝
  d := t1✝
 prove.lean:125:12: error: omega could not prove the goal:
