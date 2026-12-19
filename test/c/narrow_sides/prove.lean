@@ -26,9 +26,10 @@ theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun result₃ : Int => (isSInt32 result₃))
-    [(⟨2, "next"⟩, none)] [none]
+    [(⟨2, "next"⟩, none)] [none] []
     (.allTmp (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.tmp 0)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
@@ -58,9 +59,10 @@ theorem ratio₆_body : ratio₆_fn.BodyOk .none [ratio₆_fn, next₂_fn] := by
   intro va μ ⟨d₄, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨4, "d"⟩] (fun result₇ : Int => (isSInt32 result₇))
-    [(⟨6, "ratio"⟩, none), (⟨2, "next"⟩, none)] [none, none]
+    [(⟨6, "ratio"⟩, none), (⟨2, "next"⟩, none)] [none, none] []
     (.and (.not (.eq (.var ⟨4, "d"⟩) (.lit 0))) (.allTmp (.eq (.tmp 0) (.div (.lit 100) (.var ⟨4, "d"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.tmp 0)])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (fun r _ h => .intro d₄ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro d₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((¬ (d₄ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (100 : Int) d₄)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

@@ -50,9 +50,10 @@ theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨1, "n"⟩] (fun r₂ : Int => (r₂ > 0))
-    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec]
+    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec] []
     (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 1 [(.sub (.var ⟨1, "n"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 2 [(.sub (.var ⟨1, "n"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨1, "n"⟩) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_link, trivial⟩) (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_link, trivial⟩) trivial
+    (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (n₁ ≤ (0 : Int))) → (((n₁ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → ((t0 > 0))) → (∀ t1 : Int, (((n₁ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t1 = (n₁ + t0)))) → ((t1 > 0)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

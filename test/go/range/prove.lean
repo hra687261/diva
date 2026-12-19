@@ -32,12 +32,72 @@ def twice₁₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) («%result₁₄» : Int), arg0 = .int n₀ ∧ res = .int «%result₁₄» ∧ (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀))
       | _, _, _, _ => False }
 
+/-- The contract on integers of a loop of `twice`, for the proof by `vc`: the values of
+    the names that it reads, then its parameters. -/
+def loop5_ispec : Vc.IntSpec where
+  pre := fun
+    | [n₀, «%i₆», s₇] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 «%i₆») ∧ (isSInt32 s₇) ∧ (((0 ≤ «%i₆») ∧ («%i₆» ≤ n₀)) ∧ (s₇ = (2 * «%i₆»)))
+    | _ => False
+  post := fun
+    | [n₀, «%i₆», s₇, «%result₁₄»] => (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀))
+    | _ => False
+
+/-- `loop5_ispec` says what the contract of the loop says. -/
+theorem loop5_link :
+    loop5_ispec.LocalLink loopContracts ⟨5, "%loop"⟩ [⟨0, "n"⟩] := by
+  refine ⟨_, rfl, fun E os hl => ?_⟩
+  match os, hl with
+  | [n₀], ⟨hn₀, _⟩ =>
+    refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+    · intro ns _ h
+      match ns with
+      | [«%i₆», s₇] =>
+        exact ⟨«%i₆», s₇, n₀, rfl, rfl, hn₀, h⟩
+      | [] => exact h.elim
+      | [_] => exact h.elim
+      | _ :: _ :: _ :: _ => exact h.elim
+    · intro ns _ v _ hp h
+      match ns with
+      | [«%i₆», s₇] =>
+        obtain ⟨n₀', r, hn₀', hv, h⟩ := h
+        rw [hn₀] at hn₀'
+        cases hn₀'
+        exact ⟨r, hv, h⟩
+      | [] => exact hp.elim
+      | [_] => exact hp.elim
+      | _ :: _ :: _ :: _ => exact hp.elim
+    · intro vs _ h
+      match vs with
+      | [arg0, arg1] =>
+        obtain ⟨«%i₆», s₇, n₀', harg0, harg1, hn₀', h⟩ := h
+        rw [hn₀] at hn₀'
+        cases hn₀'
+        exact ⟨[«%i₆», s₇], by subst harg0 harg1; rfl, h⟩
+      | [] => exact h.elim
+      | [_] => exact h.elim
+      | _ :: _ :: _ :: _ => exact h.elim
+    · intro ns _ r _ hp h
+      match ns with
+      | [«%i₆», s₇] =>
+        exact ⟨n₀, r, hn₀, rfl, h⟩
+      | [] => exact hp.elim
+      | [_] => exact hp.elim
+      | _ :: _ :: _ :: _ => exact hp.elim
+  | [], h => exact absurd (Vc.Lookups.length h) (by simp)
+  | _ :: _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
+
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  simp [twice₁₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
-  all_goals split_subst_omega
+  apply Vc.vc_body [⟨0, "n"⟩] (fun «%result₁₄» : Int => (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀)))
+    [(⟨13, "twice"⟩, none)] [none, some loop5_ispec] [(⟨5, "%loop"⟩, 1, [⟨0, "n"⟩])]
+    (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.allTmp .tt (.allTmp .tt (.imp (.app 3 [(.var ⟨0, "n"⟩), (.tmp 2), (.tmp 3)]) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 4) (.tmp 2))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 5) (.add (.tmp 3) (.lit 2)))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 5)) (.iff (.not (.eq (.tmp 6) (.lit 0))) (.le (.tmp 5) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 5))) (.iff (.not (.eq (.tmp 6) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.not (.eq (.tmp 6) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 7) (.tmp 5))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 8) (.add (.tmp 4) (.lit 100)))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 8)) (.iff (.not (.eq (.tmp 9) (.lit 0))) (.le (.tmp 8) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 8))) (.iff (.not (.eq (.tmp 9) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.not (.eq (.tmp 9) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 10) (.tmp 8))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.app 3 [(.var ⟨0, "n"⟩), (.add (.tmp 2) (.lit 1)), (.tmp 7)])) (.allTmp (.imp (.lt (.tmp 2) (.tmp 1)) (.app 4 [(.var ⟨0, "n"⟩), (.add (.tmp 2) (.lit 1)), (.tmp 7), (.tmp 11)])) (.allTmp (.imp (.not (.lt (.tmp 2) (.tmp 1))) (.eq (.tmp 12) (.tmp 3))) (.allTmp (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 13) (.tmp 11))) (.imp (.not (.lt (.tmp 2) (.tmp 1))) (.eq (.tmp 13) (.tmp 12)))) (.app 4 [(.var ⟨0, "n"⟩), (.tmp 2), (.tmp 3), (.tmp 13)]))))))))))))))))) (.and (.app 3 [(.var ⟨0, "n"⟩), (.lit 0), (.tmp 0)]) (.allTmp (.app 4 [(.var ⟨0, "n"⟩), (.lit 0), (.tmp 0), (.tmp 2)]) (.app 0 [(.tmp 2)]))))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop5_link⟩, trivial⟩)
+    (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ (((0 ≤ t2) ∧ (t2 ≤ n₀)) ∧ (t3 = (2 * t2)))) → (∀ t4 : Int, ((t2 < t1) → (t4 = t2)) → (∀ t5 : Int, ((t2 < t1) → (t5 = (t3 + (2 : Int)))) → (∀ t6 : Int, ((t2 < t1) → ((((-2147483648 : Int) ≤ t5) → ((¬ (t6 = (0 : Int))) ↔ (t5 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t5)) → ((¬ (t6 = (0 : Int))) ↔ False)))) → (((t2 < t1) → (¬ (t6 = (0 : Int)))) ∧ (∀ t7 : Int, ((t2 < t1) → (t7 = t5)) → (∀ t8 : Int, ((t2 < t1) → (t8 = (t4 + (100 : Int)))) → (∀ t9 : Int, ((t2 < t1) → ((((-2147483648 : Int) ≤ t8) → ((¬ (t9 = (0 : Int))) ↔ (t8 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t8)) → ((¬ (t9 = (0 : Int))) ↔ False)))) → (((t2 < t1) → (¬ (t9 = (0 : Int)))) ∧ (∀ t10 : Int, ((t2 < t1) → (t10 = t8)) → (((t2 < t1) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 (t2 + (1 : Int))) ∧ (isSInt32 t7) ∧ (((0 ≤ (t2 + (1 : Int))) ∧ ((t2 + (1 : Int)) ≤ n₀)) ∧ (t7 = (2 * (t2 + (1 : Int))))))) ∧ (∀ t11 : Int, ((t2 < t1) → ((isSInt32 t11) ∧ (t11 = (2 * n₀)))) → (∀ t12 : Int, ((¬ (t2 < t1)) → (t12 = t3)) → (∀ t13 : Int, (((t2 < t1) → (t13 = t11)) ∧ ((¬ (t2 < t1)) → (t13 = t12))) → ((isSInt32 t13) ∧ (t13 = (2 * n₀))))))))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 t0) ∧ (((0 ≤ (0 : Int)) ∧ ((0 : Int) ≤ n₀)) ∧ (t0 = (2 * (0 : Int))))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * n₀))) → ((isSInt32 t2) ∧ (t2 = (2 * n₀))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/

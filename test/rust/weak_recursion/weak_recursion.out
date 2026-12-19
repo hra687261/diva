@@ -29,25 +29,25 @@ $ diva rust prove --check -o prove.lean weak_recursion.rs
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `sum` may fail, or break a `requires` or a loop invariant
-prove.lean:58:12: error: omega could not prove the goal:
+prove.lean:59:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -1
-  0 ≤ b ≤ 99
+  b ≥ 2147483648
   0 ≤ a ≤ 2147483647
-  a + b ≥ 2147483647
+  -100 ≤ a - b ≤ -1
 where
  a := t2✝
- b := t0✝
+ b := t3✝
  c := t1✝
-prove.lean:58:12: error: omega could not prove the goal:
+prove.lean:59:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -1
-  0 ≤ b ≤ 99
+  b ≥ 2147483648
   0 ≤ a ≤ 2147483647
-  a + b ≥ 2147483647
+  -100 ≤ a - b ≤ -1
 where
  a := t2✝
- b := t0✝
+ b := t5✝
  c := t1✝
 [exit 1]
 

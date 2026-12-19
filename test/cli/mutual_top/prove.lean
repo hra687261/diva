@@ -97,9 +97,10 @@ theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨2, "n"⟩] (fun result₃ : Int => True)
-    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec]
+    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] []
     (.and (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.sub (.var ⟨2, "n"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.sub (.var ⟨2, "n"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 1) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
+    (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (n₂ ≤ (0 : Int))) → (((n₂ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₂ ≤ (0 : Int))) → (True)) → (∀ t1 : Int, (((n₂ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₂ ≤ (0 : Int))) → (t1 = ((1 : Int) + t0)))) → (True))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
@@ -109,9 +110,10 @@ theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₄, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨4, "n"⟩] (fun result₅ : Int => True)
-    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none]
+    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] []
     (.and (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 1 [(.sub (.var ⟨4, "n"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 2 [(.sub (.var ⟨4, "n"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 2) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) (fun r _ h => .intro n₄ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
+    (fun r _ h => .intro n₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (n₄ ≤ (0 : Int))) → (((n₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₄ ≤ (0 : Int))) → (True)) → (∀ t1 : Int, (((n₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₄ ≤ (0 : Int))) → (t1 = ((2 : Int) + t0)))) → (True))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

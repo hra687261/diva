@@ -29,40 +29,46 @@ $ diva c prove --check -o prove.lean loop_contract.c
 wrote prove.lean
 `sum` has a loop without an invariant: `prove` uses the invariant `True`
 `sum` may fail, or break a `requires` or a loop invariant
-prove.lean:40:12: error: omega could not prove the goal:
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  c ≥ 2147483648
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
+  -2147483647 ≤ b - c ≤ 2147483648
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a + b - c ≥ 1
 where
  a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ b := t3✝
+ c := t4✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
-  -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
+  e ≤ -1
+  d ≤ -1
+  -2147483647 ≤ c ≤ 2147483647
+  b ≤ -2147483649
+  -2147483649 ≤ b - c ≤ 2147483646
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a - c ≥ 0
 where
  a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ b := t6✝
+ c := t9✝
+ d := t8✝
+ e := t5✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
-  -2147483648 ≤ b ≤ 2147483647
-  b + c ≤ -2147483649
+  d ≤ -1
+  -2147483647 ≤ c ≤ 2147483647
+  b ≥ 2147483648
+  -2147483649 ≤ b - c ≤ 2147483646
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a - c ≥ 0
 where
  a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ b := t6✝
+ c := t9✝
+ d := t8✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ -1
   -2147483648 ≤ b ≤ 2147483647
@@ -70,7 +76,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ 0
 where
  a := n₀
- b := x✝¹
- c := x✝
+ b := t11✝
+ c := t13✝
 [exit 1]
 

@@ -32,42 +32,42 @@ $ diva ocaml prove --check -o prove.lean programs.ml
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `fact` may fail, or break a `requires` or a loop invariant
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  1 ≤ c ≤ 4611686018427387902
+  c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
-  a ≥ 4611686018427387904
+  1 ≤ a ≤ 4611686018427387902
 where
- a := n₂₅ * t2✝
+ a := t0✝
  b := t2✝
- c := t0✝
+ c := n₂₅ * t2✝
  d := t1✝
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   e ≤ -1
-  1 ≤ d ≤ 4611686018427387902
-  -4611686018427387904 ≤ c ≤ 4611686018427387903
-  b ≤ -4611686018427387905
-  a ≤ -1
+  d ≤ -1
+  c ≤ -4611686018427387905
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  1 ≤ a ≤ 4611686018427387902
 where
- a := t4✝
- b := n₂₅ * t2✝
- c := t2✝
- d := t0✝
+ a := t0✝
+ b := t2✝
+ c := t5✝
+ d := t4✝
  e := t1✝
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
-  1 ≤ c ≤ 4611686018427387902
+  c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
-  a ≥ 4611686018427387904
+  1 ≤ a ≤ 4611686018427387902
 where
- a := n₂₅ * t2✝
+ a := t0✝
  b := t2✝
- c := t0✝
+ c := t5✝
  d := t1✝
-prove.lean:82:12: error: omega could not prove the goal:
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
 where

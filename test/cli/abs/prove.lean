@@ -26,9 +26,10 @@ theorem abs₁_body : abs₁_fn.BodyOk .none [abs₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀)))))
-    [(⟨1, "abs"⟩, none)] [none]
+    [(⟨1, "abs"⟩, none)] [none] []
     (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.app 0 [(.tmp 0)]))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, (((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) ∧ ((¬ (x₀ < (0 : Int))) → (t0 = x₀))) → (((t0 ≥ 0) ∧ ((t0 ≥ x₀) ∧ (t0 ≥ (0 - x₀))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
@@ -82,9 +83,10 @@ theorem dist₄_body : dist₄_fn.BodyOk .none [dist₄_fn, abs₁_fn] := by
   intro va μ ⟨a₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨3, "a"⟩] (fun result₅ : Int => (result₅ ≥ 0))
-    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [none, some abs₁_ispec]
+    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [none, some abs₁_ispec] []
     (.and (.app 3 [(.sub (.var ⟨3, "a"⟩) (.lit 10))]) (.allTmp (.app 4 [(.sub (.var ⟨3, "a"⟩) (.lit 10)), (.tmp 0)]) (.app 0 [(.tmp 0)])))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₁_link, trivial⟩) (fun r _ h => .intro a₃ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₁_link, trivial⟩) trivial
+    (fun r _ h => .intro a₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((True) ∧ (∀ t0 : Int, (((t0 ≥ 0) ∧ ((t0 ≥ (a₃ - (10 : Int))) ∧ (t0 ≥ (0 - (a₃ - (10 : Int))))))) → ((t0 ≥ 0))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

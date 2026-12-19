@@ -26,9 +26,10 @@ theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => (r₂ ≥ 0))
-    [(⟨1, "double"⟩, none)] [none]
+    [(⟨1, "double"⟩, none)] [none] []
     (.app 0 [(.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))])
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((x₀ + x₀) ≥ 0))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega
@@ -82,9 +83,10 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] (fun r₅ : Int => (r₅ ≥ 0))
-    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec]
+    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
     (.and (.app 3 [(.var ⟨3, "x"⟩)]) (.allTmp (.app 4 [(.var ⟨3, "x"⟩), (.tmp 0)]) (.and (.app 3 [(.tmp 0)]) (.allTmp (.app 4 [(.tmp 0), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
+    (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ 0)) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 ≥ 0)) → ((t1 ≥ 0))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

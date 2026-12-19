@@ -27,9 +27,10 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] (fun result₃ : Int => (isSInt32 result₃) ∧ ((result₃ ≥ a₀) ∧ ((result₃ ≥ b₁) ∧ ((result₃ = a₀) ∨ (result₃ = b₁)))))
-    [(⟨2, "max"⟩, none)] [none]
+    [(⟨2, "max"⟩, none)] [none] []
     (.allTmp (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.app 0 [(.tmp 0)]))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
   kernel_show (∀ t0 : Int, (((b₁ < a₀) → (t0 = a₀)) ∧ ((¬ (b₁ < a₀)) → (t0 = b₁))) → ((isSInt32 t0) ∧ ((t0 ≥ a₀) ∧ ((t0 ≥ b₁) ∧ ((t0 = a₀) ∨ (t0 = b₁))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
   all_goals split_omega

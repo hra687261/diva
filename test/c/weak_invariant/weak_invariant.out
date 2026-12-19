@@ -28,33 +28,35 @@ $ diva c prove --check -o prove.lean weak_invariant.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:40:12: error: omega could not prove the goal:
+prove.lean:100:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  2147483646 ≤ c ≤ 2147483647
+  2147483648 ≤ c ≤ 2147483649
   0 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
  a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ b := t2✝
+ c := t4✝
+prove.lean:100:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  2147483646 ≤ c ≤ 2147483647
-  0 ≤ b ≤ 2147483647
+  d ≤ -1
+  1 ≤ c ≤ 2147483647
+  2147483648 ≤ b ≤ 2147483649
   0 ≤ a ≤ 1000
-  a - b ≥ 1
+  a - c ≥ 0
 where
  a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ b := t6✝
+ c := t9✝
+ d := t8✝
+prove.lean:100:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   2*a - b ≥ 1
 where
- a := x✝¹
- b := x✝
+ a := t11✝
+ b := t13✝
 [exit 1]
 

@@ -28,7 +28,7 @@ def isUnit : SVal → Formula
 def letAssert : Expr :=
   .letin vy (.binop .add (.var vx) (.int 1)) (.assert (.binop .lt (.var vx) (.var vy)))
 
-example (k : Int) : (vc [] σx 0 letAssert isUnit).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 letAssert isUnit).denote { ints := fun _ => k } =
     (True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True) := rfl
 
 -- `if x < 0 then 0 - x else x`: the result is the numbered integer `n`, with one fact per
@@ -38,7 +38,7 @@ def absDiv : Expr :=
   .ite (.binop .lt (.var vx) (.int 0)) (.binop .sub (.int 0) (.var vx))
     (.binop .div (.int 10) (.var vx))
 
-example (k : Int) : (vc [] σx 0 absDiv fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 absDiv fun _ => .tt).denote { ints := fun _ => k } =
     (True ∧ (k < 0 → True) ∧ (¬ k < 0 → ¬ k = 0) ∧
       ∀ n : Int, ((k < 0 → n = 0 - k) ∧ (¬ k < 0 → n = Int.tdiv 10 k)) → True) := rfl
 
@@ -48,7 +48,7 @@ def twoIfs : Expr :=
   .letin vy (.ite (.binop .lt (.var vx) (.int 0)) (.int 0) (.var vx))
     (.ite (.binop .lt (.var vy) (.int 5)) (.var vy) (.int 5))
 
-example (k : Int) : (vc [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k } =
     (True ∧ ∀ a : Int, ((k < 0 → a = 0) ∧ (¬ k < 0 → a = k)) →
       ∀ b : Int, b = a →
         True ∧ ∀ c : Int, ((b < 5 → c = b) ∧ (¬ b < 5 → c = 5)) → True) := rfl
@@ -59,22 +59,22 @@ example (k : Int) : (vc [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => 
 def callF : Expr := .app (.var vf) (.binop .add (.var vx) (.int 1))
 
 example (k : Int) (P : Nat → List Int → Prop) :
-    (vc [(vf, some 1)] σx 0 callF intPost).denote { ints := fun _ => k, preds := P } =
+    (vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 callF intPost).denote { ints := fun _ => k, preds := P } =
     (True ∧ P 1 [k + 1] ∧ ∀ r : Int, P 2 [k + 1, r] → P 0 [r]) := rfl
 
 -- A name defined by `let` as a function isn't covered: the call must name `f`.
-example : vc [(vf, some 1)] σx 0 (.letin vy (.var vf) (.app (.var vy) (.var vx))) intPost =
+example : vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 (.letin vy (.var vf) (.app (.var vy) (.var vx))) intPost =
     .ff := rfl
 
 -- Code that `vc` doesn't cover yet gives `ff`.
-example : vc [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
+example : vc [] [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
 
 -- `vc_sound` in use: the formula of `letAssert`, proved by `omega`, gives `wp`, so the
 -- program doesn't fail and gives `()`, for every integer `x`.
 example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
-  refine vc_sound (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
-    (ρF := { ints := fun _ => k }) ?_ trivial (fun _ _ h => by simp at h) rfl ?_ ?_ ?_
+  refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
+    (ρF := { ints := fun _ => k }) ?_ trivial (fun _ _ _ h => by simp at h) rfl ?_ ?_ ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
     omega
@@ -93,4 +93,4 @@ example (S : Contracts) (k : Int) (μ : Store) :
     | unit =>
       obtain ⟨v, rfl, hv⟩ := hc
       exact hv
-    | int _ | bool _ | fn _ _ _ => exact hq.elim
+    | int _ | bool _ | fn _ _ _ _ => exact hq.elim

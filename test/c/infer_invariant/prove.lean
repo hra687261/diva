@@ -32,12 +32,66 @@ def count₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) (result₉ : Int), arg0 = .int n₀ ∧ res = .int result₉ ∧ (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
       | _, _, _, _ => False }
 
+/-- The contract on integers of a loop of `count`, for the proof by `vc`: the values of
+    the names that it reads, then its parameters. -/
+def loop4_ispec : Vc.IntSpec where
+  pre := fun
+    | [n₀, i₅] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₅)
+    | _ => False
+  post := fun
+    | [n₀, i₅, result₉] => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
+    | _ => False
+
+/-- `loop4_ispec` says what the contract of the loop says. -/
+theorem loop4_link :
+    loop4_ispec.LocalLink loopContracts ⟨4, "%loop"⟩ [⟨0, "n"⟩] := by
+  refine ⟨_, rfl, fun E os hl => ?_⟩
+  match os, hl with
+  | [n₀], ⟨hn₀, _⟩ =>
+    refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+    · intro ns _ h
+      match ns with
+      | [i₅] =>
+        exact ⟨i₅, n₀, rfl, hn₀, h⟩
+      | [] => exact h.elim
+      | _ :: _ :: _ => exact h.elim
+    · intro ns _ v _ hp h
+      match ns with
+      | [i₅] =>
+        obtain ⟨r, hv, h⟩ := h
+        exact ⟨r, hv, h⟩
+      | [] => exact hp.elim
+      | _ :: _ :: _ => exact hp.elim
+    · intro vs _ h
+      match vs with
+      | [arg0] =>
+        obtain ⟨i₅, n₀', harg0, hn₀', h⟩ := h
+        rw [hn₀] at hn₀'
+        cases hn₀'
+        exact ⟨[i₅], by subst harg0; rfl, h⟩
+      | [] => exact h.elim
+      | _ :: _ :: _ => exact h.elim
+    · intro ns _ r _ hp h
+      match ns with
+      | [i₅] =>
+        exact ⟨r, rfl, h⟩
+      | [] => exact hp.elim
+      | _ :: _ :: _ => exact hp.elim
+  | [], h => exact absurd (Vc.Lookups.length h) (by simp)
+  | _ :: _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
+
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
 theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  simp [count₈_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
-  all_goals split_subst_omega
+  apply Vc.vc_body [⟨0, "n"⟩] (fun result₉ : Int => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000)))
+    [(⟨8, "count"⟩, none)] [none, some loop4_ispec] [(⟨4, "%loop"⟩, 1, [⟨0, "n"⟩])]
+    (.allTmp (.eq (.tmp 0) (.lit 0)) (.and (.allTmp .tt (.imp (.app 3 [(.var ⟨0, "n"⟩), (.tmp 1)]) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 2) (.add (.tmp 1) (.lit 1)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.not (.eq (.tmp 3) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 2))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 3 [(.var ⟨0, "n"⟩), (.tmp 4)])) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 4 [(.var ⟨0, "n"⟩), (.tmp 4), (.tmp 5)])) (.allTmp (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 6) (.tmp 1))) (.allTmp (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.tmp 5))) (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 6)))) (.app 4 [(.var ⟨0, "n"⟩), (.tmp 1), (.tmp 7)]))))))))))) (.and (.app 3 [(.var ⟨0, "n"⟩), (.tmp 0)]) (.allTmp (.app 4 [(.var ⟨0, "n"⟩), (.tmp 0), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
+    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop4_link⟩, trivial⟩)
+    (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → ((∀ t1 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t1)) → (∀ t2 : Int, ((t1 < n₀) → (t2 = (t1 + (1 : Int)))) → (∀ t3 : Int, ((t1 < n₀) → ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False)))) → (((t1 < n₀) → (¬ (t3 = (0 : Int)))) ∧ (∀ t4 : Int, ((t1 < n₀) → (t4 = t2)) → (((t1 < n₀) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t4))) ∧ (∀ t5 : Int, ((t1 < n₀) → ((isSInt32 t5) ∧ ((0 ≤ t5) ∧ (t5 ≤ 1000)))) → (∀ t6 : Int, ((¬ (t1 < n₀)) → (t6 = t1)) → (∀ t7 : Int, (((t1 < n₀) → (t7 = t5)) ∧ ((¬ (t1 < n₀)) → (t7 = t6))) → ((isSInt32 t7) ∧ ((0 ≤ t7) ∧ (t7 ≤ 1000))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t0)) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000))) → ((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/

@@ -31,14 +31,14 @@ wrote prove.lean
 spec_loop.c:5:5-24: `count` may not meet `ensures \result == n`
     5 |     ensures \result == n; */
       |     ^^^^^^^^^^^^^^^^^^^^
-prove.lean:40:12: error: omega could not prove the goal:
+prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   a - b ≤ -1
 where
  a := n₀
- b := m✝
+ b := t7✝
 [exit 1]
 
 $ diva c spec --oracle ./llm.sh --lean prove.lean -o spec_loop.new spec_loop.c

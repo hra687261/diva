@@ -32,48 +32,50 @@ $ diva rust prove --check -o prove.lean loop_contract.rs
 wrote prove.lean
 `sum` has a loop without an invariant: `prove` uses the invariant `True`
 `sum` may fail, or break a `requires` or a loop invariant
-prove.lean:40:12: error: omega could not prove the goal:
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  c ≥ 2147483648
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
+  -2147483647 ≤ b - c ≤ 2147483648
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a + b - c ≥ 1
 where
- a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ a := t2✝
+ b := t4✝
+ c := t5✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  d ≤ -1
+  c ≤ -2147483649
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
+  -2147483647 ≤ b - c ≤ 2147483648
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a + b - c ≥ 1
 where
- a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ a := t2✝
+ b := t4✝
+ c := t7✝
+ d := t6✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  c ≥ 2147483648
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≤ -2147483649
+  -2147483647 ≤ b - c ≤ 2147483648
   0 ≤ a ≤ 100
-  a - b ≥ 1
+  a + b - c ≥ 1
 where
- a := n₀
- b := x✝¹
- c := x✝
-prove.lean:40:12: error: omega could not prove the goal:
+ a := t2✝
+ b := t4✝
+ c := t7✝
+prove.lean:98:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ -1
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 100
   a - b ≤ 0
 where
- a := n₀
- b := x✝¹
- c := x✝
+ a := t2✝
+ b := t3✝
+ c := t10✝
 [exit 1]
 

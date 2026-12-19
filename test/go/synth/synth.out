@@ -30,7 +30,7 @@ $ diva go prove --check -o prove.lean synth.go
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `max` may fail, or break a `requires` or a loop invariant
-prove.lean:35:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   -2147483648 ≤ a ≤ 2147483647

@@ -30,14 +30,14 @@ wrote prove.lean
 mutual_wrong.ml:12:5-18: `pong` may not meet `ensures r <= n`
    12 |     ensures r <= n *)
       |     ^^^^^^^^^^^^^^
-prove.lean:117:12: error: omega could not prove the goal:
+prove.lean:119:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≥ 0
+  b ≥ 2
   a ≥ 1
-  a - b ≤ 1
-  2*a - b ≥ 2
+  a - b ≤ -1
+  2*a - b ≥ 0
 where
  a := n₄
- b := t0✝
+ b := t1✝
 [exit 1]
 

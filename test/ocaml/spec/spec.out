@@ -30,13 +30,13 @@ wrote prove.lean
 spec.ml:9:5-18: `quad` may not meet `ensures r >= 0`
     9 |     ensures r >= 0 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:35:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₀
-prove.lean:35:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   -4611686018427387904 ≤ a ≤ 4611686018427387903
@@ -44,13 +44,13 @@ a possible counterexample may satisfy the constraints
 where
  a := x₀
  b := t1✝
-prove.lean:35:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₀
-prove.lean:91:12: error: omega could not prove the goal:
+prove.lean:93:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ -1
   -4611686018427387904 ≤ b ≤ 4611686018427387903

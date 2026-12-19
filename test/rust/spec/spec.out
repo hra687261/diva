@@ -31,21 +31,21 @@ $ diva rust prove --check -o prove.lean spec.rs
 wrote prove.lean
 `count` may fail, or break a `requires` or a loop invariant
 `sum2` may fail, or break a `requires` or a loop invariant
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:60:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   0 ≤ a ≤ 2147483646
 where
  a := t0✝
  b := t1✝
-prove.lean:59:12: error: omega could not prove the goal:
+prove.lean:60:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   0 ≤ a ≤ 2147483646
 where
  a := t0✝
  b := t1✝
-prove.lean:91:12: error: omega could not prove the goal:
+prove.lean:93:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 2147483648
   -2147483648 ≤ b ≤ 2147483647
@@ -55,7 +55,7 @@ where
  a := n₆
  b := t1✝
  c := t2✝
-prove.lean:91:12: error: omega could not prove the goal:
+prove.lean:93:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   c ≤ -2147483649
@@ -67,7 +67,7 @@ where
  b := t1✝
  c := t2✝
  d := t3✝
-prove.lean:91:12: error: omega could not prove the goal:
+prove.lean:93:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 2147483648
   -2147483648 ≤ b ≤ 2147483647
@@ -77,7 +77,7 @@ where
  a := n₆
  b := t1✝
  c := t2✝
-prove.lean:91:12: error: omega could not prove the goal:
+prove.lean:93:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   -2147483648 ≤ c ≤ -1

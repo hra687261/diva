@@ -935,12 +935,58 @@ elab "intro_store" : tactic => withMainContext do
     throwError "not a fact about the store"
   evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
+open Lean in
+/-- What `useGuards` does next with a hypothesis. -/
+inductive GuardStep where
+  | apply (h : FVarId) (pf q : Lean.Expr)
+  | drop (h : FVarId)
+  | byCases (p : Lean.Expr)
+
+open Lean Meta in
+/-- Use the hypotheses `h : p → q` of `g`. `h` becomes `q` if `p` is a hypothesis, and is
+    removed if `¬ p` is. If neither is, the goal is split by cases on `p`. Without this,
+    `omega` splits on each `h` by itself. -/
+partial def useGuards (g : MVarId) : MetaM (List MVarId) := do
+  let next : Option GuardStep ← g.withContext do
+    let mut facts : Std.HashMap Lean.Expr FVarId := {}
+    for d in ← getLCtx do
+      if !d.isImplementationDetail then
+        facts := facts.insert (← instantiateMVars d.type) d.fvarId
+    let mut undecided : Option Lean.Expr := none
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      let .forallE _ p q _ := ty | continue
+      if q.hasLooseBVars || !(← isProp p) then continue
+      if let some hp := facts[p]? then
+        return some (.apply d.fvarId (mkApp d.toExpr (.fvar hp)) q)
+      if facts.contains (mkNot p) || (p.not?.map facts.contains).getD false then
+        return some (.drop d.fvarId)
+      if undecided.isNone then undecided := some (p.not?.getD p)
+    return undecided.map .byCases
+  match next with
+  | none => return [g]
+  | some (.apply h pf q) =>
+    let name ← g.withContext do return (← h.getDecl).userName
+    let (_, g) ← g.note name pf (some q)
+    useGuards (← g.tryClear h)
+  | some (.drop h) => useGuards (← g.tryClear h)
+  | some (.byCases p) =>
+    let (pos, neg) ← g.byCases p
+    return (← useGuards pos.mvarId) ++ (← useGuards neg.mvarId)
+
+open Lean Elab Tactic in
+/-- `useGuards` on the main goal. -/
+elab "use_guards" : tactic => do
+  replaceMainGoal (← useGuards (← getMainGoal))
+
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
-    leaves: introduce, split each `∧` (in every goal: `repeat'`), and run `omega`. Each
-    division and remainder gets facts from `div_facts`. A fact about the store simplifies
-    the goal (`intro_store`). -/
+    leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
+    (`use_guards`), and run `omega`. Each division and remainder gets facts from
+    `div_facts`. A fact about the store simplifies the goal (`intro_store`). -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | intro_store | (intro) | (apply And.intro))) <;> omega_store)
+  `(tactic| (repeat' (first | intro_store | (intro) | (apply And.intro))) <;> use_guards <;>
+    omega_store)
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the

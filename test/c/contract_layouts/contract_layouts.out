@@ -44,7 +44,7 @@ contract_layouts.c:19:62-77: `comment_after(0)`: may break `requires z > 0` at c
 contract_layouts.c:9:5-29: `line_comments` may not meet `ensures \result == 10 / y`
     9 | //@ ensures \result == 10 / y;
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^
-prove.lean:34:12: error: omega could not prove the goal:
+prove.lean:35:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≤ -1
   0 ≤ b ≤ 10
@@ -55,7 +55,7 @@ where
  b := Int.tdiv 10 y₀
  c := 10 / y₀
  d := t1✝
-prove.lean:110:12: error: omega could not prove the goal:
+prove.lean:113:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]
 
