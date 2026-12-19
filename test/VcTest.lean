@@ -58,13 +58,49 @@ example (k : Int) : (vc [] [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ 
 -- (the predicate `2`). The postcondition of the body (the predicate `0`) holds on `r`.
 def callF : Expr := .app (.var vf) (.binop .add (.var vx) (.int 1))
 
-example (k : Int) (P : Nat → List Int → Prop) :
+example (k : Int) (P : Nat → List Value → Prop) :
     (vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 callF intPost).denote { ints := fun _ => k, preds := P } =
-    (True ∧ P 1 [k + 1] ∧ ∀ r : Int, P 2 [k + 1, r] → P 0 [r]) := rfl
+    (True ∧ P 1 [.int (k + 1)] ∧ ∀ r : Int, P 2 [.int (k + 1), .int r] → P 0 [.int r]) := rfl
 
 -- A name defined by `let` as a function isn't covered: the call must name `f`.
 example : vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 (.letin vy (.var vf) (.app (.var vy) (.var vx))) intPost =
     .ff := rfl
+
+-- `length (x :: [])`: the list is a term of the formula, and its length is `len` of that
+-- term. The tail of `::` and the argument of `length` are written out, so they are lists:
+-- their conditions are `True`.
+example (k : Int) :
+    (vc [] [] σx 0 (.listLen (.cons (.var vx) .nil)) intPost).denote
+      { ints := fun _ => k, preds := fun _ ns => ns = [.int 1] } =
+    (True ∧ True ∧ [Value.int (Value.cons (.int k) .nil).length] = [.int 1]) := rfl
+
+-- `let y = [] in x :: y`: the `let` keeps the list term `[]`, with no numbered value.
+example : vc [] [] σx 0 (.letin vy .nil (.cons (.var vx) (.var vy))) (fun _ => .tt) =
+    .and .tt .tt := rfl
+
+-- `match [] with [] -> 1 | y :: t -> 2`: as an `if` on `[] = []`. The branch `::` names the
+-- head and the tail first, with no facts here. `simplify` decides `[] = []`: only the branch `[]`
+-- is left, and the result `r` is `1`.
+example (k : Int) :
+    (simplify (vc [] [] σx 0 (.matchList .nil (.int 1) vy (⟨3, "t"⟩ : Var) (.int 2)) intPost)).denote
+      { ints := fun _ => k, preds := fun _ ns => ns = [.int 1] } =
+    (∀ _ : Value, True → ∀ _ : Value, True → ∀ r : Int, r = 1 → [Value.int r] = [.int 1]) := rfl
+
+-- `length l`, where `l` is a parameter that is a list: `l` must be a list, which the formula
+-- can't see, so the condition is `isList l`.
+example (w : Value) :
+    (vc [] [] (params [] [vy]) 0 (.listLen (.var vy)) intPost).denote
+      { vals := fun _ => w, preds := fun _ ns => ns = [.int 2] } =
+    ((w.isProperList = true) ∧ [Value.int w.length] = [.int 2]) := rfl
+
+-- `x + 1`, where the parameter `x` is a value, not known to be an integer: `x` must be an
+-- integer (`isInt`), and the numbered integer `t0` is that integer.
+example : vc [] [] (params [] [vx]) 0 (.binop .add (.var vx) (.int 1)) intPost =
+    .and (.isInt (.var vx)) (.allTmp (.veq (.var vx) (.int (.tmp 0)))
+      (.and .tt (.app 0 [.int (.add (.tmp 0) (.lit 1))]))) := rfl
+
+-- `x :: 1`: the tail isn't a list.
+example : vc [] [] σx 0 (.cons (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
 
 -- Code that `vc` doesn't cover yet gives `ff`.
 example : vc [] [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
@@ -93,4 +129,4 @@ example (S : Contracts) (k : Int) (μ : Store) :
     | unit =>
       obtain ⟨v, rfl, hv⟩ := hc
       exact hv
-    | int _ | bool _ | fn _ _ _ _ => exact hq.elim
+    | int _ | bool _ | val _ | fn _ _ _ _ => exact hq.elim

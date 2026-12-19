@@ -44,78 +44,82 @@ def pong₁_fn : RecFun where
       | _, _, _, _ => False }
   group := ping₀_group
 
-/-- The contract of `pong` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `pong` on integers and lists, for the calls in the proofs by `vc`. -/
 def pong₁_ispec : Vc.IntSpec where
   pre := fun
-    | [n₄] => (n₄ ≥ 0)
+    | [.int n₄] => (n₄ ≥ 0)
     | _ => False
   post := fun
-    | [n₄, result₅] => True
+    | [.int n₄, .int result₅] => True
     | _ => False
 
 /-- `pong₁_ispec` says what the contract of `pong` says. -/
 theorem pong₁_link : pong₁_ispec.Link pong₁_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [n₄] => exact ⟨n₄, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [n₄] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [pong₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [pong₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
-/-- The contract of `ping` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `ping` on integers and lists, for the calls in the proofs by `vc`. -/
 def ping₀_ispec : Vc.IntSpec where
   pre := fun
-    | [n₂] => (n₂ ≥ 0)
+    | [.int n₂] => (n₂ ≥ 0)
     | _ => False
   post := fun
-    | [n₂, result₃] => True
+    | [.int n₂, .int result₃] => True
     | _ => False
 
 /-- `ping₀_ispec` says what the contract of `ping` says. -/
 theorem ping₀_link : ping₀_ispec.Link ping₀_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [n₂] => exact ⟨n₂, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [n₂] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [ping₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [ping₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `ping`. If the proof fails, write one by hand. -/
 theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨2, "n"⟩] (fun result₃ : Int => True)
+  apply Vc.vc_body [⟨2, "n"⟩] []
+    (fun result₃ : Int => True)
     [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] []
-    (.and (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.sub (.var ⟨2, "n"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.sub (.var ⟨2, "n"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 1) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
+    (.and (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1)))])) (.allTmp (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.allTmp (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 1) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
     (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (n₂ ≤ (0 : Int))) → (((n₂ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₂ ≤ (0 : Int))) → (True)) → (∀ t1 : Int, (((n₂ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₂ ≤ (0 : Int))) → (t1 = ((1 : Int) + t0)))) → (True))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `pong`. If the proof fails, write one by hand. -/
 theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨4, "n"⟩] (fun result₅ : Int => True)
+  apply Vc.vc_body [⟨4, "n"⟩] []
+    (fun result₅ : Int => True)
     [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] []
-    (.and (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 1 [(.sub (.var ⟨4, "n"⟩) (.lit 1))])) (.allTmp (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 2 [(.sub (.var ⟨4, "n"⟩) (.lit 1)), (.tmp 0)])) (.allTmp (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 2) (.tmp 0))))) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
+    (.and (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1)))])) (.allTmp (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.allTmp (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 2) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (n₄ ≤ (0 : Int))) → (((n₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₄ ≤ (0 : Int))) → (True)) → (∀ t1 : Int, (((n₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₄ ≤ (0 : Int))) → (t1 = ((2 : Int) + t0)))) → (True))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `ping` meets its contract: every call of `ping` on arguments that satisfy

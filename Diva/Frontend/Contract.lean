@@ -102,11 +102,18 @@ def Clause.mapM [Monad m] (f : α → m β) (c : Clause α) : m (Clause β) := d
 
 /-- The kind of a name of a contract: an integer, a boolean, a list or a record. -/
 inductive Kind where
-  | int | bool | list
+  | int | bool
+  /-- A list, with the kind of its elements if it is known. -/
+  | list (elem : Option Kind)
   /-- A record: the kind of each field, with its machine integer type if it has one, such
       as `int` of C. -/
   | record (fields : List (Kind × Option IntType))
   deriving Inhabited, Repr, BEq
+
+/-- `k` is a list. -/
+def Kind.isList : Kind → Bool
+  | .list _ => true
+  | _ => false
 
 /-- The kind of the value of `t`, if `t` shows it: a name doesn't. -/
 def Term.kind? : Term α → Option Kind
@@ -124,7 +131,7 @@ def Term.kindsAt (k : Kind) : Term α → List (α × Kind)
   | .var x => [(x, k)]
   | .and a b | .or a b => a.kindsAt .bool ++ b.kindsAt .bool
   | .not a => a.kindsAt .bool
-  | .length a => a.kindsAt .list
+  | .length a => a.kindsAt (.list none)
   | .inRange _ a => a.kindsAt .int
   -- a record: its kind comes from its type (`Spec.kinds`), not from its use
   | .field .. => []
@@ -139,7 +146,7 @@ def Term.kindsAt (k : Kind) : Term α → List (α × Kind)
     boolean if a clause makes it one, else an integer. -/
 def kindOf [BEq α] (ts : List (Term α)) (x : α) : Kind :=
   let ks := (ts.flatMap (·.kindsAt .bool)).filterMap fun (y, k) => if y == x then some k else none
-  if ks.contains .list then .list else if ks.contains .bool then .bool else .int
+  if ks.any (·.isList) then .list none else if ks.contains .bool then .bool else .int
 
 /-- The contract of a function. `α` is the type of the names, as in `Expr`. -/
 structure Spec (α : Type := Var) where

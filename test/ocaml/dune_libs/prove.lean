@@ -48,41 +48,43 @@ def Mylib.Calc.twice₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₅ : Int) (r₇ : Int), arg0 = .int x₅ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2))
       | _, _, _, _ => False }
 
-/-- The contract of `Mylib.Util.next` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `Mylib.Util.next` on integers and lists, for the calls in the proofs by `vc`. -/
 def Mylib.Util.next₃_ispec : Vc.IntSpec where
   pre := fun
-    | [x₁] => ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
+    | [.int x₁] => ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
     | _ => False
   post := fun
-    | [x₁, r₄] => ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
+    | [.int x₁, .int r₄] => ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
     | _ => False
 
 /-- `Mylib.Util.next₃_ispec` says what the contract of `Mylib.Util.next` says. -/
 theorem Mylib.Util.next₃_link : Mylib.Util.next₃_ispec.Link Mylib.Util.next₃_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [x₁] => exact ⟨x₁, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [x₁] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [Mylib.Util.next₃_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [Mylib.Util.next₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `Mylib.Calc.twice`. If the proof fails, write one by hand. -/
 theorem Mylib.Calc.twice₆_body : Mylib.Calc.twice₆_fn.BodyOk .none [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "x"⟩] (fun r₇ : Int => ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2)))
+  apply Vc.vc_body [⟨5, "x"⟩] []
+    (fun r₇ : Int => ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2)))
     [(⟨6, "Mylib.Calc.twice"⟩, none), (⟨3, "Mylib.Util.next"⟩, some 1)] [none, some Mylib.Util.next₃_ispec] []
-    (.and (.app 3 [(.var ⟨5, "x"⟩)]) (.allTmp (.app 4 [(.var ⟨5, "x"⟩), (.tmp 0)]) (.and (.app 3 [(.tmp 0)]) (.allTmp (.app 4 [(.tmp 0), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, Mylib.Util.next₃_link, trivial⟩) trivial
+    (.and (.app 3 [(.int (.var ⟨5, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨5, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, Mylib.Util.next₃_link, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((-4611686018427387904) ≤ x₅) ∧ (x₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₅) ∧ (x₅ < 100))) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₅ + 1))) → ((((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ ((0 ≤ t0) ∧ (t0 < 100))) ∧ (∀ t1 : Int, (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903) ∧ (t1 = (t0 + 1))) → (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903) ∧ (t1 = (x₅ + 2)))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `Mylib.Calc.twice` meets its contract: every call of `Mylib.Calc.twice` on arguments that satisfy

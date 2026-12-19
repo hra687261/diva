@@ -6,8 +6,9 @@ import Diva.Verify.Wp
 
 `vc fs σ n e Q` is a `Formula` that implies `wp S Γ e K` (`vc_sound`), where `fs` are the
 names of the functions of `Γ`. It covers integers, booleans, `let`, `if`, `assert`, the
-binary operators, and the calls of the functions of `Γ` on integers. On other code it
-gives `ff`. `vc_body` applies it to the body of a function on integers, for `diva prove`.
+binary operators, `[]`, `::`, `length`, `match` on lists, and the calls of the functions of
+`Γ` on integers and lists. On other code it gives `ff`. `vc_body` applies it to the body of a
+function on integers and lists, for `diva prove`.
 
 `gen` gives the steps of `e` in the order of the run: a numbered integer with its fact,
 or a condition. A `let`, an `if` and a call each name their value with a numbered
@@ -35,9 +36,11 @@ inductive SVal where
   | int (t : Term)
   | bool (p : Formula)
   | unit
-  /-- The function `i` of `Γ`, known as `c`, after the integer arguments `ts`. It waits
-      for `k` more. -/
-  | fn (i : Nat) (c : Callable) (ts : List Term) (k : Nat)
+  /-- A value, such as a list. -/
+  | val (v : VTerm)
+  /-- The function `i` of `Γ`, known as `c`, after the arguments `ts`. It waits for `k`
+      more. -/
+  | fn (i : Nat) (c : Callable) (ts : List VTerm) (k : Nat)
   deriving Repr, Inhabited
 
 /-- `v` is the value that `s` stands for in `ρ`. -/
@@ -45,6 +48,7 @@ def SVal.Is (ρ : Formula.Env) : SVal → Value → Prop
   | .int t, v => v = .int (t.denote ρ)
   | .bool p, v => ∃ b, v = .bool b ∧ (b = true ↔ p.denote ρ)
   | .unit, v => v = .unit
+  | .val t, v => v = t.denote ρ
   | .fn .., _ => False
 
 /-- Each numbered integer of `s` is one of the first `k`. -/
@@ -52,6 +56,7 @@ def SVal.Below (k : Nat) : SVal → Prop
   | .int t => t.Below k
   | .bool p => p.Below k
   | .unit => True
+  | .val t => t.Below k
   | .fn _ _ ts _ => ∀ t ∈ ts, t.Below k
 
 /-- One layer of the formula of an expression, in the order of the run. `wrap` puts the
@@ -61,14 +66,17 @@ def SVal.Below (k : Nat) : SVal → Prop
 inductive Step where
   /-- `∀ t, h → ...`: a new numbered integer `t`, with its fact `h`. -/
   | hyp (h : Formula)
+  /-- `∀ v, h → ...`: a new numbered value `v`, with its fact `h`. -/
+  | hypV (h : Formula)
   /-- `c ∧ ...`: the condition `c` must hold at this point of the run. -/
   | check (c : Formula)
   deriving Repr, Inhabited
 
-/-- The number of numbered integers of the steps `s`. -/
+/-- The number of numbered integers and values of the steps `s`. -/
 def tmps : List Step → Nat
   | [] => 0
   | .hyp _ :: s => tmps s + 1
+  | .hypV _ :: s => tmps s + 1
   | .check _ :: s => tmps s
 
 /-- What `gen` gives for an expression: its steps and its value. -/
@@ -97,6 +105,57 @@ def binVal : BinOp → SVal → SVal → Option (Formula × SVal)
   | .ne, .unit, .unit => some (.tt, .bool .ff)
   | _, _, _ => none
 
+/-- The condition that the value of `v` is a list (`Value.isList`). It is `tt` for `[]`
+    and `h :: t`. `none` for an integer. -/
+def listCond : VTerm → Option Formula
+  | .nil | .cons .. => some .tt
+  | .var x => some (.isList (.var x))
+  | .tmp i => some (.isList (.tmp i))
+  | .int _ => none
+
+/-- The list of `s`. `none` for another sort. -/
+def SVal.asList : SVal → Option VTerm
+  | .val v => some v
+  | _ => none
+
+/-- The value term of an argument of a call, or of an element of a list. `none` for a
+    boolean, `()` or a function. -/
+def SVal.asArg : SVal → Option VTerm
+  | .int t => some (.int t)
+  | .val v => some v
+  | _ => none
+
+/-- The condition and the value of `a :: b`. `none` if `a` is a boolean, `()` or a
+    function, or if `b` isn't a list. -/
+def consVal (a b : SVal) : Option (Formula × SVal) := do
+  let va ← match a with
+    | .int t => some (.int t)
+    | .val v => some v
+    | _ => none
+  let vb ← b.asList
+  let c ← listCond vb
+  return (c, .val (.cons va vb))
+
+/-- The condition and the value of the length of `a`. `none` if `a` isn't a list. -/
+def lenVal (a : SVal) : Option (Formula × SVal) := do
+  let va ← a.asList
+  let c ← listCond va
+  return (c, .int (.len va))
+
+/-- The steps that use the value `v` as an integer: `v` must be one, and the numbered
+    integer `m` is that integer. -/
+def intSteps (m : Nat) (v : VTerm) : List Step :=
+  [.check (.isInt v), .hyp (.veq v (.int (.tmp m)))]
+
+/-- `s` as an operand of `binop`, with its steps. A value named by `.var` or `.tmp`, such
+    as the head of a list, gets `intSteps m` and becomes the numbered integer `m`. An integer
+    written out as a value is that integer. The other values stay as they are. -/
+def intArg (m : Nat) : SVal → List Step × SVal
+  | .val (.int t) => ([], .int t)
+  | .val (.var x) => (intSteps m (.var x), .int (.tmp m))
+  | .val (.tmp i) => (intSteps m (.tmp i), .int (.tmp m))
+  | s => ([], s)
+
 /-- The formula of a boolean value. `none` for another sort. -/
 def SVal.asBool : SVal → Option Formula
   | .bool p => some p
@@ -106,11 +165,12 @@ def SVal.asBool : SVal → Option Formula
 def isTrue (m : Nat) : Formula := .not (.eq (.tmp m) (.lit 0))
 
 /-- The value `s` of a `let`, as the numbered integer `m`, with its fact. A `unit`
-    needs no integer. `none` for a function. -/
+    needs no integer. A list keeps its term. `none` for a function. -/
 def nameVal (m : Nat) : SVal → Option (List Formula × SVal)
   | .int t => some ([.eq (.tmp m) t], .int (.tmp m))
   | .bool p => some ([.iff (isTrue m) p], .bool (isTrue m))
   | .unit => some ([], .unit)
+  | .val t => some ([], .val t)
   | .fn .. => none
 
 /-- The value of `if p then a else b`, as the numbered integer `m`, with its fact.
@@ -127,6 +187,7 @@ def joinVal (m : Nat) (p : Formula) : SVal → SVal → Option (List Formula × 
 /-- The step `s`, only when `q` holds: the steps of a branch of an `if`. -/
 def guard (q : Formula) : Step → Step
   | .hyp h => .hyp (.imp q h)
+  | .hypV h => .hypV (.imp q h)
   | .check c => .check (.imp q c)
 
 /-- A step for each fact of `hs`. -/
@@ -143,6 +204,7 @@ def findFun : List (Var × Option Callable) → Var → Option (Nat × Option Ca
 def wrap : List Step → Formula → Formula
   | [], p => p
   | .hyp h :: s, p => .allTmp h (wrap s p)
+  | .hypV h :: s, p => .allVal h (wrap s p)
   | .check c :: s, p => .and c (wrap s p)
 
 /-- The integers `outer` of a local function: the values in `σ` of the names `ys`. `none`
@@ -163,8 +225,8 @@ def allTmps : Nat → Formula → Formula
 
 /-- The postcondition `2 * j + 2` of a local function on the arguments `ts`, then the
     result `v`. -/
-def resPost (j : Nat) (ts : List Term) : SVal → Formula
-  | .int t => .app (2 * j + 2) (ts ++ [t])
+def resPost (j : Nat) (ts : List VTerm) : SVal → Formula
+  | .int t => .app (2 * j + 2) (ts ++ [.int t])
   | _ => .ff
 
 /-- `some ()` if `b` holds, else `none`: a condition in the middle of a `do` block. -/
@@ -197,8 +259,38 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
   | .binop op a b => do
     let ga ← gen locals fs σ n a
     let gb ← gen locals fs σ (n + tmps ga.steps) b
-    let (c, v) ← binVal op ga.val gb.val
+    -- an operand that is a value, such as the head of a list, must be an integer
+    let m := n + tmps ga.steps + tmps gb.steps
+    let (sa, ia) := intArg m ga.val
+    let (sb, ib) := intArg (m + tmps sa) gb.val
+    let (c, v) ← binVal op ia ib
+    return ⟨ga.steps ++ (gb.steps ++ (sa ++ (sb ++ [.check c]))), v⟩
+  | .nil => some ⟨[], .val .nil⟩
+  | .cons a b => do
+    let ga ← gen locals fs σ n a
+    let gb ← gen locals fs σ (n + tmps ga.steps) b
+    let (c, v) ← consVal ga.val gb.val
     return ⟨ga.steps ++ (gb.steps ++ [.check c]), v⟩
+  | .listLen a => do
+    let ga ← gen locals fs σ n a
+    let (c, v) ← lenVal ga.val
+    return ⟨ga.steps ++ [.check c], v⟩
+  -- `match s with [] -> a | x :: xs -> b`: as `if s = [] then a else b`, where `b` first
+  -- names the head and the tail of `s` with two numbered values
+  | .matchList s a x xs b => do
+    need ((findFun fs x).isNone && (findFun fs xs).isNone)
+    let gs ← gen locals fs σ n s
+    let v ← gs.val.asList
+    let cl ← listCond v
+    let p := .veq v .nil
+    let m := n + tmps gs.steps
+    let ga ← gen locals fs σ m a
+    let k := m + tmps ga.steps
+    let gb ← gen locals fs ((xs, .val (.tmp (k + 1))) :: (x, .val (.tmp k)) :: σ) (k + 2) b
+    let (hv, w) ← joinVal (k + 2 + tmps gb.steps) p ga.val gb.val
+    let split := [.hypV .tt, .hypV (.veq v (.cons (.tmp k) (.tmp (k + 1))))]
+    return ⟨gs.steps ++ (.check cl :: (ga.steps.map (guard p) ++
+      ((split ++ gb.steps).map (guard (.not p)) ++ hyps hv))), w⟩
   | .letin x a b =>
     -- the name of a function of `Γ` stays the name of that function
     if (findFun fs x).isSome then none else do
@@ -225,11 +317,12 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
     let gf ← gen locals fs σ n f
     let ga ← gen locals fs σ (n + tmps gf.steps) a
     let m := n + tmps gf.steps + tmps ga.steps
-    match gf.val, ga.val with
-    | .fn _ c ts 1, .int t =>
-      some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) (c.outer ++ ts ++ [t])),
-        .hyp (.app (2 * c.spec + 2) (c.outer ++ ts ++ [t, .tmp m]))]), .int (.tmp m)⟩
-    | .fn i c ts (k + 2), .int t => some ⟨gf.steps ++ ga.steps, .fn i c (ts ++ [t]) (k + 1)⟩
+    match gf.val, ga.val.asArg with
+    | .fn _ c ts 1, some t =>
+      let args := c.outer.map .int ++ ts ++ [t]
+      some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) args),
+        .hyp (.app (2 * c.spec + 2) (args ++ [.int (.tmp m)]))]), .int (.tmp m)⟩
+    | .fn i c ts (k + 2), some t => some ⟨gf.steps ++ ga.steps, .fn i c (ts ++ [t]) (k + 1)⟩
     | _, _ => none
   -- a function defined by `let rec`, with its contract `j`: the check of its body, then
   -- `e₂`, where calls of the function use the contract
@@ -247,7 +340,7 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
       | _ => gen locals fs' σx (n + 1) b)
     let ge ← gen locals fs' σ n e₂
     need !ge.val.isFn
-    let args := os ++ tmpRange n xs.length
+    let args := (os ++ tmpRange n xs.length).map .int
     let body := .imp (.app (2 * j + 1) args) (wrap gb.steps (resPost j args gb.val))
     return ⟨.check (allTmps xs.length body) :: ge.steps, ge.val⟩
   | _ => none
@@ -298,28 +391,28 @@ def Agree (σ : List (Var × SVal)) (ρ : Diva.Env) (ρF : Formula.Env) : Prop :
 /-- Each value of `σ` only reads the first `k` numbered integers. -/
 def SBelow (k : Nat) (σ : List (Var × SVal)) : Prop := ∀ p ∈ σ, p.2.Below k
 
-/-- The predicates `P` and `Q` say what the contract `sp` says, on integers. A call can
-    use them: `P` implies the precondition, and the postcondition gives an integer result
-    where `Q` holds, on the arguments then the result. -/
-def CallLink (P Q : List Int → Prop) (sp : FunSpec) : Prop :=
-  (∀ ns μ, P ns → sp.pre (ns.map .int) μ) ∧
-  (∀ ns μ v μ', P ns → sp.post (ns.map .int) μ v μ' → ∃ r, v = .int r ∧ Q (ns ++ [r]))
+/-- The predicates `P` and `Q` say what the contract `sp` says. A call can use them: `P`
+    implies the precondition, and the postcondition gives an integer result where `Q`
+    holds, on the arguments then the result. -/
+def CallLink (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
+  (∀ vs μ, P vs → sp.pre vs μ) ∧
+  (∀ vs μ v μ', P vs → sp.post vs μ v μ' → ∃ r, v = .int r ∧ Q (vs ++ [.int r]))
 
 /-- `CallLink`, and the body of the function can be checked against `P` and `Q`: the
     precondition gives integer arguments where `P` holds, and `Q` gives the
     postcondition. -/
-def BodyLink (P Q : List Int → Prop) (sp : FunSpec) : Prop :=
+def BodyLink (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
   CallLink P Q sp ∧
-  (∀ vs μ, sp.pre vs μ → ∃ ns, vs = ns.map .int ∧ P ns) ∧
-  (∀ ns μ r μ', P ns → Q (ns ++ [r]) → sp.post (ns.map .int) μ (.int r) μ')
+  (∀ vs μ, sp.pre vs μ → ∃ ns : List Int, vs = ns.map .int ∧ P vs) ∧
+  (∀ vs μ r μ', P vs → Q (vs ++ [.int r]) → sp.post vs μ (.int r) μ')
 
 /-- The precondition of `c` in `ρ`: the predicate `2 * c.spec + 1`, after `c.outer`. -/
-def Callable.pre (c : Callable) (ρ : Formula.Env) (ns : List Int) : Prop :=
-  ρ.preds (2 * c.spec + 1) (c.outer.map (·.denote ρ) ++ ns)
+def Callable.pre (c : Callable) (ρ : Formula.Env) (vs : List Value) : Prop :=
+  ρ.preds (2 * c.spec + 1) ((c.outer.map (·.denote ρ)).map .int ++ vs)
 
 /-- The postcondition of `c` in `ρ`: the predicate `2 * c.spec + 2`, after `c.outer`. -/
-def Callable.post (c : Callable) (ρ : Formula.Env) (ns : List Int) : Prop :=
-  ρ.preds (2 * c.spec + 2) (c.outer.map (·.denote ρ) ++ ns)
+def Callable.post (c : Callable) (ρ : Formula.Env) (vs : List Value) : Prop :=
+  ρ.preds (2 * c.spec + 2) ((c.outer.map (·.denote ρ)).map .int ++ vs)
 
 /-- The names of `fs` are those of `Γ`. Each function that `fs` says can be called has
     its number of parameters and its closure in `ρ`, and its contract is the predicates
@@ -339,7 +432,7 @@ def FunsOk (ρ : Diva.Env) (ρF : Formula.Env) : List RecFun → List (Var × Op
 def SVal.Of (Γ : List RecFun) (ρ : Formula.Env) (s : SVal) (c : Callee) : Prop :=
   match s with
   | .fn i f ts k => ∃ g, Γ[i]? = some g ∧ calleeFn c = some g ∧ calleeLeft c = k ∧
-      calleeArgs c = ts.map (fun t => .int (t.denote ρ)) ∧
+      calleeArgs c = ts.map (·.denote ρ) ∧
       (∀ t ∈ f.outer, t.Below ρ.tmps.length) ∧ CallLink (f.pre ρ) (f.post ρ) g.spec
   | _ => ∃ v, c = .val v ∧ s.Is ρ v
 
@@ -362,8 +455,8 @@ def LocalsOk (S : Contracts) (locals : List (Var × Nat × List Var)) (ρF : For
     Prop :=
   ∀ f j ys, locals.lookup f = some (j, ys) → ∃ c, S f = some c ∧
     ∀ E os, Lookups E ys os →
-      BodyLink (fun ns => ρF.preds (2 * j + 1) (os ++ ns))
-        (fun ns => ρF.preds (2 * j + 2) (os ++ ns)) (c E)
+      BodyLink (fun vs => ρF.preds (2 * j + 1) (os.map .int ++ vs))
+        (fun vs => ρF.preds (2 * j + 2) (os.map .int ++ vs)) (c E)
 /-- `ns` are integers for the facts `hs`, from `ρ`, and each fact holds. -/
 def HypsHold : List Formula → Formula.Env → List Int → Prop
   | [], _, [] => True
@@ -390,6 +483,14 @@ theorem push_pushAll (ρ : Formula.Env) (n : Int) (ns : List Value) :
     (ρ.push n).pushAll ns = ρ.pushAll (.int n :: ns) := by
   simp [Formula.Env.push, pushAll_append]
 
+theorem pushV_pushAll (ρ : Formula.Env) (v : Value) (ns : List Value) :
+    (ρ.pushV v).pushAll ns = ρ.pushAll (v :: ns) := by
+  simp [Formula.Env.pushV, pushAll_append]
+
+theorem length_pushV (ρ : Formula.Env) (v : Value) :
+    (ρ.pushV v).tmps.length = ρ.tmps.length + 1 := by
+  simp [Formula.Env.pushV, Formula.Env.pushAll]
+
 theorem length_pushAll (ρ : Formula.Env) (ns : List Value) :
     (ρ.pushAll ns).tmps.length = ρ.tmps.length + ns.length := by
   simp [Formula.Env.pushAll]
@@ -402,6 +503,7 @@ theorem SVal.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {s : SVal}, s.Below k 
   | .int _, h => Term.Below.mono hkl h
   | .bool _, h => Formula.Below.mono hkl h
   | .unit, _ => trivial
+  | .val _, h => VTerm.Below.mono hkl h
   | .fn .., h => fun t ht => (h t ht).mono hkl
 
 /-- The terms `ts` keep their values when numbered integers come after. -/
@@ -410,11 +512,23 @@ theorem map_denote_pushAll {ρ : Formula.Env} (ns : List Value) {ts : List Term}
     ts.map (·.denote (ρ.pushAll ns)) = ts.map (·.denote ρ) :=
   List.map_congr_left fun t ht => Term.denote_pushAll ρ ns (h t ht)
 
+/-- Integer terms, as value terms, denote their integers. -/
+theorem map_int_denote (ρ : Formula.Env) (ts : List Term) :
+    (ts.map VTerm.int).map (·.denote ρ) = (ts.map (·.denote ρ)).map Value.int := by
+  simp [List.map_map, Function.comp_def, VTerm.denote]
+
+/-- The value terms `ts` keep their values when numbered values come after. -/
+theorem map_vdenote_pushAll {ρ : Formula.Env} (ns : List Value) {ts : List VTerm}
+    (h : ∀ t ∈ ts, t.Below ρ.tmps.length) :
+    ts.map (·.denote (ρ.pushAll ns)) = ts.map (·.denote ρ) :=
+  List.map_congr_left fun t ht => VTerm.denote_pushAll ρ ns (h t ht)
+
 theorem SVal.is_pushAll {ρ : Formula.Env} (ns : List Value) {v : Value} :
     ∀ {s : SVal}, s.Below ρ.tmps.length → (s.Is (ρ.pushAll ns) v ↔ s.Is ρ v)
   | .int _, h => by simp only [SVal.Is, Term.denote_pushAll ρ ns h]
   | .bool _, h => by simp only [SVal.Is, Formula.denote_pushAll ns ρ h]
   | .unit, _ => Iff.rfl
+  | .val _, h => by simp only [SVal.Is, VTerm.denote_pushAll ρ ns h]
   | .fn .., _ => Iff.rfl
 
 /-- A value that `lookup` finds is in the list. -/
@@ -498,7 +612,7 @@ theorem SBelow.cons {k : Nat} {σ : List (Var × SVal)} {x : Var} {s : SVal}
 /-- A value that isn't a function stands for `.val v`. -/
 theorem SVal.of_val {Γ : List RecFun} {ρ : Formula.Env} {v : Value} :
     ∀ {s : SVal}, s.Is ρ v → s.Of Γ ρ (.val v)
-  | .int _, h | .bool _, h | .unit, h => ⟨v, rfl, h⟩
+  | .int _, h | .bool _, h | .unit, h | .val _, h => ⟨v, rfl, h⟩
   | .fn .., h => h.elim
 
 /-- What a value that isn't a function stands for. -/
@@ -506,7 +620,7 @@ theorem SVal.of_not_fn {Γ : List RecFun} {ρ : Formula.Env} {c : Callee} {s : S
     (h : s.Of Γ ρ c) (hs : ∀ i c ts k, s ≠ .fn i c ts k) : ∃ v, c = .val v ∧ s.Is ρ v := by
   cases s with
   | fn i c ts k => exact (hs i c ts k rfl).elim
-  | int _ | bool _ | unit => exact h
+  | int _ | bool _ | unit | val _ => exact h
 
 theorem binVal_not_fn {op : BinOp} {a b : SVal} {x : Formula × SVal}
     (h : binVal op a b = some x) : (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
@@ -675,6 +789,10 @@ theorem wrap_guard_true {q p : Formula} :
     have hq' : q.denote (ρ.push n) := (Formula.denote_pushAll [.int n] ρ hb).mpr hq
     exact wrap_guard_true (by rw [length_push]; exact hb.mono (Nat.le_succ _)) hq'
       (h n fun _ => hn)
+  | .hypV _ :: s, ρ, hb, hq, h => fun v hv => by
+    have hq' : q.denote (ρ.pushV v) := (Formula.denote_pushAll [v] ρ hb).mpr hq
+    exact wrap_guard_true (by rw [length_pushV]; exact hb.mono (Nat.le_succ _)) hq'
+      (h v fun _ => hv)
   | .check _ :: s, ρ, hb, hq, ⟨hc, h⟩ => ⟨hc hq, wrap_guard_true hb hq h⟩
 
 /-- The steps of the branch not taken: `q` doesn't hold, so each guarded step holds. -/
@@ -688,6 +806,12 @@ theorem wrap_guard_false {q p : Formula} :
     obtain ⟨ns, hns, hp⟩ := wrap_guard_false (by rw [length_push]; exact hb.mono (Nat.le_succ _))
       hq' (h 0 fun h' => (hq' h').elim)
     exact ⟨.int 0 :: ns, by simp [tmps, hns], by rw [← push_pushAll]; exact hp⟩
+  | .hypV _ :: s, ρ, hb, hq, h => by
+    have hq' : ¬ q.denote (ρ.pushV .unit) := fun h' =>
+      hq ((Formula.denote_pushAll [.unit] ρ hb).mp h')
+    obtain ⟨ns, hns, hp⟩ := wrap_guard_false (by rw [length_pushV]; exact hb.mono (Nat.le_succ _))
+      hq' (h .unit fun h' => (hq' h').elim)
+    exact ⟨.unit :: ns, by simp [tmps, hns], by rw [← pushV_pushAll]; exact hp⟩
   | .check _ :: s, ρ, hb, hq, ⟨_, h⟩ => by
     obtain ⟨ns, hns, hp⟩ := wrap_guard_false (s := s) hb hq h
     exact ⟨ns, by simp [tmps, hns], hp⟩
@@ -766,6 +890,10 @@ theorem nameVal_ok {m : Nat} {s : SVal} {hx : List Formula} {sx : SVal}
     simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨trivial, trivial⟩
+  | val _ =>
+    simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨trivial, hs⟩
   | fn => simp [nameVal] at h
 
 theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formula}
@@ -810,6 +938,12 @@ theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formu
     cases ns with
     | nil => rw [List.map_nil, pushAll_nil]; exact hv
     | cons _ _ => exact hh.elim
+  | val _ =>
+    simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    cases ns with
+    | nil => rw [List.map_nil, pushAll_nil]; exact hv
+    | cons _ _ => exact hh.elim
   | fn => exact hv.elim
 
 /-- The integer of one fact. -/
@@ -838,7 +972,7 @@ theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v :
       simp only [Formula.denote, Formula.Env.push,
         Formula.denote_pushAll _ ρ hp, Term.denote_pushAll ρ _ ha, Term.denote_pushAll ρ _ hb]
       by_cases hpd : p.denote ρ <;> simp [hpd, tmp_pushAll]
-    | bool _ | unit | fn => simp [joinVal] at h
+    | bool _ | unit | val _ | fn => simp [joinVal] at h
   | bool a =>
     cases b with
     | bool b =>
@@ -856,15 +990,15 @@ theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v :
         Formula.denote_pushAll _ ρ hb]
       by_cases hpd : p.denote ρ <;> by_cases had : a.denote ρ <;> by_cases hbd : b.denote ρ <;>
         simp [hpd, had, hbd]
-    | int _ | unit | fn => simp [joinVal] at h
+    | int _ | unit | val _ | fn => simp [joinVal] at h
   | unit =>
     cases b with
     | unit =>
       simp only [joinVal, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨trivial, trivial⟩
-    | int _ | bool _ | fn => simp [joinVal] at h
-  | fn => simp [joinVal] at h
+    | int _ | bool _ | val _ | fn => simp [joinVal] at h
+  | val _ | fn => simp [joinVal] at h
 
 theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List Formula}
     {s : SVal} {ns : List Int}
@@ -886,7 +1020,7 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       simp only [SVal.Is, List.map_cons, List.map_nil, ht]
       exact ⟨fun hpd hva => hva.trans (by rw [hf.1 hpd]),
         fun hpd hvb => hvb.trans (by rw [hf.2 hpd])⟩
-    | bool _ | unit | fn => simp [joinVal] at h
+    | bool _ | unit | val _ | fn => simp [joinVal] at h
   | bool a =>
     cases b with
     | bool b =>
@@ -897,7 +1031,7 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
         Formula.denote_pushAll _ ρ ha, Formula.denote_pushAll _ ρ hb] at hf
       refine ⟨fun hpd ⟨x, hx, hxa⟩ => ⟨x, hx, hxa.trans (hf.1 hpd).symm⟩,
         fun hpd ⟨x, hx, hxb⟩ => ⟨x, hx, hxb.trans (hf.2 hpd).symm⟩⟩
-    | int _ | unit | fn => simp [joinVal] at h
+    | int _ | unit | val _ | fn => simp [joinVal] at h
   | unit =>
     cases b with
     | unit =>
@@ -906,8 +1040,8 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       cases ns with
       | nil => rw [List.map_nil, pushAll_nil]; exact ⟨fun _ hv => hv, fun _ hv => hv⟩
       | cons _ _ => exact hh.elim
-    | int _ | bool _ | fn => simp [joinVal] at h
-  | fn => simp [joinVal] at h
+    | int _ | bool _ | val _ | fn => simp [joinVal] at h
+  | val _ | fn => simp [joinVal] at h
 
 theorem binVal_ok {k : Nat} {op : BinOp} {a b : SVal} {c : Formula} {v : SVal}
     (h : binVal op a b = some (c, v)) (ha : a.Below k) (hb : b.Below k) :
@@ -928,7 +1062,7 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
       cases op <;> simp only [binVal, Option.some.injEq, Prod.mk.injEq] at h <;>
         obtain ⟨rfl, rfl⟩ := h <;> simp_all [SVal.Is, Formula.denote, Term.denote, BinOp.denote]
       all_goals omega
-    | bool _ | unit | fn => cases op <;> simp [binVal] at h
+    | bool _ | unit | val _ | fn => cases op <;> simp [binVal] at h
   | bool a =>
     cases b with
     | bool b =>
@@ -945,7 +1079,7 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
         refine ⟨_, rfl, x != y, rfl, ?_⟩
         simp only [Formula.denote, ← hx, ← hy]
         cases x <;> cases y <;> decide
-    | int _ | unit | fn => cases op <;> simp [binVal] at h
+    | int _ | unit | val _ | fn => cases op <;> simp [binVal] at h
   | unit =>
     cases b with
     | unit =>
@@ -953,8 +1087,216 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
       subst ha hb
       cases op <;> simp only [binVal, reduceCtorEq, Option.some.injEq, Prod.mk.injEq] at h <;>
         obtain ⟨rfl, rfl⟩ := h <;> simp_all [SVal.Is, Formula.denote, BinOp.denote]
-    | int _ | bool _ | fn => cases op <;> simp [binVal] at h
+    | int _ | bool _ | val _ | fn => cases op <;> simp [binVal] at h
+  | val _ => cases op <;> cases b <;> simp [binVal] at h
   | fn => exact ha.elim
+
+/-! ### Lists -/
+
+theorem listCond_ok {k : Nat} {v : VTerm} {c : Formula} (h : listCond v = some c)
+    (hv : v.Below k) : c.Below k := by
+  cases v <;> simp only [listCond, reduceCtorEq, Option.some.injEq] at h <;> subst h
+  all_goals first | trivial | exact hv
+
+theorem listCond_sound {ρ : Formula.Env} {v : VTerm} {c : Formula} (h : listCond v = some c)
+    (hc : c.denote ρ) : (v.denote ρ).isList = true := by
+  have proper : ∀ w : Value, w.isProperList = true → w.isList = true := by
+    intro w hw
+    cases w <;> simp_all [Value.isProperList, Value.isList]
+  cases v <;> simp only [listCond, reduceCtorEq, Option.some.injEq] at h <;> subst h
+  case var x => exact proper _ hc
+  case tmp i => exact proper _ hc
+  case nil => rfl
+  case cons a b => rfl
+
+theorem asArg_below {s : SVal} {t : VTerm} {k : Nat} (h : s.asArg = some t) (hs : s.Below k) :
+    t.Below k := by
+  cases s <;> simp only [SVal.asArg, reduceCtorEq, Option.some.injEq] at h <;> subst h
+  all_goals exact hs
+
+theorem asArg_is {s : SVal} {t : VTerm} {ρ : Formula.Env} {v : Value} (h : s.asArg = some t)
+    (hs : s.Is ρ v) : v = t.denote ρ := by
+  cases s <;> simp only [SVal.asArg, reduceCtorEq, Option.some.injEq] at h <;> subst h
+  all_goals exact hs
+
+theorem asArg_not_fn {s : SVal} {t : VTerm} (h : s.asArg = some t) :
+    ∀ i c ts k, s ≠ .fn i c ts k := by
+  rintro i c ts k rfl
+  simp [SVal.asArg] at h
+
+/-- The two values after `ρ` are the head and the tail of `v`. -/
+theorem cons_fact {ρ : Formula.Env} {v : VTerm} {vh vt : Value} (hb : v.Below ρ.tmps.length)
+    (hv : v.denote ρ = .cons vh vt) :
+    (Formula.veq v (.cons (.tmp ρ.tmps.length) (.tmp (ρ.tmps.length + 1)))).denote
+      ((ρ.pushV vh).pushV vt) := by
+  have hp : (ρ.pushV vh).pushV vt = ρ.pushAll [vh, vt] := by
+    simp [Formula.Env.pushV, pushAll_append]
+  rw [hp]
+  simp only [Formula.denote, VTerm.denote]
+  rw [VTerm.denote_pushAll ρ _ hb, hv]
+  simp [Formula.Env.pushAll]
+
+/-- The value of `.tmp i` is the value of `σ`'s `i`-th numbered value. -/
+theorem vtmp_push2 (ρ : Formula.Env) (vh vt : Value) :
+    (VTerm.tmp ρ.tmps.length).denote ((ρ.pushV vh).pushV vt) = vh ∧
+      (VTerm.tmp (ρ.tmps.length + 1)).denote ((ρ.pushV vh).pushV vt) = vt := by
+  simp [VTerm.denote, Formula.Env.pushV, Formula.Env.pushAll]
+
+theorem asList_some {s : SVal} {v : VTerm} (h : s.asList = some v) : s = .val v := by
+  cases s with
+  | val w =>
+    simp only [SVal.asList, Option.some.injEq] at h
+    rw [h]
+  | int _ | bool _ | unit | fn => simp [SVal.asList] at h
+
+/-- The value term of the element `a` of a list. -/
+theorem consVal_head {a b : SVal} {x : Formula × SVal} (h : consVal a b = some x) :
+    ∃ va vb c, b = .val vb ∧ listCond vb = some c ∧ x = (c, .val (.cons va vb)) ∧
+      ((∃ t, a = .int t ∧ va = .int t) ∨ a = .val va) := by
+  cases b with
+  | val vb =>
+    cases hc : listCond vb with
+    | none => cases a <;> simp [consVal, SVal.asList, hc] at h
+    | some c =>
+      cases a with
+      | int t =>
+        simp only [consVal, SVal.asList, hc, Option.bind_eq_bind, Option.bind_some,
+          Option.pure_def, Option.some.injEq] at h
+        exact ⟨_, vb, c, rfl, hc, h.symm, .inl ⟨t, rfl, rfl⟩⟩
+      | val va =>
+        simp only [consVal, SVal.asList, hc, Option.bind_eq_bind, Option.bind_some,
+          Option.pure_def, Option.some.injEq] at h
+        exact ⟨va, vb, c, rfl, hc, h.symm, .inr rfl⟩
+      | bool _ | unit | fn => simp [consVal] at h
+  | int _ | bool _ | unit | fn => cases a <;> simp [consVal, SVal.asList] at h
+
+theorem consVal_not_fn {a b : SVal} {x : Formula × SVal} (h : consVal a b = some x) :
+    (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
+  obtain ⟨va, vb, c, rfl, _, _, ha⟩ := consVal_head h
+  refine ⟨?_, fun _ _ _ _ => by simp⟩
+  rcases ha with ⟨t, rfl, _⟩ | rfl <;> simp
+
+theorem consVal_ok {k : Nat} {a b : SVal} {c : Formula} {v : SVal}
+    (h : consVal a b = some (c, v)) (ha : a.Below k) (hb : b.Below k) :
+    c.Below k ∧ v.Below k := by
+  obtain ⟨va, vb, c', rfl, hc, hx, hva⟩ := consVal_head h
+  simp only [Prod.mk.injEq] at hx
+  obtain ⟨rfl, rfl⟩ := hx
+  have hvb : vb.Below k := hb
+  refine ⟨listCond_ok hc hvb, ?_, hvb⟩
+  rcases hva with ⟨t, rfl, rfl⟩ | rfl
+  · exact ha
+  · exact ha
+
+theorem consVal_sound {ρ : Formula.Env} {a b : SVal} {c : Formula} {s : SVal} {va vb : Value}
+    (h : consVal a b = some (c, s)) (ha : a.Is ρ va) (hb : b.Is ρ vb) (hc : c.denote ρ) :
+    vb.isList = true ∧ s.Is ρ (.cons va vb) := by
+  obtain ⟨ta, tb, c', rfl, hl, hx, hta⟩ := consVal_head h
+  simp only [Prod.mk.injEq] at hx
+  obtain ⟨rfl, rfl⟩ := hx
+  simp only [SVal.Is] at hb
+  subst hb
+  refine ⟨listCond_sound hl hc, ?_⟩
+  simp only [SVal.Is, VTerm.denote]
+  rcases hta with ⟨t, rfl, rfl⟩ | rfl
+  · simp only [SVal.Is] at ha
+    rw [ha, VTerm.denote]
+  · simp only [SVal.Is] at ha
+    rw [ha]
+
+theorem lenVal_some {a : SVal} {x : Formula × SVal} (h : lenVal a = some x) :
+    ∃ va c, a = .val va ∧ listCond va = some c ∧ x = (c, .int (.len va)) := by
+  cases a with
+  | val va =>
+    cases hc : listCond va with
+    | none => simp [lenVal, SVal.asList, hc] at h
+    | some c =>
+      simp only [lenVal, SVal.asList, hc, Option.bind_eq_bind, Option.bind_some,
+        Option.pure_def, Option.some.injEq] at h
+      exact ⟨va, c, rfl, hc, h.symm⟩
+  | int _ | bool _ | unit | fn => simp [lenVal, SVal.asList] at h
+
+theorem lenVal_ok {k : Nat} {a : SVal} {c : Formula} {v : SVal}
+    (h : lenVal a = some (c, v)) (ha : a.Below k) : c.Below k ∧ v.Below k := by
+  obtain ⟨va, c', rfl, hc, hx⟩ := lenVal_some h
+  simp only [Prod.mk.injEq] at hx
+  obtain ⟨rfl, rfl⟩ := hx
+  exact ⟨listCond_ok hc ha, ha⟩
+
+theorem lenVal_sound {ρ : Formula.Env} {a : SVal} {c : Formula} {s : SVal} {va : Value}
+    (h : lenVal a = some (c, s)) (ha : a.Is ρ va) (hc : c.denote ρ) :
+    va.isList = true ∧ s.Is ρ (.int va.lengthNat) := by
+  obtain ⟨ta, c', rfl, hl, hx⟩ := lenVal_some h
+  simp only [Prod.mk.injEq] at hx
+  obtain ⟨rfl, rfl⟩ := hx
+  simp only [SVal.Is] at ha
+  subst ha
+  exact ⟨listCond_sound hl hc, by simp [SVal.Is, Term.denote, Value.length]⟩
+
+/-! ### Values used as integers (`intArg`) -/
+
+/-- If the operand that `intArg` gives isn't a function, the value before isn't one. -/
+theorem intArg_not_fn {m : Nat} {s : SVal} (h : ∀ i c ts k, (intArg m s).2 ≠ .fn i c ts k) :
+    ∀ i c ts k, s ≠ .fn i c ts k := by
+  rintro i c ts k rfl
+  exact h i c ts k (by simp [intArg])
+
+theorem intArg_ok {m : Nat} {s : SVal} (hs : s.Below m) :
+    (intArg m s).2.Below (m + tmps (intArg m s).1) := by
+  cases s with
+  | val v =>
+    cases v with
+    | var x | tmp i =>
+      simp only [intArg, intSteps, tmps, SVal.Below, Term.Below]
+      omega
+    | int t => simpa [intArg, tmps, SVal.Below, VTerm.Below] using hs
+    | nil | cons a b => simpa [intArg, tmps] using hs
+  | int _ | bool _ | unit | fn _ _ _ _ => simpa [intArg, tmps] using hs
+
+/-- The steps `intSteps m u`, where `u` stands for `v`: `v` is an integer `k`, and the
+    numbered integer `m` is `k`. -/
+theorem intSteps_sound {m : Nat} {u : VTerm} {ρ : Formula.Env} {v : Value} {P : Formula}
+    (hm : ρ.tmps.length = m) (hu : u.Below m) (hv : v = u.denote ρ)
+    (hw : (wrap (intSteps m u) P).denote ρ) :
+    ∃ ns : List Value, ns.length = 1 ∧ P.denote (ρ.pushAll ns) ∧
+      SVal.Is (ρ.pushAll ns) (.int (.tmp m)) v := by
+  simp only [intSteps, wrap, Formula.denote] at hw
+  obtain ⟨hi, hP⟩ := hw
+  rw [← hv] at hi
+  cases v with
+  | int k =>
+    have htmp := tmp_push ρ k
+    rw [hm] at htmp
+    have hu' : u.denote (ρ.push k) = u.denote ρ :=
+      VTerm.denote_pushAll ρ [.int k] (by rw [hm]; exact hu)
+    refine ⟨[.int k], rfl, hP k ?_, ?_⟩
+    · show u.denote (ρ.push k) = .int ((Term.tmp m).denote (ρ.push k))
+      rw [hu', ← hv, htmp]
+    · show Value.int k = .int ((Term.tmp m).denote (ρ.push k))
+      rw [htmp]
+  | _ => simp [Value.isInt] at hi
+
+/-- The steps of `intArg m s` hold, where `s` stands for `v`: after them, the operand that
+    `intArg` gives stands for `v`. -/
+theorem intArg_sound {m : Nat} {s : SVal} {ρ : Formula.Env} {v : Value} {P : Formula}
+    (hm : ρ.tmps.length = m) (hs : s.Below m) (hv : s.Is ρ v)
+    (hw : (wrap (intArg m s).1 P).denote ρ) :
+    ∃ ns : List Value, ns.length = tmps (intArg m s).1 ∧ P.denote (ρ.pushAll ns) ∧
+      (intArg m s).2.Is (ρ.pushAll ns) v := by
+  cases s with
+  | val u =>
+    cases u with
+    | var x => exact intSteps_sound hm hs hv hw
+    | tmp i => exact intSteps_sound hm hs hv hw
+    | int t =>
+      refine ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw, ?_⟩
+      simpa [intArg, pushAll_nil, SVal.Is, VTerm.denote] using hv
+    | nil | cons a b =>
+      exact ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw,
+        by simpa [intArg, pushAll_nil] using hv⟩
+  | int _ | bool _ | unit | fn _ _ _ _ =>
+    exact ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw,
+      by simpa [intArg, pushAll_nil] using hv⟩
 
 /-! ### Functions defined by `let rec` -/
 
@@ -1019,8 +1361,8 @@ theorem gen_letrec {locals : List (Var × Nat × List Var)} {fs : List (Var × O
       gen locals ((f, some ⟨(x :: (splitLams b).1).length, j, os⟩) :: fs) σ n e₂ = some ge ∧
       ge.val.isFn = false ∧
       g = ⟨.check (allTmps (x :: (splitLams b).1).length
-          (.imp (.app (2 * j + 1) (os ++ tmpRange n (x :: (splitLams b).1).length))
-            (wrap gb.steps (resPost j (os ++ tmpRange n (x :: (splitLams b).1).length)
+          (.imp (.app (2 * j + 1) ((os ++ tmpRange n (x :: (splitLams b).1).length).map .int))
+            (wrap gb.steps (resPost j ((os ++ tmpRange n (x :: (splitLams b).1).length).map .int)
               gb.val)))) :: ge.steps, ge.val⟩ := by
   simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, need_eq_some, Option.pure_def,
     Option.some.injEq] at h
@@ -1040,7 +1382,7 @@ theorem asBool_some {s : SVal} {p : Formula} (h : s.asBool = some p) : s = .bool
   | bool q =>
     simp only [SVal.asBool, Option.some.injEq] at h
     rw [h]
-  | int _ | unit | fn => simp [SVal.asBool] at h
+  | int _ | unit | val _ | fn => simp [SVal.asBool] at h
 
 /-- The value that `gen` gives reads only the numbered integers before it. -/
 theorem gen_ok {locals : List (Var × Nat × List Var)} :
@@ -1078,9 +1420,51 @@ theorem gen_ok {locals : List (Var × Nat × List Var)} :
     obtain ⟨ga, hga, gb, hgb, ⟨c, v⟩, hbv, rfl⟩ := hg
     have oka := gen_ok hga hσ
     have okb := gen_ok hgb (hσ.mono (Nat.le_add_right _ _))
-    have hv := (binVal_ok hbv (oka.mono (by omega)) okb).2
+    -- the operands after `intArg`
+    have oia := intArg_ok (m := n + tmps ga.steps + tmps gb.steps) (oka.mono (by omega))
+    have oib := intArg_ok
+      (m := n + tmps ga.steps + tmps gb.steps + tmps (intArg (n + tmps ga.steps + tmps gb.steps) ga.val).1)
+      (okb.mono (by omega))
+    have hv := (binVal_ok hbv (oia.mono (by omega)) oib).2
     simp only [tmps_append, tmps]
     exact hv.mono (by omega)
+  | .nil, _, _, _, _, hg, _ => by
+    simp only [gen, Option.some.injEq] at hg
+    subst hg
+    trivial
+  | .cons a b, fs, σ, n, g, hg, hσ => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨ga, hga, gb, hgb, ⟨c, v⟩, hcv, rfl⟩ := hg
+    have oka := gen_ok hga hσ
+    have okb := gen_ok hgb (hσ.mono (Nat.le_add_right _ _))
+    have hv := (consVal_ok hcv (oka.mono (by omega)) okb).2
+    simp only [tmps_append, tmps]
+    exact hv.mono (by omega)
+  | .listLen a, fs, σ, n, g, hg, hσ => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨ga, hga, ⟨c, v⟩, hlv, rfl⟩ := hg
+    have hv := (lenVal_ok hlv (gen_ok hga hσ)).2
+    simp only [tmps_append, tmps]
+    exact hv
+  | .matchList s a x xs b, fs, σ, n, g, hg, hσ => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨_, _, gs, hgs, v, hv, cl, _, ga, hga, gb, hgb, ⟨hw, w⟩, hj, rfl⟩ := hg
+    have oks := gen_ok hgs hσ
+    rw [asList_some hv] at oks
+    have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
+    have hσb : SBelow (n + tmps gs.steps + tmps ga.steps + 2)
+        ((xs, .val (.tmp (n + tmps gs.steps + tmps ga.steps + 1))) ::
+          (x, .val (.tmp (n + tmps gs.steps + tmps ga.steps))) :: σ) :=
+      SBelow.cons (show _ < _ by omega) (SBelow.cons (show _ < _ by omega) (hσ.mono (by omega)))
+    have okb := gen_ok hgb hσb
+    have hpb : (Formula.veq v .nil).Below (n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps) :=
+      ⟨oks.mono (by omega), trivial⟩
+    have hv' := (joinVal_ok hj hpb (oka.mono (by omega)) okb).2
+    simp only [tmps_append, tmps, tmps_guard, tmps_hyps]
+    exact hv'.mono (by omega)
   | .letin x a b, fs, σ, n, g, hg, hσ => by
     simp only [gen] at hg
     split at hg
@@ -1129,22 +1513,21 @@ theorem gen_ok {locals : List (Var × Nat × List Var)} :
       simp only [Option.some.injEq] at hg
       subst hg
       rw [hf] at okf
-      rw [ha] at oka
-      simp only [SVal.Below] at oka
+      have oka' := asArg_below ha oka
       simp only [tmps_append]
       intro u hu
       simp only [List.mem_append, List.mem_singleton] at hu
       rcases hu with hu | rfl
       · exact (okf u hu).mono (by omega)
-      · exact oka.mono (by omega)
+      · exact oka'.mono (by omega)
     case h_3 => cases hg
   | .letrec f x b e₂, fs, σ, n, g, hg, hσ => by
     obtain ⟨j, ys, os, gb, ge, -, -, -, -, -, -, hge, -, rfl⟩ := gen_letrec hg
     simpa [tmps] using gen_ok hge hσ
   | .lam .., _, _, _, _, hg, _
-  | .letand .., _, _, _, _, hg, _ | .nil, _, _, _, _, hg, _ | .cons .., _, _, _, _, hg, _
-  | .matchList .., _, _, _, _, hg, _ | .alloc .., _, _, _, _, hg, _ | .get .., _, _, _, _, hg, _
-  | .set .., _, _, _, _, hg, _ | .len .., _, _, _, _, hg, _ | .listLen .., _, _, _, _, hg, _
+  | .letand .., _, _, _, _, hg, _
+  | .alloc .., _, _, _, _, hg, _ | .get .., _, _, _, _, hg, _
+  | .set .., _, _, _, _, hg, _ | .len .., _, _, _, _, hg, _
   | .ref .., _, _, _, _, hg, _ | .deref .., _, _, _, _, hg, _ | .assign .., _, _, _, _, hg, _
   | .ctor .., _, _, _, _, hg, _ | .raise .., _, _, _, _, hg, _ | .tryw .., _, _, _, _, hg, _
   | .ctorCase .., _, _, _, _, hg, _ | .record .., _, _, _, _, hg, _ | .field .., _, _, _, _, hg, _
@@ -1199,7 +1582,7 @@ theorem Agree.cons_none {σ : List (Var × SVal)} {ρ : Diva.Env} {ρF : Formula
 /-- What a value that isn't a function stands for doesn't depend on `Γ`. -/
 theorem SVal.Of.of_not_isFn {Γ Γ' : List RecFun} {ρ : Formula.Env} {c : Callee} :
     ∀ {s : SVal}, s.isFn = false → s.Of Γ' ρ c → s.Of Γ ρ c
-  | .int _, _, h | .bool _, _, h | .unit, _, h => h
+  | .int _, _, h | .bool _, _, h | .unit, _, h | .val _, _, h => h
   | .fn .., hs, _ => by simp [SVal.isFn] at hs
 
 /-- The parameters `zs` hold the integers `ns`, the numbered integers from `m` on. -/
@@ -1359,7 +1742,47 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       Option.some.injEq] at hg
     obtain ⟨ga, hga, gb, hgb, ⟨c, sv⟩, hbv, rfl⟩ := hg
     have oka := gen_ok hga hσ
+    have okb := gen_ok hgb (hσ.mono (Nat.le_add_right _ _))
     obtain ⟨hna, hnb⟩ := binVal_not_fn hbv
+    simp only [wrap_append] at hw
+    simp only [wp]
+    refine gen_sound hga hfs hL hn hag hσ hw fun na ca μ₁ hla hwa hca => ?_
+    obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca (intArg_not_fn hna)
+    have hl1 : (ρF.pushAll na).tmps.length = n + tmps ga.steps := by
+      rw [length_pushAll, hn, hla]
+    refine gen_sound hgb (hfs.pushAll na) (hL.pushAll na) hl1 (hag.pushAll (by rw [hn]; exact hσ) na)
+      (hσ.mono (Nat.le_add_right _ _)) hwa fun nb cb μ₂ hlb hwb hcb => ?_
+    obtain ⟨vb, rfl, hvb⟩ := SVal.of_not_fn hcb (intArg_not_fn hnb)
+    have hl2 : ((ρF.pushAll na).pushAll nb).tmps.length = n + tmps ga.steps + tmps gb.steps := by
+      rw [length_pushAll, hl1, hlb]
+    have hva' := (SVal.is_pushAll nb (by rw [hl1]; exact oka)).mpr hva
+    -- the first operand as an integer
+    obtain ⟨ns1, hl1', hw1, hia⟩ := intArg_sound hl2 (oka.mono (by omega)) hva' hwb
+    have hl3 : (((ρF.pushAll na).pushAll nb).pushAll ns1).tmps.length =
+        n + tmps ga.steps + tmps gb.steps +
+          tmps (intArg (n + tmps ga.steps + tmps gb.steps) ga.val).1 := by
+      rw [length_pushAll, hl2, hl1']
+    have hvb' := (SVal.is_pushAll ns1 (by rw [hl2]; exact okb)).mpr hvb
+    -- the second operand as an integer
+    obtain ⟨ns2, hl2', hw2, hib⟩ := intArg_sound hl3 (okb.mono (by omega)) hvb' hw1
+    have hia' := (SVal.is_pushAll ns2 (by rw [hl3]; exact (intArg_ok (oka.mono (by omega))))).mpr hia
+    obtain ⟨hc, hP⟩ := hw2
+    obtain ⟨v, hv, hsv⟩ := binVal_sound hbv hia' hib hc
+    simp only [wrap] at hP
+    rw [pushAll_append, pushAll_append, pushAll_append] at hP hsv
+    exact ⟨v, hv, hK (na ++ (nb ++ (ns1 ++ ns2))) (.val v) μ₂
+      (by simp [tmps_append, tmps, hla, hlb, hl1', hl2']) hP (SVal.of_val hsv)⟩
+  | .nil, Γ, fs, _, _, _, hg, ρF, _, μ, _, _, _, _, _, _, _, hw, hK => by
+    simp only [gen, Option.some.injEq] at hg
+    subst hg
+    simp only [wp]
+    exact hK [] _ μ rfl (by rw [pushAll_nil]; exact hw) (SVal.of_val rfl)
+  | .cons a b, Γ, fs, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨ga, hga, gb, hgb, ⟨c, sv⟩, hcv, rfl⟩ := hg
+    have oka := gen_ok hga hσ
+    obtain ⟨hna, hnb⟩ := consVal_not_fn hcv
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hga hfs hL hn hag hσ hw fun na ca μ₁ hla hwa hca => ?_
@@ -1371,11 +1794,154 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     obtain ⟨vb, rfl, hvb⟩ := SVal.of_not_fn hcb hnb
     obtain ⟨hc, hP⟩ := hwb
     have hva' := (SVal.is_pushAll nb (by rw [hl1]; exact oka)).mpr hva
-    obtain ⟨v, hv, hsv⟩ := binVal_sound hbv hva' hvb hc
+    obtain ⟨hl, hsv⟩ := consVal_sound hcv hva' hvb hc
     simp only [wrap] at hP
     rw [pushAll_append] at hP hsv
-    exact ⟨v, hv, hK (na ++ nb) (.val v) μ₂ (by simp [tmps_append, tmps, hla, hlb]) hP
+    exact ⟨hl, hK (na ++ nb) (.val (.cons va vb)) μ₂ (by simp [tmps_append, tmps, hla, hlb]) hP
       (SVal.of_val hsv)⟩
+  | .listLen a, Γ, fs, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨ga, hga, ⟨c, sv⟩, hlv, rfl⟩ := hg
+    simp only [wrap_append] at hw
+    simp only [wp]
+    refine gen_sound hga hfs hL hn hag hσ hw fun na ca μ₁ hla hwa hca => ?_
+    obtain ⟨ta, _, hta, _, _⟩ := lenVal_some hlv
+    obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca (by simp [hta])
+    obtain ⟨hc, hP⟩ := hwa
+    obtain ⟨hl, hsv⟩ := lenVal_sound hlv hva hc
+    simp only [wrap] at hP
+    exact ⟨hl, hK na (.val (.int va.lengthNat)) μ₁ (by simp [tmps_append, tmps, hla]) hP
+      (SVal.of_val hsv)⟩
+  | .matchList s a x xs b, Γ, fs, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
+    simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hg
+    obtain ⟨_, hnd, gs, hgs, v, hv, cl, hcl, ga, hga, gb, hgb, ⟨hj1, w⟩, hj, rfl⟩ := hg
+    simp only [need_eq_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at hnd
+    obtain ⟨hfx, hfxs⟩ := hnd
+    have oks : v.Below (n + tmps gs.steps) := by
+      have h := gen_ok hgs hσ
+      rw [asList_some hv] at h
+      exact h
+    have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
+    have hσb : SBelow (n + tmps gs.steps + tmps ga.steps + 2)
+        ((xs, .val (.tmp (n + tmps gs.steps + tmps ga.steps + 1))) ::
+          (x, .val (.tmp (n + tmps gs.steps + tmps ga.steps))) :: σ) :=
+      SBelow.cons (show _ < _ by omega) (SBelow.cons (show _ < _ by omega) (hσ.mono (by omega)))
+    have okb := gen_ok hgb hσb
+    have hpb : (Formula.veq v .nil).Below (n + tmps gs.steps) := ⟨oks, trivial⟩
+    obtain ⟨hta, hea⟩ := joinVal_not_fn hj
+    obtain ⟨hvok, _⟩ := joinVal_ok hj (hpb.mono (by omega)) (oka.mono (by omega)) okb
+    simp only [wrap_append] at hw
+    simp only [wp]
+    refine gen_sound hgs hfs hL hn hag hσ hw fun nc cc μ₁ hlc hwc hcc => ?_
+    rw [asList_some hv] at hcc
+    obtain ⟨vs, rfl, hvs⟩ := hcc
+    simp only [SVal.Is] at hvs
+    subst hvs
+    obtain ⟨hcd, hwc⟩ := hwc
+    rw [wrap_append, wrap_append] at hwc
+    have hl1 : (ρF.pushAll nc).tmps.length = n + tmps gs.steps := by
+      rw [length_pushAll, hn, hlc]
+    have hp1 : (Formula.veq v .nil).Below (ρF.pushAll nc).tmps.length := by rw [hl1]; exact hpb
+    have hag1 := hag.pushAll (by rw [hn]; exact hσ) nc
+    -- after the branch taken: the numbered integer of the `match`, and its fact
+    have join : ∀ (ns : List Value) (r : Value) (μ' : Store),
+        ns.length = tmps ga.steps + (2 + tmps gb.steps) →
+        (wrap (hyps hj1) P).denote ((ρF.pushAll nc).pushAll ns) →
+        (∀ nv, HypsHold hj1 ((ρF.pushAll nc).pushAll ns) nv →
+          w.Is (((ρF.pushAll nc).pushAll ns).pushAll (nv.map .int)) r) → K (.val r) μ' := by
+      intro ns r μ' hl hw3 hs
+      have hl3 : ((ρF.pushAll nc).pushAll ns).tmps.length =
+          n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps := by
+        rw [length_pushAll, hl1, hl]
+        omega
+      obtain ⟨nv, hnv⟩ := hvok.hold hl3
+      have hP := wrap_hyps hw3 hnv
+      have hs' := hs nv hnv
+      rw [pushAll_append, pushAll_append] at hP hs'
+      exact hK (nc ++ (ns ++ nv.map .int)) (.val r) μ'
+        (by simp [tmps_append, tmps_guard, tmps_hyps, tmps, guard, hlc, hl, hnv.length]; omega) hP
+        (SVal.of_val hs')
+    refine ⟨listCond_sound hcl hcd, fun hnil => ?_, fun vh vt hcons => ?_⟩
+    · -- the branch `[]`
+      have hpd : (Formula.veq v .nil).denote (ρF.pushAll nc) := hnil
+      have hwa := wrap_guard_true hp1 hpd hwc
+      refine gen_sound hga (hfs.pushAll nc) (hL.pushAll nc) hl1 hag1 (hσ.mono (by omega)) hwa
+        fun na ca μ₂ hla hwa' hca => ?_
+      obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca hta
+      have hl2 : ((ρF.pushAll nc).pushAll na).tmps.length =
+          n + tmps gs.steps + tmps ga.steps := by
+        rw [length_pushAll, hl1, hla]
+      have hnp : ¬ (Formula.not (.veq v .nil)).denote ((ρF.pushAll nc).pushAll na) := fun h =>
+        h ((Formula.denote_pushAll na _ hp1).mpr hpd)
+      obtain ⟨nb, hlb, hwb⟩ := wrap_guard_false
+        (show (Formula.not (.veq v .nil)).Below _ by rw [hl2]; exact hpb.mono (by omega)) hnp hwa'
+      have hlb' : nb.length = 2 + tmps gb.steps := by
+        rw [hlb, tmps_append]
+        rfl
+      have hl3 : (((ρF.pushAll nc).pushAll na).pushAll nb).tmps.length =
+          n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps := by
+        rw [length_pushAll, hl2, hlb']
+        omega
+      rw [pushAll_append] at hwb hl3
+      refine join (na ++ nb) va μ₂ (by simp [hla, hlb']) hwb fun nv hnv => ?_
+      rw [← hl3] at hj
+      refine ((joinVal_sound hj (by rw [hl3]; exact hpb.mono (by omega))
+        (by rw [hl3]; exact oka.mono (by omega)) (by rw [hl3]; exact okb) hnv) va).1 ?_ ?_
+      · exact (Formula.denote_pushAll _ _ hp1).mpr hpd
+      · rw [← pushAll_append]
+        exact (SVal.is_pushAll nb (by rw [hl2]; exact oka)).mpr hva
+    · -- the branch `::`: the head and the tail are the two numbered values
+      have hcons' : v.denote (ρF.pushAll nc) = .cons vh vt := hcons
+      have hpd : ¬ (Formula.veq v .nil).denote (ρF.pushAll nc) := by
+        simp [Formula.denote, VTerm.denote, hcons']
+      obtain ⟨na, hla, hwa⟩ := wrap_guard_false hp1 hpd hwc
+      have hl2 : ((ρF.pushAll nc).pushAll na).tmps.length =
+          n + tmps gs.steps + tmps ga.steps := by
+        rw [length_pushAll, hl1, hla]
+      have hnp : (Formula.not (.veq v .nil)).denote ((ρF.pushAll nc).pushAll na) := fun h =>
+        hpd ((Formula.denote_pushAll na _ hp1).mp h)
+      have hwb := wrap_guard_true
+        (show (Formula.not (.veq v .nil)).Below _ by rw [hl2]; exact hpb.mono (by omega)) hnp hwa
+      rw [wrap_append] at hwb
+      have hvb2 : v.Below ((ρF.pushAll nc).pushAll na).tmps.length := by
+        rw [hl2]
+        exact oks.mono (by omega)
+      have hv2 : v.denote ((ρF.pushAll nc).pushAll na) = .cons vh vt := by
+        rw [VTerm.denote_pushAll _ na (by rw [hl1]; exact oks)]
+        exact hcons'
+      have hf := cons_fact hvb2 hv2
+      have ⟨eh, et⟩ := vtmp_push2 ((ρF.pushAll nc).pushAll na) vh vt
+      rw [hl2] at hf eh et
+      have hwb2 := hwb vh trivial vt hf
+      have e3 : (((ρF.pushAll nc).pushAll na).pushV vh).pushV vt =
+          ((ρF.pushAll nc).pushAll na).pushAll [vh, vt] := by
+        simp [Formula.Env.pushV, pushAll_append]
+      rw [e3] at hwb2 eh et
+      have hl3 : (((ρF.pushAll nc).pushAll na).pushAll [vh, vt]).tmps.length =
+          n + tmps gs.steps + tmps ga.steps + 2 := by
+        rw [length_pushAll, hl2]
+        rfl
+      have hag2 := (hag1.pushAll (by rw [hl1]; exact hσ.mono (by omega)) na).pushAll
+        (by rw [hl2]; exact hσ.mono (by omega)) [vh, vt]
+      have hagB := (hag2.cons (x := x) (s := .val (.tmp (n + tmps gs.steps + tmps ga.steps)))
+        (v := vh) eh.symm).cons (x := xs)
+        (s := .val (.tmp (n + tmps gs.steps + tmps ga.steps + 1))) (v := vt) et.symm
+      have hfsB := (((hfs.pushAll nc).pushAll na).pushAll [vh, vt]).cons (v := vh) hfx |>.cons
+        (v := vt) hfxs
+      refine gen_sound hgb hfsB (((hL.pushAll nc).pushAll na).pushAll [vh, vt]) hl3 hagB hσb hwb2
+        fun nb cb μ₂ hlb hwb' hcb => ?_
+      obtain ⟨vb, rfl, hvb⟩ := SVal.of_not_fn hcb hea
+      have hl4 : ((((ρF.pushAll nc).pushAll na).pushAll [vh, vt]).pushAll nb).tmps.length =
+          n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps := by
+        rw [length_pushAll, hl3, hlb]
+      rw [pushAll_append, pushAll_append] at hwb' hl4 hvb
+      refine join (na ++ ([vh, vt] ++ nb)) vb μ₂ (by simp [hla, hlb]; omega) hwb' fun nv hnv => ?_
+      rw [← hl4] at hj
+      refine ((joinVal_sound hj (by rw [hl4]; exact hpb.mono (by omega))
+        (by rw [hl4]; exact oka.mono (by omega)) (by rw [hl4]; exact okb) hnv) vb).2 ?_ hvb
+      exact fun h => hpd ((Formula.denote_pushAll _ _ hp1).mp h)
   | .letin x a b, Γ, fs, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
     simp only [gen] at hg
     split at hg
@@ -1527,7 +2093,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       simp only [Option.some.injEq] at hg
       subst hg
       rw [hf] at okf
-      rw [ha] at oka
+      have okt := asArg_below ha oka
       simp only [wrap_append] at hw
       simp only [wp]
       refine gen_sound hgf hfs hL hn hag hσ hw fun nf cf μ₁ hlf hwf hcf => ?_
@@ -1537,24 +2103,25 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
         rw [length_pushAll, hn, hlf]
       refine gen_sound hga (hfs.pushAll nf) (hL.pushAll nf) hl1 (hag.pushAll (by rw [hn]; exact hσ) nf)
         (hσ.mono (Nat.le_add_right _ _)) hwf fun na ca μ₂ hla hwa hca => ?_
-      rw [ha] at hca
-      obtain ⟨_, rfl, rfl⟩ := hca
+      obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca (asArg_not_fn ha)
+      obtain rfl := asArg_is ha hva
       have hl2 : ((ρF.pushAll nf).pushAll na).tmps.length =
           n + tmps gf.steps + tmps ga.steps := by
         rw [length_pushAll, hl1, hla]
       -- the contract of the function, where the argument is known
       rw [← Callable.pre_pushAll na hob, ← Callable.post_pushAll na hob] at hlink
       obtain ⟨lpre, lpost⟩ := hlink
-      -- the arguments, as integers
-      have hts := map_denote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
-      have hvals : calleeArgs cf ++ [Value.int (t.denote ((ρF.pushAll nf).pushAll na))] =
-          ((ts ++ [t]).map (·.denote ((ρF.pushAll nf).pushAll na))).map .int := by
+      -- the arguments
+      have hts := map_vdenote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
+      have hvals : calleeArgs cf ++ [t.denote ((ρF.pushAll nf).pushAll na)] =
+          (ts ++ [t]).map (·.denote ((ρF.pushAll nf).pushAll na)) := by
         rw [hargs, List.map_append, hts]
-        simp
+        rfl
       obtain ⟨hpre, hpost⟩ := hwa
       have hpre' : c.pre ((ρF.pushAll nf).pushAll na)
           ((ts ++ [t]).map (·.denote ((ρF.pushAll nf).pushAll na))) := by
-        simpa only [Callable.pre, Formula.denote, List.map_append, List.append_assoc] using hpre
+        simpa only [Callable.pre, Formula.denote, List.map_append, List.map_map,
+          Function.comp_def, VTerm.denote, List.append_assoc] using hpre
       simp only [Callee.value]
       refine step_last hfn hleft (by rw [hvals]; exact lpre _ μ₂ hpre') fun v μ' hv => ?_
       rw [hvals] at hv
@@ -1562,24 +2129,24 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       -- the result is the numbered integer `r`
       have htmp := tmp_push ((ρF.pushAll nf).pushAll na) r
       rw [hl2] at htmp
-      have hus : ∀ u ∈ c.outer ++ ts ++ [t], u.Below ((ρF.pushAll nf).pushAll na).tmps.length := by
+      have hus : ∀ u ∈ c.outer.map .int ++ ts ++ [t],
+          u.Below ((ρF.pushAll nf).pushAll na).tmps.length := by
         rw [hl2]
         intro u hu
-        simp only [List.mem_append, List.mem_singleton] at hu
-        rcases hu with (hu | hu) | rfl
+        simp only [List.mem_append, List.mem_map, List.mem_singleton] at hu
+        rcases hu with (⟨w, hw, rfl⟩ | hu) | rfl
         · rw [hl1] at hob
-          exact (hob u hu).mono (by omega)
+          exact Term.Below.mono (by omega) (hob w hw)
         · exact (okf u hu).mono (by omega)
-        · exact oka
-      have hts2 := map_denote_pushAll [.int r] (ρ := (ρF.pushAll nf).pushAll na) hus
+        · exact okt
+      have hts2 := map_vdenote_pushAll [.int r] (ρ := (ρF.pushAll nf).pushAll na) hus
       have hP := hpost r (by
         show Formula.Env.preds _ _ (List.map _ _)
-        rw [show c.outer ++ ts ++ [t, .tmp (n + tmps gf.steps + tmps ga.steps)] =
-          (c.outer ++ ts ++ [t]) ++ [.tmp (n + tmps gf.steps + tmps ga.steps)] by simp,
-          List.map_append]
+        rw [List.map_append]
         simp only [Formula.Env.push] at hts2 htmp
-        simp only [Formula.Env.push, hts2, List.map_cons, List.map_nil, htmp]
-        simp only [Callable.post, List.map_append, List.append_assoc] at hr ⊢
+        simp only [Formula.Env.push, hts2, List.map_cons, List.map_nil, VTerm.denote, htmp]
+        simp only [Callable.post, List.map_append, List.map_map, Function.comp_def,
+          VTerm.denote, List.append_assoc] at hr ⊢
         exact hr)
       simp only [wrap] at hP
       simp only [Formula.Env.push, pushAll_append] at hP htmp
@@ -1601,8 +2168,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
         rw [length_pushAll, hn, hlf]
       refine gen_sound hga (hfs.pushAll nf) (hL.pushAll nf) hl1 (hag.pushAll (by rw [hn]; exact hσ) nf)
         (hσ.mono (Nat.le_add_right _ _)) hwf fun na ca μ₂ hla hwa hca => ?_
-      rw [ha] at hca
-      obtain ⟨_, rfl, rfl⟩ := hca
+      obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca (asArg_not_fn ha)
+      obtain rfl := asArg_is ha hva
       simp only [Callee.value]
       refine step_next hfn hleft fun c' hfn' hleft' hargs' => ?_
       rw [pushAll_append] at hwa
@@ -1613,10 +2180,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       rw [← Callable.pre_pushAll na hob, ← Callable.post_pushAll na hob, pushAll_append] at hlink
       refine hK (nf ++ na) c' μ₂ (by simp [tmps_append, hlf, hla]) hwa
         ⟨g', hi, hfn', hleft', ?_, hob', hlink⟩
-      have hts' : ts.map (fun u => Value.int (u.denote ((ρF.pushAll nf).pushAll na))) =
-          ts.map (fun u => Value.int (u.denote (ρF.pushAll nf))) :=
-        List.map_congr_left fun u hu => by rw [Term.denote_pushAll _ na (by rw [hl1]; exact okf u hu)]
-      rw [hargs', hargs, ← pushAll_append, List.map_append, hts']
+      have hts := map_vdenote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
+      rw [hargs', hargs, ← hts, ← pushAll_append, List.map_append]
       rfl
     case h_3 => cases hg
   | .letrec f x b e₂, Γ, fs, σ, n, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hw, hK => by
@@ -1650,12 +2215,13 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       omega
     -- the arguments are the numbered integers from `n` on
     have hin := allTmps_denote hbody ns hk
-    have hargs : (os ++ tmpRange n (x :: (splitLams b).1).length).map
-        (·.denote (ρF.pushAll (ns.map .int))) = os.map (·.denote ρF) ++ ns := by
-      rw [List.map_append, map_denote_pushAll _ hob, tmpRange_denote hn hk]
+    have hargs : ((os ++ tmpRange n (x :: (splitLams b).1).length).map VTerm.int).map
+        (·.denote (ρF.pushAll (ns.map .int))) = (os.map (·.denote ρF)).map Value.int ++ ns.map Value.int := by
+      rw [map_int_denote, List.map_append, map_denote_pushAll _ hob, tmpRange_denote hn hk,
+        List.map_append]
     have hw' := hin (by
       show Formula.Env.preds _ _ (List.map _ _)
-      rw [hargs]
+      rw [hargs, ← hns]
       exact hP)
     have hsz := sizeOf_splitLams b
     show wp S (G :: Γ) (splitLams b).2
@@ -1682,34 +2248,32 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     case int t =>
       rw [hv] at hp hof
       obtain ⟨_, rfl, rfl⟩ := hof
-      have hb : ∀ u ∈ os ++ tmpRange n (x :: (splitLams b).1).length,
+      have hb : ∀ u ∈ (os ++ tmpRange n (x :: (splitLams b).1).length).map VTerm.int,
           u.Below (ρF.pushAll (ns.map .int)).tmps.length := by
         rw [hlen]
         intro u hu
-        rcases List.mem_append.mp hu with hu | hu
+        obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hu
+        rcases List.mem_append.mp hw with hw | hw
         · rw [hn] at hob
-          exact (hob u hu).mono (Nat.le_add_right _ _)
-        · exact tmpRange_below u hu
-      have hp' : ρF.preds (2 * j + 2) (os.map (·.denote ρF) ++
-          (ns ++ [t.denote ((ρF.pushAll (ns.map .int)).pushAll nb)])) := by
+          exact Term.Below.mono (Nat.le_add_right _ _) (hob w hw)
+        · exact tmpRange_below w hw
+      have hp' : ρF.preds (2 * j + 2) ((os.map (·.denote ρF)).map .int ++
+          (ns.map .int ++ [.int (t.denote ((ρF.pushAll (ns.map .int)).pushAll nb))])) := by
         have h2 := hp
-        simp only [resPost, Formula.denote, List.map_append, List.map_cons, List.map_nil] at h2
-        rw [← List.map_append, map_denote_pushAll nb hb, hargs, List.append_assoc] at h2
+        simp only [resPost, Formula.denote] at h2
+        rw [List.map_append, map_vdenote_pushAll nb hb, hargs, List.append_assoc] at h2
         exact h2
-      exact hBL.2.2 ns μ₁ _ μ' hP hp'
+      exact hBL.2.2 (ns.map .int) μ₁ _ μ' (hns ▸ hP) hp'
     case bool => rw [hv] at hp; exact hp.elim
     case unit => rw [hv] at hp; exact hp.elim
+    case val => rw [hv] at hp; exact hp.elim
     case fn => rw [hv] at hp; exact hp.elim
   | .lam .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .letand .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
-  | .nil, Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
-  | .cons .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
-  | .matchList .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .alloc .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .get .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .set .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .len .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
-  | .listLen .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .ref .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .deref .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
   | .assign .., Γ, fs, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _
@@ -1739,7 +2303,7 @@ theorem vc_sound {S : Contracts} {locals : List (Var × Nat × List Var)} {Γ : 
     exact gen_sound hg hfs hL hn hσ hσb h fun ns c μ' _ hq hc => hQ ns _ c μ' hq hc
   case h_2 => exact h.elim
 
-/-! ## The body of a function on integers -/
+/-! ## The body of a function on integers and lists -/
 
 /-- The integer that the name `x` holds in `ρ`, or `0`. -/
 def intOf (ρ : Diva.Env) (x : Var) : Int :=
@@ -1753,21 +2317,29 @@ def holdsInt (ρ : Diva.Env) (x : Var) : Bool :=
   | some (.int _) => true
   | _ => false
 
-/-- The integer parameters `xs`: each one is its own name in the formula. -/
-def params (xs : List Var) : List (Var × SVal) := xs.map fun x => (x, .int (.var x))
+/-- The name `x` holds a value in `ρ`. -/
+def holdsVal (ρ : Diva.Env) (x : Var) : Bool := (ρ.lookup x).isSome
+
+/-- The value that the name `x` holds in `ρ`, or `()`. -/
+def valOf (ρ : Diva.Env) (x : Var) : Value := (ρ.lookup x).getD .unit
+
+/-- The parameters: the integers `xs`, then the lists `ls`. Each one is its own name in the
+    formula. -/
+def params (xs ls : List Var) : List (Var × SVal) :=
+  xs.map (fun x => (x, .int (.var x))) ++ ls.map fun l => (l, .val (.var l))
 
 /-- The postcondition on an integer result: the predicate `0` holds on it. -/
 def intPost : SVal → Formula
-  | .int t => .app 0 [t]
+  | .int t => .app 0 [.int t]
   | _ => .ff
 
-/-- The contract of a function on integers. `pre` is on the arguments, `post` on the
-    arguments then the result. -/
+/-- The contract of a function with an integer result. `pre` is on the arguments, `post`
+    on the arguments then the result. -/
 structure IntSpec where
-  pre : List Int → Prop
-  post : List Int → Prop
+  pre : List Value → Prop
+  post : List Value → Prop
 
-/-- `s` says what the contract `sp` says, on integers: `s.pre` implies the precondition,
+/-- `s` says what the contract `sp` says: `s.pre` implies the precondition,
     and the postcondition gives an integer result, where `s.post` holds. -/
 def IntSpec.Link (s : IntSpec) (sp : FunSpec) : Prop := CallLink s.pre s.post sp
 
@@ -1778,28 +2350,30 @@ def SpecsOk : List RecFun → List (Option IntSpec) → Prop
 
 /-- The predicate `k + 1` of `bodyEnv`: the precondition of the function `k / 2` if `k`
     is even, its postcondition if `k` is odd. -/
-def specPred (specs : List (Option IntSpec)) (k : Nat) (ns : List Int) : Prop :=
+def specPred (specs : List (Option IntSpec)) (k : Nat) (vs : List Value) : Prop :=
   match specs[k / 2]? with
-  | some (some s) => if k % 2 = 0 then s.pre ns else s.post ns
+  | some (some s) => if k % 2 = 0 then s.pre vs else s.post vs
   | _ => False
 
-/-- The formula environment of a body that runs in `ρ`: the integers of `ρ`, the
+/-- The formula environment of a body that runs in `ρ`: the integers and values of `ρ`, the
     postcondition `post` as the predicate `0`, and the contracts `specs` of the functions
     of `Γ`. -/
 def bodyEnv (ρ : Diva.Env) (post : Int → Prop) (specs : List (Option IntSpec)) :
     Formula.Env where
   ints := intOf ρ
+  vals := valOf ρ
   preds := fun k ns => match k, ns with
-    | 0, [r] => post r
+    | 0, [.int r] => post r
     | 0, _ => False
     | k + 1, ns => specPred specs k ns
 
-/-- A name of `params xs` is in `xs`, and stands for itself. -/
-theorem lookup_params {x : Var} {s : SVal} :
-    ∀ {xs : List Var}, (params xs).lookup x = some s → x ∈ xs ∧ s = .int (.var x)
-  | [], h => by simp [params] at h
-  | y :: xs, h => by
-    simp only [params, List.map_cons, List.lookup] at h
+/-- A name of the lists `ls` of `params` is in `ls`, and stands for itself. -/
+theorem lookup_lists {x : Var} {s : SVal} :
+    ∀ {ls : List Var}, (ls.map fun l => (l, SVal.val (.var l))).lookup x = some s →
+      x ∈ ls ∧ s = .val (.var x)
+  | [], h => by simp at h
+  | y :: ls, h => by
+    simp only [List.map_cons, List.lookup] at h
     split at h
     case h_1 hxy =>
       cases h
@@ -1807,26 +2381,50 @@ theorem lookup_params {x : Var} {s : SVal} :
       subst hyx
       exact ⟨List.mem_cons_self .., rfl⟩
     case h_2 =>
-      obtain ⟨hx, hs⟩ := lookup_params h
+      obtain ⟨hx, hs⟩ := lookup_lists h
       exact ⟨List.mem_cons_of_mem _ hx, hs⟩
 
-theorem agree_params {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
-    {xs : List Var} (hx : xs.all (holdsInt ρ) = true) :
-    Agree (params xs) ρ (bodyEnv ρ post specs) := by
-  intro x s h
-  obtain ⟨hmem, rfl⟩ := lookup_params h
-  have hint := List.all_eq_true.mp hx x hmem
-  simp only [holdsInt] at hint
-  split at hint
-  case h_1 n hn =>
-    exact ⟨.int n, hn, by simp [SVal.Is, Term.denote, bodyEnv, intOf, hn]⟩
-  case h_2 => cases hint
+/-- A name of `params xs ls` is in `xs` and stands for its integer, or is in `ls` and
+    stands for its value. -/
+theorem lookup_params {x : Var} {s : SVal} {ls : List Var} :
+    ∀ {xs : List Var}, (params xs ls).lookup x = some s →
+      (x ∈ xs ∧ s = .int (.var x)) ∨ (x ∈ ls ∧ s = .val (.var x))
+  | [], h => .inr (lookup_lists (by simpa [params] using h))
+  | y :: xs, h => by
+    simp only [params, List.map_cons, List.cons_append, List.lookup] at h
+    split at h
+    case h_1 hxy =>
+      cases h
+      have hyx : x = y := beq_iff_eq.mp hxy
+      subst hyx
+      exact .inl ⟨List.mem_cons_self .., rfl⟩
+    case h_2 =>
+      rcases lookup_params (xs := xs) h with ⟨hx, hs⟩ | hl
+      · exact .inl ⟨List.mem_cons_of_mem _ hx, hs⟩
+      · exact .inr hl
 
-theorem sbelow_params (xs : List Var) : SBelow 0 (params xs) := by
+theorem agree_params {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
+    {xs ls : List Var} (hx : xs.all (holdsInt ρ) = true) (hl : ls.all (holdsVal ρ) = true) :
+    Agree (params xs ls) ρ (bodyEnv ρ post specs) := by
+  intro x s h
+  rcases lookup_params h with ⟨hmem, rfl⟩ | ⟨hmem, rfl⟩
+  · have hint := List.all_eq_true.mp hx x hmem
+    simp only [holdsInt] at hint
+    split at hint
+    case h_1 n hn =>
+      exact ⟨.int n, hn, by simp [SVal.Is, Term.denote, bodyEnv, intOf, hn]⟩
+    case h_2 => cases hint
+  · have hval := List.all_eq_true.mp hl x hmem
+    simp only [holdsVal, Option.isSome_iff_exists] at hval
+    obtain ⟨v, hv⟩ := hval
+    exact ⟨v, hv, by simp [SVal.Is, VTerm.denote, bodyEnv, valOf, hv]⟩
+
+theorem sbelow_params (xs ls : List Var) : SBelow 0 (params xs ls) := by
   intro p hp
-  simp only [params, List.mem_map] at hp
-  obtain ⟨x, _, rfl⟩ := hp
-  trivial
+  simp only [params, List.mem_append, List.mem_map] at hp
+  rcases hp with ⟨x, _, rfl⟩ | ⟨x, _, rfl⟩
+  · trivial
+  · trivial
 
 /-- The predicates of a contract `s` of `specs`, in `bodyEnv`. -/
 theorem bodyEnv_preds {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
@@ -1845,7 +2443,7 @@ theorem bodyEnv_preds {ρ : Diva.Env} {post : Int → Prop} {specs : List (Optio
 
 /-- Without a contract in `specs`, the precondition `2 * j + 1` of `bodyEnv` is `False`. -/
 theorem bodyEnv_pre_none {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
-    {j : Nat} {ns : List Int} (h : ∀ s, specs[j]? ≠ some (some s))
+    {j : Nat} {ns : List Value} (h : ∀ s, specs[j]? ≠ some (some s))
     (hp : (bodyEnv ρ post specs).preds (2 * j + 1) ns) : False := by
   change specPred specs (2 * j) ns at hp
   cases hs : specs[j]? with
@@ -1930,7 +2528,7 @@ theorem funsOk_top {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option I
     names `ys` hold the integers `os`: `s` reads `os`, then the arguments. -/
 def IntSpec.LocalLink (s : IntSpec) (S : Contracts) (f : Var) (ys : List Var) : Prop :=
   ∃ c, S f = some c ∧ ∀ E os, Lookups E ys os →
-    BodyLink (fun ns => s.pre (os ++ ns)) (fun ns => s.post (os ++ ns)) (c E)
+    BodyLink (fun vs => s.pre (os.map .int ++ vs)) (fun vs => s.post (os.map .int ++ vs)) (c E)
 
 /-- Each function `f` of `locals`, with the place `j` and the names `ys`, has the contract
     `j` of `specs`, with its `LocalLink`. -/
@@ -1970,22 +2568,24 @@ theorem localsOk_bodyEnv {S : Contracts} {ρ : Diva.Env} {post : Int → Prop}
     `locals` gives the functions that `e` defines by `let rec`, and their contracts in
     `specs`. `diva prove` gives `f` written out, and `hf` lets the kernel compute it once. -/
 theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
-    {μ : Store} (xs : List Var) (post : Int → Prop) (fs : List (Var × Option Nat))
-    (specs : List (Option IntSpec)) (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vc locals (topFuns 0 fs) (params xs) 0 e intPost) = f)
-    (hx : xs.all (holdsInt ρ) = true) (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs)
+    {μ : Store} (xs ls : List Var) (post : Int → Prop)
+    (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
+    (locals : List (Var × Nat × List Var)) (f : Formula)
+    (hf : simplify (vc locals (topFuns 0 fs) (params xs ls) 0 e intPost) = f)
+    (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true) (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs)
     (hl : LocalSpecsOk S specs locals)
     (hK : ∀ r μ', post r → K (.val (.int r)) μ')
     (h : f.denote (bodyEnv ρ post specs)) : wp S Γ e K ρ μ := by
   subst hf
   apply vc_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
-    (localsOk_bodyEnv hl) rfl (agree_params hx) (sbelow_params xs)
+    (localsOk_bodyEnv hl) rfl (agree_params hx hv) (sbelow_params xs ls)
   intro ns s c μ' hq hc
   cases s
   case int t =>
     obtain ⟨v, rfl, rfl⟩ := hc
     exact hK _ μ' hq
   case bool => exact hq.elim
+  case val => exact hq.elim
   case unit => exact hq.elim
   case fn => exact hq.elim
 

@@ -32,17 +32,17 @@ wrote prove.lean
 spec_each.ml:13:5-18: `quad` may not meet `ensures r >= 4`
    13 |     ensures r >= 4 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:36:12: error: omega could not prove the goal:
+prove.lean:37:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:36:12: error: omega could not prove the goal:
+prove.lean:37:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:72:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₃
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:72:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   -4611686018427387904 ≤ a ≤ 4611686018427387903
@@ -50,13 +50,13 @@ a possible counterexample may satisfy the constraints
 where
  a := x₃
  b := t1✝
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:72:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₃
-prove.lean:151:12: error: omega could not prove the goal:
+prove.lean:156:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 3
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -93,13 +93,13 @@ Lean can't prove the whole program:
   `quad` may not meet its contract
 
 wrote spec_each.new
-prove.lean:69:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₄
-prove.lean:69:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   b ≤ -1
   -4611686018427387904 ≤ a ≤ 4611686018427387903
@@ -107,13 +107,13 @@ a possible counterexample may satisfy the constraints
 where
  a := x₄
  b := t1✝
-prove.lean:69:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
   a ≥ 2305843009213693952
 where
  a := x₄
-prove.lean:150:12: error: omega could not prove the goal:
+prove.lean:155:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 3
   -4611686018427387904 ≤ b ≤ 4611686018427387903

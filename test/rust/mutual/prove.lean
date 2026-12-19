@@ -44,78 +44,82 @@ def pong₁_fn : RecFun where
       | _, _, _, _ => False }
   group := ping₀_group
 
-/-- The contract of `pong` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `pong` on integers and lists, for the calls in the proofs by `vc`. -/
 def pong₁_ispec : Vc.IntSpec where
   pre := fun
-    | [n₅] => (isSInt64 n₅) ∧ (n₅ ≥ 0)
+    | [.int n₅] => (isSInt64 n₅) ∧ (n₅ ≥ 0)
     | _ => False
   post := fun
-    | [n₅, «%result₇»] => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1))
+    | [.int n₅, .int «%result₇»] => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1))
     | _ => False
 
 /-- `pong₁_ispec` says what the contract of `pong` says. -/
 theorem pong₁_link : pong₁_ispec.Link pong₁_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [n₅] => exact ⟨n₅, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [n₅] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [pong₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [pong₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
-/-- The contract of `ping` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `ping` on integers and lists, for the calls in the proofs by `vc`. -/
 def ping₀_ispec : Vc.IntSpec where
   pre := fun
-    | [n₂] => (isSInt64 n₂) ∧ (n₂ ≥ 0)
+    | [.int n₂] => (isSInt64 n₂) ∧ (n₂ ≥ 0)
     | _ => False
   post := fun
-    | [n₂, «%result₄»] => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1))
+    | [.int n₂, .int «%result₄»] => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1))
     | _ => False
 
 /-- `ping₀_ispec` says what the contract of `ping` says. -/
 theorem ping₀_link : ping₀_ispec.Link ping₀_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [n₂] => exact ⟨n₂, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [n₂] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [ping₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [ping₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `ping`. If the proof fails, write one by hand. -/
 theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨2, "n"⟩] (fun «%result₄» : Int => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1)))
+  apply Vc.vc_body [⟨2, "n"⟩] []
+    (fun «%result₄» : Int => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1)))
     [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] []
-    (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.tmp 0)])) (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.tmp 0), (.tmp 2)])) (.allTmp (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.tmp 3)])))))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
+    (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.tmp 0))])) (.allTmp (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.tmp 0)), (.int (.tmp 2))])) (.allTmp (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))])))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
     (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (∀ t1 : Int, ((¬ (n₂ = (0 : Int))) → ((((-9223372036854775808 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (9223372036854775807 : Int)))) ∧ ((¬ ((-9223372036854775808 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((¬ (n₂ = (0 : Int))) → (¬ (t1 = (0 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → ((isSInt64 t0) ∧ (t0 ≥ 0))) ∧ (∀ t2 : Int, ((¬ (n₂ = (0 : Int))) → ((isSInt64 t2) ∧ ((t2 ≥ 0) ∧ (t2 ≤ 1)))) → (∀ t3 : Int, (((n₂ = (0 : Int)) → (t3 = (0 : Int))) ∧ ((¬ (n₂ = (0 : Int))) → (t3 = t2))) → ((isSInt64 t3) ∧ ((t3 ≥ 0) ∧ (t3 ≤ 1)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `pong`. If the proof fails, write one by hand. -/
 theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "n"⟩] (fun «%result₇» : Int => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1)))
+  apply Vc.vc_body [⟨5, "n"⟩] []
+    (fun «%result₇» : Int => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1)))
     [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] []
-    (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 1 [(.tmp 0)])) (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 2 [(.tmp 0), (.tmp 2)])) (.allTmp (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 1))) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.tmp 3)])))))))
-    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
+    (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.allTmp (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 2))])) (.allTmp (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 1))) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))])))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (∀ t1 : Int, ((¬ (n₅ = (0 : Int))) → ((((-9223372036854775808 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (9223372036854775807 : Int)))) ∧ ((¬ ((-9223372036854775808 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((¬ (n₅ = (0 : Int))) → (¬ (t1 = (0 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → ((isSInt64 t0) ∧ (t0 ≥ 0))) ∧ (∀ t2 : Int, ((¬ (n₅ = (0 : Int))) → ((isSInt64 t2) ∧ ((t2 ≥ 0) ∧ (t2 ≤ 1)))) → (∀ t3 : Int, (((n₅ = (0 : Int)) → (t3 = (1 : Int))) ∧ ((¬ (n₅ = (0 : Int))) → (t3 = t2))) → ((isSInt64 t3) ∧ ((t3 ≥ 0) ∧ (t3 ≤ 1)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `ping` meets its contract: every call of `ping` on arguments that satisfy

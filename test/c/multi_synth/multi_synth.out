@@ -25,7 +25,7 @@ $ diva c prove --check -o prove.lean multi_synth.c lib.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:35:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ a ≤ 99
 where

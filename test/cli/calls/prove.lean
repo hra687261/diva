@@ -25,13 +25,14 @@ def double₁_fn : RecFun where
 theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => (r₂ ≥ 0))
+  apply Vc.vc_body [⟨0, "x"⟩] []
+    (fun r₂ : Int => (r₂ ≥ 0))
     [(⟨1, "double"⟩, none)] [none] []
-    (.app 0 [(.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))])
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (.app 0 [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((x₀ + x₀) ≥ 0))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -54,41 +55,43 @@ def quad₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) (r₅ : Int), arg0 = .int x₃ ∧ res = .int r₅ ∧ (r₅ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `double` on integers and lists, for the calls in the proofs by `vc`. -/
 def double₁_ispec : Vc.IntSpec where
   pre := fun
-    | [x₀] => (x₀ ≥ 0)
+    | [.int x₀] => (x₀ ≥ 0)
     | _ => False
   post := fun
-    | [x₀, r₂] => (r₂ ≥ 0)
+    | [.int x₀, .int r₂] => (r₂ ≥ 0)
     | _ => False
 
 /-- `double₁_ispec` says what the contract of `double` says. -/
 theorem double₁_link : double₁_ispec.Link double₁_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [x₀] => exact ⟨x₀, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [x₀] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [double₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [double₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
 theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] (fun r₅ : Int => (r₅ ≥ 0))
+  apply Vc.vc_body [⟨3, "x"⟩] []
+    (fun r₅ : Int => (r₅ ≥ 0))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
-    (.and (.app 3 [(.var ⟨3, "x"⟩)]) (.allTmp (.app 4 [(.var ⟨3, "x"⟩), (.tmp 0)]) (.and (.app 3 [(.tmp 0)]) (.allTmp (.app 4 [(.tmp 0), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
+    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ 0)) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 ≥ 0)) → ((t1 ≥ 0))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy

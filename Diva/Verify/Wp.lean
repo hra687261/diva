@@ -935,6 +935,26 @@ elab "intro_store" : tactic => withMainContext do
     throwError "not a fact about the store"
   evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
+open Lean Meta Elab Tactic in
+/-- Introduce a hypothesis `a = b` between two values, substitute it, and simplify the
+    goal: the lengths of lists written out, and `::` on both sides. Fails on any other
+    hypothesis, but `a = b ∧ q`, which it splits. The proofs by `vc` of code on lists give
+    such hypotheses. -/
+elab "intro_value" : tactic => withMainContext do
+  let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
+  let ty ← instantiateMVars ty
+  let isValueEq (e : Lean.Expr) := e.isAppOfArity ``Eq 3 && e.appFn!.appFn!.appArg!.isConstOf ``Value
+  -- `a = b ∧ q → p` becomes `a = b → q → p`
+  if ty.isAppOfArity ``And 2 && isValueEq ty.appFn!.appArg! then
+    evalTactic (← `(tactic| simp only [and_imp]))
+    return
+  unless isValueEq ty do
+    throwError "not an equality of values"
+  evalTactic (← `(tactic| (intro h; (try subst h); try simp only [Value.isProperList,
+    Value.isInt, Value.allInts, Bool.and_eq_true, Value.length, Value.lengthNat,
+    Value.cons.injEq, Value.int.injEq, reduceCtorEq, not_false_eq_true, not_true_eq_false,
+    true_implies, false_implies, and_imp, implies_true])))
+
 open Lean in
 /-- What `useGuards` does next with a hypothesis. -/
 inductive GuardStep where
@@ -980,13 +1000,45 @@ open Lean Elab Tactic in
 elab "use_guards" : tactic => do
   replaceMainGoal (← useGuards (← getMainGoal))
 
+open Lean Meta in
+/-- Substitute each hypothesis `a = b` between two values where `a` or `b` is a name, such
+    as `l = h :: t`. `none` if there is none. -/
+partial def substValues (g : MVarId) : MetaM (Option MVarId) := do
+  let h? ← g.withContext do
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      let some (t, a, b) := ty.eq? | continue
+      unless t.isConstOf ``Value do continue
+      if (a.isFVar && !b.containsFVar a.fvarId!) || (b.isFVar && !a.containsFVar b.fvarId!) then
+        return some d.fvarId
+    return none
+  match h? with
+  | none => return none
+  | some h =>
+    let g' ← subst g h
+    return some ((← substValues g').getD g')
+
+open Lean Elab Tactic in
+/-- `substValues` on the main goal, then simplify the lists written out that it gives:
+    their lengths, and `::` on both sides of an equality. Fails if there is nothing to
+    substitute. -/
+elab "subst_values" : tactic => do
+  let some g ← substValues (← getMainGoal) | throwError "no equality of values"
+  replaceMainGoal [g]
+  evalTactic (← `(tactic| try simp only [Value.isProperList, Value.isInt, Value.allInts,
+    Bool.and_eq_true, Value.length, Value.lengthNat, Value.cons.injEq, Value.int.injEq,
+    reduceCtorEq, not_false_eq_true, not_true_eq_false, true_implies, false_implies, and_imp,
+    implies_true] at *))
+
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
     leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
-    (`use_guards`), and run `omega`. Each division and remainder gets facts from
-    `div_facts`. A fact about the store simplifies the goal (`intro_store`). -/
+    (`use_guards`), substitute the equalities of values (`subst_values`), and run `omega`.
+    Each division and remainder gets facts from `div_facts`. A fact about the store
+    simplifies the goal (`intro_store`). -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | intro_store | (intro) | (apply And.intro))) <;> use_guards <;>
-    omega_store)
+  `(tactic| (repeat' (first | intro_store | intro_value | (intro) | (apply And.intro))) <;>
+    use_guards <;> (try subst_values) <;> omega_store)
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
     goal is simplified again. The contract of a loop gives such equations: `wp` names the

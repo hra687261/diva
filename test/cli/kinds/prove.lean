@@ -108,11 +108,17 @@ def at_least_two₁₈_fn : RecFun where
 
 /-- The proof obligation of `at_least_two`. If the proof fails, write one by hand. -/
 theorem at_least_two₁₈_body : at_least_two₁₈_fn.BodyOk .none [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn] := by
-  intro va μ ⟨l₁₃, hva, hpre⟩
-  subst hva
-  cases va
-  all_goals simp [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
-  all_goals split_lists
+  intro va μ ⟨l₁₃, hva, hl, hpre⟩
+  subst va
+  apply Vc.vc_body [] [⟨13, "l"⟩]
+    (fun r₁₉ : Int => (r₁₉ = 2))
+    [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none, none] []
+    (.and (.isList (.var ⟨13, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.veq (.var ⟨13, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.isList (.tmp 1))) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.allTmp (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2))))) (.allTmp (.and (.imp (.veq (.var ⟨13, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.app 0 [(.int (.tmp 5))])))))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro l₁₃ (.intro r (⟨rfl, hl, rfl, h⟩)))
+  kernel_show ((Value.isProperList l₁₃ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₃ = Value.nil)) → (l₁₃ = (Value.cons t0 t1))) → (((¬ (l₁₃ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₃ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → (∀ t4 : Int, ((¬ (l₁₃ = Value.nil)) → (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int))))) → (∀ t5 : Int, (((l₁₃ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₁₃ = Value.nil)) → (t5 = t4))) → ((t5 = 2))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  all_goals split_omega
 
 /-- `at_least_two` meets its contract: every call of `at_least_two` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/

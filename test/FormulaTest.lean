@@ -30,12 +30,12 @@ example : (allBool vb (imp (bvar vb) (or (bvar vb) ff))).denote {} =
 
 -- `letP` names `0 ≤ y` once, and each `app` uses it with its own argument
 example : (allInt vx (letP 0 [vy] (le (.lit 0) (.var vy))
-      (and (app 0 [.lit 1]) (app 0 [.mul (.var vx) (.var vx)])))).denote {} =
+      (and (app 0 [.int (.lit 1)]) (app 0 [.int (.mul (.var vx) (.var vx))])))).denote {} =
     ∀ n : Int, (0 : Int) ≤ 1 ∧ 0 ≤ n * n := rfl
 
 -- the body of `letP` sees the names of the place of `letP`, here `x`
 example : (allInt vx (letP 0 [vy] (lt (.var vx) (.var vy))
-      (app 0 [.add (.var vx) (.lit 1)]))).denote {} =
+      (app 0 [.int (.add (.var vx) (.lit 1))]))).denote {} =
     ∀ n : Int, n < n + 1 := rfl
 
 -- `div` and `mod` round toward zero, as `BinOp.denote` does

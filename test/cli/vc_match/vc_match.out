@@ -1,0 +1,30 @@
+$ diva run vc_match.ml
+6
+[exit 0]
+
+$ diva analyze vc_match.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt vc_match.ml
+(let tail_length = (fun x -> (match (x :: (2 :: [])) with [] -> 0 | _ :: t -> (List.length t))) in (let count2 = (fun x -> (let l = (x :: (x :: [])) in (match l with [] -> 0 | _ :: t -> (match t with [] -> 1 | _ :: _ -> 2)))) in (let empty = (fun x -> (match [] with [] -> x | _ :: _ -> 0)) in (((tail_length 1) + (count2 2)) + (empty 3)))))
+[exit 0]
+
+$ diva hints vc_match.ml
+x#0 : 1
+x#5 : 2
+x#13 : 3
+[exit 0]
+
+$ diva cert --check vc_match.ml
+[diva] running Lean on vc_match.lean
+wrote vc_match.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean vc_match.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

@@ -54,7 +54,7 @@ def Ty.machine? : Ty α → Option IntType
 def Ty.kind? : Ty α → Option Kind
   | .int | .range .. | .machine _ => some .int
   | .bool => some .bool
-  | .list _ => some .list
+  | .list t => some (.list t.kind?)
   | .record ts => (fields ts).map .record
   | _ => none
 where

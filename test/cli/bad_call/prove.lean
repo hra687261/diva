@@ -25,13 +25,14 @@ def inv₁_fn : RecFun where
 theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] (fun r₂ : Int => True)
+  apply Vc.vc_body [⟨0, "x"⟩] []
+    (fun r₂ : Int => True)
     [(⟨1, "inv"⟩, none)] [none] []
-    (.and (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))) (.app 0 [(.div (.lit 100) (.var ⟨0, "x"⟩))]))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (.and (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))) (.app 0 [(.int (.div (.lit 100) (.var ⟨0, "x"⟩)))]))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((¬ (x₀ = (0 : Int))) ∧ (True))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy

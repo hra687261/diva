@@ -1,0 +1,29 @@
+$ diva run vc_lists.ml
+8
+[exit 0]
+
+$ diva analyze vc_lists.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt vc_lists.ml
+(let three = (fun x -> (List.length (x :: ((x + 1) :: (0 :: []))))) in (let more = (fun x -> (let l = (x :: (x :: [])) in ((List.length (0 :: l)) + x))) in ((three 5) + (more 2))))
+[exit 0]
+
+$ diva hints vc_lists.ml
+x#0 : 5
+x#3 : 2
+[exit 0]
+
+$ diva cert --check vc_lists.ml
+[diva] running Lean on vc_lists.lean
+wrote vc_lists.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean vc_lists.ml
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

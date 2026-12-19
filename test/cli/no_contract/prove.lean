@@ -26,13 +26,14 @@ def half₁_fn : RecFun where
 theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] (fun result : Int => True)
+  apply Vc.vc_body [⟨0, "x"⟩] []
+    (fun result : Int => True)
     [(⟨1, "half"⟩, none)] [none] []
-    (.and (.not (.eq (.lit 2) (.lit 0))) (.app 0 [(.div (.var ⟨0, "x"⟩) (.lit 2))]))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (.and (.not (.eq (.lit 2) (.lit 0))) (.app 0 [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))]))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((¬ ((2 : Int) = (0 : Int))) ∧ (True))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
@@ -60,13 +61,14 @@ def inv₃_fn : RecFun where
 theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨2, "x"⟩] (fun result : Int => True)
+  apply Vc.vc_body [⟨2, "x"⟩] []
+    (fun result : Int => True)
     [(⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [none, none] []
-    (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.app 0 [(.div (.lit 100) (.var ⟨2, "x"⟩))]))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.app 0 [(.int (.div (.lit 100) (.var ⟨2, "x"⟩)))]))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((¬ (x₂ = (0 : Int))) ∧ (True))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -92,65 +94,68 @@ def f₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₆ : Int) (r₈ : Int), arg0 = .int x₆ ∧ res = .int r₈ ∧ True
       | _, _, _, _ => False }
 
-/-- The contract of `inv` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `inv` on integers and lists, for the calls in the proofs by `vc`. -/
 def inv₃_ispec : Vc.IntSpec where
   pre := fun
-    | [x₂] => True
+    | [.int x₂] => True
     | _ => False
   post := fun
-    | [x₂, result] => True
+    | [.int x₂, .int result] => True
     | _ => False
 
 /-- `inv₃_ispec` says what the contract of `inv` says. -/
 theorem inv₃_link : inv₃_ispec.Link inv₃_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [x₂] => exact ⟨x₂, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [x₂] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [inv₃_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [inv₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
-/-- The contract of `half` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `half` on integers and lists, for the calls in the proofs by `vc`. -/
 def half₁_ispec : Vc.IntSpec where
   pre := fun
-    | [x₀] => True
+    | [.int x₀] => True
     | _ => False
   post := fun
-    | [x₀, result] => True
+    | [.int x₀, .int result] => True
     | _ => False
 
 /-- `half₁_ispec` says what the contract of `half` says. -/
 theorem half₁_link : half₁_ispec.Link half₁_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [x₀] => exact ⟨x₀, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [x₀] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [half₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [half₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨6, "x"⟩] (fun r₈ : Int => True)
+  apply Vc.vc_body [⟨6, "x"⟩] []
+    (fun r₈ : Int => True)
     [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [none, some inv₃_ispec, some half₁_ispec] []
-    (.and (.app 5 [(.var ⟨6, "x"⟩)]) (.allTmp (.app 6 [(.var ⟨6, "x"⟩), (.tmp 0)]) (.and (.app 3 [(.var ⟨6, "x"⟩)]) (.allTmp (.app 4 [(.var ⟨6, "x"⟩), (.tmp 1)]) (.app 0 [(.add (.tmp 0) (.tmp 1))])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inv₃_link, half₁_link, trivial⟩) trivial
+    (.and (.app 5 [(.int (.var ⟨6, "x"⟩))]) (.allTmp (.app 6 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.var ⟨6, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 1))]) (.app 0 [(.int (.add (.tmp 0) (.tmp 1)))])))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inv₃_link, half₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₆ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((True) ∧ (∀ t0 : Int, (True) → ((True) ∧ (∀ t1 : Int, (True) → (True)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `f` meets its contract: every call of `f` on arguments that satisfy

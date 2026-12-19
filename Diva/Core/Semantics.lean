@@ -183,6 +183,19 @@ def Value.isProperList : Value → Bool
   | .cons _ t => t.isProperList
   | _ => false
 
+/-- `v` is an integer. -/
+def Value.isInt : Value → Bool
+  | .int _ => true
+  | _ => false
+
+/-- Each element of the list `v` is an integer. A parameter of a contract that is a list
+    of integers has such a value.
+
+    Needed before the core is not typed for now (and the typechecker is not trusted) -/
+def Value.allInts : Value → Bool
+  | .cons h t => h.isInt && t.allInts
+  | _ => true
+
 def Value.isCtor : Value → Bool
   | .ctor .. => true
   | _ => false

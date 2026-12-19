@@ -36,10 +36,10 @@ def count₈_fn : RecFun where
     the names that it reads, then its parameters. -/
 def loop4_ispec : Vc.IntSpec where
   pre := fun
-    | [n₀, i₅] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₅)
+    | [.int n₀, .int i₅] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₅)
     | _ => False
   post := fun
-    | [n₀, i₅, result₉] => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
+    | [.int n₀, .int i₅, .int result₉] => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
     | _ => False
 
 /-- `loop4_ispec` says what the contract of the loop says. -/
@@ -50,33 +50,43 @@ theorem loop4_link :
   | [n₀], ⟨hn₀, _⟩ =>
     refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
     · intro ns _ h
-      match ns with
-      | [i₅] =>
-        exact ⟨i₅, n₀, rfl, hn₀, h⟩
-      | [] => exact h.elim
-      | _ :: _ :: _ => exact h.elim
+      simp only [loop4_ispec] at h
+      generalize hvs : List.map Value.int [n₀] ++ ns = vs at h
+      split at h
+      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
+          List.cons.injEq, Value.int.injEq] at hvs
+        obtain ⟨rfl, rfl⟩ := hvs
+        exact ⟨_, _, rfl, hn₀, h⟩
+      · exact h.elim
     · intro ns _ v _ hp h
-      match ns with
-      | [i₅] =>
+      simp only [loop4_ispec] at hp
+      generalize hvs : List.map Value.int [n₀] ++ ns = vs at hp
+      split at hp
+      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
+          List.cons.injEq, Value.int.injEq] at hvs
+        obtain ⟨rfl, rfl⟩ := hvs
         obtain ⟨r, hv, h⟩ := h
         exact ⟨r, hv, h⟩
-      | [] => exact hp.elim
-      | _ :: _ :: _ => exact hp.elim
+      · exact hp.elim
     · intro vs _ h
       match vs with
       | [arg0] =>
         obtain ⟨i₅, n₀', harg0, hn₀', h⟩ := h
         rw [hn₀] at hn₀'
         cases hn₀'
-        exact ⟨[i₅], by subst harg0; rfl, h⟩
+        subst harg0
+        exact ⟨[i₅], rfl, h⟩
       | [] => exact h.elim
       | _ :: _ :: _ => exact h.elim
     · intro ns _ r _ hp h
-      match ns with
-      | [i₅] =>
+      simp only [loop4_ispec] at hp
+      generalize hvs : List.map Value.int [n₀] ++ ns = vs at hp
+      split at hp
+      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
+          List.cons.injEq, Value.int.injEq] at hvs
+        obtain ⟨rfl, rfl⟩ := hvs
         exact ⟨r, rfl, h⟩
-      | [] => exact hp.elim
-      | _ :: _ :: _ => exact hp.elim
+      · exact hp.elim
   | [], h => exact absurd (Vc.Lookups.length h) (by simp)
   | _ :: _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
 
@@ -84,13 +94,14 @@ theorem loop4_link :
 theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] (fun result₉ : Int => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000)))
+  apply Vc.vc_body [⟨0, "n"⟩] []
+    (fun result₉ : Int => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000)))
     [(⟨8, "count"⟩, none)] [none, some loop4_ispec] [(⟨4, "%loop"⟩, 1, [⟨0, "n"⟩])]
-    (.allTmp (.eq (.tmp 0) (.lit 0)) (.and (.allTmp .tt (.imp (.app 3 [(.var ⟨0, "n"⟩), (.tmp 1)]) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 2) (.add (.tmp 1) (.lit 1)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.not (.eq (.tmp 3) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 2))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 3 [(.var ⟨0, "n"⟩), (.tmp 4)])) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 4 [(.var ⟨0, "n"⟩), (.tmp 4), (.tmp 5)])) (.allTmp (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 6) (.tmp 1))) (.allTmp (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.tmp 5))) (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 6)))) (.app 4 [(.var ⟨0, "n"⟩), (.tmp 1), (.tmp 7)]))))))))))) (.and (.app 3 [(.var ⟨0, "n"⟩), (.tmp 0)]) (.allTmp (.app 4 [(.var ⟨0, "n"⟩), (.tmp 0), (.tmp 1)]) (.app 0 [(.tmp 1)])))))
-    (by decide +kernel) rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop4_link⟩, trivial⟩)
+    (.allTmp (.eq (.tmp 0) (.lit 0)) (.and (.allTmp .tt (.imp (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1))]) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 2) (.add (.tmp 1) (.lit 1)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.not (.eq (.tmp 3) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 2))) (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))])) (.allTmp (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 5))])) (.allTmp (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 6) (.tmp 1))) (.allTmp (.and (.imp (.lt (.tmp 1) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.tmp 5))) (.imp (.not (.lt (.tmp 1) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 6)))) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 7))]))))))))))) (.and (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop4_link⟩, trivial⟩)
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → ((∀ t1 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t1)) → (∀ t2 : Int, ((t1 < n₀) → (t2 = (t1 + (1 : Int)))) → (∀ t3 : Int, ((t1 < n₀) → ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False)))) → (((t1 < n₀) → (¬ (t3 = (0 : Int)))) ∧ (∀ t4 : Int, ((t1 < n₀) → (t4 = t2)) → (((t1 < n₀) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t4))) ∧ (∀ t5 : Int, ((t1 < n₀) → ((isSInt32 t5) ∧ ((0 ≤ t5) ∧ (t5 ≤ 1000)))) → (∀ t6 : Int, ((¬ (t1 < n₀)) → (t6 = t1)) → (∀ t7 : Int, (((t1 < n₀) → (t7 = t5)) ∧ ((¬ (t1 < n₀)) → (t7 = t6))) → ((isSInt32 t7) ∧ ((0 ≤ t7) ∧ (t7 ≤ 1000))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t0)) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000))) → ((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000)))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy

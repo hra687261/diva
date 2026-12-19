@@ -22,7 +22,7 @@ private def kind (s : String) (x : String) : Option Kind :=
 #guard kind "b || x = y" "b" == some .bool
 #guard kind "b || x = y" "x" == some .int
 #guard kind "r = not b" "r" == some .bool
-#guard kind "r = (length l = 0)" "l" == some .list
+#guard kind "r = (length l = 0)" "l" == some (.list none)
 #guard kind "r = (length l = 0)" "r" == some .bool
 #guard kind "x = y" "x" == some .int   -- nothing says otherwise: an integer
 
@@ -44,7 +44,7 @@ private def fact (s : String) : String :=
 /-- The Lean proposition that `diva prove` writes for the term `s`, where `b` is a
     boolean, `l` a list, and the other names integers. -/
 private def lean (s : String) : String :=
-  let kinds (x : Var) : Kind := if x.name == "b" then .bool else if x.name == "l" then .list else .int
+  let kinds (x : Var) : Kind := if x.name == "b" then .bool else if x.name == "l" then .list none else .int
   match parseTerm s with
   -- each name gets the id 0: the names here are only printed
   | .ok t => Prove.propTerm kinds (fun _ => none) (t.mapM (m := Id) fun x => ⟨0, x⟩)
@@ -78,3 +78,9 @@ private def err (s : String) : String :=
   "1:1: the contract of `f` uses the same name for two parameters"
 #guard err "let f x y = x\n(*@ x = f x y *)" ==
   "1:1: the contract of `f` uses `x` for a parameter and for the result"
+
+-- a list type gives the kind of its elements, and `int list` says that they are integers
+#guard (Ty.list .int : Ty).kind? == some (.list (some .int))
+#guard (Ty.list .any : Ty).kind? == some (.list none)
+#guard Prove.listFacts "l" (some .int) == "(l.isProperList = true ∧ l.allInts = true)"
+#guard Prove.listFacts "l" none == "l.isProperList = true"

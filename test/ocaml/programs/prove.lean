@@ -33,41 +33,43 @@ def fact₂₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₂₅ : Int) (result₂₈ : Int), arg0 = .int n₂₅ ∧ res = .int result₂₈ ∧ ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
-/-- The contract of `fact` on integers, for the calls in the proofs by `vc`. -/
+/-- The contract of `fact` on integers and lists, for the calls in the proofs by `vc`. -/
 def fact₂₄_ispec : Vc.IntSpec where
   pre := fun
-    | [n₂₅] => ((-4611686018427387904) ≤ n₂₅) ∧ (n₂₅ ≤ 4611686018427387903) ∧ (n₂₅ ≥ 0)
+    | [.int n₂₅] => ((-4611686018427387904) ≤ n₂₅) ∧ (n₂₅ ≤ 4611686018427387903) ∧ (n₂₅ ≥ 0)
     | _ => False
   post := fun
-    | [n₂₅, result₂₈] => ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903)
+    | [.int n₂₅, .int result₂₈] => ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903)
     | _ => False
 
 /-- `fact₂₄_ispec` says what the contract of `fact` says. -/
 theorem fact₂₄_link : fact₂₄_ispec.Link fact₂₄_fn.spec := by
   constructor
-  · intro ns _ h
-    match ns with
-    | [n₂₅] => exact ⟨n₂₅, rfl, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
-  · intro ns _ v _ _ h
-    match ns with
-    | [n₂₅] =>
-      obtain ⟨_, r, h0, hv, h⟩ := h
+  · intro vs _ h
+    simp only [fact₂₄_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [fact₂₄_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
       cases h0
       exact ⟨r, hv, h⟩
-    | [] | _ :: _ :: _ => exact h.elim
+    · exact hp.elim
 
 /-- The proof obligation of `fact`. If the proof fails, write one by hand. -/
 theorem fact₂₄_body : fact₂₄_fn.BodyOk .none [fact₂₄_fn] := by
   intro va μ ⟨n₂₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨25, "n"⟩] (fun result₂₈ : Int => ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903))
+  apply Vc.vc_body [⟨25, "n"⟩] []
+    (fun result₂₈ : Int => ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903))
     [(⟨24, "fact"⟩, some 1)] [some fact₂₄_ispec] []
-    (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 0) (.sub (.var ⟨25, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 1 [(.tmp 0)])) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 2 [(.tmp 0), (.tmp 2)])) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 3) (.mul (.var ⟨25, "n"⟩) (.tmp 2)))) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 3)) (.iff (.not (.eq (.tmp 4) (.lit 0))) (.le (.tmp 3) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 3))) (.iff (.not (.eq (.tmp 4) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.not (.eq (.tmp 4) (.lit 0)))) (.allTmp (.and (.imp (.le (.var ⟨25, "n"⟩) (.lit 1)) (.eq (.tmp 5) (.lit 1))) (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 5) (.tmp 3)))) (.app 0 [(.tmp 5)]))))))))))
-    (by decide +kernel) rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fact₂₄_link, trivial⟩) trivial
+    (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 0) (.sub (.var ⟨25, "n"⟩) (.lit 1)))) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.not (.eq (.tmp 1) (.lit 0)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 1 [(.int (.tmp 0))])) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 2))])) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 3) (.mul (.var ⟨25, "n"⟩) (.tmp 2)))) (.allTmp (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 3)) (.iff (.not (.eq (.tmp 4) (.lit 0))) (.le (.tmp 3) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 3))) (.iff (.not (.eq (.tmp 4) (.lit 0))) .ff)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.not (.eq (.tmp 4) (.lit 0)))) (.allTmp (.and (.imp (.le (.var ⟨25, "n"⟩) (.lit 1)) (.eq (.tmp 5) (.lit 1))) (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 5) (.tmp 3)))) (.app 0 [(.int (.tmp 5))]))))))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fact₂₄_link, trivial⟩) trivial
     (fun r _ h => .intro n₂₅ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (∀ t0 : Int, ((¬ (n₂₅ ≤ (1 : Int))) → (t0 = (n₂₅ - (1 : Int)))) → (∀ t1 : Int, ((¬ (n₂₅ ≤ (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((¬ (n₂₅ ≤ (1 : Int))) → (¬ (t1 = (0 : Int)))) ∧ (((¬ (n₂₅ ≤ (1 : Int))) → (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 ≥ 0))) ∧ (∀ t2 : Int, ((¬ (n₂₅ ≤ (1 : Int))) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903))) → (∀ t3 : Int, ((¬ (n₂₅ ≤ (1 : Int))) → (t3 = (n₂₅ * t2))) → (∀ t4 : Int, ((¬ (n₂₅ ≤ (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t3) → ((¬ (t4 = (0 : Int))) ↔ (t3 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t3)) → ((¬ (t4 = (0 : Int))) ↔ False)))) → (((¬ (n₂₅ ≤ (1 : Int))) → (¬ (t4 = (0 : Int)))) ∧ (∀ t5 : Int, (((n₂₅ ≤ (1 : Int)) → (t5 = (1 : Int))) ∧ ((¬ (n₂₅ ≤ (1 : Int))) → (t5 = t3))) → (((-4611686018427387904) ≤ t5) ∧ (t5 ≤ 4611686018427387903)))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64] at hpre ⊢
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `fact` meets its contract: every call of `fact` on arguments that satisfy

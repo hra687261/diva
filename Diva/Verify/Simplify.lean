@@ -7,7 +7,8 @@ import Diva.Verify.Formula
 proof obligations of `vc` go through it before `diva prove` prints them.
 
 The rules so far: `True` and `False` disappear from `∧`, `∨`, `→`, `↔` and `¬`, and a
-numbered integer or value whose formula is `True` disappears.
+numbered integer or value whose formula is `True` disappears. An equality of values written
+out with `[]`, `::` and integers is decided.
 -/
 
 namespace Diva.Formula
@@ -60,6 +61,16 @@ def mkAllVal : Formula → Formula → Formula
   | ff, _ => tt
   | h, p => allVal h p
 
+/-- `a = b` on values. It is decided when both sides are written out with `[]`, `::` or an
+    integer. -/
+def mkVeq : VTerm → VTerm → Formula
+  | .nil, .nil => tt
+  | .cons a b, .cons c d => mkAnd (mkVeq a c) (mkVeq b d)
+  | .int a, .int b => eq a b
+  | .nil, .cons .. | .cons .., .nil | .nil, .int _ | .int _, .nil | .cons .., .int _
+  | .int _, .cons .. => ff
+  | a, b => veq a b
+
 /-- `p` with the rules of this file applied everywhere. -/
 def simplify : Formula → Formula
   | not p => mkNot (simplify p)
@@ -74,6 +85,7 @@ def simplify : Formula → Formula
   | letP k ps body rest => letP k ps (simplify body) (simplify rest)
   | allTmp h p => mkAllTmp (simplify h) (simplify p)
   | allVal h p => mkAllVal (simplify h) (simplify p)
+  | veq a b => mkVeq a b
   | p => p
 
 /-! ## Soundness -/
@@ -112,6 +124,17 @@ theorem mkAllVal_denote (ρ : Env) (h p : Formula) :
   unfold mkAllVal
   split <;> simp [denote]
 
+theorem mkVeq_denote (ρ : Env) : ∀ a b : VTerm, (mkVeq a b).denote ρ ↔ a.denote ρ = b.denote ρ
+  | .cons a b, .cons c d => by
+    rw [mkVeq, mkAnd_denote, mkVeq_denote ρ a c, mkVeq_denote ρ b d]
+    simp [VTerm.denote]
+  | .nil, .nil => by simp [mkVeq, denote, VTerm.denote]
+  | .int a, .int b => by simp [mkVeq, denote, VTerm.denote]
+  | .nil, .cons .. | .cons .., .nil | .nil, .int _ | .int _, .nil | .cons .., .int _
+  | .int _, .cons .. => by simp [mkVeq, denote, VTerm.denote]
+  | .var _, _ | .tmp _, _ | .nil, .var _ | .nil, .tmp _ | .cons .., .var _ | .cons .., .tmp _
+  | .int _, .var _ | .int _, .tmp _ => by simp [mkVeq, denote]
+
 /-- `simplify` keeps the meaning of a formula. -/
 theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ ↔ p.denote ρ
   | not p, ρ => by
@@ -134,10 +157,10 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | allBool x p, ρ => forall_congr' fun b => simplify_sound p (ρ.setBool x b)
   | exBool x p, ρ => exists_congr fun b => simplify_sound p (ρ.setBool x b)
   | letP k ps body rest, ρ => by
-    have hb : (fun ns => (simplify body).denote (ρ.setInts ps ns)) =
-        (fun ns => body.denote (ρ.setInts ps ns)) := by
-      funext ns
-      exact propext (simplify_sound body (ρ.setInts ps ns))
+    have hb : (fun (vs : List Value) => (simplify body).denote (ρ.setInts ps (vs.map toInt))) =
+        (fun (vs : List Value) => body.denote (ρ.setInts ps (vs.map toInt))) := by
+      funext vs
+      exact propext (simplify_sound body (ρ.setInts ps (vs.map toInt)))
     simp only [simplify, denote, hb]
     exact simplify_sound rest _
   | allTmp h p, ρ => by
@@ -148,7 +171,9 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
     rw [simplify, mkAllVal_denote]
     exact forall_congr' fun v =>
       imp_congr (simplify_sound h (ρ.pushV v)) (simplify_sound p (ρ.pushV v))
+  | veq a b, ρ => by rw [simplify, mkVeq_denote]; rfl
   | tt, _ | ff, _ | bvar _, _ | eq _ _, _ | le _ _, _ | lt _ _, _ | app _ _, _
-  | isList _, _ | veq _ _, _ => Iff.rfl
+  | isList _, _ => Iff.rfl
+  | isInt _, _ => Iff.rfl
 
 end Diva.Formula
