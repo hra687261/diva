@@ -24,10 +24,17 @@ def pick₃_fn : RecFun where
 
 /-- The proof obligation of `pick`. If the proof fails, write one by hand. -/
 theorem pick₃_body : pick₃_fn.BodyOk .none [pick₃_fn] := by
-  intro va0 va1 va2 μ ⟨b₀, x₁, y₂, hva0, hva1, hva2, hpre⟩
+  intro va0 va1 va2 μ ⟨b₀_b, x₁, y₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  cases b₀
-  all_goals simp [pick₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  apply Vc.vc_body [⟨1, "x"⟩, ⟨2, "y"⟩] [] [⟨0, "b"⟩]
+    (fun r₄ : Int => (r₄ = x₁))
+    [(⟨3, "pick"⟩, none)] [none] []
+    (.allTmp (.and (.imp (.not (.eq (.var ⟨0, "b"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨1, "x"⟩))) (.imp (.not (.not (.eq (.var ⟨0, "b"⟩) (.lit 0)))) (.eq (.tmp 0) (.var ⟨2, "y"⟩)))) (.app 0 [(.int (.tmp 0))]))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro b₀_b (.intro x₁ (.intro y₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
+  kernel_show (let b₀ : Int := (if b₀_b then 1 else 0); (∀ t0 : Int, (((¬ (b₀ = (0 : Int))) → (t0 = x₁)) ∧ ((¬ (¬ (b₀ = (0 : Int)))) → (t0 = y₂))) → ((t0 = x₁))))
+  all_goals cases b₀_b
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
@@ -52,10 +59,17 @@ def negate₆_fn : RecFun where
 
 /-- The proof obligation of `negate`. If the proof fails, write one by hand. -/
 theorem negate₆_body : negate₆_fn.BodyOk .none [negate₆_fn, pick₃_fn] := by
-  intro va μ ⟨b₅, hva, hpre⟩
+  intro va μ ⟨b₅_b, hva, hpre⟩
   subst hva
-  cases b₅
-  all_goals simp [negate₆_fn, pick₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  apply Vc.vc_body_bool [] [] [⟨5, "b"⟩]
+    (fun r₇ : Bool => ((r₇ = true) ↔ (¬ (b₅_b = true))))
+    [(⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none] []
+    (.allTmp (.and (.imp (.not (.eq (.var ⟨5, "b"⟩) (.lit 0))) (.iff (.not (.eq (.tmp 0) (.lit 0))) .ff)) (.imp (.not (.not (.eq (.var ⟨5, "b"⟩) (.lit 0)))) (.not (.eq (.tmp 0) (.lit 0))))) (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.app 0 [(.int (.lit 0))]))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro b₅_b (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (let b₅ : Int := (if b₅_b then 1 else 0); (∀ t0 : Int, (((¬ (b₅ = (0 : Int))) → ((¬ (t0 = (0 : Int))) ↔ False)) ∧ ((¬ (¬ (b₅ = (0 : Int)))) → (¬ (t0 = (0 : Int))))) → (((¬ (t0 = (0 : Int))) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ (¬ (b₅_b = true))))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ (¬ (b₅_b = true))))))))
+  all_goals cases b₅_b
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `negate` meets its contract: every call of `negate` on arguments that satisfy
@@ -80,11 +94,17 @@ def is_empty₁₁_fn : RecFun where
 
 /-- The proof obligation of `is_empty`. If the proof fails, write one by hand. -/
 theorem is_empty₁₁_body : is_empty₁₁_fn.BodyOk .none [is_empty₁₁_fn, negate₆_fn, pick₃_fn] := by
-  intro va μ ⟨l₈, hva, hpre⟩
-  subst hva
-  cases va
-  all_goals simp [is_empty₁₁_fn, negate₆_fn, pick₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
-  all_goals split_lists
+  intro va μ ⟨l₈, hva, hl, hpre⟩
+  subst va
+  apply Vc.vc_body_bool [] [⟨8, "l"⟩] []
+    (fun r₁₂ : Bool => ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0)))
+    [(⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none] []
+    (.and (.isList (.var ⟨8, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.veq (.var ⟨8, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.allTmp (.and (.imp (.veq (.var ⟨8, "l"⟩) .nil) (.not (.eq (.tmp 2) (.lit 0)))) (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.iff (.not (.eq (.tmp 2) (.lit 0))) .ff))) (.and (.imp (.not (.eq (.tmp 2) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 2) (.lit 0)))) (.app 0 [(.int (.lit 0))])))))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro l₈ (.intro r (⟨rfl, hl, rfl, h⟩)))
+  kernel_show (((Value.isProperList l₈ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₈ = Value.nil)) → (l₈ = (Value.cons t0 t1))) → (∀ t2 : Int, (((l₈ = Value.nil) → (¬ (t2 = (0 : Int)))) ∧ ((¬ (l₈ = Value.nil)) → ((¬ (t2 = (0 : Int))) ↔ False))) → (((¬ (t2 = (0 : Int))) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ ((Diva.Value.length l₈) = 0)))) ∧ ((¬ (¬ (t2 = (0 : Int)))) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ ((Diva.Value.length l₈) = 0))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
+  all_goals split_omega
 
 /-- `is_empty` meets its contract: every call of `is_empty` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
@@ -110,14 +130,14 @@ def at_least_two₁₈_fn : RecFun where
 theorem at_least_two₁₈_body : at_least_two₁₈_fn.BodyOk .none [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn] := by
   intro va μ ⟨l₁₃, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body [] [⟨13, "l"⟩]
+  apply Vc.vc_body [] [⟨13, "l"⟩] []
     (fun r₁₉ : Int => (r₁₉ = 2))
     [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none, none] []
     (.and (.isList (.var ⟨13, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.veq (.var ⟨13, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.isList (.tmp 1))) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.allTmp (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2))))) (.allTmp (.and (.imp (.veq (.var ⟨13, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.app 0 [(.int (.tmp 5))])))))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₁₃ (.intro r (⟨rfl, hl, rfl, h⟩)))
-  kernel_show ((Value.isProperList l₁₃ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₃ = Value.nil)) → (l₁₃ = (Value.cons t0 t1))) → (((¬ (l₁₃ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₃ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → (∀ t4 : Int, ((¬ (l₁₃ = Value.nil)) → (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int))))) → (∀ t5 : Int, (((l₁₃ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₁₃ = Value.nil)) → (t5 = t4))) → ((t5 = 2))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((Value.isProperList l₁₃ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₃ = Value.nil)) → (l₁₃ = (Value.cons t0 t1))) → (((¬ (l₁₃ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₃ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → (∀ t4 : Int, ((¬ (l₁₃ = Value.nil)) → (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int))))) → (∀ t5 : Int, (((l₁₃ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₁₃ = Value.nil)) → (t5 = t4))) → ((t5 = 2)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `at_least_two` meets its contract: every call of `at_least_two` on arguments that satisfy

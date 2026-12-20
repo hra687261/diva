@@ -25,14 +25,14 @@ def abs₂_fn : RecFun where
 theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
     [(⟨2, "abs"⟩, none)] [none] []
     (.allTmp (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.allTmp (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.not (.eq (.tmp 1) (.lit 0)))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 2) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 2) (.var ⟨0, "x"⟩)))) (.app 0 [(.int (.tmp 2))])))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (∀ t1 : Int, ((x₀ < (0 : Int)) → ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((x₀ < (0 : Int)) → (¬ (t1 = (0 : Int)))) ∧ (∀ t2 : Int, (((x₀ < (0 : Int)) → (t2 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t2 = x₀))) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = x₀) ∨ (t2 = (0 - x₀)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (∀ t1 : Int, ((x₀ < (0 : Int)) → ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False)))) → (((x₀ < (0 : Int)) → (¬ (t1 = (0 : Int)))) ∧ (∀ t2 : Int, (((x₀ < (0 : Int)) → (t2 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t2 = x₀))) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = x₀) ∨ (t2 = (0 - x₀))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -85,14 +85,14 @@ theorem abs₂_link : abs₂_ispec.Link abs₂_fn.spec := by
 theorem dist₇_body : dist₇_fn.BodyOk .none [dist₇_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] []
+  apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] []
     (fun r₈ : Int => ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
     [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [none, some abs₂_ispec] []
     (.allTmp (.eq (.tmp 0) (.sub (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.allTmp (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_link, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_link, trivial⟩) trivial
     (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (∀ t0 : Int, (t0 = (a₄ - b₅)) → (∀ t1 : Int, ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 > (0 - 10000))) ∧ (∀ t2 : Int, (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = t0) ∨ (t2 = (0 - t0))))) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = (a₄ - b₅)) ∨ (t2 = (b₅ - a₄))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (a₄ - b₅)) → (∀ t1 : Int, ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 > (0 - 10000))) ∧ (∀ t2 : Int, (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = t0) ∨ (t2 = (0 - t0))))) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((t2 ≥ 0) ∧ ((t2 = (a₄ - b₅)) ∨ (t2 = (b₅ - a₄)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -116,11 +116,44 @@ def close₁₂_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int) (r₁₃ : Bool), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ res = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))
       | _, _, _, _ => False }
 
+/-- The contract of `dist` on integers and lists, for the calls in the proofs by `vc`. -/
+def dist₇_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₄, .int b₅] => ((-4611686018427387904) ≤ a₄) ∧ (a₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₅) ∧ (b₅ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))
+    | _ => False
+  post := fun
+    | [.int a₄, .int b₅, .int r₈] => ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
+    | _ => False
+
+/-- `dist₇_ispec` says what the contract of `dist` says. -/
+theorem dist₇_link : dist₇_ispec.Link dist₇_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [dist₇_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [dist₇_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of `close`. If the proof fails, write one by hand. -/
 theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_fn, abs₂_fn] := by
   intro va0 va1 va2 μ ⟨a₉, b₁₀, d₁₁, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_bool [⟨9, "a"⟩, ⟨10, "b"⟩, ⟨11, "d"⟩] [] []
+    (fun r₁₃ : Bool => ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))
+    [(⟨12, "close"⟩, none), (⟨7, "dist"⟩, some 2), (⟨2, "abs"⟩, none)] [none, some dist₇_ispec, none] []
+    (.and (.app 3 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩)), (.int (.tmp 0))]) (.and (.imp (.le (.tmp 0) (.var ⟨11, "d"⟩)) (.app 0 [(.int (.lit 1))])) (.imp (.not (.le (.tmp 0) (.var ⟨11, "d"⟩))) (.app 0 [(.int (.lit 0))])))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, dist₇_link, trivial, trivial⟩) trivial
+    (fun r _ h => .intro a₉ (.intro b₁₀ (.intro d₁₁ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
+  kernel_show (((((-4611686018427387904) ≤ a₉) ∧ (a₉ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₀) ∧ (b₁₀ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ ((t0 ≥ 0) ∧ ((t0 = (a₉ - b₁₀)) ∨ (t0 = (b₁₀ - a₉))))) → (((t0 ≤ d₁₁) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))) ∧ ((¬ (t0 ≤ d₁₁)) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy

@@ -29,14 +29,14 @@ def clamp₇_fn : RecFun where
 theorem clamp₇_body : clamp₇_fn.BodyOk .none [clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₄, lo₅, hi₆, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body [⟨4, "x"⟩, ⟨5, "lo"⟩, ⟨6, "hi"⟩] []
+  apply Vc.vc_body [⟨4, "x"⟩, ⟨5, "lo"⟩, ⟨6, "hi"⟩] [] []
     (fun r₈ : Int => ((lo₅ ≤ r₈) ∧ (r₈ ≤ hi₆)))
     [(⟨7, "clamp"⟩, none)] [none] []
     (.allTmp (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.and (.imp (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩)) (.eq (.tmp 0) (.var ⟨6, "hi"⟩))) (.imp (.not (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩))) (.eq (.tmp 0) (.var ⟨4, "x"⟩))))) (.allTmp (.and (.imp (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩)) (.eq (.tmp 1) (.var ⟨5, "lo"⟩))) (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro lo₅ (.intro hi₆ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
-  kernel_show (∀ t0 : Int, ((¬ (x₄ < lo₅)) → (((hi₆ < x₄) → (t0 = hi₆)) ∧ ((¬ (hi₆ < x₄)) → (t0 = x₄)))) → (∀ t1 : Int, (((x₄ < lo₅) → (t1 = lo₅)) ∧ ((¬ (x₄ < lo₅)) → (t1 = t0))) → (((lo₅ ≤ t1) ∧ (t1 ≤ hi₆)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (x₄ < lo₅)) → (((hi₆ < x₄) → (t0 = hi₆)) ∧ ((¬ (hi₆ < x₄)) → (t0 = x₄)))) → (∀ t1 : Int, (((x₄ < lo₅) → (t1 = lo₅)) ∧ ((¬ (x₄ < lo₅)) → (t1 = t0))) → (((lo₅ ≤ t1) ∧ (t1 ≤ hi₆))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp` meets its contract: every call of `clamp` on arguments that satisfy
@@ -67,7 +67,14 @@ def clamp_equiv₁₃_fn : RecFun where
 theorem clamp_equiv₁₃_body : clamp_equiv₁₃_fn.BodyOk .none [clamp_equiv₁₃_fn, clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_equiv₁₃_fn, twice₁₁_val, clamp₇_fn, clamp₃_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_bool [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
+    (fun r₁₂ : Bool => (r₁₂ = true))
+    [(⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none] []
+    (.allTmp (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.allTmp (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.allTmp (.eq (.tmp 2) (.var ⟨0, "x"⟩)) (.allTmp (.eq (.tmp 3) (.var ⟨1, "lo"⟩)) (.allTmp (.eq (.tmp 4) (.var ⟨2, "hi"⟩)) (.allTmp (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 5) (.tmp 2))))) (.allTmp (.and (.imp (.lt (.tmp 2) (.tmp 3)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.eq (.tmp 6) (.tmp 5)))) (.and (.imp (.eq (.tmp 1) (.tmp 6)) (.app 0 [(.int (.lit 1))])) (.imp (.not (.eq (.tmp 1) (.tmp 6))) (.app 0 [(.int (.lit 0))]))))))))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
+  kernel_show ((∀ t0 : Int, ((¬ (hi₂ < x₀)) → (((x₀ < lo₁) → (t0 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t0 = x₀)))) → (∀ t1 : Int, (((hi₂ < x₀) → (t1 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t1 = t0))) → (∀ t2 : Int, (t2 = x₀) → (∀ t3 : Int, (t3 = lo₁) → (∀ t4 : Int, (t4 = hi₂) → (∀ t5 : Int, ((¬ (t2 < t3)) → (((t4 < t2) → (t5 = t4)) ∧ ((¬ (t4 < t2)) → (t5 = t2)))) → (∀ t6 : Int, (((t2 < t3) → (t6 = t3)) ∧ ((¬ (t2 < t3)) → (t6 = t5))) → (((t1 = t6) → (((decide ((1 : Int) ≠ 0)) = true))) ∧ ((¬ (t1 = t6)) → (((decide ((0 : Int) ≠ 0)) = true))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_equiv` meets its contract: every call of `clamp_equiv` on arguments that satisfy
@@ -95,7 +102,14 @@ def clamp_requires_a_b₁₄_fn : RecFun where
 theorem clamp_requires_a_b₁₄_body : clamp_requires_a_b₁₄_fn.BodyOk .none [clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, twice₁₁_val, clamp₇_fn, clamp₃_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
+    ((lo₁ ≤ hi₂))
+    [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none] []
+    (.app 0 [(.int (.lit 0))])
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show (((lo₁ ≤ hi₂)))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_a_b` meets its contract: every call of `clamp_requires_a_b` on arguments that satisfy
@@ -123,7 +137,14 @@ def clamp_requires_b_a₁₅_fn : RecFun where
 theorem clamp_requires_b_a₁₅_body : clamp_requires_b_a₁₅_fn.BodyOk .none [clamp_requires_b_a₁₅_fn, clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  simp [clamp_requires_b_a₁₅_fn, clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, twice₁₁_val, clamp₇_fn, clamp₃_val, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
+    (True)
+    [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none, none] []
+    (.app 0 [(.int (.lit 0))])
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show ((True))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `clamp_requires_b_a` meets its contract: every call of `clamp_requires_b_a` on arguments that satisfy

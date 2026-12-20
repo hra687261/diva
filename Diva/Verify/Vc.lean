@@ -3562,10 +3562,11 @@ theorem vcInt_sound {S : Contracts} {locals : List (Var × Nat × List Var)} {Γ
 
 /-! ## The body of a function on integers and lists -/
 
-/-- The integer that the name `x` holds in `ρ`, or `0`. -/
+/-- The integer that the name `x` holds in `ρ`, or `0`. A boolean is `1` or `0`. -/
 def intOf (ρ : Diva.Env) (x : Var) : Int :=
   match ρ.lookup x with
   | some (.int n) => n
+  | some (.bool b) => if b then 1 else 0
   | _ => 0
 
 /-- The name `x` holds an integer in `ρ`. -/
@@ -3574,16 +3575,25 @@ def holdsInt (ρ : Diva.Env) (x : Var) : Bool :=
   | some (.int _) => true
   | _ => false
 
+/-- The name `x` holds a boolean in `ρ`. -/
+def holdsBool (ρ : Diva.Env) (x : Var) : Bool :=
+  match ρ.lookup x with
+  | some (.bool _) => true
+  | _ => false
+
 /-- The name `x` holds a value in `ρ`. -/
 def holdsVal (ρ : Diva.Env) (x : Var) : Bool := (ρ.lookup x).isSome
 
 /-- The value that the name `x` holds in `ρ`, or `()`. -/
 def valOf (ρ : Diva.Env) (x : Var) : Value := (ρ.lookup x).getD .unit
 
-/-- The parameters: the integers `xs`, then the lists `ls`. Each one is its own name in the
-    formula. -/
-def params (xs ls : List Var) : List (Var × SVal) :=
-  xs.map (fun x => (x, .int (.var x))) ++ ls.map fun l => (l, .val (.var l))
+/-- The boolean parameter `b` in a formula: its integer isn't `0`. -/
+def boolVar (b : Var) : Formula := .not (.eq (.var b) (.lit 0))
+
+/-- The parameters: the integers `xs`, the lists `ls`, then the booleans `bs`. -/
+def params (xs ls : List Var) (bs : List Var := []) : List (Var × SVal) :=
+  xs.map (fun x => (x, .int (.var x))) ++ ls.map (fun l => (l, .val (.var l))) ++
+    bs.map fun b => (b, .bool (boolVar b))
 
 /-- The contract of a function with an integer result. `pre` is on the arguments, `post`
     on the arguments then the result. -/
@@ -3620,12 +3630,11 @@ def bodyEnv (ρ : Diva.Env) (μ : Store) (post : Int → Prop) (specs : List (Op
     | 0, _ => False
     | k + 1, ns => specPred specs k ns
 
-/-- A name of the lists `ls` of `params` is in `ls`, and stands for itself. -/
-theorem lookup_lists {x : Var} {s : SVal} :
-    ∀ {ls : List Var}, (ls.map fun l => (l, SVal.val (.var l))).lookup x = some s →
-      x ∈ ls ∧ s = .val (.var x)
+/-- A name that `ys.map (·, f ·)` finds is in `ys`, and stands for `f` of it. -/
+theorem lookup_map {f : Var → SVal} {x : Var} {s : SVal} :
+    ∀ {ys : List Var}, (ys.map fun y => (y, f y)).lookup x = some s → x ∈ ys ∧ s = f x
   | [], h => by simp at h
-  | y :: ls, h => by
+  | y :: ys, h => by
     simp only [List.map_cons, List.lookup] at h
     split at h
     case h_1 hxy =>
@@ -3634,33 +3643,36 @@ theorem lookup_lists {x : Var} {s : SVal} :
       subst hyx
       exact ⟨List.mem_cons_self .., rfl⟩
     case h_2 =>
-      obtain ⟨hx, hs⟩ := lookup_lists h
+      obtain ⟨hx, hs⟩ := lookup_map h
       exact ⟨List.mem_cons_of_mem _ hx, hs⟩
 
-/-- A name of `params xs ls` is in `xs` and stands for its integer, or is in `ls` and
-    stands for its value. -/
-theorem lookup_params {x : Var} {s : SVal} {ls : List Var} :
-    ∀ {xs : List Var}, (params xs ls).lookup x = some s →
-      (x ∈ xs ∧ s = .int (.var x)) ∨ (x ∈ ls ∧ s = .val (.var x))
-  | [], h => .inr (lookup_lists (by simpa [params] using h))
-  | y :: xs, h => by
-    simp only [params, List.map_cons, List.cons_append, List.lookup] at h
+/-- A name that `a ++ b` finds is found by `a` or by `b`. -/
+theorem lookup_append_some {b : List (Var × SVal)} {x : Var} {s : SVal} :
+    ∀ {a : List (Var × SVal)}, (a ++ b).lookup x = some s → a.lookup x = some s ∨ b.lookup x = some s
+  | [], h => .inr h
+  | (y, v) :: a, h => by
+    simp only [List.cons_append, List.lookup] at h ⊢
     split at h
-    case h_1 hxy =>
-      cases h
-      have hyx : x = y := beq_iff_eq.mp hxy
-      subst hyx
-      exact .inl ⟨List.mem_cons_self .., rfl⟩
-    case h_2 =>
-      rcases lookup_params (xs := xs) h with ⟨hx, hs⟩ | hl
-      · exact .inl ⟨List.mem_cons_of_mem _ hx, hs⟩
-      · exact .inr hl
+    case h_1 => exact .inl h
+    case h_2 => exact lookup_append_some h
+
+/-- A name of `params xs ls bs` stands for its integer, its value or its boolean. -/
+theorem lookup_params {x : Var} {s : SVal} {xs ls bs : List Var}
+    (h : (params xs ls bs).lookup x = some s) :
+    (x ∈ xs ∧ s = .int (.var x)) ∨ (x ∈ ls ∧ s = .val (.var x)) ∨
+      (x ∈ bs ∧ s = .bool (boolVar x)) := by
+  rcases lookup_append_some h with h | h
+  · rcases lookup_append_some h with h | h
+    · exact .inl (lookup_map h)
+    · exact .inr (.inl (lookup_map h))
+  · exact .inr (.inr (lookup_map h))
 
 theorem agree_params {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
-    {xs ls : List Var} (hx : xs.all (holdsInt ρ) = true) (hl : ls.all (holdsVal ρ) = true) :
-    Agree (params xs ls) ρ (bodyEnv ρ μ post specs) := by
+    {xs ls bs : List Var} (hx : xs.all (holdsInt ρ) = true) (hl : ls.all (holdsVal ρ) = true)
+    (hb : bs.all (holdsBool ρ) = true) :
+    Agree (params xs ls bs) ρ (bodyEnv ρ μ post specs) := by
   intro x s h
-  rcases lookup_params h with ⟨hmem, rfl⟩ | ⟨hmem, rfl⟩
+  rcases lookup_params h with ⟨hmem, rfl⟩ | ⟨hmem, rfl⟩ | ⟨hmem, rfl⟩
   · have hint := List.all_eq_true.mp hx x hmem
     simp only [holdsInt] at hint
     split at hint
@@ -3671,13 +3683,21 @@ theorem agree_params {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option
     simp only [holdsVal, Option.isSome_iff_exists] at hval
     obtain ⟨v, hv⟩ := hval
     exact ⟨v, hv, by simp [SVal.Is, VTerm.denote, bodyEnv, valOf, hv]⟩
+  · have hbool := List.all_eq_true.mp hb x hmem
+    simp only [holdsBool] at hbool
+    split at hbool
+    case h_1 b hv =>
+      refine ⟨.bool b, hv, b, rfl, ?_⟩
+      cases b <;> simp [boolVar, Formula.denote, Term.denote, bodyEnv, intOf, hv]
+    case h_2 => cases hbool
 
-theorem sbelow_params (xs ls : List Var) : SBelow 0 (params xs ls) := by
+theorem sbelow_params (xs ls bs : List Var) : SBelow 0 (params xs ls bs) := by
   intro p hp
   simp only [params, List.mem_append, List.mem_map] at hp
-  rcases hp with ⟨x, _, rfl⟩ | ⟨x, _, rfl⟩
+  rcases hp with (⟨x, _, rfl⟩ | ⟨x, _, rfl⟩) | ⟨x, _, rfl⟩
   · trivial
   · trivial
+  · simp [SVal.Below, boolVar, Formula.Below, Term.Below]
 
 /-- The predicates of a contract `s` of `specs`, in `bodyEnv`. -/
 theorem bodyEnv_preds {ρ : Diva.Env} {post : Int → Prop} {specs : List (Option IntSpec)}
@@ -3821,23 +3841,75 @@ theorem localsOk_bodyEnv {S : Contracts} {ρ : Diva.Env} {post : Int → Prop}
     `locals` gives the functions that `e` defines by `let rec`, and their contracts in
     `specs`. `diva prove` gives `f` written out, and `hf` lets the kernel compute it once. -/
 theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
-    {μ : Store} (xs ls : List Var) (post : Int → Prop)
+    {μ : Store} (xs ls bs : List Var) (post : Int → Prop)
     (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
     (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vcInt locals (topFuns 0 fs) (params xs ls) 0 e) = f)
-    (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true) (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs)
+    (hf : simplify (vcInt locals (topFuns 0 fs) (params xs ls bs) 0 e) = f)
+    (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
+    (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs)
     (hl : LocalSpecsOk S specs locals)
     (hK : ∀ r μ', post r → K (.val (.int r)) μ')
     (h : f.denote (bodyEnv ρ μ post specs)) : wp S Γ e K ρ μ := by
   subst hf
   apply vcInt_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
-    (localsOk_bodyEnv hl) rfl (agree_params hx hv) (sbelow_params xs ls) rfl
+    (localsOk_bodyEnv hl) rfl (agree_params hx hv hb) (sbelow_params xs ls bs) rfl
   intro ns s c μ' hq hc
   cases s
   case int t =>
     obtain ⟨v, rfl, rfl⟩ := hc
     exact hK _ μ' hq
   case bool => exact hq.elim
+  case val => exact hq.elim
+  case unit => exact hq.elim
+  case fn => exact hq.elim
+  case never => exact hq.elim
+
+/-- `vc_body` for a function whose result `post` doesn't name, such as a `void` function. -/
+theorem vc_body_unit {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
+    {μ : Store} (xs ls bs : List Var) (post : Prop)
+    (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
+    (locals : List (Var × Nat × List Var)) (f : Formula)
+    (hf : simplify (vc locals (topFuns 0 fs) (params xs ls bs) 0 e
+      (fun _ => .app 0 [.int (.lit 0)])) = f)
+    (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
+    (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs)
+    (hs : SpecsOk Γ specs) (hl : LocalSpecsOk S specs locals) (hK : ∀ c μ', post → K c μ')
+    (h : f.denote (bodyEnv ρ μ (fun _ => post) specs)) : wp S Γ e K ρ μ := by
+  subst hf
+  exact vc_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
+    (localsOk_bodyEnv hl) rfl (agree_params hx hv hb) (sbelow_params xs ls bs) rfl
+    fun _ _ c μ' hq _ => hK c μ' hq
+
+/-- The postcondition on a boolean result: the predicate `0` holds on `1` or `0`. -/
+def boolPost : SVal → Formula
+  | .bool p => .and (.imp p (.app 0 [.int (.lit 1)])) (.imp (.not p) (.app 0 [.int (.lit 0)]))
+  | _ => .ff
+
+/-- `vc_body` for a function with a boolean result. -/
+theorem vc_body_bool {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
+    {μ : Store} (xs ls bs : List Var) (post : Bool → Prop)
+    (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
+    (locals : List (Var × Nat × List Var)) (f : Formula)
+    (hf : simplify (vc locals (topFuns 0 fs) (params xs ls bs) 0 e boolPost) = f)
+    (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
+    (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs)
+    (hs : SpecsOk Γ specs) (hl : LocalSpecsOk S specs locals)
+    (hK : ∀ b μ', post b → K (.val (.bool b)) μ')
+    (h : f.denote (bodyEnv ρ μ (fun r => post (decide (r ≠ 0))) specs)) : wp S Γ e K ρ μ := by
+  subst hf
+  apply vc_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
+    (localsOk_bodyEnv hl) rfl (agree_params hx hv hb) (sbelow_params xs ls bs) rfl
+  intro ns s c μ' hq hc
+  cases s
+  case bool p =>
+    obtain ⟨v, rfl, b, rfl, hpb⟩ := hc
+    simp only [boolPost, Formula.denote] at hq
+    cases b
+    case true => simpa using hK true μ' (by simpa [bodyEnv, Formula.Env.pushAll, VTerm.denote, Term.denote] using hq.1 (hpb.mp rfl))
+    case false =>
+      have hnp : ¬ p.denote (Formula.Env.pushAll _ ns) := fun hp => by simpa using hpb.mpr hp
+      simpa using hK false μ' (by simpa [bodyEnv, Formula.Env.pushAll, VTerm.denote, Term.denote] using hq.2 hnp)
+  case int => exact hq.elim
   case val => exact hq.elim
   case unit => exact hq.elim
   case fn => exact hq.elim
@@ -3851,7 +3923,7 @@ theorem vc_top {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : D
     (h : f.denote (bodyEnv ρ μ (fun _ => True) specs)) : wp S Γ e K ρ μ := by
   subst hf
   exact vc_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
-    (localsOk_bodyEnv (locals := []) trivial) rfl (agree_params (xs := []) (ls := []) rfl rfl)
-    (sbelow_params [] []) rfl fun _ _ c μ' _ _ => hK c μ'
+    (localsOk_bodyEnv (locals := []) trivial) rfl (agree_params (xs := []) (ls := []) (bs := []) rfl rfl rfl)
+    (sbelow_params [] [] []) rfl fun _ _ c μ' _ _ => hK c μ'
 
 end Diva.Vc

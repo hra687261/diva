@@ -24,11 +24,18 @@ def both₂_fn : RecFun where
 
 /-- The proof obligation of `both`. If the proof fails, write one by hand. -/
 theorem both₂_body : both₂_fn.BodyOk .none [both₂_fn] := by
-  intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
+  intro va0 va1 μ ⟨a₀_b, b₁_b, hva0, hva1, hpre⟩
   subst hva0 hva1
-  cases a₀
-  cases b₁
-  all_goals simp [both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
+  apply Vc.vc_body_bool [] [] [⟨0, "a"⟩, ⟨1, "b"⟩]
+    (fun r₃ : Bool => ((r₃ = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))
+    [(⟨2, "both"⟩, none)] [none] []
+    (.allTmp (.and (.imp (.not (.eq (.var ⟨0, "a"⟩) (.lit 0))) (.iff (.not (.eq (.tmp 0) (.lit 0))) (.not (.eq (.var ⟨1, "b"⟩) (.lit 0))))) (.imp (.not (.not (.eq (.var ⟨0, "a"⟩) (.lit 0)))) (.iff (.not (.eq (.tmp 0) (.lit 0))) .ff))) (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.app 0 [(.int (.lit 0))]))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (fun r _ h => .intro a₀_b (.intro b₁_b (.intro r (⟨rfl, rfl, rfl, h⟩))))
+  kernel_show (let a₀ : Int := (if a₀_b then 1 else 0); let b₁ : Int := (if b₁_b then 1 else 0); (∀ t0 : Int, (((¬ (a₀ = (0 : Int))) → ((¬ (t0 = (0 : Int))) ↔ (¬ (b₁ = (0 : Int))))) ∧ ((¬ (¬ (a₀ = (0 : Int)))) → ((¬ (t0 = (0 : Int))) ↔ False))) → (((¬ (t0 = (0 : Int))) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))))))
+  all_goals cases a₀_b
+  all_goals cases b₁_b
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `both` meets its contract: every call of `both` on arguments that satisfy
@@ -81,14 +88,14 @@ theorem length₄_link : length₄_ispec.Link length₄_fn.spec := by
 theorem length₄_body : length₄_fn.BodyOk .none [length₄_fn, both₂_fn] := by
   intro va μ ⟨l₅, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body [] [⟨5, "l"⟩]
+  apply Vc.vc_body [] [⟨5, "l"⟩] []
     (fun r₉ : Int => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅)))
     [(⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [some length₄_ispec, none] []
     (.and (.isList (.var ⟨5, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.veq (.var ⟨5, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.app 1 [(.tmp 1)])) (.allTmp (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.app 2 [(.tmp 1), (.int (.tmp 2))])) (.allTmp (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 3) (.add (.lit 1) (.tmp 2)))) (.allTmp (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 3)) (.iff (.not (.eq (.tmp 4) (.lit 0))) (.le (.tmp 3) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 3))) (.iff (.not (.eq (.tmp 4) (.lit 0))) .ff)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.not (.eq (.tmp 4) (.lit 0)))) (.allTmp (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 3)))) (.app 0 [(.int (.tmp 5))]))))))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨length₄_link, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨length₄_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₅ (.intro r (⟨rfl, hl, rfl, h⟩)))
-  kernel_show ((Value.isProperList l₅ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₅ = Value.nil)) → (l₅ = (Value.cons t0 t1))) → (((¬ (l₅ = Value.nil)) → ((t1.isProperList = true) ∧ ((Diva.Value.length t1) ≤ 100))) ∧ (∀ t2 : Int, ((¬ (l₅ = Value.nil)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ (t2 = (Diva.Value.length t1)))) → (∀ t3 : Int, ((¬ (l₅ = Value.nil)) → (t3 = ((1 : Int) + t2))) → (∀ t4 : Int, ((¬ (l₅ = Value.nil)) → ((((-4611686018427387904 : Int) ≤ t3) → ((¬ (t4 = (0 : Int))) ↔ (t3 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t3)) → ((¬ (t4 = (0 : Int))) ↔ False)))) → (((¬ (l₅ = Value.nil)) → (¬ (t4 = (0 : Int)))) ∧ (∀ t5 : Int, (((l₅ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₅ = Value.nil)) → (t5 = t3))) → (((-4611686018427387904) ≤ t5) ∧ (t5 ≤ 4611686018427387903) ∧ (t5 = (Diva.Value.length l₅))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((Value.isProperList l₅ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₅ = Value.nil)) → (l₅ = (Value.cons t0 t1))) → (((¬ (l₅ = Value.nil)) → ((t1.isProperList = true) ∧ ((Diva.Value.length t1) ≤ 100))) ∧ (∀ t2 : Int, ((¬ (l₅ = Value.nil)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ (t2 = (Diva.Value.length t1)))) → (∀ t3 : Int, ((¬ (l₅ = Value.nil)) → (t3 = ((1 : Int) + t2))) → (∀ t4 : Int, ((¬ (l₅ = Value.nil)) → ((((-4611686018427387904 : Int) ≤ t3) → ((¬ (t4 = (0 : Int))) ↔ (t3 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t3)) → ((¬ (t4 = (0 : Int))) ↔ False)))) → (((¬ (l₅ = Value.nil)) → (¬ (t4 = (0 : Int)))) ∧ (∀ t5 : Int, (((l₅ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₅ = Value.nil)) → (t5 = t3))) → (((-4611686018427387904) ≤ t5) ∧ (t5 ≤ 4611686018427387903) ∧ (t5 = (Diva.Value.length l₅)))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `length` meets its contract: every call of `length` on arguments that satisfy
@@ -113,11 +120,17 @@ def has_two₁₅_fn : RecFun where
 
 /-- The proof obligation of `has_two`. If the proof fails, write one by hand. -/
 theorem has_two₁₅_body : has_two₁₅_fn.BodyOk .none [has_two₁₅_fn, length₄_fn, both₂_fn] := by
-  intro va μ ⟨l₁₀, hva, hpre⟩
-  subst hva
-  cases va
-  all_goals simp [has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at *
-  all_goals split_lists
+  intro va μ ⟨l₁₀, hva, hl, hpre⟩
+  subst va
+  apply Vc.vc_body_bool [] [⟨10, "l"⟩] []
+    (fun r₁₆ : Bool => ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2)))
+    [(⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [none, none, none] []
+    (.and (.isList (.var ⟨10, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.veq (.var ⟨10, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.isList (.tmp 1))) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.allTmp (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.and (.imp (.veq (.tmp 1) .nil) (.iff (.not (.eq (.tmp 4) (.lit 0))) .ff)) (.imp (.not (.veq (.tmp 1) .nil)) (.not (.eq (.tmp 4) (.lit 0)))))) (.allTmp (.and (.imp (.veq (.var ⟨10, "l"⟩) .nil) (.iff (.not (.eq (.tmp 5) (.lit 0))) .ff)) (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.iff (.not (.eq (.tmp 5) (.lit 0))) (.not (.eq (.tmp 4) (.lit 0)))))) (.and (.imp (.not (.eq (.tmp 5) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 5) (.lit 0)))) (.app 0 [(.int (.lit 0))])))))))))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro l₁₀ (.intro r (⟨rfl, hl, rfl, h⟩)))
+  kernel_show (((Value.isProperList l₁₀ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₀ = Value.nil)) → (l₁₀ = (Value.cons t0 t1))) → (((¬ (l₁₀ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₀ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → (∀ t4 : Int, ((¬ (l₁₀ = Value.nil)) → (((t1 = Value.nil) → ((¬ (t4 = (0 : Int))) ↔ False)) ∧ ((¬ (t1 = Value.nil)) → (¬ (t4 = (0 : Int)))))) → (∀ t5 : Int, (((l₁₀ = Value.nil) → ((¬ (t5 = (0 : Int))) ↔ False)) ∧ ((¬ (l₁₀ = Value.nil)) → ((¬ (t5 = (0 : Int))) ↔ (¬ (t4 = (0 : Int)))))) → (((¬ (t5 = (0 : Int))) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ ((Diva.Value.length l₁₀) ≥ 2)))) ∧ ((¬ (¬ (t5 = (0 : Int)))) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ ((Diva.Value.length l₁₀) ≥ 2))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
+  all_goals split_omega
 
 /-- `has_two` meets its contract: every call of `has_two` on arguments that satisfy
     `requires` gives a result that satisfies `ensures`. -/
@@ -143,14 +156,14 @@ def size₁₈_fn : RecFun where
 theorem size₁₈_body : size₁₈_fn.BodyOk .none [size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] := by
   intro va μ ⟨l₁₇, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body [] [⟨17, "l"⟩]
+  apply Vc.vc_body [] [⟨17, "l"⟩] []
     (fun r₁₉ : Int => ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇)))
     [(⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [none, none, some length₄_ispec, none] []
     (.and (.app 5 [(.var ⟨17, "l"⟩)]) (.allTmp (.app 6 [(.var ⟨17, "l"⟩), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, length₄_link, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, length₄_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₁₇ (.intro r (⟨rfl, hl, rfl, h⟩)))
-  kernel_show (((l₁₇.isProperList = true) ∧ ((Diva.Value.length l₁₇) ≤ 100)) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (Diva.Value.length l₁₇))) → (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (Diva.Value.length l₁₇)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((l₁₇.isProperList = true) ∧ ((Diva.Value.length l₁₇) ≤ 100)) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (Diva.Value.length l₁₇))) → (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (Diva.Value.length l₁₇))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `size` meets its contract: every call of `size` on arguments that satisfy
@@ -203,14 +216,14 @@ theorem count_pos₂₀_link : count_pos₂₀_ispec.Link count_pos₂₀_fn.spe
 theorem count_pos₂₀_body : count_pos₂₀_fn.BodyOk .none [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] := by
   intro va μ ⟨l₂₁, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body [] [⟨21, "l"⟩]
+  apply Vc.vc_body [] [⟨21, "l"⟩] []
     (fun r₂₇ : Int => ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))
     [(⟨20, "count_pos"⟩, some 1), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [some count_pos₂₀_ispec, none, none, none, none] []
     (.and (.isList (.var ⟨21, "l"⟩)) (.allVal .tt (.allVal (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.var ⟨21, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.app 1 [(.tmp 1)])) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.app 2 [(.tmp 1), (.int (.tmp 2))])) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 3) (.tmp 2))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.isInt (.tmp 0))) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.tmp 0) (.int (.tmp 4)))) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.imp (.lt (.lit 0) (.tmp 4)) (.eq (.tmp 5) (.lit 1))) (.imp (.not (.lt (.lit 0) (.tmp 4))) (.eq (.tmp 5) (.lit 0))))) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 6) (.tmp 5))) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 7) (.add (.tmp 6) (.tmp 3)))) (.allTmp (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 7)) (.iff (.not (.eq (.tmp 8) (.lit 0))) (.le (.tmp 7) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 7))) (.iff (.not (.eq (.tmp 8) (.lit 0))) .ff)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.not (.eq (.tmp 8) (.lit 0)))) (.allTmp (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.eq (.tmp 9) (.lit 0))) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 9) (.tmp 7)))) (.app 0 [(.int (.tmp 9))])))))))))))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨count_pos₂₀_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨count_pos₂₀_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₂₁ (.intro r (⟨rfl, hl, rfl, h⟩)))
-  kernel_show ((Value.isProperList l₂₁ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₂₁ = Value.nil)) → (l₂₁ = (Value.cons t0 t1))) → (((¬ (l₂₁ = Value.nil)) → (((t1.isProperList = true ∧ t1.allInts = true)) ∧ ((Diva.Value.length t1) ≤ 100))) ∧ (∀ t2 : Int, ((¬ (l₂₁ = Value.nil)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((0 ≤ t2) ∧ (t2 ≤ (Diva.Value.length t1))))) → (∀ t3 : Int, ((¬ (l₂₁ = Value.nil)) → (t3 = t2)) → (((¬ (l₂₁ = Value.nil)) → (Value.isInt t0 = true)) ∧ (∀ t4 : Int, ((¬ (l₂₁ = Value.nil)) → (t0 = (Value.int t4))) → (∀ t5 : Int, ((¬ (l₂₁ = Value.nil)) → ((((0 : Int) < t4) → (t5 = (1 : Int))) ∧ ((¬ ((0 : Int) < t4)) → (t5 = (0 : Int))))) → (∀ t6 : Int, ((¬ (l₂₁ = Value.nil)) → (t6 = t5)) → (∀ t7 : Int, ((¬ (l₂₁ = Value.nil)) → (t7 = (t6 + t3))) → (∀ t8 : Int, ((¬ (l₂₁ = Value.nil)) → ((((-4611686018427387904 : Int) ≤ t7) → ((¬ (t8 = (0 : Int))) ↔ (t7 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t7)) → ((¬ (t8 = (0 : Int))) ↔ False)))) → (((¬ (l₂₁ = Value.nil)) → (¬ (t8 = (0 : Int)))) ∧ (∀ t9 : Int, (((l₂₁ = Value.nil) → (t9 = (0 : Int))) ∧ ((¬ (l₂₁ = Value.nil)) → (t9 = t7))) → (((-4611686018427387904) ≤ t9) ∧ (t9 ≤ 4611686018427387903) ∧ ((0 ≤ t9) ∧ (t9 ≤ (Diva.Value.length l₂₁))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((Value.isProperList l₂₁ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₂₁ = Value.nil)) → (l₂₁ = (Value.cons t0 t1))) → (((¬ (l₂₁ = Value.nil)) → (((t1.isProperList = true ∧ t1.allInts = true)) ∧ ((Diva.Value.length t1) ≤ 100))) ∧ (∀ t2 : Int, ((¬ (l₂₁ = Value.nil)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ ((0 ≤ t2) ∧ (t2 ≤ (Diva.Value.length t1))))) → (∀ t3 : Int, ((¬ (l₂₁ = Value.nil)) → (t3 = t2)) → (((¬ (l₂₁ = Value.nil)) → (Value.isInt t0 = true)) ∧ (∀ t4 : Int, ((¬ (l₂₁ = Value.nil)) → (t0 = (Value.int t4))) → (∀ t5 : Int, ((¬ (l₂₁ = Value.nil)) → ((((0 : Int) < t4) → (t5 = (1 : Int))) ∧ ((¬ ((0 : Int) < t4)) → (t5 = (0 : Int))))) → (∀ t6 : Int, ((¬ (l₂₁ = Value.nil)) → (t6 = t5)) → (∀ t7 : Int, ((¬ (l₂₁ = Value.nil)) → (t7 = (t6 + t3))) → (∀ t8 : Int, ((¬ (l₂₁ = Value.nil)) → ((((-4611686018427387904 : Int) ≤ t7) → ((¬ (t8 = (0 : Int))) ↔ (t7 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t7)) → ((¬ (t8 = (0 : Int))) ↔ False)))) → (((¬ (l₂₁ = Value.nil)) → (¬ (t8 = (0 : Int)))) ∧ (∀ t9 : Int, (((l₂₁ = Value.nil) → (t9 = (0 : Int))) ∧ ((¬ (l₂₁ = Value.nil)) → (t9 = t7))) → (((-4611686018427387904) ≤ t9) ∧ (t9 ≤ 4611686018427387903) ∧ ((0 ≤ t9) ∧ (t9 ≤ (Diva.Value.length l₂₁)))))))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `count_pos` meets its contract: every call of `count_pos` on arguments that satisfy

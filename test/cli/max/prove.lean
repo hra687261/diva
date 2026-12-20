@@ -26,14 +26,14 @@ def max₂_fn : RecFun where
 theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] []
+  apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] []
     (fun r₃ : Int => ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))
     [(⟨2, "max"⟩, none)] [none] []
     (.allTmp (.and (.imp (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩)) (.eq (.tmp 0) (.var ⟨1, "b"⟩))) (.imp (.not (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩))) (.eq (.tmp 0) (.var ⟨0, "a"⟩)))) (.app 0 [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (∀ t0 : Int, (((a₀ < b₁) → (t0 = b₁)) ∧ ((¬ (a₀ < b₁)) → (t0 = a₀))) → (((t0 ≥ a₀) ∧ (t0 ≥ b₁))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (((a₀ < b₁) → (t0 = b₁)) ∧ ((¬ (a₀ < b₁)) → (t0 = a₀))) → (((t0 ≥ a₀) ∧ (t0 ≥ b₁)))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy

@@ -36,14 +36,14 @@ def double₅_fn : RecFun where
 theorem double₅_body : double₅_fn.BodyOk loopContracts [double₅_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] []
+  apply Vc.vc_body [⟨0, "n"⟩] [] []
     (fun «%result₆» : Int => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀)))
     [(⟨5, "double"⟩, none)] [none] []
     (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.allTmp (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.allTmp (.eq (.tmp 4) (.tmp 2)) (.app 0 [(.int (.tmp 4))])))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → (∀ t2 : Int, (t2 = (t1 + n₀)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (∀ t4 : Int, (t4 = t2) → ((isSInt32 t4) ∧ (t4 = (2 * n₀)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → (∀ t2 : Int, (t2 = (t1 + n₀)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (∀ t4 : Int, (t4 = t2) → ((isSInt32 t4) ∧ (t4 = (2 * n₀))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -131,14 +131,14 @@ theorem loop13_link :
 theorem triple₂₀_body : triple₂₀_fn.BodyOk loopContracts [triple₂₀_fn, double₅_fn] := by
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨7, "n"⟩] []
+  apply Vc.vc_body [⟨7, "n"⟩] [] []
     (fun «%result₂₁» : Int => (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇)))
     [(⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, some loop13_ispec] [(⟨13, "%loop"⟩, 2, [⟨7, "n"⟩])]
     (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.lit 0)) (.and (.allTmp .tt (.allTmp .tt (.imp (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 4) (.add (.tmp 2) (.lit 3)))) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 4)) (.iff (.not (.eq (.tmp 5) (.lit 0))) (.le (.tmp 4) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 4))) (.iff (.not (.eq (.tmp 5) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.not (.eq (.tmp 5) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 6) (.tmp 4))) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 7) (.add (.tmp 3) (.lit 1)))) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.imp (.le (.lit (-2147483648)) (.tmp 7)) (.iff (.not (.eq (.tmp 8) (.lit 0))) (.le (.tmp 7) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 7))) (.iff (.not (.eq (.tmp 8) (.lit 0))) .ff)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.not (.eq (.tmp 8) (.lit 0)))) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 9) (.tmp 7))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 6)), (.int (.tmp 9))])) (.allTmp (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 6)), (.int (.tmp 9)), (.int (.tmp 10))])) (.allTmp (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 11) (.tmp 2))) (.allTmp (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 12) (.tmp 3))) (.allTmp (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 13) (.tmp 10))) (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 13) (.tmp 11)))) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 13))]))))))))))))))))) (.and (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))]) (.allTmp (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop13_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop13_link⟩, trivial⟩)
     (fun r _ h => .intro n₇ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ (((0 ≤ t3) ∧ (t3 ≤ n₇)) ∧ (t2 = (3 * t3)))) → (∀ t4 : Int, ((t3 < n₇) → (t4 = (t2 + (3 : Int)))) → (∀ t5 : Int, ((t3 < n₇) → ((((-2147483648 : Int) ≤ t4) → ((¬ (t5 = (0 : Int))) ↔ (t4 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t4)) → ((¬ (t5 = (0 : Int))) ↔ False)))) → (((t3 < n₇) → (¬ (t5 = (0 : Int)))) ∧ (∀ t6 : Int, ((t3 < n₇) → (t6 = t4)) → (∀ t7 : Int, ((t3 < n₇) → (t7 = (t3 + (1 : Int)))) → (∀ t8 : Int, ((t3 < n₇) → ((((-2147483648 : Int) ≤ t7) → ((¬ (t8 = (0 : Int))) ↔ (t7 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t7)) → ((¬ (t8 = (0 : Int))) ↔ False)))) → (((t3 < n₇) → (¬ (t8 = (0 : Int)))) ∧ (∀ t9 : Int, ((t3 < n₇) → (t9 = t7)) → (((t3 < n₇) → ((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t6) ∧ (isSInt32 t9) ∧ (((0 ≤ t9) ∧ (t9 ≤ n₇)) ∧ (t6 = (3 * t9))))) ∧ (∀ t10 : Int, ((t3 < n₇) → ((isSInt32 t10) ∧ (t10 = (3 * n₇)))) → (∀ t11 : Int, ((¬ (t3 < n₇)) → (t11 = t2)) → (∀ t12 : Int, ((¬ (t3 < n₇)) → (t12 = t3)) → (∀ t13 : Int, (((t3 < n₇) → (t13 = t10)) ∧ ((¬ (t3 < n₇)) → (t13 = t11))) → ((isSInt32 t13) ∧ (t13 = (3 * n₇))))))))))))))))))) ∧ (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t0) ∧ (isSInt32 t1) ∧ (((0 ≤ t1) ∧ (t1 ≤ n₇)) ∧ (t0 = (3 * t1)))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (3 * n₇))) → ((isSInt32 t2) ∧ (t2 = (3 * n₇))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ (((0 ≤ t3) ∧ (t3 ≤ n₇)) ∧ (t2 = (3 * t3)))) → (∀ t4 : Int, ((t3 < n₇) → (t4 = (t2 + (3 : Int)))) → (∀ t5 : Int, ((t3 < n₇) → ((((-2147483648 : Int) ≤ t4) → ((¬ (t5 = (0 : Int))) ↔ (t4 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t4)) → ((¬ (t5 = (0 : Int))) ↔ False)))) → (((t3 < n₇) → (¬ (t5 = (0 : Int)))) ∧ (∀ t6 : Int, ((t3 < n₇) → (t6 = t4)) → (∀ t7 : Int, ((t3 < n₇) → (t7 = (t3 + (1 : Int)))) → (∀ t8 : Int, ((t3 < n₇) → ((((-2147483648 : Int) ≤ t7) → ((¬ (t8 = (0 : Int))) ↔ (t7 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t7)) → ((¬ (t8 = (0 : Int))) ↔ False)))) → (((t3 < n₇) → (¬ (t8 = (0 : Int)))) ∧ (∀ t9 : Int, ((t3 < n₇) → (t9 = t7)) → (((t3 < n₇) → ((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t6) ∧ (isSInt32 t9) ∧ (((0 ≤ t9) ∧ (t9 ≤ n₇)) ∧ (t6 = (3 * t9))))) ∧ (∀ t10 : Int, ((t3 < n₇) → ((isSInt32 t10) ∧ (t10 = (3 * n₇)))) → (∀ t11 : Int, ((¬ (t3 < n₇)) → (t11 = t2)) → (∀ t12 : Int, ((¬ (t3 < n₇)) → (t12 = t3)) → (∀ t13 : Int, (((t3 < n₇) → (t13 = t10)) ∧ ((¬ (t3 < n₇)) → (t13 = t11))) → ((isSInt32 t13) ∧ (t13 = (3 * n₇))))))))))))))))))) ∧ (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t0) ∧ (isSInt32 t1) ∧ (((0 ≤ t1) ∧ (t1 ≤ n₇)) ∧ (t0 = (3 * t1)))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (3 * n₇))) → ((isSInt32 t2) ∧ (t2 = (3 * n₇)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `triple` meets its contract: every call of `triple` on arguments that satisfy
@@ -163,10 +163,17 @@ def pick₂₅_fn : RecFun where
 
 /-- The proof obligation of `pick`. If the proof fails, write one by hand. -/
 theorem pick₂₅_body : pick₂₅_fn.BodyOk loopContracts [pick₂₅_fn, triple₂₀_fn, double₅_fn] := by
-  intro va μ ⟨b₂₂, hva, hpre⟩
+  intro va μ ⟨b₂₂_b, hva, hpre⟩
   subst hva
-  cases b₂₂
-  all_goals simp [pick₂₅_fn, triple₂₀_fn, double₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at *
+  apply Vc.vc_body [] [] [⟨22, "b"⟩]
+    (fun «%result₂₆» : Int => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2)))
+    [(⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none] []
+    (.allTmp (.eq (.tmp 0) (.lit 0)) (.allTmp (.eq (.tmp 1) (.lit 1)) (.allTmp (.and (.imp (.not (.eq (.var ⟨22, "b"⟩) (.lit 0))) (.eq (.tmp 2) (.lit 2))) (.imp (.not (.not (.eq (.var ⟨22, "b"⟩) (.lit 0)))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro b₂₂_b (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show (let b₂₂ : Int := (if b₂₂_b then 1 else 0); (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (1 : Int)) → (∀ t2 : Int, (((¬ (b₂₂ = (0 : Int))) → (t2 = (2 : Int))) ∧ ((¬ (¬ (b₂₂ = (0 : Int)))) → (t2 = t1))) → ((isSInt32 t2) ∧ ((t2 = 1) ∨ (t2 = 2)))))))
+  all_goals cases b₂₂_b
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
@@ -193,7 +200,14 @@ def never₂₉_fn : RecFun where
 theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn] := by
   intro va μ ⟨hva, hpre⟩
   subst hva
-  simp [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams] at hpre ⊢
+  apply Vc.vc_body_bool [] [] []
+    (fun «%result₃₀» : Bool => (¬ («%result₃₀» = true)))
+    [(⟨29, "never"⟩, none), (⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none, none] []
+    (.allTmp (.iff (.not (.eq (.tmp 0) (.lit 0))) .ff) (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.app 0 [(.int (.lit 0))]))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (fun r _ h => .intro r (⟨rfl, rfl, h⟩))
+  kernel_show ((∀ t0 : Int, ((¬ (t0 = (0 : Int))) ↔ False) → (((¬ (t0 = (0 : Int))) → ((¬ ((decide ((1 : Int) ≠ 0)) = true)))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → ((¬ ((decide ((0 : Int) ≠ 0)) = true)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `never` meets its contract: every call of `never` on arguments that satisfy

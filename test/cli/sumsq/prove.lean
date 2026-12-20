@@ -52,14 +52,14 @@ theorem sumsq₀_link : sumsq₀_ispec.Link sumsq₀_fn.spec := by
 theorem sumsq₀_body : sumsq₀_fn.BodyOk .none [sumsq₀_fn] := by
   intro va0 va1 μ ⟨n₁, acc₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨1, "n"⟩, ⟨2, "acc"⟩] []
+  apply Vc.vc_body [⟨1, "n"⟩, ⟨2, "acc"⟩] [] []
     (fun result : Int => (result ≥ 0))
     [(⟨0, "sumsq"⟩, some 2)] [some sumsq₀_ispec] []
     (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨2, "acc"⟩) (.mul (.var ⟨1, "n"⟩) (.var ⟨1, "n"⟩))))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))]))) (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0)), (.int (.tmp 1))]))) (.allTmp (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.tmp 1))))) (.allTmp (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.var ⟨2, "acc"⟩))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) trivial
     (fun r _ h => .intro n₁ (.intro acc₂ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (∀ t0 : Int, ((¬ (n₁ = (0 : Int))) → (t0 = (acc₂ + (n₁ * n₁)))) → (((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (((n₁ - (1 : Int)) ≥ 0) ∧ ((n₁ - (1 : Int)) ≤ 10) ∧ (t0 ≥ 0)))) ∧ (∀ t1 : Int, ((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → ((t1 ≥ 0)))) → (∀ t2 : Int, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (t0 < (0 : Int))) → (t2 = t1)))) → (∀ t3 : Int, (((n₁ = (0 : Int)) → (t3 = acc₂)) ∧ ((¬ (n₁ = (0 : Int))) → (t3 = t2))) → ((t3 ≥ 0)))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₁ = (0 : Int))) → (t0 = (acc₂ + (n₁ * n₁)))) → (((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (((n₁ - (1 : Int)) ≥ 0) ∧ ((n₁ - (1 : Int)) ≤ 10) ∧ (t0 ≥ 0)))) ∧ (∀ t1 : Int, ((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → ((t1 ≥ 0)))) → (∀ t2 : Int, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (t0 < (0 : Int))) → (t2 = t1)))) → (∀ t3 : Int, (((n₁ = (0 : Int)) → (t3 = acc₂)) ∧ ((¬ (n₁ = (0 : Int))) → (t3 = t2))) → ((t3 ≥ 0))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy

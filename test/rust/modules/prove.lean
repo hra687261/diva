@@ -26,14 +26,14 @@ def util.clamp₃_fn : RecFun where
 theorem util.clamp₃_body : util.clamp₃_fn.BodyOk .none [util.clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] []
+  apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     (fun «%result₄» : Int => (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂)))
     [(⟨3, "util::clamp"⟩, none)] [none] []
     (.allTmp (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.allTmp (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
-  kernel_show (∀ t0 : Int, ((¬ (x₀ < lo₁)) → (((hi₂ < x₀) → (t0 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t0 = x₀)))) → (∀ t1 : Int, (((x₀ < lo₁) → (t1 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t1 = t0))) → ((isSInt32 t1) ∧ ((lo₁ ≤ t1) ∧ (t1 ≤ hi₂)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (x₀ < lo₁)) → (((hi₂ < x₀) → (t0 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t0 = x₀)))) → (∀ t1 : Int, (((x₀ < lo₁) → (t1 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t1 = t0))) → ((isSInt32 t1) ∧ ((lo₁ ≤ t1) ∧ (t1 ≤ hi₂))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `util::clamp` meets its contract: every call of `util::clamp` on arguments that satisfy
@@ -87,14 +87,14 @@ theorem util.clamp₃_link : util.clamp₃_ispec.Link util.clamp₃_fn.spec := b
 theorem geometry.shapes.side₆_body : geometry.shapes.side₆_fn.BodyOk .none [geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "x"⟩] []
+  apply Vc.vc_body [⟨5, "x"⟩] [] []
     (fun «%result₇» : Int => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000)))
     [(⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, some 3)] [none, some util.clamp₃_ispec] []
     (.and (.app 3 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000))]) (.allTmp (.app 4 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, util.clamp₃_link, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, util.clamp₃_link, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((isSInt32 x₅) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 (1000 : Int)) ∧ ((0 : Int) ≤ (1000 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (((0 : Int) ≤ t0) ∧ (t0 ≤ (1000 : Int)))) → ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((isSInt32 x₅) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 (1000 : Int)) ∧ ((0 : Int) ≤ (1000 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (((0 : Int) ≤ t0) ∧ (t0 ≤ (1000 : Int)))) → ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::side` meets its contract: every call of `geometry::shapes::side` on arguments that satisfy
@@ -121,14 +121,14 @@ def geometry.doubled₁₀_fn : RecFun where
 theorem geometry.doubled₁₀_body : geometry.doubled₁₀_fn.BodyOk .none [geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨8, "x"⟩] []
+  apply Vc.vc_body [⟨8, "x"⟩] [] []
     (fun «%result₁₁» : Int => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈)))
     [(⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none] []
     (.allTmp (.eq (.tmp 0) (.mul (.var ⟨8, "x"⟩) (.lit 2))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (x₈ * (2 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * x₈))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (x₈ * (2 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * x₈)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::doubled` meets its contract: every call of `geometry::doubled` on arguments that satisfy
@@ -181,14 +181,14 @@ theorem geometry.doubled₁₀_link : geometry.doubled₁₀_ispec.Link geometry
 theorem geometry.shapes.perimeter₁₅_body : geometry.shapes.perimeter₁₅_fn.BodyOk .none [geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va0 va1 μ ⟨w₁₂, h₁₃, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨12, "w"⟩, ⟨13, "h"⟩] []
+  apply Vc.vc_body [⟨12, "w"⟩, ⟨13, "h"⟩] [] []
     (fun «%result₁₆» : Int => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃))))
     [(⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some geometry.doubled₁₀_ispec, none, none] []
     (.allTmp (.eq (.tmp 0) (.add (.var ⟨12, "w"⟩) (.var ⟨13, "h"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, geometry.doubled₁₀_link, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, geometry.doubled₁₀_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro w₁₂ (.intro h₁₃ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (∀ t0 : Int, (t0 = (w₁₂ + h₁₃)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ (((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * t0))) → ((isSInt32 t2) ∧ (t2 = (2 * (w₁₂ + h₁₃)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (w₁₂ + h₁₃)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ (((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * t0))) → ((isSInt32 t2) ∧ (t2 = (2 * (w₁₂ + h₁₃))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::perimeter` meets its contract: every call of `geometry::shapes::perimeter` on arguments that satisfy
@@ -215,14 +215,14 @@ def util.inner.helper₁₈_fn : RecFun where
 theorem util.inner.helper₁₈_body : util.inner.helper₁₈_fn.BodyOk .none [util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₁₇, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨17, "x"⟩] []
+  apply Vc.vc_body [⟨17, "x"⟩] [] []
     (fun «%result₁₉» : Int => (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇))
     [(⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none] []
     (.app 0 [(.int (.var ⟨17, "x"⟩))])
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₇ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((isSInt32 x₁₇) ∧ (x₁₇ = x₁₇))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((isSInt32 x₁₇) ∧ (x₁₇ = x₁₇)))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::helper` meets its contract: every call of `util::inner::helper` on arguments that satisfy
@@ -274,14 +274,14 @@ theorem util.inner.helper₁₈_link : util.inner.helper₁₈_ispec.Link util.i
 theorem util.inner.twice₂₂_body : util.inner.twice₂₂_fn.BodyOk .none [util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₂₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨20, "x"⟩] []
+  apply Vc.vc_body [⟨20, "x"⟩] [] []
     (fun «%result₂₃» : Int => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀)))
     [(⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, some 1), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some util.inner.helper₁₈_ispec, none, none, none, none] []
     (.and (.app 3 [(.int (.var ⟨20, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨20, "x"⟩)), (.int (.tmp 0))]) (.allTmp (.eq (.tmp 1) (.mul (.tmp 0) (.lit 2))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 1)) (.iff (.not (.eq (.tmp 2) (.lit 0))) (.le (.tmp 1) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 1))) (.iff (.not (.eq (.tmp 2) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 2) (.lit 0))) (.app 0 [(.int (.tmp 1))]))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, util.inner.helper₁₈_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, util.inner.helper₁₈_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((isSInt32 x₂₀)) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = x₂₀)) → (∀ t1 : Int, (t1 = (t0 * (2 : Int))) → (∀ t2 : Int, ((((-2147483648 : Int) ≤ t1) → ((¬ (t2 = (0 : Int))) ↔ (t1 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t1)) → ((¬ (t2 = (0 : Int))) ↔ False))) → ((¬ (t2 = (0 : Int))) ∧ ((isSInt32 t1) ∧ (t1 = (2 * x₂₀))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((isSInt32 x₂₀)) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = x₂₀)) → (∀ t1 : Int, (t1 = (t0 * (2 : Int))) → (∀ t2 : Int, ((((-2147483648 : Int) ≤ t1) → ((¬ (t2 = (0 : Int))) ↔ (t1 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t1)) → ((¬ (t2 = (0 : Int))) ↔ False))) → ((¬ (t2 = (0 : Int))) ∧ ((isSInt32 t1) ∧ (t1 = (2 * x₂₀)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::twice` meets its contract: every call of `util::inner::twice` on arguments that satisfy
@@ -308,14 +308,14 @@ def helper₂₆_fn : RecFun where
 theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₂₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨24, "x"⟩] []
+  apply Vc.vc_body [⟨24, "x"⟩] [] []
     (fun «%result₂₇» : Int => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1)))
     [(⟨26, "helper"⟩, none), (⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none, none, none] []
     (.allTmp (.eq (.tmp 0) (.add (.var ⟨24, "x"⟩) (.lit 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Int, (t0 = (x₂₄ + (1 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (x₂₄ + 1))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (x₂₄ + (1 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (x₂₄ + 1)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `helper` meets its contract: every call of `helper` on arguments that satisfy

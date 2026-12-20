@@ -25,14 +25,14 @@ def tail_length₃_fn : RecFun where
 theorem tail_length₃_body : tail_length₃_fn.BodyOk .none [tail_length₃_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₄ : Int => (r₄ = 1))
     [(⟨3, "tail_length"⟩, none)] [none] []
     (.allVal .tt (.allVal (.and (.veq (.int (.var ⟨0, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.lit 2)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.allTmp (.eq (.tmp 2) (.len (.tmp 1))) (.app 0 [(.int (.tmp 2))])))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₀) = t0) ∧ ((Value.cons (Value.int (2 : Int)) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Int, (t2 = (Value.length t1)) → ((t2 = 1))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₀) = t0) ∧ ((Value.cons (Value.int (2 : Int)) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Int, (t2 = (Value.length t1)) → ((t2 = 1)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `tail_length` meets its contract: every call of `tail_length` on arguments that satisfy
@@ -59,14 +59,14 @@ def count2₁₁_fn : RecFun where
 theorem count2₁₁_body : count2₁₁_fn.BodyOk .none [count2₁₁_fn, tail_length₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "x"⟩] []
+  apply Vc.vc_body [⟨5, "x"⟩] [] []
     (fun r₁₂ : Int => (r₁₂ = 2))
     [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [none, none] []
     (.allVal .tt (.allVal (.and (.veq (.int (.var ⟨5, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.var ⟨5, "x"⟩)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.allVal .tt (.allVal (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3)))) (.allTmp (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2)))) (.allTmp (.eq (.tmp 5) (.tmp 4)) (.app 0 [(.int (.tmp 5))]))))))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₅) = t0) ∧ ((Value.cons (Value.int x₅) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3))) → (∀ t4 : Int, (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int)))) → (∀ t5 : Int, (t5 = t4) → ((t5 = 2)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₅) = t0) ∧ ((Value.cons (Value.int x₅) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3))) → (∀ t4 : Int, (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int)))) → (∀ t5 : Int, (t5 = t4) → ((t5 = 2))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `count2` meets its contract: every call of `count2` on arguments that satisfy
@@ -93,14 +93,14 @@ def empty₁₆_fn : RecFun where
 theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn] := by
   intro va μ ⟨x₁₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨13, "x"⟩] []
+  apply Vc.vc_body [⟨13, "x"⟩] [] []
     (fun r₁₇ : Int => (r₁₇ = x₁₃))
     [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [none, none, none] []
     (.allVal .tt (.allVal .tt (.allTmp (.eq (.tmp 2) (.var ⟨13, "x"⟩)) (.app 0 [(.int (.tmp 2))]))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (∀ t0 : Value, True → (∀ t1 : Value, True → (∀ t2 : Int, (t2 = x₁₃) → ((t2 = x₁₃)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, True → (∀ t2 : Int, (t2 = x₁₃) → ((t2 = x₁₃))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `empty` meets its contract: every call of `empty` on arguments that satisfy

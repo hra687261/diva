@@ -25,14 +25,14 @@ def double₁_fn : RecFun where
 theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₂ : Int => (r₂ = (x₀ + x₀)))
     [(⟨1, "double"⟩, none)] [none] []
     (.app 0 [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((x₀ + x₀) = (x₀ + x₀)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((x₀ + x₀) = (x₀ + x₀))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -84,14 +84,14 @@ theorem double₁_link : double₁_ispec.Link double₁_fn.spec := by
 theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] []
+  apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun r₅ : Int => (r₅ = (4 * x₃)))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
     (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 = (x₃ + x₃))) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 = (t0 + t0))) → ((t1 = (4 * x₃)))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 = (x₃ + x₃))) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 = (t0 + t0))) → ((t1 = (4 * x₃))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -119,14 +119,14 @@ def add₈_fn : RecFun where
 theorem add₈_body : add₈_fn.BodyOk .none [add₈_fn, quad₄_fn, double₁_fn] := by
   intro va0 va1 μ ⟨x₆, y₇, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨6, "x"⟩, ⟨7, "y"⟩] []
+  apply Vc.vc_body [⟨6, "x"⟩, ⟨7, "y"⟩] [] []
     (fun r₉ : Int => (r₉ = (x₆ + y₇)))
     [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, none, none] []
     (.app 0 [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₆ (.intro y₇ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (((x₆ + y₇) = (x₆ + y₇)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((x₆ + y₇) = (x₆ + y₇))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
@@ -179,14 +179,14 @@ theorem add₈_link : add₈_ispec.Link add₈_fn.spec := by
 theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨10, "x"⟩] []
+  apply Vc.vc_body [⟨10, "x"⟩] [] []
     (fun r₁₂ : Int => (r₁₂ = (x₁₀ + 3)))
     [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, some add₈_ispec, none, none] []
     (.and (.app 3 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.allTmp (.app 4 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0)), (.int (.lit 2))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_link, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = (x₁₀ + (1 : Int)))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + (2 : Int)))) → ((t1 = (x₁₀ + 3)))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((True) ∧ (∀ t0 : Int, ((t0 = (x₁₀ + (1 : Int)))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + (2 : Int)))) → ((t1 = (x₁₀ + 3))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `add3` meets its contract: every call of `add3` on arguments that satisfy
@@ -238,14 +238,14 @@ theorem sum₁₃_link : sum₁₃_ispec.Link sum₁₃_fn.spec := by
 theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨n₁₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨14, "n"⟩] []
+  apply Vc.vc_body [⟨14, "n"⟩] [] []
     (fun r₁₅ : Int => (r₁₅ ≥ n₁₄))
     [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, none, none, none, none] []
     (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.allTmp (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.allTmp (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
-    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₁₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ (n₁₄ ≤ (0 : Int))) → (((n₁₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₁₄ ≤ (0 : Int))) → ((t0 ≥ (n₁₄ - (1 : Int))))) → (∀ t1 : Int, (((n₁₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t1 = (n₁₄ + t0)))) → ((t1 ≥ n₁₄)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (((n₁₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₁₄ ≤ (0 : Int))) → ((t0 ≥ (n₁₄ - (1 : Int))))) → (∀ t1 : Int, (((n₁₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t1 = (n₁₄ + t0)))) → ((t1 ≥ n₁₄))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
