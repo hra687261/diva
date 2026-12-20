@@ -35,7 +35,7 @@ wrote prove.lean
 spec_loop.go:9:13-23: `count` may not meet `result == n`
     9 | //@ ensures result == n
       |             ^^^^^^^^^^^
-prove.lean:107:12: error: omega could not prove the goal:
+prove.lean:108:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000

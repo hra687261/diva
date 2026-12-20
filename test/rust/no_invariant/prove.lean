@@ -37,8 +37,8 @@ def halve₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₈» : Int), arg0 = .int x₀ ∧ res = .int «%result₈» ∧ (isSInt32 «%result₈») ∧ («%result₈» ≤ 0)
       | _, _, _, _ => False }
 
-/-- The contract on integers of a loop of `halve`, for the proof by `vc`: the values of
-    the names that it reads, then its parameters. -/
+/-- The contract on integers and records of a loop of `halve`, for the proof by `vc`:
+    the values of the names that it reads, then its parameters. -/
 def loop3_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀, .int x₄] => (isSInt32 x₀) ∧ (isSInt32 x₄)
@@ -49,7 +49,8 @@ def loop3_ispec : Vc.IntSpec where
 
 /-- `loop3_ispec` says what the contract of the loop says. -/
 theorem loop3_link :
-    loop3_ispec.LocalLink loopContracts ⟨3, "%loop"⟩ [⟨0, "x"⟩] := by
+    loop3_ispec.LocalLink loopContracts ⟨3, "%loop"⟩ [⟨0, "x"⟩]
+      [.int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
   | [x₀], ⟨hx₀, _⟩ =>
@@ -80,7 +81,7 @@ theorem loop3_link :
         rw [hx₀] at hx₀'
         cases hx₀'
         subst harg0
-        exact ⟨[x₄], rfl, h⟩
+        exact ⟨⟨⟨_, rfl⟩, trivial⟩, h⟩
       | [] => exact h.elim
       | _ :: _ :: _ => exact h.elim
     · intro ns _ r _ hp h
@@ -101,7 +102,7 @@ theorem halve₇_body : halve₇_fn.BodyOk loopContracts [halve₇_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun «%result₈» : Int => (isSInt32 «%result₈») ∧ («%result₈» ≤ 0))
-    [(⟨7, "halve"⟩, none)] [none, some loop3_ispec] [(⟨3, "%loop"⟩, 1, [⟨0, "x"⟩])]
+    [(⟨7, "halve"⟩, none)] [none, some loop3_ispec] [(⟨3, "%loop"⟩, 1, [⟨0, "x"⟩], [.int])]
     (.and (.forallInt .tt (.imp (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 1) (.div (.tmp 0) (.lit 2)))) (.and (.imp (.lt (.lit 0) (.tmp 0)) (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647)))) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 2) (.tmp 1))) (.and (.imp (.lt (.lit 0) (.tmp 0)) (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 2))])) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 2)), (.int (.tmp 3))])) (.forallInt (.imp (.not (.lt (.lit 0) (.tmp 0))) (.eq (.tmp 4) (.tmp 0))) (.forallInt (.and (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 5) (.tmp 3))) (.imp (.not (.lt (.lit 0) (.tmp 0))) (.eq (.tmp 5) (.tmp 4)))) (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 0)), (.int (.tmp 5))])))))))))) (.and (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop3_link⟩, trivial⟩)
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -129,8 +130,8 @@ def grow₁₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₉ : Int) («%result₁₇» : Int), arg0 = .int x₉ ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000))
       | _, _, _, _ => False }
 
-/-- The contract on integers of a loop of `grow`, for the proof by `vc`: the values of
-    the names that it reads, then its parameters. -/
+/-- The contract on integers and records of a loop of `grow`, for the proof by `vc`:
+    the values of the names that it reads, then its parameters. -/
 def loop12_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₉, .int x₁₃] => (isSInt32 x₉) ∧ (isSInt32 x₁₃)
@@ -141,7 +142,8 @@ def loop12_ispec : Vc.IntSpec where
 
 /-- `loop12_ispec` says what the contract of the loop says. -/
 theorem loop12_link :
-    loop12_ispec.LocalLink loopContracts ⟨12, "%loop"⟩ [⟨9, "x"⟩] := by
+    loop12_ispec.LocalLink loopContracts ⟨12, "%loop"⟩ [⟨9, "x"⟩]
+      [.int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
   | [x₉], ⟨hx₉, _⟩ =>
@@ -172,7 +174,7 @@ theorem loop12_link :
         rw [hx₉] at hx₉'
         cases hx₉'
         subst harg0
-        exact ⟨[x₁₃], rfl, h⟩
+        exact ⟨⟨⟨_, rfl⟩, trivial⟩, h⟩
       | [] => exact h.elim
       | _ :: _ :: _ => exact h.elim
     · intro ns _ r _ hp h
@@ -193,7 +195,7 @@ theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, hal
   subst hva
   apply Vc.vc_body [⟨9, "x"⟩] [] []
     (fun «%result₁₇» : Int => (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000)))
-    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [none, none, some loop12_ispec] [(⟨12, "%loop"⟩, 2, [⟨9, "x"⟩])]
+    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [none, none, some loop12_ispec] [(⟨12, "%loop"⟩, 2, [⟨9, "x"⟩], [.int])]
     (.and (.forallInt .tt (.imp (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 1) (.mul (.tmp 0) (.lit 2)))) (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647)))) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 2) (.tmp 1))) (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 2))])) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 2)), (.int (.tmp 3))])) (.forallInt (.imp (.not (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000)))) (.eq (.tmp 4) (.tmp 0))) (.forallInt (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 5) (.tmp 3))) (.imp (.not (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000)))) (.eq (.tmp 5) (.tmp 4)))) (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 0)), (.int (.tmp 5))])))))))))) (.and (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop12_link⟩, trivial⟩)
     (fun r _ h => .intro x₉ (.intro r (⟨rfl, rfl, h⟩)))

@@ -1096,15 +1096,18 @@ elab "subst_values" : tactic => do
     (`intro_exists`). A goal `∃ x, x = t ∧ p` is `p` with `t` (`use_eqs`).
     A read of a reference is computed (`intro_cell`).
     If `omega_store` fails, the argument of a constructor and the fields of a record are
-    computed, and it runs again.
+    computed, again as long as this changes the goal, and it runs again.
     If all fail, `omega` again, for its error message. -/
 macro "split_omega" : tactic =>
   `(tactic| (repeat' (first
       | intro_store | intro_value | intro_cell | intro_exists | use_eqs | (intro)
       | (apply And.intro))) <;>
     use_guards <;> (try subst_values) <;> (try subst_vars) <;>
-    first | omega_store | (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems,
-      Outcome.isOk, Outcome.ok.injEq, ↓reduceIte] at * <;> (try subst_values) <;> omega_store) |
+    first | omega_store |
+    ((repeat (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems, Outcome.isOk,
+      Outcome.ok.injEq, Value.int.injEq, List.getElem?_cons_succ, List.getElem?_cons_zero,
+      List.length_cons, List.length_nil, List.set_cons_succ, List.set_cons_zero, Nat.reduceAdd,
+      Nat.reduceLT, Nat.zero_add, ↓reduceIte] at * <;> (try subst_values))) <;> omega_store) |
     (div_facts; omega))
 
 /-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the

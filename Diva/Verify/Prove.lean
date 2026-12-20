@@ -1028,9 +1028,8 @@ def otherLengths (n : Nat) : String :=
 
 /-- `∃ fields, eqs ∧ lists ∧ facts ∧ last`: each record parameter of `xs` is the record of
     its fields (`eqs`), and `facts` are what the record types say. `sub` gives the arguments. -/
-def withRecords (xs : List Var) (sp : Spec) (sub : Var → Option String)
+def withRecords (xs : List Var) (kinds : Var → Kind) (sub : Var → Option String)
     (lists : List String) (last : String) : String :=
-  let kinds := sp.kindOf
   let recs := xs.filter fun x => (kinds x).isRecord
   let eqs := recs.map fun x =>
     s!"{(sub x).getD (leanName x)} = {kindValue (leanName x) (kinds x)}"
@@ -1047,11 +1046,11 @@ def callPre (xs : List Var) (sp : Spec) (sub : Var → Option String := fun _ =>
   let facts := xs.filterMap fun x => match kinds x with
     | .list e => some s!"({listFacts ((sub x).getD (leanName x)) e})"
     | _ => none
-  withRecords xs sp sub facts (conj kinds sp.requiresTerms sub)
+  withRecords xs kinds sub facts (conj kinds sp.requiresTerms sub)
 
 /-- The postcondition of a call: each record parameter is a record, and `ensures`. -/
 def callPost (xs : List Var) (sp : Spec) (sub : Var → Option String := fun _ => none) : String :=
-  withRecords xs sp sub [] (conj sp.kindOf sp.ensuresTerms sub)
+  withRecords xs sp.kindOf sub [] (conj sp.kindOf sp.ensuresTerms sub)
 
 /-- `f_ispec`, the contract of the function `f` (`g`), as a `Vc.IntSpec`, and `f_link`, which
     says that it says what `f_fn.spec` says. -/
@@ -1141,7 +1140,7 @@ theorem {fn}_link : {fn}_ispec.Link {fn}_fn.spec := by
     · exact hp.elim
 "
 
-/-- A loop of C on integers, for a proof by `vc` (`loopInt`). -/
+/-- A loop of C on integers and records, for a proof by `vc` (`loopInt`). -/
 structure LoopInt where
   /-- The function `%loop` of the loop. -/
   ln : Var
@@ -1149,6 +1148,8 @@ structure LoopInt where
   ys : List Var
   /-- The parameters of the loop. -/
   lps : List Var
+  /-- What each parameter holds: an integer or a record. -/
+  ks : List Vc.ParamKind
   /-- The name of the result in the `ensures`. -/
   result : Var
   kinds : Var → Kind
@@ -1162,7 +1163,8 @@ structure LoopInt where
   outerPost : List Var
 
 /-- The loop `(ln, x, lb)` of a function on integers with the contract `sp` (with types),
-    if its contract (`loopSpec`) reads only integers and names an integer result. `inner`:
+    if its contract (`loopSpec`) reads integers and records, and names an integer result.
+    Only the parameters of the loop can be records. `inner`:
     the body of the function. -/
 def loopInt (sp : Spec) (info : ItemInfo) (inner : Expr) (ln x : Var) (lb : Expr) :
     Option LoopInt := do
@@ -1171,9 +1173,21 @@ def loopInt (sp : Spec) (info : ItemInfo) (inner : Expr) (ln x : Var) (lb : Expr
   let kinds := lsp.kindOf inv
   let ys := (p.outerPre ++ p.outerPost).eraseDups
   guard (p.named && kinds lsp.result == .int &&
-    (lps ++ ys).all fun y => kinds y == .int && !y.anonymous)
-  return { ln, ys, lps, result := lsp.result, kinds, pre := p.requires ++ inv,
+    ys.all (fun y => kinds y == .int && !y.anonymous) &&
+    lps.all fun y => (kinds y == .int || (kinds y).isRecord) && !y.anonymous)
+  let ks := lps.map fun y => if kinds y == .int then .int else .val
+  return { ln, ys, lps, ks, result := lsp.result, kinds, pre := p.requires ++ inv,
            post := lsp.ensuresTerms, outerPre := p.outerPre, outerPost := p.outerPost }
+
+/-- The kinds `ks` of the parameters of a function, as a Lean term. -/
+def kindsTerm (ks : List Vc.ParamKind) : String :=
+  "[" ++ ", ".intercalate (ks.map fun | .int => ".int" | .val => ".val") ++ "]"
+
+/-- The functions `locals` defined by `let rec`, as a Lean term: for each one, its name, the
+    number of its contract, the outer names that it reads and the kinds of its parameters. -/
+def localsTerm (locals : List (Var × Nat × List Var × List Vc.ParamKind)) : String :=
+  "[" ++ ", ".intercalate (locals.map fun (ln, j, ys, ks) =>
+    s!"({Cert.var ln}, {j}, [{", ".intercalate (ys.map Cert.var)}], {kindsTerm ks})") ++ "]"
 
 /-- The Lean name of the contract on integers of the loop `l`. -/
 def LoopInt.name (l : LoopInt) : String := s!"loop{l.ln.id}"
@@ -1199,7 +1213,25 @@ def loopSpecDef (contracts : String) (f : Option Var) (l : LoopInt) : String :=
   let same (xs : List Var) : String := String.join (xs.map fun y =>
     s!"\n        rw [{hyp y}] at {hyp' y}\n        cases {hyp' y}")
   let n := l.lps.length
-  let rfls := List.replicate n "rfl"
+  let isRecord (x : Var) : Bool := (l.kinds x).isRecord
+  -- an integer parameter is `.int x`, and a record parameter is the value `x` itself
+  let pat (x : Var) : String := if isRecord x then leanName x else s!".int {leanName x}"
+  -- the postcondition doesn't read the record parameters
+  let postPat (x : Var) : String := if isRecord x then "_" else pat x
+  -- the names that the contract of the loop gives a parameter: one per field of a record
+  let binders (xs : List Var) : List String :=
+    xs.flatMap fun x => (kindNames (leanName x) (l.kinds x)).map (·.1)
+  -- `hr0`, ...: the record parameters are records
+  let recs := l.lps.filter isRecord
+  let hrs := recs.zipIdx.map (s!"hr{·.2}")
+  let fields := recs.flatMap fun x => (kindNames (leanName x) (l.kinds x)).map fun _ => "_"
+  -- for each parameter: `rfl` for an integer, its equation `hrI` for a record
+  let argParts := (l.lps.foldl (fun (acc : List String × List String) x =>
+      if isRecord x then (acc.1 ++ [acc.2.head!], acc.2.tail) else (acc.1 ++ ["rfl"], acc.2))
+    ([], hrs)).1
+  let getRecs := if recs.isEmpty then "" else s!"\n        obtain {tuple (fields ++ hrs ++ ["h"])} := h"
+  -- the parameters have their kinds: `⟨_, rfl⟩` for an integer, `trivial` for a record
+  let kindsHold := tuple (l.ks.map (fun | .int => "⟨_, rfl⟩" | .val => "trivial") ++ ["trivial"])
   let args := argNames l.lps
   let argHyps := args.map (s!"h{·}")
   let others (k : Nat) (h : String) : String := String.join
@@ -1207,7 +1239,7 @@ def loopSpecDef (contracts : String) (f : Option Var) (l : LoopInt) : String :=
   let lookups := if l.ys.isEmpty then "_" else tuple (l.ys.map hyp ++ ["_"])
   let otherOs := String.join ((otherLengths l.ys.length).splitOn " | " |>.map fun p =>
     s!"\n  | {p}, h => exact absurd (Vc.Lookups.length h) (by simp)")
-  -- the precondition `h` on `os` then `ns`: the arguments `ns` are integers, and `h` holds
+  -- the precondition `h` on `os` then `ns`: `ns` are the arguments of the pattern, and `h` holds
   let split (h : String) : String :=
     s!"\n      simp only [{l.name}_ispec] at {h}
       generalize hvs : List.map Value.int {pattern (names l.ys)} ++ ns = vs at {h}
@@ -1215,25 +1247,27 @@ def loopSpecDef (contracts : String) (f : Option Var) (l : LoopInt) : String :=
       · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
           List.cons.injEq, Value.int.injEq] at hvs
         obtain {tuple (List.replicate (l.ys.length + 1) "rfl")} := hvs"
-  s!"/-- The contract on integers of a loop of {owner}, for the proof by `vc`: the values of
-    the names that it reads, then its parameters. -/
+  s!"/-- The contract on integers and records of a loop of {owner}, for the proof by `vc`:
+    the values of the names that it reads, then its parameters. -/
 def {l.name}_ispec : Vc.IntSpec where
   pre := fun
-    | {pattern (ints (l.ys ++ l.lps))} => {conj l.kinds l.pre}
+    | {pattern (ints l.ys ++ l.lps.map pat)} => {withRecords l.lps l.kinds (fun _ => none) [] (conj l.kinds l.pre)}
     | _ => False
   post := fun
-    | {pattern (ints (l.ys ++ l.lps ++ [l.result]))} => {conj l.kinds l.post}
+    | {pattern (ints l.ys ++ l.lps.map postPat ++ [s!".int {leanName l.result}"])} => {conj l.kinds l.post}
     | _ => False
 
 /-- `{l.name}_ispec` says what the contract of the loop says. -/
 theorem {l.name}_link :
-    {l.name}_ispec.LocalLink {contracts} {Cert.var l.ln} [{", ".intercalate (l.ys.map Cert.var)}] := by
+    {l.name}_ispec.LocalLink {contracts} {Cert.var l.ln} [{", ".intercalate (l.ys.map Cert.var)}]
+      {kindsTerm l.ks} := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
   | {pattern (names l.ys)}, {lookups} =>
     refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-    · intro ns _ h{split "h"}
-        exact {tuple (unders l.lps ++ unders l.outerPre ++ rfls ++ l.outerPre.map hyp ++ ["h"])}
+    · intro ns _ h{split "h"}{getRecs}
+        exact {tuple ((binders l.lps).map (fun _ => "_") ++ unders l.outerPre ++ argParts ++
+          l.outerPre.map hyp ++ ["h"])}
       · exact h.elim
     · intro ns _ v _ hp h{split "hp"}
         obtain {tuple (primed l.outerPost ++ ["r"] ++ l.outerPost.map hyp' ++ ["hv", "h"])} := h{same l.outerPost}
@@ -1242,9 +1276,9 @@ theorem {l.name}_link :
     · intro vs _ h
       match vs with
       | {pattern args} =>
-        obtain {tuple (names l.lps ++ primed l.outerPre ++ argHyps ++ l.outerPre.map hyp' ++ ["h"])} := h{same l.outerPre}
+        obtain {tuple (binders l.lps ++ primed l.outerPre ++ argHyps ++ l.outerPre.map hyp' ++ ["h"])} := h{same l.outerPre}
         subst {" ".intercalate argHyps}
-        exact ⟨{pattern (names l.lps)}, rfl, h⟩{others n "h"}
+        exact {tuple ([kindsHold] ++ fields ++ recs.map (fun _ => "rfl") ++ ["h"])}{others n "h"}
     · intro ns _ r _ hp h{split "hp"}
         exact {tuple (unders l.outerPost ++ ["r"] ++ l.outerPost.map hyp ++ ["rfl", "h"])}
       · exact hp.elim{otherOs}
@@ -1296,7 +1330,8 @@ def callPred (funs : List (Option IntFn)) (loops : List LoopInt) (j : Nat) (ts :
     let l ← loops[j / 2 - funs.length]?
     if j % 2 == 0 then
       guard (ts.length == l.ys.length + l.lps.length)
-      some s!"({conj l.kinds l.pre (sub (l.ys ++ l.lps))})"
+      let sub := sub (l.ys ++ l.lps)
+      some s!"({withRecords l.lps l.kinds sub [] (conj l.kinds l.pre sub)})"
     else
       guard (ts.length == l.ys.length + l.lps.length + 1)
       some s!"({conj l.kinds l.post (sub (l.ys ++ l.lps ++ [l.result]))})"
@@ -1366,7 +1401,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   -- the loops: their contracts are after those of `fns`
   let loops ← (cLoops (fn.info.loops.map (·.1)) inner).mapM fun (ln, x, lb) =>
     loopInt sp fn.info inner ln x lb
-  let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys)
+  let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys, l.ks)
   -- the functions of `Γ` that the body calls, as `vc` reads them
   let called := freeNames xs inner
   -- with global variables: each function of `fns` that the body calls reads or writes them,
@@ -1460,8 +1495,6 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   -- with global variables: each function that `fs` says can be called has its `NamesOk` part
   let funsOk := if gs.isEmpty then funsOk else stNamesOk fs
   let specsTerm := ", ".intercalate (specs ++ loops.map (s!"some {·.name}_ispec"))
-  let localsTerm := ", ".intercalate (locals.map fun (ln, j, ys) =>
-    s!"({Cert.var ln}, {j}, [{", ".intercalate (ys.map Cert.var)}])")
   let localsOk := if loops.isEmpty then "trivial" else
     "(by exact ⟨" ++ ", ".intercalate (loops.map (s!"⟨_, rfl, {·.name}_link⟩") ++ ["trivial"]) ++ "⟩)"
   let lemma := if !gs.isEmpty then (if void then "vc_body_unit_st" else "vc_body_st")
@@ -1488,7 +1521,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     if substs.isEmpty then "" else s!"\n  subst {" ".intercalate substs}"}
   apply Vc.{lemma} [{", ".intercalate (ints.map Cert.var)}] [{", ".intercalate (lists.map Cert.var)}] [{", ".intercalate (bools.map Cert.var)}]{gsArg}
     {postArg}
-    [{fsTerm}]{if gs.isEmpty then s!" [{specsTerm}] [{localsTerm}]" else ""}
+    [{fsTerm}]{if gs.isEmpty then s!" [{specsTerm}] {localsTerm locals}" else ""}
     {formulaExpr f}
     (by decide +kernel) rfl rfl rfl{if gs.isEmpty then "" else " rfl"} (by exact ⟨{funsOk}⟩){
       if gs.isEmpty then s!" (by exact ⟨{specsOk}⟩) {localsOk}" else ""}
@@ -1508,7 +1541,7 @@ def vcTop (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) :
   let sp := typedSpec Spec.empty [] info.params info.result
   let loops ← (cLoops (info.loops.map (·.1)) e).mapM fun (ln, x, lb) =>
     loopInt sp info e ln x lb
-  let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys)
+  let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys, l.ks)
   let tfs := Vc.topFuns 0 fs (vals := funResults funs)
   guard (Vc.gen locals tfs [] 0 (some .init) e).isSome
   let f := Formula.simplify (Vc.vc locals tfs [] 0 e fun _ => .tt)
@@ -1525,8 +1558,7 @@ def vcTop (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) :
   let specsTerm := ", ".intercalate (specs ++ loops.map (s!"some {·.name}_ispec"))
   let (lemma, localsArg, localsOk) := if loops.isEmpty then ("vc_top", "", "") else
     ("vc_top_loops",
-      " [" ++ ", ".intercalate (locals.map fun (ln, j, ys) =>
-        s!"({Cert.var ln}, {j}, [{", ".intercalate (ys.map Cert.var)}])") ++ "]",
+      " " ++ localsTerm locals,
       " (by exact ⟨" ++ ", ".intercalate (loops.map (s!"⟨_, rfl, {·.name}_link⟩") ++ ["trivial"]) ++
         "⟩)")
   return (String.join (loops.map (loopSpecDef st.contracts none)),

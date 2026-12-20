@@ -66,8 +66,8 @@ def triple₂₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₇ : Int) («%result₂₁» : Int), arg0 = .int n₇ ∧ res = .int «%result₂₁» ∧ (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇))
       | _, _, _, _ => False }
 
-/-- The contract on integers of a loop of `triple`, for the proof by `vc`: the values of
-    the names that it reads, then its parameters. -/
+/-- The contract on integers and records of a loop of `triple`, for the proof by `vc`:
+    the values of the names that it reads, then its parameters. -/
 def loop13_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₇, .int r₁₄, .int i₁₅] => (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 r₁₄) ∧ (isSInt32 i₁₅) ∧ (((0 ≤ i₁₅) ∧ (i₁₅ ≤ n₇)) ∧ (r₁₄ = (3 * i₁₅)))
@@ -78,7 +78,8 @@ def loop13_ispec : Vc.IntSpec where
 
 /-- `loop13_ispec` says what the contract of the loop says. -/
 theorem loop13_link :
-    loop13_ispec.LocalLink loopContracts ⟨13, "%loop"⟩ [⟨7, "n"⟩] := by
+    loop13_ispec.LocalLink loopContracts ⟨13, "%loop"⟩ [⟨7, "n"⟩]
+      [.int, .int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
   | [n₇], ⟨hn₇, _⟩ =>
@@ -111,7 +112,7 @@ theorem loop13_link :
         rw [hn₇] at hn₇'
         cases hn₇'
         subst harg0 harg1
-        exact ⟨[r₁₄, i₁₅], rfl, h⟩
+        exact ⟨⟨⟨_, rfl⟩, ⟨_, rfl⟩, trivial⟩, h⟩
       | [] => exact h.elim
       | [_] => exact h.elim
       | _ :: _ :: _ :: _ => exact h.elim
@@ -133,7 +134,7 @@ theorem triple₂₀_body : triple₂₀_fn.BodyOk loopContracts [triple₂₀_f
   subst hva
   apply Vc.vc_body [⟨7, "n"⟩] [] []
     (fun «%result₂₁» : Int => (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇)))
-    [(⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, some loop13_ispec] [(⟨13, "%loop"⟩, 2, [⟨7, "n"⟩])]
+    [(⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, some loop13_ispec] [(⟨13, "%loop"⟩, 2, [⟨7, "n"⟩], [.int, .int])]
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 0)) (.and (.forallInt .tt (.forallInt .tt (.imp (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 4) (.add (.tmp 2) (.lit 3)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 5) (.tmp 4))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 6) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 5)), (.int (.tmp 7))])) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 5)), (.int (.tmp 7)), (.int (.tmp 8))])) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 9) (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 10) (.tmp 3))) (.forallInt (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 11) (.tmp 9)))) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 11))]))))))))))))))) (.and (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))]) (.forallInt (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop13_link⟩, trivial⟩)
     (fun r _ h => .intro n₇ (.intro r (⟨rfl, rfl, h⟩)))
