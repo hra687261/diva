@@ -1180,8 +1180,12 @@ def LoopInt.name (l : LoopInt) : String := s!"loop{l.ln.id}"
 
 /-- `loopN_ispec`, the contract of the loop `l` as a `Vc.IntSpec` on the values of `l.ys`
     then the parameters, and `loopN_link`, which says that it says what the contract of the
-    loop in `contracts` says. `f`: the function around the loop. -/
-def loopSpecDef (contracts : String) (f : Var) (l : LoopInt) : String :=
+    loop in `contracts` says. `f`: the function around the loop, `none` in a top-level
+    expression. -/
+def loopSpecDef (contracts : String) (f : Option Var) (l : LoopInt) : String :=
+  let owner := match f with
+    | some f => s!"`{f}`"
+    | none => "a top-level expression"
   let pattern (ns : List String) := "[" ++ ", ".intercalate ns ++ "]"
   let names (xs : List Var) := xs.map leanName
   let ints (xs : List Var) := xs.map (s!".int {leanName ·}")
@@ -1211,7 +1215,7 @@ def loopSpecDef (contracts : String) (f : Var) (l : LoopInt) : String :=
       · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
           List.cons.injEq, Value.int.injEq] at hvs
         obtain {tuple (List.replicate (l.ys.length + 1) "rfl")} := hvs"
-  s!"/-- The contract on integers of a loop of `{f}`, for the proof by `vc`: the values of
+  s!"/-- The contract on integers of a loop of {owner}, for the proof by `vc`: the values of
     the names that it reads, then its parameters. -/
 def {l.name}_ispec : Vc.IntSpec where
   pre := fun
@@ -1281,6 +1285,22 @@ def funPred (funs : List (Option IntFn)) (j : Nat) (ts : List String) :
   else
     guard (ts.length == gxs.length + 1)
     some s!"({callPost (gxs ++ [gsp.result]) gsp (sub (gxs ++ [gsp.result]))})"
+
+/-- The predicate `j + 1` of a `vc` formula: `pre` or `post` of the function `j / 2` of
+    `funs`, or of a loop of `loops`, whose contracts come after those of `funs`. -/
+def callPred (funs : List (Option IntFn)) (loops : List LoopInt) (j : Nat) (ts : List String) :
+    Option String :=
+  let sub (names : List Var) (y : Var) : Option String :=
+    ((names.zip ts).find? (·.1 == y)).map (·.2)
+  if funs.length ≤ j / 2 then do
+    let l ← loops[j / 2 - funs.length]?
+    if j % 2 == 0 then
+      guard (ts.length == l.ys.length + l.lps.length)
+      some s!"({conj l.kinds l.pre (sub (l.ys ++ l.lps))})"
+    else
+      guard (ts.length == l.ys.length + l.lps.length + 1)
+      some s!"({conj l.kinds l.post (sub (l.ys ++ l.lps ++ [l.result]))})"
+  else funPred funs j ts
 
 /-- `fs` and `specs` as Lean terms, and the proofs of `NamesOk` and `SpecsOk`. -/
 def callTerms (fns : List Var) (funs : List (Option IntFn))
@@ -1399,21 +1419,10 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   -- the predicates of the formula: `0` is `post`, `2 * i + 1` and `2 * i + 2` are the
   -- precondition and the postcondition of the function `i` of `fns`, then of the loops
   let pred (j : Nat) (ts : List String) : Option String :=
-    let sub (names : List Var) (y : Var) : Option String :=
-      ((names.zip ts).find? (·.1 == y)).map (·.2)
     match j, ts with
     | 0, [t] => some s!"({if recordRes then postV t else post (if boolRes then s!"(decide ({t} ≠ 0))" else t)})"
     | 0, _ => none
-    | j + 1, ts =>
-      if fns.length ≤ j / 2 then do
-        let l ← loops[j / 2 - fns.length]?
-        if j % 2 == 0 then
-          guard (ts.length == l.ys.length + l.lps.length)
-          some s!"({conj l.kinds l.pre (sub (l.ys ++ l.lps))})"
-        else
-          guard (ts.length == l.ys.length + l.lps.length + 1)
-          some s!"({conj l.kinds l.post (sub (l.ys ++ l.lps ++ [l.result]))})"
-      else funPred funs j ts
+    | j + 1, ts => callPred funs loops j ts
   let goal ← formulaProp pred spred 0 f
   -- the argument of a record parameter `p` is named `p`, and its equation `p = .record ...` stays
   let (vs, hs) := argVars xs
@@ -1475,7 +1484,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let boolSimps := if bools.isEmpty && !boolRes && !hasBools funs then "" else
     ", ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq"
   let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
-  return (String.join (loops.map (loopSpecDef st.contracts fn.f)), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten ++ hrs)}, hpre⟩{
+  return (String.join (loops.map (loopSpecDef st.contracts (some fn.f))), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten ++ hrs)}, hpre⟩{
     if substs.isEmpty then "" else s!"\n  subst {" ".intercalate substs}"}
   apply Vc.{lemma} [{", ".intercalate (ints.map Cert.var)}] [{", ".intercalate (lists.map Cert.var)}] [{", ".intercalate (bools.map Cert.var)}]{gsArg}
     {postArg}
@@ -1488,25 +1497,42 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   all_goals try simp only [{typePreds}{boolSimps}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
-/-- The proof of `topi_wp` by `Vc.vc_top`, and the functions whose `f_link` it uses. -/
-def vcTop (st : State) (fns : List Var) (e : Expr) : Option (String × List Var) := do
+/-- The proof of `topi_wp` by `Vc.vc_top`, the definitions that it needs before the theorem
+    (the contracts of the loops), and the functions whose `f_link` it uses. `info`: the loops
+    of `e`. -/
+def vcTop (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) :
+    Option (String × String × List Var) := do
   let (funs, fs) := vcFuns st fns (freeNames [] e)
+  -- the loops: their contracts are after those of `fns`. A top-level expression has the empty
+  -- contract, with its types, as in `loopContractsDef`.
+  let sp := typedSpec Spec.empty [] info.params info.result
+  let loops ← (cLoops (info.loops.map (·.1)) e).mapM fun (ln, x, lb) =>
+    loopInt sp info e ln x lb
+  let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys)
   let tfs := Vc.topFuns 0 fs (vals := funResults funs)
-  guard (Vc.gen [] tfs [] 0 (some .init) e).isSome
-  let f := Formula.simplify (Vc.vc [] tfs [] 0 e fun _ => .tt)
+  guard (Vc.gen locals tfs [] 0 (some .init) e).isSome
+  let f := Formula.simplify (Vc.vc locals tfs [] 0 e fun _ => .tt)
   -- the predicates of the formula: `2 * i + 1` and `2 * i + 2` are the precondition and the
-  -- postcondition of the function `i` of `fns`
+  -- postcondition of the function `i` of `fns`, then of the loops
   let pred (j : Nat) (ts : List String) : Option String :=
     match j with
     | 0 => none
-    | j + 1 => funPred funs j ts
+    | j + 1 => callPred funs loops j ts
   let goal ← formulaProp pred (fun _ _ _ => none) 0 f
   let (fsTerm, specs, funsOk, specsOk) := callTerms fns funs fs
   let simps := callSimps funs
   let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
-  return (s!"  apply Vc.vc_top [{fsTerm}] [{", ".intercalate specs}]
+  let specsTerm := ", ".intercalate (specs ++ loops.map (s!"some {·.name}_ispec"))
+  let (lemma, localsArg, localsOk) := if loops.isEmpty then ("vc_top", "", "") else
+    ("vc_top_loops",
+      " [" ++ ", ".intercalate (locals.map fun (ln, j, ys) =>
+        s!"({Cert.var ln}, {j}, [{", ".intercalate (ys.map Cert.var)}])") ++ "]",
+      " (by exact ⟨" ++ ", ".intercalate (loops.map (s!"⟨_, rfl, {·.name}_link⟩") ++ ["trivial"]) ++
+        "⟩)")
+  return (String.join (loops.map (loopSpecDef st.contracts none)),
+    s!"  apply Vc.{lemma} [{fsTerm}] [{specsTerm}]{localsArg}
     {formulaExpr f}
-    (by decide +kernel) (by exact ⟨{funsOk}⟩) (by exact ⟨{specsOk}⟩) (fun _ _ => trivial)
+    (by decide +kernel) (by exact ⟨{funsOk}⟩) (by exact ⟨{specsOk}⟩){localsOk} (fun _ _ => trivial)
   kernel_show {goal}
   try simp only [{typePreds}{simps}]
   all_goals split_omega", callees)
@@ -1793,14 +1819,16 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
       let loops := !(cLoops info.loops.unzip.1 e).isEmpty
-      let vt := if st.globals.isEmpty && !loops then vcTop st st.fns e else none
-      let proof := if st.globals.isEmpty then vt.map (·.1) else if loops then none else
+      let vt := if st.globals.isEmpty then vcTop st st.fns e info else none
+      let proof := if st.globals.isEmpty then vt.map (·.2.1) else if loops then none else
         sc.store.bind (vcTopSt st st.fns e)
-      let needed := ((vt.map (·.2)).getD []).filter (!st.specsDone.contains ·)
+      let needed := ((vt.map (·.2.2)).getD []).filter (!st.specsDone.contains ·)
       let specs := needed.filterMap fun g =>
         (st.ints.lookup g).map (intSpecDef g)
+      -- the contracts of the loops of `e`
+      let loopSpecs := (vt.map (·.1)).toList.filter (!·.isEmpty)
       let text := topExpr st i e env loops sc.store proof
-      return { st' with out := (st'.out ++ specs.toArray).push text,
+      return { st' with out := (st'.out ++ specs.toArray ++ loopSpecs.toArray).push text,
                          thms := st'.thms ++ #[.topWp i, .topSafe i],
                          specsDone := needed ++ st.specsDone }
     | _, _ => return st'
