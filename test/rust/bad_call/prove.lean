@@ -40,11 +40,40 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
 theorem twice₂_correct : twice₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice₂_fn]) (.cons .nil twice₂_body) (by simp)
 
+/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def twice₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int x₀, .int «%result₃»] => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
+    | _ => False
+
+/-- `twice₂_ispec` says what the contract of `twice` says. -/
+theorem twice₂_link : twice₂_ispec.Link twice₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [twice₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [twice₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (twice 2000) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice₂_fn] (.letin ⟨4, "_"⟩ (.app (.var ⟨2, "twice"⟩) (.int 2000)) .unit) (fun _ _ => True) [(⟨2, "twice"⟩, twice₂_fn.clos)] μ := by
-  simp [twice₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "twice"⟩, some 1)] [some twice₂_ispec]
+    (.app 1 [(.int (.lit 2000))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (2000 : Int)) ∧ ((0 ≤ (2000 : Int)) ∧ ((2000 : Int) ≤ 1000)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (twice 2000) in ())` runs without error. -/

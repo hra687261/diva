@@ -74,11 +74,65 @@ theorem ratio₆_body : ratio₆_fn.BodyOk .none [ratio₆_fn, next₂_fn] := by
 theorem ratio₆_correct : ratio₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [ratio₆_fn, next₂_fn]) (.cons (.cons .nil next₂_body) ratio₆_body) (by simp)
 
+/-- The contract of `ratio` on integers and lists, for the calls in the proofs by `vc`. -/
+def ratio₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int d₄] => (isSInt32 d₄) ∧ (((0 - 8) ≤ d₄) ∧ (d₄ ≤ (0 - 2)))
+    | _ => False
+  post := fun
+    | [.int d₄, .int result₇] => (isSInt32 result₇)
+    | _ => False
+
+/-- `ratio₆_ispec` says what the contract of `ratio` says. -/
+theorem ratio₆_link : ratio₆_ispec.Link ratio₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [ratio₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [ratio₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `next` on integers and lists, for the calls in the proofs by `vc`. -/
+def next₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((x₀ - 1) ≤ 1000)
+    | _ => False
+  post := fun
+    | [.int x₀, .int result₃] => (isSInt32 result₃)
+    | _ => False
+
+/-- `next₂_ispec` says what the contract of `next` says. -/
+theorem next₂_link : next₂_ispec.Link next₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [next₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [next₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (next 3) in (let _ = (ratio (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in 0))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ratio₆_fn, next₂_fn] (.letin ⟨8, "_"⟩ (.app (.var ⟨2, "next"⟩) (.int 3)) (.letin ⟨10, "_"⟩ (.app (.var ⟨6, "ratio"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.int 3)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.int 0))) (fun _ _ => True) [(⟨6, "ratio"⟩, ratio₆_fn.clos), (⟨2, "next"⟩, next₂_fn.clos)] μ := by
-  simp [ratio₆_fn, next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨6, "ratio"⟩, some 1), (⟨2, "next"⟩, some 1)] [some ratio₆_ispec, some next₂_ispec]
+    (.and (.app 3 [(.int (.lit 3))]) (.allTmp (.app 4 [(.int (.lit 3)), (.int (.tmp 0))]) (.allTmp (.eq (.tmp 1) (.tmp 0)) (.allTmp (.eq (.tmp 2) (.sub (.lit 0) (.lit 3))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.app 1 [(.int (.tmp 2))])))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨ratio₆_link, next₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (3 : Int)) ∧ (((3 : Int) - 1) ≤ 1000)) ∧ (∀ t0 : Int, ((isSInt32 t0)) → (∀ t1 : Int, (t1 = t0) → (∀ t2 : Int, (t2 = ((0 : Int) - (3 : Int))) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ ((isSInt32 t2) ∧ (((0 - 8) ≤ t2) ∧ (t2 ≤ (0 - 2))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (next 3) in (let _ = (ratio (let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in 0))` runs without error. -/

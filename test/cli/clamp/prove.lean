@@ -40,11 +40,40 @@ theorem clamp₁_body : clamp₁_fn.BodyOk .none [clamp₁_fn] := by
 theorem clamp₁_correct : clamp₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp₁_fn]) (.cons .nil clamp₁_body) (by simp)
 
+/-- The contract of `clamp` on integers and lists, for the calls in the proofs by `vc`. -/
+def clamp₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => True
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₂] => ((r₂ ≥ 0) ∧ (r₂ ≤ 100))
+    | _ => False
+
+/-- `clamp₁_ispec` says what the contract of `clamp` says. -/
+theorem clamp₁_link : clamp₁_ispec.Link clamp₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [clamp₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [clamp₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(clamp 150)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [clamp₁_fn] (.app (.var ⟨1, "clamp"⟩) (.int 150)) (fun _ _ => True) [(⟨1, "clamp"⟩, clamp₁_fn.clos)] μ := by
-  simp [clamp₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨1, "clamp"⟩, some 1)] [some clamp₁_ispec]
+    (.app 1 [(.int (.lit 150))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨clamp₁_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(clamp 150)` runs without error. -/

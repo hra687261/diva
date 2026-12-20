@@ -40,11 +40,40 @@ theorem f₉_body : f₉_fn.BodyOk .none [f₉_fn] := by
 theorem f₉_correct : f₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [f₉_fn]) (.cons .nil f₉_body) (by simp)
 
+/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+def f₉_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => True
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₁₀] => (r₁₀ ≥ 0)
+    | _ => False
+
+/-- `f₉_ispec` says what the contract of `f` says. -/
+theorem f₉_link : f₉_ispec.Link f₉_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [f₉_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [f₉_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(f 5)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₉_fn] (.app (.var ⟨9, "f"⟩) (.int 5)) (fun _ _ => True) [(⟨9, "f"⟩, f₉_fn.clos)] μ := by
-  simp [f₉_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨9, "f"⟩, some 1)] [some f₉_ispec]
+    (.app 1 [(.int (.lit 5))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨f₉_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(f 5)` runs without error. -/

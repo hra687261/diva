@@ -74,11 +74,65 @@ theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] 
 theorem bump₁₀_correct : bump₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [bump₁₀_fn, sum₄_fn]) (.cons (.cons .nil sum₄_body) bump₁₀_body) (by simp)
 
+/-- The contract of `bump` on integers and lists, for the calls in the proofs by `vc`. -/
+def bump₁₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₆] => (isSInt32 a₆) ∧ ((a₆ > 0) ∧ (a₆ < 100))
+    | _ => False
+  post := fun
+    | [.int a₆, .int «%result₁₁»] => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1))
+    | _ => False
+
+/-- `bump₁₀_ispec` says what the contract of `bump` says. -/
+theorem bump₁₀_link : bump₁₀_ispec.Link bump₁₀_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [bump₁₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [bump₁₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `sum` on integers and lists, for the calls in the proofs by `vc`. -/
+def sum₄_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₀] => (isSInt32 a₀) ∧ ((a₀ > 0) ∧ (a₀ < 100))
+    | _ => False
+  post := fun
+    | [.int a₀, .int «%result₅»] => (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2))
+    | _ => False
+
+/-- `sum₄_ispec` says what the contract of `sum` says. -/
+theorem sum₄_link : sum₄_ispec.Link sum₄_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [sum₄_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [sum₄_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [bump₁₀_fn, sum₄_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨4, "sum"⟩) (.int 10)) (.app (.var ⟨10, "bump"⟩) (.int 1))) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨10, "bump"⟩, bump₁₀_fn.clos), (⟨4, "sum"⟩, sum₄_fn.clos)] μ := by
-  simp [bump₁₀_fn, sum₄_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨10, "bump"⟩, some 1), (⟨4, "sum"⟩, some 1)] [some bump₁₀_ispec, some sum₄_ispec]
+    (.and (.app 3 [(.int (.lit 10))]) (.allTmp (.app 4 [(.int (.lit 10)), (.int (.tmp 0))]) (.and (.app 1 [(.int (.lit 1))]) (.allTmp (.app 2 [(.int (.lit 1)), (.int (.tmp 1))]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.not (.eq (.tmp 3) (.lit 0)))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨bump₁₀_link, sum₄_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (10 : Int)) ∧ (((10 : Int) > 0) ∧ ((10 : Int) < 100))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = ((2 * (10 : Int)) + 2))) → (((isSInt32 (1 : Int)) ∧ (((1 : Int) > 0) ∧ ((1 : Int) < 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = ((1 : Int) + 1))) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → (¬ (t3 = (0 : Int)))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

@@ -40,11 +40,40 @@ theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
 theorem Lib.twice₂_correct : Lib.twice₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [Lib.twice₂_fn]) (.cons .nil Lib.twice₂_body) (by simp)
 
+/-- The contract of `Lib.twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def Lib.twice₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₃] => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (2 * x₀))
+    | _ => False
+
+/-- `Lib.twice₂_ispec` says what the contract of `Lib.twice` says. -/
+theorem Lib.twice₂_link : Lib.twice₂_ispec.Link Lib.twice₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [Lib.twice₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [Lib.twice₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (Lib.twice 4) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.twice₂_fn] (.letin ⟨4, "_"⟩ (.app (.var ⟨2, "Lib.twice"⟩) (.int 4)) .unit) (fun _ _ => True) [(⟨2, "Lib.twice"⟩, Lib.twice₂_fn.clos)] μ := by
-  simp [Lib.twice₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "Lib.twice"⟩, some 1)] [some Lib.twice₂_ispec]
+    (.app 1 [(.int (.lit 4))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨Lib.twice₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((-4611686018427387904) ≤ (4 : Int)) ∧ ((4 : Int) ≤ 4611686018427387903) ∧ ((0 ≤ (4 : Int)) ∧ ((4 : Int) < 100)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Lib.twice 4) in ())` runs without error. -/

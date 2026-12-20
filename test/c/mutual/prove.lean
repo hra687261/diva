@@ -195,7 +195,11 @@ theorem odd₅_correct : odd₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [even₄_fn, odd₅_fn, dec₂_fn] (.app (.var ⟨4, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨4, "even"⟩, even₄_fn.clos), (⟨5, "odd"⟩, odd₅_fn.clos), (⟨2, "dec"⟩, dec₂_fn.clos)] μ := by
-  simp [odd₅_fn, even₄_fn, even₄_group, dec₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, none)] [some even₄_ispec, none, none]
+    (.app 1 [(.int (.lit 4))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨even₄_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (4 : Int)) ∧ ((4 : Int) ≥ 0))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(even 4)` runs without error. -/

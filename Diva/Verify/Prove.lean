@@ -1082,6 +1082,46 @@ theorem {l.name}_link :
 
 "
 
+/-- The functions of `fns` in `called` with a contract on integers, and `fs` for `vc`. -/
+def vcFuns (st : State) (fns called : List Var) :
+    List (Option (List Var × Spec)) × List (Var × Option Nat) :=
+  let funs := fns.map fun g =>
+    match st.ints.lookup g with
+    | some (gxs, gsp) => if called.contains g then some (gxs, gsp) else none
+    | none => none
+  (funs, (fns.zip funs).map fun (g, o) => (g, o.map (·.1.length)))
+
+/-- The predicate `j + 1` of a `vc` formula: `pre` or `post` of the function `j / 2`. -/
+def funPred (funs : List (Option (List Var × Spec))) (j : Nat) (ts : List String) :
+    Option String := do
+  let sub (names : List Var) (y : Var) : Option String :=
+    ((names.zip ts).find? (·.1 == y)).map (·.2)
+  let (gxs, gsp) ← (funs[j / 2]?).join
+  if j % 2 == 0 then
+    guard (ts.length == gxs.length)
+    some s!"({callPre gxs gsp (sub gxs)})"
+  else
+    guard (ts.length == gxs.length + 1)
+    some s!"({conj gsp.kindOf gsp.ensuresTerms (sub (gxs ++ [gsp.result]))})"
+
+/-- `fs` and `specs` as Lean terms, and the proofs of `NamesOk` and `SpecsOk`. -/
+def callTerms (fns : List Var) (funs : List (Option (List Var × Spec)))
+    (fs : List (Var × Option Nat)) : String × List String × String × String :=
+  let fsTerm := ", ".intercalate (fs.map fun (g, o) =>
+    s!"({Cert.var g}, {match o with | some k => s!"some {k}" | none => "none"})")
+  let specs := (fns.zip funs).map fun (g, o) =>
+    if o.isSome then s!"some {declName g}_ispec" else "none"
+  let funsOk := ", ".intercalate ((funs.map fun o =>
+    if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
+  let specsOk := ", ".intercalate (((fns.zip funs).map fun (g, o) =>
+    if o.isSome then s!"{declName g}_link" else "trivial") ++ ["trivial"])
+  (fsTerm, specs, funsOk, specsOk)
+
+/-- Type predicates and list lengths, unfolded for `omega`. -/
+def typePreds : String :=
+  "isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, " ++
+    "isUInt32, isUInt64, Value.length, Value.lengthNat"
+
 /-- The proof of `f_body` by `Vc.vc_body`, for a function on integers. `fns`: the functions
     with a contract. Also gives the definitions that the proof needs before the theorem (the
     contracts of the loops), and the functions whose `f_link` the proof uses. -/
@@ -1098,11 +1138,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let locals := loops.zipIdx.map fun (l, k) => (l.ln, fns.length + k, l.ys)
   -- the functions of `Γ` that the body calls, as `vc` reads them
   let called := freeNames xs inner
-  let funs := fns.map fun g =>
-    match st.ints.lookup g with
-    | some (gxs, gsp) => if called.contains g then some (gxs, gsp) else none
-    | none => none
-  let fs := (fns.zip funs).map fun (g, o) => (g, o.map (·.1.length))
+  let (funs, fs) := vcFuns st fns called
   guard (Vc.gen locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 (some .init) inner).isSome
   let f := Formula.simplify (Vc.vcInt locals (Vc.topFuns 0 fs) (Vc.params ints lists) 0 inner)
   -- the postcondition, with the result `r` replaced by the term `t`
@@ -1125,14 +1161,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
         else
           guard (ts.length == l.ys.length + l.lps.length + 1)
           some s!"({conj l.kinds l.post (sub (l.ys ++ l.lps ++ [l.result]))})"
-      else do
-      let (gxs, gsp) ← (funs[j / 2]?).join
-      if j % 2 == 0 then
-        guard (ts.length == gxs.length)
-        some s!"({callPre gxs gsp (sub gxs)})"
-      else
-        guard (ts.length == gxs.length + 1)
-        some s!"({conj gsp.kindOf gsp.ensuresTerms (sub (gxs ++ [gsp.result]))})"
+      else funPred funs j ts
   let goal ← formulaProp pred 0 f
   let (vs, hs) := argVars xs
   let names := xs.map leanName
@@ -1146,23 +1175,12 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let rfls := ", ".intercalate (((xs.zip hs).flatMap fun (x, h) =>
     if isList x then ["rfl", "hl" ++ h.drop 3] else ["rfl"]) ++ ["rfl"])
   let hK := (names ++ ["r"]).foldr (fun n acc => s!".intro {n} ({acc})") s!"⟨{rfls}, h⟩"
-  -- `fs` and `specs`, as Lean terms, and the proofs of `FunsOk` and `SpecsOk`
-  let fsTerm := ", ".intercalate (fs.map fun (g, o) =>
-    s!"({Cert.var g}, {match o with | some k => s!"some {k}" | none => "none"})")
-  let specsTerm := ", ".intercalate (((fns.zip funs).map fun (g, o) =>
-    if o.isSome then s!"some {declName g}_ispec" else "none") ++
-    loops.map (s!"some {·.name}_ispec"))
+  let (fsTerm, specs, funsOk, specsOk) := callTerms fns funs fs
+  let specsTerm := ", ".intercalate (specs ++ loops.map (s!"some {·.name}_ispec"))
   let localsTerm := ", ".intercalate (locals.map fun (ln, j, ys) =>
     s!"({Cert.var ln}, {j}, [{", ".intercalate (ys.map Cert.var)}])")
   let localsOk := if loops.isEmpty then "trivial" else
     "(by exact ⟨" ++ ", ".intercalate (loops.map (s!"⟨_, rfl, {·.name}_link⟩") ++ ["trivial"]) ++ "⟩)"
-  let funsOk := ", ".intercalate ((funs.map fun o =>
-    if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
-  let specsOk := ", ".intercalate (((fns.zip funs).map fun (g, o) =>
-    if o.isSome then s!"{declName g}_link" else "trivial") ++ ["trivial"])
-  -- the types of C, such as `isSInt32 x`, as bounds for `omega`, and the lengths of lists
-  let typePreds := "isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, " ++
-    "isUInt32, isUInt64, Value.length, Value.lengthNat"
   let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
   return (String.join (loops.map (loopSpecDef st.contracts fn.f)), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ listFacts.flatten)}, hpre⟩
   subst {" ".intercalate substs}
@@ -1174,6 +1192,27 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     (fun r _ h => {hK})
   kernel_show {goal}
   try simp only [{typePreds}] at hpre ⊢
+  all_goals split_omega", callees)
+
+/-- The proof of `topi_wp` by `Vc.vc_top`, and the functions whose `f_link` it uses. -/
+def vcTop (st : State) (fns : List Var) (e : Expr) : Option (String × List Var) := do
+  let (funs, fs) := vcFuns st fns (freeNames [] e)
+  guard (Vc.gen [] (Vc.topFuns 0 fs) [] 0 (some .init) e).isSome
+  let f := Formula.simplify (Vc.vc [] (Vc.topFuns 0 fs) [] 0 e fun _ => .tt)
+  -- the predicates of the formula: `2 * i + 1` and `2 * i + 2` are the precondition and the
+  -- postcondition of the function `i` of `fns`
+  let pred (j : Nat) (ts : List String) : Option String :=
+    match j with
+    | 0 => none
+    | j + 1 => funPred funs j ts
+  let goal ← formulaProp pred 0 f
+  let (fsTerm, specs, funsOk, specsOk) := callTerms fns funs fs
+  let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
+  return (s!"  apply Vc.vc_top [{fsTerm}] [{", ".intercalate specs}]
+    {formulaExpr f}
+    (by decide +kernel) (by exact ⟨{funsOk}⟩) (by exact ⟨{specsOk}⟩) (fun _ _ => trivial)
+  kernel_show {goal}
+  try simp only [{typePreds}]
   all_goals split_omega", callees)
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
@@ -1245,9 +1284,10 @@ def storeTerm (μ : Store) : Option String := do
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
     contract defined so far. `loops`: `e` has loops. `e` runs from the store `start` if
-    known. Otherwise `e` assumes and keeps `topi_globals μ`: `μ` holds the globals. -/
+    known. Otherwise `e` assumes and keeps `topi_globals μ`: `μ` holds the globals. `proof`:
+    from `vcTop`. -/
 def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
-    (start : Option Store := none) : String :=
+    (start : Option Store := none) (proof : Option String := none) : String :=
   let wpName := (Thm.topWp i).text
   let safeName := (Thm.topSafe i).text
   let simps := simpsOf st.defs st.loopSimps
@@ -1260,8 +1300,7 @@ def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
     s!"{doc ""}
 theorem {wpName} (μ : Store) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} μ := by
-  simp [{simps}]
-  all_goals {last}
+{proof.getD s!"  simp [{simps}]\n  all_goals {last}"}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
 theorem {safeName} (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ :=
@@ -1413,8 +1452,15 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     -- an expression in a file of `clauseChecks`.
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
-      let text := topExpr st i e env (!(cLoops info.loops.unzip.1 e).isEmpty) sc.store
-      return { st' with out := st'.out.push text, thms := st'.thms ++ #[.topWp i, .topSafe i] }
+      let loops := !(cLoops info.loops.unzip.1 e).isEmpty
+      let vt := if st.globals.isEmpty && !loops then vcTop st st.fns e else none
+      let needed := ((vt.map (·.2)).getD []).filter (!st.specsDone.contains ·)
+      let specs := needed.filterMap fun g =>
+        (st.ints.lookup g).map fun (xs, sp) => intSpecDef g xs sp
+      let text := topExpr st i e env loops sc.store (vt.map (·.1))
+      return { st' with out := (st'.out ++ specs.toArray).push text,
+                         thms := st'.thms ++ #[.topWp i, .topSafe i],
+                         specsDone := needed ++ st.specsDone }
     | _, _ => return st'
   | (.decl b sp info, sc) => do
     let st := { st with globals := sc.globals, fnWrites := sc.fnWrites }

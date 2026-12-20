@@ -3843,4 +3843,15 @@ theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : 
   case fn => exact hq.elim
   case never => exact hq.elim
 
+/-- `vc` proves a top-level expression `e`, for any `K` that always holds. -/
+theorem vc_top {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
+    {μ : Store} (fs : List (Var × Option Nat)) (specs : List (Option IntSpec)) (f : Formula)
+    (hf : simplify (vc [] (topFuns 0 fs) [] 0 e (fun _ => .tt)) = f)
+    (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs) (hK : ∀ c μ', K c μ')
+    (h : f.denote (bodyEnv ρ μ (fun _ => True) specs)) : wp S Γ e K ρ μ := by
+  subst hf
+  exact vc_sound ((simplify_sound _ _).mp h) (funsOk_top hfs (by simpa using hs))
+    (localsOk_bodyEnv (locals := []) trivial) rfl (agree_params (xs := []) (ls := []) rfl rfl)
+    (sbelow_params [] []) rfl fun _ _ c μ' _ _ => hK c μ'
+
 end Diva.Vc

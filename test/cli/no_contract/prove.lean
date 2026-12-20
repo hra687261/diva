@@ -163,11 +163,40 @@ theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
 theorem f₇_correct : f₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [f₇_fn, inv₃_fn, half₁_fn]) (.cons (.cons (.cons .nil half₁_body) inv₃_body) f₇_body) (by simp)
 
+/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+def f₇_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₆] => True
+    | _ => False
+  post := fun
+    | [.int x₆, .int r₈] => True
+    | _ => False
+
+/-- `f₇_ispec` says what the contract of `f` says. -/
+theorem f₇_link : f₇_ispec.Link f₇_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [f₇_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [f₇_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(f 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₇_fn, inv₃_fn, half₁_fn] (.app (.var ⟨7, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "f"⟩, f₇_fn.clos), (⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)] μ := by
-  simp [f₇_fn, unused₅_val, inv₃_fn, half₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨7, "f"⟩, some 1), (⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [some f₇_ispec, none, none]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨f₇_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show (True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(f 3)` runs without error. -/

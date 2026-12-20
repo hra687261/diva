@@ -136,7 +136,11 @@ theorem pong₁_correct : pong₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ping₀_fn, pong₁_fn] (.assert (.binop .le (.app (.var ⟨0, "ping"⟩) (.int 4)) (.int 8))) (fun _ _ => True) [(⟨0, "ping"⟩, ping₀_fn.clos), (⟨1, "pong"⟩, pong₁_fn.clos)] μ := by
-  simp [pong₁_fn, ping₀_fn, ping₀_group, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none]
+    (.and (.app 1 [(.int (.lit 4))]) (.allTmp (.app 2 [(.int (.lit 4)), (.int (.tmp 0))]) (.le (.tmp 0) (.lit 8))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((((4 : Int) ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ 0) ∧ (t0 ≤ (2 * (4 : Int)))) → (t0 ≤ (8 : Int))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(assert ((ping 4) <= 8))` runs without error. -/

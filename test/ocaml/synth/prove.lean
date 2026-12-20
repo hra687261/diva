@@ -41,11 +41,41 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
 theorem max₂_correct : max₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₂_fn]) (.cons .nil max₂_body) (by simp)
 
+/-- The contract of `max` on integers and lists, for the calls in the proofs by `vc`. -/
+def max₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₀, .int b₁] => True
+    | _ => False
+  post := fun
+    | [.int a₀, .int b₁, .int r₃] => ((r₃ ≥ a₀) ∧ ((r₃ ≥ b₁) ∧ ((r₃ = a₀) ∨ (r₃ = b₁))))
+    | _ => False
+
+/-- `max₂_ispec` says what the contract of `max` says. -/
+theorem max₂_link : max₂_ispec.Link max₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [max₂_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [max₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = ((max 3) 4) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₂_fn] (.letin ⟨4, "_"⟩ (.app (.app (.var ⟨2, "max"⟩) (.int 3)) (.int 4)) .unit) (fun _ _ => True) [(⟨2, "max"⟩, max₂_fn.clos)] μ := by
-  simp [max₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "max"⟩, some 2)] [some max₂_ispec]
+    (.app 1 [(.int (.lit 3)), (.int (.lit 4))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (True)
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = ((max 3) 4) in ())` runs without error. -/

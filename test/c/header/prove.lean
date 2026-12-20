@@ -40,11 +40,40 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
 theorem inc₂_correct : inc₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [inc₂_fn]) (.cons .nil inc₂_body) (by simp)
 
+/-- The contract of `inc` on integers and lists, for the calls in the proofs by `vc`. -/
+def inc₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int result₃] => (isSInt32 result₃) ∧ (result₃ = (x₀ + 1))
+    | _ => False
+
+/-- `inc₂_ispec` says what the contract of `inc` says. -/
+theorem inc₂_link : inc₂_ispec.Link inc₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [inc₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [inc₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(inc 41)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inc₂_fn] (.app (.var ⟨2, "inc"⟩) (.int 41)) (fun _ _ => True) [(⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
-  simp [inc₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "inc"⟩, some 1)] [some inc₂_ispec]
+    (.app 1 [(.int (.lit 41))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨inc₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (41 : Int)) ∧ ((0 ≤ (41 : Int)) ∧ ((41 : Int) < 100)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(inc 41)` runs without error. -/

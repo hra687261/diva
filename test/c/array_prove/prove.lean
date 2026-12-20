@@ -101,11 +101,90 @@ theorem h₂₄_body : h₂₄_fn.BodyOk .none [h₂₄_fn, g₁₇_fn, f₈_fn]
 theorem h₂₄_correct : h₂₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [h₂₄_fn, g₁₇_fn, f₈_fn]) (.cons (.cons (.cons .nil f₈_body) g₁₇_body) h₂₄_body) (by simp)
 
+/-- The contract of `h` on integers and lists, for the calls in the proofs by `vc`. -/
+def h₂₄_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int i₁₉] => (isSInt32 i₁₉) ∧ ((0 ≤ i₁₉) ∧ (i₁₉ ≤ 3))
+    | _ => False
+  post := fun
+    | [.int i₁₉, .int result₂₅] => (isSInt32 result₂₅) ∧ (result₂₅ = 0)
+    | _ => False
+
+/-- `h₂₄_ispec` says what the contract of `h` says. -/
+theorem h₂₄_link : h₂₄_ispec.Link h₂₄_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [h₂₄_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [h₂₄_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `g` on integers and lists, for the calls in the proofs by `vc`. -/
+def g₁₇_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int i₁₀] => (isSInt32 i₁₀) ∧ ((0 ≤ i₁₀) ∧ (i₁₀ < 3))
+    | _ => False
+  post := fun
+    | [.int i₁₀, .int result₁₈] => (isSInt32 result₁₈) ∧ (result₁₈ = 7)
+    | _ => False
+
+/-- `g₁₇_ispec` says what the contract of `g` says. -/
+theorem g₁₇_link : g₁₇_ispec.Link g₁₇_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [g₁₇_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [g₁₇_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+def f₈_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int result₉] => (isSInt32 result₉) ∧ (result₉ = (1 + x₀))
+    | _ => False
+
+/-- `f₈_ispec` says what the contract of `f` says. -/
+theorem f₈_link : f₈_ispec.Link f₈_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [f₈_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [f₈_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [h₂₄_fn, g₁₇_fn, f₈_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨8, "f"⟩) (.int 1)) (.app (.var ⟨17, "g"⟩) (.int 2))) (.letin ⟨26, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨24, "h"⟩) (.int 0))) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨24, "h"⟩, h₂₄_fn.clos), (⟨17, "g"⟩, g₁₇_fn.clos), (⟨8, "f"⟩, f₈_fn.clos)] μ := by
-  simp [h₂₄_fn, g₁₇_fn, f₈_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨24, "h"⟩, some 1), (⟨17, "g"⟩, some 1), (⟨8, "f"⟩, some 1)] [some h₂₄_ispec, some g₁₇_ispec, some f₈_ispec]
+    (.and (.app 5 [(.int (.lit 1))]) (.allTmp (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.allTmp (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.and (.app 1 [(.int (.lit 0))]) (.allTmp (.app 2 [(.int (.lit 0)), (.int (.tmp 4))]) (.allTmp (.eq (.tmp 5) (.add (.tmp 2) (.tmp 4))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 5)) (.iff (.not (.eq (.tmp 6) (.lit 0))) (.le (.tmp 5) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 5))) (.iff (.not (.eq (.tmp 6) (.lit 0))) .ff))) (.not (.eq (.tmp 6) (.lit 0))))))))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨h₂₄_link, g₁₇_link, f₈_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (1 : Int)) ∧ ((0 ≤ (1 : Int)) ∧ ((1 : Int) < 100))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (1 + (1 : Int)))) → (((isSInt32 (2 : Int)) ∧ ((0 ≤ (2 : Int)) ∧ ((2 : Int) < 3))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = 7)) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (((isSInt32 (0 : Int)) ∧ ((0 ≤ (0 : Int)) ∧ ((0 : Int) ≤ 3))) ∧ (∀ t4 : Int, ((isSInt32 t4) ∧ (t4 = 0)) → (∀ t5 : Int, (t5 = (t2 + t4)) → (∀ t6 : Int, ((((-2147483648 : Int) ≤ t5) → ((¬ (t6 = (0 : Int))) ↔ (t5 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t5)) → ((¬ (t6 = (0 : Int))) ↔ False))) → (¬ (t6 = (0 : Int))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

@@ -92,11 +92,40 @@ theorem Mylib.Calc.twice₆_body : Mylib.Calc.twice₆_fn.BodyOk .none [Mylib.Ca
 theorem Mylib.Calc.twice₆_correct : Mylib.Calc.twice₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn]) (.cons (.cons .nil Mylib.Util.next₃_body) Mylib.Calc.twice₆_body) (by simp)
 
+/-- The contract of `Mylib.Calc.twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def Mylib.Calc.twice₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₅] => ((-4611686018427387904) ≤ x₅) ∧ (x₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₅) ∧ (x₅ < 50))
+    | _ => False
+  post := fun
+    | [.int x₅, .int r₇] => ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2))
+    | _ => False
+
+/-- `Mylib.Calc.twice₆_ispec` says what the contract of `Mylib.Calc.twice` says. -/
+theorem Mylib.Calc.twice₆_link : Mylib.Calc.twice₆_ispec.Link Mylib.Calc.twice₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [Mylib.Calc.twice₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [Mylib.Calc.twice₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (Mylib.Calc.twice 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn] (.letin ⟨8, "_"⟩ (.app (.var ⟨6, "Mylib.Calc.twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨6, "Mylib.Calc.twice"⟩, Mylib.Calc.twice₆_fn.clos), (⟨3, "Mylib.Util.next"⟩, Mylib.Util.next₃_fn.clos), (⟨0, "Base.Consts.one"⟩, (.int 1))] μ := by
-  simp [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨6, "Mylib.Calc.twice"⟩, some 1), (⟨3, "Mylib.Util.next"⟩, none)] [some Mylib.Calc.twice₆_ispec, none]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨Mylib.Calc.twice₆_link, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((-4611686018427387904) ≤ (3 : Int)) ∧ ((3 : Int) ≤ 4611686018427387903) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) < 50)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Mylib.Calc.twice 3) in ())` runs without error. -/

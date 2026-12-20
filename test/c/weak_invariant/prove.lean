@@ -112,11 +112,40 @@ theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] 
 theorem twice₁₃_correct : twice₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₃_fn]) (.cons .nil twice₁₃_body) (by simp)
 
+/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def twice₁₃_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int n₀, .int result₁₄] => (isSInt32 result₁₄) ∧ (result₁₄ = (2 * n₀))
+    | _ => False
+
+/-- `twice₁₃_ispec` says what the contract of `twice` says. -/
+theorem twice₁₃_link : twice₁₃_ispec.Link twice₁₃_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [twice₁₃_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [twice₁₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(twice 5)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [twice₁₃_fn] (.app (.var ⟨13, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨13, "twice"⟩, twice₁₃_fn.clos)] μ := by
-  simp [twice₁₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  apply Vc.vc_top [(⟨13, "twice"⟩, some 1)] [some twice₁₃_ispec]
+    (.app 1 [(.int (.lit 5))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₁₃_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (5 : Int)) ∧ ((0 ≤ (5 : Int)) ∧ ((5 : Int) ≤ 1000)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/

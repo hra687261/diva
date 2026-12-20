@@ -75,11 +75,66 @@ theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn, twice₂_fn] := by
 theorem max₈_correct : max₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₈_fn, twice₂_fn]) (.cons (.cons .nil twice₂_body) max₈_body) (by simp)
 
+/-- The contract of `max` on integers and lists, for the calls in the proofs by `vc`. -/
+def max₈_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₄, .int b₅] => (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
+    | _ => False
+  post := fun
+    | [.int a₄, .int b₅, .int «%result₉»] => (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100)
+    | _ => False
+
+/-- `max₈_ispec` says what the contract of `max` says. -/
+theorem max₈_link : max₈_ispec.Link max₈_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [max₈_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [max₈_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def twice₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int x₀, .int «%result₃»] => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
+    | _ => False
+
+/-- `twice₂_ispec` says what the contract of `twice` says. -/
+theorem twice₂_link : twice₂_ispec.Link twice₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [twice₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [twice₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₈_fn, twice₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨2, "twice"⟩) (.int 3)) (.app (.app (.var ⟨8, "max"⟩) (.int 1)) (.int 2))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨8, "max"⟩, max₈_fn.clos), (⟨2, "twice"⟩, twice₂_fn.clos)] μ := by
-  simp [max₈_fn, twice₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨8, "max"⟩, some 2), (⟨2, "twice"⟩, some 1)] [some max₈_ispec, some twice₂_ispec]
+    (.and (.app 3 [(.int (.lit 3))]) (.allTmp (.app 4 [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.app 1 [(.int (.lit 1)), (.int (.lit 2))]) (.allTmp (.app 2 [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 1))]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.not (.eq (.tmp 3) (.lit 0)))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₈_link, twice₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (2 * (3 : Int)))) → (((isSInt32 (1 : Int)) ∧ (isSInt32 (2 : Int)) ∧ ((0 ≤ (1 : Int)) ∧ ((1 : Int) ≤ 100)) ∧ ((0 ≤ (2 : Int)) ∧ ((2 : Int) ≤ 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ ((t1 ≥ (1 : Int)) ∧ (t1 ≥ (2 : Int))) ∧ (t1 ≤ 100)) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → (¬ (t3 = (0 : Int)))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

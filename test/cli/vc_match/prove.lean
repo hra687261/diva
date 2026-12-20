@@ -108,11 +108,90 @@ theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2�
 theorem empty₁₆_correct : empty₁₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn]) (.cons (.cons (.cons .nil tail_length₃_body) count2₁₁_body) empty₁₆_body) (by simp)
 
+/-- The contract of `empty` on integers and lists, for the calls in the proofs by `vc`. -/
+def empty₁₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₁₃] => True
+    | _ => False
+  post := fun
+    | [.int x₁₃, .int r₁₇] => (r₁₇ = x₁₃)
+    | _ => False
+
+/-- `empty₁₆_ispec` says what the contract of `empty` says. -/
+theorem empty₁₆_link : empty₁₆_ispec.Link empty₁₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [empty₁₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [empty₁₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `count2` on integers and lists, for the calls in the proofs by `vc`. -/
+def count2₁₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₅] => True
+    | _ => False
+  post := fun
+    | [.int x₅, .int r₁₂] => (r₁₂ = 2)
+    | _ => False
+
+/-- `count2₁₁_ispec` says what the contract of `count2` says. -/
+theorem count2₁₁_link : count2₁₁_ispec.Link count2₁₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [count2₁₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [count2₁₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `tail_length` on integers and lists, for the calls in the proofs by `vc`. -/
+def tail_length₃_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => True
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₄] => (r₄ = 1)
+    | _ => False
+
+/-- `tail_length₃_ispec` says what the contract of `tail_length` says. -/
+theorem tail_length₃_link : tail_length₃_ispec.Link tail_length₃_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [tail_length₃_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [tail_length₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(((tail_length 1) + (count2 2)) + (empty 3))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn] (.binop .add (.binop .add (.app (.var ⟨3, "tail_length"⟩) (.int 1)) (.app (.var ⟨11, "count2"⟩) (.int 2))) (.app (.var ⟨16, "empty"⟩) (.int 3))) (fun _ _ => True) [(⟨16, "empty"⟩, empty₁₆_fn.clos), (⟨11, "count2"⟩, count2₁₁_fn.clos), (⟨3, "tail_length"⟩, tail_length₃_fn.clos)] μ := by
-  simp [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨16, "empty"⟩, some 1), (⟨11, "count2"⟩, some 1), (⟨3, "tail_length"⟩, some 1)] [some empty₁₆_ispec, some count2₁₁_ispec, some tail_length₃_ispec]
+    (.and (.app 5 [(.int (.lit 1))]) (.allTmp (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.allTmp (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.app 1 [(.int (.lit 3))])))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨empty₁₆_link, count2₁₁_link, tail_length₃_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = 1)) → ((True) ∧ (∀ t1 : Int, ((t1 = 2)) → (True)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(((tail_length 1) + (count2 2)) + (empty 3))` runs without error. -/

@@ -99,11 +99,40 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
 theorem quad₄_correct : quad₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [quad₄_fn, double₁_fn]) (.cons (.cons .nil double₁_body) quad₄_body) (by simp)
 
+/-- The contract of `quad` on integers and lists, for the calls in the proofs by `vc`. -/
+def quad₄_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₃] => (x₃ ≥ 0)
+    | _ => False
+  post := fun
+    | [.int x₃, .int r₅] => (r₅ ≥ 0)
+    | _ => False
+
+/-- `quad₄_ispec` says what the contract of `quad` says. -/
+theorem quad₄_link : quad₄_ispec.Link quad₄_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [quad₄_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [quad₄_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(quad 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.int 3)) (fun _ _ => True) [(⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
-  simp [quad₄_fn, double₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [some quad₄_ispec, none]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨quad₄_link, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((3 : Int) ≥ 0))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(quad 3)` runs without error. -/

@@ -74,11 +74,65 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
 theorem more₅_correct : more₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [more₅_fn, three₁_fn]) (.cons (.cons .nil three₁_body) more₅_body) (by simp)
 
+/-- The contract of `more` on integers and lists, for the calls in the proofs by `vc`. -/
+def more₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₃] => (0 ≤ x₃)
+    | _ => False
+  post := fun
+    | [.int x₃, .int r₆] => (r₆ = (x₃ + 3))
+    | _ => False
+
+/-- `more₅_ispec` says what the contract of `more` says. -/
+theorem more₅_link : more₅_ispec.Link more₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [more₅_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [more₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `three` on integers and lists, for the calls in the proofs by `vc`. -/
+def three₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => True
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₂] => (r₂ = 3)
+    | _ => False
+
+/-- `three₁_ispec` says what the contract of `three` says. -/
+theorem three₁_link : three₁_ispec.Link three₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [three₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [three₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `((three 5) + (more 2))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [more₅_fn, three₁_fn] (.binop .add (.app (.var ⟨1, "three"⟩) (.int 5)) (.app (.var ⟨5, "more"⟩) (.int 2))) (fun _ _ => True) [(⟨5, "more"⟩, more₅_fn.clos), (⟨1, "three"⟩, three₁_fn.clos)] μ := by
-  simp [more₅_fn, three₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [some more₅_ispec, some three₁_ispec]
+    (.and (.app 3 [(.int (.lit 5))]) (.allTmp (.app 4 [(.int (.lit 5)), (.int (.tmp 0))]) (.app 1 [(.int (.lit 2))])))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_link, three₁_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = 3)) → ((0 ≤ (2 : Int)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `((three 5) + (more 2))` runs without error. -/

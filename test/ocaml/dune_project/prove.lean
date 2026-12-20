@@ -40,11 +40,40 @@ theorem Util.next₂_body : Util.next₂_fn.BodyOk .none [Util.next₂_fn] := by
 theorem Util.next₂_correct : Util.next₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [Util.next₂_fn]) (.cons .nil Util.next₂_body) (by simp)
 
+/-- The contract of `Util.next` on integers and lists, for the calls in the proofs by `vc`. -/
+def Util.next₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₃] => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))
+    | _ => False
+
+/-- `Util.next₂_ispec` says what the contract of `Util.next` says. -/
+theorem Util.next₂_link : Util.next₂_ispec.Link Util.next₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [Util.next₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [Util.next₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (Util.next 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Util.next₂_fn] (.letin ⟨4, "_"⟩ (.app (.var ⟨2, "Util.next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨2, "Util.next"⟩, Util.next₂_fn.clos)] μ := by
-  simp [Util.next₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "Util.next"⟩, some 1)] [some Util.next₂_ispec]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨Util.next₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((-4611686018427387904) ≤ (3 : Int)) ∧ ((3 : Int) ≤ 4611686018427387903) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) < 100)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (Util.next 3) in ())` runs without error. -/

@@ -198,11 +198,68 @@ theorem area₁₅_body : area₁₅_fn.BodyOk .none [area₁₅_fn, max3₁₁_
 theorem area₁₅_correct : area₁₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn]) (.cons (.cons (.cons (.cons .nil mul₀_body) max₆_body) max3₁₁_body) area₁₅_body) (by simp)
 
+/-- The contract of `area` on integers and lists, for the calls in the proofs by `vc`. -/
+def area₁₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int w₁₃, .int h₁₄] => True
+    | _ => False
+  post := fun
+    | [.int w₁₃, .int h₁₄, .int r₁₆] => (r₁₆ ≥ 0)
+    | _ => False
+
+/-- `area₁₅_ispec` says what the contract of `area` says. -/
+theorem area₁₅_link : area₁₅_ispec.Link area₁₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [area₁₅_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [area₁₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `max3` on integers and lists, for the calls in the proofs by `vc`. -/
+def max3₁₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₈, .int b₉, .int c₁₀] => True
+    | _ => False
+  post := fun
+    | [.int a₈, .int b₉, .int c₁₀, .int r₁₂] => ((r₁₂ ≥ a₈) ∧ ((r₁₂ ≥ b₉) ∧ (r₁₂ ≥ c₁₀)))
+    | _ => False
+
+/-- `max3₁₁_ispec` says what the contract of `max3` says. -/
+theorem max3₁₁_link : max3₁₁_ispec.Link max3₁₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [max3₁₁_ispec] at h
+    split at h
+    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [max3₁₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
+      cases h0
+      cases h1
+      cases h2
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `((area (((max3 1) 5) 2)) 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn] (.app (.app (.var ⟨15, "area"⟩) (.app (.app (.app (.var ⟨11, "max3"⟩) (.int 1)) (.int 5)) (.int 2))) (.int 3)) (fun _ _ => True) [(⟨15, "area"⟩, area₁₅_fn.clos), (⟨11, "max3"⟩, max3₁₁_fn.clos), (⟨6, "max"⟩, max₆_fn.clos), (⟨0, "mul"⟩, mul₀_fn.clos)] μ := by
-  simp [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨15, "area"⟩, some 2), (⟨11, "max3"⟩, some 3), (⟨6, "max"⟩, none), (⟨0, "mul"⟩, none)] [some area₁₅_ispec, some max3₁₁_ispec, none, none]
+    (.and (.app 3 [(.int (.lit 1)), (.int (.lit 5)), (.int (.lit 2))]) (.allTmp (.app 4 [(.int (.lit 1)), (.int (.lit 5)), (.int (.lit 2)), (.int (.tmp 0))]) (.app 1 [(.int (.tmp 0)), (.int (.lit 3))])))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨area₁₅_link, max3₁₁_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((True) ∧ (∀ t0 : Int, (((t0 ≥ (1 : Int)) ∧ ((t0 ≥ (5 : Int)) ∧ (t0 ≥ (2 : Int))))) → (True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `((area (((max3 1) 5) 2)) 3)` runs without error. -/

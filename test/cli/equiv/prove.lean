@@ -44,11 +44,42 @@ theorem clamp₃_correct : clamp₃_fn.Meets :=
 /-- `twice`, which has no contract. -/
 def twice₆_val : Value := .clos [] ⟨5, "x"⟩ (.binop .add (.var ⟨5, "x"⟩) (.var ⟨5, "x"⟩)) [(⟨3, "clamp"⟩, clamp₃_fn.clos)]
 
+/-- The contract of `clamp` on integers and lists, for the calls in the proofs by `vc`. -/
+def clamp₃_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀, .int lo₁, .int hi₂] => (lo₁ ≤ hi₂)
+    | _ => False
+  post := fun
+    | [.int x₀, .int lo₁, .int hi₂, .int r₄] => ((lo₁ ≤ r₄) ∧ (r₄ ≤ hi₂))
+    | _ => False
+
+/-- `clamp₃_ispec` says what the contract of `clamp` says. -/
+theorem clamp₃_link : clamp₃_ispec.Link clamp₃_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [clamp₃_ispec] at h
+    split at h
+    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [clamp₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
+      cases h0
+      cases h1
+      cases h2
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(((clamp 5) 0) 10)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [clamp₃_fn] (.app (.app (.app (.var ⟨3, "clamp"⟩) (.int 5)) (.int 0)) (.int 10)) (fun _ _ => True) [(⟨6, "twice"⟩, twice₆_val), (⟨3, "clamp"⟩, clamp₃_fn.clos)] μ := by
-  simp [twice₆_val, clamp₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨3, "clamp"⟩, some 3)] [some clamp₃_ispec]
+    (.app 1 [(.int (.lit 5)), (.int (.lit 0)), (.int (.lit 10))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨clamp₃_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((0 : Int) ≤ (10 : Int)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(((clamp 5) 0) 10)` runs without error. -/

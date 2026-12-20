@@ -99,11 +99,40 @@ theorem next₅_body : next₅_fn.BodyOk .none [next₅_fn, lib.inc₂_fn] := by
 theorem next₅_correct : next₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₅_fn, lib.inc₂_fn]) (.cons (.cons .nil lib.inc₂_body) next₅_body) (by simp)
 
+/-- The contract of `next` on integers and lists, for the calls in the proofs by `vc`. -/
+def next₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₄] => (isSInt32 x₄) ∧ ((0 ≤ x₄) ∧ (x₄ < 100))
+    | _ => False
+  post := fun
+    | [.int x₄, .int «%result₆»] => (isSInt32 «%result₆») ∧ («%result₆» = (x₄ + 1))
+    | _ => False
+
+/-- `next₅_ispec` says what the contract of `next` says. -/
+theorem next₅_link : next₅_ispec.Link next₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [next₅_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [next₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(next 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₅_fn, lib.inc₂_fn] (.app (.var ⟨5, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨5, "next"⟩, next₅_fn.clos), (⟨2, "lib::inc"⟩, lib.inc₂_fn.clos)] μ := by
-  simp [next₅_fn, lib.inc₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨5, "next"⟩, some 1), (⟨2, "lib::inc"⟩, none)] [some next₅_ispec, none]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨next₅_link, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) < 100)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(next 3)` runs without error. -/

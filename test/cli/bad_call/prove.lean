@@ -40,11 +40,40 @@ theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
 theorem inv₁_correct : inv₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [inv₁_fn]) (.cons .nil inv₁_body) (by simp)
 
+/-- The contract of `inv` on integers and lists, for the calls in the proofs by `vc`. -/
+def inv₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (x₀ ≠ 0)
+    | _ => False
+  post := fun
+    | [.int x₀, .int r₂] => True
+    | _ => False
+
+/-- `inv₁_ispec` says what the contract of `inv` says. -/
+theorem inv₁_link : inv₁_ispec.Link inv₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [inv₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [inv₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(inv 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inv₁_fn] (.app (.var ⟨1, "inv"⟩) (.int 0)) (fun _ _ => True) [(⟨1, "inv"⟩, inv₁_fn.clos)] μ := by
-  simp [inv₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨1, "inv"⟩, some 1)] [some inv₁_ispec]
+    (.app 1 [(.int (.lit 0))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨inv₁_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((0 : Int) ≠ 0))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(inv 0)` runs without error. -/

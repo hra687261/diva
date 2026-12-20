@@ -108,11 +108,65 @@ theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_
 theorem wrong₁₁_correct : wrong₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [wrong₁₁_fn, bump₇_fn, sum₂_fn]) (.cons (.cons (.cons .nil sum₂_body) bump₇_body) wrong₁₁_body) (by simp)
 
+/-- The contract of `bump` on integers and lists, for the calls in the proofs by `vc`. -/
+def bump₇_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₄] => True
+    | _ => False
+  post := fun
+    | [.int a₄, .int result₈] => (result₈ = (a₄ + 1))
+    | _ => False
+
+/-- `bump₇_ispec` says what the contract of `bump` says. -/
+theorem bump₇_link : bump₇_ispec.Link bump₇_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [bump₇_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [bump₇_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `sum` on integers and lists, for the calls in the proofs by `vc`. -/
+def sum₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₀] => True
+    | _ => False
+  post := fun
+    | [.int a₀, .int result₃] => (result₃ = (a₀ + 2))
+    | _ => False
+
+/-- `sum₂_ispec` says what the contract of `sum` says. -/
+theorem sum₂_link : sum₂_ispec.Link sum₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [sum₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [sum₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `((sum 1) + (bump 2))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [wrong₁₁_fn, bump₇_fn, sum₂_fn] (.binop .add (.app (.var ⟨2, "sum"⟩) (.int 1)) (.app (.var ⟨7, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨11, "wrong"⟩, wrong₁₁_fn.clos), (⟨7, "bump"⟩, bump₇_fn.clos), (⟨2, "sum"⟩, sum₂_fn.clos)] μ := by
-  simp [wrong₁₁_fn, bump₇_fn, sum₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, some 1), (⟨2, "sum"⟩, some 1)] [none, some bump₇_ispec, some sum₂_ispec]
+    (.and (.app 5 [(.int (.lit 1))]) (.allTmp (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.app 3 [(.int (.lit 2))])))
+    (by decide +kernel) (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, bump₇_link, sum₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = ((1 : Int) + 2))) → (True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `((sum 1) + (bump 2))` runs without error. -/

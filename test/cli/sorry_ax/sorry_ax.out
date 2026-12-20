@@ -45,7 +45,7 @@ round 1: the oracle proposes a proof of `square₁_body`
   exact sorryAx _ false
 prove.lean:25:0: error: `square₁_body` uses the axioms [sorryAx], so it isn't proved
 prove.lean:33:0: error: `square₁_correct` uses the axioms [sorryAx], so it isn't proved
-prove.lean:44:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
+prove.lean:73:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
 
 [exit 1]
 

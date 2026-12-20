@@ -108,11 +108,90 @@ theorem h₃₆_body : h₃₆_fn.BodyOk .none [h₃₆_fn, g₂₄_fn, f₁₀_
 theorem h₃₆_correct : h₃₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [h₃₆_fn, g₂₄_fn, f₁₀_fn]) (.cons (.cons (.cons .nil f₁₀_body) g₂₄_body) h₃₆_body) (by simp)
 
+/-- The contract of `h` on integers and lists, for the calls in the proofs by `vc`. -/
+def h₃₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int i₂₆] => (isSInt64 i₂₆) ∧ ((0 ≤ i₂₆) ∧ (i₂₆ ≤ 3))
+    | _ => False
+  post := fun
+    | [.int i₂₆, .int «%result₃₇»] => (isSInt64 «%result₃₇») ∧ («%result₃₇» = 0)
+    | _ => False
+
+/-- `h₃₆_ispec` says what the contract of `h` says. -/
+theorem h₃₆_link : h₃₆_ispec.Link h₃₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [h₃₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [h₃₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `g` on integers and lists, for the calls in the proofs by `vc`. -/
+def g₂₄_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int i₁₂] => (isSInt64 i₁₂) ∧ ((0 ≤ i₁₂) ∧ (i₁₂ < 3))
+    | _ => False
+  post := fun
+    | [.int i₁₂, .int «%result₂₅»] => (isSInt64 «%result₂₅») ∧ («%result₂₅» = 7)
+    | _ => False
+
+/-- `g₂₄_ispec` says what the contract of `g` says. -/
+theorem g₂₄_link : g₂₄_ispec.Link g₂₄_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [g₂₄_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [g₂₄_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+def f₁₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt64 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int «%result₁₁»] => (isSInt64 «%result₁₁») ∧ («%result₁₁» = (1 + x₀))
+    | _ => False
+
+/-- `f₁₀_ispec` says what the contract of `f` says. -/
+theorem f₁₀_link : f₁₀_ispec.Link f₁₀_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [f₁₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [f₁₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [h₃₆_fn, g₂₄_fn, f₁₀_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨10, "f"⟩) (.int 1)) (.app (.var ⟨24, "g"⟩) (.int 2))) (.letin ⟨38, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨36, "h"⟩) (.int 0))) (.letin ⟨39, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨36, "h"⟩, h₃₆_fn.clos), (⟨24, "g"⟩, g₂₄_fn.clos), (⟨10, "f"⟩, f₁₀_fn.clos)] μ := by
-  simp [h₃₆_fn, g₂₄_fn, f₁₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨36, "h"⟩, some 1), (⟨24, "g"⟩, some 1), (⟨10, "f"⟩, some 1)] [some h₃₆_ispec, some g₂₄_ispec, some f₁₀_ispec]
+    (.and (.app 5 [(.int (.lit 1))]) (.allTmp (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.allTmp (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.and (.app 1 [(.int (.lit 0))]) (.allTmp (.app 2 [(.int (.lit 0)), (.int (.tmp 4))]) (.allTmp (.eq (.tmp 5) (.add (.tmp 2) (.tmp 4))) (.allTmp (.and (.imp (.le (.lit (-9223372036854775808)) (.tmp 5)) (.iff (.not (.eq (.tmp 6) (.lit 0))) (.le (.tmp 5) (.lit 9223372036854775807)))) (.imp (.not (.le (.lit (-9223372036854775808)) (.tmp 5))) (.iff (.not (.eq (.tmp 6) (.lit 0))) .ff))) (.not (.eq (.tmp 6) (.lit 0))))))))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨h₃₆_link, g₂₄_link, f₁₀_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt64 (1 : Int)) ∧ ((0 ≤ (1 : Int)) ∧ ((1 : Int) < 100))) ∧ (∀ t0 : Int, ((isSInt64 t0) ∧ (t0 = (1 + (1 : Int)))) → (((isSInt64 (2 : Int)) ∧ ((0 ≤ (2 : Int)) ∧ ((2 : Int) < 3))) ∧ (∀ t1 : Int, ((isSInt64 t1) ∧ (t1 = 7)) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-9223372036854775808 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (9223372036854775807 : Int)))) ∧ ((¬ ((-9223372036854775808 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (((isSInt64 (0 : Int)) ∧ ((0 ≤ (0 : Int)) ∧ ((0 : Int) ≤ 3))) ∧ (∀ t4 : Int, ((isSInt64 t4) ∧ (t4 = 0)) → (∀ t5 : Int, (t5 = (t2 + t4)) → (∀ t6 : Int, ((((-9223372036854775808 : Int) ≤ t5) → ((¬ (t6 = (0 : Int))) ↔ (t5 ≤ (9223372036854775807 : Int)))) ∧ ((¬ ((-9223372036854775808 : Int) ≤ t5)) → ((¬ (t6 = (0 : Int))) ↔ False))) → (¬ (t6 = (0 : Int))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))` runs without error. -/

@@ -109,11 +109,40 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
 theorem count₈_correct : count₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [count₈_fn]) (.cons .nil count₈_body) (by simp)
 
+/-- The contract of `count` on integers and lists, for the calls in the proofs by `vc`. -/
+def count₈_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int n₀, .int result₉] => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
+    | _ => False
+
+/-- `count₈_ispec` says what the contract of `count` says. -/
+theorem count₈_link : count₈_ispec.Link count₈_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [count₈_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [count₈_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(count 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [count₈_fn] (.app (.var ⟨8, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨8, "count"⟩, count₈_fn.clos)] μ := by
-  simp [count₈_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  apply Vc.vc_top [(⟨8, "count"⟩, some 1)] [some count₈_ispec]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₈_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(count 3)` runs without error. -/

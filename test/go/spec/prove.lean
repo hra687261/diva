@@ -99,11 +99,40 @@ theorem sum2₇_body : sum2₇_fn.BodyOk .none [sum2₇_fn, count₀_fn] := by
 theorem sum2₇_correct : sum2₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum2₇_fn, count₀_fn]) (.cons (.cons .nil count₀_body) sum2₇_body) (by simp)
 
+/-- The contract of `sum2` on integers and lists, for the calls in the proofs by `vc`. -/
+def sum2₇_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₅] => (isSInt32 n₅) ∧ ((0 ≤ n₅) ∧ (n₅ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int n₅, .int «%result₈»] => (isSInt32 «%result₈») ∧ («%result₈» ≥ 0)
+    | _ => False
+
+/-- `sum2₇_ispec` says what the contract of `sum2` says. -/
+theorem sum2₇_link : sum2₇_ispec.Link sum2₇_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [sum2₇_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [sum2₇_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(sum2 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum2₇_fn, count₀_fn] (.app (.var ⟨7, "sum2"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "sum2"⟩, sum2₇_fn.clos), (⟨0, "count"⟩, count₀_fn.clos)] μ := by
-  simp [sum2₇_fn, count₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨7, "sum2"⟩, some 1), (⟨0, "count"⟩, none)] [some sum2₇_ispec, none]
+    (.app 1 [(.int (.lit 3))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum2₇_link, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(sum2 3)` runs without error. -/

@@ -40,11 +40,40 @@ theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
 theorem fold₂_correct : fold₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [fold₂_fn]) (.cons .nil fold₂_body) (by simp)
 
+/-- The contract of `fold` on integers and lists, for the calls in the proofs by `vc`. -/
+def fold₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 100))
+    | _ => False
+  post := fun
+    | [.int x₀, .int result₃] => (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀))
+    | _ => False
+
+/-- `fold₂_ispec` says what the contract of `fold` says. -/
+theorem fold₂_link : fold₂_ispec.Link fold₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [fold₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [fold₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(fold 70)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold₂_fn] (.app (.var ⟨2, "fold"⟩) (.int 70)) (fun _ _ => True) [(⟨2, "fold"⟩, fold₂_fn.clos)] μ := by
-  simp [fold₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨2, "fold"⟩, some 1)] [some fold₂_ispec]
+    (.app 1 [(.int (.lit 70))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fold₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((isSInt32 (70 : Int)) ∧ ((0 ≤ (70 : Int)) ∧ ((70 : Int) ≤ 100)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(fold 70)` runs without error. -/

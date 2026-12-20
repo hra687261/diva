@@ -323,11 +323,116 @@ theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.
 theorem helper₂₆_correct : helper₂₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) helper₂₆_body) (by simp)
 
+/-- The contract of `helper` on integers and lists, for the calls in the proofs by `vc`. -/
+def helper₂₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₂₄] => (isSInt32 x₂₄) ∧ (x₂₄ ≤ 100)
+    | _ => False
+  post := fun
+    | [.int x₂₄, .int «%result₂₇»] => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1))
+    | _ => False
+
+/-- `helper₂₆_ispec` says what the contract of `helper` says. -/
+theorem helper₂₆_link : helper₂₆_ispec.Link helper₂₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [helper₂₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [helper₂₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `util::inner::twice` on integers and lists, for the calls in the proofs by `vc`. -/
+def util.inner.twice₂₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₂₀] => (isSInt32 x₂₀) ∧ ((0 ≤ x₂₀) ∧ (x₂₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int x₂₀, .int «%result₂₃»] => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀))
+    | _ => False
+
+/-- `util.inner.twice₂₂_ispec` says what the contract of `util::inner::twice` says. -/
+theorem util.inner.twice₂₂_link : util.inner.twice₂₂_ispec.Link util.inner.twice₂₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [util.inner.twice₂₂_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [util.inner.twice₂₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `geometry::shapes::perimeter` on integers and lists, for the calls in the proofs by `vc`. -/
+def geometry.shapes.perimeter₁₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int w₁₂, .int h₁₃] => (isSInt32 w₁₂) ∧ (isSInt32 h₁₃) ∧ ((((0 ≤ w₁₂) ∧ (w₁₂ ≤ 100)) ∧ (0 ≤ h₁₃)) ∧ (h₁₃ ≤ 100))
+    | _ => False
+  post := fun
+    | [.int w₁₂, .int h₁₃, .int «%result₁₆»] => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃)))
+    | _ => False
+
+/-- `geometry.shapes.perimeter₁₅_ispec` says what the contract of `geometry::shapes::perimeter` says. -/
+theorem geometry.shapes.perimeter₁₅_link : geometry.shapes.perimeter₁₅_ispec.Link geometry.shapes.perimeter₁₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [geometry.shapes.perimeter₁₅_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [geometry.shapes.perimeter₁₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `geometry::shapes::side` on integers and lists, for the calls in the proofs by `vc`. -/
+def geometry.shapes.side₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₅] => (isSInt32 x₅)
+    | _ => False
+  post := fun
+    | [.int x₅, .int «%result₇»] => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000))
+    | _ => False
+
+/-- `geometry.shapes.side₆_ispec` says what the contract of `geometry::shapes::side` says. -/
+theorem geometry.shapes.side₆_link : geometry.shapes.side₆_ispec.Link geometry.shapes.side₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [geometry.shapes.side₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [geometry.shapes.side₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] (.letin ⟨28, "a"⟩ (.app (.var ⟨6, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨29, "p"⟩ (.app (.app (.var ⟨15, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨30, "s"⟩ (.app (.var ⟨10, "geometry::doubled"⟩) (.var ⟨28, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨3, "util::clamp"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨28, "a"⟩) (.var ⟨29, "p"⟩)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.var ⟨30, "s"⟩)) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨22, "util::inner::twice"⟩) (.app (.var ⟨26, "helper"⟩) (.int 1)))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))) (fun _ _ => True) [(⟨26, "helper"⟩, helper₂₆_fn.clos), (⟨22, "util::inner::twice"⟩, util.inner.twice₂₂_fn.clos), (⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)] μ := by
-  simp [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨26, "helper"⟩, some 1), (⟨22, "util::inner::twice"⟩, some 1), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, some 2), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, some 1), (⟨3, "util::clamp"⟩, some 3)] [some helper₂₆_ispec, some util.inner.twice₂₂_ispec, none, some geometry.shapes.perimeter₁₅_ispec, some geometry.doubled₁₀_ispec, some geometry.shapes.side₆_ispec, some util.clamp₃_ispec]
+    (.and (.app 11 [(.int (.lit 12))]) (.allTmp (.app 12 [(.int (.lit 12)), (.int (.tmp 0))]) (.allTmp (.eq (.tmp 1) (.tmp 0)) (.and (.app 7 [(.int (.lit 3)), (.int (.lit 4))]) (.allTmp (.app 8 [(.int (.lit 3)), (.int (.lit 4)), (.int (.tmp 2))]) (.allTmp (.eq (.tmp 3) (.tmp 2)) (.and (.app 9 [(.int (.tmp 1))]) (.allTmp (.app 10 [(.int (.tmp 1)), (.int (.tmp 4))]) (.allTmp (.eq (.tmp 5) (.tmp 4)) (.allTmp (.eq (.tmp 6) (.add (.tmp 1) (.tmp 3))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 6)) (.iff (.not (.eq (.tmp 7) (.lit 0))) (.le (.tmp 6) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 6))) (.iff (.not (.eq (.tmp 7) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 7) (.lit 0))) (.allTmp (.eq (.tmp 8) (.add (.tmp 6) (.tmp 5))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 8)) (.iff (.not (.eq (.tmp 9) (.lit 0))) (.le (.tmp 8) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 8))) (.iff (.not (.eq (.tmp 9) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 9) (.lit 0))) (.and (.app 13 [(.int (.tmp 8)), (.int (.lit 0)), (.int (.lit 100))]) (.allTmp (.app 14 [(.int (.tmp 8)), (.int (.lit 0)), (.int (.lit 100)), (.int (.tmp 10))]) (.and (.app 1 [(.int (.lit 1))]) (.allTmp (.app 2 [(.int (.lit 1)), (.int (.tmp 11))]) (.and (.app 3 [(.int (.tmp 11))]) (.allTmp (.app 4 [(.int (.tmp 11)), (.int (.tmp 12))]) (.allTmp (.eq (.tmp 13) (.add (.tmp 10) (.tmp 12))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 13)) (.iff (.not (.eq (.tmp 14) (.lit 0))) (.le (.tmp 13) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 13))) (.iff (.not (.eq (.tmp 14) (.lit 0))) .ff))) (.not (.eq (.tmp 14) (.lit 0))))))))))))))))))))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨helper₂₆_link, util.inner.twice₂₂_link, trivial, geometry.shapes.perimeter₁₅_link, geometry.doubled₁₀_link, geometry.shapes.side₆_link, util.clamp₃_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (12 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))) → (∀ t1 : Int, (t1 = t0) → (((isSInt32 (3 : Int)) ∧ (isSInt32 (4 : Int)) ∧ ((((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 100)) ∧ (0 ≤ (4 : Int))) ∧ ((4 : Int) ≤ 100))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * ((3 : Int) + (4 : Int))))) → (∀ t3 : Int, (t3 = t2) → (((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000))) ∧ (∀ t4 : Int, ((isSInt32 t4) ∧ (t4 = (2 * t1))) → (∀ t5 : Int, (t5 = t4) → (∀ t6 : Int, (t6 = (t1 + t3)) → (∀ t7 : Int, ((((-2147483648 : Int) ≤ t6) → ((¬ (t7 = (0 : Int))) ↔ (t6 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t6)) → ((¬ (t7 = (0 : Int))) ↔ False))) → ((¬ (t7 = (0 : Int))) ∧ (∀ t8 : Int, (t8 = (t6 + t5)) → (∀ t9 : Int, ((((-2147483648 : Int) ≤ t8) → ((¬ (t9 = (0 : Int))) ↔ (t8 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t8)) → ((¬ (t9 = (0 : Int))) ↔ False))) → ((¬ (t9 = (0 : Int))) ∧ (((isSInt32 t8) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 (100 : Int)) ∧ ((0 : Int) ≤ (100 : Int))) ∧ (∀ t10 : Int, ((isSInt32 t10) ∧ (((0 : Int) ≤ t10) ∧ (t10 ≤ (100 : Int)))) → (((isSInt32 (1 : Int)) ∧ ((1 : Int) ≤ 100)) ∧ (∀ t11 : Int, ((isSInt32 t11) ∧ (t11 = ((1 : Int) + 1))) → (((isSInt32 t11) ∧ ((0 ≤ t11) ∧ (t11 ≤ 1000))) ∧ (∀ t12 : Int, ((isSInt32 t12) ∧ (t12 = (2 * t11))) → (∀ t13 : Int, (t13 = (t10 + t12)) → (∀ t14 : Int, ((((-2147483648 : Int) ≤ t13) → ((¬ (t14 = (0 : Int))) ↔ (t13 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t13)) → ((¬ (t14 = (0 : Int))) ↔ False))) → (¬ (t14 = (0 : Int))))))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))` runs without error. -/

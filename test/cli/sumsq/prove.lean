@@ -71,7 +71,11 @@ theorem sumsq₀_correct : sumsq₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sumsq₀_fn] (.app (.app (.var ⟨0, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨0, "sumsq"⟩, sumsq₀_fn.clos)] μ := by
-  simp [sumsq₀_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨0, "sumsq"⟩, some 2)] [some sumsq₀_ispec]
+    (.app 1 [(.int (.lit 10)), (.int (.lit 0))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((10 : Int) ≥ 0) ∧ ((10 : Int) ≤ 10) ∧ ((0 : Int) ≥ 0))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `((sumsq 10) 0)` runs without error. -/
