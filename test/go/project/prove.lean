@@ -37,7 +37,14 @@ def mathx.Add₆_fn : RecFun where
 theorem mathx.Add₆_body : mathx.Add₆_fn.BodyOk loopContracts [mathx.Add₆_fn] := by
   intro va0 va1 μ ⟨a₁, b₂, «mathx.Calls₀», hg0, hva0, hva1, hpre⟩
   subst hva0 hva1
-  simp [mathx.Add₆_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams, hg0] at hpre ⊢
+  apply Vc.vc_body_st [⟨1, "a"⟩, ⟨2, "b"⟩] [] [] [(⟨0, "mathx.Calls"⟩, 0)]
+    (fun («%result₇» : Int) (μ' : Store) => ∃ («mathx.Calls₀» : Int), μ'[0]? = some [.int «mathx.Calls₀»] ∧ (isSInt64 «mathx.Calls₀») ∧ (isSInt64 «%result₇»))
+    [(⟨6, "mathx.Add"⟩, none)]
+    (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 2)) (.le (.tmp 2) (.lit 9223372036854775807))) (.and (.ok .init (.assign (.ref 0) (.int (.tmp 2)))) (.forallInt (.eq (.tmp 3) (.add (.var ⟨1, "a"⟩) (.var ⟨2, "b"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 3)) (.le (.tmp 3) (.lit 9223372036854775807))) (.appS 0 [(.after .init (.assign (.ref 0) (.int (.tmp 2))))] [(.int (.tmp 3))]))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩)
+    (fun r _ ⟨w0, hc0, h⟩ => .intro a₁ (.intro b₂ (.intro r (.intro w0 (⟨hc0, rfl, rfl, rfl, h⟩)))))
+  kernel_show (((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → (∀ t2 : Int, (t2 = (t1 + (1 : Int))) → ((((-9223372036854775808 : Int) ≤ t2) ∧ (t2 ≤ (9223372036854775807 : Int))) ∧ ((Outcome.isOk (assignV μ (Value.ref 0) (Value.int t2)).1 = true) ∧ (∀ t3 : Int, (t3 = (a₁ + b₂)) → ((((-9223372036854775808 : Int) ≤ t3) ∧ (t3 ≤ (9223372036854775807 : Int))) ∧ (∃ («mathx.Calls₀» : Int), (assignV μ (Value.ref 0) (Value.int t2)).2[0]? = some [.int «mathx.Calls₀»] ∧ (isSInt64 «mathx.Calls₀») ∧ (isSInt64 t3))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `mathx.Add` meets its contract: every call of `mathx.Add` on arguments that satisfy

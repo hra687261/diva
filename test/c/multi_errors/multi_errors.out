@@ -34,64 +34,14 @@ lib.c:7:5-24: `twice` may not meet `ensures \result < 18`
     7 |     ensures \result < 18; */
       |     ^^^^^^^^^^^^^^^^^^^^
 `ratio` may fail, or break a `requires` or a loop invariant
-prove.lean:29:12: error: omega could not prove the goal:
+prove.lean:36:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 9
   -2147483648 ≤ a ≤ 2147483647
 where
  a := total₀
-prove.lean:57:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ -1
-  -2147483648 ≤ b ≤ 2147483647
-  -2147483648 ≤ a ≤ 2147483647
-  a + b ≥ 2147483648
-where
- a := total₀
- b := n₅
- c := d₆
-prove.lean:57:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  d ≥ 2147483648
-  -2147483648 ≤ c ≤ -1
-  -2147483648 ≤ b ≤ -1
-  b - d ≤ 0
-  b + d ≤ 0
-  -2147483648 ≤ a ≤ 2147483647
-  a + b ≥ -2147483648
-where
- a := total₀
- b := n₅
- c := d₆
- d := n₅.tdiv d₆
-prove.lean:57:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  d ≥ -2147483648
-  -2147483648 ≤ c ≤ -1
-  1 ≤ b ≤ 2147483647
-  b - d ≥ 0
-  b + d ≥ 0
-  -2147483648 ≤ a ≤ 2147483647
-  a + b ≥ 2147483648
-where
- a := total₀
- b := n₅
- c := d₆
- d := n₅.tdiv d₆
-prove.lean:57:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  d ≥ 2147483648
-  -2147483648 ≤ c ≤ -1
-  -2147483648 ≤ b ≤ -1
-  b - d ≤ 0
-  b + d ≤ 0
-  -2147483648 ≤ a ≤ 2147483647
-  a + b ≥ -2147483648
-where
- a := total₀
- b := n₅
- c := d₆
- d := n₅.tdiv d₆
-prove.lean:57:12: error: omega could not prove the goal:
+ b := x₁
+prove.lean:71:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ -1
   -2147483648 ≤ b ≤ 2147483647
@@ -101,7 +51,77 @@ where
  a := total₀
  b := n₅
  c := d₆
-prove.lean:70:12: error: omega could not prove the goal:
+prove.lean:71:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ -1
+  -2147483648 ≤ b ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≥ 2147483648
+where
+ a := total₀
+ b := n₅
+ c := d₆
+prove.lean:71:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  d ≥ 2147483648
+  -2147483648 ≤ c ≤ -1
+  -2147483648 ≤ b ≤ -1
+  b - d ≤ 0
+  b + d ≤ 0
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := total₀
+ b := n₅
+ c := d₆
+ d := n₅.tdiv d₆
+prove.lean:71:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ -1
+  1 ≤ b ≤ 2147483647
+  b - d ≥ 0
+  b + d ≥ 0
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := total₀
+ b := n₅
+ c := d₆
+ d := n₅.tdiv d₆
+prove.lean:90:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:90:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 17
+where
+ a := t2✝
+prove.lean:90:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 17
+  b + c ≥ 2147483648
+  -2147483648 ≤ a ≤ 2147483647
+where
+ a := x✝
+ b := t6✝
+ c := t7✝
+prove.lean:90:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 17
+  -2147483648 ≤ a ≤ 2147483647
+  a + b + c ≤ -2147483649
+where
+ a := x✝
+ b := t6✝
+ c := t7✝
+prove.lean:90:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 17
+  -2147483648 ≤ a ≤ 2147483647
+  a + b + c ≥ 2147483648
+where
+ a := x✝
+ b := t6✝
+ c := t7✝
 [exit 1]
 

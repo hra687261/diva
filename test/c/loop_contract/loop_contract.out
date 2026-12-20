@@ -33,19 +33,6 @@ prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
-  0 ≤ a ≤ 100
-  a - b ≥ 1
-where
- a := n₀
- b := t2✝
- c := t3✝
-prove.lean:106:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  e ≤ -1
-  d ≤ -1
-  -2147483648 ≤ c ≤ 2147483647
-  -2147483648 ≤ b ≤ 2147483646
   b + c ≤ -2147483649
   0 ≤ a ≤ 100
   a - b ≥ 1
@@ -53,13 +40,10 @@ where
  a := n₀
  b := t2✝
  c := t3✝
- d := t8✝
- e := t5✝
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  d ≤ -1
   -2147483648 ≤ c ≤ 2147483647
-  -2147483648 ≤ b ≤ 2147483646
+  -2147483648 ≤ b ≤ 2147483647
   b + c ≥ 2147483648
   0 ≤ a ≤ 100
   a - b ≥ 1
@@ -67,7 +51,28 @@ where
  a := n₀
  b := t2✝
  c := t3✝
- d := t8✝
+prove.lean:106:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≤ -2147483649
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := n₀
+ b := t2✝
+ c := t3✝
+prove.lean:106:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ c ≤ 2147483647
+  -2147483648 ≤ b ≤ 2147483647
+  b + c ≥ 2147483648
+  0 ≤ a ≤ 100
+  a - b ≥ 1
+where
+ a := n₀
+ b := t2✝
+ c := t3✝
 prove.lean:106:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ -1
@@ -76,7 +81,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ 0
 where
  a := n₀
- b := t11✝
- c := t13✝
+ b := t9✝
+ c := t11✝
 [exit 1]
 

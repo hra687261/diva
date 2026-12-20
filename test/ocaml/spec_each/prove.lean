@@ -28,10 +28,10 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
     [(⟨2, "inc"⟩, none)] [none] []
-    (.allTmp (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.allTmp (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))]))))
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → (∀ t1 : Int, ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₀ + 1)))))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₀ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -63,10 +63,10 @@ theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := 
   apply Vc.vc_body [⟨4, "x"⟩] [] []
     (fun result : Int => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
     [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [none, none] []
-    (.allTmp (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.allTmp (.and (.imp (.le (.lit (-4611686018427387904)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4611686018427387903)))) (.imp (.not (.le (.lit (-4611686018427387904)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))]))))
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₄ + x₄)) → (∀ t1 : Int, ((((-4611686018427387904 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4611686018427387903 : Int)))) ∧ ((¬ ((-4611686018427387904 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903))))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₄ + x₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -147,7 +147,7 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
   apply Vc.vc_body [⟨7, "x"⟩] [] []
     (fun r₉ : Int => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
     [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [none, some double₆_ispec, some inc₂_ispec] []
-    (.and (.app 5 [(.int (.var ⟨7, "x"⟩))]) (.allTmp (.app 6 [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.and (.app 3 [(.int (.tmp 1))]) (.allTmp (.app 4 [(.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))])))))))
+    (.and (.app 5 [(.int (.var ⟨7, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.and (.app 3 [(.int (.tmp 1))]) (.forallInt (.app 4 [(.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₆_link, inc₂_link, trivial⟩) trivial
     (fun r _ h => .intro x₇ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₇ + 1))) → ((((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903)) ∧ (∀ t1 : Int, (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903)) → ((((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903)) ∧ (∀ t2 : Int, (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ (t2 ≥ 4)))))))))

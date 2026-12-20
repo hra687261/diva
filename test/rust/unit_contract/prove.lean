@@ -28,10 +28,10 @@ theorem check_range₄_body : check_range₄_fn.BodyOk .none [check_range₄_fn]
   apply Vc.vc_body_unit [⟨0, "a"⟩] [] []
     (True)
     [(⟨4, "check_range"⟩, none)] [none] []
-    (.allTmp (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.allTmp (.eq (.tmp 2) (.tmp 0)) (.and (.le (.tmp 2) (.lit 100000)) (.app 0 [(.int (.lit 0))]))))))
+    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.and (.le (.tmp 1) (.lit 100000)) (.app 0 [(.int (.lit 0))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ h => .intro a₀ (⟨rfl, h⟩))
-  kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ (∀ t2 : Int, (t2 = t0) → ((t2 ≤ (100000 : Int)) ∧ (True)))))))
+  kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Int, (t1 = t0) → ((t1 ≤ (100000 : Int)) ∧ (True))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 

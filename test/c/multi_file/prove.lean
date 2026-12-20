@@ -25,7 +25,14 @@ def next₃_fn : RecFun where
 theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
   intro va μ ⟨x₁, count₀, hg0, hva, hpre⟩
   subst hva
-  simp [next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  apply Vc.vc_body_st [⟨1, "x"⟩] [] [] [(⟨0, "count"⟩, 0)]
+    (fun (result₄ : Int) (μ' : Store) => ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 count₀) ∧ (isSInt32 result₄) ∧ (result₄ = (x₁ + 1)))
+    [(⟨3, "next"⟩, none)]
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩)
+    (fun r _ ⟨w0, hc0, hf0, h⟩ => .intro x₁ (.intro r (.intro w0 (⟨hc0, hf0, rfl, rfl, h⟩))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₁ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (count₀ : Int), μ[0]? = some [.int count₀] ∧ μ[0]? = μ[0]? ∧ (isSInt32 count₀) ∧ (isSInt32 t0) ∧ (t0 = (x₁ + 1))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -52,7 +59,14 @@ def tick₈_fn : RecFun where
 theorem tick₈_body : tick₈_fn.BodyOk .none [tick₈_fn, next₃_fn] := by
   intro va μ ⟨count₀, hg0, hva, hpre⟩
   subst hva
-  simp [tick₈_fn, next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)]
+    (fun μ' : Store => ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100)))
+    [(⟨8, "tick"⟩, none), (⟨3, "next"⟩, none)]
+    (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.ok .init (.assign (.ref 0) (.int (.tmp 2)))) (.appS 0 [(.after .init (.assign (.ref 0) (.int (.tmp 2))))] []))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩)
+    (fun _ _ ⟨w0, hc0, h⟩ => .intro w0 (⟨hc0, rfl, h⟩))
+  kernel_show (((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → (∀ t2 : Int, (t2 = (t1 + (1 : Int))) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (assignV μ (Value.ref 0) (Value.int t2)).1 = true) ∧ (∃ (count₀ : Int), (assignV μ (Value.ref 0) (Value.int t2)).2[0]? = some [.int count₀] ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `tick` meets its contract: every call of `tick` on arguments that satisfy
@@ -65,7 +79,13 @@ theorem tick₈_correct : tick₈_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [tick₈_fn, next₃_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "tick"⟩) .unit) (.app (.var ⟨3, "next"⟩) (.deref (.var ⟨0, "count"⟩)))) (fun _ _ => True) [(⟨8, "tick"⟩, tick₈_fn.clos), (⟨3, "next"⟩, next₃_fn.clos), (⟨0, "count"⟩, (.ref 0))] [[(.int 10)]] := by
-  simp [tick₈_fn, next₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  generalize hμ : ([[(.int 10)]] : Store) = μ
+  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)] (fun _ => True) [(⟨8, "tick"⟩, some 1), (⟨3, "next"⟩, some 1)]
+    (.and (.appS 1 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.appS 3 [(.tmp 1)] [(.tmp 2)]) (.forallVal .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 4)] [(.tmp 2), (.tmp 3)]) (.appS 0 [(.tmp 4)] [])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (fun _ _ _ => trivial)
+  kernel_show ((∃ (count₀ : Int), μ[0]? = some [.int count₀] ∧ Value.unit = .unit ∧ (isSInt32 count₀) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (∃ (count₀ : Int), t1[0]? = some [.int count₀] ∧ Value.unit = .unit ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100))) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((∃ (x₁ : Int) (count₀ : Int), t1[0]? = some [.int count₀] ∧ t2 = .int x₁ ∧ (isSInt32 count₀) ∧ (isSInt32 x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 1000))) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (∃ (x₁ : Int) (result₄ : Int) (count₀ : Int), t4[0]? = some [.int count₀] ∧ t4[0]? = t1[0]? ∧ t2 = .int x₁ ∧ t3 = .int result₄ ∧ (isSInt32 count₀) ∧ (isSInt32 result₄) ∧ (result₄ = (x₁ + 1))) → True))))))))
+  subst hμ
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (next !count))` runs without error. -/

@@ -38,7 +38,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ 0
 where
  a := n₀
- b := t7✝
+ b := t6✝
 [exit 1]
 
 $ diva c prove --check --infer -o prove_infer.lean infer_invariant.c

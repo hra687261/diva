@@ -52,14 +52,14 @@ $ diva go prove --check -o prove.lean go.mod
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `mathx.Add` may fail, or break a `requires` or a loop invariant
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:48:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 9223372036854775807
   0 ≤ a ≤ 9223372036854775807
 where
  a := a₁
  b := b₂
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:48:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 9223372036854775807
   0 ≤ b ≤ 9223372036854775807
@@ -69,25 +69,16 @@ where
  a := «mathx.Calls₀»
  b := a₁
  c := b₂
-prove.lean:41:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  0 ≤ b ≤ 9223372036854775807
-  0 ≤ a ≤ 9223372036854775807
-  a + b ≥ -9223372036854775808
-where
- a := a₁
- b := b₂
-prove.lean:41:12: error: omega could not prove the goal:
+prove.lean:48:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 9223372036854775807
   0 ≤ b ≤ 9223372036854775807
-  b + c ≥ 9223372036854775808
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
  a := «mathx.Calls₀»
  b := a₁
  c := b₂
-prove.lean:57:12: error: omega could not prove the goal:
+prove.lean:64:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   -9223372036854775808 ≤ b ≤ 2
@@ -96,14 +87,14 @@ where
  a := x✝²
  b := x✝¹
  c := x✝
-prove.lean:57:12: error: omega could not prove the goal:
+prove.lean:64:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   3 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
  a := x✝²
  b := x✝¹
-prove.lean:57:12: error: omega could not prove the goal:
+prove.lean:64:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   3 ≤ b ≤ 9223372036854775807
@@ -112,7 +103,7 @@ where
  a := x✝²
  b := x✝¹
  c := x✝
-prove.lean:57:12: error: omega could not prove the goal:
+prove.lean:64:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   3 ≤ b ≤ 9223372036854775807

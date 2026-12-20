@@ -87,7 +87,7 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun r₅ : Int => (r₅ ≥ 0))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
-    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ 0)) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 ≥ 0)) → ((t1 ≥ 0)))))))

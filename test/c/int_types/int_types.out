@@ -23,9 +23,6 @@ the inlining of the calls that get a function as an argument, the calls on liter
 $ diva c prove --check -o prove.lean int_types.c
 [diva] running Lean on prove.lean
 wrote prove.lean
-prove.lean:41:2: error: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
-[exit 1]
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
 

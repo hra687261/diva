@@ -25,7 +25,14 @@ def twice₃_fn : RecFun where
 theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
   intro va μ ⟨x₁, Base₀, hg0, hva, hpre⟩
   subst hva
-  simp [twice₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, hg0] at hpre ⊢
+  apply Vc.vc_body_st [⟨1, "x"⟩] [] [] [(⟨0, "Base"⟩, 0)]
+    (fun («%result₄» : Int) (μ' : Store) => ∃ (Base₀ : Int), μ'[0]? = some [.int Base₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt64 Base₀) ∧ (isSInt64 «%result₄»))
+    [(⟨3, "twice"⟩, none)]
+    (.forallInt (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨1, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩)
+    (fun r _ ⟨w0, hc0, hf0, h⟩ => .intro x₁ (.intro r (.intro w0 (⟨hc0, hf0, rfl, rfl, h⟩))))
+  kernel_show ((∀ t0 : Int, (t0 = ((2 : Int) * x₁)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∃ (Base₀ : Int), μ[0]? = some [.int Base₀] ∧ μ[0]? = μ[0]? ∧ (isSInt64 Base₀) ∧ (isSInt64 t0)))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -38,7 +45,13 @@ theorem twice₃_correct : twice₃_fn.Meets :=
     that the global variables make. If the proof fails, write one by hand. -/
 theorem top1_wp :
     wp .none [twice₃_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨3, "twice"⟩) (.int 5)) (.deref (.var ⟨0, "Base"⟩))) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨3, "twice"⟩, twice₃_fn.clos), (⟨0, "Base"⟩, (.ref 0))] [[(.int 1)]] := by
-  simp [twice₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  generalize hμ : ([[(.int 1)]] : Store) = μ
+  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "Base"⟩, 0)] (fun _ => True) [(⟨3, "twice"⟩, some 1)]
+    (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.tmp 0)]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 5)) (.le (.tmp 5) (.lit 9223372036854775807))) (.appS 0 [(.tmp 1)] []))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (fun _ _ _ => trivial)
+  kernel_show ((∃ (x₁ : Int) (Base₀ : Int), μ[0]? = some [.int Base₀] ∧ (Value.int (5 : Int)) = .int x₁ ∧ (isSInt64 Base₀) ∧ (isSInt64 x₁) ∧ (x₁ ≤ 100)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (∃ (x₁ : Int) («%result₄» : Int) (Base₀ : Int), t1[0]? = some [.int Base₀] ∧ t1[0]? = μ[0]? ∧ (Value.int (5 : Int)) = .int x₁ ∧ t0 = .int «%result₄» ∧ (isSInt64 Base₀) ∧ (isSInt64 «%result₄»)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((Value.isInt t0 = true) ∧ (∀ t3 : Int, (t0 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-9223372036854775808 : Int) ≤ t5) ∧ (t5 ≤ (9223372036854775807 : Int))) ∧ True)))))))))))
+  subst hμ
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 5) + !Base) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))` runs without error. -/

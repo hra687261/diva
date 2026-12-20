@@ -28,10 +28,10 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₂ : Int => (isUInt32 result₂) ∧ (result₂ < 10))
     [(⟨1, "digit"⟩, none)] [none] []
-    (.and (.not (.eq (.lit 10) (.lit 0))) (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))]))
+    (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ ((10 : Int) = (0 : Int))) ∧ ((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10))))
+  kernel_show (((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -62,10 +62,10 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun result₅ : Int => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
     [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] []
-    (.and (.not (.eq (.lit 4294967296) (.lit 0))) (.app 0 [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))]))
+    (.app 0 [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ ((4294967296 : Int) = (0 : Int))) ∧ ((isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1))))))
+  kernel_show (((isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -129,7 +129,7 @@ theorem digit₁_link : digit₁_ispec.Link digit₁_fn.spec := by
 theorem top1_wp (μ : Store) :
     wp .none [dec₄_fn, digit₁_fn] (.letin ⟨6, "%c"⟩ (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨4, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨6, "%c"⟩) (.int 2147483647)) (.var ⟨6, "%c"⟩) (.binop .sub (.var ⟨6, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨4, "dec"⟩, dec₄_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
   apply Vc.vc_top [(⟨4, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [some dec₄_ispec, some digit₁_ispec]
-    (.and (.app 1 [(.int (.lit 0))]) (.allTmp (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.app 3 [(.int (.tmp 0))])))
+    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.app 3 [(.int (.tmp 0))])))
     (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₄_link, digit₁_link, trivial⟩) (fun _ _ => trivial)
   kernel_show (((isUInt32 (0 : Int))) ∧ (∀ t0 : Int, ((isUInt32 t0) ∧ ((¬ ((0 : Int) > 0)) ∨ (t0 = ((0 : Int) - 1)))) → ((isUInt32 t0))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]

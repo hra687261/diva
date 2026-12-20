@@ -29,10 +29,10 @@ theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result : Int => True)
     [(⟨1, "half"⟩, none)] [none] []
-    (.and (.not (.eq (.lit 2) (.lit 0))) (.app 0 [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))]))
+    (.app 0 [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ ((2 : Int) = (0 : Int))) ∧ (True)))
+  kernel_show ((True))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -151,7 +151,7 @@ theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
   apply Vc.vc_body [⟨6, "x"⟩] [] []
     (fun r₈ : Int => True)
     [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [none, some inv₃_ispec, some half₁_ispec] []
-    (.and (.app 5 [(.int (.var ⟨6, "x"⟩))]) (.allTmp (.app 6 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.var ⟨6, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 1))]) (.app 0 [(.int (.add (.tmp 0) (.tmp 1)))])))))
+    (.and (.app 5 [(.int (.var ⟨6, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.var ⟨6, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 1))]) (.app 0 [(.int (.add (.tmp 0) (.tmp 1)))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inv₃_link, half₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₆ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((True) ∧ (∀ t0 : Int, (True) → ((True) ∧ (∀ t1 : Int, (True) → (True))))))

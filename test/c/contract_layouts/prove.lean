@@ -28,10 +28,10 @@ theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments�
   apply Vc.vc_body [⟨0, "y"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (10 / y₀)))
     [(⟨2, "line_comments"⟩, none)] [none] []
-    (.and (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))) (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))])))))
+    (.and (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro y₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ (y₀ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) y₀)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (10 / y₀))))))))
+  kernel_show (((¬ (y₀ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) y₀)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (10 / y₀)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -62,10 +62,10 @@ theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after�
   apply Vc.vc_body [⟨4, "z"⟩] [] []
     (fun result₇ : Int => (isSInt32 result₇))
     [(⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [none, none] []
-    (.and (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))) (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))])))))
+    (.and (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro z₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ (z₄ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) z₄)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0)))))))
+  kernel_show (((¬ (z₄ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) z₄)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -96,10 +96,10 @@ theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototy
   apply Vc.vc_body [⟨8, "x"⟩] [] []
     (fun result₁₁ : Int => (isSInt32 result₁₁))
     [(⟨10, "on_prototype"⟩, none), (⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [none, none, none] []
-    (.and (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))) (.allTmp (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))])))))
+    (.and (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ (x₈ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) x₈)) → (∀ t1 : Int, ((((-2147483648 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isSInt32 t0)))))))
+  kernel_show (((¬ (x₈ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) x₈)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -188,9 +188,9 @@ theorem line_comments₂_link : line_comments₂_ispec.Link line_comments₂_fn.
 theorem top1_wp (μ : Store) :
     wp .none [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨10, "on_prototype"⟩) (.int 0)) (.app (.var ⟨2, "line_comments"⟩) (.int 0))) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨6, "comment_after"⟩) (.int 0))) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨10, "on_prototype"⟩, on_prototype₁₀_fn.clos), (⟨6, "comment_after"⟩, comment_after₆_fn.clos), (⟨2, "line_comments"⟩, line_comments₂_fn.clos)] μ := by
   apply Vc.vc_top [(⟨10, "on_prototype"⟩, some 1), (⟨6, "comment_after"⟩, some 1), (⟨2, "line_comments"⟩, some 1)] [some on_prototype₁₀_ispec, some comment_after₆_ispec, some line_comments₂_ispec]
-    (.and (.app 1 [(.int (.lit 0))]) (.allTmp (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.app 5 [(.int (.lit 0))]) (.allTmp (.app 6 [(.int (.lit 0)), (.int (.tmp 1))]) (.allTmp (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 2)) (.iff (.not (.eq (.tmp 3) (.lit 0))) (.le (.tmp 2) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 2))) (.iff (.not (.eq (.tmp 3) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 3) (.lit 0))) (.and (.app 3 [(.int (.lit 0))]) (.allTmp (.app 4 [(.int (.lit 0)), (.int (.tmp 4))]) (.allTmp (.eq (.tmp 5) (.add (.tmp 2) (.tmp 4))) (.allTmp (.and (.imp (.le (.lit (-2147483648)) (.tmp 5)) (.iff (.not (.eq (.tmp 6) (.lit 0))) (.le (.tmp 5) (.lit 2147483647)))) (.imp (.not (.le (.lit (-2147483648)) (.tmp 5))) (.iff (.not (.eq (.tmp 6) (.lit 0))) .ff))) (.not (.eq (.tmp 6) (.lit 0))))))))))))))
+    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.app 5 [(.int (.lit 0))]) (.forallInt (.app 6 [(.int (.lit 0)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.app 3 [(.int (.lit 0))]) (.forallInt (.app 4 [(.int (.lit 0)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 2) (.tmp 3))) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))))))))))))
     (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨on_prototype₁₀_link, comment_after₆_link, line_comments₂_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t0 : Int, ((isSInt32 t0)) → (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (10 / (0 : Int)))) → (∀ t2 : Int, (t2 = (t0 + t1)) → (∀ t3 : Int, ((((-2147483648 : Int) ≤ t2) → ((¬ (t3 = (0 : Int))) ↔ (t2 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t2)) → ((¬ (t3 = (0 : Int))) ↔ False))) → ((¬ (t3 = (0 : Int))) ∧ (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t4 : Int, ((isSInt32 t4)) → (∀ t5 : Int, (t5 = (t2 + t4)) → (∀ t6 : Int, ((((-2147483648 : Int) ≤ t5) → ((¬ (t6 = (0 : Int))) ↔ (t5 ≤ (2147483647 : Int)))) ∧ ((¬ ((-2147483648 : Int) ≤ t5)) → ((¬ (t6 = (0 : Int))) ↔ False))) → (¬ (t6 = (0 : Int))))))))))))))
+  kernel_show (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t0 : Int, ((isSInt32 t0)) → (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (10 / (0 : Int)))) → (∀ t2 : Int, (t2 = (t0 + t1)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t3 : Int, ((isSInt32 t3)) → (∀ t4 : Int, (t4 = (t2 + t3)) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))))))))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 

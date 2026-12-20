@@ -42,7 +42,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ -1
 where
  a := n₀
- b := t7✝
+ b := t6✝
 [exit 1]
 
 $ diva rust spec --oracle ./llm.sh --lean prove.lean -o spec_loop.new spec_loop.rs

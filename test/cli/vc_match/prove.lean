@@ -28,7 +28,7 @@ theorem tail_length₃_body : tail_length₃_fn.BodyOk .none [tail_length₃_fn]
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₄ : Int => (r₄ = 1))
     [(⟨3, "tail_length"⟩, none)] [none] []
-    (.allVal .tt (.allVal (.and (.veq (.int (.var ⟨0, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.lit 2)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.allTmp (.eq (.tmp 2) (.len (.tmp 1))) (.app 0 [(.int (.tmp 2))])))))
+    (.forallVal .tt (.forallVal (.and (.veq (.int (.var ⟨0, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.lit 2)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forallInt (.eq (.tmp 2) (.len (.tmp 1))) (.app 0 [(.int (.tmp 2))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₀) = t0) ∧ ((Value.cons (Value.int (2 : Int)) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Int, (t2 = (Value.length t1)) → ((t2 = 1)))))))
@@ -62,7 +62,7 @@ theorem count2₁₁_body : count2₁₁_fn.BodyOk .none [count2₁₁_fn, tail_
   apply Vc.vc_body [⟨5, "x"⟩] [] []
     (fun r₁₂ : Int => (r₁₂ = 2))
     [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [none, none] []
-    (.allVal .tt (.allVal (.and (.veq (.int (.var ⟨5, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.var ⟨5, "x"⟩)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.allVal .tt (.allVal (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3)))) (.allTmp (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2)))) (.allTmp (.eq (.tmp 5) (.tmp 4)) (.app 0 [(.int (.tmp 5))]))))))))
+    (.forallVal .tt (.forallVal (.and (.veq (.int (.var ⟨5, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.var ⟨5, "x"⟩)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3)))) (.forallInt (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2)))) (.forallInt (.eq (.tmp 5) (.tmp 4)) (.app 0 [(.int (.tmp 5))]))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₅) = t0) ∧ ((Value.cons (Value.int x₅) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3))) → (∀ t4 : Int, (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int)))) → (∀ t5 : Int, (t5 = t4) → ((t5 = 2))))))))))
@@ -96,7 +96,7 @@ theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2�
   apply Vc.vc_body [⟨13, "x"⟩] [] []
     (fun r₁₇ : Int => (r₁₇ = x₁₃))
     [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [none, none, none] []
-    (.allVal .tt (.allVal .tt (.allTmp (.eq (.tmp 2) (.var ⟨13, "x"⟩)) (.app 0 [(.int (.tmp 2))]))))
+    (.forallVal .tt (.forallVal .tt (.forallInt (.eq (.tmp 2) (.var ⟨13, "x"⟩)) (.app 0 [(.int (.tmp 2))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, True → (∀ t2 : Int, (t2 = x₁₃) → ((t2 = x₁₃))))))
@@ -188,7 +188,7 @@ theorem tail_length₃_link : tail_length₃_ispec.Link tail_length₃_fn.spec :
 theorem top1_wp (μ : Store) :
     wp .none [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn] (.binop .add (.binop .add (.app (.var ⟨3, "tail_length"⟩) (.int 1)) (.app (.var ⟨11, "count2"⟩) (.int 2))) (.app (.var ⟨16, "empty"⟩) (.int 3))) (fun _ _ => True) [(⟨16, "empty"⟩, empty₁₆_fn.clos), (⟨11, "count2"⟩, count2₁₁_fn.clos), (⟨3, "tail_length"⟩, tail_length₃_fn.clos)] μ := by
   apply Vc.vc_top [(⟨16, "empty"⟩, some 1), (⟨11, "count2"⟩, some 1), (⟨3, "tail_length"⟩, some 1)] [some empty₁₆_ispec, some count2₁₁_ispec, some tail_length₃_ispec]
-    (.and (.app 5 [(.int (.lit 1))]) (.allTmp (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.allTmp (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.app 1 [(.int (.lit 3))])))))
+    (.and (.app 5 [(.int (.lit 1))]) (.forallInt (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.forallInt (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.app 1 [(.int (.lit 3))])))))
     (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨empty₁₆_link, count2₁₁_link, tail_length₃_link, trivial⟩) (fun _ _ => trivial)
   kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = 1)) → ((True) ∧ (∀ t1 : Int, ((t1 = 2)) → (True)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]

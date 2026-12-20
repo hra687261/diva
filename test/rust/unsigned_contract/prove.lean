@@ -28,10 +28,10 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun «%result₂» : Int => (isUInt32 «%result₂») ∧ («%result₂» < 10))
     [(⟨1, "digit"⟩, none)] [none] []
-    (.and (.not (.eq (.lit 10) (.lit 0))) (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))]))
+    (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ ((10 : Int) = (0 : Int))) ∧ ((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10))))
+  kernel_show (((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 
@@ -62,10 +62,10 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun «%result₆» : Int => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
     [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] []
-    (.allTmp (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.allTmp (.and (.imp (.le (.lit 0) (.tmp 0)) (.iff (.not (.eq (.tmp 1) (.lit 0))) (.le (.tmp 0) (.lit 4294967295)))) (.imp (.not (.le (.lit 0) (.tmp 0))) (.iff (.not (.eq (.tmp 1) (.lit 0))) .ff))) (.and (.not (.eq (.tmp 1) (.lit 0))) (.app 0 [(.int (.tmp 0))]))))
+    (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → (∀ t1 : Int, ((((0 : Int) ≤ t0) → ((¬ (t1 = (0 : Int))) ↔ (t0 ≤ (4294967295 : Int)))) ∧ ((¬ ((0 : Int) ≤ t0)) → ((¬ (t1 = (0 : Int))) ↔ False))) → ((¬ (t1 = (0 : Int))) ∧ ((isUInt32 t0) ∧ (t0 = (x₃ - 1)))))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → ((((0 : Int) ≤ t0) ∧ (t0 ≤ (4294967295 : Int))) ∧ ((isUInt32 t0) ∧ (t0 = (x₃ - 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
   all_goals split_omega
 

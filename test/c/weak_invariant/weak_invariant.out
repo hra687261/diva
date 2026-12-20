@@ -40,23 +40,21 @@ where
  c := t3✝
 prove.lean:108:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  d ≤ -1
   2147483646 ≤ c ≤ 2147483647
-  0 ≤ b ≤ 2147483646
+  0 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   a - b ≥ 1
 where
  a := n₀
  b := t2✝
  c := t3✝
- d := t8✝
 prove.lean:108:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   2*a - b ≥ 1
 where
- a := t11✝
- b := t13✝
+ a := t9✝
+ b := t11✝
 [exit 1]
 

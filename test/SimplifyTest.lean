@@ -22,21 +22,21 @@ private def neg : Formula := .lt (.var x) (.lit 0)
 -- `¬ True` is `False`, and the rules apply after the parts are simplified
 #guard simplify (.not (.and .tt .tt)) == .ff
 -- a numbered integer whose formula becomes `True` disappears
-#guard simplify (.allTmp (.eq (.tmp 0) (.var x)) (.imp neg (.and .tt .tt))) == .tt
+#guard simplify (.forallInt (.eq (.tmp 0) (.var x)) (.imp neg (.and .tt .tt))) == .tt
 -- one whose formula stays keeps its fact
-#guard simplify (.allTmp (.eq (.tmp 0) (.var x)) (.and .tt (.lt (.tmp 0) (.lit 1)))) ==
-  .allTmp (.eq (.tmp 0) (.var x)) (.lt (.tmp 0) (.lit 1))
+#guard simplify (.forallInt (.eq (.tmp 0) (.var x)) (.and .tt (.lt (.tmp 0) (.lit 1)))) ==
+  .forallInt (.eq (.tmp 0) (.var x)) (.lt (.tmp 0) (.lit 1))
 
 -- the same for a numbered value
-#guard simplify (.allVal (.isList (.tmp 0)) (.and .tt .tt)) == .tt
-#guard simplify (.allVal .ff (.isList (.tmp 0))) == .tt
-#guard simplify (.allVal (.isList (.tmp 0)) (.and .tt (.eq (.len (.tmp 0)) (.lit 0)))) ==
-  .allVal (.isList (.tmp 0)) (.eq (.len (.tmp 0)) (.lit 0))
+#guard simplify (.forallVal (.isList (.tmp 0)) (.and .tt .tt)) == .tt
+#guard simplify (.forallVal .ff (.isList (.tmp 0))) == .tt
+#guard simplify (.forallVal (.isList (.tmp 0)) (.and .tt (.eq (.len (.tmp 0)) (.lit 0)))) ==
+  .forallVal (.isList (.tmp 0)) (.eq (.len (.tmp 0)) (.lit 0))
 
 -- the atoms on stores stay as they are
 #guard simplify (.and .tt (.ok .init (.deref (.var x)))) == .ok .init (.deref (.var x))
-#guard simplify (.allVal (.gives .init (.len (.var x)) (.tmp 0)) (.and .tt .ff)) ==
-  .allVal (.gives .init (.len (.var x)) (.tmp 0)) .ff
+#guard simplify (.forallVal (.gives .init (.len (.var x)) (.tmp 0)) (.and .tt .ff)) ==
+  .forallVal (.gives .init (.len (.var x)) (.tmp 0)) .ff
 #guard simplify (.and (.isCtor (.var x)) (.vok (.payload x (.var x)))) ==
   .and (.isCtor (.var x)) (.vok (.payload x (.var x)))
 

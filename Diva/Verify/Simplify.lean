@@ -8,7 +8,8 @@ proof obligations of `vc` go through it before `diva prove` prints them.
 
 The rules so far: `True` and `False` disappear from `∧`, `∨`, `→`, `↔` and `¬`, and a
 numbered integer or value whose formula is `True` disappears. An equality of values written
-out with `[]`, `::` and integers is decided.
+out with `[]`, `::` and integers is decided. An operation or a comparison on integers written out
+is computed.
 -/
 
 namespace Diva.Formula
@@ -49,17 +50,17 @@ def mkIff : Formula → Formula → Formula
   | p, tt => p
   | p, q => iff p q
 
-/-- `allTmp h p`, or `True` if `p` is `True` or `h` is `False`. -/
+/-- `forallInt h p`, or `True` if `p` is `True` or `h` is `False`. -/
 def mkAllTmp : Formula → Formula → Formula
   | _, tt => tt
   | ff, _ => tt
-  | h, p => allTmp h p
+  | h, p => forallInt h p
 
-/-- `allVal h p`, or `True` if `p` is `True` or `h` is `False`. -/
+/-- `forallVal h p`, or `True` if `p` is `True` or `h` is `False`. -/
 def mkAllVal : Formula → Formula → Formula
   | _, tt => tt
   | ff, _ => tt
-  | h, p => allVal h p
+  | h, p => forallVal h p
 
 /-- `a = b` on values. It is decided when both sides are written out with `[]`, `::` or an
     integer. -/
@@ -70,6 +71,43 @@ def mkVeq : VTerm → VTerm → Formula
   | .nil, .cons .. | .cons .., .nil | .nil, .int _ | .int _, .nil | .cons .., .int _
   | .int _, .cons .. => ff
   | a, b => veq a b
+
+/-- `t` with each operation on two integers written out computed, such as `65 % 256`. -/
+def Term.fold : Term → Term
+  | .add a b => match a.fold, b.fold with
+    | .lit m, .lit n => .lit (m + n)
+    | a, b => .add a b
+  | .sub a b => match a.fold, b.fold with
+    | .lit m, .lit n => .lit (m - n)
+    | a, b => .sub a b
+  | .mul a b => match a.fold, b.fold with
+    | .lit m, .lit n => .lit (m * n)
+    | a, b => .mul a b
+  | .div a b => match a.fold, b.fold with
+    | .lit m, .lit n => .lit (m.tdiv n)
+    | a, b => .div a b
+  | .mod a b => match a.fold, b.fold with
+    | .lit m, .lit n => .lit (m.tmod n)
+    | a, b => .mod a b
+  | t => t
+
+/-- `a = b`, decided if both sides are integers written out. -/
+def mkEq (a b : Term) : Formula :=
+  match a.fold, b.fold with
+  | .lit m, .lit n => if m = n then tt else ff
+  | a, b => eq a b
+
+/-- `a ≤ b`, decided if both sides are integers written out. -/
+def mkLe (a b : Term) : Formula :=
+  match a.fold, b.fold with
+  | .lit m, .lit n => if m ≤ n then tt else ff
+  | a, b => le a b
+
+/-- `a < b`, decided if both sides are integers written out. -/
+def mkLt (a b : Term) : Formula :=
+  match a.fold, b.fold with
+  | .lit m, .lit n => if m < n then tt else ff
+  | a, b => lt a b
 
 /-- `p` with the rules of this file applied everywhere. -/
 def simplify : Formula → Formula
@@ -83,9 +121,13 @@ def simplify : Formula → Formula
   | allBool x p => allBool x (simplify p)
   | exBool x p => exBool x (simplify p)
   | letP k ps body rest => letP k ps (simplify body) (simplify rest)
-  | allTmp h p => mkAllTmp (simplify h) (simplify p)
-  | allVal h p => mkAllVal (simplify h) (simplify p)
+  | forallInt h p => mkAllTmp (simplify h) (simplify p)
+  | forallVal h p => mkAllVal (simplify h) (simplify p)
+  | forallStore h p => forallStore (simplify h) (simplify p)
   | veq a b => mkVeq a b
+  | eq a b => mkEq a b
+  | le a b => mkLe a b
+  | lt a b => mkLt a b
   | p => p
 
 /-! ## Soundness -/
@@ -133,7 +175,51 @@ theorem mkVeq_denote (ρ : Env) : ∀ a b : VTerm, (mkVeq a b).denote ρ ↔ a.d
   | .nil, .cons .. | .cons .., .nil | .nil, .int _ | .int _, .nil | .cons .., .int _
   | .int _, .cons .. => by simp [mkVeq, denote, VTerm.denote]
   | .var _, _ | .tmp _, _ | .nil, .var _ | .nil, .tmp _ | .cons .., .var _ | .cons .., .tmp _
-  | .int _, .var _ | .int _, .tmp _ => by simp [mkVeq, denote]
+  | .int _, .var _ | .int _, .tmp _ | .ref _, _ | .nil, .ref _ | .cons .., .ref _
+  | .int _, .ref _ | .unit, _ | .nil, .unit | .cons .., .unit | .int _, .unit => by simp [mkVeq, denote]
+
+theorem Term.fold_denote (ρ : Env) : ∀ t : Term, t.fold.denote ρ = t.denote ρ
+  | .add a b => by
+    have ha := Term.fold_denote ρ a
+    have hb := Term.fold_denote ρ b
+    simp only [Term.fold]
+    split <;> simp_all [Term.denote]
+  | .sub a b => by
+    have ha := Term.fold_denote ρ a
+    have hb := Term.fold_denote ρ b
+    simp only [Term.fold]
+    split <;> simp_all [Term.denote]
+  | .mul a b => by
+    have ha := Term.fold_denote ρ a
+    have hb := Term.fold_denote ρ b
+    simp only [Term.fold]
+    split <;> simp_all [Term.denote]
+  | .div a b => by
+    have ha := Term.fold_denote ρ a
+    have hb := Term.fold_denote ρ b
+    simp only [Term.fold]
+    split <;> simp_all [Term.denote]
+  | .mod a b => by
+    have ha := Term.fold_denote ρ a
+    have hb := Term.fold_denote ρ b
+    simp only [Term.fold]
+    split <;> simp_all [Term.denote]
+  | .var _ | .tmp _ | .lit _ | .len _ => rfl
+
+theorem mkEq_denote (ρ : Env) (a b : Term) : (mkEq a b).denote ρ ↔ a.denote ρ = b.denote ρ := by
+  rw [← Term.fold_denote ρ a, ← Term.fold_denote ρ b]
+  unfold mkEq
+  split <;> simp_all [denote, Term.denote, apply_ite (denote ρ)]
+
+theorem mkLe_denote (ρ : Env) (a b : Term) : (mkLe a b).denote ρ ↔ a.denote ρ ≤ b.denote ρ := by
+  rw [← Term.fold_denote ρ a, ← Term.fold_denote ρ b]
+  unfold mkLe
+  split <;> simp_all [denote, Term.denote, apply_ite (denote ρ)]
+
+theorem mkLt_denote (ρ : Env) (a b : Term) : (mkLt a b).denote ρ ↔ a.denote ρ < b.denote ρ := by
+  rw [← Term.fold_denote ρ a, ← Term.fold_denote ρ b]
+  unfold mkLt
+  split <;> simp_all [denote, Term.denote, apply_ite (denote ρ)]
 
 /-- `simplify` keeps the meaning of a formula. -/
 theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ ↔ p.denote ρ
@@ -163,18 +249,25 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
       exact propext (simplify_sound body (ρ.setInts ps (vs.map toInt)))
     simp only [simplify, denote, hb]
     exact simplify_sound rest _
-  | allTmp h p, ρ => by
+  | forallInt h p, ρ => by
     rw [simplify, mkAllTmp_denote]
     exact forall_congr' fun n =>
       imp_congr (simplify_sound h (ρ.push n)) (simplify_sound p (ρ.push n))
-  | allVal h p, ρ => by
+  | forallVal h p, ρ => by
     rw [simplify, mkAllVal_denote]
     exact forall_congr' fun v =>
       imp_congr (simplify_sound h (ρ.pushV v)) (simplify_sound p (ρ.pushV v))
+  | forallStore h p, ρ => by
+    rw [simplify]
+    exact forall_congr' fun μ =>
+      imp_congr (simplify_sound h (ρ.pushS μ)) (simplify_sound p (ρ.pushS μ))
   | veq a b, ρ => by rw [simplify, mkVeq_denote]; rfl
-  | tt, _ | ff, _ | bvar _, _ | eq _ _, _ | le _ _, _ | lt _ _, _ | app _ _, _
+  | eq a b, ρ => by rw [simplify, mkEq_denote]; rfl
+  | le a b, ρ => by rw [simplify, mkLe_denote]; rfl
+  | lt a b, ρ => by rw [simplify, mkLt_denote]; rfl
+  | tt, _ | ff, _ | bvar _, _ | app _ _, _
   | isList _, _ => Iff.rfl
   | isInt _, _ => Iff.rfl
-  | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ => Iff.rfl
+  | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ | appS _ _ _, _ => Iff.rfl
 
 end Diva.Formula

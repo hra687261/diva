@@ -74,15 +74,23 @@ wrote equiv_twice.lean
 `twice` may fail or give different results in the two programs
 equiv_twice.lean:77:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ a ≤ -4611686018427387905
+where
+ a := x₀
+equiv_twice.lean:77:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
   4611686018427387904 ≤ a ≤ 9223372036854775807
 where
  a := x₀
 equiv_twice.lean:77:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≤ -1
-  2305843009213693952 ≤ a ≤ 4611686018427387903
+  -9223372036854775808 ≤ a ≤ -2305843009213693953
 where
- a := t2✝
- b := t1✝
+ a := t1✝
+equiv_twice.lean:77:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  2305843009213693952 ≤ a ≤ 9223372036854775807
+where
+ a := t1✝
 [exit 1]
 

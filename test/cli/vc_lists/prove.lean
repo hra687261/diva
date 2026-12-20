@@ -129,7 +129,7 @@ theorem three₁_link : three₁_ispec.Link three₁_fn.spec := by
 theorem top1_wp (μ : Store) :
     wp .none [more₅_fn, three₁_fn] (.binop .add (.app (.var ⟨1, "three"⟩) (.int 5)) (.app (.var ⟨5, "more"⟩) (.int 2))) (fun _ _ => True) [(⟨5, "more"⟩, more₅_fn.clos), (⟨1, "three"⟩, three₁_fn.clos)] μ := by
   apply Vc.vc_top [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [some more₅_ispec, some three₁_ispec]
-    (.and (.app 3 [(.int (.lit 5))]) (.allTmp (.app 4 [(.int (.lit 5)), (.int (.tmp 0))]) (.app 1 [(.int (.lit 2))])))
+    (.and (.app 3 [(.int (.lit 5))]) (.forallInt (.app 4 [(.int (.lit 5)), (.int (.tmp 0))]) (.app 1 [(.int (.lit 2))])))
     (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_link, three₁_link, trivial⟩) (fun _ _ => trivial)
   kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = 3)) → ((0 ≤ (2 : Int)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]

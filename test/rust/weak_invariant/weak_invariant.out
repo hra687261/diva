@@ -58,6 +58,6 @@ a possible counterexample may satisfy the constraints
   2*a - b ≥ 1
 where
  a := t2✝
- b := t10✝
+ b := t9✝
 [exit 1]
 

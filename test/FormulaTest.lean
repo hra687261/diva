@@ -53,7 +53,7 @@ example : (allInt vx (imp (lt (.lit 0) (.var vx)) (le (.lit 1) (.var vx)))).deno
 example : (isList (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))).denote {} := rfl
 example : (eq (.len (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.lit 2)).denote {} :=
   rfl
-example : (allVal (veq (.tmp 0) .nil) (eq (.len (.tmp 0)) (.lit 0))).denote {} := by
+example : (forallVal (veq (.tmp 0) .nil) (eq (.len (.tmp 0)) (.lit 0))).denote {} := by
   show ∀ v : Value, v = .nil → (Value.length (([] ++ [v]).getD 0 .unit)) = 0
   intro v hv
   subst hv
@@ -62,37 +62,37 @@ example : (allVal (veq (.tmp 0) .nil) (eq (.len (.tmp 0)) (.lit 0))).denote {} :
 -- stores: `ref 1` makes a cell after the cells of the store at the start, `!` reads it, and
 -- `:=` changes it
 example : (ok (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0))).denote
-    { tmps := [.ref 0] } := rfl
+    { tmps := [Slot.val (.ref 0)] } := rfl
 example : (gives (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0)) (.int (.lit 1))).denote
-    { tmps := [.ref 0] } := rfl
+    { tmps := [Slot.val (.ref 0)] } := rfl
 example : (gives (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.lit 2))))
-    (.deref (.tmp 0)) (.int (.lit 2))).denote { tmps := [.ref 0] } := rfl
+    (.deref (.tmp 0)) (.int (.lit 2))).denote { tmps := [Slot.val (.ref 0)] } := rfl
 example : (gives .init (.ref (.int (.lit 0))) (.tmp 0)).denote
-    { tmps := [.ref 1], store := [[.unit]] } := rfl
+    { tmps := [Slot.val (.ref 1)], store := [[.unit]] } := rfl
 -- `!r` fails where `r` isn't a reference
 example : ¬ (ok .init (.deref (.int (.lit 1)))).denote {} := Bool.false_ne_true
 -- arrays: `Array.make 2 0` has length 2, `a.(1) <- 5` changes its element `1`, and `a.(2)`
 -- fails
 example : (gives (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0)))) (.len (.tmp 0))
-    (.int (.lit 2))).denote { tmps := [.arr 0] } := rfl
+    (.int (.lit 2))).denote { tmps := [Slot.val (.arr 0)] } := rfl
 example : (gives (.after (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
       (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 5))))
-    (.get (.tmp 0) (.int (.lit 1))) (.int (.lit 5))).denote { tmps := [.arr 0] } := rfl
+    (.get (.tmp 0) (.int (.lit 1))) (.int (.lit 5))).denote { tmps := [Slot.val (.arr 0)] } := rfl
 example : ¬ (ok (.after .init (.alloc (.int (.lit 2)) (.int (.lit 0))))
-    (.get (.tmp 0) (.int (.lit 2)))).denote { tmps := [.arr 0] } := Bool.false_ne_true
+    (.get (.tmp 0) (.int (.lit 2)))).denote { tmps := [Slot.val (.arr 0)] } := Bool.false_ne_true
 -- constructors: `payload` gives the argument of `Some 1` for `Some`, and fails for `None`
 example : (vgives (.payload vS (.tmp 0)) (.int (.lit 1))).denote
-    { tmps := [.ctor vS (.int 1)] } := rfl
-example : ¬ (vok (.payload vN (.tmp 0))).denote { tmps := [.ctor vS (.int 1)] } :=
+    { tmps := [Slot.val (.ctor vS (.int 1))] } := rfl
+example : ¬ (vok (.payload vN (.tmp 0))).denote { tmps := [Slot.val (.ctor vS (.int 1))] } :=
   Bool.false_ne_true
-example : (isCtor (.tmp 0)).denote { tmps := [.ctor vN .unit] } := rfl
+example : (isCtor (.tmp 0)).denote { tmps := [Slot.val (.ctor vN .unit)] } := rfl
 -- records: `record` of the list `[1; 2]`, its field `1`, and the record with field `0` set to
 -- `3`. Field `2` doesn't exist.
 example : (vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)).denote
-    { tmps := [.record [.int 1, .int 2]] } := rfl
+    { tmps := [Slot.val (.record [.int 1, .int 2])] } := rfl
 example : (vgives (.field 1 (.tmp 0)) (.int (.lit 2))).denote
-    { tmps := [.record [.int 1, .int 2]] } := rfl
-example : ¬ (vok (.field 2 (.tmp 0))).denote { tmps := [.record [.int 1, .int 2]] } :=
+    { tmps := [Slot.val (.record [.int 1, .int 2])] } := rfl
+example : ¬ (vok (.field 2 (.tmp 0))).denote { tmps := [Slot.val (.record [.int 1, .int 2])] } :=
   Bool.false_ne_true
 example : (vgives (.setField 0 (.tmp 0) (.int (.lit 3))) (.tmp 1)).denote
-    { tmps := [.record [.int 1, .int 2], .record [.int 3, .int 2]] } := rfl
+    { tmps := [Slot.val (.record [.int 1, .int 2]), Slot.val (.record [.int 3, .int 2])] } := rfl

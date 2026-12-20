@@ -29,7 +29,7 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ ((result₃ ≥ a₀) ∧ ((result₃ ≥ b₁) ∧ ((result₃ = a₀) ∨ (result₃ = b₁)))))
     [(⟨2, "max"⟩, none)] [none] []
-    (.allTmp (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.app 0 [(.int (.tmp 0))]))
+    (.forallInt (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.app 0 [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
   kernel_show ((∀ t0 : Int, (((b₁ < a₀) → (t0 = a₀)) ∧ ((¬ (b₁ < a₀)) → (t0 = b₁))) → ((isSInt32 t0) ∧ ((t0 ≥ a₀) ∧ ((t0 ≥ b₁) ∧ ((t0 = a₀) ∨ (t0 = b₁)))))))

@@ -954,6 +954,14 @@ elab "intro_store" : tactic => withMainContext do
   evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
 open Lean Meta Elab Tactic in
+/-- Split a hypothesis `∃ x, p ∧ q` into `x`, `p` and `q`. -/
+elab "intro_exists" : tactic => withMainContext do
+  let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
+  unless (← instantiateMVars ty).isAppOf ``Exists do
+    throwError "not an ∃"
+  evalTactic (← `(tactic| simp only [forall_exists_index, and_imp]))
+
+open Lean Meta Elab Tactic in
 /-- Introduce a hypothesis `a = b` between two values, substitute it, and simplify the
     goal: the lengths of lists written out, and `::` on both sides. Fails on any other
     hypothesis, but `a = b ∧ q`, which it splits. The proofs by `vc` of code on lists give
@@ -1071,12 +1079,13 @@ elab "subst_values" : tactic => do
     (`use_guards`), substitute the equalities of values (`subst_values`) and the equations
     `x = t` (`subst_vars`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
-    simplifies the goal (`intro_store`). A read of a reference is computed (`intro_cell`).
+    simplifies the goal (`intro_store`). A hypothesis `∃ x, p` gives `x` and `p` (`intro_exists`).
+    A read of a reference is computed (`intro_cell`).
     If `omega_store` fails, the argument of a constructor and the fields of a record are
     computed, and it runs again.
     If all fail, `omega` again, for its error message. -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | intro_store | intro_value | intro_cell | (intro) |
+  `(tactic| (repeat' (first | intro_store | intro_value | intro_cell | intro_exists | (intro) |
     (apply And.intro))) <;>
     use_guards <;> (try subst_values) <;> (try subst_vars) <;>
     first | omega_store | (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems,
@@ -1106,7 +1115,7 @@ macro "split_lists" : tactic =>
 open Lean Meta Elab Tactic in
 /-- `kernel_show P`: the goal becomes `P`, as with `show`, but only the kernel checks that `P`
     is the goal, when it checks the theorem. The kernel shares its work on the terms. `show`
-    doesn't, and takes a time exponential in the number of `allTmp`s of a `Formula`. -/
+    doesn't, and takes a time exponential in the number of `forallInt`s of a `Formula`. -/
 elab "kernel_show " t:term : tactic => withMainContext do
   let g ← getMainGoal
   let p ← instantiateMVars (← elabTerm t (mkSort .zero))

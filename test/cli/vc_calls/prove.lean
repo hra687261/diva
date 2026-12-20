@@ -87,7 +87,7 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun r₅ : Int => (r₅ = (4 * x₃)))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
-    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.allTmp (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 = (x₃ + x₃))) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 = (t0 + t0))) → ((t1 = (4 * x₃))))))))
@@ -182,7 +182,7 @@ theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, 
   apply Vc.vc_body [⟨10, "x"⟩] [] []
     (fun r₁₂ : Int => (r₁₂ = (x₁₀ + 3)))
     [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, some add₈_ispec, none, none] []
-    (.and (.app 3 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.allTmp (.app 4 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0)), (.int (.lit 2))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
+    (.and (.app 3 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt (.app 4 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((True) ∧ (∀ t0 : Int, ((t0 = (x₁₀ + (1 : Int)))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + (2 : Int)))) → ((t1 = (x₁₀ + 3))))))))
@@ -241,7 +241,7 @@ theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn,
   apply Vc.vc_body [⟨14, "n"⟩] [] []
     (fun r₁₅ : Int => (r₁₅ ≥ n₁₄))
     [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, none, none, none, none] []
-    (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.allTmp (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.allTmp (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
+    (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₁₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (((n₁₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₁₄ ≤ (0 : Int))) → ((t0 ≥ (n₁₄ - (1 : Int))))) → (∀ t1 : Int, (((n₁₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t1 = (n₁₄ + t0)))) → ((t1 ≥ n₁₄))))))
@@ -308,7 +308,7 @@ theorem quad₄_link : quad₄_ispec.Link quad₄_fn.spec := by
 theorem top1_wp (μ : Store) :
     wp .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.app (.var ⟨11, "add3"⟩) (.app (.var ⟨13, "sum"⟩) (.int 4)))) (fun _ _ => True) [(⟨13, "sum"⟩, sum₁₃_fn.clos), (⟨11, "add3"⟩, add3₁₁_fn.clos), (⟨8, "add"⟩, add₈_fn.clos), (⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
   apply Vc.vc_top [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, some 1), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, some add3₁₁_ispec, none, some quad₄_ispec, none]
-    (.and (.app 1 [(.int (.lit 4))]) (.allTmp (.app 2 [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.allTmp (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 7 [(.int (.tmp 1))])))))
+    (.and (.app 1 [(.int (.lit 4))]) (.forallInt (.app 2 [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 7 [(.int (.tmp 1))])))))
     (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, add3₁₁_link, trivial, quad₄_link, trivial, trivial⟩) (fun _ _ => trivial)
   kernel_show ((((4 : Int) ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ (4 : Int))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + 3))) → ((t1 ≥ 0))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]

@@ -43,30 +43,24 @@ prove.lean:37:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  d ≤ -1
   -4611686018427387904 ≤ c ≤ -1
   -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000
-  -4611686018427387904 ≤ a - b ≤ 4611686018427387903
 where
  a := a₃
  b := b₄
- c := t2✝
- d := t1✝
+ c := t1✝
 prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  d ≤ -1
   -4611686018427387904 ≤ c ≤ 4611686018427387903
   -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000
-  -4611686018427387904 ≤ a - b ≤ 4611686018427387903
   a - b - c ≥ 1
   a - b + c ≤ -1
 where
  a := a₃
  b := b₄
- c := t2✝
- d := t1✝
+ c := t1✝
 prove.lean:132:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ b ≤ 1000

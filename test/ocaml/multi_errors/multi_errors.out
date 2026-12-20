@@ -33,10 +33,7 @@ lib.ml:6:5-18: `Lib.twice` may not meet `ensures r < 18`
     6 |     ensures r < 18 *)
       |     ^^^^^^^^^^^^^^
 prove.lean:36:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  a ≤ -1
-where
- a := t1✝
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:51:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 [exit 1]
