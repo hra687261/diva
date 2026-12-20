@@ -74,7 +74,7 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
 theorem more₅_correct : more₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [more₅_fn, three₁_fn]) (.cons (.cons .nil three₁_body) more₅_body) (by simp)
 
-/-- The contract of `more` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `more` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def more₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₃] => (0 ≤ x₃)
@@ -99,7 +99,7 @@ theorem more₅_link : more₅_ispec.Link more₅_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `three` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `three` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def three₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True

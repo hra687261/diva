@@ -962,10 +962,20 @@ elab "intro_exists" : tactic => withMainContext do
   evalTactic (← `(tactic| simp only [forall_exists_index, and_imp]))
 
 open Lean Meta Elab Tactic in
+/-- Remove each `∃ x` of the goal where an equation `x = t` or `t = x` gives `x`. The
+    precondition of a call on a record gives such a goal. -/
+elab "use_eqs" : tactic => withMainContext do
+  unless (← instantiateMVars (← whnfR (← getMainTarget))).isAppOf ``Exists do
+    throwError "not an ∃"
+  evalTactic (← `(tactic| simp only [Value.record.injEq, List.cons.injEq, Value.int.injEq,
+    and_assoc, and_true, true_and, exists_and_left, exists_and_right, exists_eq_left,
+    exists_eq_left', exists_eq_right, exists_eq_right']))
+
+open Lean Meta Elab Tactic in
 /-- Introduce a hypothesis `a = b` between two values, substitute it, and simplify the
-    goal: the lengths of lists written out, and `::` on both sides. Fails on any other
-    hypothesis, but `a = b ∧ q`, which it splits. The proofs by `vc` of code on lists give
-    such hypotheses. -/
+    goal: the lengths of lists written out, and `::` or records on both sides. Fails on any
+    other hypothesis, but `a = b ∧ q`, which it splits. The proofs by `vc` of code on lists
+    give such hypotheses. -/
 elab "intro_value" : tactic => withMainContext do
   let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
   let ty ← instantiateMVars ty
@@ -978,10 +988,12 @@ elab "intro_value" : tactic => withMainContext do
     throwError "not an equality of values"
   -- `.int a = .int b` becomes `a = b`, so that `subst` can use it
   evalTactic (← `(tactic|
-    (intro h; (try simp only [Value.int.injEq] at h); (try subst h); try simp only
+    (intro h; (try simp only [Value.int.injEq, Value.record.injEq, List.cons.injEq] at h);
+     (try subst h); try simp only
      [Value.isProperList, Value.isInt, Value.allInts, Bool.and_eq_true, Value.length,
-     Value.lengthNat, Value.cons.injEq, Value.int.injEq, reduceCtorEq, not_false_eq_true,
-     not_true_eq_false, true_implies, false_implies, and_imp, implies_true])))
+     Value.lengthNat, Value.cons.injEq, Value.int.injEq, Value.record.injEq, List.cons.injEq,
+     reduceCtorEq, not_false_eq_true, not_true_eq_false, true_implies, false_implies, and_imp,
+     implies_true])))
 
 open Lean Meta Elab Tactic in
 /-- Introduce a hypothesis that an operation on the store gives a value, such as
@@ -1064,13 +1076,14 @@ partial def substValues (g : MVarId) : MetaM (Option MVarId) := do
 
 open Lean Elab Tactic in
 /-- `substValues` on the main goal, then simplify the lists written out that it gives:
-    their lengths, and `::` on both sides of an equality. Fails if there is nothing to
-    substitute. -/
+    their lengths, and `::` or records on both sides of an equality. Fails if there is
+    nothing to substitute. -/
 elab "subst_values" : tactic => do
   let some g ← substValues (← getMainGoal) | throwError "no equality of values"
   replaceMainGoal [g]
   evalTactic (← `(tactic| try simp only [Value.isProperList, Value.isInt, Value.allInts,
     Bool.and_eq_true, Value.length, Value.lengthNat, Value.cons.injEq, Value.int.injEq,
+    Value.record.injEq, List.cons.injEq,
     reduceCtorEq, not_false_eq_true, not_true_eq_false, true_implies, false_implies, and_imp,
     implies_true] at *))
 
@@ -1079,14 +1092,16 @@ elab "subst_values" : tactic => do
     (`use_guards`), substitute the equalities of values (`subst_values`) and the equations
     `x = t` (`subst_vars`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
-    simplifies the goal (`intro_store`). A hypothesis `∃ x, p` gives `x` and `p` (`intro_exists`).
+    simplifies the goal (`intro_store`). A hypothesis `∃ x, p` gives `x` and `p`
+    (`intro_exists`). A goal `∃ x, x = t ∧ p` is `p` with `t` (`use_eqs`).
     A read of a reference is computed (`intro_cell`).
     If `omega_store` fails, the argument of a constructor and the fields of a record are
     computed, and it runs again.
     If all fail, `omega` again, for its error message. -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first | intro_store | intro_value | intro_cell | intro_exists | (intro) |
-    (apply And.intro))) <;>
+  `(tactic| (repeat' (first
+      | intro_store | intro_value | intro_cell | intro_exists | use_eqs | (intro)
+      | (apply And.intro))) <;>
     use_guards <;> (try subst_values) <;> (try subst_vars) <;>
     first | omega_store | (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems,
       Outcome.isOk, Outcome.ok.injEq, ↓reduceIte] at * <;> (try subst_values) <;> omega_store) |

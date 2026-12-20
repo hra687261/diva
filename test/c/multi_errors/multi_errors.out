@@ -89,10 +89,7 @@ where
 prove.lean:90:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:90:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  0 ≤ a ≤ 17
-where
- a := t2✝
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
 prove.lean:90:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647

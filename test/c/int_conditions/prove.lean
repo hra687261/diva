@@ -74,7 +74,7 @@ theorem one₆_body : one₆_fn.BodyOk .none [one₆_fn, inv₂_fn] := by
 theorem one₆_correct : one₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [one₆_fn, inv₂_fn]) (.cons (.cons .nil inv₂_body) one₆_body) (by simp)
 
-/-- The contract of `one` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `one` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def one₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int z₄] => (isSInt32 z₄) ∧ (¬ (z₄ ≠ 0))
@@ -99,7 +99,7 @@ theorem one₆_link : one₆_ispec.Link one₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `inv` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `inv` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def inv₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int d₀] => (isSInt32 d₀) ∧ (d₀ ≠ 0)

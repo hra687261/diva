@@ -110,7 +110,7 @@ theorem sum₁₁_body : sum₁₁_fn.BodyOk loopContracts [sum₁₁_fn] := by
 theorem sum₁₁_correct : sum₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [sum₁₁_fn]) (.cons .nil sum₁₁_body) (by simp)
 
-/-- The contract of `sum` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def sum₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 100))

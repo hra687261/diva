@@ -41,7 +41,7 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
 theorem max₂_correct : max₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₂_fn]) (.cons .nil max₂_body) (by simp)
 
-/-- The contract of `max` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `max` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def max₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀, .int b₁] => (isSInt32 a₀) ∧ (isSInt32 b₁)

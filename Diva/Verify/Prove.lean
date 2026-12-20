@@ -722,6 +722,13 @@ structure Fn where
   loops : Bool := false
   info : ItemInfo := {}
 
+/-- A function that a proof by `vc` can call: its parameters, its contract with types, and
+    whether its result is a value (a record or `()`), not an integer. -/
+structure IntFn where
+  xs : List Var
+  sp : Spec
+  value : Bool := false
+
 /-- What `prove` knows while it goes through the top-level items. -/
 structure State where
   /-- The text of the file so far. -/
@@ -750,7 +757,7 @@ structure State where
   fnWrites : List (Var × List Var) := []
   /-- The functions on integers and lists so far, with their parameters and their contract with
       types (`intSpecDef`). A proof by `vc` reads their contracts at their calls. -/
-  ints : List (Var × List Var × Spec) := []
+  ints : List (Var × IntFn) := []
   /-- With global variables: the functions so far, with their contract. A proof by `vc` reads their contracts at their calls. -/
   stSpecs : List (Var × StSpec) := []
   /-- The functions whose `f_ispec` and `f_link` the file has so far. -/
@@ -993,7 +1000,7 @@ def formulaProp (pred : Nat → List String → Option String)
     `lists`, a parameter can also be a list. With `units`, a parameter can be `_` (`()`),
     and the result `()`. With `bools`, a parameter or the result can be a boolean. With
     `globals`, there can be global variables. -/
-def intSig (st : State) (fn : Fn) (lists units bools globals : Bool := false) :
+def intSig (st : State) (fn : Fn) (lists units bools globals records : Bool := false) :
     Option (List Var × Spec) := do
   let (rest, inner) := splitLams fn.body
   let xs := fn.x :: rest
@@ -1001,9 +1008,11 @@ def intSig (st : State) (fn : Fn) (lists units bools globals : Bool := false) :
   let kinds := sp.kindOf
   let ok (k : Kind) : Bool := k == .int || bools && k == .bool
   let ints := xs.all fun x =>
-    units && x.anonymous || (ok (kinds x) || lists && (kinds x).isList) && !x.anonymous
+    units && x.anonymous ||
+      (ok (kinds x) || lists && (kinds x).isList || records && (kinds x).isRecord) && !x.anonymous
   let void := givesUnit inner
-  guard (ints && (ok (kinds sp.result) && !void || units && void) && (globals || st.globals.isEmpty))
+  let okRes := ok (kinds sp.result) || records && (kinds sp.result).isRecord
+  guard (ints && (okRes && !void || units && void) && (globals || st.globals.isEmpty))
   return (xs, sp)
 
 /-- Lean patterns for the lists of `n` integers that aren't `n` long. -/
@@ -1012,47 +1021,96 @@ def otherLengths (n : Nat) : String :=
   let longer := String.join (List.replicate (n + 1) "_ :: ") ++ "_"
   " | ".intercalate (shorter ++ [longer])
 
+/-- `∃ fields, eqs ∧ lists ∧ facts ∧ last`: each record parameter of `xs` is the record of
+    its fields (`eqs`), and `facts` are what the record types say. `sub` gives the arguments. -/
+def withRecords (xs : List Var) (sp : Spec) (sub : Var → Option String)
+    (lists : List String) (last : String) : String :=
+  let kinds := sp.kindOf
+  let recs := xs.filter fun x => (kinds x).isRecord
+  let eqs := recs.map fun x =>
+    s!"{(sub x).getD (leanName x)} = {kindValue (leanName x) (kinds x)}"
+  let facts := recs.flatMap fun x => recordFacts (leanName x) (kinds x)
+  let body := " ∧ ".intercalate (eqs ++ lists ++ facts ++ [last])
+  if recs.isEmpty then body
+  else s!"∃ {" ".intercalate (recs.flatMap fun x => kindBinders (leanName x) (kinds x))}, {body}"
+
 /-- The precondition of a call of a function with the parameters `xs` and the contract
-    `sp`: each list parameter is a list, and `requires`. `sub` gives the arguments. -/
+    `sp`: each list parameter is a list, each record parameter a record, and `requires`.
+    `sub` gives the arguments. -/
 def callPre (xs : List Var) (sp : Spec) (sub : Var → Option String := fun _ => none) : String :=
   let kinds := sp.kindOf
   let facts := xs.filterMap fun x => match kinds x with
     | .list e => some s!"({listFacts ((sub x).getD (leanName x)) e})"
     | _ => none
-  " ∧ ".intercalate (facts ++ [conj kinds sp.requiresTerms sub])
+  withRecords xs sp sub facts (conj kinds sp.requiresTerms sub)
 
-/-- `f_ispec`, the contract `sp` of the function `f` with parameters `xs` (integers and
-    lists), as a `Vc.IntSpec`, and `f_link`, which says that it says what `f_fn.spec` says. -/
-def intSpecDef (f : Var) (xs : List Var) (sp : Spec) : String :=
+/-- The postcondition of a call: each record parameter is a record, and `ensures`. -/
+def callPost (xs : List Var) (sp : Spec) (sub : Var → Option String := fun _ => none) : String :=
+  withRecords xs sp sub [] (conj sp.kindOf sp.ensuresTerms sub)
+
+/-- `f_ispec`, the contract of the function `f` (`g`), as a `Vc.IntSpec`, and `f_link`, which
+    says that it says what `f_fn.spec` says. -/
+def intSpecDef (f : Var) (g : IntFn) : String :=
+  let (xs, sp) := (g.xs, g.sp)
   let fn := declName f
   let kinds := sp.kindOf
   let isList (x : Var) : Bool := (kinds x).isList
-  -- an integer is `.int n`, a list is the value itself
-  let pat (x : Var) : String := if isList x then leanName x else s!".int {leanName x}"
+  let isRecord (x : Var) : Bool := (kinds x).isRecord
+  -- an integer is `.int n`, a list or a record is the value itself, and `_` is `()`
+  let pat (x : Var) : String :=
+    if x.anonymous then ".unit"
+    else if isList x || isRecord x then leanName x else s!".int {leanName x}"
   let pattern (ps : List String) := "[" ++ ", ".intercalate ps ++ "]"
   let r := leanName sp.result
-  -- `hl0`, `hl1`, ...: the list parameters are lists
-  let lists := xs.filter isList
-  let hls := (List.range lists.length).map (s!"hl{·}")
-  -- the parts of the precondition of `sp`: `rfl`, and the fact of each list
-  let preParts := (xs.foldl (fun (acc : List String × List String) x =>
-      if isList x then (acc.1 ++ ["rfl", acc.2.head!], acc.2.tail) else (acc.1 ++ ["rfl"], acc.2))
-    ([], hls)).1
-  let unders := List.replicate xs.length "_"
-  let getHls := if lists.isEmpty then [] else [s!"obtain ⟨{", ".intercalate (hls ++ ["h"])}⟩ := h"]
+  -- `hl0`, ...: the list parameters are lists. `hr0`, ...: the record parameters are records.
+  let hls := ((xs.filter isList).zipIdx).map (s!"hl{·.2}")
+  let recs := xs.filter isRecord
+  let hrs := (recs.zipIdx).map (s!"hr{·.2}")
+  -- `_` for each field of the records
+  let fields := (recs.flatMap fun x => kindNames (leanName x) (kinds x)).map fun _ => "_"
+  -- the parts of the precondition of `sp`: `rfl`, the fact of each list, and the
+  -- equation of each record
+  let preParts := (xs.foldl (fun (acc : List String × List String × List String) x =>
+      let (ps, ls, rs) := acc
+      if isList x then (ps ++ ["rfl", ls.head!], ls.tail, rs)
+      else if isRecord x then (ps ++ [rs.head!], ls, rs.tail)
+      else (ps ++ ["rfl"], ls, rs))
+    ([], hls, hrs)).1
+  -- `_` for each name of the parameters in `sp`
+  let unders := ((xs.filter (!·.anonymous)).flatMap fun x => kindNames (leanName x) (kinds x)).map fun _ => "_"
+  let getHls := if hls.isEmpty && hrs.isEmpty then []
+    else [s!"obtain ⟨{", ".intercalate (fields ++ hrs ++ hls ++ ["h"])}⟩ := h"]
   let preCase := getHls ++ [s!"exact ⟨{", ".intercalate (unders ++ preParts ++ ["h"])}⟩"]
   -- each argument has its own equation `hi`, from `h0` on, and a list its fact `_`
   let hyps := (List.range xs.length).map (s!"h{·}")
   let postParts := (xs.zip hyps).flatMap fun (x, h) => if isList x then [h, "_"] else [h]
-  let cases := String.join (hyps.map (s!"\n      cases {·}"))
-  s!"/-- The contract of `{f}` on integers and lists, for the calls in the proofs by `vc`. -/
+  -- the equations of the integers and the lists give their names. Those of the records
+  -- are part of the postcondition of the call.
+  let cases := String.join (((xs.zip hyps).filter (!isRecord ·.1)).map (s!"\n      cases {·.2}"))
+  let recHyps := ((xs.zip hyps).filter (isRecord ·.1)).map (·.2)
+  -- the result: `.int r`, a record `r`, or `()`
+  let resRecord := isRecord sp.result
+  let resPat := if !g.value then s!".int {r}" else if resRecord then r else "_"
+  let resFields := if resRecord then (kindNames r (kinds sp.result)).map fun _ => "_" else []
+  let tuple (ps : List String) := match ps with
+    | [p] => p
+    | ps => s!"⟨{", ".intercalate ps}⟩"
+  let postCase := if !g.value then
+      [s!"obtain {tuple (unders ++ ["r"] ++ postParts ++ ["hv", "h"])} := h{cases}",
+        s!"exact {tuple (["r", "hv"] ++ fields ++ recHyps ++ ["h"])}"]
+    else
+      let hv := if resRecord then ["hv"] else []
+      [s!"obtain {tuple (unders ++ resFields ++ postParts ++ hv ++ ["h"])} := h{cases}",
+        s!"exact {tuple (fields ++ resFields ++ recHyps ++ hv ++ ["h"])}"]
+  let valueField := if g.value then "\n  value := true" else ""
+  s!"/-- The contract of `{f}` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def {fn}_ispec : Vc.IntSpec where
   pre := fun
     | {pattern (xs.map pat)} => {callPre xs sp}
     | _ => False
   post := fun
-    | {pattern (xs.map pat ++ [s!".int {r}"])} => {conj kinds sp.ensuresTerms}
-    | _ => False
+    | {pattern (xs.map pat ++ [resPat])} => {callPost (xs ++ [sp.result]) sp}
+    | _ => False{valueField}
 
 /-- `{fn}_ispec` says what the contract of `{f}` says. -/
 theorem {fn}_link : {fn}_ispec.Link {fn}_fn.spec := by
@@ -1065,8 +1123,7 @@ theorem {fn}_link : {fn}_ispec.Link {fn}_fn.spec := by
   · intro vs _ v _ hp h
     simp only [{fn}_ispec] at hp
     split at hp
-    · obtain ⟨{", ".intercalate (unders ++ ["r"] ++ postParts ++ ["hv", "h"])}⟩ := h{cases}
-      exact ⟨r, hv, h⟩
+    · {"\n      ".intercalate postCase}
     · exact hp.elim
 "
 
@@ -1178,28 +1235,30 @@ theorem {l.name}_link :
 
 /-- The functions of `fns` in `called` with a contract on integers, and `fs` for `vc`. -/
 def vcFuns (st : State) (fns called : List Var) :
-    List (Option (List Var × Spec)) × List (Var × Option Nat) :=
-  let funs := fns.map fun g =>
-    match st.ints.lookup g with
-    | some (gxs, gsp) => if called.contains g then some (gxs, gsp) else none
-    | none => none
-  (funs, (fns.zip funs).map fun (g, o) => (g, o.map (·.1.length)))
+    List (Option IntFn) × List (Var × Option Nat) :=
+  let funs := fns.map fun g => (st.ints.lookup g).filter fun _ => called.contains g
+  (funs, (fns.zip funs).map fun (g, o) => (g, o.map (·.xs.length)))
+
+/-- For each function of `funs`: its result is a value (`Vc.IntSpec.values`). -/
+def funValues (funs : List (Option IntFn)) : List Bool :=
+  funs.map fun o => (o.map (·.value)).getD false
 
 /-- The predicate `j + 1` of a `vc` formula: `pre` or `post` of the function `j / 2`. -/
-def funPred (funs : List (Option (List Var × Spec))) (j : Nat) (ts : List String) :
+def funPred (funs : List (Option IntFn)) (j : Nat) (ts : List String) :
     Option String := do
   let sub (names : List Var) (y : Var) : Option String :=
     ((names.zip ts).find? (·.1 == y)).map (·.2)
-  let (gxs, gsp) ← (funs[j / 2]?).join
+  let g ← (funs[j / 2]?).join
+  let (gxs, gsp) := (g.xs, g.sp)
   if j % 2 == 0 then
     guard (ts.length == gxs.length)
     some s!"({callPre gxs gsp (sub gxs)})"
   else
     guard (ts.length == gxs.length + 1)
-    some s!"({conj gsp.kindOf gsp.ensuresTerms (sub (gxs ++ [gsp.result]))})"
+    some s!"({callPost (gxs ++ [gsp.result]) gsp (sub (gxs ++ [gsp.result]))})"
 
 /-- `fs` and `specs` as Lean terms, and the proofs of `NamesOk` and `SpecsOk`. -/
-def callTerms (fns : List Var) (funs : List (Option (List Var × Spec)))
+def callTerms (fns : List Var) (funs : List (Option IntFn))
     (fs : List (Var × Option Nat)) : String × List String × String × String :=
   let fsTerm := ", ".intercalate (fs.map fun (g, o) =>
     s!"({Cert.var g}, {match o with | some k => s!"some {k}" | none => "none"})")
@@ -1246,14 +1305,18 @@ def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm
 def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String × List Var) := do
   let inner := (splitLams fn.body).2
   let (xs, sp) ← intSig st fn (lists := true) (units := true) (bools := true) (globals := true)
+    (records := true)
   let gs := st.globals
   let kinds := sp.kindOf
   let isList (x : Var) : Bool := (kinds x).isList
+  let isRecord (x : Var) : Bool := (kinds x).isRecord
   -- a `void` function: its result is `()`, and `ensures` doesn't name it
   let void := givesUnit inner
   let boolRes := kinds sp.result == .bool
-  let ints := xs.filter fun x => !isList x && !x.anonymous && kinds x != .bool
-  let lists := xs.filter isList
+  let recordRes := isRecord sp.result
+  let ints := xs.filter fun x => !isList x && !isRecord x && !x.anonymous && kinds x != .bool
+  -- a list or a record parameter is a value in the formula
+  let lists := xs.filter isList ++ xs.filter isRecord
   let bools := xs.filter (kinds · == .bool)
   -- the loops: their contracts are after those of `fns`
   let loops ← (cLoops (fn.info.loops.map (·.1)) inner).mapM fun (ln, x, lb) =>
@@ -1266,23 +1329,31 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let (funs, fs) := if gs.isEmpty then vcFuns st fns called else
     (fns.map fun _ => none, stFuns st fns called)
   -- with global variables: no boolean result and no loops yet
-  guard (gs.isEmpty || !boolRes && loops.isEmpty)
+  guard (gs.isEmpty || !boolRes && !recordRes && loops.isEmpty)
   let σ := Vc.params ints lists bools (gs.map fun g => (g.var, g.loc))
-  let tfs := Vc.topFuns 0 fs !gs.isEmpty
+  let tfs := Vc.topFuns 0 fs (!gs.isEmpty) (funValues funs)
   guard (Vc.gen locals tfs σ 0 (some .init) inner).isSome
   let f := Formula.simplify <| if !gs.isEmpty then
       if void then Vc.vcSt locals tfs σ 0 inner fun st _ => Vc.stPost [] st
       else Vc.vcInt locals tfs σ 0 inner fun st t => Vc.stPost [.int t] st
     else if void then
-      Vc.vc locals (Vc.topFuns 0 fs) σ 0 inner fun _ => .app 0 [.int (.lit 0)]
-    else if boolRes then Vc.vc locals (Vc.topFuns 0 fs) σ 0 inner Vc.boolPost
-    else Vc.vcInt locals (Vc.topFuns 0 fs) σ 0 inner
+      Vc.vc locals tfs σ 0 inner fun _ => .app 0 [.int (.lit 0)]
+    else if boolRes then Vc.vc locals tfs σ 0 inner Vc.boolPost
+    else if recordRes then Vc.vc locals tfs σ 0 inner Vc.valPost
+    else Vc.vcInt locals tfs σ 0 inner
   -- the postcondition, with the result `r` replaced by the term `t`
   -- a boolean parameter `b` is the `Bool` `b_b` in the proof, and the `Int` `b` in the formula
   let boolName (b : Var) : String := nameWith (leanName b) "_b"
   let sub (t : String) (y : Var) : Option String :=
     if y == sp.result then some t else if bools.contains y then some (boolName y) else none
   let post (t : String) : String := conj kinds sp.ensuresTerms (sub t)
+  -- a record result `r`: the names `r_0`, `r_1`, ... of its fields, and what its type says
+  let r := leanName sp.result
+  let resFields := if recordRes then (kindNames r (kinds sp.result)).map (·.1) else []
+  let resFacts := if recordRes then recordFacts r (kinds sp.result) else []
+  let postV (t : String) : String :=
+    s!"∃ {binder (kinds sp.result) sp.result}, " ++ " ∧ ".intercalate
+      ([s!"{t} = {kindValue r (kinds sp.result)}"] ++ resFacts ++ [conj kinds sp.ensuresTerms])
   -- with global variables: the postcondition on the store `μ'` at the end, as in `funSpec`
   let ws := writes st.fnWrites fn.body
   let (cellsPost, gtypes) := globalCells gs .after
@@ -1306,7 +1377,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     let sub (names : List Var) (y : Var) : Option String :=
       ((names.zip ts).find? (·.1 == y)).map (·.2)
     match j, ts with
-    | 0, [t] => some s!"({post (if boolRes then s!"(decide ({t} ≠ 0))" else t)})"
+    | 0, [t] => some s!"({if recordRes then postV t else post (if boolRes then s!"(decide ({t} ≠ 0))" else t)})"
     | 0, _ => none
     | j + 1, ts =>
       if fns.length ≤ j / 2 then do
@@ -1319,19 +1390,29 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
           some s!"({conj l.kinds l.post (sub (l.ys ++ l.lps ++ [l.result]))})"
       else funPred funs j ts
   let goal ← formulaProp pred spred 0 f
+  -- the argument of a record parameter `p` is named `p`, and its equation `p = .record ...` stays
   let (vs, hs) := argVars xs
-  let names := (xs.filter (!·.anonymous)).map fun x =>
-    if bools.contains x then boolName x else leanName x
-  let r := leanName sp.result
+  let vs := (xs.zip vs).map fun (x, v) => if isRecord x then leanName x else v
+  -- a record parameter has a name for each field
+  let names := (xs.filter (!·.anonymous)).flatMap fun x =>
+    if bools.contains x then [boolName x]
+    else if isRecord x then (kindNames (leanName x) (kinds x)).map (·.1) else [leanName x]
+  -- the facts of the types of the fields, such as `isSInt32 p_0`, named `hr0`, `hr1`, ...
+  let hrs := ((xs.filter isRecord).flatMap fun x => recordFacts (leanName x) (kinds x)).zipIdx.map
+    (s!"hr{·.2}")
   -- a list parameter `l` also has its fact `l.isProperList = true` (`listFacts`), named `hl0`, `hl1`, ...
   let listFacts := (xs.zip hs).map fun (x, h) => if isList x then [h, "hl" ++ h.drop 3] else [h]
   -- an integer parameter: its argument is `.int n`, and `subst` removes the argument. A list
   -- parameter: `subst` removes the argument, and keeps the name of the list.
-  let substs := (xs.zip (vs.zip hs)).map fun (x, v, h) => if isList x then v else h
+  let substs := (xs.zip (vs.zip hs)).filterMap fun (x, v, h) =>
+    if isRecord x then none else some (if isList x then v else h)
+  -- the facts of the types of the fields of a record result, named `hq0`, `hq1`, ...
+  let hqs := (List.range resFacts.length).map (s!"hq{·}")
   -- `post` gives the `post` of the contract: the arguments are the parameters
   let rfls := ", ".intercalate (((xs.zip hs).flatMap fun (x, h) =>
-    if isList x then ["rfl", "hl" ++ h.drop 3] else ["rfl"]) ++ if void then [] else ["rfl"])
-  let intros := if void then names else names ++ ["r"]
+    if isList x then ["rfl", "hl" ++ h.drop 3] else if isRecord x then [h] else ["rfl"]) ++
+    (if void then [] else [if recordRes then "hres" else "rfl"]) ++ hrs ++ hqs)
+  let intros := if void then names else if recordRes then names ++ resFields else names ++ ["r"]
   -- with global variables: the values `w0`, `w1`, ... of the globals at the end, and the facts
   -- `hc0`, `hc1`, ... on their cells and `hf0`, `hf1`, ... on those that the body doesn't write
   let wNames := (List.range gs.length).map (s!"w{·}")
@@ -1339,7 +1420,8 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let hfs := (List.range fr.length).map (s!"hf{·}")
   let hK := (intros ++ wNames).foldr (fun n acc => s!".intro {n} ({acc})")
     s!"⟨{", ".intercalate (hcs ++ hfs ++ [rfls, "h"])}⟩"
-  let hPost := if gs.isEmpty then "h" else s!"⟨{", ".intercalate (wNames ++ hcs ++ hfs ++ ["h"])}⟩"
+  let hPost := if recordRes then s!"⟨{", ".intercalate (resFields ++ ["hres"] ++ hqs ++ ["h"])}⟩"
+    else if gs.isEmpty then "h" else s!"⟨{", ".intercalate (wNames ++ hcs ++ hfs ++ ["h"])}⟩"
   let (fsTerm, specs, funsOk, specsOk) := callTerms fns funs fs
   -- with global variables: each function that `fs` says can be called has its `NamesOk` part
   let funsOk := if gs.isEmpty then funsOk else stNamesOk fs
@@ -1349,8 +1431,10 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let localsOk := if loops.isEmpty then "trivial" else
     "(by exact ⟨" ++ ", ".intercalate (loops.map (s!"⟨_, rfl, {·.name}_link⟩") ++ ["trivial"]) ++ "⟩)"
   let lemma := if !gs.isEmpty then (if void then "vc_body_unit_st" else "vc_body_st")
+    else if recordRes then "vc_body_val"
     else if void then "vc_body_unit" else if boolRes then "vc_body_bool" else "vc_body"
-  let postArg := if !gs.isEmpty then
+  let postArg : String := if recordRes then s!"(fun ({r} : Value) => {postV r})"
+    else if !gs.isEmpty then
       (if void then s!"(fun μ' : Store => {postSt .after (.lit 0)})"
        else s!"(fun ({r} : Int) (μ' : Store) => {postSt .after (.var sp.result)})")
     else if void then s!"({post "0"})"
@@ -1366,24 +1450,25 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let boolSimps := if bools.isEmpty && !boolRes then "" else
     ", ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq"
   let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
-  return (String.join (loops.map (loopSpecDef st.contracts fn.f)), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten)}, hpre⟩
-  subst {" ".intercalate substs}
+  return (String.join (loops.map (loopSpecDef st.contracts fn.f)), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten ++ hrs)}, hpre⟩{
+    if substs.isEmpty then "" else s!"\n  subst {" ".intercalate substs}"}
   apply Vc.{lemma} [{", ".intercalate (ints.map Cert.var)}] [{", ".intercalate (lists.map Cert.var)}] [{", ".intercalate (bools.map Cert.var)}]{gsArg}
     {postArg}
     [{fsTerm}]{if gs.isEmpty then s!" [{specsTerm}] [{localsTerm}]" else ""}
     {formulaExpr f}
     (by decide +kernel) rfl rfl rfl{if gs.isEmpty then "" else " rfl"} (by exact ⟨{funsOk}⟩){
       if gs.isEmpty then s!" (by exact ⟨{specsOk}⟩) {localsOk}" else ""}
-    {if void then "(fun _ _" else "(fun r _"} {hPost} => {hK})
+    {if void || recordRes then "(fun _ _" else "(fun r _"} {hPost} => {hK})
   kernel_show ({lets}{goal}){cases}
-  all_goals try simp only [{typePreds}{boolSimps}] at hpre ⊢
+  all_goals try simp only [{typePreds}{boolSimps}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
 /-- The proof of `topi_wp` by `Vc.vc_top`, and the functions whose `f_link` it uses. -/
 def vcTop (st : State) (fns : List Var) (e : Expr) : Option (String × List Var) := do
   let (funs, fs) := vcFuns st fns (freeNames [] e)
-  guard (Vc.gen [] (Vc.topFuns 0 fs) [] 0 (some .init) e).isSome
-  let f := Formula.simplify (Vc.vc [] (Vc.topFuns 0 fs) [] 0 e fun _ => .tt)
+  let tfs := Vc.topFuns 0 fs (vals := funValues funs)
+  guard (Vc.gen [] tfs [] 0 (some .init) e).isSome
+  let f := Formula.simplify (Vc.vc [] tfs [] 0 e fun _ => .tt)
   -- the predicates of the formula: `2 * i + 1` and `2 * i + 2` are the precondition and the
   -- postcondition of the function `i` of `fns`
   let pred (j : Nat) (ts : List String) : Option String :=
@@ -1585,7 +1670,7 @@ def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : Sta
     let bodies := results.map (·.1)
     -- the `f_ispec` and `f_link` of the functions that the proofs call, once
     let needed := (results.flatMap (·.2)).eraseDups.filter (!st.specsDone.contains ·)
-    let specs := needed.filterMap fun g => (st.ints.lookup g).map fun (xs, sp) => intSpecDef g xs sp
+    let specs := needed.filterMap fun g => (st.ints.lookup g).map (intSpecDef g)
     let corrects := fns.map fun fn => correctTheorem st fn gs
     let thms := fns.map (fun fn => Thm.body fn.f) ++ fns.map (fun fn => Thm.correct fn.f)
     return { st with out := st.out ++ (specs ++ bodies ++ corrects).toArray,
@@ -1609,12 +1694,17 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
   -- `f` gets a `RecFun`
   let withFn (fn : Fn) (env : String) : Except String (State × Option String × Option Fn) := do
     let text ← fnDef st fn env gname
-    -- a function on integers: its contract on integers, for the calls in `vcProof`
-    let ints := match intSig st fn (lists := true) with
-      | some (xs, sp) => (fn.f, xs, sp) :: st.ints
+    let (rest, inner) := splitLams fn.body
+    -- a function on integers: its contract on integers, for the calls in `vcProof`. Its
+    -- parameters and its result can be records or `()`.
+    let ints := match intSig st fn (lists := true) (records := true) (units := true) with
+      | some (xs, sp) =>
+        let void := givesUnit inner
+        -- `()` is a value only if `ensures` doesn't name it
+        if void && (sp.ensuresTerms.flatMap Term.vars).contains sp.result then st.ints
+        else (fn.f, { xs, sp, value := void || (sp.kindOf [] sp.result).isRecord }) :: st.ints
       | none => st.ints
     -- with global variables: its contract, for the calls in `vcProof`
-    let (rest, inner) := splitLams fn.body
     let xs := fn.x :: rest
     let sp := typedSpec fn.sp xs fn.info.params fn.info.result
     let c : StSpec :=
@@ -1678,7 +1768,7 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
         sc.store.bind (vcTopSt st st.fns e)
       let needed := ((vt.map (·.2)).getD []).filter (!st.specsDone.contains ·)
       let specs := needed.filterMap fun g =>
-        (st.ints.lookup g).map fun (xs, sp) => intSpecDef g xs sp
+        (st.ints.lookup g).map (intSpecDef g)
       let text := topExpr st i e env loops sc.store proof
       return { st' with out := (st'.out ++ specs.toArray).push text,
                          thms := st'.thms ++ #[.topWp i, .topSafe i],

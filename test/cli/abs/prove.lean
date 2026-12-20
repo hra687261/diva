@@ -55,7 +55,7 @@ def dist₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₃ : Int) (result₅ : Int), arg0 = .int a₃ ∧ res = .int result₅ ∧ (result₅ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def abs₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True
@@ -99,7 +99,7 @@ theorem dist₄_body : dist₄_fn.BodyOk .none [dist₄_fn, abs₁_fn] := by
 theorem dist₄_correct : dist₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dist₄_fn, abs₁_fn]) (.cons (.cons .nil abs₁_body) dist₄_body) (by simp)
 
-/-- The contract of `dist` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `dist` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def dist₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₃] => True

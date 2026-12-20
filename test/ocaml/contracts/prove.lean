@@ -58,7 +58,7 @@ def length₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (l₅ : Diva.Value) (r₉ : Int), arg0 = l₅ ∧ l₅.isProperList = true ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅))
       | _, _, _, _ => False }
 
-/-- The contract of `length` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `length` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def length₄_ispec : Vc.IntSpec where
   pre := fun
     | [l₅] => (l₅.isProperList = true) ∧ ((Diva.Value.length l₅) ≤ 100)
@@ -186,7 +186,7 @@ def count_pos₂₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (l₂₁ : Diva.Value) (r₂₇ : Int), arg0 = l₂₁ ∧ (l₂₁.isProperList = true ∧ l₂₁.allInts = true) ∧ res = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁)))
       | _, _, _, _ => False }
 
-/-- The contract of `count_pos` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `count_pos` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def count_pos₂₀_ispec : Vc.IntSpec where
   pre := fun
     | [l₂₁] => ((l₂₁.isProperList = true ∧ l₂₁.allInts = true)) ∧ ((Diva.Value.length l₂₁) ≤ 100)

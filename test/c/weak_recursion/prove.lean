@@ -21,7 +21,7 @@ def sum₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁ : Int) (result₄ : Int), arg0 = .int n₁ ∧ res = .int result₄ ∧ (isSInt32 result₄) ∧ (result₄ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `sum` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def sum₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₁] => (isSInt32 n₁) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 100))

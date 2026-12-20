@@ -40,7 +40,7 @@ theorem f₉_body : f₉_fn.BodyOk .none [f₉_fn] := by
 theorem f₉_correct : f₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [f₉_fn]) (.cons .nil f₉_body) (by simp)
 
-/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `f` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def f₉_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True

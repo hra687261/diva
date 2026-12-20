@@ -22,7 +22,7 @@ def sumsq₀_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (n₁ : Int) (acc₂ : Int) (result : Int), arg0 = .int n₁ ∧ arg1 = .int acc₂ ∧ res = .int result ∧ (result ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `sumsq` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `sumsq` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def sumsq₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₁, .int acc₂] => (n₁ ≥ 0) ∧ (n₁ ≤ 10) ∧ (acc₂ ≥ 0)

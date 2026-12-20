@@ -75,7 +75,7 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
 theorem max₆_correct : max₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₆_fn, twice₂_fn]) (.cons (.cons .nil twice₂_body) max₆_body) (by simp)
 
-/-- The contract of `max` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `max` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def max₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ ((a₄ ≤ 100) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))))
@@ -101,7 +101,7 @@ theorem max₆_link : max₆_ispec.Link max₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def twice₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))

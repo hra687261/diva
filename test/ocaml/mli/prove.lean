@@ -55,7 +55,7 @@ def twice₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₄ : Int) (r₆ : Int), arg0 = .int x₄ ∧ res = .int r₆ ∧ ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ = (x₄ + 2))
       | _, _, _, _ => False }
 
-/-- The contract of `inc` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `inc` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def inc₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
@@ -99,7 +99,7 @@ theorem twice₅_body : twice₅_fn.BodyOk .none [twice₅_fn, inc₂_fn] := by
 theorem twice₅_correct : twice₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice₅_fn, inc₂_fn]) (.cons (.cons .nil inc₂_body) twice₅_body) (by simp)
 
-/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def twice₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₄] => ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903) ∧ ((0 ≤ x₄) ∧ (x₄ < 50))

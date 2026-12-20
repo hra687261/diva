@@ -33,7 +33,7 @@ def fact₂₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₂₅ : Int) (result₂₈ : Int), arg0 = .int n₂₅ ∧ res = .int result₂₈ ∧ ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
-/-- The contract of `fact` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `fact` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def fact₂₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₂₅] => ((-4611686018427387904) ≤ n₂₅) ∧ (n₂₅ ≤ 4611686018427387903) ∧ (n₂₅ ≥ 0)

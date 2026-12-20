@@ -57,7 +57,7 @@ def dist₆_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₃ : Int) (b₄ : Int) (r₇ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃))))
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def abs₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903)

@@ -22,7 +22,7 @@ def mul₀_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₁ : Int) (b₂ : Int) (r₃ : Int), arg0 = .int a₁ ∧ arg1 = .int b₂ ∧ res = .int r₃ ∧ (r₃ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `mul` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `mul` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def mul₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₁, .int b₂] => (a₁ ≥ 0)
@@ -118,7 +118,7 @@ def max3₁₁_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₈ : Int) (b₉ : Int) (c₁₀ : Int) (r₁₂ : Int), arg0 = .int a₈ ∧ arg1 = .int b₉ ∧ arg2 = .int c₁₀ ∧ res = .int r₁₂ ∧ ((r₁₂ ≥ a₈) ∧ ((r₁₂ ≥ b₉) ∧ (r₁₂ ≥ c₁₀)))
       | _, _, _, _ => False }
 
-/-- The contract of `max` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `max` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def max₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => True
@@ -198,7 +198,7 @@ theorem area₁₅_body : area₁₅_fn.BodyOk .none [area₁₅_fn, max3₁₁_
 theorem area₁₅_correct : area₁₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn]) (.cons (.cons (.cons (.cons .nil mul₀_body) max₆_body) max3₁₁_body) area₁₅_body) (by simp)
 
-/-- The contract of `area` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `area` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def area₁₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int w₁₃, .int h₁₄] => True
@@ -224,7 +224,7 @@ theorem area₁₅_link : area₁₅_ispec.Link area₁₅_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `max3` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `max3` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def max3₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₈, .int b₉, .int c₁₀] => True

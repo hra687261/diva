@@ -112,7 +112,7 @@ theorem twice₁₁_body : twice₁₁_fn.BodyOk loopContracts [twice₁₁_fn] 
 theorem twice₁₁_correct : twice₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₁_fn]) (.cons .nil twice₁₁_body) (by simp)
 
-/-- The contract of `twice` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def twice₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))

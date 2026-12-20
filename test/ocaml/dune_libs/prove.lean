@@ -48,7 +48,7 @@ def Mylib.Calc.twice₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₅ : Int) (r₇ : Int), arg0 = .int x₅ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2))
       | _, _, _, _ => False }
 
-/-- The contract of `Mylib.Util.next` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `Mylib.Util.next` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def Mylib.Util.next₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₁] => ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
@@ -92,7 +92,7 @@ theorem Mylib.Calc.twice₆_body : Mylib.Calc.twice₆_fn.BodyOk .none [Mylib.Ca
 theorem Mylib.Calc.twice₆_correct : Mylib.Calc.twice₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn]) (.cons (.cons .nil Mylib.Util.next₃_body) Mylib.Calc.twice₆_body) (by simp)
 
-/-- The contract of `Mylib.Calc.twice` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `Mylib.Calc.twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def Mylib.Calc.twice₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₅] => ((-4611686018427387904) ≤ x₅) ∧ (x₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₅) ∧ (x₅ < 50))

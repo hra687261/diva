@@ -101,7 +101,7 @@ theorem h₂₄_body : h₂₄_fn.BodyOk .none [h₂₄_fn, g₁₇_fn, f₈_fn]
 theorem h₂₄_correct : h₂₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [h₂₄_fn, g₁₇_fn, f₈_fn]) (.cons (.cons (.cons .nil f₈_body) g₁₇_body) h₂₄_body) (by simp)
 
-/-- The contract of `h` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `h` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def h₂₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int i₁₉] => (isSInt32 i₁₉) ∧ ((0 ≤ i₁₉) ∧ (i₁₉ ≤ 3))
@@ -126,7 +126,7 @@ theorem h₂₄_link : h₂₄_ispec.Link h₂₄_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `g` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `g` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def g₁₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int i₁₀] => (isSInt32 i₁₀) ∧ ((0 ≤ i₁₀) ∧ (i₁₀ < 3))
@@ -151,7 +151,7 @@ theorem g₁₇_link : g₁₇_ispec.Link g₁₇_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `f` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `f` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def f₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))

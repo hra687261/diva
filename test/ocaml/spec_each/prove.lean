@@ -90,7 +90,7 @@ def quad₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4)
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `double` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def double₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₄] => ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903)
@@ -115,7 +115,7 @@ theorem double₆_link : double₆_ispec.Link double₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `inc` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `inc` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def inc₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
@@ -159,7 +159,7 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
 theorem quad₈_correct : quad₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [quad₈_fn, double₆_fn, inc₂_fn]) (.cons (.cons (.cons .nil inc₂_body) double₆_body) quad₈_body) (by simp)
 
-/-- The contract of `quad` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `quad` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def quad₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₇] => ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))

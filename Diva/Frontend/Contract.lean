@@ -115,6 +115,11 @@ def Kind.isList : Kind → Bool
   | .list _ => true
   | _ => false
 
+/-- `k` is a record. -/
+def Kind.isRecord : Kind → Bool
+  | .record _ => true
+  | _ => false
+
 /-- The kind of the value of `t`, if `t` shows it: a name doesn't. -/
 def Term.kind? : Term α → Option Kind
   | .int _ | .length _ => some .int

@@ -41,7 +41,7 @@ theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
 theorem clamp₃_correct : clamp₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp₃_fn]) (.cons .nil clamp₃_body) (by simp)
 
-/-- The contract of `clamp` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `clamp` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def clamp₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀, .int lo₁, .int hi₂] => (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)

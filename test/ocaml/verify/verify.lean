@@ -56,7 +56,7 @@ def dist₇_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) (r₈ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def abs₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ (x₀ > (0 - 10000))
@@ -116,7 +116,7 @@ def close₁₂_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int) (r₁₃ : Bool), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ res = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))
       | _, _, _, _ => False }
 
-/-- The contract of `dist` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `dist` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def dist₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => ((-4611686018427387904) ≤ a₄) ∧ (a₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₅) ∧ (b₅ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))

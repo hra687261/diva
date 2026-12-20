@@ -108,7 +108,7 @@ theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2�
 theorem empty₁₆_correct : empty₁₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [empty₁₆_fn, count2₁₁_fn, tail_length₃_fn]) (.cons (.cons (.cons .nil tail_length₃_body) count2₁₁_body) empty₁₆_body) (by simp)
 
-/-- The contract of `empty` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `empty` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def empty₁₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₁₃] => True
@@ -133,7 +133,7 @@ theorem empty₁₆_link : empty₁₆_ispec.Link empty₁₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `count2` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `count2` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def count2₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₅] => True
@@ -158,7 +158,7 @@ theorem count2₁₁_link : count2₁₁_ispec.Link count2₁₁_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `tail_length` on integers and lists, for the calls in the proofs by `vc`. -/
+/-- The contract of `tail_length` on integers, lists and records, for the calls in the proofs by `vc`. -/
 def tail_length₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True
