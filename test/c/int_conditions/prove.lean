@@ -27,7 +27,7 @@ theorem inv₂_body : inv₂_fn.BodyOk .none [inv₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "d"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃))
-    [(⟨2, "inv"⟩, none)] [none] []
+    [(⟨2, "inv"⟩, none)] [none] [] []
     (.and (.not (.eq (.var ⟨0, "d"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 100) (.var ⟨0, "d"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro d₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem one₆_body : one₆_fn.BodyOk .none [one₆_fn, inv₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "z"⟩] [] []
     (fun result₇ : Int => (isSInt32 result₇) ∧ (result₇ = 1))
-    [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [none, none] []
+    [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [none, none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "z"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro z₄ (.intro r (⟨rfl, rfl, h⟩)))

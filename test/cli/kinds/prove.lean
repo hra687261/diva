@@ -28,7 +28,7 @@ theorem pick₃_body : pick₃_fn.BodyOk .none [pick₃_fn] := by
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨1, "x"⟩, ⟨2, "y"⟩] [] [⟨0, "b"⟩]
     (fun r₄ : Int => (r₄ = x₁))
-    [(⟨3, "pick"⟩, none)] [none] []
+    [(⟨3, "pick"⟩, none)] [none] [] []
     (.forallInt (.and (.imp (.not (.eq (.var ⟨0, "b"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨1, "x"⟩))) (.imp (.not (.not (.eq (.var ⟨0, "b"⟩) (.lit 0)))) (.eq (.tmp 0) (.var ⟨2, "y"⟩)))) (.app 0 [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro b₀_b (.intro x₁ (.intro y₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
@@ -63,7 +63,7 @@ theorem negate₆_body : negate₆_fn.BodyOk .none [negate₆_fn, pick₃_fn] :=
   subst hva
   apply Vc.vc_body_bool [] [] [⟨5, "b"⟩]
     (fun r₇ : Bool => ((r₇ = true) ↔ (¬ (b₅_b = true))))
-    [(⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none] []
+    [(⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none] [] []
     (.and (.imp (.not (.not (.eq (.var ⟨5, "b"⟩) (.lit 0)))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.not (.eq (.var ⟨5, "b"⟩) (.lit 0))))) (.app 0 [(.int (.lit 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro b₅_b (.intro r (⟨rfl, rfl, h⟩)))
@@ -98,7 +98,7 @@ theorem is_empty₁₁_body : is_empty₁₁_fn.BodyOk .none [is_empty₁₁_fn,
   subst va
   apply Vc.vc_body_bool [] [⟨8, "l"⟩] []
     (fun r₁₂ : Bool => ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0)))
-    [(⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none] []
+    [(⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none] [] []
     (.and (.isList (.var ⟨8, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.veq (.var ⟨8, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.veq (.var ⟨8, "l"⟩) .nil) (.app 0 [(.int (.lit 1))])) (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.app 0 [(.int (.lit 0))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₈ (.intro r (⟨rfl, hl, rfl, h⟩)))
@@ -132,7 +132,7 @@ theorem at_least_two₁₈_body : at_least_two₁₈_fn.BodyOk .none [at_least_t
   subst va
   apply Vc.vc_body [] [⟨13, "l"⟩] []
     (fun r₁₉ : Int => (r₁₉ = 2))
-    [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none, none] []
+    [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [none, none, none, none] [] []
     (.and (.isList (.var ⟨13, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.veq (.var ⟨13, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.isList (.tmp 1))) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.forallInt (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2))))) (.forallInt (.and (.imp (.veq (.var ⟨13, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.app 0 [(.int (.tmp 5))])))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₁₃ (.intro r (⟨rfl, hl, rfl, h⟩)))

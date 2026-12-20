@@ -102,7 +102,7 @@ theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   subst hva
   apply Vc.vc_body_bool [⟨2, "n"⟩] [] []
     (fun result₄ : Bool => True)
-    [(⟨0, "even"⟩, none), (⟨1, "odd"⟩, some 1)] [none, some odd₁_ispec] []
+    [(⟨0, "even"⟩, none), (⟨1, "odd"⟩, some 1)] [none, some odd₁_ispec] [] []
     (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.tmp 0)), (.bool (.tmp 1))])) (.and (.imp (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))))) (.app 0 [(.int (.lit 0))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, odd₁_link, trivial⟩) trivial
     (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
@@ -116,7 +116,7 @@ theorem odd₁_body : odd₁_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   subst hva
   apply Vc.vc_body_bool [⟨5, "n"⟩] [] []
     (fun result₇ : Bool => True)
-    [(⟨0, "even"⟩, some 1), (⟨1, "odd"⟩, none)] [some even₀_ispec, none] []
+    [(⟨0, "even"⟩, some 1), (⟨1, "odd"⟩, none)] [some even₀_ispec, none] [] []
     (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.bool (.tmp 1))])) (.and (.imp (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.app 0 [(.int (.lit 0))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨even₀_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))

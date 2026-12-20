@@ -27,7 +27,7 @@ theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (a₀ + 1)))
-    [(⟨2, "next"⟩, none)] [none] []
+    [(⟨2, "next"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "a"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -64,7 +64,7 @@ theorem twice₉_body : twice₉_fn.BodyOk .none [twice₉_fn, next₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨7, "a"⟩] [] []
     (fun result₁₀ : Int => (isSInt32 result₁₀) ∧ (result₁₀ = (2 * a₇)))
-    [(⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [none, none] []
+    [(⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [none, none] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨7, "a"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₇ (.intro r (⟨rfl, rfl, h⟩)))
@@ -97,7 +97,7 @@ theorem swapped₁₃_body : swapped₁₃_fn.BodyOk .none [swapped₁₃_fn, tw
   intro p₁₁ μ ⟨p₁₁_0, p₁₁_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body_val [] [⟨11, "p"⟩] []
     (fun (result₁₄ : Value) => ∃ (result₁₄_0 : Int) (result₁₄_1 : Int), result₁₄ = .record [.int result₁₄_0, .int result₁₄_1] ∧ isSInt32 result₁₄_0 ∧ isSInt32 result₁₄_1 ∧ ((result₁₄_0 = p₁₁_1) ∧ (result₁₄_1 = 0)))
-    [(⟨13, "swapped"⟩, none), (⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [none, none, none] []
+    [(⟨13, "swapped"⟩, none), (⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [none, none, none] [] []
     (.and (.vok (.field 1 (.var ⟨11, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨11, "p"⟩)) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.app 0 [(.tmp 1)]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₄_0, result₁₄_1, hres, hq0, hq1, h⟩ => .intro p₁₁_0 (.intro p₁₁_1 (.intro result₁₄_0 (.intro result₁₄_1 (⟨hva, hres, hr0, hr1, hq0, hq1, h⟩)))))

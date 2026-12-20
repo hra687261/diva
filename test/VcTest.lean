@@ -110,7 +110,7 @@ example : vc [] [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
 example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
   refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
-    (ρF := { ints := fun _ => k, store := μ }) ?_ trivial (fun _ _ _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
+    (ρF := { ints := fun _ => k, store := μ }) ?_ trivial (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
     omega

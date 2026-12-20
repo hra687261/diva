@@ -27,7 +27,7 @@ theorem sum₄_body : sum₄_fn.BodyOk .none [sum₄_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] []
     (fun «%result₅» : Int => (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2)))
-    [(⟨4, "sum"⟩, none)] [none] []
+    [(⟨4, "sum"⟩, none)] [none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.add (.tmp 5) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.app 0 [(.int (.tmp 8))]))))))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] 
   subst hva
   apply Vc.vc_body [⟨6, "a"⟩] [] []
     (fun «%result₁₁» : Int => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1)))
-    [(⟨10, "bump"⟩, none), (⟨4, "sum"⟩, none)] [none, none] []
+    [(⟨10, "bump"⟩, none), (⟨4, "sum"⟩, none)] [none, none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨6, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.forallInt (.eq (.tmp 3) (.add (.tmp 2) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647))) (.and (.vok (.setField 0 (.tmp 0) (.int (.tmp 3)))) (.forallVal (.vgives (.setField 0 (.tmp 0) (.int (.tmp 3))) (.tmp 4)) (.and (.vok (.field 0 (.tmp 4))) (.forallVal (.vgives (.field 0 (.tmp 4)) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.app 0 [(.int (.tmp 6))]))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₆ (.intro r (⟨rfl, rfl, h⟩)))

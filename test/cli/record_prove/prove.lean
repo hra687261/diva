@@ -27,7 +27,7 @@ theorem sum₂_body : sum₂_fn.BodyOk .none [sum₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] []
     (fun result₃ : Int => (result₃ = (a₀ + 2)))
-    [(⟨2, "sum"⟩, none)] [none] []
+    [(⟨2, "sum"⟩, none)] [none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.app 0 [(.int (.add (.tmp 3) (.tmp 4)))]))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem bump₇_body : bump₇_fn.BodyOk .none [bump₇_fn, sum₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "a"⟩] [] []
     (fun result₈ : Int => (result₈ = (a₄ + 1)))
-    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [none, none] []
+    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [none, none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨4, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.and (.vok (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4))))) (.forallVal (.vgives (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4)))) (.tmp 5)) (.and (.vok (.field 0 (.tmp 5))) (.forallVal (.vgives (.field 0 (.tmp 5)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.app 0 [(.int (.tmp 7))]))))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₄ (.intro r (⟨rfl, rfl, h⟩)))
@@ -95,7 +95,7 @@ theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_
   subst hva
   apply Vc.vc_body [⟨9, "a"⟩] [] []
     (fun result₁₂ : Int => (result₁₂ = a₉))
-    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [none, none, none] []
+    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [none, none, none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨9, "a"⟩)) (.cons (.int (.var ⟨9, "a"⟩)) .nil))) (.tmp 0)) (.and (.vok (.field 2 (.tmp 0))) (.forallVal (.vgives (.field 2 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.app 0 [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₉ (.intro r (⟨rfl, rfl, h⟩)))

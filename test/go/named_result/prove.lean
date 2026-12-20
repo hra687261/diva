@@ -38,7 +38,7 @@ theorem double₅_body : double₅_fn.BodyOk loopContracts [double₅_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] []
     (fun «%result₆» : Int => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀)))
-    [(⟨5, "double"⟩, none)] [none] []
+    [(⟨5, "double"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.app 0 [(.int (.tmp 3))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -78,7 +78,7 @@ def loop13_ispec : Vc.IntSpec where
 
 /-- `loop13_ispec` says what the contract of the loop says. -/
 theorem loop13_link :
-    loop13_ispec.LocalLink loopContracts ⟨13, "%loop"⟩ [⟨7, "n"⟩]
+    (Vc.LocalSpec.int loop13_ispec).LocalLink loopContracts ⟨13, "%loop"⟩ [⟨7, "n"⟩]
       [.int, .int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
@@ -134,9 +134,9 @@ theorem triple₂₀_body : triple₂₀_fn.BodyOk loopContracts [triple₂₀_f
   subst hva
   apply Vc.vc_body [⟨7, "n"⟩] [] []
     (fun «%result₂₁» : Int => (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇)))
-    [(⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, some loop13_ispec] [(⟨13, "%loop"⟩, 2, [⟨7, "n"⟩], [.int, .int])]
+    [(⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none] [.int loop13_ispec] [(⟨13, "%loop"⟩, ⟨2, [⟨7, "n"⟩], [.int, .int], false⟩)]
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 0)) (.and (.forallInt .tt (.forallInt .tt (.imp (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 4) (.add (.tmp 2) (.lit 3)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 5) (.tmp 4))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 6) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 5)), (.int (.tmp 7))])) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 5)), (.int (.tmp 7)), (.int (.tmp 8))])) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 9) (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 10) (.tmp 3))) (.forallInt (.and (.imp (.lt (.tmp 3) (.var ⟨7, "n"⟩)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 3) (.var ⟨7, "n"⟩))) (.eq (.tmp 11) (.tmp 9)))) (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 11))]))))))))))))))) (.and (.app 5 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))]) (.forallInt (.app 6 [(.int (.var ⟨7, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop13_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop13_link⟩, trivial⟩)
     (fun r _ h => .intro n₇ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ (((0 ≤ t3) ∧ (t3 ≤ n₇)) ∧ (t2 = (3 * t3)))) → (∀ t4 : Int, ((t3 < n₇) → (t4 = (t2 + (3 : Int)))) → (((t3 < n₇) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int)))) ∧ (∀ t5 : Int, ((t3 < n₇) → (t5 = t4)) → (∀ t6 : Int, ((t3 < n₇) → (t6 = (t3 + (1 : Int)))) → (((t3 < n₇) → (((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int)))) ∧ (∀ t7 : Int, ((t3 < n₇) → (t7 = t6)) → (((t3 < n₇) → ((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t5) ∧ (isSInt32 t7) ∧ (((0 ≤ t7) ∧ (t7 ≤ n₇)) ∧ (t5 = (3 * t7))))) ∧ (∀ t8 : Int, ((t3 < n₇) → ((isSInt32 t8) ∧ (t8 = (3 * n₇)))) → (∀ t9 : Int, ((¬ (t3 < n₇)) → (t9 = t2)) → (∀ t10 : Int, ((¬ (t3 < n₇)) → (t10 = t3)) → (∀ t11 : Int, (((t3 < n₇) → (t11 = t8)) ∧ ((¬ (t3 < n₇)) → (t11 = t9))) → ((isSInt32 t11) ∧ (t11 = (3 * n₇))))))))))))))))) ∧ (((isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100)) ∧ (isSInt32 t0) ∧ (isSInt32 t1) ∧ (((0 ≤ t1) ∧ (t1 ≤ n₇)) ∧ (t0 = (3 * t1)))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (3 * n₇))) → ((isSInt32 t2) ∧ (t2 = (3 * n₇)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -168,7 +168,7 @@ theorem pick₂₅_body : pick₂₅_fn.BodyOk loopContracts [pick₂₅_fn, tri
   subst hva
   apply Vc.vc_body [] [] [⟨22, "b"⟩]
     (fun «%result₂₆» : Int => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2)))
-    [(⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none] []
+    [(⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none] [] []
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 1)) (.forallInt (.and (.imp (.not (.eq (.var ⟨22, "b"⟩) (.lit 0))) (.eq (.tmp 2) (.lit 2))) (.imp (.not (.not (.eq (.var ⟨22, "b"⟩) (.lit 0)))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro b₂₂_b (.intro r (⟨rfl, rfl, h⟩)))
@@ -203,7 +203,7 @@ theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, 
   subst hva
   apply Vc.vc_body_bool [] [] []
     (fun «%result₃₀» : Bool => (¬ («%result₃₀» = true)))
-    [(⟨29, "never"⟩, none), (⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none, none] []
+    [(⟨29, "never"⟩, none), (⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none, none] [] []
     (.forallInt (.iff (.not (.eq (.tmp 0) (.lit 0))) .ff) (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.app 0 [(.int (.lit 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro r (⟨rfl, rfl, h⟩))

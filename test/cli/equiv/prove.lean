@@ -28,7 +28,7 @@ theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     (fun r₄ : Int => ((lo₁ ≤ r₄) ∧ (r₄ ≤ hi₂)))
-    [(⟨3, "clamp"⟩, none)] [none] []
+    [(⟨3, "clamp"⟩, none)] [none] [] []
     (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))

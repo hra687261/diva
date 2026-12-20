@@ -27,7 +27,7 @@ theorem second₃_body : second₃_fn.BodyOk .none [second₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₄ : Int => (result₄ = (x₀ + 4)))
-    [(⟨3, "second"⟩, none)] [none] []
+    [(⟨3, "second"⟩, none)] [none] [] []
     (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.get (.tmp 0) (.int (.lit 1)))) (.forallVal (.gives (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.get (.tmp 0) (.int (.lit 1))) (.tmp 1)) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.len (.tmp 0))) (.forallVal (.gives (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.len (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.app 0 [(.int (.add (.tmp 3) (.tmp 4)))]))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))

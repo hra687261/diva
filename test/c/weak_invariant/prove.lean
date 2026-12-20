@@ -44,7 +44,7 @@ def loop6_ispec : Vc.IntSpec where
 
 /-- `loop6_ispec` says what the contract of the loop says. -/
 theorem loop6_link :
-    loop6_ispec.LocalLink loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩]
+    (Vc.LocalSpec.int loop6_ispec).LocalLink loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩]
       [.int, .int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
@@ -100,9 +100,9 @@ theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] 
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] []
     (fun result₁₄ : Int => (isSInt32 result₁₄) ∧ (result₁₄ = (2 * n₀)))
-    [(⟨13, "twice"⟩, none)] [none, some loop6_ispec] [(⟨6, "%loop"⟩, 1, [⟨0, "n"⟩], [.int, .int])]
+    [(⟨13, "twice"⟩, none)] [none] [.int loop6_ispec] [(⟨6, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], false⟩)]
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 0)) (.and (.forallInt .tt (.forallInt .tt (.imp (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.add (.tmp 3) (.lit 2)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 5) (.tmp 4))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 6) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 7)), (.int (.tmp 5))])) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 7)), (.int (.tmp 5)), (.int (.tmp 8))])) (.forallInt (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 9) (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 10) (.tmp 3))) (.forallInt (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 11) (.tmp 10)))) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 11))]))))))))))))))) (.and (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop6_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop6_link⟩, trivial⟩)
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ ((0 ≤ t2) ∧ (t2 ≤ n₀))) → (∀ t4 : Int, ((t2 < n₀) → (t4 = (t3 + (2 : Int)))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int)))) ∧ (∀ t5 : Int, ((t2 < n₀) → (t5 = t4)) → (∀ t6 : Int, ((t2 < n₀) → (t6 = (t2 + (1 : Int)))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int)))) ∧ (∀ t7 : Int, ((t2 < n₀) → (t7 = t6)) → (((t2 < n₀) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t7) ∧ (isSInt32 t5) ∧ ((0 ≤ t7) ∧ (t7 ≤ n₀)))) ∧ (∀ t8 : Int, ((t2 < n₀) → ((isSInt32 t8) ∧ (t8 = (2 * n₀)))) → (∀ t9 : Int, ((¬ (t2 < n₀)) → (t9 = t2)) → (∀ t10 : Int, ((¬ (t2 < n₀)) → (t10 = t3)) → (∀ t11 : Int, (((t2 < n₀) → (t11 = t8)) ∧ ((¬ (t2 < n₀)) → (t11 = t10))) → ((isSInt32 t11) ∧ (t11 = (2 * n₀))))))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t1) ∧ (isSInt32 t0) ∧ ((0 ≤ t1) ∧ (t1 ≤ n₀))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * n₀))) → ((isSInt32 t2) ∧ (t2 = (2 * n₀)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

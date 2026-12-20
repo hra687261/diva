@@ -26,7 +26,7 @@ theorem swap₂_body : swap₂_fn.BodyOk .none [swap₂_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body_val [] [⟨0, "p"⟩] []
     (fun (result₃ : Value) => ∃ (result₃_0 : Int) (result₃_1 : Int), result₃ = .record [.int result₃_0, .int result₃_1] ∧ isSInt32 result₃_0 ∧ isSInt32 result₃_1 ∧ ((result₃_1 = p₀_0) ∧ (result₃_0 = p₀_1)))
-    [(⟨2, "swap"⟩, none)] [none] []
+    [(⟨2, "swap"⟩, none)] [none] [] []
     (.and (.vok (.field 1 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 1)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.tmp 1) .nil))) (.tmp 2)) (.app 0 [(.tmp 2)]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃_0, result₃_1, hres, hq0, hq1, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro result₃_0 (.intro result₃_1 (⟨hva, hres, hr0, hr1, hq0, hq1, h⟩)))))

@@ -31,7 +31,7 @@ theorem clamp₇_body : clamp₇_fn.BodyOk .none [clamp₇_fn] := by
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨4, "x"⟩, ⟨5, "lo"⟩, ⟨6, "hi"⟩] [] []
     (fun r₈ : Int => ((lo₅ ≤ r₈) ∧ (r₈ ≤ hi₆)))
-    [(⟨7, "clamp"⟩, none)] [none] []
+    [(⟨7, "clamp"⟩, none)] [none] [] []
     (.forallInt (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.and (.imp (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩)) (.eq (.tmp 0) (.var ⟨6, "hi"⟩))) (.imp (.not (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩))) (.eq (.tmp 0) (.var ⟨4, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩)) (.eq (.tmp 1) (.var ⟨5, "lo"⟩))) (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro lo₅ (.intro hi₆ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
@@ -69,7 +69,7 @@ theorem clamp_equiv₁₃_body : clamp_equiv₁₃_fn.BodyOk .none [clamp_equiv�
   subst hva0 hva1 hva2
   apply Vc.vc_body_bool [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     (fun r₁₂ : Bool => (r₁₂ = true))
-    [(⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none] []
+    [(⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none] [] []
     (.forallInt (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.forallInt (.eq (.tmp 2) (.var ⟨0, "x"⟩)) (.forallInt (.eq (.tmp 3) (.var ⟨1, "lo"⟩)) (.forallInt (.eq (.tmp 4) (.var ⟨2, "hi"⟩)) (.forallInt (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 5) (.tmp 2))))) (.forallInt (.and (.imp (.lt (.tmp 2) (.tmp 3)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.eq (.tmp 6) (.tmp 5)))) (.and (.imp (.eq (.tmp 1) (.tmp 6)) (.app 0 [(.int (.lit 1))])) (.imp (.not (.eq (.tmp 1) (.tmp 6))) (.app 0 [(.int (.lit 0))]))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
@@ -104,7 +104,7 @@ theorem clamp_requires_a_b₁₄_body : clamp_requires_a_b₁₄_fn.BodyOk .none
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     ((lo₁ ≤ hi₂))
-    [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none] []
+    [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none] [] []
     (.app 0 [(.int (.lit 0))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
@@ -139,7 +139,7 @@ theorem clamp_requires_b_a₁₅_body : clamp_requires_b_a₁₅_fn.BodyOk .none
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     (True)
-    [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none, none] []
+    [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none, none] [] []
     (.app 0 [(.int (.lit 0))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))

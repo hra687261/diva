@@ -27,7 +27,7 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun «%result₂» : Int => (isUInt32 «%result₂») ∧ («%result₂» < 10))
-    [(⟨1, "digit"⟩, none)] [none] []
+    [(⟨1, "digit"⟩, none)] [none] [] []
     (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun «%result₆» : Int => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
-    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] []
+    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] [] []
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))

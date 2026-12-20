@@ -27,7 +27,7 @@ theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₂ : Int => (r₂ = (x₀ + x₀)))
-    [(⟨1, "double"⟩, none)] [none] []
+    [(⟨1, "double"⟩, none)] [none] [] []
     (.app 0 [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -86,7 +86,7 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun r₅ : Int => (r₅ = (4 * x₃)))
-    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] []
+    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] [] []
     (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
@@ -121,7 +121,7 @@ theorem add₈_body : add₈_fn.BodyOk .none [add₈_fn, quad₄_fn, double₁_f
   subst hva0 hva1
   apply Vc.vc_body [⟨6, "x"⟩, ⟨7, "y"⟩] [] []
     (fun r₉ : Int => (r₉ = (x₆ + y₇)))
-    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, none, none] []
+    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, none, none] [] []
     (.app 0 [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₆ (.intro y₇ (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -181,7 +181,7 @@ theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, 
   subst hva
   apply Vc.vc_body [⟨10, "x"⟩] [] []
     (fun r₁₂ : Int => (r₁₂ = (x₁₀ + 3)))
-    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, some add₈_ispec, none, none] []
+    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, some add₈_ispec, none, none] [] []
     (.and (.app 3 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt (.app 4 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -240,7 +240,7 @@ theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn,
   subst hva
   apply Vc.vc_body [⟨14, "n"⟩] [] []
     (fun r₁₅ : Int => (r₁₅ ≥ n₁₄))
-    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, none, none, none, none] []
+    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, none, none, none, none] [] []
     (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₁₄ (.intro r (⟨rfl, rfl, h⟩)))

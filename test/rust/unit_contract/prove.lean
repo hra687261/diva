@@ -27,7 +27,7 @@ theorem check_range₄_body : check_range₄_fn.BodyOk .none [check_range₄_fn]
   subst hva
   apply Vc.vc_body_unit [⟨0, "a"⟩] [] []
     (True)
-    [(⟨4, "check_range"⟩, none)] [none] []
+    [(⟨4, "check_range"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.and (.le (.tmp 1) (.lit 100000)) (.app 0 [(.int (.lit 0))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ h => .intro a₀ (⟨rfl, h⟩))

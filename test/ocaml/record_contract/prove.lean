@@ -26,7 +26,7 @@ theorem swap₃_body : swap₃_fn.BodyOk .none [swap₃_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hpre⟩
   apply Vc.vc_body_val [] [⟨0, "p"⟩] []
     (fun (r₄ : Value) => ∃ (r₄_0 : Int) (r₄_1 : Int), r₄ = .record [.int r₄_0, .int r₄_1] ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0)))
-    [(⟨3, "swap"⟩, none)] [none] []
+    [(⟨3, "swap"⟩, none)] [none] [] []
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨0, "p"⟩)) (.tmp 1)) (.forallVal (.vgives (.record (.cons (.tmp 1) (.cons (.tmp 0) .nil))) (.tmp 2)) (.app 0 [(.tmp 2)]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₄_0, r₄_1, hres, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro r₄_0 (.intro r₄_1 (⟨hva, hres, h⟩)))))
@@ -59,7 +59,7 @@ theorem height₉_body : height₉_fn.BodyOk .none [height₉_fn, swap₃_fn] :=
   intro s₅ μ ⟨s₅_0_0, s₅_0_1, s₅_1_0, s₅_1_1, hva, hpre⟩
   apply Vc.vc_body [] [⟨5, "s"⟩] []
     (fun r₁₀ : Int => ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1)))
-    [(⟨9, "height"⟩, none), (⟨3, "swap"⟩, none)] [none, none] []
+    [(⟨9, "height"⟩, none), (⟨3, "swap"⟩, none)] [none, none] [] []
     (.and (.vok (.field 0 (.var ⟨5, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨5, "s"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.var ⟨5, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨5, "s"⟩)) (.tmp 2)) (.and (.vok (.field 1 (.tmp 2))) (.forallVal (.vgives (.field 1 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 4))) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 6)) (.le (.tmp 6) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 6))])))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro s₅_0_0 (.intro s₅_0_1 (.intro s₅_1_0 (.intro s₅_1_1 (.intro r (⟨hva, rfl, h⟩))))))

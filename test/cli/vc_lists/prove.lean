@@ -27,7 +27,7 @@ theorem three₁_body : three₁_fn.BodyOk .none [three₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₂ : Int => (r₂ = 3))
-    [(⟨1, "three"⟩, none)] [none] []
+    [(⟨1, "three"⟩, none)] [none] [] []
     (.app 0 [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun r₆ : Int => (r₆ = (x₃ + 3)))
-    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [none, none] []
+    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [none, none] [] []
     (.app 0 [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))

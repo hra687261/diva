@@ -27,7 +27,7 @@ theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] []
     (fun «%result₃» : Int => (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
-    [(⟨2, "to_i8"⟩, none)] [none] []
+    [(⟨2, "to_i8"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.forallInt (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.app 0 [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))

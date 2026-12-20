@@ -27,7 +27,7 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun «%result₃» : Int => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀)))
-    [(⟨2, "twice"⟩, none)] [none] []
+    [(⟨2, "twice"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -62,7 +62,7 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] []
     (fun «%result₇» : Int => (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100))
-    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [none, none] []
+    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [none, none] [] []
     (.forallInt (.and (.imp (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩)) (.eq (.tmp 0) (.var ⟨4, "a"⟩))) (.imp (.not (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩))) (.eq (.tmp 0) (.var ⟨5, "b"⟩)))) (.app 0 [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -121,7 +121,7 @@ theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn, max₆_fn, twice₂_fn]
   subst hva
   apply Vc.vc_body [⟨9, "n"⟩] [] []
     (fun «%result₁₂» : Int => (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))
-    [(⟨8, "sum"⟩, some 1), (⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [some sum₈_ispec, none, none] []
+    [(⟨8, "sum"⟩, some 1), (⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [some sum₈_ispec, none, none] [] []
     (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨9, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨9, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647)))) (.forallInt (.and (.imp (.eq (.var ⟨9, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₈_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₉ (.intro r (⟨rfl, rfl, h⟩)))

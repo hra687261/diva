@@ -52,7 +52,7 @@ theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "n"⟩] [] []
     (fun result₄ : Int => (isSInt32 result₄) ∧ (result₄ ≥ 0))
-    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec] []
+    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec] [] []
     (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨1, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647)))) (.forallInt (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_link, trivial⟩) trivial
     (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))

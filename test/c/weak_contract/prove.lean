@@ -27,7 +27,7 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ ≥ x₀))
-    [(⟨2, "twice"⟩, none)] [none] []
+    [(⟨2, "twice"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))

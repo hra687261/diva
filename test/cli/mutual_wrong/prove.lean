@@ -100,7 +100,7 @@ theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨2, "n"⟩] [] []
     (fun r₃ : Int => (r₃ ≥ 0) ∧ (r₃ ≤ (2 * n₂)))
-    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] []
+    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] [] []
     (.and (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 1) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
     (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
@@ -114,7 +114,7 @@ theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "n"⟩] [] []
     (fun r₅ : Int => (r₅ ≥ 0) ∧ (r₅ ≤ n₄))
-    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] []
+    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] [] []
     (.and (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.lit 2) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₄ (.intro r (⟨rfl, rfl, h⟩)))

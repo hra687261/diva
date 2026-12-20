@@ -28,7 +28,7 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result : Int => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨2, "abs"⟩, none)] [none] []
+    [(⟨2, "abs"⟩, none)] [none] [] []
     (.forallInt (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -88,7 +88,7 @@ theorem dist₆_body : dist₆_fn.BodyOk .none [dist₆_fn, abs₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨3, "a"⟩, ⟨4, "b"⟩] [] []
     (fun r₇ : Int => ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))
-    [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [none, some abs₂_ispec] []
+    [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [none, some abs₂_ispec] [] []
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "a"⟩) (.var ⟨4, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_link, trivial⟩) trivial
     (fun r _ h => .intro a₃ (.intro b₄ (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -123,7 +123,7 @@ theorem close₁₁_body : close₁₁_fn.BodyOk .none [close₁₁_fn, dist₆_
   subst hva0 hva1 hva2
   apply Vc.vc_body_bool [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "d"⟩] [] []
     (fun r₁₂ : Bool => ((r₁₂ = true) ↔ (((a₈ - b₉) ≤ d₁₀) ∧ ((b₉ - a₈) ≤ d₁₀))))
-    [(⟨11, "close"⟩, none), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [none, none, none] []
+    [(⟨11, "close"⟩, none), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [none, none, none] [] []
     .ff
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₈ (.intro b₉ (.intro d₁₀ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))

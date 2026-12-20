@@ -27,7 +27,7 @@ theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₄ : Int => ((-4611686018427387904) ≤ result₄) ∧ (result₄ ≤ 4611686018427387903) ∧ (result₄ = (x₀ + 1)))
-    [(⟨3, "next"⟩, none)] [none] []
+    [(⟨3, "next"⟩, none)] [none] [] []
     (.and (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1)))) (.and (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.app 0 [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem guarded₉_body : guarded₉_fn.BodyOk .none [guarded₉_fn, next₃_fn]
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] []
     (fun result₁₀ : Int => ((-4611686018427387904) ≤ result₁₀) ∧ (result₁₀ ≤ 4611686018427387903) ∧ (result₁₀ = (x₅ + 1)))
-    [(⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [none, none] []
+    [(⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [none, none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
@@ -95,7 +95,7 @@ theorem wrong₁₃_body : wrong₁₃_fn.BodyOk .none [wrong₁₃_fn, guarded�
   subst hva
   apply Vc.vc_body [⟨11, "x"⟩] [] []
     (fun result₁₄ : Int => ((-4611686018427387904) ≤ result₁₄) ∧ (result₁₄ ≤ 4611686018427387903) ∧ (result₁₄ = x₁₁))
-    [(⟨13, "wrong"⟩, none), (⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [none, none, none] []
+    [(⟨13, "wrong"⟩, none), (⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [none, none, none] [] []
     (.and (.not (.lt (.var ⟨11, "x"⟩) (.lit 0))) (.app 0 [(.int (.var ⟨11, "x"⟩))]))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₁ (.intro r (⟨rfl, rfl, h⟩)))

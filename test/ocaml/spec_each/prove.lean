@@ -27,7 +27,7 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
-    [(⟨2, "inc"⟩, none)] [none] []
+    [(⟨2, "inc"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -62,7 +62,7 @@ theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := 
   subst hva
   apply Vc.vc_body [⟨4, "x"⟩] [] []
     (fun result : Int => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [none, none] []
+    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [none, none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro r (⟨rfl, rfl, h⟩)))
@@ -146,7 +146,7 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
   subst hva
   apply Vc.vc_body [⟨7, "x"⟩] [] []
     (fun r₉ : Int => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
-    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [none, some double₆_ispec, some inc₂_ispec] []
+    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [none, some double₆_ispec, some inc₂_ispec] [] []
     (.and (.app 5 [(.int (.var ⟨7, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.and (.app 3 [(.int (.tmp 1))]) (.forallInt (.app 4 [(.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₆_link, inc₂_link, trivial⟩) trivial
     (fun r _ h => .intro x₇ (.intro r (⟨rfl, rfl, h⟩)))

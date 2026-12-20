@@ -52,7 +52,7 @@ theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "n"⟩] [] []
     (fun r₂ : Int => (r₂ > 0))
-    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec] []
+    [(⟨0, "sum"⟩, some 1)] [some sum₀_ispec] [] []
     (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨1, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_link, trivial⟩) trivial
     (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))

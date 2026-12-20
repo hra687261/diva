@@ -49,7 +49,7 @@ def loop3_ispec : Vc.IntSpec where
 
 /-- `loop3_ispec` says what the contract of the loop says. -/
 theorem loop3_link :
-    loop3_ispec.LocalLink loopContracts ⟨3, "%loop"⟩ [⟨0, "x"⟩]
+    (Vc.LocalSpec.int loop3_ispec).LocalLink loopContracts ⟨3, "%loop"⟩ [⟨0, "x"⟩]
       [.int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
@@ -102,9 +102,9 @@ theorem halve₇_body : halve₇_fn.BodyOk loopContracts [halve₇_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₈ : Int => (isSInt32 result₈) ∧ (result₈ ≤ 0))
-    [(⟨7, "halve"⟩, none)] [none, some loop3_ispec] [(⟨3, "%loop"⟩, 1, [⟨0, "x"⟩], [.int])]
+    [(⟨7, "halve"⟩, none)] [none] [.int loop3_ispec] [(⟨3, "%loop"⟩, ⟨1, [⟨0, "x"⟩], [.int], false⟩)]
     (.and (.forallInt .tt (.imp (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 1) (.div (.tmp 0) (.lit 2)))) (.and (.imp (.lt (.lit 0) (.tmp 0)) (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647)))) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 2) (.tmp 1))) (.and (.imp (.lt (.lit 0) (.tmp 0)) (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 2))])) (.forallInt (.imp (.lt (.lit 0) (.tmp 0)) (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 2)), (.int (.tmp 3))])) (.forallInt (.imp (.not (.lt (.lit 0) (.tmp 0))) (.eq (.tmp 4) (.tmp 0))) (.forallInt (.and (.imp (.lt (.lit 0) (.tmp 0)) (.eq (.tmp 5) (.tmp 3))) (.imp (.not (.lt (.lit 0) (.tmp 0))) (.eq (.tmp 5) (.tmp 4)))) (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 0)), (.int (.tmp 5))])))))))))) (.and (.app 3 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop3_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop3_link⟩, trivial⟩)
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((∀ t0 : Int, True → (((isSInt32 x₀) ∧ (isSInt32 t0)) → (∀ t1 : Int, (((0 : Int) < t0) → (t1 = (Int.tdiv t0 (2 : Int)))) → ((((0 : Int) < t0) → (((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int)))) ∧ (∀ t2 : Int, (((0 : Int) < t0) → (t2 = t1)) → ((((0 : Int) < t0) → ((isSInt32 x₀) ∧ (isSInt32 t2))) ∧ (∀ t3 : Int, (((0 : Int) < t0) → ((isSInt32 t3) ∧ (t3 ≤ 0))) → (∀ t4 : Int, ((¬ ((0 : Int) < t0)) → (t4 = t0)) → (∀ t5 : Int, ((((0 : Int) < t0) → (t5 = t3)) ∧ ((¬ ((0 : Int) < t0)) → (t5 = t4))) → ((isSInt32 t5) ∧ (t5 ≤ 0))))))))))) ∧ (((isSInt32 x₀) ∧ (isSInt32 x₀)) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 ≤ 0)) → ((isSInt32 t0) ∧ (t0 ≤ 0))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -142,7 +142,7 @@ def loop12_ispec : Vc.IntSpec where
 
 /-- `loop12_ispec` says what the contract of the loop says. -/
 theorem loop12_link :
-    loop12_ispec.LocalLink loopContracts ⟨12, "%loop"⟩ [⟨9, "x"⟩]
+    (Vc.LocalSpec.int loop12_ispec).LocalLink loopContracts ⟨12, "%loop"⟩ [⟨9, "x"⟩]
       [.int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
@@ -195,9 +195,9 @@ theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, hal
   subst hva
   apply Vc.vc_body [⟨9, "x"⟩] [] []
     (fun result₁₇ : Int => (isSInt32 result₁₇) ∧ ((result₁₇ ≤ 0) ∨ (result₁₇ ≥ 1000)))
-    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [none, none, some loop12_ispec] [(⟨12, "%loop"⟩, 2, [⟨9, "x"⟩], [.int])]
+    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [none, none] [.int loop12_ispec] [(⟨12, "%loop"⟩, ⟨2, [⟨9, "x"⟩], [.int], false⟩)]
     (.and (.forallInt .tt (.imp (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 1) (.mul (.tmp 0) (.lit 2)))) (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647)))) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 2) (.tmp 1))) (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 2))])) (.forallInt (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 2)), (.int (.tmp 3))])) (.forallInt (.imp (.not (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000)))) (.eq (.tmp 4) (.tmp 0))) (.forallInt (.and (.imp (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000))) (.eq (.tmp 5) (.tmp 3))) (.imp (.not (.and (.lt (.lit 0) (.tmp 0)) (.lt (.tmp 0) (.lit 1000)))) (.eq (.tmp 5) (.tmp 4)))) (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 0)), (.int (.tmp 5))])))))))))) (.and (.app 5 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop12_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop12_link⟩, trivial⟩)
     (fun r _ h => .intro x₉ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((∀ t0 : Int, True → (((isSInt32 x₉) ∧ (isSInt32 t0)) → (∀ t1 : Int, ((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → (t1 = (t0 * (2 : Int)))) → (((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → (((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int)))) ∧ (∀ t2 : Int, ((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → (t2 = t1)) → (((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → ((isSInt32 x₉) ∧ (isSInt32 t2))) ∧ (∀ t3 : Int, ((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → ((isSInt32 t3) ∧ ((t3 ≤ 0) ∨ (t3 ≥ 1000)))) → (∀ t4 : Int, ((¬ (((0 : Int) < t0) ∧ (t0 < (1000 : Int)))) → (t4 = t0)) → (∀ t5 : Int, (((((0 : Int) < t0) ∧ (t0 < (1000 : Int))) → (t5 = t3)) ∧ ((¬ (((0 : Int) < t0) ∧ (t0 < (1000 : Int)))) → (t5 = t4))) → ((isSInt32 t5) ∧ ((t5 ≤ 0) ∨ (t5 ≥ 1000)))))))))))) ∧ (((isSInt32 x₉) ∧ (isSInt32 x₉)) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ ((t0 ≤ 0) ∨ (t0 ≥ 1000))) → ((isSInt32 t0) ∧ ((t0 ≤ 0) ∨ (t0 ≥ 1000)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

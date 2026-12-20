@@ -26,7 +26,7 @@ theorem clampX₁_body : clampX₁_fn.BodyOk .none [clampX₁_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [] [⟨0, "p"⟩] []
     (fun result₂ : Int => (isSInt32 result₂) ∧ (result₂ ≥ 0))
-    [(⟨1, "clampX"⟩, none)] [none] []
+    [(⟨1, "clampX"⟩, none)] [none] [] []
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vok (.field 0 (.var ⟨0, "p"⟩)))) (.forallVal (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 2))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.isInt (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.veq (.tmp 2) (.int (.tmp 3)))) (.forallInt (.and (.imp (.lt (.tmp 1) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.app 0 [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro p₀_0 (.intro p₀_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))
@@ -61,7 +61,7 @@ theorem lowest₈_body : lowest₈_fn.BodyOk .none [lowest₈_fn, clampX₁_fn] 
   subst hva1
   apply Vc.vc_body [⟨4, "d"⟩] [⟨3, "p"⟩] []
     (fun result₉ : Int => (isSInt32 result₉) ∧ (result₉ ≥ (0 - 10)))
-    [(⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none] []
+    [(⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none] [] []
     (.and (.vok (.setField 1 (.var ⟨3, "p"⟩) (.int (.var ⟨4, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨3, "p"⟩) (.int (.var ⟨4, "d"⟩))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.forallInt (.imp (.lt (.tmp 2) (.lit 0)) (.eq (.tmp 3) (.sub (.lit 0) (.var ⟨4, "d"⟩)))) (.and (.imp (.lt (.tmp 2) (.lit 0)) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.and (.imp (.not (.lt (.tmp 2) (.lit 0))) (.vok (.field 1 (.tmp 0)))) (.forallVal (.imp (.not (.lt (.tmp 2) (.lit 0))) (.vgives (.field 1 (.tmp 0)) (.tmp 4))) (.and (.imp (.not (.lt (.tmp 2) (.lit 0))) (.isInt (.tmp 4))) (.forallInt (.imp (.not (.lt (.tmp 2) (.lit 0))) (.veq (.tmp 4) (.int (.tmp 5)))) (.forallInt (.and (.imp (.lt (.tmp 2) (.lit 0)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.lit 0))) (.eq (.tmp 6) (.tmp 5)))) (.app 0 [(.int (.tmp 6))]))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro p₃_0 (.intro p₃_1 (.intro d₄ (.intro r (⟨hva0, rfl, rfl, hr0, hr1, h⟩)))))
@@ -95,7 +95,7 @@ theorem sumOfShifted₁₃_body : sumOfShifted₁₃_fn.BodyOk .none [sumOfShift
   subst hva
   apply Vc.vc_body [] [] []
     (fun result₁₄ : Int => (isSInt32 result₁₄) ∧ (result₁₄ = 3))
-    [(⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none, none] []
+    [(⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none, none] [] []
     (.forallVal (.vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.app 0 [(.int (.tmp 5))]))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro r (⟨rfl, rfl, h⟩))
@@ -128,7 +128,7 @@ theorem next₁₇_body : next₁₇_fn.BodyOk .none [next₁₇_fn, sumOfShifte
   intro p₁₅ μ ⟨p₁₅_0, p₁₅_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [] [⟨15, "p"⟩] []
     (fun result₁₈ : Int => (isSInt32 result₁₈) ∧ (result₁₈ ≥ 0))
-    [(⟨17, "next"⟩, none), (⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none, none, none] []
+    [(⟨17, "next"⟩, none), (⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [none, none, none, none] [] []
     (.and (.vok (.field 0 (.var ⟨15, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨15, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vok (.field 0 (.var ⟨15, "p"⟩)))) (.forallVal (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vgives (.field 0 (.var ⟨15, "p"⟩)) (.tmp 2))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.isInt (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.veq (.tmp 2) (.int (.tmp 3)))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 4) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.tmp 1) (.lit 0)) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 5) (.tmp 4)))) (.app 0 [(.int (.tmp 5))]))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro p₁₅_0 (.intro p₁₅_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))

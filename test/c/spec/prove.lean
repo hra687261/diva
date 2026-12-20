@@ -52,7 +52,7 @@ theorem count₀_body : count₀_fn.BodyOk .none [count₀_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "n"⟩] [] []
     (fun result₄ : Int => (isSInt32 result₄) ∧ (result₄ = n₁))
-    [(⟨0, "count"⟩, some 1)] [some count₀_ispec] []
+    [(⟨0, "count"⟩, some 1)] [some count₀_ispec] [] []
     (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.lit 1) (.tmp 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647)))) (.forallInt (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₀_link, trivial⟩) trivial
     (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))
@@ -86,7 +86,7 @@ theorem sum2₇_body : sum2₇_fn.BodyOk .none [sum2₇_fn, count₀_fn] := by
   subst hva
   apply Vc.vc_body [⟨5, "n"⟩] [] []
     (fun result₈ : Int => (isSInt32 result₈) ∧ (result₈ ≥ 0))
-    [(⟨7, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [none, some count₀_ispec] []
+    [(⟨7, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [none, some count₀_ispec] [] []
     (.and (.app 3 [(.int (.var ⟨5, "n"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨5, "n"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.var ⟨5, "n"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨5, "n"⟩)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.app 0 [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, count₀_link, trivial⟩) trivial
     (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))

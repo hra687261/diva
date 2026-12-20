@@ -26,7 +26,7 @@ theorem nextX₂_body : nextX₂_fn.BodyOk .none [nextX₂_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [] [⟨0, "p"⟩] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1)))
-    [(⟨2, "nextX"⟩, none)] [none] []
+    [(⟨2, "nextX"⟩, none)] [none] [] []
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.app 0 [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro p₀_0 (.intro p₀_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))
@@ -61,7 +61,7 @@ theorem withY₇_body : withY₇_fn.BodyOk .none [withY₇_fn, nextX₂_fn] := b
   subst hva1
   apply Vc.vc_body_val [⟨5, "d"⟩] [⟨4, "p"⟩] []
     (fun (result₈ : Value) => ∃ (result₈_0 : Int) (result₈_1 : Int), result₈ = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅)))
-    [(⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none] []
+    [(⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none] [] []
     (.and (.vok (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩))) (.tmp 0)) (.app 0 [(.tmp 0)])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₈_0, result₈_1, hres, hq0, hq1, h⟩ => .intro p₄_0 (.intro p₄_1 (.intro d₅ (.intro result₈_0 (.intro result₈_1 (⟨hva0, rfl, hres, hr0, hr1, hq0, hq1, h⟩))))))
@@ -94,7 +94,7 @@ theorem width₁₁_body : width₁₁_fn.BodyOk .none [width₁₁_fn, withY₇
   intro s₉ μ ⟨s₉_0_0, s₉_0_1, s₉_1_0, s₉_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
   apply Vc.vc_body [] [⟨9, "s"⟩] []
     (fun result₁₂ : Int => (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000)))
-    [(⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none, none] []
+    [(⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none, none] [] []
     (.and (.vok (.field 1 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨9, "s"⟩)) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨9, "s"⟩)) (.tmp 2)) (.and (.vok (.field 0 (.tmp 2))) (.forallVal (.vgives (.field 0 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.app 0 [(.int (.tmp 6))])))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro s₉_0_0 (.intro s₉_0_1 (.intro s₉_1_0 (.intro s₉_1_1 (.intro r (⟨hva, rfl, hr0, hr1, hr2, hr3, h⟩))))))
@@ -127,7 +127,7 @@ theorem getY₁₄_body : getY₁₄_fn.BodyOk .none [getY₁₄_fn, width₁₁
   intro p₁₃ μ ⟨p₁₃_0, p₁₃_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [] [⟨13, "p"⟩] []
     (fun result₁₅ : Int => (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0))
-    [(⟨14, "getY"⟩, none), (⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none, none, none] []
+    [(⟨14, "getY"⟩, none), (⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none, none, none] [] []
     (.and (.vok (.field 1 (.var ⟨13, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨13, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro p₁₃_0 (.intro p₁₃_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))

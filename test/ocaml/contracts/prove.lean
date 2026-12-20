@@ -28,7 +28,7 @@ theorem both₂_body : both₂_fn.BodyOk .none [both₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body_bool [] [] [⟨0, "a"⟩, ⟨1, "b"⟩]
     (fun r₃ : Bool => ((r₃ = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))
-    [(⟨2, "both"⟩, none)] [none] []
+    [(⟨2, "both"⟩, none)] [none] [] []
     (.and (.imp (.and (.not (.eq (.var ⟨0, "a"⟩) (.lit 0))) (.not (.eq (.var ⟨1, "b"⟩) (.lit 0)))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨0, "a"⟩) (.lit 0))) (.not (.eq (.var ⟨1, "b"⟩) (.lit 0))))) (.app 0 [(.int (.lit 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀_b (.intro b₁_b (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -90,7 +90,7 @@ theorem length₄_body : length₄_fn.BodyOk .none [length₄_fn, both₂_fn] :=
   subst va
   apply Vc.vc_body [] [⟨5, "l"⟩] []
     (fun r₉ : Int => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅)))
-    [(⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [some length₄_ispec, none] []
+    [(⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [some length₄_ispec, none] [] []
     (.and (.isList (.var ⟨5, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.veq (.var ⟨5, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.app 1 [(.tmp 1)])) (.forallInt (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.app 2 [(.tmp 1), (.int (.tmp 2))])) (.forallInt (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 3) (.add (.lit 1) (.tmp 2)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 4) (.tmp 3)))) (.app 0 [(.int (.tmp 4))])))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨length₄_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₅ (.intro r (⟨rfl, hl, rfl, h⟩)))
@@ -124,7 +124,7 @@ theorem has_two₁₅_body : has_two₁₅_fn.BodyOk .none [has_two₁₅_fn, le
   subst va
   apply Vc.vc_body_bool [] [⟨10, "l"⟩] []
     (fun r₁₆ : Bool => ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2)))
-    [(⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [none, none, none] []
+    [(⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [none, none, none] [] []
     (.and (.isList (.var ⟨10, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.veq (.var ⟨10, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.isList (.tmp 1))) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.and (.imp (.and (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.not (.veq (.tmp 1) .nil))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.and (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.not (.veq (.tmp 1) .nil)))) (.app 0 [(.int (.lit 0))])))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₁₀ (.intro r (⟨rfl, hl, rfl, h⟩)))
@@ -158,7 +158,7 @@ theorem size₁₈_body : size₁₈_fn.BodyOk .none [size₁₈_fn, has_two₁�
   subst va
   apply Vc.vc_body [] [⟨17, "l"⟩] []
     (fun r₁₉ : Int => ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇)))
-    [(⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [none, none, some length₄_ispec, none] []
+    [(⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [none, none, some length₄_ispec, none] [] []
     (.and (.app 5 [(.var ⟨17, "l"⟩)]) (.forallInt (.app 6 [(.var ⟨17, "l"⟩), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, length₄_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₁₇ (.intro r (⟨rfl, hl, rfl, h⟩)))
@@ -218,7 +218,7 @@ theorem count_pos₂₀_body : count_pos₂₀_fn.BodyOk .none [count_pos₂₀_
   subst va
   apply Vc.vc_body [] [⟨21, "l"⟩] []
     (fun r₂₇ : Int => ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))
-    [(⟨20, "count_pos"⟩, some 1), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [some count_pos₂₀_ispec, none, none, none, none] []
+    [(⟨20, "count_pos"⟩, some 1), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [some count_pos₂₀_ispec, none, none, none, none] [] []
     (.and (.isList (.var ⟨21, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.var ⟨21, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.app 1 [(.tmp 1)])) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.app 2 [(.tmp 1), (.int (.tmp 2))])) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 3) (.tmp 2))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.isInt (.tmp 0))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.tmp 0) (.int (.tmp 4)))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.imp (.lt (.lit 0) (.tmp 4)) (.eq (.tmp 5) (.lit 1))) (.imp (.not (.lt (.lit 0) (.tmp 4))) (.eq (.tmp 5) (.lit 0))))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 6) (.tmp 5))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 7) (.add (.tmp 6) (.tmp 3)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 7)) (.le (.tmp 7) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.eq (.tmp 8) (.lit 0))) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 8) (.tmp 7)))) (.app 0 [(.int (.tmp 8))]))))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨count_pos₂₀_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro l₂₁ (.intro r (⟨rfl, hl, rfl, h⟩)))

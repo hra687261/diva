@@ -27,7 +27,7 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
-    [(⟨2, "inc"⟩, none)] [none] []
+    [(⟨2, "inc"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -86,7 +86,7 @@ theorem twice₅_body : twice₅_fn.BodyOk .none [twice₅_fn, inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "x"⟩] [] []
     (fun r₆ : Int => ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ = (x₄ + 2)))
-    [(⟨5, "twice"⟩, none), (⟨2, "inc"⟩, some 1)] [none, some inc₂_ispec] []
+    [(⟨5, "twice"⟩, none), (⟨2, "inc"⟩, some 1)] [none, some inc₂_ispec] [] []
     (.and (.app 3 [(.int (.var ⟨4, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨4, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inc₂_link, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro r (⟨rfl, rfl, h⟩)))

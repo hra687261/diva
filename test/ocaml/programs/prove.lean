@@ -64,7 +64,7 @@ theorem fact₂₄_body : fact₂₄_fn.BodyOk .none [fact₂₄_fn] := by
   subst hva
   apply Vc.vc_body [⟨25, "n"⟩] [] []
     (fun result₂₈ : Int => ((-4611686018427387904) ≤ result₂₈) ∧ (result₂₈ ≤ 4611686018427387903))
-    [(⟨24, "fact"⟩, some 1)] [some fact₂₄_ispec] []
+    [(⟨24, "fact"⟩, some 1)] [some fact₂₄_ispec] [] []
     (.forallInt (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 0) (.sub (.var ⟨25, "n"⟩) (.lit 1)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 2) (.mul (.var ⟨25, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.and (.le (.lit (-4611686018427387904)) (.tmp 2)) (.le (.tmp 2) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.le (.var ⟨25, "n"⟩) (.lit 1)) (.eq (.tmp 3) (.lit 1))) (.imp (.not (.le (.var ⟨25, "n"⟩) (.lit 1))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fact₂₄_link, trivial⟩) trivial
     (fun r _ h => .intro n₂₅ (.intro r (⟨rfl, rfl, h⟩)))

@@ -27,7 +27,7 @@ theorem dec₂_body : dec₂_fn.BodyOk .none [dec₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] []
     (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (n₀ - 1)))
-    [(⟨2, "dec"⟩, none)] [none] []
+    [(⟨2, "dec"⟩, none)] [none] [] []
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨0, "n"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -159,7 +159,7 @@ theorem even₄_body : even₄_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn
   subst hva
   apply Vc.vc_body [⟨6, "n"⟩] [] []
     (fun result₇ : Int => (isSInt32 result₇))
-    [(⟨4, "even"⟩, none), (⟨5, "odd"⟩, some 1), (⟨2, "dec"⟩, some 1)] [none, some odd₅_ispec, some dec₂_ispec] []
+    [(⟨4, "even"⟩, none), (⟨5, "odd"⟩, some 1), (⟨2, "dec"⟩, some 1)] [none, some odd₅_ispec, some dec₂_ispec] [] []
     (.and (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.app 5 [(.int (.var ⟨6, "n"⟩))])) (.forallInt (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.app 6 [(.int (.var ⟨6, "n"⟩)), (.int (.tmp 0))])) (.and (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.app 3 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨6, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, odd₅_link, dec₂_link, trivial⟩) trivial
     (fun r _ h => .intro n₆ (.intro r (⟨rfl, rfl, h⟩)))
@@ -173,7 +173,7 @@ theorem odd₅_body : odd₅_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] 
   subst hva
   apply Vc.vc_body [⟨8, "n"⟩] [] []
     (fun result₉ : Int => (isSInt32 result₉))
-    [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, some 1)] [some even₄_ispec, none, some dec₂_ispec] []
+    [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, some 1)] [some even₄_ispec, none, some dec₂_ispec] [] []
     (.and (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.app 5 [(.int (.var ⟨8, "n"⟩))])) (.forallInt (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.app 6 [(.int (.var ⟨8, "n"⟩)), (.int (.tmp 0))])) (.and (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨8, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨even₄_link, trivial, dec₂_link, trivial⟩) trivial
     (fun r _ h => .intro n₈ (.intro r (⟨rfl, rfl, h⟩)))

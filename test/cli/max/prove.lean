@@ -28,7 +28,7 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] []
     (fun r₃ : Int => ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))
-    [(⟨2, "max"⟩, none)] [none] []
+    [(⟨2, "max"⟩, none)] [none] [] []
     (.forallInt (.and (.imp (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩)) (.eq (.tmp 0) (.var ⟨1, "b"⟩))) (.imp (.not (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩))) (.eq (.tmp 0) (.var ⟨0, "a"⟩)))) (.app 0 [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))

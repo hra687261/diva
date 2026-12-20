@@ -27,7 +27,7 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
-    [(⟨2, "abs"⟩, none)] [none] []
+    [(⟨2, "abs"⟩, none)] [none] [] []
     (.forallInt (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.app 0 [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -87,7 +87,7 @@ theorem dist₇_body : dist₇_fn.BodyOk .none [dist₇_fn, abs₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] []
     (fun r₈ : Int => ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
-    [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [none, some abs₂_ispec] []
+    [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [none, some abs₂_ispec] [] []
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_link, trivial⟩) trivial
     (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -148,7 +148,7 @@ theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_
   subst hva0 hva1 hva2
   apply Vc.vc_body_bool [⟨9, "a"⟩, ⟨10, "b"⟩, ⟨11, "d"⟩] [] []
     (fun r₁₃ : Bool => ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))
-    [(⟨12, "close"⟩, none), (⟨7, "dist"⟩, some 2), (⟨2, "abs"⟩, none)] [none, some dist₇_ispec, none] []
+    [(⟨12, "close"⟩, none), (⟨7, "dist"⟩, some 2), (⟨2, "abs"⟩, none)] [none, some dist₇_ispec, none] [] []
     (.and (.app 3 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩)), (.int (.tmp 0))]) (.and (.imp (.le (.tmp 0) (.var ⟨11, "d"⟩)) (.app 0 [(.int (.lit 1))])) (.imp (.not (.le (.tmp 0) (.var ⟨11, "d"⟩))) (.app 0 [(.int (.lit 0))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, dist₇_link, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₉ (.intro b₁₀ (.intro d₁₁ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))

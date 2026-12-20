@@ -28,7 +28,7 @@ theorem util.clamp₃_body : util.clamp₃_fn.BodyOk .none [util.clamp₃_fn] :=
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
     (fun «%result₄» : Int => (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂)))
-    [(⟨3, "util::clamp"⟩, none)] [none] []
+    [(⟨3, "util::clamp"⟩, none)] [none] [] []
     (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
@@ -89,7 +89,7 @@ theorem geometry.shapes.side₆_body : geometry.shapes.side₆_fn.BodyOk .none [
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] []
     (fun «%result₇» : Int => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000)))
-    [(⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, some 3)] [none, some util.clamp₃_ispec] []
+    [(⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, some 3)] [none, some util.clamp₃_ispec] [] []
     (.and (.app 3 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000))]) (.forallInt (.app 4 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, util.clamp₃_link, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
@@ -123,7 +123,7 @@ theorem geometry.doubled₁₀_body : geometry.doubled₁₀_fn.BodyOk .none [ge
   subst hva
   apply Vc.vc_body [⟨8, "x"⟩] [] []
     (fun «%result₁₁» : Int => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈)))
-    [(⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none] []
+    [(⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨8, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
@@ -183,7 +183,7 @@ theorem geometry.shapes.perimeter₁₅_body : geometry.shapes.perimeter₁₅_f
   subst hva0 hva1
   apply Vc.vc_body [⟨12, "w"⟩, ⟨13, "h"⟩] [] []
     (fun «%result₁₆» : Int => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃))))
-    [(⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some geometry.doubled₁₀_ispec, none, none] []
+    [(⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some geometry.doubled₁₀_ispec, none, none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨12, "w"⟩) (.var ⟨13, "h"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, geometry.doubled₁₀_link, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro w₁₂ (.intro h₁₃ (.intro r (⟨rfl, rfl, rfl, h⟩))))
@@ -217,7 +217,7 @@ theorem util.inner.helper₁₈_body : util.inner.helper₁₈_fn.BodyOk .none [
   subst hva
   apply Vc.vc_body [⟨17, "x"⟩] [] []
     (fun «%result₁₉» : Int => (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇))
-    [(⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none] []
+    [(⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none] [] []
     (.app 0 [(.int (.var ⟨17, "x"⟩))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₇ (.intro r (⟨rfl, rfl, h⟩)))
@@ -276,7 +276,7 @@ theorem util.inner.twice₂₂_body : util.inner.twice₂₂_fn.BodyOk .none [ut
   subst hva
   apply Vc.vc_body [⟨20, "x"⟩] [] []
     (fun «%result₂₃» : Int => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀)))
-    [(⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, some 1), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some util.inner.helper₁₈_ispec, none, none, none, none] []
+    [(⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, some 1), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some util.inner.helper₁₈_ispec, none, none, none, none] [] []
     (.and (.app 3 [(.int (.var ⟨20, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨20, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 1) (.mul (.tmp 0) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647))) (.app 0 [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, util.inner.helper₁₈_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -310,7 +310,7 @@ theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.
   subst hva
   apply Vc.vc_body [⟨24, "x"⟩] [] []
     (fun «%result₂₇» : Int => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1)))
-    [(⟨26, "helper"⟩, none), (⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none, none, none] []
+    [(⟨26, "helper"⟩, none), (⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none, none, none] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨24, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₄ (.intro r (⟨rfl, rfl, h⟩)))

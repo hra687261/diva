@@ -27,7 +27,7 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₂ : Int => (isUInt32 result₂) ∧ (result₂ < 10))
-    [(⟨1, "digit"⟩, none)] [none] []
+    [(⟨1, "digit"⟩, none)] [none] [] []
     (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
@@ -61,7 +61,7 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] []
     (fun result₅ : Int => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
-    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] []
+    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] [] []
     (.app 0 [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))])
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))

@@ -44,7 +44,7 @@ def loop5_ispec : Vc.IntSpec where
 
 /-- `loop5_ispec` says what the contract of the loop says. -/
 theorem loop5_link :
-    loop5_ispec.LocalLink loopContracts ⟨5, "%loop"⟩ [⟨0, "n"⟩]
+    (Vc.LocalSpec.int loop5_ispec).LocalLink loopContracts ⟨5, "%loop"⟩ [⟨0, "n"⟩]
       [.int, .int] := by
   refine ⟨_, rfl, fun E os hl => ?_⟩
   match os, hl with
@@ -100,9 +100,9 @@ theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] 
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] []
     (fun «%result₁₄» : Int => (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀)))
-    [(⟨13, "twice"⟩, none)] [none, some loop5_ispec] [(⟨5, "%loop"⟩, 1, [⟨0, "n"⟩], [.int, .int])]
+    [(⟨13, "twice"⟩, none)] [none] [.int loop5_ispec] [(⟨5, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], false⟩)]
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.forallInt .tt (.forallInt .tt (.imp (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 4) (.tmp 2))) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 5) (.add (.tmp 3) (.lit 2)))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 6) (.tmp 5))) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 7) (.add (.tmp 4) (.lit 100)))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 8) (.tmp 7))) (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 2) (.lit 1))), (.int (.tmp 6))])) (.forallInt (.imp (.lt (.tmp 2) (.tmp 1)) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 2) (.lit 1))), (.int (.tmp 6)), (.int (.tmp 9))])) (.forallInt (.imp (.not (.lt (.tmp 2) (.tmp 1))) (.eq (.tmp 10) (.tmp 3))) (.forallInt (.and (.imp (.lt (.tmp 2) (.tmp 1)) (.eq (.tmp 11) (.tmp 9))) (.imp (.not (.lt (.tmp 2) (.tmp 1))) (.eq (.tmp 11) (.tmp 10)))) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 11))]))))))))))))))) (.and (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.lit 0)), (.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.lit 0)), (.int (.tmp 0)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨_, rfl, loop5_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop5_link⟩, trivial⟩)
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 t2) ∧ (isSInt32 t3) ∧ (((0 ≤ t2) ∧ (t2 ≤ n₀)) ∧ (t3 = (2 * t2)))) → (∀ t4 : Int, ((t2 < t1) → (t4 = t2)) → (∀ t5 : Int, ((t2 < t1) → (t5 = (t3 + (2 : Int)))) → (((t2 < t1) → (((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int)))) ∧ (∀ t6 : Int, ((t2 < t1) → (t6 = t5)) → (∀ t7 : Int, ((t2 < t1) → (t7 = (t4 + (100 : Int)))) → (((t2 < t1) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (∀ t8 : Int, ((t2 < t1) → (t8 = t7)) → (((t2 < t1) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 (t2 + (1 : Int))) ∧ (isSInt32 t6) ∧ (((0 ≤ (t2 + (1 : Int))) ∧ ((t2 + (1 : Int)) ≤ n₀)) ∧ (t6 = (2 * (t2 + (1 : Int))))))) ∧ (∀ t9 : Int, ((t2 < t1) → ((isSInt32 t9) ∧ (t9 = (2 * n₀)))) → (∀ t10 : Int, ((¬ (t2 < t1)) → (t10 = t3)) → (∀ t11 : Int, (((t2 < t1) → (t11 = t9)) ∧ ((¬ (t2 < t1)) → (t11 = t10))) → ((isSInt32 t11) ∧ (t11 = (2 * n₀))))))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 t0) ∧ (((0 ≤ (0 : Int)) ∧ ((0 : Int) ≤ n₀)) ∧ (t0 = (2 * (0 : Int))))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * n₀))) → ((isSInt32 t2) ∧ (t2 = (2 * n₀)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

@@ -27,7 +27,7 @@ theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] []
     (fun result₄ : Int => (result₄ = (x₀ + 1)))
-    [(⟨3, "add"⟩, none)] [none] []
+    [(⟨3, "add"⟩, none)] [none] [] []
     (.and (.ok .init (.ref (.int (.lit 1)))) (.forallVal (.gives .init (.ref (.int (.lit 1))) (.tmp 0)) (.and (.ok (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0))) (.forallVal (.gives (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.and (.ok (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.and (.ok (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.deref (.tmp 0))) (.forallVal (.gives (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.deref (.tmp 0)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 4))) (.app 0 [(.int (.tmp 4))]))))))))))))
     (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
