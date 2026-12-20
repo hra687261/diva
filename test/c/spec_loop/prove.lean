@@ -111,7 +111,7 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
 theorem count₈_correct : count₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [count₈_fn]) (.cons .nil count₈_body) (by simp)
 
-/-- The contract of `count` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `count` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def count₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))

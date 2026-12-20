@@ -56,7 +56,7 @@ def dist₇_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) (r₈ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def abs₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ (x₀ > (0 - 10000))
@@ -116,7 +116,7 @@ def close₁₂_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int) (r₁₃ : Bool), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ res = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))
       | _, _, _, _ => False }
 
-/-- The contract of `dist` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `dist` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def dist₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => ((-4611686018427387904) ≤ a₄) ∧ (a₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₅) ∧ (b₅ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))
@@ -161,11 +161,43 @@ theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_
 theorem close₁₂_correct : close₁₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [close₁₂_fn, dist₇_fn, abs₂_fn]) (.cons (.cons (.cons .nil abs₂_body) dist₇_body) close₁₂_body) (by simp)
 
+/-- The contract of `close` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def close₁₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₉, .int b₁₀, .int d₁₁] => ((-4611686018427387904) ≤ a₉) ∧ (a₉ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₀) ∧ (b₁₀ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ d₁₁) ∧ (d₁₁ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))
+    | _ => False
+  post := fun
+    | [.int a₉, .int b₁₀, .int d₁₁, .bool r₁₃] => ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))
+    | _ => False
+  res := .bool
+
+/-- `close₁₂_ispec` says what the contract of `close` says. -/
+theorem close₁₂_link : close₁₂_ispec.Link close₁₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [close₁₂_ispec] at h
+    split at h
+    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [close₁₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
+      cases h0
+      cases h1
+      cases h2
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₂_fn, dist₇_fn, abs₂_fn] (.letin ⟨14, "_"⟩ (.ite (.app (.app (.app (.var ⟨12, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨12, "close"⟩, close₁₂_fn.clos), (⟨7, "dist"⟩, dist₇_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
-  simp [close₁₂_fn, dist₇_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨12, "close"⟩, some 3), (⟨7, "dist"⟩, none), (⟨2, "abs"⟩, none)] [some close₁₂_ispec, none, none]
+    (.app 1 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨close₁₂_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((-4611686018427387904) ≤ (3 : Int)) ∧ ((3 : Int) ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ (5 : Int)) ∧ ((5 : Int) ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ (2 : Int)) ∧ ((2 : Int) ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ (3 : Int)) ∧ (((3 : Int) ≤ 1000) ∧ (((0 - 1000) ≤ (5 : Int)) ∧ ((5 : Int) ≤ 1000)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/

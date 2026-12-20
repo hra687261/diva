@@ -21,7 +21,7 @@ def sum₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁ : Int) (r₄ : Int), arg0 = .int n₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁)))
       | _, _, _, _ => False }
 
-/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₁] => ((-4611686018427387904) ≤ n₁) ∧ (n₁ ≤ 4611686018427387903) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 1000))

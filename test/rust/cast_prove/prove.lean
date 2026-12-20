@@ -40,7 +40,7 @@ theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
 theorem to_i8₂_correct : to_i8₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [to_i8₂_fn]) (.cons .nil to_i8₂_body) (by simp)
 
-/-- The contract of `to_i8` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `to_i8` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def to_i8₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ ((a₀ ≥ 128) ∧ (a₀ < 256))

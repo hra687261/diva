@@ -56,7 +56,7 @@ def geometry.shapes.side₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₅ : Int) («%result₇» : Int), arg0 = .int x₅ ∧ res = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000))
       | _, _, _, _ => False }
 
-/-- The contract of `util::clamp` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `util::clamp` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def util.clamp₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀, .int lo₁, .int hi₂] => (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
@@ -152,7 +152,7 @@ def geometry.shapes.perimeter₁₅_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (w₁₂ : Int) (h₁₃ : Int) («%result₁₆» : Int), arg0 = .int w₁₂ ∧ arg1 = .int h₁₃ ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃)))
       | _, _, _, _ => False }
 
-/-- The contract of `geometry::doubled` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `geometry::doubled` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def geometry.doubled₁₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₈] => (isSInt32 x₈) ∧ ((0 ≤ x₈) ∧ (x₈ ≤ 1000))
@@ -245,7 +245,7 @@ def util.inner.twice₂₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₂₀ : Int) («%result₂₃» : Int), arg0 = .int x₂₀ ∧ res = .int «%result₂₃» ∧ (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀))
       | _, _, _, _ => False }
 
-/-- The contract of `util::inner::helper` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `util::inner::helper` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def util.inner.helper₁₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₁₇] => (isSInt32 x₁₇)
@@ -323,7 +323,7 @@ theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.
 theorem helper₂₆_correct : helper₂₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) helper₂₆_body) (by simp)
 
-/-- The contract of `helper` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `helper` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def helper₂₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₂₄] => (isSInt32 x₂₄) ∧ (x₂₄ ≤ 100)
@@ -348,7 +348,7 @@ theorem helper₂₆_link : helper₂₆_ispec.Link helper₂₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `util::inner::twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `util::inner::twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def util.inner.twice₂₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₂₀] => (isSInt32 x₂₀) ∧ ((0 ≤ x₂₀) ∧ (x₂₀ ≤ 1000))
@@ -373,7 +373,7 @@ theorem util.inner.twice₂₂_link : util.inner.twice₂₂_ispec.Link util.inn
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `geometry::shapes::perimeter` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `geometry::shapes::perimeter` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def geometry.shapes.perimeter₁₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int w₁₂, .int h₁₃] => (isSInt32 w₁₂) ∧ (isSInt32 h₁₃) ∧ ((((0 ≤ w₁₂) ∧ (w₁₂ ≤ 100)) ∧ (0 ≤ h₁₃)) ∧ (h₁₃ ≤ 100))
@@ -399,7 +399,7 @@ theorem geometry.shapes.perimeter₁₅_link : geometry.shapes.perimeter₁₅_i
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `geometry::shapes::side` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `geometry::shapes::side` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def geometry.shapes.side₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₅] => (isSInt32 x₅)

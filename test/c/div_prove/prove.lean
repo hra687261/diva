@@ -40,7 +40,7 @@ theorem share₃_body : share₃_fn.BodyOk .none [share₃_fn] := by
 theorem share₃_correct : share₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [share₃_fn]) (.cons .nil share₃_body) (by simp)
 
-/-- The contract of `share` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `share` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def share₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))

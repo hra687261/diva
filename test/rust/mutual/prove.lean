@@ -44,7 +44,7 @@ def pong₁_fn : RecFun where
       | _, _, _, _ => False }
   group := ping₀_group
 
-/-- The contract of `pong` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `pong` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def pong₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₅] => (isSInt64 n₅) ∧ (n₅ ≥ 0)
@@ -69,7 +69,7 @@ theorem pong₁_link : pong₁_ispec.Link pong₁_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `ping` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `ping` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def ping₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₂] => (isSInt64 n₂) ∧ (n₂ ≥ 0)

@@ -141,7 +141,7 @@ theorem next₁₇_body : next₁₇_fn.BodyOk .none [next₁₇_fn, sumOfShifte
 theorem next₁₇_correct : next₁₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn]) (.cons (.cons (.cons (.cons .nil clampX₁_body) lowest₈_body) sumOfShifted₁₃_body) next₁₇_body) (by simp)
 
-/-- The contract of `next` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `next` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def next₁₇_ispec : Vc.IntSpec where
   pre := fun
     | [p₁₅] => ∃ (p₁₅_0 : Int) (p₁₅_1 : Int), p₁₅ = .record [.int p₁₅_0, .int p₁₅_1] ∧ isSInt32 p₁₅_0 ∧ isSInt32 p₁₅_1 ∧ True
@@ -166,7 +166,7 @@ theorem next₁₇_link : next₁₇_ispec.Link next₁₇_fn.spec := by
       exact ⟨r, hv, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `sumOfShifted` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sumOfShifted` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sumOfShifted₁₃_ispec : Vc.IntSpec where
   pre := fun
     | [.unit] => True
@@ -191,7 +191,7 @@ theorem sumOfShifted₁₃_link : sumOfShifted₁₃_ispec.Link sumOfShifted₁�
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `lowest` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `lowest` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def lowest₈_ispec : Vc.IntSpec where
   pre := fun
     | [p₃, .int d₄] => ∃ (p₃_0 : Int) (p₃_1 : Int), p₃ = .record [.int p₃_0, .int p₃_1] ∧ isSInt32 p₃_0 ∧ isSInt32 p₃_1 ∧ (isSInt32 d₄) ∧ ((d₄ ≥ 0) ∧ (d₄ ≤ 10))
@@ -217,7 +217,7 @@ theorem lowest₈_link : lowest₈_ispec.Link lowest₈_fn.spec := by
       exact ⟨r, hv, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `clampX` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `clampX` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def clampX₁_ispec : Vc.IntSpec where
   pre := fun
     | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ True

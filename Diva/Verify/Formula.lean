@@ -71,6 +71,8 @@ inductive Formula.VTerm where
   | ref (l : Nat)
   /-- `()`, such as the argument of a function without parameters. -/
   | unit
+  /-- The boolean `t ≠ 0`, such as a boolean argument. -/
+  | bool (t : Formula.Term)
   deriving Repr, Inhabited, BEq, DecidableEq
 
 end
@@ -236,6 +238,7 @@ def VTerm.denote (ρ : Env) : VTerm → Value
   | .cons a b => .cons (a.denote ρ) (b.denote ρ)
   | .ref l => .ref l
   | .unit => .unit
+  | .bool t => .bool (decide (t.denote ρ ≠ 0))
 
 end
 
@@ -316,6 +319,7 @@ def VTerm.Below (k : Nat) : VTerm → Prop
   | .var _ | .nil | .ref _ | .unit => True
   | .tmp i => i < k
   | .int t => t.Below k
+  | .bool t => t.Below k
   | .cons a b => a.Below k ∧ b.Below k
 
 end
@@ -370,6 +374,7 @@ theorem VTerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {v : VTerm}, v.Below 
   | .var _, _ | .nil, _ | .ref _, _ | .unit, _ => trivial
   | .tmp _, h => Nat.lt_of_lt_of_le h hkl
   | .int _, h => Term.Below.mono hkl h
+  | .bool _, h => Term.Below.mono hkl h
   | .cons _ _, ⟨ha, hb⟩ => ⟨VTerm.Below.mono hkl ha, VTerm.Below.mono hkl hb⟩
 
 end
@@ -432,6 +437,7 @@ theorem VTerm.denote_pushAll (ρ : Env) (vs : List Slot) :
   | .var _, _ | .nil, _ | .ref _, _ | .unit, _ => rfl
   | .tmp _, h => by simp only [VTerm.denote, getD_pushAll ρ vs h]
   | .int _, h => by simp only [VTerm.denote, Term.denote_pushAll ρ vs h]
+  | .bool _, h => by simp only [VTerm.denote, Term.denote_pushAll ρ vs h]
   | .cons _ _, ⟨ha, hb⟩ => by
     simp only [VTerm.denote, VTerm.denote_pushAll ρ vs ha, VTerm.denote_pushAll ρ vs hb]
 

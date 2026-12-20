@@ -215,11 +215,116 @@ theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, 
 theorem never₂₉_correct : never₂₉_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn]) (.cons (.cons (.cons (.cons .nil double₅_body) triple₂₀_body) pick₂₅_body) never₂₉_body) (by simp)
 
+/-- The contract of `never` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def never₂₉_ispec : Vc.IntSpec where
+  pre := fun
+    | [.unit] => True
+    | _ => False
+  post := fun
+    | [.unit, .bool «%result₃₀»] => (¬ («%result₃₀» = true))
+    | _ => False
+  res := .bool
+
+/-- `never₂₉_ispec` says what the contract of `never` says. -/
+theorem never₂₉_link : never₂₉_ispec.Link never₂₉_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [never₂₉_ispec] at h
+    split at h
+    · exact ⟨rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [never₂₉_ispec] at hp
+    split at hp
+    · obtain ⟨r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `pick` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def pick₂₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.bool b₂₂] => True
+    | _ => False
+  post := fun
+    | [.bool b₂₂, .int «%result₂₆»] => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2))
+    | _ => False
+
+/-- `pick₂₅_ispec` says what the contract of `pick` says. -/
+theorem pick₂₅_link : pick₂₅_ispec.Link pick₂₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [pick₂₅_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [pick₂₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `triple` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def triple₂₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₇] => (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100))
+    | _ => False
+  post := fun
+    | [.int n₇, .int «%result₂₁»] => (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇))
+    | _ => False
+
+/-- `triple₂₀_ispec` says what the contract of `triple` says. -/
+theorem triple₂₀_link : triple₂₀_ispec.Link triple₂₀_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [triple₂₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [triple₂₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def double₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
+    | _ => False
+  post := fun
+    | [.int n₀, .int «%result₆»] => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀))
+    | _ => False
+
+/-- `double₅_ispec` says what the contract of `double` says. -/
+theorem double₅_link : double₅_ispec.Link double₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [double₅_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [double₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (never ()) then (let s = 0 in (let %call = () in (let s = s in s))) else (let %call = () in (let s = s in s))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn] (.letin ⟨34, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨5, "double"⟩) (.int 3)) (.app (.var ⟨20, "triple"⟩) (.int 4))) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨25, "pick"⟩) (.bool true))) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨25, "pick"⟩) (.bool false))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.ite (.app (.var ⟨29, "never"⟩) .unit) (.letin ⟨37, "s"⟩ (.int 0) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨35, "s"⟩ (.var ⟨37, "s"⟩) (.var ⟨35, "s"⟩)))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨35, "s"⟩ (.var ⟨34, "s"⟩) (.var ⟨35, "s"⟩))))) (fun _ _ => True) [(⟨29, "never"⟩, never₂₉_fn.clos), (⟨25, "pick"⟩, pick₂₅_fn.clos), (⟨20, "triple"⟩, triple₂₀_fn.clos), (⟨5, "double"⟩, double₅_fn.clos)] μ := by
-  simp [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc, loopContracts, wpFun, Expr.isLam, splitLams]
+  apply Vc.vc_top [(⟨29, "never"⟩, some 1), (⟨25, "pick"⟩, some 1), (⟨20, "triple"⟩, some 1), (⟨5, "double"⟩, some 1)] [some never₂₉_ispec, some pick₂₅_ispec, some triple₂₀_ispec, some double₅_ispec]
+    (.and (.app 7 [(.int (.lit 3))]) (.forallInt (.app 8 [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.app 5 [(.int (.lit 4))]) (.forallInt (.app 6 [(.int (.lit 4)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.app 3 [(.bool (.lit 1))]) (.forallInt (.app 4 [(.bool (.lit 1)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 2) (.tmp 3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.app 3 [(.bool (.lit 0))]) (.forallInt (.app 4 [(.bool (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 6) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.forallInt (.eq (.tmp 7) (.tmp 6)) (.app 1 [.unit]))))))))))))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨never₂₉_link, pick₂₅_link, triple₂₀_link, double₅_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (2 * (3 : Int)))) → (((isSInt32 (4 : Int)) ∧ ((0 ≤ (4 : Int)) ∧ ((4 : Int) ≤ 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (3 * (4 : Int)))) → (∀ t2 : Int, (t2 = (t0 + t1)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ ((True) ∧ (∀ t3 : Int, ((isSInt32 t3) ∧ ((t3 = 1) ∨ (t3 = 2))) → (∀ t4 : Int, (t4 = (t2 + t3)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((True) ∧ (∀ t5 : Int, ((isSInt32 t5) ∧ ((t5 = 1) ∨ (t5 = 2))) → (∀ t6 : Int, (t6 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∀ t7 : Int, (t7 = t6) → (True))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq]
   all_goals split_omega
 
 /-- The top-level expression `(let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (never ()) then (let s = 0 in (let %call = () in (let s = s in s))) else (let %call = () in (let s = s in s))))` runs without error. -/

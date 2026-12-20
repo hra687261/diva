@@ -110,7 +110,7 @@ theorem swapped₁₃_body : swapped₁₃_fn.BodyOk .none [swapped₁₃_fn, tw
 theorem swapped₁₃_correct : swapped₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [swapped₁₃_fn, twice₉_fn, next₂_fn]) (.cons (.cons (.cons .nil next₂_body) twice₉_body) swapped₁₃_body) (by simp)
 
-/-- The contract of `swapped` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `swapped` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def swapped₁₃_ispec : Vc.IntSpec where
   pre := fun
     | [p₁₁] => ∃ (p₁₁_0 : Int) (p₁₁_1 : Int), p₁₁ = .record [.int p₁₁_0, .int p₁₁_1] ∧ isSInt32 p₁₁_0 ∧ isSInt32 p₁₁_1 ∧ ((0 ≤ p₁₁_1) ∧ (p₁₁_1 ≤ 100))
@@ -118,7 +118,7 @@ def swapped₁₃_ispec : Vc.IntSpec where
   post := fun
     | [p₁₁, result₁₄] => ∃ (p₁₁_0 : Int) (p₁₁_1 : Int) (result₁₄_0 : Int) (result₁₄_1 : Int), p₁₁ = .record [.int p₁₁_0, .int p₁₁_1] ∧ result₁₄ = .record [.int result₁₄_0, .int result₁₄_1] ∧ isSInt32 p₁₁_0 ∧ isSInt32 p₁₁_1 ∧ isSInt32 result₁₄_0 ∧ isSInt32 result₁₄_1 ∧ ((result₁₄_0 = p₁₁_1) ∧ (result₁₄_1 = 0))
     | _ => False
-  value := true
+  res := .value
 
 /-- `swapped₁₃_ispec` says what the contract of `swapped` says. -/
 theorem swapped₁₃_link : swapped₁₃_ispec.Link swapped₁₃_fn.spec := by
@@ -136,7 +136,7 @@ theorem swapped₁₃_link : swapped₁₃_ispec.Link swapped₁₃_fn.spec := b
       exact ⟨_, _, _, _, h0, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def twice₉_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₇] => (isSInt32 a₇) ∧ (((0 - 1000) < a₇) ∧ (a₇ < 1000))
@@ -161,7 +161,7 @@ theorem twice₉_link : twice₉_ispec.Link twice₉_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `next` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `next` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def next₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ (a₀ < 100)

@@ -35,7 +35,7 @@ theorem square₁_body : square₁_fn.BodyOk .none [square₁_fn] := by
 theorem square₁_correct : square₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [square₁_fn]) (.cons .nil square₁_body) (by simp)
 
-/-- The contract of `square` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `square` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def square₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True

@@ -40,7 +40,7 @@ theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
 theorem Lib.twice₂_correct : Lib.twice₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [Lib.twice₂_fn]) (.cons .nil Lib.twice₂_body) (by simp)
 
-/-- The contract of `Lib.twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `Lib.twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def Lib.twice₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))

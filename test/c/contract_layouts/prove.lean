@@ -108,7 +108,7 @@ theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototy
 theorem on_prototype₁₀_correct : on_prototype₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn]) (.cons (.cons (.cons .nil line_comments₂_body) comment_after₆_body) on_prototype₁₀_body) (by simp)
 
-/-- The contract of `on_prototype` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `on_prototype` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def on_prototype₁₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₈] => (isSInt32 x₈) ∧ (x₈ > 0)
@@ -133,7 +133,7 @@ theorem on_prototype₁₀_link : on_prototype₁₀_ispec.Link on_prototype₁�
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `comment_after` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `comment_after` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def comment_after₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int z₄] => (isSInt32 z₄) ∧ (z₄ > 0)
@@ -158,7 +158,7 @@ theorem comment_after₆_link : comment_after₆_ispec.Link comment_after₆_fn.
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `line_comments` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `line_comments` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def line_comments₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int y₀] => (isSInt32 y₀) ∧ (y₀ > 0)

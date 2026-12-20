@@ -40,7 +40,7 @@ theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
 theorem inv₁_correct : inv₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [inv₁_fn]) (.cons .nil inv₁_body) (by simp)
 
-/-- The contract of `inv` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `inv` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def inv₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (x₀ ≠ 0)

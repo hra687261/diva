@@ -44,18 +44,84 @@ def odd₁_fn : RecFun where
       | _, _, _, _ => False }
   group := even₀_group
 
+/-- The contract of `odd` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def odd₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₅] => ((-4611686018427387904) ≤ n₅) ∧ (n₅ ≤ 4611686018427387903) ∧ (n₅ ≥ 0)
+    | _ => False
+  post := fun
+    | [.int n₅, .bool result₇] => True
+    | _ => False
+  res := .bool
+
+/-- `odd₁_ispec` says what the contract of `odd` says. -/
+theorem odd₁_link : odd₁_ispec.Link odd₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [odd₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [odd₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `even` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def even₀_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int n₂] => ((-4611686018427387904) ≤ n₂) ∧ (n₂ ≤ 4611686018427387903) ∧ (n₂ ≥ 0)
+    | _ => False
+  post := fun
+    | [.int n₂, .bool result₄] => True
+    | _ => False
+  res := .bool
+
+/-- `even₀_ispec` says what the contract of `even` says. -/
+theorem even₀_link : even₀_ispec.Link even₀_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [even₀_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [even₀_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of `even`. If the proof fails, write one by hand. -/
 theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  simp [odd₁_fn, even₀_fn, even₀_group, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_bool [⟨2, "n"⟩] [] []
+    (fun result₄ : Bool => True)
+    [(⟨0, "even"⟩, none), (⟨1, "odd"⟩, some 1)] [none, some odd₁_ispec] []
+    (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.tmp 0)), (.bool (.tmp 1))])) (.and (.imp (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))))) (.app 0 [(.int (.lit 0))])))))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, odd₁_link, trivial⟩) trivial
+    (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 ≥ 0))) ∧ (∀ t1 : Int, ((¬ (n₂ = (0 : Int))) → (True)) → ((((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (True)) ∧ ((¬ ((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))))) → (True))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `odd`. If the proof fails, write one by hand. -/
 theorem odd₁_body : odd₁_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  simp [odd₁_fn, even₀_fn, even₀_group, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc] at hpre ⊢
+  apply Vc.vc_body_bool [⟨5, "n"⟩] [] []
+    (fun result₇ : Bool => True)
+    [(⟨0, "even"⟩, some 1), (⟨1, "odd"⟩, none)] [some even₀_ispec, none] []
+    (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.bool (.tmp 1))])) (.and (.imp (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.app 0 [(.int (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.app 0 [(.int (.lit 0))])))))))
+    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨even₀_link, trivial, trivial⟩) trivial
+    (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))
+  kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 ≥ 0))) ∧ (∀ t1 : Int, ((¬ (n₅ = (0 : Int))) → (True)) → ((((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))) → (True)) ∧ ((¬ ((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (True))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `even` meets its contract: every call of `even` on arguments that satisfy

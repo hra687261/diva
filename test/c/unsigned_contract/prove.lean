@@ -74,7 +74,7 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
 theorem dec₄_correct : dec₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dec₄_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₄_body) (by simp)
 
-/-- The contract of `dec` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `dec` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def dec₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₃] => (isUInt32 x₃)
@@ -99,7 +99,7 @@ theorem dec₄_link : dec₄_ispec.Link dec₄_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `digit` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `digit` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def digit₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isUInt32 x₀)

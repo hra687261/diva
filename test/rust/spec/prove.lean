@@ -21,7 +21,7 @@ def count₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁ : Int) («%result₆» : Int), arg0 = .int n₁ ∧ res = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = n₁)
       | _, _, _, _ => False }
 
-/-- The contract of `count` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `count` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def count₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₁] => (isSInt32 n₁) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 1000))
@@ -99,7 +99,7 @@ theorem sum2₉_body : sum2₉_fn.BodyOk .none [sum2₉_fn, count₀_fn] := by
 theorem sum2₉_correct : sum2₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum2₉_fn, count₀_fn]) (.cons (.cons .nil count₀_body) sum2₉_body) (by simp)
 
-/-- The contract of `sum2` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum2` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum2₉_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₇] => (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))

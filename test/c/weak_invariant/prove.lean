@@ -112,7 +112,7 @@ theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] 
 theorem twice₁₃_correct : twice₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₃_fn]) (.cons .nil twice₁₃_body) (by simp)
 
-/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def twice₁₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))

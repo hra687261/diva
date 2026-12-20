@@ -94,7 +94,7 @@ def f₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₆ : Int) (r₈ : Int), arg0 = .int x₆ ∧ res = .int r₈ ∧ True
       | _, _, _, _ => False }
 
-/-- The contract of `inv` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `inv` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def inv₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₂] => True
@@ -119,7 +119,7 @@ theorem inv₃_link : inv₃_ispec.Link inv₃_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `half` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `half` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def half₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True
@@ -163,7 +163,7 @@ theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
 theorem f₇_correct : f₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [f₇_fn, inv₃_fn, half₁_fn]) (.cons (.cons (.cons .nil half₁_body) inv₃_body) f₇_body) (by simp)
 
-/-- The contract of `f` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `f` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def f₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₆] => True

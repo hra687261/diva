@@ -145,11 +145,121 @@ theorem at_least_two₁₈_body : at_least_two₁₈_fn.BodyOk .none [at_least_t
 theorem at_least_two₁₈_correct : at_least_two₁₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn]) (.cons (.cons (.cons (.cons .nil pick₃_body) negate₆_body) is_empty₁₁_body) at_least_two₁₈_body) (by simp)
 
+/-- The contract of `at_least_two` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def at_least_two₁₈_ispec : Vc.IntSpec where
+  pre := fun
+    | [l₁₃] => (l₁₃.isProperList = true) ∧ ((Diva.Value.length l₁₃) ≥ 2)
+    | _ => False
+  post := fun
+    | [l₁₃, .int r₁₉] => (r₁₉ = 2)
+    | _ => False
+
+/-- `at_least_two₁₈_ispec` says what the contract of `at_least_two` says. -/
+theorem at_least_two₁₈_link : at_least_two₁₈_ispec.Link at_least_two₁₈_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [at_least_two₁₈_ispec] at h
+    split at h
+    · obtain ⟨hl0, h⟩ := h
+      exact ⟨_, rfl, hl0, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [at_least_two₁₈_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, _, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `is_empty` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def is_empty₁₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [l₈] => (l₈.isProperList = true) ∧ True
+    | _ => False
+  post := fun
+    | [l₈, .bool r₁₂] => ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0))
+    | _ => False
+  res := .bool
+
+/-- `is_empty₁₁_ispec` says what the contract of `is_empty` says. -/
+theorem is_empty₁₁_link : is_empty₁₁_ispec.Link is_empty₁₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [is_empty₁₁_ispec] at h
+    split at h
+    · obtain ⟨hl0, h⟩ := h
+      exact ⟨_, rfl, hl0, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [is_empty₁₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, _, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `negate` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def negate₆_ispec : Vc.IntSpec where
+  pre := fun
+    | [.bool b₅] => True
+    | _ => False
+  post := fun
+    | [.bool b₅, .bool r₇] => ((r₇ = true) ↔ (¬ (b₅ = true)))
+    | _ => False
+  res := .bool
+
+/-- `negate₆_ispec` says what the contract of `negate` says. -/
+theorem negate₆_link : negate₆_ispec.Link negate₆_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [negate₆_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [negate₆_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `pick` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def pick₃_ispec : Vc.IntSpec where
+  pre := fun
+    | [.bool b₀, .int x₁, .int y₂] => ((b₀ = true) ∨ (x₁ = y₂))
+    | _ => False
+  post := fun
+    | [.bool b₀, .int x₁, .int y₂, .int r₄] => (r₄ = x₁)
+    | _ => False
+
+/-- `pick₃_ispec` says what the contract of `pick` says. -/
+theorem pick₃_link : pick₃_ispec.Link pick₃_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [pick₃_ispec] at h
+    split at h
+    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [pick₃_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
+      cases h0
+      cases h1
+      cases h2
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn] (.binop .add (.binop .add (.app (.app (.app (.var ⟨3, "pick"⟩) (.app (.var ⟨6, "negate"⟩) (.bool false))) (.int 1)) (.int 2)) (.app (.var ⟨18, "at_least_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.ite (.app (.var ⟨11, "is_empty"⟩) .nil) (.int 1) (.int 0))) (fun _ _ => True) [(⟨18, "at_least_two"⟩, at_least_two₁₈_fn.clos), (⟨11, "is_empty"⟩, is_empty₁₁_fn.clos), (⟨6, "negate"⟩, negate₆_fn.clos), (⟨3, "pick"⟩, pick₃_fn.clos)] μ := by
-  simp [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨18, "at_least_two"⟩, some 1), (⟨11, "is_empty"⟩, some 1), (⟨6, "negate"⟩, some 1), (⟨3, "pick"⟩, some 3)] [some at_least_two₁₈_ispec, some is_empty₁₁_ispec, some negate₆_ispec, some pick₃_ispec]
+    (.and (.app 5 [(.bool (.lit 0))]) (.forallInt (.app 6 [(.bool (.lit 0)), (.bool (.tmp 0))]) (.and (.app 7 [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2))]) (.forallInt (.app 8 [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 1))]) (.and (.app 1 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))]) (.forallInt (.app 2 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil)), (.int (.tmp 2))]) (.app 3 [.nil])))))))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨at_least_two₁₈_link, is_empty₁₁_link, negate₆_link, pick₃_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((True) ∧ (∀ t0 : Int, ((((decide (t0 ≠ 0)) = true) ↔ (¬ ((decide ((0 : Int) ≠ 0)) = true)))) → (((((decide (t0 ≠ 0)) = true) ∨ ((1 : Int) = (2 : Int)))) ∧ (∀ t1 : Int, ((t1 = (1 : Int))) → ((((Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil)).isProperList = true) ∧ ((Diva.Value.length (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))) ≥ 2)) ∧ (∀ t2 : Int, ((t2 = 2)) → ((Value.nil.isProperList = true) ∧ True)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(((((pick (negate false)) 1) 2) + (at_least_two (3 :: (4 :: [])))) + (if (is_empty []) then 1 else 0))` runs without error. -/

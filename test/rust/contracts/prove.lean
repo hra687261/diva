@@ -75,7 +75,7 @@ theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn, twice₂_fn] := by
 theorem max₈_correct : max₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₈_fn, twice₂_fn]) (.cons (.cons .nil twice₂_body) max₈_body) (by simp)
 
-/-- The contract of `max` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `max` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def max₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
@@ -101,7 +101,7 @@ theorem max₈_link : max₈_ispec.Link max₈_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def twice₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))

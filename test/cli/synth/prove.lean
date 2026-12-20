@@ -40,7 +40,7 @@ theorem abs₁_body : abs₁_fn.BodyOk .none [abs₁_fn] := by
 theorem abs₁_correct : abs₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [abs₁_fn]) (.cons .nil abs₁_body) (by simp)
 
-/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def abs₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True

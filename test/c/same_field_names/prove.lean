@@ -39,7 +39,7 @@ theorem swap₂_body : swap₂_fn.BodyOk .none [swap₂_fn] := by
 theorem swap₂_correct : swap₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [swap₂_fn]) (.cons .nil swap₂_body) (by simp)
 
-/-- The contract of `swap` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `swap` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def swap₂_ispec : Vc.IntSpec where
   pre := fun
     | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ (((0 ≤ p₀_0) ∧ (p₀_0 ≤ 10)) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 10)))
@@ -47,7 +47,7 @@ def swap₂_ispec : Vc.IntSpec where
   post := fun
     | [p₀, result₃] => ∃ (p₀_0 : Int) (p₀_1 : Int) (result₃_0 : Int) (result₃_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ result₃ = .record [.int result₃_0, .int result₃_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 result₃_0 ∧ isSInt32 result₃_1 ∧ ((result₃_1 = p₀_0) ∧ (result₃_0 = p₀_1))
     | _ => False
-  value := true
+  res := .value
 
 /-- `swap₂_ispec` says what the contract of `swap` says. -/
 theorem swap₂_link : swap₂_ispec.Link swap₂_fn.spec := by

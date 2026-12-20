@@ -206,7 +206,7 @@ theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, hal
 theorem grow₁₆_correct : grow₁₆_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [grow₁₆_fn, halve₇_fn]) (.cons (.cons .nil halve₇_body) grow₁₆_body) (by simp)
 
-/-- The contract of `grow` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `grow` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def grow₁₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₉] => (isSInt32 x₉)
@@ -231,7 +231,7 @@ theorem grow₁₆_link : grow₁₆_ispec.Link grow₁₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `halve` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `halve` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def halve₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀)

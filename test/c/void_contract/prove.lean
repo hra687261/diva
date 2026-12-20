@@ -40,7 +40,7 @@ theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn]
 theorem check_range₃_correct : check_range₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [check_range₃_fn]) (.cons .nil check_range₃_body) (by simp)
 
-/-- The contract of `check_range` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `check_range` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def check_range₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
@@ -48,7 +48,7 @@ def check_range₃_ispec : Vc.IntSpec where
   post := fun
     | [.int a₀, _] => True
     | _ => False
-  value := true
+  res := .value
 
 /-- `check_range₃_ispec` says what the contract of `check_range` says. -/
 theorem check_range₃_link : check_range₃_ispec.Link check_range₃_fn.spec := by

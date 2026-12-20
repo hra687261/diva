@@ -40,7 +40,7 @@ theorem check_range₄_body : check_range₄_fn.BodyOk .none [check_range₄_fn]
 theorem check_range₄_correct : check_range₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [check_range₄_fn]) (.cons .nil check_range₄_body) (by simp)
 
-/-- The contract of `check_range` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `check_range` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def check_range₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
@@ -48,7 +48,7 @@ def check_range₄_ispec : Vc.IntSpec where
   post := fun
     | [.int a₀, _] => True
     | _ => False
-  value := true
+  res := .value
 
 /-- `check_range₄_ispec` says what the contract of `check_range` says. -/
 theorem check_range₄_link : check_range₄_ispec.Link check_range₄_fn.spec := by

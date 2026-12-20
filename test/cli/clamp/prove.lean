@@ -40,7 +40,7 @@ theorem clamp₁_body : clamp₁_fn.BodyOk .none [clamp₁_fn] := by
 theorem clamp₁_correct : clamp₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp₁_fn]) (.cons .nil clamp₁_body) (by simp)
 
-/-- The contract of `clamp` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `clamp` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def clamp₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => True

@@ -74,7 +74,7 @@ theorem ratio₆_body : ratio₆_fn.BodyOk .none [ratio₆_fn, next₂_fn] := by
 theorem ratio₆_correct : ratio₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [ratio₆_fn, next₂_fn]) (.cons (.cons .nil next₂_body) ratio₆_body) (by simp)
 
-/-- The contract of `ratio` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `ratio` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def ratio₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int d₄] => (isSInt32 d₄) ∧ (((0 - 8) ≤ d₄) ∧ (d₄ ≤ (0 - 2)))
@@ -99,7 +99,7 @@ theorem ratio₆_link : ratio₆_ispec.Link ratio₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `next` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `next` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def next₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((x₀ - 1) ≤ 1000)

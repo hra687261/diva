@@ -78,7 +78,7 @@ def odd₅_fn : RecFun where
       | _, _, _, _ => False }
   group := even₄_group
 
-/-- The contract of `odd` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `odd` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def odd₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₈] => (isSInt32 n₈) ∧ (n₈ ≥ 0)
@@ -103,7 +103,7 @@ theorem odd₅_link : odd₅_ispec.Link odd₅_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `dec` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `dec` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def dec₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₀] => (isSInt32 n₀) ∧ (n₀ > 0)
@@ -128,7 +128,7 @@ theorem dec₂_link : dec₂_ispec.Link dec₂_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `even` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `even` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def even₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₆] => (isSInt32 n₆) ∧ (n₆ ≥ 0)

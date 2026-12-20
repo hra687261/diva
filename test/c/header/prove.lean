@@ -40,7 +40,7 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
 theorem inc₂_correct : inc₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [inc₂_fn]) (.cons .nil inc₂_body) (by simp)
 
-/-- The contract of `inc` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `inc` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def inc₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))

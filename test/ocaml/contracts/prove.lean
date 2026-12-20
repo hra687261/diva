@@ -58,7 +58,7 @@ def length₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (l₅ : Diva.Value) (r₉ : Int), arg0 = l₅ ∧ l₅.isProperList = true ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅))
       | _, _, _, _ => False }
 
-/-- The contract of `length` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `length` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def length₄_ispec : Vc.IntSpec where
   pre := fun
     | [l₅] => (l₅.isProperList = true) ∧ ((Diva.Value.length l₅) ≤ 100)
@@ -186,7 +186,7 @@ def count_pos₂₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (l₂₁ : Diva.Value) (r₂₇ : Int), arg0 = l₂₁ ∧ (l₂₁.isProperList = true ∧ l₂₁.allInts = true) ∧ res = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁)))
       | _, _, _, _ => False }
 
-/-- The contract of `count_pos` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `count_pos` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def count_pos₂₀_ispec : Vc.IntSpec where
   pre := fun
     | [l₂₁] => ((l₂₁.isProperList = true ∧ l₂₁.allInts = true)) ∧ ((Diva.Value.length l₂₁) ≤ 100)
@@ -231,11 +231,69 @@ theorem count_pos₂₀_body : count_pos₂₀_fn.BodyOk .none [count_pos₂₀_
 theorem count_pos₂₀_correct : count_pos₂₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn]) (.cons (.cons (.cons (.cons (.cons .nil both₂_body) length₄_body) has_two₁₅_body) size₁₈_body) count_pos₂₀_body) (by simp)
 
+/-- The contract of `has_two` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def has_two₁₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [l₁₀] => (l₁₀.isProperList = true) ∧ True
+    | _ => False
+  post := fun
+    | [l₁₀, .bool r₁₆] => ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2))
+    | _ => False
+  res := .bool
+
+/-- `has_two₁₅_ispec` says what the contract of `has_two` says. -/
+theorem has_two₁₅_link : has_two₁₅_ispec.Link has_two₁₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [has_two₁₅_ispec] at h
+    split at h
+    · obtain ⟨hl0, h⟩ := h
+      exact ⟨_, rfl, hl0, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [has_two₁₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, _, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `both` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def both₂_ispec : Vc.IntSpec where
+  pre := fun
+    | [.bool a₀, .bool b₁] => True
+    | _ => False
+  post := fun
+    | [.bool a₀, .bool b₁, .bool r₃] => ((r₃ = true) ↔ ((a₀ = true) ∧ (b₁ = true)))
+    | _ => False
+  res := .bool
+
+/-- `both₂_ispec` says what the contract of `both` says. -/
+theorem both₂_link : both₂_ispec.Link both₂_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [both₂_ispec] at h
+    split at h
+    · exact ⟨_, _, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [both₂_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
+      cases h0
+      cases h1
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] (.ite (.app (.app (.var ⟨2, "both"⟩) (.bool true)) (.app (.var ⟨15, "has_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin ⟨28, "_"⟩ (.app (.var ⟨4, "length"⟩) (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [(⟨20, "count_pos"⟩, count_pos₂₀_fn.clos), (⟨18, "size"⟩, size₁₈_fn.clos), (⟨15, "has_two"⟩, has_two₁₅_fn.clos), (⟨4, "length"⟩, length₄_fn.clos), (⟨2, "both"⟩, both₂_fn.clos)] μ := by
-  simp [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨20, "count_pos"⟩, none), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, some 1), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, some 2)] [none, none, some has_two₁₅_ispec, some length₄_ispec, some both₂_ispec]
+    (.and (.app 5 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))]) (.forallInt (.app 6 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil)), (.bool (.tmp 0))]) (.and (.app 9 [(.bool (.lit 1)), (.bool (.tmp 0))]) (.forallInt (.app 10 [(.bool (.lit 1)), (.bool (.tmp 0)), (.bool (.tmp 1))]) (.imp (.not (.eq (.tmp 1) (.lit 0))) (.app 7 [(.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))]))))))
+    (by decide +kernel) (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial, has_two₁₅_link, length₄_link, both₂_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((((Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil)).isProperList = true) ∧ True) ∧ (∀ t0 : Int, ((((decide (t0 ≠ 0)) = true) ↔ ((Diva.Value.length (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))) ≥ 2))) → ((True) ∧ (∀ t1 : Int, ((((decide (t1 ≠ 0)) = true) ↔ (((decide ((1 : Int) ≠ 0)) = true) ∧ ((decide (t0 ≠ 0)) = true)))) → ((¬ (t1 = (0 : Int))) → (((Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil)).isProperList = true) ∧ ((Diva.Value.length (Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))) ≤ 100)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(if ((both true) (has_two (3 :: (4 :: [])))) then (let _ = (length (1 :: (2 :: []))) in ()) else ())` runs without error. -/

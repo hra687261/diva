@@ -40,7 +40,7 @@ theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
 theorem next₂_correct : next₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₂_fn]) (.cons .nil next₂_body) (by simp)
 
-/-- The contract of `next` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `next` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def next₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int result₀] => (isSInt32 result₀) ∧ ((0 ≤ result₀) ∧ (result₀ ≤ 100))

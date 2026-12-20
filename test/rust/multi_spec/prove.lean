@@ -55,7 +55,7 @@ def next₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₄ : Int) («%result₆» : Int), arg0 = .int x₄ ∧ res = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = (x₄ + 1))
       | _, _, _, _ => False }
 
-/-- The contract of `lib::inc` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `lib::inc` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def lib.inc₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
@@ -99,7 +99,7 @@ theorem next₅_body : next₅_fn.BodyOk .none [next₅_fn, lib.inc₂_fn] := by
 theorem next₅_correct : next₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₅_fn, lib.inc₂_fn]) (.cons (.cons .nil lib.inc₂_body) next₅_body) (by simp)
 
-/-- The contract of `next` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `next` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def next₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₄] => (isSInt32 x₄) ∧ ((0 ≤ x₄) ∧ (x₄ < 100))

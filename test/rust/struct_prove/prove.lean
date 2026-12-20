@@ -74,7 +74,7 @@ theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] 
 theorem bump₁₀_correct : bump₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [bump₁₀_fn, sum₄_fn]) (.cons (.cons .nil sum₄_body) bump₁₀_body) (by simp)
 
-/-- The contract of `bump` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `bump` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def bump₁₀_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₆] => (isSInt32 a₆) ∧ ((a₆ > 0) ∧ (a₆ < 100))
@@ -99,7 +99,7 @@ theorem bump₁₀_link : bump₁₀_ispec.Link bump₁₀_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => (isSInt32 a₀) ∧ ((a₀ > 0) ∧ (a₀ < 100))

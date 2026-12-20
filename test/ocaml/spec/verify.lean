@@ -55,7 +55,7 @@ def quad₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₄ : Int) (r₆ : Int), arg0 = .int x₄ ∧ res = .int r₆ ∧ ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def double₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 2000))
@@ -99,7 +99,7 @@ theorem quad₅_body : quad₅_fn.BodyOk .none [quad₅_fn, double₂_fn] := by
 theorem quad₅_correct : quad₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [quad₅_fn, double₂_fn]) (.cons (.cons .nil double₂_body) quad₅_body) (by simp)
 
-/-- The contract of `quad` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `quad` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def quad₅_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₄] => ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903) ∧ ((0 ≤ x₄) ∧ (x₄ ≤ 1000))

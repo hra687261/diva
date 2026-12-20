@@ -140,7 +140,7 @@ theorem getY₁₄_body : getY₁₄_fn.BodyOk .none [getY₁₄_fn, width₁₁
 theorem getY₁₄_correct : getY₁₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn]) (.cons (.cons (.cons (.cons .nil nextX₂_body) withY₇_body) width₁₁_body) getY₁₄_body) (by simp)
 
-/-- The contract of `getY` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `getY` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def getY₁₄_ispec : Vc.IntSpec where
   pre := fun
     | [p₁₃] => ∃ (p₁₃_0 : Int) (p₁₃_1 : Int), p₁₃ = .record [.int p₁₃_0, .int p₁₃_1] ∧ isSInt32 p₁₃_0 ∧ isSInt32 p₁₃_1 ∧ True
@@ -165,7 +165,7 @@ theorem getY₁₄_link : getY₁₄_ispec.Link getY₁₄_fn.spec := by
       exact ⟨r, hv, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `width` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `width` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def width₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [s₉] => ∃ (s₉_0_0 : Int) (s₉_0_1 : Int) (s₉_1_0 : Int) (s₉_1_1 : Int), s₉ = .record [.record [.int s₉_0_0, .int s₉_0_1], .record [.int s₉_1_0, .int s₉_1_1]] ∧ isSInt32 s₉_0_0 ∧ isSInt32 s₉_0_1 ∧ isSInt32 s₉_1_0 ∧ isSInt32 s₉_1_1 ∧ ((s₉_0_0 ≤ s₉_1_0) ∧ ((0 ≤ s₉_0_0) ∧ (s₉_1_0 ≤ 1000)))
@@ -190,7 +190,7 @@ theorem width₁₁_link : width₁₁_ispec.Link width₁₁_fn.spec := by
       exact ⟨r, hv, _, _, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `withY` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `withY` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def withY₇_ispec : Vc.IntSpec where
   pre := fun
     | [p₄, .int d₅] => ∃ (p₄_0 : Int) (p₄_1 : Int), p₄ = .record [.int p₄_0, .int p₄_1] ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ (isSInt32 d₅) ∧ ((0 ≤ d₅) ∧ (d₅ ≤ 10))
@@ -198,7 +198,7 @@ def withY₇_ispec : Vc.IntSpec where
   post := fun
     | [p₄, .int d₅, result₈] => ∃ (p₄_0 : Int) (p₄_1 : Int) (result₈_0 : Int) (result₈_1 : Int), p₄ = .record [.int p₄_0, .int p₄_1] ∧ result₈ = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅))
     | _ => False
-  value := true
+  res := .value
 
 /-- `withY₇_ispec` says what the contract of `withY` says. -/
 theorem withY₇_link : withY₇_ispec.Link withY₇_fn.spec := by
@@ -217,7 +217,7 @@ theorem withY₇_link : withY₇_ispec.Link withY₇_fn.spec := by
       exact ⟨_, _, _, _, h0, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `nextX` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `nextX` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def nextX₂_ispec : Vc.IntSpec where
   pre := fun
     | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100))

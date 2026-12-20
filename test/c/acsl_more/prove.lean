@@ -40,7 +40,7 @@ theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
 theorem fold₂_correct : fold₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [fold₂_fn]) (.cons .nil fold₂_body) (by simp)
 
-/-- The contract of `fold` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `fold` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def fold₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 100))

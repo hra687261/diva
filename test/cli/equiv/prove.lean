@@ -44,7 +44,7 @@ theorem clamp₃_correct : clamp₃_fn.Meets :=
 /-- `twice`, which has no contract. -/
 def twice₆_val : Value := .clos [] ⟨5, "x"⟩ (.binop .add (.var ⟨5, "x"⟩) (.var ⟨5, "x"⟩)) [(⟨3, "clamp"⟩, clamp₃_fn.clos)]
 
-/-- The contract of `clamp` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `clamp` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def clamp₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀, .int lo₁, .int hi₂] => (lo₁ ≤ hi₂)

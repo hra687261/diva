@@ -176,7 +176,8 @@ theorem mkVeq_denote (ρ : Env) : ∀ a b : VTerm, (mkVeq a b).denote ρ ↔ a.d
   | .int _, .cons .. => by simp [mkVeq, denote, VTerm.denote]
   | .var _, _ | .tmp _, _ | .nil, .var _ | .nil, .tmp _ | .cons .., .var _ | .cons .., .tmp _
   | .int _, .var _ | .int _, .tmp _ | .ref _, _ | .nil, .ref _ | .cons .., .ref _
-  | .int _, .ref _ | .unit, _ | .nil, .unit | .cons .., .unit | .int _, .unit => by simp [mkVeq, denote]
+  | .int _, .ref _ | .unit, _ | .nil, .unit | .cons .., .unit | .int _, .unit
+  | .bool _, _ | .nil, .bool _ | .cons .., .bool _ | .int _, .bool _ => by simp [mkVeq, denote]
 
 theorem Term.fold_denote (ρ : Env) : ∀ t : Term, t.fold.denote ρ = t.denote ρ
   | .add a b => by

@@ -57,7 +57,7 @@ def dist₆_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₃ : Int) (b₄ : Int) (r₇ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃))))
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `abs` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def abs₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903)
@@ -136,11 +136,43 @@ theorem close₁₁_body : close₁₁_fn.BodyOk .none [close₁₁_fn, dist₆_
 theorem close₁₁_correct : close₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [close₁₁_fn, dist₆_fn, abs₂_fn]) (.cons (.cons (.cons .nil abs₂_body) dist₆_body) close₁₁_body) (by simp)
 
+/-- The contract of `close` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def close₁₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int a₈, .int b₉, .int d₁₀] => (((0 - 1000) ≤ a₈) ∧ ((a₈ ≤ 1000) ∧ (((0 - 1000) ≤ b₉) ∧ (b₉ ≤ 1000))))
+    | _ => False
+  post := fun
+    | [.int a₈, .int b₉, .int d₁₀, .bool r₁₂] => ((r₁₂ = true) ↔ (((a₈ - b₉) ≤ d₁₀) ∧ ((b₉ - a₈) ≤ d₁₀)))
+    | _ => False
+  res := .bool
+
+/-- `close₁₁_ispec` says what the contract of `close` says. -/
+theorem close₁₁_link : close₁₁_ispec.Link close₁₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [close₁₁_ispec] at h
+    split at h
+    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [close₁₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
+      cases h0
+      cases h1
+      cases h2
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₁_fn, dist₆_fn, abs₂_fn] (.letin ⟨13, "_"⟩ (.ite (.app (.app (.app (.var ⟨11, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨11, "close"⟩, close₁₁_fn.clos), (⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
-  simp [close₁₁_fn, dist₆_fn, abs₂_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨11, "close"⟩, some 3), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [some close₁₁_ispec, none, none]
+    (.app 1 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))])
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨close₁₁_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
+  kernel_show ((((0 - 1000) ≤ (3 : Int)) ∧ (((3 : Int) ≤ 1000) ∧ (((0 - 1000) ≤ (5 : Int)) ∧ ((5 : Int) ≤ 1000)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/

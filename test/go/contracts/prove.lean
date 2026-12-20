@@ -90,7 +90,7 @@ def sum₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₉ : Int) («%result₁₂» : Int), arg0 = .int n₉ ∧ res = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉)))
       | _, _, _, _ => False }
 
-/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₉] => (isSInt32 n₉) ∧ ((0 ≤ n₉) ∧ (n₉ ≤ 1000))
@@ -134,7 +134,7 @@ theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn, max₆_fn, twice₂_fn]
 theorem sum₈_correct : sum₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum₈_fn, max₆_fn, twice₂_fn]) (.cons (.cons (.cons .nil twice₂_body) max₆_body) sum₈_body) (by simp)
 
-/-- The contract of `max` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `max` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def max₆_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄, .int b₅] => (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
@@ -160,7 +160,7 @@ theorem max₆_link : max₆_ispec.Link max₆_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `twice` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def twice₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))

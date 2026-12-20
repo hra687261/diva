@@ -108,7 +108,7 @@ theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_
 theorem wrong₁₁_correct : wrong₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [wrong₁₁_fn, bump₇_fn, sum₂_fn]) (.cons (.cons (.cons .nil sum₂_body) bump₇_body) wrong₁₁_body) (by simp)
 
-/-- The contract of `bump` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `bump` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def bump₇_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₄] => True
@@ -133,7 +133,7 @@ theorem bump₇_link : bump₇_ispec.Link bump₇_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum₂_ispec : Vc.IntSpec where
   pre := fun
     | [.int a₀] => True

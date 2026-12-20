@@ -55,7 +55,7 @@ def quad₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) (r₅ : Int), arg0 = .int x₃ ∧ res = .int r₅ ∧ (r₅ = (4 * x₃))
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def double₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₀] => (x₀ ≥ 0)
@@ -149,7 +149,7 @@ def add3₁₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₁₀ : Int) (r₁₂ : Int), arg0 = .int x₁₀ ∧ res = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 3))
       | _, _, _, _ => False }
 
-/-- The contract of `add` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `add` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def add₈_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₆, .int y₇] => True
@@ -209,7 +209,7 @@ def sum₁₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁₄ : Int) (r₁₅ : Int), arg0 = .int n₁₄ ∧ res = .int r₁₅ ∧ (r₁₅ ≥ n₁₄)
       | _, _, _, _ => False }
 
-/-- The contract of `sum` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def sum₁₃_ispec : Vc.IntSpec where
   pre := fun
     | [.int n₁₄] => (n₁₄ ≥ 0)
@@ -253,7 +253,7 @@ theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn,
 theorem sum₁₃_correct : sum₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn]) (.cons (.cons (.cons (.cons (.cons .nil double₁_body) quad₄_body) add₈_body) add3₁₁_body) sum₁₃_body) (by simp)
 
-/-- The contract of `add3` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `add3` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def add3₁₁_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₁₀] => True
@@ -278,7 +278,7 @@ theorem add3₁₁_link : add3₁₁_ispec.Link add3₁₁_fn.spec := by
       exact ⟨r, hv, h⟩
     · exact hp.elim
 
-/-- The contract of `quad` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `quad` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def quad₄_ispec : Vc.IntSpec where
   pre := fun
     | [.int x₃] => (x₃ ≥ 0)

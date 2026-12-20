@@ -72,7 +72,7 @@ theorem height₉_body : height₉_fn.BodyOk .none [height₉_fn, swap₃_fn] :=
 theorem height₉_correct : height₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [height₉_fn, swap₃_fn]) (.cons (.cons .nil swap₃_body) height₉_body) (by simp)
 
-/-- The contract of `height` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `height` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def height₉_ispec : Vc.IntSpec where
   pre := fun
     | [s₅] => ∃ (s₅_0_0 : Int) (s₅_0_1 : Int) (s₅_1_0 : Int) (s₅_1_1 : Int), s₅ = .record [.record [.int s₅_0_0, .int s₅_0_1], .record [.int s₅_1_0, .int s₅_1_1]] ∧ ((0 ≤ s₅_0_1) ∧ ((s₅_0_1 ≤ s₅_1_1) ∧ (s₅_1_1 ≤ 100)))
@@ -97,7 +97,7 @@ theorem height₉_link : height₉_ispec.Link height₉_fn.spec := by
       exact ⟨r, hv, _, _, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `swap` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `swap` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def swap₃_ispec : Vc.IntSpec where
   pre := fun
     | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ ((0 ≤ p₀_0) ∧ ((p₀_0 ≤ 100) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 100))))
@@ -105,7 +105,7 @@ def swap₃_ispec : Vc.IntSpec where
   post := fun
     | [p₀, r₄] => ∃ (p₀_0 : Int) (p₀_1 : Int) (r₄_0 : Int) (r₄_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ r₄ = .record [.int r₄_0, .int r₄_1] ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0))
     | _ => False
-  value := true
+  res := .value
 
 /-- `swap₃_ispec` says what the contract of `swap` says. -/
 theorem swap₃_link : swap₃_ispec.Link swap₃_fn.spec := by

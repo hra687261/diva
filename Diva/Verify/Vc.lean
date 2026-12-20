@@ -23,6 +23,13 @@ namespace Diva.Vc
 
 open Formula
 
+/-- What a call gives: an integer, a boolean, or another value, such as a record or `()`. -/
+inductive ResKind where
+  | int
+  | bool
+  | value
+  deriving Repr, Inhabited, BEq, DecidableEq
+
 /-- A function with a contract, as `vc` sees it at a call: its number of parameters, and
     its contract number `spec`. `outer` are extra first arguments: the outer integers a loop reads. -/
 structure Callable where
@@ -31,8 +38,8 @@ structure Callable where
   outer : List Term := []
   /-- The function reads or writes global variables: its contract reads the store. -/
   store : Bool := false
-  /-- The result is a value, such as a record or `()`, not an integer. -/
-  value : Bool := false
+  /-- The kind of the result. -/
+  res : ResKind := .int
   deriving Repr, Inhabited
 
 /-- The value of a program expression, as a formula sees it. -/
@@ -126,25 +133,35 @@ def listCond : VTerm → Option Formula
   | .nil | .cons .. => some .tt
   | .var x => some (.isList (.var x))
   | .tmp i => some (.isList (.tmp i))
-  | .int _ | .ref _ | .unit => none
+  | .int _ | .ref _ | .unit | .bool _ => none
 
 /-- The list of `s`. `none` for another sort. -/
 def SVal.asList : SVal → Option VTerm
   | .val v => some v
   | _ => none
 
-/-- The value term of an argument of a call, or of an element of a list. `none` for a
-    boolean or a function. -/
+/-- The term `t` where `p` is `t ≠ 0`, if `p` is a literal or of this form. -/
+def boolArg : Formula → Option Term
+  | .tt => some (.lit 1)
+  | .ff => some (.lit 0)
+  | .not (.eq t (.lit 0)) => some t
+  | _ => none
+
+/-- The value term of an argument of a call, or of an element of a list. A boolean is
+    `t ≠ 0` (`VTerm.bool`) if it is a literal or of this form. `none` for another boolean
+    or a function. -/
 def SVal.asArg : SVal → Option VTerm
   | .int t => some (.int t)
   | .val v => some v
   | .unit => some .unit
+  | .bool p => (boolArg p).map .bool
   | _ => none
 
 /-- The operation that applies the constructor `c` to `s`. `none` for a boolean or a
     function. -/
 def SVal.ctorOp (c : Var) : SVal → Option Formula.VOp
   | .unit => some (.const c)
+  | .bool _ => none
   | s => s.asArg.map (.ctor c)
 
 /-- The condition and the value of `a :: b`. `none` if `a` is a boolean, `()` or a
@@ -465,8 +482,8 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
     return ⟨ge.steps ++ (gw.steps ++ vopSteps o m), .val (.tmp m), gw.store⟩
   -- the call of a function of `Γ`, one argument at a time. The formula doesn't know the
   -- store after a call, but for a function with global variables: the store after is the
-  -- numbered value `m + 1`, and the result the numbered value `m`. A result that is a value
-  -- is the numbered value `m`.
+  -- numbered value `m + 1`, and the result the numbered value `m`. A boolean result is the
+  -- numbered integer `m`, true if it isn't `0`. Another value is the numbered value `m`.
   | .app f a => do
     let gf ← gen locals fs σ n st f
     let ga ← gen locals fs σ (n + tmps gf.steps) gf.store a
@@ -480,12 +497,17 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
             .val (.tmp m), some (.tmp (m + 1))⟩
       else
       let args := c.outer.map .int ++ ts ++ [t]
-      if c.value then
+      match c.res with
+      | .int =>
+        some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) args),
+          .hyp (.app (2 * c.spec + 2) (args ++ [.int (.tmp m)]))]), .int (.tmp m), none⟩
+      | .bool =>
+        some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) args),
+          .hyp (.app (2 * c.spec + 2) (args ++ [.bool (.tmp m)]))]),
+          .bool (.not (.eq (.tmp m) (.lit 0))), none⟩
+      | .value =>
         some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) args),
           .hypV (.app (2 * c.spec + 2) (args ++ [.tmp m]))]), .val (.tmp m), none⟩
-      else
-      some ⟨gf.steps ++ (ga.steps ++ [.check (.app (2 * c.spec + 1) args),
-        .hyp (.app (2 * c.spec + 2) (args ++ [.int (.tmp m)]))]), .int (.tmp m), none⟩
     | .fn i c ts (k + 2), some t =>
       some ⟨gf.steps ++ ga.steps, .fn i c (ts ++ [t]) (k + 1), ga.store⟩
     | _, _ => none
@@ -499,7 +521,7 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
     -- `f` and its parameters are new names
     need ((findFun fs f).isNone && (σ.lookup f).isNone &&
       xs.all fun z => z != f && (findFun fs z).isNone)
-    let fs' := (f, some ⟨xs.length, j, os, false, false⟩) :: fs
+    let fs' := (f, some ⟨xs.length, j, os, false, .int⟩) :: fs
     let σx := (x, .int (.tmp n)) :: σ
     let gb ← (match b with
       | .lam .. => genFun locals fs' σx (n + 1) b
@@ -620,6 +642,18 @@ def CallLink (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
 def ValLink (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
   (∀ vs μ, P vs → sp.pre vs μ) ∧ (∀ vs μ v μ', P vs → sp.post vs μ v μ' → Q (vs ++ [v]))
 
+/-- `CallLink` for a function whose result is a boolean. -/
+def BoolLink (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
+  (∀ vs μ, P vs → sp.pre vs μ) ∧
+  (∀ vs μ v μ', P vs → sp.post vs μ v μ' → ∃ b, v = .bool b ∧ Q (vs ++ [.bool b]))
+
+/-- The link of a contract whose result is of the kind `k`. -/
+def ResKind.Link (k : ResKind) (P Q : List Value → Prop) (sp : FunSpec) : Prop :=
+  match k with
+  | .int => CallLink P Q sp
+  | .bool => BoolLink P Q sp
+  | .value => ValLink P Q sp
+
 /-- `CallLink`, and the body of the function can be checked against `P` and `Q`: the
     precondition gives integer arguments where `P` holds, and `Q` gives the
     postcondition. -/
@@ -652,9 +686,7 @@ def StLink (P : Store → List Value → Prop) (Q : Store → Store → List Val
 
 /-- The predicates of `c` in `ρ` say what the contract `sp` says. -/
 def Callable.Link (c : Callable) (ρ : Formula.Env) (sp : FunSpec) : Prop :=
-  if c.store then StLink (c.spre ρ) (c.spost ρ) sp
-  else if c.value then ValLink (c.pre ρ) (c.post ρ) sp
-  else CallLink (c.pre ρ) (c.post ρ) sp
+  if c.store then StLink (c.spre ρ) (c.spost ρ) sp else c.res.Link (c.pre ρ) (c.post ρ) sp
 
 /-- The names of `fs` are those of `Γ`. Each function that `fs` says can be called has
     its number of parameters and its closure in `ρ`, and its contract is the predicates
@@ -1414,15 +1446,50 @@ theorem listCond_sound {ρ : Formula.Env} {v : VTerm} {c : Formula} (h : listCon
   case nil => rfl
   case cons a b => rfl
 
+theorem boolArg_below {p : Formula} {t : Term} {k : Nat} (h : boolArg p = some t)
+    (hp : p.Below k) : t.Below k := by
+  unfold boolArg at h
+  split at h <;> simp only [reduceCtorEq, Option.some.injEq] at h <;> subst h
+  · trivial
+  · trivial
+  · simp only [Formula.Below] at hp
+    exact hp.1
+
+theorem boolArg_is {p : Formula} {t : Term} {ρ : Formula.Env} {b : Bool} (h : boolArg p = some t)
+    (hb : b = true ↔ p.denote ρ) : b = decide (t.denote ρ ≠ 0) := by
+  unfold boolArg at h
+  split at h
+  all_goals simp only [reduceCtorEq, Option.some.injEq] at h
+  all_goals subst h
+  all_goals cases b <;> simp_all [Formula.denote, Term.denote]
+
 theorem asArg_below {s : SVal} {t : VTerm} {k : Nat} (h : s.asArg = some t) (hs : s.Below k) :
     t.Below k := by
-  cases s <;> simp only [SVal.asArg, reduceCtorEq, Option.some.injEq] at h <;> subst h
-  all_goals exact hs
+  cases s with
+  | bool p =>
+    simp only [SVal.asArg, Option.map_eq_some_iff] at h
+    obtain ⟨u, hu, rfl⟩ := h
+    exact boolArg_below hu hs
+  | int _ | val _ | unit =>
+    simp only [SVal.asArg, Option.some.injEq] at h
+    subst h
+    exact hs
+  | fn _ _ _ _ | never => simp [SVal.asArg] at h
 
 theorem asArg_is {s : SVal} {t : VTerm} {ρ : Formula.Env} {v : Value} (h : s.asArg = some t)
     (hs : s.Is ρ v) : v = t.denote ρ := by
-  cases s <;> simp only [SVal.asArg, reduceCtorEq, Option.some.injEq] at h <;> subst h
-  all_goals exact hs
+  cases s with
+  | bool p =>
+    simp only [SVal.asArg, Option.map_eq_some_iff] at h
+    obtain ⟨u, hu, rfl⟩ := h
+    obtain ⟨b, rfl, hb⟩ := hs
+    simp only [VTerm.denote, Value.bool.injEq]
+    exact boolArg_is hu hb
+  | int _ | val _ | unit =>
+    simp only [SVal.asArg, Option.some.injEq] at h
+    subst h
+    exact hs
+  | fn _ _ _ _ | never => simp [SVal.asArg] at h
 
 theorem asArg_not_fn {s : SVal} {t : VTerm} (h : s.asArg = some t) :
     ∀ i c ts k, s ≠ .fn i c ts k := by
@@ -1629,7 +1696,7 @@ theorem intArg_ok {m : Nat} {s : SVal} (hs : s.Below m) :
       simp only [intArg, intSteps, tmps, SVal.Below, Term.Below]
       omega
     | int t => simpa [intArg, tmps, SVal.Below, VTerm.Below] using hs
-    | nil | cons a b | ref _ | unit => simpa [intArg, tmps] using hs
+    | nil | cons a b | ref _ | unit | bool _ => simpa [intArg, tmps] using hs
   | int _ | bool _ | unit | fn _ _ _ _ | never => simpa [intArg, tmps] using hs
 
 /-- The steps `intSteps m u`, where `u` stands for `v`: `v` is an integer `k`, and the
@@ -1670,7 +1737,7 @@ theorem intArg_sound {m : Nat} {s : SVal} {ρ : Formula.Env} {v : Value} {P : Fo
     | int t =>
       refine ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw, ?_⟩
       simpa [intArg, pushAll_nil, SVal.Is, VTerm.denote] using hv
-    | nil | cons a b | ref _ | unit =>
+    | nil | cons a b | ref _ | unit | bool _ =>
       exact ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw,
         by simpa [intArg, pushAll_nil] using hv⟩
   | int _ | bool _ | unit | fn _ _ _ _ | never =>
@@ -1758,10 +1825,10 @@ theorem gen_letrec {locals : List (Var × Nat × List Var)} {fs : List (Var × O
     ∃ j ys os gb ge, locals.lookup f = some (j, ys) ∧ outerInts σ ys = some os ∧
       findFun fs f = none ∧ σ.lookup f = none ∧
       (∀ z ∈ x :: (splitLams b).1, z ≠ f ∧ findFun fs z = none) ∧
-      gen locals ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, false⟩) :: fs)
+      gen locals ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, .int⟩) :: fs)
         (bindTmps (x :: (splitLams b).1) σ n) (n + (x :: (splitLams b).1).length)
         none (splitLams b).2 = some gb ∧
-      gen locals ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, false⟩) :: fs) σ n st e₂ =
+      gen locals ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, .int⟩) :: fs) σ n st e₂ =
         some ge ∧
       ge.val.isFn = false ∧
       g = ⟨.check (forallInts (x :: (splitLams b).1).length
@@ -2059,29 +2126,23 @@ theorem gen_ok {locals : List (Var × Nat × List Var)} :
     have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
     split at hg
     case h_1 c ts t hf ha =>
-      split at hg
-      case isTrue =>
-        simp only [Option.map_eq_some_iff] at hg
+      by_cases hstore : c.store
+      · simp only [hstore, ↓reduceIte, Option.map_eq_some_iff] at hg
         obtain ⟨s, _, rfl⟩ := hg
         simp only [tmps_append, tmps]
         show VTerm.Below _ (.tmp _)
         simp only [VTerm.Below]
         omega
-      case isFalse =>
-        split at hg
-        case isTrue =>
-          simp only [Option.some.injEq] at hg
-          subst hg
-          simp only [tmps_append, tmps]
-          show VTerm.Below _ (.tmp _)
-          simp only [VTerm.Below]
+      · simp only [hstore, Bool.false_eq_true, ↓reduceIte] at hg
+        cases hres : c.res <;> simp only [hres, Option.some.injEq] at hg <;> subst hg
+        · show Term.Below _ (.tmp _)
+          simp only [tmps_append, tmps, Term.Below]
           omega
-        case isFalse =>
-          simp only [Option.some.injEq] at hg
-          subst hg
-          simp only [tmps_append, tmps]
-          show Term.Below _ (.tmp _)
-          simp only [Term.Below]
+        · show Formula.Below _ (.not (.eq (.tmp _) (.lit 0)))
+          simp only [tmps_append, tmps, Formula.Below, Term.Below, and_true]
+          omega
+        · show VTerm.Below _ (.tmp _)
+          simp only [tmps_append, tmps, VTerm.Below]
           omega
     case h_2 i c ts k t hf ha =>
       simp only [Option.some.injEq] at hg
@@ -2351,17 +2412,16 @@ theorem gen_store_ok {locals : List (Var × Nat × List Var)} :
     have sf := gen_store_ok hgf hσ hst
     have sa := gen_store_ok hga (hσ.mono (Nat.le_add_right _ _)) sf
     split at hg
-    case h_1 =>
-      split at hg
-      case isTrue =>
-        simp only [Option.map_eq_some_iff] at hg
+    case h_1 c ts t hf ha =>
+      by_cases hstore : c.store
+      · simp only [hstore, ↓reduceIte, Option.map_eq_some_iff] at hg
         obtain ⟨s, _, rfl⟩ := hg
         simp only [tmps_append, tmps]
         show STerm.Below _ (.tmp _)
         simp only [STerm.Below]
         omega
-      case isFalse =>
-        split at hg <;> simp only [Option.some.injEq] at hg <;> subst hg <;> trivial
+      · simp only [hstore, Bool.false_eq_true, ↓reduceIte] at hg
+        cases hres : c.res <;> simp only [hres, Option.some.injEq] at hg <;> subst hg <;> trivial
     case h_2 =>
       simp only [Option.some.injEq] at hg
       subst hg
@@ -3075,8 +3135,9 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
     split at hg
     case h_1 c ts t hf ha =>
-      split at hg
-      case isTrue hstore =>
+      by_cases hstore : c.store
+      case pos =>
+        simp only [hstore, ↓reduceIte] at hg
         -- a function with global variables: the precondition on the store before the call,
         -- then the result and the store after, with the postcondition
         simp only [Option.map_eq_some_iff] at hg
@@ -3164,11 +3225,13 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
         simp only [wrap] at hP
         exact hK (nf ++ (na ++ [Slot.val v, Slot.store μ'])) _ μ'
           (by simp [tmps_append, tmps, hlf, hla]) hP (SVal.of_val hv3'.symm) hs3
-      case isFalse hstore =>
+      case neg =>
         -- the last argument: the precondition, then the result with the postcondition
-        split at hg
-        case isTrue hval =>
+        simp only [hstore, Bool.false_eq_true, ↓reduceIte] at hg
+        cases hres : c.res
+        case value =>
           -- a result that is a value: the numbered value `m`
+          simp only [hres] at hg
           simp only [Option.some.injEq] at hg
           subst hg
           rw [hf] at okf
@@ -3192,7 +3255,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
             rw [length_pushAll, hl1, hla]
           -- the contract of the function, where the argument is known
           rw [← Callable.link_pushAll na hob] at hlink
-          simp only [Callable.Link, hstore, hval, Bool.false_eq_true, ↓reduceIte] at hlink
+          simp only [Callable.Link, hstore, Bool.false_eq_true, ↓reduceIte, hres, ResKind.Link] at hlink
           obtain ⟨lpre, lpost⟩ := hlink
           -- the arguments
           have hts := map_vdenote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
@@ -3235,7 +3298,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
           simp only [Formula.Env.pushV, pushAll_append] at hP hv3
           exact hK (nf ++ na ++ [Slot.val v]) _ μ' (by simp [tmps_append, tmps, hlf, hla]) hP
             (SVal.of_val hv3.symm) trivial
-        case isFalse hval =>
+        case int =>
+          simp only [hres] at hg
           simp only [Option.some.injEq] at hg
           subst hg
           rw [hf] at okf
@@ -3259,7 +3323,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
             rw [length_pushAll, hl1, hla]
           -- the contract of the function, where the argument is known
           rw [← Callable.link_pushAll na hob] at hlink
-          simp only [Callable.Link, hstore, hval, Bool.false_eq_true, ↓reduceIte] at hlink
+          simp only [Callable.Link, hstore, Bool.false_eq_true, ↓reduceIte, hres, ResKind.Link] at hlink
           obtain ⟨lpre, lpost⟩ := hlink
           -- the arguments
           have hts := map_vdenote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
@@ -3304,6 +3368,79 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
             (SVal.of_val ?_) trivial
           show _ = Value.int (Term.denote _ (.tmp _))
           rw [htmp]
+        case bool =>
+          -- a boolean result: the numbered integer `m`, true if it isn't `0`
+          simp only [hres] at hg
+          simp only [Option.some.injEq] at hg
+          subst hg
+          rw [hf] at okf
+          have okt := asArg_below ha oka
+          simp only [wrap_append] at hw
+          simp only [wp]
+          have sf := gen_store_ok hgf hσ hsb
+          refine gen_sound hgf hfs hL hn hag hσ hsb hst hw fun nf cf μ₁ hlf hwf hcf hsf => ?_
+          rw [hf] at hcf
+          obtain ⟨g', hi, hfn, hleft, hargs, hob, hlink⟩ := hcf
+          have hl1 : (ρF.pushAll nf).tmps.length = n + tmps gf.steps := by
+            rw [length_pushAll, hn, hlf]
+          refine gen_sound hga (hfs.pushAll nf) (hL.pushAll nf) hl1
+            (hag.pushAll (by rw [hn]; exact hσ) nf)
+            (hσ.mono (Nat.le_add_right _ _)) sf hsf hwf
+            fun na ca μ₂ hla hwa hca hsa => ?_
+          obtain ⟨va, rfl, hva⟩ := SVal.of_not_fn hca (asArg_not_fn ha)
+          obtain rfl := asArg_is ha hva
+          have hl2 : ((ρF.pushAll nf).pushAll na).tmps.length =
+              n + tmps gf.steps + tmps ga.steps := by
+            rw [length_pushAll, hl1, hla]
+          -- the contract of the function, where the argument is known
+          rw [← Callable.link_pushAll na hob] at hlink
+          simp only [Callable.Link, hstore, Bool.false_eq_true, ↓reduceIte, hres, ResKind.Link] at hlink
+          obtain ⟨lpre, lpost⟩ := hlink
+          -- the arguments
+          have hts := map_vdenote_pushAll na (ρ := ρF.pushAll nf) (by rw [hl1]; exact okf)
+          have hvals : calleeArgs cf ++ [t.denote ((ρF.pushAll nf).pushAll na)] =
+              (ts ++ [t]).map (·.denote ((ρF.pushAll nf).pushAll na)) := by
+            rw [hargs, List.map_append, hts]
+            rfl
+          obtain ⟨hpre, hpost⟩ := hwa
+          have hpre' : c.pre ((ρF.pushAll nf).pushAll na)
+              ((ts ++ [t]).map (·.denote ((ρF.pushAll nf).pushAll na))) := by
+            simpa only [Callable.pre, Formula.denote, List.map_append, List.map_map,
+              Function.comp_def, VTerm.denote, List.append_assoc] using hpre
+          simp only [Callee.value]
+          refine step_last hfn hleft (by rw [hvals]; exact lpre _ μ₂ hpre') fun v μ' hv => ?_
+          rw [hvals] at hv
+          obtain ⟨b, rfl, hr⟩ := lpost _ μ₂ v μ' hpre' hv
+          -- the result is the numbered integer `r`, `1` if `b` and `0` if not
+          obtain ⟨r, rfl⟩ : ∃ r : Int, decide (r ≠ 0) = b := ⟨if b then 1 else 0, by cases b <;> decide⟩
+          have htmp := tmp_push ((ρF.pushAll nf).pushAll na) r
+          rw [hl2] at htmp
+          have hus : ∀ u ∈ c.outer.map .int ++ ts ++ [t],
+              u.Below ((ρF.pushAll nf).pushAll na).tmps.length := by
+            rw [hl2]
+            intro u hu
+            simp only [List.mem_append, List.mem_map, List.mem_singleton] at hu
+            rcases hu with (⟨w, hw, rfl⟩ | hu) | rfl
+            · rw [hl1] at hob
+              exact Term.Below.mono (by omega) (hob w hw)
+            · exact (okf u hu).mono (by omega)
+            · exact okt
+          have hts2 := map_vdenote_pushAll [.int r] (ρ := (ρF.pushAll nf).pushAll na) hus
+          have hP := hpost r (by
+            show Formula.Env.preds _ _ (List.map _ _)
+            rw [List.map_append]
+            simp only [Formula.Env.push] at hts2 htmp
+            simp only [Formula.Env.push, hts2, List.map_cons, List.map_nil, VTerm.denote, htmp]
+            simp only [Callable.post, List.map_append, List.map_map, Function.comp_def,
+              VTerm.denote, List.append_assoc] at hr ⊢
+            exact hr)
+          simp only [wrap] at hP
+          simp only [Formula.Env.push, pushAll_append] at hP htmp
+          refine hK (nf ++ na ++ [.int r]) _ μ' (by simp [tmps_append, tmps, hlf, hla]) hP
+            (SVal.of_val ⟨_, rfl, ?_⟩) trivial
+          simp only [Formula.denote, List.append_assoc] at htmp ⊢
+          rw [htmp]
+          simp [Term.denote]
     case h_2 i c ts k t hf ha =>
       -- an argument before the last one: the function waits for the next one
       simp only [Option.some.injEq] at hg
@@ -3349,7 +3486,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     intro G
     -- `f` can be called in `e₂` and in its body, with its contract
     have hfs' : FunsOk ((f, .clos [(f, x, b)] x b ρ) :: ρ) ρF (G :: Γ)
-        ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, false⟩) :: fs) := by
+        ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, .int⟩) :: fs) := by
       refine ⟨rfl, ⟨by simp [G], ?_, hob, hBL.1⟩, hfs.cons hff⟩
       simp [G, RecFun.clos, lams_splitLams]
     have hag' : Agree σ ((f, .clos [(f, x, b)] x b ρ) :: ρ) ρF := hag.cons_none hσf
@@ -3381,7 +3518,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
       (bindVals (x :: (splitLams b).1) ([va] ++ ws) ((f, .clos [(f, x, b)] x b ρ) :: ρ)) μ₁
     rw [hns]
     have hzs : ∀ z ∈ x :: (splitLams b).1,
-        findFun ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, false⟩) :: fs) z = none := by
+        findFun ((f, some ⟨(x :: (splitLams b).1).length, j, os, false, .int⟩) :: fs) z = none := by
       intro z hz
       obtain ⟨hzf, hzn⟩ := hxs z hz
       have hfz : (f == z) = false := by simpa using fun h => hzf h.symm
@@ -4009,17 +4146,16 @@ def params (xs ls : List Var) (bs : List Var := []) (gs : List (Var × Nat) := [
 structure IntSpec where
   pre : List Value → Prop
   post : List Value → Prop
-  /-- The result is a value, such as a record or `()`, not an integer. -/
-  value : Bool := false
+  /-- The kind of the result. -/
+  res : ResKind := .int
 
 /-- `s` says what the contract `sp` says: `s.pre` implies the precondition,
-    and the postcondition gives a result, an integer unless `s.value`, where `s.post` holds. -/
-def IntSpec.Link (s : IntSpec) (sp : FunSpec) : Prop :=
-  if s.value then ValLink s.pre s.post sp else CallLink s.pre s.post sp
+    and the postcondition gives a result of the kind `s.res`, where `s.post` holds. -/
+def IntSpec.Link (s : IntSpec) (sp : FunSpec) : Prop := s.res.Link s.pre s.post sp
 
-/-- For each contract of `specs`: its result is a value. -/
-def IntSpec.values (specs : List (Option IntSpec)) : List Bool :=
-  specs.map fun o => (o.map (·.value)).getD false
+/-- The kind of the result of each contract of `specs`. -/
+def IntSpec.results (specs : List (Option IntSpec)) : List ResKind :=
+  specs.map fun o => (o.map (·.res)).getD .int
 
 /-- Each function of `Γ` with a contract `some s` in `specs` has a `Link` to `s`. -/
 def SpecsOk : List RecFun → List (Option IntSpec) → Prop
@@ -4200,14 +4336,14 @@ theorem bodyEnv_pre_none {ρ : Diva.Env} {post : Value → Prop} {specs : List (
 
 /-- The functions of `Γ`, from the place `i` on, as `gen` reads them: the function at the
     place `i + k` has the contract `i + k` of `specs`, and reads no other name. `store`: the
-    functions read or write global variables. `vals[i + k]`: the result of the function `i + k`
-    is a value. -/
+    functions read or write global variables. `vals[i + k]`: the kind of the result of the
+    function `i + k`. -/
 def topFuns (i : Nat) (fs : List (Var × Option Nat)) (store : Bool := false)
-    (vals : List Bool := []) : List (Var × Option Callable) :=
+    (vals : List ResKind := []) : List (Var × Option Callable) :=
   match fs with
   | [] => []
   | (x, o) :: fs =>
-    (x, o.map fun k => { arity := k, spec := i, store, value := vals[i]?.getD false }) ::
+    (x, o.map fun k => { arity := k, spec := i, store, res := vals[i]?.getD .int }) ::
       topFuns (i + 1) fs store vals
 
 /-- The names of `fs` are those of `Γ`, and each function that `fs` says can be called
@@ -4246,20 +4382,20 @@ theorem funsOk_top {ρ : Diva.Env} {post : Value → Prop} {specs : List (Option
     {spost : Store → List Value → Prop} {Γb : List RecFun} :
     ∀ {Γ : List RecFun} {fs : List (Var × Option Nat)} {i : Nat}, NamesOk ρ Γ fs →
       SpecsOk Γ (specs.drop i) →
-        FunsOk ρ (bodyEnv ρ μ post specs spost Γb) Γ (topFuns i fs (vals := IntSpec.values specs))
+        FunsOk ρ (bodyEnv ρ μ post specs spost Γb) Γ (topFuns i fs (vals := IntSpec.results specs))
   | [], [], _, _, _ => trivial
   | [], _ :: _, _, h, _ | _ :: _, [], _, h, _ => h.elim
   | g :: Γ, (x, none) :: fs, i, ⟨hx, _, hfs⟩, hs =>
     ⟨hx, trivial, funsOk_top hfs hs.drop.2⟩
   | g :: Γ, (x, some k) :: fs, i, ⟨hx, ⟨hk, hl⟩, hfs⟩, hs => by
     refine ⟨hx, ⟨hk, hl, fun t ht => by simp at ht, ?_⟩, funsOk_top hfs hs.drop.2⟩
-    have hpre : ∀ v, ({ arity := k, spec := i, value := v } : Callable).pre
+    have hpre : ∀ v, ({ arity := k, spec := i, res := v } : Callable).pre
         (bodyEnv ρ μ post specs spost Γb) =
         (bodyEnv ρ μ post specs spost Γb).preds (2 * i + 1) := by
       intro v
       funext ns
       simp [Callable.pre]
-    have hpost : ∀ v, ({ arity := k, spec := i, value := v } : Callable).post
+    have hpost : ∀ v, ({ arity := k, spec := i, res := v } : Callable).post
         (bodyEnv ρ μ post specs spost Γb) =
         (bodyEnv ρ μ post specs spost Γb).preds (2 * i + 2) := by
       intro v
@@ -4271,18 +4407,18 @@ theorem funsOk_top {ρ : Diva.Env} {post : Value → Prop} {specs : List (Option
     | some o =>
       cases o with
       | some s =>
-        have hv : (IntSpec.values specs)[i]?.getD false = s.value := by
-          simp [IntSpec.values, hsi]
+        have hv : (IntSpec.results specs)[i]?.getD .int = s.res := by
+          simp [IntSpec.results, hsi]
         rw [hv, (bodyEnv_preds hsi).1, (bodyEnv_preds hsi).2]
         exact hs.drop.1 s hsi
       | none =>
         have hno : ∀ s, specs[i]? ≠ some (some s) := by simp [hsi]
-        split
+        cases (IntSpec.results specs)[i]?.getD .int
         all_goals exact ⟨fun _ _ hp => (bodyEnv_pre_none hno hp).elim,
           fun _ _ _ _ hp => (bodyEnv_pre_none hno hp).elim⟩
     | none =>
       have hno : ∀ s, specs[i]? ≠ some (some s) := by simp [hsi]
-      split
+      cases (IntSpec.results specs)[i]?.getD .int
       all_goals exact ⟨fun _ _ hp => (bodyEnv_pre_none hno hp).elim,
         fun _ _ _ _ hp => (bodyEnv_pre_none hno hp).elim⟩
 
@@ -4364,7 +4500,7 @@ theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : 
     {μ : Store} (xs ls bs : List Var) (post : Int → Prop)
     (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
     (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vcInt locals (topFuns 0 fs (vals := IntSpec.values specs))
+    (hf : simplify (vcInt locals (topFuns 0 fs (vals := IntSpec.results specs))
       (params xs ls bs) 0 e) = f)
     (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
     (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs)
@@ -4383,7 +4519,7 @@ theorem vc_body_unit {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {
     {μ : Store} (xs ls bs : List Var) (post : Prop)
     (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
     (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.values specs)) (params xs ls bs) 0 e
+    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.results specs)) (params xs ls bs) 0 e
       (fun _ => .app 0 [.int (.lit 0)])) = f)
     (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
     (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs)
@@ -4404,7 +4540,7 @@ theorem vc_body_bool {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {
     {μ : Store} (xs ls bs : List Var) (post : Bool → Prop)
     (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
     (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.values specs))
+    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.results specs))
       (params xs ls bs) 0 e boolPost) = f)
     (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
     (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs)
@@ -4441,7 +4577,7 @@ theorem vc_body_val {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {�
     {μ : Store} (xs ls bs : List Var) (post : Value → Prop)
     (fs : List (Var × Option Nat)) (specs : List (Option IntSpec))
     (locals : List (Var × Nat × List Var)) (f : Formula)
-    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.values specs))
+    (hf : simplify (vc locals (topFuns 0 fs (vals := IntSpec.results specs))
       (params xs ls bs) 0 e valPost) = f)
     (hx : xs.all (holdsInt ρ) = true) (hv : ls.all (holdsVal ρ) = true)
     (hb : bs.all (holdsBool ρ) = true) (hfs : NamesOk ρ Γ fs)
@@ -4517,7 +4653,7 @@ theorem vc_body_unit_st {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost
 /-- `vc` proves a top-level expression `e`, for any `K` that always holds. -/
 theorem vc_top {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : Diva.Env}
     {μ : Store} (fs : List (Var × Option Nat)) (specs : List (Option IntSpec)) (f : Formula)
-    (hf : simplify (vc [] (topFuns 0 fs (vals := IntSpec.values specs)) [] 0 e
+    (hf : simplify (vc [] (topFuns 0 fs (vals := IntSpec.results specs)) [] 0 e
       (fun _ => .tt)) = f)
     (hfs : NamesOk ρ Γ fs) (hs : SpecsOk Γ specs) (hK : ∀ c μ', K c μ')
     (h : f.denote (bodyEnv ρ μ (fun _ => True) specs)) : wp S Γ e K ρ μ := by

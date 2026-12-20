@@ -110,7 +110,7 @@ theorem twice₁₇_body : twice₁₇_fn.BodyOk loopContracts [twice₁₇_fn, 
 theorem twice₁₇_correct : twice₁₇_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₇_fn, height₅_fn, swap₁_fn]) (.cons (.cons (.cons .nil swap₁_body) height₅_body) twice₁₇_body) (by simp)
 
-/-- The contract of `height` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `height` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def height₅_ispec : Vc.IntSpec where
   pre := fun
     | [s₃] => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), s₃ = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (((0 ≤ s₃_0_1) ∧ (s₃_0_1 ≤ s₃_1_1)) ∧ (s₃_1_1 ≤ 100))
@@ -135,7 +135,7 @@ theorem height₅_link : height₅_ispec.Link height₅_fn.spec := by
       exact ⟨r, hv, _, _, _, _, h0, h⟩
     · exact hp.elim
 
-/-- The contract of `swap` on integers, lists and records, for the calls in the proofs by `vc`. -/
+/-- The contract of `swap` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def swap₁_ispec : Vc.IntSpec where
   pre := fun
     | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100)) ∧ (0 ≤ p₀_1)) ∧ (p₀_1 ≤ 100))
@@ -143,7 +143,7 @@ def swap₁_ispec : Vc.IntSpec where
   post := fun
     | [p₀, «%result₂»] => ∃ (p₀_0 : Int) (p₀_1 : Int) («%result₂_0» : Int) («%result₂_1» : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ «%result₂» = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0))
     | _ => False
-  value := true
+  res := .value
 
 /-- `swap₁_ispec` says what the contract of `swap` says. -/
 theorem swap₁_link : swap₁_ispec.Link swap₁_fn.spec := by
