@@ -41,7 +41,11 @@ inductive SVal where
   /-- The function `i` of `Γ`, known as `c`, after the arguments `ts`. It waits for `k`
       more. -/
   | fn (i : Nat) (c : Callable) (ts : List VTerm) (k : Nat)
+  /-- No value: the expression raises, which proved code never does. -/
+  | never
   deriving Repr, Inhabited
+-- TODO: raising can be intended behavior used for control flow, so a raised
+-- exception is not necessary an error, and should be supported in the future
 
 /-- `v` is the value that `s` stands for in `ρ`. -/
 def SVal.Is (ρ : Formula.Env) : SVal → Value → Prop
@@ -50,6 +54,7 @@ def SVal.Is (ρ : Formula.Env) : SVal → Value → Prop
   | .unit, v => v = .unit
   | .val t, v => v = t.denote ρ
   | .fn .., _ => False
+  | .never, _ => False
 
 /-- Each numbered integer of `s` is one of the first `k`. -/
 def SVal.Below (k : Nat) : SVal → Prop
@@ -58,6 +63,7 @@ def SVal.Below (k : Nat) : SVal → Prop
   | .unit => True
   | .val t => t.Below k
   | .fn _ _ ts _ => ∀ t ∈ ts, t.Below k
+  | .never => True
 
 /-- One layer of the formula of an expression, in the order of the run. `wrap` puts the
     layers around the formula of what comes after the expression. For example, the call
@@ -172,14 +178,19 @@ def SVal.asBool : SVal → Option Formula
 /-- The boolean that the numbered integer `m` stands for: it isn't `0`. -/
 def isTrue (m : Nat) : Formula := .not (.eq (.tmp m) (.lit 0))
 
+/-- `s` is a function. -/
+def SVal.isFn : SVal → Bool
+  | .fn .. => true
+  | _ => false
+
 /-- The value `s` of a `let`, as the numbered integer `m`, with its fact. A `unit`
-    needs no integer. A list keeps its term. `none` for a function. -/
+    needs no integer. A list keeps its term. `none` for a function or a `raise`. -/
 def nameVal (m : Nat) : SVal → Option (List Formula × SVal)
   | .int t => some ([.eq (.tmp m) t], .int (.tmp m))
   | .bool p => some ([.iff (isTrue m) p], .bool (isTrue m))
   | .unit => some ([], .unit)
   | .val t => some ([], .val t)
-  | .fn .. => none
+  | .fn .. | .never => none
 
 /-- The value of `if p then a else b`, as the numbered integer `m`, with its fact.
     `none` if the branches give values of different sorts. -/
@@ -190,6 +201,9 @@ def joinVal (m : Nat) (p : Formula) : SVal → SVal → Option (List Formula × 
     some ([.and (.imp p (.iff (isTrue m) a)) (.imp (.not p) (.iff (isTrue m) b))],
       .bool (isTrue m))
   | .unit, .unit => some ([], .unit)
+  -- a branch that raises has no value: the value is that of the other branch
+  | .never, b => if b.isFn then none else some ([], b)
+  | a, .never => if a.isFn then none else some ([], a)
   | _, _ => none
 
 /-- The store after an `if`: the store of its branches if they end with the same one. -/
@@ -257,11 +271,6 @@ def need (b : Bool) : Option Unit := if b then some () else none
 
 @[simp] theorem need_eq_some {b : Bool} {u : Unit} : need b = some u ↔ b = true := by
   cases b <;> simp [need]
-
-/-- `s` is a function. -/
-def SVal.isFn : SVal → Bool
-  | .fn .. => true
-  | _ => false
 
 mutual
 
@@ -333,6 +342,10 @@ def gen (locals : List (Var × Nat × List Var)) (fs : List (Var × Option Calla
       joinVal (n + tmps gc.steps + tmps gt.steps + tmps ge.steps) p gt.val ge.val
     return ⟨gc.steps ++ (gt.steps.map (guard p) ++ (ge.steps.map (guard (.not p)) ++ hyps hv)),
       v, joinStore gt.store ge.store⟩
+  -- `raise e`: proved code never raises, so the run must not get here
+  | .raise _ => some ⟨[.check .ff], .never, st⟩
+  -- `try e with x -> h`: `e` must not raise, so `h` never runs
+  | .tryw e _ _ => gen locals fs σ n st e
   | .assert c => do
     let gc ← gen locals fs σ n st c
     let p ← gc.val.asBool
@@ -659,6 +672,7 @@ theorem SVal.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {s : SVal}, s.Below k 
   | .unit, _ => trivial
   | .val _, h => VTerm.Below.mono hkl h
   | .fn .., h => fun t ht => (h t ht).mono hkl
+  | .never, _ => trivial
 
 /-- The terms `ts` keep their values when numbered integers come after. -/
 theorem map_denote_pushAll {ρ : Formula.Env} (ns : List Value) {ts : List Term}
@@ -684,6 +698,7 @@ theorem SVal.is_pushAll {ρ : Formula.Env} (ns : List Value) {v : Value} :
   | .unit, _ => Iff.rfl
   | .val _, h => by simp only [SVal.Is, VTerm.denote_pushAll ρ ns h]
   | .fn .., _ => Iff.rfl
+  | .never, _ => Iff.rfl
 
 /-- A value that `lookup` finds is in the list. -/
 theorem lookup_mem : ∀ {σ : List (Var × SVal)} {x : Var} {s : SVal},
@@ -768,13 +783,14 @@ theorem SVal.of_val {Γ : List RecFun} {ρ : Formula.Env} {v : Value} :
     ∀ {s : SVal}, s.Is ρ v → s.Of Γ ρ (.val v)
   | .int _, h | .bool _, h | .unit, h | .val _, h => ⟨v, rfl, h⟩
   | .fn .., h => h.elim
+  | .never, h => h.elim
 
 /-- What a value that isn't a function stands for. -/
 theorem SVal.of_not_fn {Γ : List RecFun} {ρ : Formula.Env} {c : Callee} {s : SVal}
     (h : s.Of Γ ρ c) (hs : ∀ i c ts k, s ≠ .fn i c ts k) : ∃ v, c = .val v ∧ s.Is ρ v := by
   cases s with
   | fn i c ts k => exact (hs i c ts k rfl).elim
-  | int _ | bool _ | unit | val _ => exact h
+  | int _ | bool _ | unit | val _ | never => exact h
 
 theorem binVal_not_fn {op : BinOp} {a b : SVal} {x : Formula × SVal}
     (h : binVal op a b = some x) : (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
@@ -788,9 +804,9 @@ theorem joinVal_not_fn {m : Nat} {p : Formula} {a b : SVal} {x : List Formula ×
     (h : joinVal m p a b = some x) : (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
   constructor
   · rintro i c ts k rfl
-    simp [joinVal] at h
+    cases b <;> simp [joinVal, SVal.isFn] at h
   · rintro i c ts k rfl
-    cases a <;> simp [joinVal] at h
+    cases a <;> simp [joinVal, SVal.isFn] at h
 
 theorem nameVal_not_fn {m : Nat} {s : SVal} {x : List Formula × SVal}
     (h : nameVal m s = some x) : ∀ i c ts k, s ≠ .fn i c ts k := by
@@ -1048,7 +1064,7 @@ theorem nameVal_ok {m : Nat} {s : SVal} {hx : List Formula} {sx : SVal}
     simp only [nameVal, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨trivial, hs⟩
-  | fn => simp [nameVal] at h
+  | fn | never => simp [nameVal] at h
 
 theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formula}
     {sx : SVal} {ns : List Int} (h : nameVal ρ.tmps.length s = some (hx, sx))
@@ -1098,7 +1114,7 @@ theorem nameVal_sound {ρ : Formula.Env} {s : SVal} {v : Value} {hx : List Formu
     cases ns with
     | nil => rw [List.map_nil, pushAll_nil]; exact hv
     | cons _ _ => exact hh.elim
-  | fn => exact hv.elim
+  | fn | never => exact hv.elim
 
 /-- The integer of one fact. -/
 theorem HypsHold.single {f : Formula} {ρ : Formula.Env} {ns : List Int}
@@ -1106,9 +1122,28 @@ theorem HypsHold.single {f : Formula} {ρ : Formula.Env} {ns : List Int}
   match ns, h with
   | [n], ⟨hf, _⟩ => exact ⟨n, rfl, hf⟩
 
+/-- `joinVal` when the first branch raises: the value of the second branch. -/
+theorem joinVal_never_left {m : Nat} {p : Formula} {b : SVal} {hv : List Formula} {v : SVal}
+    (h : joinVal m p .never b = some (hv, v)) : hv = [] ∧ v = b := by
+  cases b <;> simp [joinVal, SVal.isFn] at h <;> exact ⟨h.1, h.2.symm⟩
+
+/-- `joinVal` when the second branch raises: the value of the first branch. -/
+theorem joinVal_never_right {m : Nat} {p : Formula} {a : SVal} {hv : List Formula} {v : SVal}
+    (h : joinVal m p a .never = some (hv, v)) : hv = [] ∧ v = a := by
+  cases a <;> simp [joinVal, SVal.isFn] at h <;> exact ⟨h.1, h.2.symm⟩
+
 theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v : SVal}
     (h : joinVal m p a b = some (hv, v)) (hp : p.Below m) (ha : a.Below m) (hb : b.Below m) :
     HypsOk m hv ∧ v.Below (m + hv.length) := by
+  -- a branch that raises: the value of the other branch
+  by_cases hna : a = .never
+  · subst hna
+    obtain ⟨rfl, rfl⟩ := joinVal_never_left h
+    exact ⟨trivial, hb⟩
+  by_cases hnb : b = .never
+  · subst hnb
+    obtain ⟨rfl, rfl⟩ := joinVal_never_right h
+    exact ⟨trivial, ha⟩
   have hm : m < m + 1 := Nat.lt_succ_self m
   have hp' := hp.mono (Nat.le_succ m)
   cases a with
@@ -1127,6 +1162,7 @@ theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v :
         Formula.denote_pushAll _ ρ hp, Term.denote_pushAll ρ _ ha, Term.denote_pushAll ρ _ hb]
       by_cases hpd : p.denote ρ <;> simp [hpd, tmp_pushAll]
     | bool _ | unit | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
   | bool a =>
     cases b with
     | bool b =>
@@ -1145,6 +1181,7 @@ theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v :
       by_cases hpd : p.denote ρ <;> by_cases had : a.denote ρ <;> by_cases hbd : b.denote ρ <;>
         simp [hpd, had, hbd]
     | int _ | unit | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
   | unit =>
     cases b with
     | unit =>
@@ -1152,7 +1189,9 @@ theorem joinVal_ok {m : Nat} {p : Formula} {a b : SVal} {hv : List Formula} {v :
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨trivial, trivial⟩
     | int _ | bool _ | val _ | fn => simp [joinVal] at h
-  | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
+  | val _ | fn => cases b <;> simp [joinVal, SVal.isFn] at h <;> exact absurd rfl hnb
+  | never => exact absurd rfl hna
 
 theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List Formula}
     {s : SVal} {ns : List Int}
@@ -1161,6 +1200,23 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
     ∀ v, (p.denote ρ → a.Is ρ v → s.Is (ρ.pushAll (ns.map .int)) v) ∧
       (¬ p.denote ρ → b.Is ρ v → s.Is (ρ.pushAll (ns.map .int)) v) := by
   intro v
+  -- a branch that raises: the value of the other branch, and no integer is named
+  by_cases hna : a = .never
+  · subst hna
+    obtain ⟨rfl, rfl⟩ := joinVal_never_left h
+    cases ns with
+    | nil =>
+      rw [List.map_nil, pushAll_nil]
+      exact ⟨fun _ hva => (hva : False).elim, fun _ hvb => hvb⟩
+    | cons _ _ => exact hh.elim
+  by_cases hnb : b = .never
+  · subst hnb
+    obtain ⟨rfl, rfl⟩ := joinVal_never_right h
+    cases ns with
+    | nil =>
+      rw [List.map_nil, pushAll_nil]
+      exact ⟨fun _ hva => hva, fun _ hvb => (hvb : False).elim⟩
+    | cons _ _ => exact hh.elim
   cases a with
   | int a =>
     cases b with
@@ -1175,6 +1231,7 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       exact ⟨fun hpd hva => hva.trans (by rw [hf.1 hpd]),
         fun hpd hvb => hvb.trans (by rw [hf.2 hpd])⟩
     | bool _ | unit | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
   | bool a =>
     cases b with
     | bool b =>
@@ -1186,6 +1243,7 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       refine ⟨fun hpd ⟨x, hx, hxa⟩ => ⟨x, hx, hxa.trans (hf.1 hpd).symm⟩,
         fun hpd ⟨x, hx, hxb⟩ => ⟨x, hx, hxb.trans (hf.2 hpd).symm⟩⟩
     | int _ | unit | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
   | unit =>
     cases b with
     | unit =>
@@ -1195,7 +1253,9 @@ theorem joinVal_sound {ρ : Formula.Env} {p : Formula} {a b : SVal} {hv : List F
       | nil => rw [List.map_nil, pushAll_nil]; exact ⟨fun _ hv => hv, fun _ hv => hv⟩
       | cons _ _ => exact hh.elim
     | int _ | bool _ | val _ | fn => simp [joinVal] at h
-  | val _ | fn => simp [joinVal] at h
+    | never => exact absurd rfl hnb
+  | val _ | fn => cases b <;> simp [joinVal, SVal.isFn] at h <;> exact absurd rfl hnb
+  | never => exact absurd rfl hna
 
 theorem binVal_ok {k : Nat} {op : BinOp} {a b : SVal} {c : Formula} {v : SVal}
     (h : binVal op a b = some (c, v)) (ha : a.Below k) (hb : b.Below k) :
@@ -1216,7 +1276,7 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
       cases op <;> simp only [binVal, Option.some.injEq, Prod.mk.injEq] at h <;>
         obtain ⟨rfl, rfl⟩ := h <;> simp_all [SVal.Is, Formula.denote, Term.denote, BinOp.denote]
       all_goals omega
-    | bool _ | unit | val _ | fn => cases op <;> simp [binVal] at h
+    | bool _ | unit | val _ | fn | never => cases op <;> simp [binVal] at h
   | bool a =>
     cases b with
     | bool b =>
@@ -1233,7 +1293,7 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
         refine ⟨_, rfl, x != y, rfl, ?_⟩
         simp only [Formula.denote, ← hx, ← hy]
         cases x <;> cases y <;> decide
-    | int _ | unit | val _ | fn => cases op <;> simp [binVal] at h
+    | int _ | unit | val _ | fn | never => cases op <;> simp [binVal] at h
   | unit =>
     cases b with
     | unit =>
@@ -1241,9 +1301,9 @@ theorem binVal_sound {ρ : Formula.Env} {op : BinOp} {a b : SVal} {c : Formula} 
       subst ha hb
       cases op <;> simp only [binVal, reduceCtorEq, Option.some.injEq, Prod.mk.injEq] at h <;>
         obtain ⟨rfl, rfl⟩ := h <;> simp_all [SVal.Is, Formula.denote, BinOp.denote]
-    | int _ | bool _ | val _ | fn => cases op <;> simp [binVal] at h
+    | int _ | bool _ | val _ | fn | never => cases op <;> simp [binVal] at h
   | val _ => cases op <;> cases b <;> simp [binVal] at h
-  | fn => exact ha.elim
+  | fn | never => exact ha.elim
 
 /-! ### Lists -/
 
@@ -1341,7 +1401,7 @@ theorem ctorOp_below {c : Var} {s : SVal} {o : Formula.VOp} {k : Nat} (h : s.cto
     simp only [SVal.ctorOp, SVal.asArg, Option.map_some, Option.some.injEq] at h
     subst h
     exact hs
-  | bool _ | fn _ _ _ _ => simp [SVal.ctorOp, SVal.asArg] at h
+  | bool _ | fn _ _ _ _ | never => simp [SVal.ctorOp, SVal.asArg] at h
 
 /-- The operation `s.ctorOp c` gives `c` applied to the value of `s`. -/
 theorem ctorOp_denote {c : Var} {s : SVal} {o : Formula.VOp} {ρ : Formula.Env} {v : Value}
@@ -1359,7 +1419,7 @@ theorem ctorOp_denote {c : Var} {s : SVal} {o : Formula.VOp} {ρ : Formula.Env} 
     simp only [SVal.Is] at hv
     subst hv
     rfl
-  | bool _ | fn _ _ _ _ => simp [SVal.ctorOp, SVal.asArg] at h
+  | bool _ | fn _ _ _ _ | never => simp [SVal.ctorOp, SVal.asArg] at h
 
 theorem ctorOp_not_fn {c : Var} {s : SVal} {o : Formula.VOp} (h : s.ctorOp c = some o) :
     ∀ i c' ts k, s ≠ .fn i c' ts k := by
@@ -1371,7 +1431,7 @@ theorem asList_some {s : SVal} {v : VTerm} (h : s.asList = some v) : s = .val v 
   | val w =>
     simp only [SVal.asList, Option.some.injEq] at h
     rw [h]
-  | int _ | bool _ | unit | fn => simp [SVal.asList] at h
+  | int _ | bool _ | unit | fn | never => simp [SVal.asList] at h
 
 /-- The value term of the element `a` of a list. -/
 theorem consVal_head {a b : SVal} {x : Formula × SVal} (h : consVal a b = some x) :
@@ -1391,8 +1451,8 @@ theorem consVal_head {a b : SVal} {x : Formula × SVal} (h : consVal a b = some 
         simp only [consVal, SVal.asList, hc, Option.bind_eq_bind, Option.bind_some,
           Option.pure_def, Option.some.injEq] at h
         exact ⟨va, vb, c, rfl, hc, h.symm, .inr rfl⟩
-      | bool _ | unit | fn => simp [consVal] at h
-  | int _ | bool _ | unit | fn => cases a <;> simp [consVal, SVal.asList] at h
+      | bool _ | unit | fn | never => simp [consVal] at h
+  | int _ | bool _ | unit | fn | never => cases a <;> simp [consVal, SVal.asList] at h
 
 theorem consVal_not_fn {a b : SVal} {x : Formula × SVal} (h : consVal a b = some x) :
     (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
@@ -1438,7 +1498,7 @@ theorem lenVal_some {a : SVal} {x : Formula × SVal} (h : lenVal a = some x) :
       simp only [lenVal, SVal.asList, hc, Option.bind_eq_bind, Option.bind_some,
         Option.pure_def, Option.some.injEq] at h
       exact ⟨va, c, rfl, hc, h.symm⟩
-  | int _ | bool _ | unit | fn => simp [lenVal, SVal.asList] at h
+  | int _ | bool _ | unit | fn | never => simp [lenVal, SVal.asList] at h
 
 theorem lenVal_ok {k : Nat} {a : SVal} {c : Formula} {v : SVal}
     (h : lenVal a = some (c, v)) (ha : a.Below k) : c.Below k ∧ v.Below k := by
@@ -1475,7 +1535,7 @@ theorem intArg_ok {m : Nat} {s : SVal} (hs : s.Below m) :
       omega
     | int t => simpa [intArg, tmps, SVal.Below, VTerm.Below] using hs
     | nil | cons a b => simpa [intArg, tmps] using hs
-  | int _ | bool _ | unit | fn _ _ _ _ => simpa [intArg, tmps] using hs
+  | int _ | bool _ | unit | fn _ _ _ _ | never => simpa [intArg, tmps] using hs
 
 /-- The steps `intSteps m u`, where `u` stands for `v`: `v` is an integer `k`, and the
     numbered integer `m` is `k`. -/
@@ -1518,7 +1578,7 @@ theorem intArg_sound {m : Nat} {s : SVal} {ρ : Formula.Env} {v : Value} {P : Fo
     | nil | cons a b =>
       exact ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw,
         by simpa [intArg, pushAll_nil] using hv⟩
-  | int _ | bool _ | unit | fn _ _ _ _ =>
+  | int _ | bool _ | unit | fn _ _ _ _ | never =>
     exact ⟨[], rfl, by simpa [intArg, wrap, pushAll_nil] using hw,
       by simpa [intArg, pushAll_nil] using hv⟩
 
@@ -1606,7 +1666,7 @@ theorem asBool_some {s : SVal} {p : Formula} (h : s.asBool = some p) : s = .bool
   | bool q =>
     simp only [SVal.asBool, Option.some.injEq] at h
     rw [h]
-  | int _ | unit | val _ | fn => simp [SVal.asBool] at h
+  | int _ | unit | val _ | fn | never => simp [SVal.asBool] at h
 
 /-! ### Stores -/
 
@@ -1960,7 +2020,7 @@ theorem gen_ok {locals : List (Var × Nat × List Var)} :
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
     obtain ⟨gl, -, l, -, rfl⟩ := hg
-    simp only [tmps_append, tmps, vopSteps, SVal.Below, VTerm.Below]
+    simp only [tmps_append, tmps, SVal.Below, VTerm.Below]
     omega
   | .field e i, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -1975,8 +2035,14 @@ theorem gen_ok {locals : List (Var × Nat × List Var)} :
     simp only [tmps_append, tmps, vopSteps, SVal.Below, VTerm.Below]
     omega
   | .lam .., _, _, _, _, _, hg, _
-  | .letand .., _, _, _, _, _, hg, _
-  | .raise .., _, _, _, _, _, hg, _ | .tryw .., _, _, _, _, _, hg, _ => by simp [gen] at hg
+  | .letand .., _, _, _, _, _, hg, _ => by simp [gen] at hg
+  | .raise _, _, _, _, _, _, hg, _ => by
+    simp only [gen, Option.some.injEq] at hg
+    subst hg
+    trivial
+  | .tryw e _ _, _, _, _, _, _, hg, hσ => by
+    simp only [gen] at hg
+    exact gen_ok hg hσ
 
 /-- The store that `gen` gives reads only the numbered values before it. -/
 theorem gen_store_ok {locals : List (Var × Nat × List Var)} :
@@ -2179,7 +2245,7 @@ theorem gen_store_ok {locals : List (Var × Nat × List Var)} :
     rw [genList_eq] at hgl
     have := sizeOf_ofList es
     have sl := gen_store_ok hgl hσ hst
-    simp only [tmps_append, tmps, vopSteps]
+    simp only [tmps_append, tmps]
     exact sl.mono (by omega)
   | .field e i, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -2197,8 +2263,14 @@ theorem gen_store_ok {locals : List (Var × Nat × List Var)} :
     simp only [tmps_append, tmps, vopSteps]
     exact sw.mono (by omega)
   | .lam .., _, _, _, _, _, hg, _, _
-  | .letand .., _, _, _, _, _, hg, _, _
-  | .raise .., _, _, _, _, _, hg, _, _ | .tryw .., _, _, _, _, _, hg, _, _ => by simp [gen] at hg
+  | .letand .., _, _, _, _, _, hg, _, _ => by simp [gen] at hg
+  | .raise _, _, _, n, _, _, hg, _, hst => by
+    simp only [gen, Option.some.injEq] at hg
+    subst hg
+    simpa [tmps] using hst
+  | .tryw e _ _, _, _, _, _, _, hg, hσ, hst => by
+    simp only [gen] at hg
+    exact gen_store_ok hg hσ hst
 termination_by e => sizeOf e
 decreasing_by
   all_goals simp_wf
@@ -2973,6 +3045,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     case unit => rw [hv] at hp; exact hp.elim
     case val => rw [hv] at hp; exact hp.elim
     case fn => rw [hv] at hp; exact hp.elim
+    case never => rw [hv] at hp; exact hp.elim
   | .ref _ e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
@@ -3430,9 +3503,17 @@ theorem gen_sound {S : Contracts} {locals : List (Var × Nat × List Var)} :
     exact hK _ (.val r) μ₂ (by simp [tmps_append, tmps, vopSteps, hle, hlw]) hP (SVal.of_val hv)
       (StoreIs.more (by rw [hl2]; exact sw) hsw)
   | .lam .., Γ, fs, _, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _, _, _
-  | .letand .., Γ, fs, _, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _, _, _
-  | .raise .., Γ, fs, _, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _, _, _
-  | .tryw .., Γ, fs, _, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => by simp [gen] at hg
+  | .letand .., Γ, fs, _, _, _, _, hg, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => by
+    simp [gen] at hg
+  -- the step `check ff` doesn't hold, so the run never gets to `raise`
+  | .raise _, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
+    simp only [gen, Option.some.injEq] at hg
+    subst hg
+    simp [wrap, Formula.denote] at hw
+  | .tryw e _ _, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
+    simp only [gen] at hg
+    simp only [wp]
+    exact gen_sound hg hfs hL hn hag hσ hsb hst hw hK
 termination_by e => sizeOf e
 decreasing_by
   all_goals simp_wf
@@ -3760,5 +3841,6 @@ theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : 
   case val => exact hq.elim
   case unit => exact hq.elim
   case fn => exact hq.elim
+  case never => exact hq.elim
 
 end Diva.Vc

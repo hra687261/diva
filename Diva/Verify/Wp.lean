@@ -213,6 +213,9 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   -- the call of what `fn` gives, on what `a` gives (`Callee.step`)
   | Γ, .app fn a, K, ρ, μ =>
     wp S Γ fn (fun cf μ₁ => wp S Γ a (fun ca μ₂ => cf.step ca.value K μ₂) ρ μ₁) ρ μ
+  -- `try e with x -> h`: `e` must not raise, so `h` never runs. `raise` is `False`: proved
+  -- code never raises.
+  | Γ, .tryw e _ _, K, ρ, μ => wp S Γ e K ρ μ
   | _, _, _, _, _ => False
 
 /-- `wpBody` for a body `fun y -> b`: for every `y`, the proof obligation of `b`. The arguments
@@ -783,6 +786,17 @@ theorem wp_sound {S : Contracts} {ρ : Env} {μ : Store} {e : Expr} {r : Outcome
     cases re
     obtain ⟨_, rv, _⟩ := ihv Γ _ hv hvv
     cases rv
+  | tryOk _ ihe =>
+    intro Γ K hv hw
+    exact ihe Γ K hv hw
+  | tryCatch _ _ ihe _ =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ K hv hw
+    cases re
+  | tryErr _ _ ihe =>
+    intro Γ K hv hw
+    obtain ⟨_, re, _⟩ := ihe Γ K hv hw
+    cases re
   | _ =>
     intro Γ K _ hw
     simp [wp] at hw

@@ -129,7 +129,7 @@ example (S : Contracts) (k : Int) (μ : Store) :
     | unit =>
       obtain ⟨v, rfl, hv⟩ := hc
       exact hv
-    | int _ | bool _ | val _ | fn _ _ _ _ => exact hq.elim
+    | int _ | bool _ | val _ | fn _ _ _ _ | never => exact hq.elim
 
 /-! ## The store -/
 
@@ -193,3 +193,16 @@ example : simplify (vc [] [] σx 0 (.setField (.record [.var vx, .int 1]) 1 (.in
       (fun _ => .tt)) =
     .allVal (.vgives (.record xOne) (.tmp 0)) (.vok (.setField 1 (.tmp 0) (.int (.lit 2)))) :=
   rfl
+
+/-! ## Exceptions -/
+
+local notation "vE" => (⟨3, "E"⟩ : Var)
+
+-- `if x < 0 then raise E else x`, simplified: proved code never raises, so `x < 0` must not
+-- hold.
+example : simplify (vc [] [] σx 0
+      (.ite (.binop .lt (.var vx) (.int 0)) (.raise (.ctor vE .unit)) (.var vx)) intPost) =
+    .and (.not (.lt (.var vx) (.lit 0))) (.app 0 [.int (.var vx)]) := rfl
+
+-- `try x with y -> 0`: the body must not raise, so the handler is left out.
+example : vc [] [] σx 0 (.tryw (.var vx) vy (.int 0)) intPost = .app 0 [.int (.var vx)] := rfl

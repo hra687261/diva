@@ -1,0 +1,36 @@
+$ diva ocaml run raise_prove.ml
+nothing to run: the program has no top-level expression (`let () = ...` or `;; e`)
+[exit 1]
+
+$ diva ocaml analyze raise_prove.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt raise_prove.ml
+(let wrong = (fun x -> (if (x < 0) then (raise Failure) else x)) in wrong)
+[exit 0]
+
+$ diva ocaml hints raise_prove.ml
+x#0 : ⊥
+x#5 : ⊥
+x#11 : ⊥
+[exit 0]
+
+$ diva ocaml cert --check raise_prove.ml
+[diva] running Lean on raise_prove.lean
+wrote raise_prove.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean raise_prove.ml
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`wrong` may fail, or break a `requires` or a loop invariant
+prove.lean:104:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ a ≤ -1
+where
+ a := x₁₁
+[exit 1]
+
