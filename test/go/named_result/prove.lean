@@ -171,7 +171,7 @@ theorem pick₂₅_body : pick₂₅_fn.BodyOk loopContracts [pick₂₅_fn, tri
     (fun _ _ ⟨«%result₂₆», hres, h⟩ => .intro b₂₂_b (.intro «%result₂₆» (⟨rfl, hres, h⟩)))
   kernel_show (let b₂₂ : Int := (if b₂₂_b then 1 else 0); (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (1 : Int)) → (∀ t2 : Int, (((¬ (b₂₂ = (0 : Int))) → (t2 = (2 : Int))) ∧ ((¬ (¬ (b₂₂ = (0 : Int)))) → (t2 = t1))) → (∃ («%result₂₆» : Int), (Value.int t2) = .int «%result₂₆» ∧ (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2)))))))
   all_goals cases b₂₂_b
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `pick` meets its contract: every call of `pick` on arguments that satisfy
@@ -217,7 +217,7 @@ theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, 
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₃₀», hres, h⟩ => .intro «%result₃₀» (⟨rfl, hres, h⟩))
   kernel_show ((∀ t0 : Int, ((¬ (t0 = (0 : Int))) ↔ False) → (((¬ (t0 = (0 : Int))) → (∃ («%result₃₀» : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool «%result₃₀» ∧ (¬ («%result₃₀» = true)))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → (∃ («%result₃₀» : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool «%result₃₀» ∧ (¬ («%result₃₀» = true)))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `never` meets its contract: every call of `never` on arguments that satisfy

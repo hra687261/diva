@@ -97,7 +97,7 @@ theorem twice_equiv₁₂_body : twice_equiv₁₂_fn.BodyOk .none [twice_equiv�
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₁, hres, h⟩ => .intro x₀ (.intro r₁₁ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∀ t1 : Int, (t1 = x₀) → (∀ t2 : Int, (t2 = (t1 + t1)) → ((((-4611686018427387904 : Int) ≤ t2) ∧ (t2 ≤ (4611686018427387903 : Int))) ∧ (((t0 = t2) → (∃ (r₁₁ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₁₁ ∧ (r₁₁ = true))) ∧ ((¬ (t0 = t2)) → (∃ (r₁₁ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₁₁ ∧ (r₁₁ = true))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `twice_equiv` meets its contract: every call of `twice_equiv` on arguments that satisfy

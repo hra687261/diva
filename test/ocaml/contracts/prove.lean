@@ -47,7 +47,7 @@ theorem both₂_body : both₂_fn.BodyOk .none [both₂_fn] := by
   kernel_show (let a₀ : Int := (if a₀_b then 1 else 0); let b₁ : Int := (if b₁_b then 1 else 0); ((((¬ (a₀ = (0 : Int))) ∧ (¬ (b₁ = (0 : Int)))) → (∃ (r₃ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₃ ∧ ((r₃ = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))) ∧ ((¬ ((¬ (a₀ = (0 : Int))) ∧ (¬ (b₁ = (0 : Int))))) → (∃ (r₃ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₃ ∧ ((r₃ = true) ↔ ((a₀_b = true) ∧ (b₁_b = true)))))))
   all_goals cases a₀_b
   all_goals cases b₁_b
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `both` meets its contract: every call of `both` on arguments that satisfy
@@ -139,7 +139,7 @@ theorem has_two₁₅_body : has_two₁₅_fn.BodyOk .none [has_two₁₅_fn, le
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₆, hres, h⟩ => .intro l₁₀ (.intro r₁₆ (⟨rfl, hl, hres, h⟩)))
   kernel_show (((Value.isProperList l₁₀ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₀ = Value.nil)) → (l₁₀ = (Value.cons t0 t1))) → (((¬ (l₁₀ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₀ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → ((((¬ (l₁₀ = Value.nil)) ∧ (¬ (t1 = Value.nil))) → (∃ (r₁₆ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₁₆ ∧ ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2)))) ∧ ((¬ ((¬ (l₁₀ = Value.nil)) ∧ (¬ (t1 = Value.nil)))) → (∃ (r₁₆ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₁₆ ∧ ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `has_two` meets its contract: every call of `has_two` on arguments that satisfy

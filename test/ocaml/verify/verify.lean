@@ -138,7 +138,7 @@ theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, dist₇_gives, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₃, hres, h⟩ => .intro a₉ (.intro b₁₀ (.intro d₁₁ (.intro r₁₃ (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show (((dist₇_spec.pre [(Value.int a₉), (Value.int b₁₀)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dist₇_spec.post [(Value.int a₉), (Value.int b₁₀)] (μ) (Value.int t0) (t1)) → (((t0 ≤ d₁₁) → (∃ (r₁₃ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))) ∧ ((¬ (t0 ≤ d₁₁)) → (∃ (r₁₃ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, dist₇_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dist₇_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy

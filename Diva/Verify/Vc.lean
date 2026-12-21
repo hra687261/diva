@@ -114,8 +114,8 @@ def tmps : List Step → Nat
 structure Gen where
   steps : List Step
   val : SVal
-  /-- The store after, or `none` if the formula doesn't know it. -/
-  store : Option STerm
+  /-- The store after. -/
+  store : STerm
   deriving Repr, Inhabited
 
 /-- The condition and the value of `op` on `a` and `b`. `none` if the operands have
@@ -281,12 +281,9 @@ def joinVal (m : Nat) (p : Formula) : SVal → SVal → Option (List Formula × 
 /-- The store after an `if` or a `match` on `p`, and its steps, where the numbered entries go up to `k`:
     the store of the branches if they end with the same one. Else the numbered store `k`,
     which is the store of the branch that runs. -/
-def joinSt (k : Nat) (p : Formula) : Option STerm → Option STerm → List Step × Option STerm
-  | some a, some b =>
-    if a = b then ([], some a)
-    else ([.hypS (.and (.imp p (.seq (.tmp k) a)) (.imp (.not p) (.seq (.tmp k) b)))],
-      some (.tmp k))
-  | _, _ => ([], none)
+def joinSt (k : Nat) (p : Formula) (a b : STerm) : List Step × STerm :=
+  if a = b then ([], a)
+  else ([.hypS (.and (.imp p (.seq (.tmp k) a)) (.imp (.not p) (.seq (.tmp k) b)))], .tmp k)
 
 /-- The value of `if p then a else b`, its facts and its steps: `joinVal`, else for two
     values of different sorts, such as a value and `()`, the numbered value `m`, which is
@@ -310,6 +307,20 @@ def guard (q : Formula) : Step → Step
 
 /-- A step for each fact of `hs`. -/
 def hyps (hs : List Formula) : List Step := hs.map .hyp
+
+/-- The steps after the two branches of a test on `p`, where the numbered entries go up to
+    `k`, then the value and the store after these steps. `a` and `b` are the values of the
+    branches, `sa` and `sb` their stores. If one branch gives an integer and the other a
+    value, the value is an integer (`intArgIf`). Then `joinValSt` names the value of the
+    branch that runs, and `joinSt` its store. -/
+def joinBranches (k : Nat) (p : Formula) (a b : SVal) (sa sb : STerm) :
+    Option (List Step × SVal × STerm) := do
+  let ia := intArgIf (a.mixed b) k a
+  let ib := intArgIf (a.mixed b) (k + tmps ia.1) b
+  let (hv, v, jv) ← joinValSt (k + tmps ia.1 + tmps ib.1) p ia.2 ib.2
+  let js := joinSt (k + tmps ia.1 + tmps ib.1 + hv.length + tmps jv) p sa sb
+  return (ia.1.map (guard p) ++ (ib.1.map (guard (.not p)) ++ (hyps hv ++ (jv ++ js.1))), v,
+    js.2)
 
 /-- The place of `x` in `fs`, with what `fs` gives for it. -/
 def findFun : List (Var × Option Callable) → Var → Option (Nat × Option Callable)
@@ -358,11 +369,10 @@ def forallParams : List ParamKind → Formula → Formula
 
 /-- The postcondition `2 * j + 2` of a local function that reads the store: from the store
     `s` to the store `st` at the end, on the arguments `ts`, then the result `v`. -/
-def stResPost (j : Nat) (s : STerm) (ts : List VTerm) : Option STerm → SVal → Formula
-  | some s', v => match v.asArg with
-    | some t => .appS (2 * j + 2) [s, s'] (ts ++ [t])
-    | none => .ff
-  | none, _ => .ff
+def stResPost (j : Nat) (s : STerm) (ts : List VTerm) (s' : STerm) (v : SVal) : Formula :=
+  match v.asArg with
+  | some t => .appS (2 * j + 2) [s, s'] (ts ++ [t])
+  | none => .ff
 
 /-- A function defined by `let rec`, such as a loop, as `vc` sees it. -/
 structure LocalFn where
@@ -409,9 +419,9 @@ mutual
     with what a call needs if `e` can call it. `σ` gives the value of each name in scope.
     The numbered integers of `e` start at `n`. `locals` gives the contract of each function
     defined by `let rec`: its place in the contracts, and the names that it reads. `st` is
-    the store before `e`, or `none` if the formula doesn't know it, as after a call. -/
+    the store before `e`. -/
 def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
-    (σ : List (Var × SVal)) (n : Nat) (st : Option STerm) : Expr → Option Gen
+    (σ : List (Var × SVal)) (n : Nat) (st : STerm) : Expr → Option Gen
   | .int k => some ⟨[], .int (.lit k), st⟩
   | .bool b => some ⟨[], .bool (if b then .tt else .ff), st⟩
   | .unit => some ⟨[], .unit, st⟩
@@ -452,11 +462,10 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     let k := m + tmps ga.steps
     let gb ← gen locals fs ((xs, .val (.tmp (k + 1))) :: (x, .val (.tmp k)) :: σ) (k + 2)
       gs.store b
-    let (hv, w) ← joinVal (k + 2 + tmps gb.steps) p ga.val gb.val
+    let (js, w, s') ← joinBranches (k + 2 + tmps gb.steps) p ga.val gb.val ga.store gb.store
     let split := [.hypV .tt, .hypV (.veq v (.cons (.tmp k) (.tmp (k + 1))))]
-    let js := joinSt (k + 2 + tmps gb.steps + hv.length) p ga.store gb.store
     return ⟨gs.steps ++ (.check cl :: (ga.steps.map (guard p) ++
-      ((split ++ gb.steps).map (guard (.not p)) ++ (hyps hv ++ js.1)))), w, js.2⟩
+      ((split ++ gb.steps).map (guard (.not p)) ++ js))), w, s'⟩
   | .letin x a b =>
     -- the name of a function of `Γ` stays the name of that function
     if (findFun fs x).isSome then none else do
@@ -470,15 +479,9 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     let p ← gc.val.asBool
     let gt ← gen locals fs σ (n + tmps gc.steps) gc.store t
     let ge ← gen locals fs σ (n + tmps gc.steps + tmps gt.steps) gc.store e
-    -- a branch that gives an integer and one that gives a value: the value is an integer
-    let k := n + tmps gc.steps + tmps gt.steps + tmps ge.steps
-    let it := intArgIf (gt.val.mixed ge.val) k gt.val
-    let ie := intArgIf (gt.val.mixed ge.val) (k + tmps it.1) ge.val
-    let (hv, v, jv) ← joinValSt (k + tmps it.1 + tmps ie.1) p it.2 ie.2
-    let js := joinSt (k + tmps it.1 + tmps ie.1 + hv.length + tmps jv) p gt.store ge.store
-    return ⟨gc.steps ++ (gt.steps.map (guard p) ++ (ge.steps.map (guard (.not p)) ++
-      (it.1.map (guard p) ++ (ie.1.map (guard (.not p)) ++ (hyps hv ++ (jv ++ js.1)))))),
-      v, js.2⟩
+    let (js, v, s) ← joinBranches (n + tmps gc.steps + tmps gt.steps + tmps ge.steps) p gt.val
+      ge.val gt.store ge.store
+    return ⟨gc.steps ++ (gt.steps.map (guard p) ++ (ge.steps.map (guard (.not p)) ++ js)), v, s⟩
   -- `raise e`: proved code never raises, so the run must not get here
   | .raise _ => some ⟨[.check .ff], .never, st⟩
   -- `try e with x -> h`: `e` must not raise, so `h` never runs
@@ -490,56 +493,56 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
   -- `ref e`: the new reference is a numbered value
   | .ref _ e => do
     let ge ← gen locals fs σ n st e
-    let s ← ge.store
+    let s := ge.store
     let o := .ref (← ge.val.asArg)
     let m := n + tmps ge.steps
-    return ⟨ge.steps ++ opSteps s o m, .val (.tmp m), some (.after s o)⟩
+    return ⟨ge.steps ++ opSteps s o m, .val (.tmp m), .after s o⟩
   -- `!r`: the value in the cell is a numbered value
   | .deref r => do
     let gr ← gen locals fs σ n st r
-    let s ← gr.store
+    let s := gr.store
     let o := .deref (← gr.val.asList)
     let m := n + tmps gr.steps
-    return ⟨gr.steps ++ opSteps s o m, .val (.tmp m), some s⟩
+    return ⟨gr.steps ++ opSteps s o m, .val (.tmp m), s⟩
   -- `r := e`: the cell of `r` holds the value of `e` in the store after
   | .assign r e => do
     let gr ← gen locals fs σ n st r
     let ge ← gen locals fs σ (n + tmps gr.steps) gr.store e
-    let s ← ge.store
+    let s := ge.store
     let o := .assign (← gr.val.asList) (← ge.val.asArg)
-    return ⟨gr.steps ++ (ge.steps ++ [.check (.ok s o)]), .unit, some (.after s o)⟩
+    return ⟨gr.steps ++ (ge.steps ++ [.check (.ok s o)]), .unit, .after s o⟩
   -- `Array.make k e`: the new array is a numbered value
   | .alloc _ k e => do
     let gk ← gen locals fs σ n st k
     let ge ← gen locals fs σ (n + tmps gk.steps) gk.store e
-    let s ← ge.store
+    let s := ge.store
     let o := .alloc (← gk.val.asArg) (← ge.val.asArg)
     let m := n + tmps gk.steps + tmps ge.steps
-    return ⟨gk.steps ++ (ge.steps ++ opSteps s o m), .val (.tmp m), some (.after s o)⟩
+    return ⟨gk.steps ++ (ge.steps ++ opSteps s o m), .val (.tmp m), .after s o⟩
   -- `a.(i)`: the element is a numbered value
   | .get a i => do
     let ga ← gen locals fs σ n st a
     let gi ← gen locals fs σ (n + tmps ga.steps) ga.store i
-    let s ← gi.store
+    let s := gi.store
     let o := .get (← ga.val.asList) (← gi.val.asArg)
     let m := n + tmps ga.steps + tmps gi.steps
-    return ⟨ga.steps ++ (gi.steps ++ opSteps s o m), .val (.tmp m), some s⟩
+    return ⟨ga.steps ++ (gi.steps ++ opSteps s o m), .val (.tmp m), s⟩
   -- `a.(i) <- e`: the element `i` of `a` holds the value of `e` in the store after
   | .set a i e => do
     let ga ← gen locals fs σ n st a
     let gi ← gen locals fs σ (n + tmps ga.steps) ga.store i
     let ge ← gen locals fs σ (n + tmps ga.steps + tmps gi.steps) gi.store e
-    let s ← ge.store
+    let s := ge.store
     let o := .set (← ga.val.asList) (← gi.val.asArg) (← ge.val.asArg)
     return ⟨ga.steps ++ (gi.steps ++ (ge.steps ++ [.check (.ok s o)])), .unit,
-      some (.after s o)⟩
+      .after s o⟩
   -- `Array.length a`: the length is a numbered value
   | .len a => do
     let ga ← gen locals fs σ n st a
-    let s ← ga.store
+    let s := ga.store
     let o := .len (← ga.val.asList)
     let m := n + tmps ga.steps
-    return ⟨ga.steps ++ opSteps s o m, .val (.tmp m), some s⟩
+    return ⟨ga.steps ++ opSteps s o m, .val (.tmp m), s⟩
   -- `C e`: the value is a numbered value
   | .ctor c e => do
     let ge ← gen locals fs σ n st e
@@ -556,11 +559,11 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     let k := n + tmps gs.steps
     let gh ← gen locals fs ((x, .val (.tmp k)) :: σ) (k + 1) gs.store hit
     let gm ← gen locals fs σ (k + 1 + tmps gh.steps) gs.store miss
-    let (hv, w) ← joinVal (k + 1 + tmps gh.steps + tmps gm.steps) p gh.val gm.val
+    let (js, w, s') ← joinBranches (k + 1 + tmps gh.steps + tmps gm.steps) p gh.val gm.val
+      gh.store gm.store
     let split := [.hypV (.vgives (.payload c v) (.tmp k))]
-    let js := joinSt (k + 1 + tmps gh.steps + tmps gm.steps + hv.length) p gh.store gm.store
     return ⟨gs.steps ++ (.check (.isCtor v) :: ((split ++ gh.steps).map (guard p) ++
-      (gm.steps.map (guard (.not p)) ++ (hyps hv ++ js.1)))), w, js.2⟩
+      (gm.steps.map (guard (.not p)) ++ js))), w, s'⟩
   -- `{e₀; ...; eₙ}`: the record of the elements of the list `Expr.ofList [e₀, ..., eₙ]`
   | .record es => do
     let gl ← genList locals fs σ n st es
@@ -589,11 +592,11 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     let m := n + tmps gf.steps + tmps ga.steps
     match gf.val, ga.val.asArg with
     | .fn _ c ts 1, some t =>
-      ga.store.map fun s =>
-        ⟨gf.steps ++ (ga.steps ++ [.check (.appS (2 * c.spec + 1) [s] (c.outer.map .int ++ ts ++ [t])),
-          c.res.step, .hypS (.appS (2 * c.spec + 2) [s, .tmp (m + 1)]
+      some ⟨gf.steps ++ (ga.steps ++
+          [.check (.appS (2 * c.spec + 1) [ga.store] (c.outer.map .int ++ ts ++ [t])),
+          c.res.step, .hypS (.appS (2 * c.spec + 2) [ga.store, .tmp (m + 1)]
             (c.outer.map .int ++ ts ++ [t, c.res.term m]))]),
-          c.res.sval m, some (.tmp (m + 1))⟩
+          c.res.sval m, .tmp (m + 1)⟩
     | .fn i c ts (k + 2), some t =>
       some ⟨gf.steps ++ ga.steps, .fn i c (ts ++ [t]) (k + 1), ga.store⟩
     | _, _ => none
@@ -613,8 +616,8 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     let p := n + 1
     let σx := (x, (l.kinds.headD .int).sval p) :: σ
     let gb ← (match b with
-      | .lam .. => genFun locals fs' σx (p + 1) l.kinds.tail (some (.tmp n)) b
-      | _ => gen locals fs' σx (p + 1) (some (.tmp n)) b)
+      | .lam .. => genFun locals fs' σx (p + 1) l.kinds.tail (.tmp n) b
+      | _ => gen locals fs' σx (p + 1) (.tmp n) b)
     let ge ← gen locals fs' σ n st e₂
     need !ge.val.isFn
     return ⟨.check (l.bodyCheck n (os.map .int ++ paramArgs p l.kinds) gb) :: ge.steps, ge.val,
@@ -625,7 +628,7 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
     `e` are the numbered entries from `n` on, of the kinds `ks`. The body starts from the
     store `st`. -/
 def genFun (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
-    (σ : List (Var × SVal)) (n : Nat) (ks : List ParamKind) (st : Option STerm) :
+    (σ : List (Var × SVal)) (n : Nat) (ks : List ParamKind) (st : STerm) :
     Expr → Option Gen
   | .lam y e =>
     match e with
@@ -636,7 +639,7 @@ def genFun (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
 /-- The steps and the value of the list `Expr.ofList es`, as `gen` of `::` gives them
     (`genList_eq`). -/
 def genList (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
-    (σ : List (Var × SVal)) (n : Nat) (st : Option STerm) : List Expr → Option Gen
+    (σ : List (Var × SVal)) (n : Nat) (st : STerm) : List Expr → Option Gen
   | [] => some ⟨[], .val .nil, st⟩
   | a :: as => do
     let ga ← gen locals fs σ n st a
@@ -648,29 +651,26 @@ end
 
 /-- `genList` gives `gen` of the list `Expr.ofList es`. -/
 theorem genList_eq {locals : List (Var × LocalFn)} {fs : List (Var × Option Callable)}
-    {σ : List (Var × SVal)} : ∀ {n : Nat} {st : Option STerm} {es : List Expr},
+    {σ : List (Var × SVal)} : ∀ {n : Nat} {st : STerm} {es : List Expr},
       genList locals fs σ n st es = gen locals fs σ n st (Expr.ofList es)
   | _, _, [] => by simp [genList, gen]
   | _, _, a :: as => by simp only [genList, gen, Expr.ofList, genList_eq]
 
 /-- The proof obligation of `e` for the postcondition `Q`: `e` runs without failure, and `Q`
-    holds for the store at the end (`none` if it is unknown) and the value of `e`. `ff` if
+    holds for the store at the end and the value of `e`. `ff` if
     `gen` doesn't cover `e`. `e` starts in the store `STerm.init`. If `int`, a result that is a
     value, such as `!r`, is checked to be an integer and named as one. -/
 def vc (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
-    (σ : List (Var × SVal)) (n : Nat) (e : Expr) (Q : Option STerm → SVal → Formula)
+    (σ : List (Var × SVal)) (n : Nat) (e : Expr) (Q : STerm → SVal → Formula)
     (int : Bool := false) : Formula :=
-  match gen locals fs σ n (some .init) e with
+  match gen locals fs σ n .init e with
   | some g =>
     wrap (g.steps ++ (intArgIf int (n + tmps g.steps) g.val).1)
       (Q g.store (intArgIf int (n + tmps g.steps) g.val).2)
   | none => .ff
 
-/-- The postcondition, the predicate `0` of `spreds`, on the store `st` and the values `ts`.
-    `ff` if `st` is unknown. -/
-def stPost (ts : List VTerm) : Option STerm → Formula
-  | some s => .appS 0 [s] ts
-  | none => .ff
+/-- The postcondition, the predicate `0` of `spreds`, on the store `s` and the values `ts`. -/
+def stPost (ts : List VTerm) (s : STerm) : Formula := .appS 0 [s] ts
 
 /-! ## Soundness -/
 
@@ -1899,7 +1899,7 @@ def bindVals : List Var → List Value → Diva.Env → Diva.Env
 /-- `genFun` gives the steps of the body after the parameters. -/
 theorem genFun_lam {locals : List (Var × LocalFn)} {fs : List (Var × Option Callable)} :
     ∀ (e : Expr) (y : Var) (σ : List (Var × SVal)) (n : Nat) (ks : List ParamKind)
-      (st : Option STerm),
+      (st : STerm),
       genFun locals fs σ n ks st (.lam y e) =
         gen locals fs (bindParams (y :: (splitLams e).1) ks σ n)
           (n + (y :: (splitLams e).1).length) st (splitLams e).2
@@ -1922,7 +1922,7 @@ theorem genFun_lam {locals : List (Var × LocalFn)} {fs : List (Var × Option Ca
 /-- What `gen` gives for the body `b` of a function defined by `let rec` with the first
     parameter `x`: the steps of the body after all the parameters. -/
 theorem genBody_eq {locals : List (Var × LocalFn)} {fs : List (Var × Option Callable)}
-    (σ : List (Var × SVal)) (n : Nat) (ks : List ParamKind) (st : Option STerm) (x : Var)
+    (σ : List (Var × SVal)) (n : Nat) (ks : List ParamKind) (st : STerm) (x : Var)
     (b : Expr) :
     (match b with
       | .lam .. => genFun locals fs ((x, (ks.headD .int).sval n) :: σ) (n + 1) ks.tail st b
@@ -1939,7 +1939,7 @@ theorem genBody_eq {locals : List (Var × LocalFn)} {fs : List (Var × Option Ca
 /-- What `gen` gives for `let rec f x = b in e₂`: the check of the body after all the
     parameters, then the steps of `e₂`. -/
 theorem gen_letrec {locals : List (Var × LocalFn)} {fs : List (Var × Option Callable)}
-    {σ : List (Var × SVal)} {n : Nat} {st : Option STerm} {f x : Var} {b e₂ : Expr} {g : Gen}
+    {σ : List (Var × SVal)} {n : Nat} {st : STerm} {f x : Var} {b e₂ : Expr} {g : Gen}
     (h : gen locals fs σ n st (.letrec f x b e₂) = some g) :
     ∃ l os gb ge, locals.lookup f = some l ∧ outerInts σ l.outer = some os ∧
       findFun fs f = none ∧ σ.lookup f = none ∧
@@ -1947,7 +1947,7 @@ theorem gen_letrec {locals : List (Var × LocalFn)} {fs : List (Var × Option Ca
       l.kinds.length = (x :: (splitLams b).1).length ∧
       gen locals ((f, some (l.callable (x :: (splitLams b).1).length os)) :: fs)
         (bindParams (x :: (splitLams b).1) l.kinds σ (n + 1))
-        (n + 1 + (x :: (splitLams b).1).length) (some (.tmp n)) (splitLams b).2 =
+        (n + 1 + (x :: (splitLams b).1).length) (.tmp n) (splitLams b).2 =
         some gb ∧
       gen locals ((f, some (l.callable (x :: (splitLams b).1).length os)) :: fs)
         σ n st e₂ = some ge ∧
@@ -1957,7 +1957,7 @@ theorem gen_letrec {locals : List (Var × LocalFn)} {fs : List (Var × Option Ca
   simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, need_eq_some, Option.pure_def,
     Option.some.injEq] at h
   obtain ⟨l, hj, os, hos, _, hc, _, hks, gb, hgb, ge, hge, _, hfn, rfl⟩ := h
-  rw [genBody_eq σ (n + 1) l.kinds (some (.tmp n)) x b] at hgb
+  rw [genBody_eq σ (n + 1) l.kinds (.tmp n) x b] at hgb
   simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, List.all_eq_true, bne_iff_ne,
     ne_eq] at hc
   obtain ⟨⟨hf, hσf⟩, hxs⟩ := hc
@@ -2001,35 +2001,26 @@ theorem asCond_is {s : SVal} {p : Formula} {ρ : Formula.Env} {v : Value}
 
 /-! ### Stores -/
 
-/-- Each numbered value of the store `st`, if the formula knows it, is one of the first
-    `k`. -/
-def StoreBelow (k : Nat) : Option STerm → Prop
-  | some s => s.Below k
-  | none => True
+/-- Each numbered value of the store `s` is one of the first `k`. -/
+def StoreBelow (k : Nat) (s : STerm) : Prop := s.Below k
 
-theorem StoreBelow.mono {k l : Nat} (hkl : k ≤ l) : ∀ {st : Option STerm},
-    StoreBelow k st → StoreBelow l st
-  | some _, h => STerm.Below.mono hkl h
-  | none, _ => trivial
+theorem StoreBelow.mono {k l : Nat} (hkl : k ≤ l) {st : STerm} (h : StoreBelow k st) :
+    StoreBelow l st :=
+  STerm.Below.mono hkl h
 
-/-- `μ` is the store `st` in `ρ`, if the formula knows `st`. -/
-def StoreIs (ρ : Formula.Env) : Option STerm → Store → Prop
-  | some s, μ => s.denote ρ = μ
-  | none, _ => True
+/-- `μ` is the store `st` in `ρ`. -/
+def StoreIs (ρ : Formula.Env) (st : STerm) (μ : Store) : Prop := st.denote ρ = μ
 
 /-- `StoreIs` stays true when numbered values come after. -/
-theorem StoreIs.pushAll {ρ : Formula.Env} (ns : List Slot) {μ : Store} :
-    ∀ {st : Option STerm}, StoreBelow ρ.tmps.length st → StoreIs ρ st μ →
-      StoreIs (ρ.pushAll ns) st μ
-  | some s, hb, h => by
-    show s.denote (ρ.pushAll ns) = μ
-    rw [STerm.denote_pushAll ρ ns hb]
-    exact h
-  | none, _, _ => trivial
+theorem StoreIs.pushAll {ρ : Formula.Env} (ns : List Slot) {μ : Store} {st : STerm}
+    (hb : StoreBelow ρ.tmps.length st) (h : StoreIs ρ st μ) : StoreIs (ρ.pushAll ns) st μ := by
+  show st.denote (ρ.pushAll ns) = μ
+  rw [STerm.denote_pushAll ρ ns hb]
+  exact h
 
 /-- `StoreIs` after the numbered values `ns`, then after `ns ++ ms`. -/
 theorem StoreIs.more {ρ : Formula.Env} {ns ms : List Slot} {μ : Store}
-    {st : Option STerm} (hb : StoreBelow (ρ.pushAll ns).tmps.length st)
+    {st : STerm} (hb : StoreBelow (ρ.pushAll ns).tmps.length st)
     (h : StoreIs (ρ.pushAll ns) st μ) : StoreIs (ρ.pushAll (ns ++ ms)) st μ := by
   rw [← pushAll_append]
   exact StoreIs.pushAll ms hb h
@@ -2038,10 +2029,10 @@ theorem StoreIs.more {ρ : Formula.Env} {ns ms : List Slot} {μ : Store}
     `o` gives a value `w` in `μ`, and `P` holds with `w` as the numbered value `m`. -/
 theorem opSteps_val {ρ : Formula.Env} {s : STerm} {o : Formula.Op} {m : Nat} {μ : Store}
     {P : Formula} (hm : ρ.tmps.length = m) (hs : s.Below m) (ho : o.Below m)
-    (hμ : StoreIs ρ (some s) μ) (h : (wrap (opSteps s o m) P).denote ρ) :
+    (hμ : StoreIs ρ s μ) (h : (wrap (opSteps s o m) P).denote ρ) :
     ∃ w, (o.denote ρ μ).1 = .ok w ∧ P.denote (ρ.pushAll [w]) ∧
-      (SVal.val (.tmp m)).Is (ρ.pushAll [w]) w ∧ StoreIs (ρ.pushAll [w]) (some s) μ ∧
-      StoreIs (ρ.pushAll [w]) (some (.after s o)) (o.denote ρ μ).2 := by
+      (SVal.val (.tmp m)).Is (ρ.pushAll [w]) w ∧ StoreIs (ρ.pushAll [w]) s μ ∧
+      StoreIs (ρ.pushAll [w]) (.after s o) (o.denote ρ μ).2 := by
   subst hm
   have hμ' : s.denote ρ = μ := hμ
   simp only [opSteps, wrap] at h
@@ -2063,10 +2054,10 @@ theorem opSteps_val {ρ : Formula.Env} {s : STerm} {o : Formula.Op} {m : Nat} {�
 
 /-- The check `ok s o`, where `s` is the store `μ`: `o` gives a value in `μ`, and `P` holds. -/
 theorem check_ok {ρ : Formula.Env} {s : STerm} {o : Formula.Op} {μ : Store} {P : Formula}
-    (hμ : StoreIs ρ (some s) μ)
+    (hμ : StoreIs ρ s μ)
     (h : (wrap [.check (.ok s o)] P).denote ρ) :
     ∃ w, (o.denote ρ μ).1 = .ok w ∧ P.denote ρ ∧
-      StoreIs ρ (some (.after s o)) (o.denote ρ μ).2 := by
+      StoreIs ρ (.after s o) (o.denote ρ μ).2 := by
   have hμ' : s.denote ρ = μ := hμ
   simp only [wrap] at h
   obtain ⟨hok, hP⟩ := h
@@ -2100,77 +2091,41 @@ theorem sizeOf_ofList (es : List Expr) : sizeOf (Expr.ofList es) = sizeOf es := 
   | nil => rfl
   | cons a as ih => simp only [Expr.ofList, Expr.cons.sizeOf_spec, List.cons.sizeOf_spec, ih]
 
-theorem joinSt_below {k : Nat} {p : Formula} {a b : Option STerm} (ha : StoreBelow k a) :
+theorem joinSt_below {k : Nat} {p : Formula} {a b : STerm} (ha : StoreBelow k a) :
     StoreBelow (k + tmps (joinSt k p a b).1) (joinSt k p a b).2 := by
-  match a, b with
-  | some a, some b =>
-    by_cases hab : a = b
-    · simp only [joinSt, hab, ↓reduceIte]
-      exact hab ▸ ha
-    · simp only [joinSt, hab, ↓reduceIte]
-      show k < k + (0 + 1)
-      omega
-  | some _, none | none, _ => trivial
+  by_cases hab : a = b
+  · simp only [joinSt, hab, ↓reduceIte]
+    exact hab ▸ ha
+  · simp only [joinSt, hab, ↓reduceIte]
+    show k < k + (0 + 1)
+    omega
 
 /-- After the steps of `joinSt`, its store is the store of the branch that runs. -/
-theorem joinSt_sound {ρ : Formula.Env} {k : Nat} {p P : Formula} {a b : Option STerm}
+theorem joinSt_sound {ρ : Formula.Env} {k : Nat} {p P : Formula} {a b : STerm}
     {μ : Store} (hl : ρ.tmps.length = k) (hp : p.Below k) (ha : StoreBelow k a)
     (hb : StoreBelow k b) (hs : p.denote ρ ∧ StoreIs ρ a μ ∨ ¬ p.denote ρ ∧ StoreIs ρ b μ)
     (h : (wrap (joinSt k p a b).1 P).denote ρ) :
     ∃ ns, ns.length = tmps (joinSt k p a b).1 ∧ P.denote (ρ.pushAll ns) ∧
       StoreIs (ρ.pushAll ns) (joinSt k p a b).2 μ := by
-  match a, b with
-  | some a, some b =>
-    by_cases hab : a = b
-    · subst hab
-      simp only [joinSt, ↓reduceIte] at h ⊢
-      refine ⟨[], rfl, by rw [pushAll_nil]; exact h, ?_⟩
-      rw [pushAll_nil]
-      cases hs with
-      | inl hs => exact hs.2
-      | inr hs => exact hs.2
-    · subst hl
-      simp only [joinSt, hab, ↓reduceIte, wrap, Formula.denote, Formula.Env.pushS] at h ⊢
-      -- the new store is `μ`
-      have hμ : (STerm.tmp ρ.tmps.length).denote (ρ.pushAll [.store μ]) = μ := by
-        simp [STerm.denote, Formula.Env.pushAll]
-      refine ⟨[.store μ], rfl, h μ ?_, hμ⟩
-      rw [hμ, Formula.denote_pushAll [.store μ] ρ hp, STerm.denote_pushAll ρ [.store μ] ha,
-        STerm.denote_pushAll ρ [.store μ] hb]
-      cases hs with
-      | inl hs => exact ⟨fun _ => hs.2.symm, fun hn => absurd hs.1 hn⟩
-      | inr hs => exact ⟨fun hy => absurd hy hs.1, fun _ => hs.2.symm⟩
-  | some _, none | none, _ => exact ⟨[], rfl, by rw [pushAll_nil]; exact h, trivial⟩
-
-/-- The end of a `match` on `p`: the facts `hv` of its value `w`, then the store of `joinSt`.
-    `w` is `r` and the store is that of the branch that runs. -/
-theorem hypsJoin_sound {ρ : Formula.Env} {k : Nat} {hv : List Formula} {p P : Formula}
-    {a b : Option STerm} {μ' : Store} {w : SVal} {r : Value} (hl : ρ.tmps.length = k)
-    (hok : HypsOk k hv) (hp : p.Below k) (ha : StoreBelow k a) (hb : StoreBelow k b)
-    (hwb : w.Below (k + hv.length))
-    (h : (wrap (hyps hv) (wrap (joinSt (k + hv.length) p a b).1 P)).denote ρ)
-    (hs : p.denote ρ ∧ StoreIs ρ a μ' ∨ ¬ p.denote ρ ∧ StoreIs ρ b μ')
-    (hr : ∀ nv, HypsHold hv ρ nv → w.Is (ρ.pushAll (nv.map .int)) r) :
-    ∃ ns, ns.length = hv.length + tmps (joinSt (k + hv.length) p a b).1 ∧
-      P.denote (ρ.pushAll ns) ∧ w.Is (ρ.pushAll ns) r ∧
-      StoreIs (ρ.pushAll ns) (joinSt (k + hv.length) p a b).2 μ' := by
-  obtain ⟨nv, hnv⟩ := hok.hold hl
-  have hP := wrap_hyps h hnv
-  have hl2 : (ρ.pushAll (nv.map .int)).tmps.length = k + hv.length := by
-    rw [length_pushAll, hl, List.length_map, hnv.length]
-  have hp2 : p.denote (ρ.pushAll (nv.map .int)) ↔ p.denote ρ :=
-    Formula.denote_pushAll _ _ (by rw [hl]; exact hp)
-  -- the store of the branch that runs, after the integers `nv`
-  have hs2 : p.denote (ρ.pushAll (nv.map .int)) ∧ StoreIs (ρ.pushAll (nv.map .int)) a μ' ∨
-      ¬ p.denote (ρ.pushAll (nv.map .int)) ∧ StoreIs (ρ.pushAll (nv.map .int)) b μ' := by
+  by_cases hab : a = b
+  · subst hab
+    simp only [joinSt, ↓reduceIte] at h ⊢
+    refine ⟨[], rfl, by rw [pushAll_nil]; exact h, ?_⟩
+    rw [pushAll_nil]
     cases hs with
-    | inl hs => exact .inl ⟨hp2.mpr hs.1, StoreIs.pushAll _ (by rw [hl]; exact ha) hs.2⟩
-    | inr hs => exact .inr ⟨fun h' => hs.1 (hp2.mp h'), StoreIs.pushAll _ (by rw [hl]; exact hb) hs.2⟩
-  obtain ⟨nj, hlj, hPj, hsj⟩ := joinSt_sound hl2 (hp.mono (by omega)) (ha.mono (by omega))
-    (hb.mono (by omega)) hs2 hP
-  have hrj := (SVal.is_pushAll nj (by rw [hl2]; exact hwb)).mpr (hr nv hnv)
-  rw [pushAll_append] at hPj hrj hsj
-  exact ⟨nv.map .int ++ nj, by simp [hnv.length, hlj], hPj, hrj, hsj⟩
+    | inl hs => exact hs.2
+    | inr hs => exact hs.2
+  · subst hl
+    simp only [joinSt, hab, ↓reduceIte, wrap, Formula.denote, Formula.Env.pushS] at h ⊢
+    -- the new store is `μ`
+    have hμ : (STerm.tmp ρ.tmps.length).denote (ρ.pushAll [.store μ]) = μ := by
+      simp [STerm.denote, Formula.Env.pushAll]
+    refine ⟨[.store μ], rfl, h μ ?_, hμ⟩
+    rw [hμ, Formula.denote_pushAll [.store μ] ρ hp, STerm.denote_pushAll ρ [.store μ] ha,
+      STerm.denote_pushAll ρ [.store μ] hb]
+    cases hs with
+    | inl hs => exact ⟨fun _ => hs.2.symm, fun hn => absurd hs.1 hn⟩
+    | inr hs => exact ⟨fun hy => absurd hy hs.1, fun _ => hs.2.symm⟩
 
 theorem joinValSt_not_fn {m : Nat} {p : Formula} {a b : SVal}
     {x : List Formula × SVal × List Step} (h : joinValSt m p a b = some x) :
@@ -2237,6 +2192,159 @@ theorem joinValSt_sound {ρ : Formula.Env} {p P : Formula} {a b s : SVal} {hv : 
     | inl h => exact ⟨fun _ => asArg_is hta h.2, fun hn => absurd h.1 hn⟩
     | inr h => exact ⟨fun hy => absurd hy h.1, fun _ => asArg_is htb h.2⟩
 
+theorem joinBranches_not_fn {k : Nat} {p : Formula} {a b : SVal} {sa sb : STerm}
+    {x : List Step × SVal × STerm} (h : joinBranches k p a b sa sb = some x) :
+    (∀ i c ts k, a ≠ .fn i c ts k) ∧ ∀ i c ts k, b ≠ .fn i c ts k := by
+  simp only [joinBranches, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
+  obtain ⟨_, hj, _⟩ := h
+  obtain ⟨ha, hb⟩ := joinValSt_not_fn hj
+  exact ⟨intArgIf_not_fn ha, intArgIf_not_fn hb⟩
+
+/-- The value after `joinBranches` reads only the numbered entries before it. -/
+theorem joinBranches_ok {k : Nat} {p : Formula} {a b s : SVal} {sa sb st : STerm}
+    {js : List Step} (h : joinBranches k p a b sa sb = some (js, s, st)) (hp : p.Below k)
+    (ha : a.Below k) (hb : b.Below k) : s.Below (k + tmps js) := by
+  simp only [joinBranches, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨⟨hv, w, jv⟩, hj, rfl, rfl, rfl⟩ := h
+  have hia := intArgIf_ok (c := a.mixed b) ha
+  have hib := intArgIf_ok (c := a.mixed b) (m := k + tmps (intArgIf (a.mixed b) k a).1)
+    (hb.mono (by omega))
+  obtain ⟨_, hw⟩ := joinValSt_ok hj (hp.mono (by omega)) (hia.mono (by omega)) hib
+  simp only [tmps_append, tmps_guard, tmps_hyps]
+  exact hw.mono (by omega)
+
+/-- The store after `joinBranches` reads only the numbered entries before it. -/
+theorem joinBranches_store_ok {k : Nat} {p : Formula} {a b s : SVal}
+    {sa sb st : STerm} {js : List Step} (h : joinBranches k p a b sa sb = some (js, s, st))
+    (hsa : StoreBelow k sa) : StoreBelow (k + tmps js) st := by
+  simp only [joinBranches, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨⟨hv, w, jv⟩, hj, rfl, rfl, rfl⟩ := h
+  simp only [tmps_append, tmps_guard, tmps_hyps]
+  refine StoreBelow.mono ?_ (joinSt_below (hsa.mono ?_))
+  · omega
+  · omega
+
+/-- The `intArgIf` steps of two branches on `p`: those of the branch that runs give its
+    value, and those of the other branch don't run. -/
+theorem intArgs_sound {ρ : Formula.Env} {c : Bool} {p P : Formula} {a b : SVal} {v : Value}
+    (hp : p.Below ρ.tmps.length) (ha : a.Below ρ.tmps.length) (hb : b.Below ρ.tmps.length)
+    (hab : p.denote ρ ∧ a.Is ρ v ∨ ¬ p.denote ρ ∧ b.Is ρ v)
+    (hw : (wrap ((intArgIf c ρ.tmps.length a).1.map (guard p) ++
+      (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).1.map
+        (guard (.not p))) P).denote ρ) :
+    ∃ ns, ns.length = tmps (intArgIf c ρ.tmps.length a).1 +
+        tmps (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).1 ∧
+      P.denote (ρ.pushAll ns) ∧
+      (p.denote ρ ∧ (intArgIf c ρ.tmps.length a).2.Is (ρ.pushAll ns) v ∨
+        ¬ p.denote ρ ∧
+          (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).2.Is
+            (ρ.pushAll ns) v) := by
+  rw [wrap_append] at hw
+  have hia := intArgIf_ok (c := c) ha
+  cases hab with
+  | inl hab =>
+    obtain ⟨hpd, hav⟩ := hab
+    obtain ⟨n1, hl1, hw1, hv1⟩ := intArgIf_sound rfl ha hav (wrap_guard_true hp hpd hw)
+    have hl : (ρ.pushAll n1).tmps.length = ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1 := by
+      rw [length_pushAll, hl1]
+    -- the steps of the other branch don't run
+    have hnp : ¬ (Formula.not p).denote (ρ.pushAll n1) := fun h =>
+      h ((Formula.denote_pushAll n1 ρ hp).mpr hpd)
+    obtain ⟨n2, hl2, hP⟩ := wrap_guard_false
+      (show (Formula.not p).Below _ by rw [hl]; exact hp.mono (by omega)) hnp hw1
+    have hv2 := (SVal.is_pushAll n2 (by rw [hl]; exact hia)).mpr hv1
+    rw [pushAll_append] at hP hv2
+    exact ⟨n1 ++ n2, by simp [hl1, hl2], hP, .inl ⟨hpd, hv2⟩⟩
+  | inr hab =>
+    obtain ⟨hpd, hbv⟩ := hab
+    -- the steps of the other branch don't run
+    obtain ⟨n1, hl1, hw1⟩ := wrap_guard_false hp hpd hw
+    have hl : (ρ.pushAll n1).tmps.length = ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1 := by
+      rw [length_pushAll, hl1]
+    have hnp : (Formula.not p).denote (ρ.pushAll n1) := fun h =>
+      hpd ((Formula.denote_pushAll n1 ρ hp).mp h)
+    have hw2 := wrap_guard_true
+      (show (Formula.not p).Below _ by rw [hl]; exact hp.mono (by omega)) hnp hw1
+    have hbv1 := (SVal.is_pushAll n1 hb).mpr hbv
+    obtain ⟨n2, hl2, hP, hv2⟩ := intArgIf_sound hl (hb.mono (by omega)) hbv1 hw2
+    rw [pushAll_append] at hP hv2
+    exact ⟨n1 ++ n2, by simp [hl1, hl2], hP, .inr ⟨hpd, hv2⟩⟩
+
+/-- After the steps of `joinBranches`, its value and its store are those of the branch that
+    runs. -/
+theorem joinBranches_sound {ρ : Formula.Env} {p P : Formula} {a b s : SVal}
+    {sa sb st : STerm} {js : List Step} {v : Value} {μ' : Store}
+    (h : joinBranches ρ.tmps.length p a b sa sb = some (js, s, st))
+    (hp : p.Below ρ.tmps.length) (ha : a.Below ρ.tmps.length) (hb : b.Below ρ.tmps.length)
+    (hsa : StoreBelow ρ.tmps.length sa) (hsb : StoreBelow ρ.tmps.length sb)
+    (hab : p.denote ρ ∧ a.Is ρ v ∧ StoreIs ρ sa μ' ∨ ¬ p.denote ρ ∧ b.Is ρ v ∧ StoreIs ρ sb μ')
+    (hw : (wrap js P).denote ρ) :
+    ∃ ns, ns.length = tmps js ∧ P.denote (ρ.pushAll ns) ∧ s.Is (ρ.pushAll ns) v ∧
+      StoreIs (ρ.pushAll ns) st μ' := by
+  simp only [joinBranches, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨⟨hv, w, jv⟩, hj, rfl, rfl, rfl⟩ := h
+  generalize hc : a.mixed b = c at hj hw
+  have hia := intArgIf_ok (c := c) ha
+  have hib := intArgIf_ok (c := c) (m := ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1)
+    (hb.mono (by omega))
+  -- the `intArgIf` steps
+  rw [← List.append_assoc, wrap_append] at hw
+  have hab' : p.denote ρ ∧ a.Is ρ v ∨ ¬ p.denote ρ ∧ b.Is ρ v := by
+    cases hab with
+    | inl h => exact .inl ⟨h.1, h.2.1⟩
+    | inr h => exact .inr ⟨h.1, h.2.1⟩
+  obtain ⟨ni, hli, hwi, hvi⟩ := intArgs_sound hp ha hb hab' hw
+  generalize hm : ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1 +
+    tmps (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).1 = m at hj hwi hib
+  have hl1 : (ρ.pushAll ni).tmps.length = m := by rw [length_pushAll, hli, ← hm]; omega
+  have hp1 : p.denote (ρ.pushAll ni) ↔ p.denote ρ :=
+    Formula.denote_pushAll ni ρ hp
+  -- the value: `joinValSt`
+  dsimp only at hwi
+  simp only [wrap_append] at hwi
+  rw [← hl1] at hj
+  have hab1 : p.denote (ρ.pushAll ni) ∧ (intArgIf c ρ.tmps.length a).2.Is (ρ.pushAll ni) v ∨
+      ¬ p.denote (ρ.pushAll ni) ∧
+        (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).2.Is
+          (ρ.pushAll ni) v := by
+    cases hvi with
+    | inl h => exact .inl ⟨hp1.mpr h.1, h.2⟩
+    | inr h => exact .inr ⟨fun h' => h.1 (hp1.mp h'), h.2⟩
+  have hpm : p.Below (ρ.pushAll ni).tmps.length := by rw [hl1, ← hm]; exact hp.mono (by omega)
+  have hiam : (intArgIf c ρ.tmps.length a).2.Below (ρ.pushAll ni).tmps.length := by
+    rw [hl1, ← hm]; exact hia.mono (by omega)
+  have hibm : (intArgIf c (ρ.tmps.length + tmps (intArgIf c ρ.tmps.length a).1) b).2.Below
+      (ρ.pushAll ni).tmps.length := by rw [hl1]; exact hib
+  obtain ⟨_, hwb⟩ := joinValSt_ok hj hpm hiam hibm
+  rw [hl1] at hj
+  obtain ⟨nv, hlv, hP, hsv⟩ := joinValSt_sound (by rw [hl1]; exact hj) hpm hiam hibm hab1 hwi
+  -- the store: `joinSt`
+  have hl2 : ((ρ.pushAll ni).pushAll nv).tmps.length = m + hv.length + tmps jv := by
+    rw [length_pushAll, hl1, hlv]
+    omega
+  have hp2 : p.denote ((ρ.pushAll ni).pushAll nv) ↔ p.denote ρ := by
+    rw [pushAll_append]
+    exact Formula.denote_pushAll _ ρ hp
+  have hs2 : p.denote ((ρ.pushAll ni).pushAll nv) ∧ StoreIs ((ρ.pushAll ni).pushAll nv) sa μ' ∨
+      ¬ p.denote ((ρ.pushAll ni).pushAll nv) ∧ StoreIs ((ρ.pushAll ni).pushAll nv) sb μ' := by
+    rw [pushAll_append]
+    cases hab with
+    | inl h => exact .inl ⟨by rw [← pushAll_append]; exact hp2.mpr h.1, StoreIs.pushAll _ hsa h.2.2⟩
+    | inr h =>
+      exact .inr ⟨fun h' => h.1 (hp2.mp (by rw [← pushAll_append] at h'; exact h')),
+        StoreIs.pushAll _ hsb h.2.2⟩
+  obtain ⟨nj, hlj, hPj, hsj⟩ := joinSt_sound hl2 (by rw [← hm]; exact hp.mono (by omega))
+    (by rw [← hm]; exact hsa.mono (by omega)) (by rw [← hm]; exact hsb.mono (by omega)) hs2 hP
+  have hsv' := (SVal.is_pushAll nj (by rw [hl2, ← hl1]; exact hwb)).mpr hsv
+  simp only [pushAll_append] at hPj hsv' hsj
+  rw [List.append_assoc] at hPj hsv' hsj
+  refine ⟨ni ++ (nv ++ nj), ?_, hPj, hsv', hsj⟩
+  simp only [List.length_append, tmps_append, tmps_guard, tmps_hyps, hli, hlv, hlj]
+  omega
+
 theorem asList_below {s : SVal} {v : VTerm} {k : Nat} (h : s.asList = some v) (hs : s.Below k) :
     v.Below k := by
   rw [asList_some h] at hs
@@ -2244,7 +2352,7 @@ theorem asList_below {s : SVal} {v : VTerm} {k : Nat} (h : s.asList = some v) (h
 
 /-- The value that `gen` gives reads only the numbered integers before it. -/
 theorem gen_ok {locals : List (Var × LocalFn)} :
-    ∀ {e : Expr} {fs : List (Var × Option Callable)} {σ : List (Var × SVal)} {n : Nat} {st : Option STerm}
+    ∀ {e : Expr} {fs : List (Var × Option Callable)} {σ : List (Var × SVal)} {n : Nat} {st : STerm}
       {g : Gen}, gen locals fs σ n st e = some g → SBelow n σ → g.val.Below (n + tmps g.steps)
   | .int _, _, _, _, _, _, hg, _ => by
     simp only [gen, Option.some.injEq] at hg
@@ -2309,7 +2417,7 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
   | .matchList s a x xs b, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, _, gs, hgs, v, hv, cl, _, ga, hga, gb, hgb, ⟨hw, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, _, gs, hgs, v, hv, cl, _, ga, hga, gb, hgb, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     have oks := gen_ok hgs hσ
     rw [asList_some hv] at oks
     have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
@@ -2320,8 +2428,8 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
     have okb := gen_ok hgb hσb
     have hpb : (Formula.veq v .nil).Below (n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps) :=
       ⟨oks.mono (by omega), trivial⟩
-    have hv' := (joinVal_ok hj hpb (oka.mono (by omega)) okb).2
-    simp only [tmps_append, tmps, tmps_guard, tmps_hyps]
+    have hv' := joinBranches_ok hj hpb (oka.mono (by omega)) okb
+    simp only [tmps_append, tmps, tmps_guard]
     exact hv'.mono (by omega)
   | .letin x a b, fs, σ, n, _, g, hg, hσ => by
     simp only [gen] at hg
@@ -2339,21 +2447,15 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
   | .ite c t e, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨hv, v, jv⟩, hj, rfl⟩ := hg
+    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨js, v, s⟩, hj, rfl⟩ := hg
     have okc := gen_ok hgc hσ
     have okt := gen_ok hgt (hσ.mono (by omega))
     have oke := gen_ok hge (hσ.mono (by omega))
     have hpb : p.Below (n + tmps gc.steps) := by
       rw [asBool_some hp] at okc
       exact okc
-    simp only [tmps_append, tmps_guard, tmps_hyps]
-    generalize hk : n + tmps gc.steps + tmps gt.steps + tmps ge.steps = k at hj ⊢
-    generalize gt.val.mixed ge.val = c at hj ⊢
-    have okt' := intArgIf_ok (c := c) (show gt.val.Below k by rw [← hk]; exact okt.mono (by omega))
-    have oke' := intArgIf_ok (c := c) (m := k + tmps (intArgIf c k gt.val).1)
-      (show ge.val.Below _ by rw [← hk]; exact oke.mono (by omega))
-    obtain ⟨_, hvb⟩ := joinValSt_ok hj (hpb.mono (by omega)) (okt'.mono (by omega)) oke'
-    exact hvb.mono (by omega)
+    simp only [tmps_append, tmps_guard]
+    exact (joinBranches_ok hj (hpb.mono (by omega)) (okt.mono (by omega)) oke).mono (by omega)
   | .assert c, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
@@ -2366,8 +2468,8 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
     have oka := gen_ok hga (hσ.mono (Nat.le_add_right _ _))
     split at hg
     case h_1 c ts t hf ha =>
-      simp only [Option.map_eq_some_iff] at hg
-      obtain ⟨s, _, rfl⟩ := hg
+      simp only [Option.some.injEq] at hg
+      subst hg
       simp only [tmps_append, tmps]
       cases hk : c.res <;> simp only [ResKind.step, tmps]
       all_goals exact (ResKind.sval_below _ _).mono (by omega)
@@ -2389,41 +2491,41 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
   | .ref _ e, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ge, -, s, -, v, -, rfl⟩ := hg
+    obtain ⟨ge, -, v, -, rfl⟩ := hg
     simp only [tmps_append, tmps, opSteps, SVal.Below, VTerm.Below]
     omega
   | .deref r, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, -, s, -, v, -, rfl⟩ := hg
+    obtain ⟨gr, -, v, -, rfl⟩ := hg
     simp only [tmps_append, tmps, opSteps, SVal.Below, VTerm.Below]
     omega
   | .assign r e, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, -, ge, -, s, -, vr, -, v, -, rfl⟩ := hg
+    obtain ⟨gr, -, ge, -, vr, -, v, -, rfl⟩ := hg
     trivial
   | .alloc _ k e, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gk, -, ge, -, s, -, vk, -, v, -, rfl⟩ := hg
+    obtain ⟨gk, -, ge, -, vk, -, v, -, rfl⟩ := hg
     simp only [tmps_append, tmps, opSteps, SVal.Below, VTerm.Below]
     omega
   | .get a i, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, -, gi, -, s, -, va, -, vi, -, rfl⟩ := hg
+    obtain ⟨ga, -, gi, -, va, -, vi, -, rfl⟩ := hg
     simp only [tmps_append, tmps, opSteps, SVal.Below, VTerm.Below]
     omega
   | .set a i e, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, -, gi, -, ge, -, s, -, va, -, vi, -, v, -, rfl⟩ := hg
+    obtain ⟨ga, -, gi, -, ge, -, va, -, vi, -, v, -, rfl⟩ := hg
     trivial
   | .len a, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, -, s, -, v, -, rfl⟩ := hg
+    obtain ⟨ga, -, v, -, rfl⟩ := hg
     simp only [tmps_append, tmps, opSteps, SVal.Below, VTerm.Below]
     omega
   | .ctor c e, fs, σ, n, _, g, hg, hσ => by
@@ -2435,7 +2537,7 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
   | .ctorCase s c x hit miss, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, _, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨hw, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, _, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     have oks := gen_ok hgs hσ
     rw [asList_some hv] at oks
     have hσh : SBelow (n + tmps gs.steps + 1) ((x, .val (.tmp (n + tmps gs.steps))) :: σ) :=
@@ -2444,8 +2546,8 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
     have okm := gen_ok hgm (hσ.mono (by omega))
     have hpb : (Formula.vok (.payload c v)).Below
         (n + tmps gs.steps + 1 + tmps gh.steps + tmps gm.steps) := oks.mono (by omega)
-    have hv' := (joinVal_ok hj hpb (okh.mono (by omega)) okm).2
-    simp only [tmps_append, tmps, tmps_guard, tmps_hyps]
+    have hv' := joinBranches_ok hj hpb (okh.mono (by omega)) okm
+    simp only [tmps_append, tmps, tmps_guard]
     exact hv'.mono (by omega)
   | .record es, fs, σ, n, _, g, hg, hσ => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -2478,7 +2580,7 @@ theorem gen_ok {locals : List (Var × LocalFn)} :
 /-- The store that `gen` gives reads only the numbered values before it. -/
 theorem gen_store_ok {locals : List (Var × LocalFn)} :
     ∀ {e : Expr} {fs : List (Var × Option Callable)} {σ : List (Var × SVal)} {n : Nat}
-      {st : Option STerm} {g : Gen}, gen locals fs σ n st e = some g → SBelow n σ →
+      {st : STerm} {g : Gen}, gen locals fs σ n st e = some g → SBelow n σ →
       StoreBelow n st → StoreBelow (n + tmps g.steps) g.store
   | .int _, _, _, _, _, _, hg, _, hst | .unit, _, _, _, _, _, hg, _, hst
   | .nil, _, _, _, _, _, hg, _, hst => by
@@ -2527,13 +2629,11 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .matchList s a x xs b, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, _, gs, hgs, v, hv, cl, _, ga, hga, gb, hgb, ⟨hw, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, _, gs, hgs, v, hv, cl, _, ga, hga, gb, hgb, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     have ss := gen_store_ok hgs hσ hst
     have sa := gen_store_ok hga (hσ.mono (Nat.le_add_right _ _)) ss
-    simp only [tmps_append, tmps, tmps_guard, tmps_hyps]
-    refine StoreBelow.mono ?_ (joinSt_below (sa.mono ?_))
-    · omega
-    · omega
+    simp only [tmps_append, tmps, tmps_guard]
+    exact (joinBranches_store_ok hj (sa.mono (by omega))).mono (by omega)
   | .letin x a b, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen] at hg
     split at hg
@@ -2551,13 +2651,11 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .ite c t e, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨hv, v, jv⟩, hj, rfl⟩ := hg
+    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨js, v, s⟩, hj, rfl⟩ := hg
     have sc := gen_store_ok hgc hσ hst
     have st := gen_store_ok hgt (hσ.mono (by omega)) sc
-    simp only [tmps_append, tmps_guard, tmps_hyps]
-    refine StoreBelow.mono ?_ (joinSt_below (st.mono ?_))
-    · omega
-    · omega
+    simp only [tmps_append, tmps_guard]
+    exact (joinBranches_store_ok hj (st.mono (by omega))).mono (by omega)
   | .assert c, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
@@ -2568,27 +2666,24 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .ref _ e, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ge, hge, s, hs, v, hv, rfl⟩ := hg
+    obtain ⟨ge, hge, v, hv, rfl⟩ := hg
     have se := gen_store_ok hge hσ hst
-    rw [hs] at se
     have oke := asArg_below hv (gen_ok hge hσ)
     simp only [tmps_append, tmps, opSteps]
     exact ⟨STerm.Below.mono (by omega) se, VTerm.Below.mono (by omega) oke⟩
   | .deref r, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, hgr, s, hs, vr, _, rfl⟩ := hg
+    obtain ⟨gr, hgr, vr, _, rfl⟩ := hg
     have sr := gen_store_ok hgr hσ hst
-    rw [hs] at sr
     simp only [tmps_append, tmps, opSteps]
     exact STerm.Below.mono (by omega) sr
   | .assign r e, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, hgr, ge, hge, s, hs, vr, hvr, v, hv, rfl⟩ := hg
+    obtain ⟨gr, hgr, ge, hge, vr, hvr, v, hv, rfl⟩ := hg
     have sr := gen_store_ok hgr hσ hst
     have se := gen_store_ok hge (hσ.mono (Nat.le_add_right _ _)) sr
-    rw [hs] at se
     have okr := asList_below hvr (gen_ok hgr hσ)
     have oke := asArg_below hv (gen_ok hge (hσ.mono (Nat.le_add_right _ _)))
     simp only [tmps_append, tmps]
@@ -2597,10 +2692,9 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .alloc _ k e, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gk, hgk, ge, hge, s, hs, vk, hvk, v, hv, rfl⟩ := hg
+    obtain ⟨gk, hgk, ge, hge, vk, hvk, v, hv, rfl⟩ := hg
     have sk := gen_store_ok hgk hσ hst
     have se := gen_store_ok hge (hσ.mono (Nat.le_add_right _ _)) sk
-    rw [hs] at se
     have okk := asArg_below hvk (gen_ok hgk hσ)
     have oke := asArg_below hv (gen_ok hge (hσ.mono (Nat.le_add_right _ _)))
     simp only [tmps_append, tmps, opSteps]
@@ -2609,20 +2703,18 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .get a i, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, gi, hgi, s, hs, va, _, vi, _, rfl⟩ := hg
+    obtain ⟨ga, hga, gi, hgi, va, _, vi, _, rfl⟩ := hg
     have sa := gen_store_ok hga hσ hst
     have si := gen_store_ok hgi (hσ.mono (Nat.le_add_right _ _)) sa
-    rw [hs] at si
     simp only [tmps_append, tmps, opSteps]
     exact STerm.Below.mono (by omega) si
   | .set a i e, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, gi, hgi, ge, hge, s, hs, va, hva, vi, hvi, v, hv, rfl⟩ := hg
+    obtain ⟨ga, hga, gi, hgi, ge, hge, va, hva, vi, hvi, v, hv, rfl⟩ := hg
     have sa := gen_store_ok hga hσ hst
     have si := gen_store_ok hgi (hσ.mono (Nat.le_add_right _ _)) sa
     have se := gen_store_ok hge (hσ.mono (by omega)) si
-    rw [hs] at se
     have oka := asList_below hva (gen_ok hga hσ)
     have oki := asArg_below hvi (gen_ok hgi (hσ.mono (Nat.le_add_right _ _)))
     have oke := asArg_below hv (gen_ok hge (hσ.mono (by omega)))
@@ -2632,9 +2724,8 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .len a, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, s, hs, va, _, rfl⟩ := hg
+    obtain ⟨ga, hga, va, _, rfl⟩ := hg
     have sa := gen_store_ok hga hσ hst
-    rw [hs] at sa
     simp only [tmps_append, tmps, opSteps]
     exact STerm.Below.mono (by omega) sa
   | .app f a, fs, σ, n, _, g, hg, hσ, hst => by
@@ -2644,8 +2735,8 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
     have sa := gen_store_ok hga (hσ.mono (Nat.le_add_right _ _)) sf
     split at hg
     case h_1 c ts t hf ha =>
-      simp only [Option.map_eq_some_iff] at hg
-      obtain ⟨s, _, rfl⟩ := hg
+      simp only [Option.some.injEq] at hg
+      subst hg
       simp only [tmps_append, tmps]
       show STerm.Below _ (.tmp _)
       cases hk : c.res <;> simp only [ResKind.step, tmps, STerm.Below]
@@ -2669,15 +2760,13 @@ theorem gen_store_ok {locals : List (Var × LocalFn)} :
   | .ctorCase s c x hit miss, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, _, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨hw, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, _, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     have hσh : SBelow (n + tmps gs.steps + 1) ((x, .val (.tmp (n + tmps gs.steps))) :: σ) :=
       SBelow.cons (show _ < _ by omega) (hσ.mono (by omega))
     have ss := gen_store_ok hgs hσ hst
     have sh := gen_store_ok hgh hσh (ss.mono (by omega))
-    simp only [tmps_append, tmps, tmps_guard, tmps_hyps]
-    refine StoreBelow.mono ?_ (joinSt_below (sh.mono ?_))
-    · omega
-    · omega
+    simp only [tmps_append, tmps, tmps_guard]
+    exact (joinBranches_store_ok hj (sh.mono (by omega))).mono (by omega)
   | .record es, fs, σ, n, _, g, hg, hσ, hst => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
@@ -2904,7 +2993,7 @@ theorem sizeOf_splitLams (e : Expr) : sizeOf (splitLams e).2 ≤ sizeOf e := by
     `e` gives `K`, then `wp` of `e` holds for `K`. -/
 theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     ∀ {e : Expr} {Γ : List RecFun} {fs : List (Var × Option Callable)} {σ : List (Var × SVal)}
-      {n : Nat} {st : Option STerm} {g : Gen}, gen locals fs σ n st e = some g →
+      {n : Nat} {st : STerm} {g : Gen}, gen locals fs σ n st e = some g →
     ∀ {ρF : Formula.Env} {ρ : Diva.Env} {μ : Store} {K : CPost} {P : Formula},
       FunsOk ρ ρF Γ fs → LocalsOk S locals ρF → ρF.tmps.length = n → Agree σ ρ ρF → SBelow n σ →
       StoreBelow n st → StoreIs ρF st μ →
@@ -3034,7 +3123,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .matchList s a x xs b, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, hnd, gs, hgs, v, hv, cl, hcl, ga, hga, gb, hgb, ⟨hj1, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, hnd, gs, hgs, v, hv, cl, hcl, ga, hga, gb, hgb, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     simp only [need_eq_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at hnd
     obtain ⟨hfx, hfxs⟩ := hnd
     have oks : v.Below (n + tmps gs.steps) := by
@@ -3048,8 +3137,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       SBelow.cons (show _ < _ by omega) (SBelow.cons (show _ < _ by omega) (hσ.mono (by omega)))
     have okb := gen_ok hgb hσb
     have hpb : (Formula.veq v .nil).Below (n + tmps gs.steps) := ⟨oks, trivial⟩
-    obtain ⟨hta, hea⟩ := joinVal_not_fn hj
-    obtain ⟨hvok, hwb⟩ := joinVal_ok hj (hpb.mono (by omega)) (oka.mono (by omega)) okb
+    obtain ⟨hta, hea⟩ := joinBranches_not_fn hj
     simp only [wrap_append] at hw
     simp only [wp]
     have ss := gen_store_ok hgs hσ hsb
@@ -3066,27 +3154,31 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       rw [length_pushAll, hn, hlc]
     have hp1 : (Formula.veq v .nil).Below (ρF.pushAll nc).tmps.length := by rw [hl1]; exact hpb
     have hag1 := hag.pushAll (by rw [hn]; exact hσ) nc
-    -- after the branch taken: the numbered integer of the `match`, its fact, and the store
+    -- after the steps of both branches, `joinBranches` gives the value and the store of the
+    -- `match`
     have join : ∀ (ns : List Slot) (r : Value) (μ' : Store),
         ns.length = tmps ga.steps + (2 + tmps gb.steps) →
-        (wrap (hyps hj1) (wrap (joinSt (n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps +
-          hj1.length) (.veq v .nil) ga.store gb.store).1 P)).denote ((ρF.pushAll nc).pushAll ns) →
+        (wrap js P).denote ((ρF.pushAll nc).pushAll ns) →
         ((Formula.veq v .nil).denote ((ρF.pushAll nc).pushAll ns) ∧
+            ga.val.Is ((ρF.pushAll nc).pushAll ns) r ∧
             StoreIs ((ρF.pushAll nc).pushAll ns) ga.store μ' ∨
           ¬ (Formula.veq v .nil).denote ((ρF.pushAll nc).pushAll ns) ∧
+            gb.val.Is ((ρF.pushAll nc).pushAll ns) r ∧
             StoreIs ((ρF.pushAll nc).pushAll ns) gb.store μ') →
-        (∀ nv, HypsHold hj1 ((ρF.pushAll nc).pushAll ns) nv →
-          w.Is (((ρF.pushAll nc).pushAll ns).pushAll (nv.map .int)) r) → K (.val r) μ' := by
-      intro ns r μ' hl hw3 hs3 hs
+        K (.val r) μ' := by
+      intro ns r μ' hl hw3 hab
       have hl3 : ((ρF.pushAll nc).pushAll ns).tmps.length =
           n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps := by
         rw [length_pushAll, hl1, hl]
         omega
-      obtain ⟨nj, hlj, hPj, hrj, hsj⟩ := hypsJoin_sound hl3 hvok (hpb.mono (by omega))
-        (sa.mono (by omega)) sb hwb hw3 hs3 hs
+      rw [← hl3] at hj
+      obtain ⟨nj, hlj, hPj, hrj, hsj⟩ := joinBranches_sound hj
+        (by rw [hl3]; exact hpb.mono (by omega)) (by rw [hl3]; exact oka.mono (by omega))
+        (by rw [hl3]; exact okb) (by rw [hl3]; exact sa.mono (by omega)) (by rw [hl3]; exact sb)
+        hab hw3
       rw [pushAll_append, pushAll_append] at hPj hrj hsj
       exact hK (nc ++ (ns ++ nj)) (.val r) μ'
-        (by simp [tmps_append, tmps_guard, tmps_hyps, tmps, guard, hlc, hl, hlj]; omega)
+        (by simp [tmps_append, tmps_guard, tmps, guard, hlc, hl, hlj]; omega)
         hPj (SVal.of_val hrj) hsj
     refine ⟨listCond_sound hcl hcd, fun hnil => ?_, fun vh vt hcons => ?_⟩
     · -- the branch `[]`
@@ -3113,15 +3205,9 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       have hs3 := StoreIs.more (ms := nb) (by rw [hl2]; exact sa) hsa2
       have hp3 : (Formula.veq v .nil).denote ((ρF.pushAll nc).pushAll (na ++ nb)) :=
         (Formula.denote_pushAll _ _ hp1).mpr hpd
-      rw [wrap_append] at hwb
-      refine join (na ++ nb) va μ₂ (by simp [hla, hlb']) hwb
-        (.inl ⟨hp3, hs3⟩) fun nv hnv => ?_
-      rw [← hl3] at hj
-      refine ((joinVal_sound hj (by rw [hl3]; exact hpb.mono (by omega))
-        (by rw [hl3]; exact oka.mono (by omega)) (by rw [hl3]; exact okb) hnv) va).1 ?_ ?_
-      · exact (Formula.denote_pushAll _ _ hp1).mpr hpd
-      · rw [← pushAll_append]
-        exact (SVal.is_pushAll nb (by rw [hl2]; exact oka)).mpr hva
+      have hva3 := (SVal.is_pushAll nb (by rw [hl2]; exact oka)).mpr hva
+      rw [pushAll_append] at hva3
+      exact join (na ++ nb) va μ₂ (by simp [hla, hlb']) hwb (.inl ⟨hp3, hva3, hs3⟩)
     · -- the branch `::`: the head and the tail are the two numbered values
       have hcons' : v.denote (ρF.pushAll nc) = .cons vh vt := hcons
       have hpd : ¬ (Formula.veq v .nil).denote (ρF.pushAll nc) := by
@@ -3165,20 +3251,12 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       refine gen_sound hgb hfsB (((hL.pushAll nc).pushAll na).pushAll [vh, vt]) hl3 hagB hσb
         (ss.mono (by omega)) hsc2 hwb2 fun nb cb μ₂ hlb hwb' hcb hsb2 => ?_
       obtain ⟨vb, rfl, hvb⟩ := SVal.of_not_fn hcb hea
-      have hl4 : ((((ρF.pushAll nc).pushAll na).pushAll [vh, vt]).pushAll nb).tmps.length =
-          n + tmps gs.steps + tmps ga.steps + 2 + tmps gb.steps := by
-        rw [length_pushAll, hl3, hlb]
-      rw [pushAll_append, pushAll_append] at hwb' hl4 hvb hsb2
+      rw [pushAll_append, pushAll_append] at hwb' hvb hsb2
       have hp4 : ¬ (Formula.veq v .nil).denote
           ((ρF.pushAll nc).pushAll (na ++ ([.val vh, .val vt] ++ nb))) := fun h =>
         hpd ((Formula.denote_pushAll _ _ hp1).mp h)
-      rw [wrap_append] at hwb'
-      refine join (na ++ ([.val vh, .val vt] ++ nb)) vb μ₂ (by simp [hla, hlb]; omega) hwb'
-        (.inr ⟨hp4, hsb2⟩) fun nv hnv => ?_
-      rw [← hl4] at hj
-      refine ((joinVal_sound hj (by rw [hl4]; exact hpb.mono (by omega))
-        (by rw [hl4]; exact oka.mono (by omega)) (by rw [hl4]; exact okb) hnv) vb).2 ?_ hvb
-      exact fun h => hpd ((Formula.denote_pushAll _ _ hp1).mp h)
+      exact join (na ++ ([.val vh, .val vt] ++ nb)) vb μ₂ (by simp [hla, hlb]; omega) hwb'
+        (.inr ⟨hp4, hvb, hsb2⟩)
   | .letin x a b, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen] at hg
     split at hg
@@ -3217,7 +3295,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .ite c t e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨hv, sv, jv⟩, hj, rfl⟩ := hg
+    obtain ⟨gc, hgc, p, hp, gt, hgt, ge, hge, ⟨js, sv, sj⟩, hj, rfl⟩ := hg
     have hcv := asBool_some hp
     have okc := gen_ok hgc hσ
     have okt := gen_ok hgt (hσ.mono (by omega))
@@ -3229,19 +3307,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     simp only [wp]
     have sc := gen_store_ok hgc hσ hsb
     have stt := gen_store_ok hgt (hσ.mono (by omega)) sc
-    -- `k`: the numbered integers before the `intArg` steps of the branches
-    generalize hk : n + tmps gc.steps + tmps gt.steps + tmps ge.steps = k at hj hw hK
-    generalize gt.val.mixed ge.val = cm at hj hw hK
-    have okt' := intArgIf_ok (c := cm) (show gt.val.Below k by rw [← hk]; exact okt.mono (by omega))
-    have oke' := intArgIf_ok (c := cm) (m := k + tmps (intArgIf cm k gt.val).1)
-      (show ge.val.Below _ by rw [← hk]; exact oke.mono (by omega))
-    obtain ⟨hta, hea⟩ := joinValSt_not_fn hj
-    have hta' := intArgIf_not_fn hta
-    have hea' := intArgIf_not_fn hea
-    obtain ⟨_, hvb⟩ := joinValSt_ok hj (hpb.mono (by omega)) (okt'.mono (by omega)) oke'
     have ste := gen_store_ok hge (hσ.mono (by omega)) (sc.mono (by omega))
-    have stt' : StoreBelow k gt.store := by rw [← hk]; exact stt.mono (by omega)
-    have ste' : StoreBelow k ge.store := by rw [← hk]; exact ste.mono (by omega)
+    obtain ⟨hta, hea⟩ := joinBranches_not_fn hj
     refine gen_sound hgc hfs hL hn hag hσ hsb hst hw fun nc cc μ₁ hlc hwc hcc hsc => ?_
     rw [hcv] at hcc
     obtain ⟨_, rfl, b, rfl, hb⟩ := hcc
@@ -3249,77 +3316,35 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       rw [length_pushAll, hn, hlc]
     have hp1 : p.Below (ρF.pushAll nc).tmps.length := by rw [hl1]; exact hpb
     have hag1 := hag.pushAll (by rw [hn]; exact hσ) nc
-    -- after the branch taken and its `intArg` steps: the value and the store of the `if`.
-    -- `ρ3` is the formula environment after the steps of both branches.
-    have join : ∀ (ρ3 : Formula.Env) (ns : List Slot) (v : Value) (μ' : Store),
-        ρ3.tmps.length = k → ns.length = tmps (intArgIf cm k gt.val).1 +
-          tmps (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).1 →
-        (∃ ms, ρ3 = (ρF.pushAll nc).pushAll ms ∧ ms.length = tmps gt.steps + tmps ge.steps) →
-        (wrap (hyps hv) (wrap jv (wrap (joinSt (k + tmps (intArgIf cm k gt.val).1 +
-          tmps (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).1 + hv.length +
-          tmps jv) p gt.store ge.store).1 P))).denote (ρ3.pushAll ns) →
-        (p.denote ρ3 ∧ (intArgIf cm k gt.val).2.Is (ρ3.pushAll ns) v ∧ StoreIs ρ3 gt.store μ' ∨
-          ¬ p.denote ρ3 ∧
-            (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).2.Is (ρ3.pushAll ns) v ∧
-            StoreIs ρ3 ge.store μ') →
+    -- after the steps of both branches, `joinBranches` gives the value and the store of the `if`
+    have join : ∀ (ns : List Slot) (v : Value) (μ' : Store),
+        ns.length = tmps gt.steps + tmps ge.steps →
+        (wrap js P).denote ((ρF.pushAll nc).pushAll ns) →
+        (p.denote ((ρF.pushAll nc).pushAll ns) ∧ gt.val.Is ((ρF.pushAll nc).pushAll ns) v ∧
+            StoreIs ((ρF.pushAll nc).pushAll ns) gt.store μ' ∨
+          ¬ p.denote ((ρF.pushAll nc).pushAll ns) ∧ ge.val.Is ((ρF.pushAll nc).pushAll ns) v ∧
+            StoreIs ((ρF.pushAll nc).pushAll ns) ge.store μ') →
         K (.val v) μ' := by
-      intro ρ3 ns v μ' hl3 hl hms hw3 hb3
-      obtain ⟨ms, rfl, hlm⟩ := hms
-      have hl4 : (((ρF.pushAll nc).pushAll ms).pushAll ns).tmps.length =
-          k + tmps (intArgIf cm k gt.val).1 +
-            tmps (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).1 := by
-        rw [length_pushAll, hl3, hl]
+      intro ns v μ' hl hw3 hab
+      have hl3 : ((ρF.pushAll nc).pushAll ns).tmps.length =
+          n + tmps gc.steps + tmps gt.steps + tmps ge.steps := by
+        rw [length_pushAll, hl1, hl]
         omega
-      have hp4 : p.denote (((ρF.pushAll nc).pushAll ms).pushAll ns) ↔
-          p.denote ((ρF.pushAll nc).pushAll ms) :=
-        Formula.denote_pushAll ns _ (by rw [hl3]; exact hpb.mono (by omega))
-      -- the value of the `if`
-      have hab : p.denote (((ρF.pushAll nc).pushAll ms).pushAll ns) ∧
-            (intArgIf cm k gt.val).2.Is (((ρF.pushAll nc).pushAll ms).pushAll ns) v ∨
-          ¬ p.denote (((ρF.pushAll nc).pushAll ms).pushAll ns) ∧
-            (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).2.Is
-              (((ρF.pushAll nc).pushAll ms).pushAll ns) v := by
-        cases hb3 with
-        | inl h => exact .inl ⟨hp4.mpr h.1, h.2.1⟩
-        | inr h => exact .inr ⟨fun h' => h.1 (hp4.mp h'), h.2.1⟩
-      rw [← hl4] at hj
-      obtain ⟨nv, hlv, hP, hsv⟩ := joinValSt_sound hj (by rw [hl4]; exact hpb.mono (by omega))
-        (by rw [hl4]; exact okt'.mono (by omega)) (by rw [hl4]; exact oke') hab hw3
-      -- the store of the `if`: `xs` are the slots after `ms`
-      rw [pushAll_append] at hP hsv
-      generalize hxs : ns ++ nv = xs at hP hsv
-      have hl5 : (((ρF.pushAll nc).pushAll ms).pushAll xs).tmps.length =
-          k + tmps (intArgIf cm k gt.val).1 +
-            tmps (intArgIf cm (k + tmps (intArgIf cm k gt.val).1) ge.val).1 + hv.length +
-            tmps jv := by
-        rw [length_pushAll, hl3, ← hxs, List.length_append, hlv, hl]
-        omega
-      have hp5 : p.denote (((ρF.pushAll nc).pushAll ms).pushAll xs) ↔
-          p.denote ((ρF.pushAll nc).pushAll ms) :=
-        Formula.denote_pushAll xs _ (by rw [hl3]; exact hpb.mono (by omega))
-      have hs5 : p.denote (((ρF.pushAll nc).pushAll ms).pushAll xs) ∧
-            StoreIs (((ρF.pushAll nc).pushAll ms).pushAll xs) gt.store μ' ∨
-          ¬ p.denote (((ρF.pushAll nc).pushAll ms).pushAll xs) ∧
-            StoreIs (((ρF.pushAll nc).pushAll ms).pushAll xs) ge.store μ' := by
-        cases hb3 with
-        | inl h => exact .inl ⟨hp5.mpr h.1, StoreIs.pushAll xs (by rw [hl3]; exact stt') h.2.2⟩
-        | inr h =>
-          exact .inr ⟨fun h' => h.1 (hp5.mp h'), StoreIs.pushAll xs (by rw [hl3]; exact ste') h.2.2⟩
-      obtain ⟨nj, hlj, hPj, hsj⟩ := joinSt_sound hl5 (hpb.mono (by omega))
-        (stt'.mono (by omega)) (ste'.mono (by omega)) hs5 hP
-      have hsv' := (SVal.is_pushAll nj (by rw [hl5]; exact hvb)).mpr hsv
-      simp only [pushAll_append] at hPj hsv' hsj
-      exact hK (nc ++ (ms ++ xs ++ nj)) (.val v) μ'
-        (by simp [← hxs, tmps_append, tmps_guard, tmps_hyps, hlc, hlm, hl, hlv, hlj]; omega)
-        (by simpa [List.append_assoc] using hPj) (SVal.of_val (by simpa [List.append_assoc] using hsv'))
-        (by simpa [List.append_assoc] using hsj)
+      rw [← hl3] at hj
+      obtain ⟨nj, hlj, hPj, hvj, hsj⟩ := joinBranches_sound hj
+        (by rw [hl3]; exact hpb.mono (by omega)) (by rw [hl3]; exact okt.mono (by omega))
+        (by rw [hl3]; exact oke) (by rw [hl3]; exact stt.mono (by omega)) (by rw [hl3]; exact ste)
+        hab hw3
+      rw [pushAll_append, pushAll_append] at hPj hvj hsj
+      exact hK (nc ++ (ns ++ nj)) (.val v) μ'
+        (by simp [tmps_append, tmps_guard, hlc, hl, hlj]; omega) hPj (SVal.of_val hvj) hsj
     refine ⟨rfl, fun hbt => ?_, fun hbf => ?_⟩
     · obtain rfl : b = true := by cases hbt; rfl
       have hpd : p.denote (ρF.pushAll nc) := hb.mp rfl
       have hwt := wrap_guard_true hp1 hpd hwc
       refine gen_sound hgt (hfs.pushAll nc) (hL.pushAll nc) hl1 hag1 (hσ.mono (by omega)) sc hsc hwt
         fun nt ct μ₂ hlt hwt' hct hst2 => ?_
-      obtain ⟨vt, rfl, hvt⟩ := SVal.of_not_fn hct hta'
+      obtain ⟨vt, rfl, hvt⟩ := SVal.of_not_fn hct hta
       have hl2 : ((ρF.pushAll nc).pushAll nt).tmps.length =
           n + tmps gc.steps + tmps gt.steps := by
         rw [length_pushAll, hl1, hlt]
@@ -3328,32 +3353,11 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       -- the steps of the other branch don't run
       obtain ⟨ne, hle, hwe⟩ := wrap_guard_false
         (show (Formula.not p).Below _ by rw [hl2]; exact hpb.mono (by omega)) hnp hwt'
-      have hl3 : (((ρF.pushAll nc).pushAll nt).pushAll ne).tmps.length = k := by
-        rw [length_pushAll, hl2, hle, ← hk]
-      have hp3 : p.denote (((ρF.pushAll nc).pushAll nt).pushAll ne) :=
-        (Formula.denote_pushAll ne _ (by rw [hl2]; exact hpb.mono (by omega))).mpr
-          ((Formula.denote_pushAll nt _ hp1).mpr hpd)
-      -- the `intArg` steps of this branch
-      have hwi := wrap_guard_true (by rw [hl3, ← hk]; exact hpb.mono (by omega)) hp3 hwe
-      have hvt3 : gt.val.Is (((ρF.pushAll nc).pushAll nt).pushAll ne) vt :=
-        (SVal.is_pushAll ne (by rw [hl2]; exact okt)).mpr hvt
-      obtain ⟨ni, hli, hwi', hvi⟩ := intArgIf_sound hl3
-        (show gt.val.Below k by rw [← hk]; exact okt.mono (by omega)) hvt3 hwi
-      have hl5 : ((((ρF.pushAll nc).pushAll nt).pushAll ne).pushAll ni).tmps.length =
-          k + tmps (intArgIf cm k gt.val).1 := by
-        rw [length_pushAll, hl3, hli]
-      have hnp5 : ¬ (Formula.not p).denote ((((ρF.pushAll nc).pushAll nt).pushAll ne).pushAll ni) :=
-        fun h => h ((Formula.denote_pushAll ni _ (by rw [hl3, ← hk]; exact hpb.mono (by omega))).mpr hp3)
-      -- the `intArg` steps of the other branch don't run
-      obtain ⟨nie, hlie, hwh⟩ := wrap_guard_false
-        (show (Formula.not p).Below _ by rw [hl5, ← hk]; exact hpb.mono (by omega)) hnp5 hwi'
       have hs3 := StoreIs.more (ms := ne) (by rw [hl2]; exact stt) hst2
-      rw [← pushAll_append] at hs3
-      refine join (((ρF.pushAll nc).pushAll nt).pushAll ne) (ni ++ nie) vt μ₂ hl3
-        (by simp [hli, hlie]) ⟨nt ++ ne, by rw [pushAll_append], by simp [hlt, hle]⟩
-        (by rw [← pushAll_append]; exact hwh) (.inl ⟨hp3, ?_, hs3⟩)
-      rw [← pushAll_append]
-      exact (SVal.is_pushAll nie (by rw [hl5]; exact okt')).mpr hvi
+      have hvt3 := (SVal.is_pushAll ne (by rw [hl2]; exact okt)).mpr hvt
+      rw [pushAll_append] at hwe hvt3
+      refine join (nt ++ ne) vt μ₂ (by simp [hlt, hle]) hwe (.inl ⟨?_, hvt3, hs3⟩)
+      exact (Formula.denote_pushAll _ _ hp1).mpr hpd
     · obtain rfl : b = false := by cases hbf; rfl
       have hpd : ¬ p.denote (ρF.pushAll nc) := fun h => by simpa using hb.mpr h
       -- the steps of the other branch don't run
@@ -3365,34 +3369,14 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
         hpd ((Formula.denote_pushAll nt _ hp1).mp h)
       have hwe := wrap_guard_true
         (show (Formula.not p).Below _ by rw [hl2]; exact hpb.mono (by omega)) hnp hwt
-      refine gen_sound hge ((hfs.pushAll nc).pushAll nt) ((hL.pushAll nc).pushAll nt) hl2 (hag1.pushAll (by rw [hl1]; exact hσ.mono (by omega)) nt)
+      refine gen_sound hge ((hfs.pushAll nc).pushAll nt) ((hL.pushAll nc).pushAll nt) hl2
+        (hag1.pushAll (by rw [hl1]; exact hσ.mono (by omega)) nt)
         (hσ.mono (by omega)) (sc.mono (by omega))
         (StoreIs.pushAll nt (by rw [hl1]; exact sc) hsc) hwe fun ne ce μ₂ hle hwe' hce hse2 => ?_
-      obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce hea'
-      have hl3 : (((ρF.pushAll nc).pushAll nt).pushAll ne).tmps.length = k := by
-        rw [length_pushAll, hl2, hle, ← hk]
-      have hnp3 : ¬ p.denote (((ρF.pushAll nc).pushAll nt).pushAll ne) := fun h =>
-        hpd ((Formula.denote_pushAll nt _ hp1).mp
-          ((Formula.denote_pushAll ne _ (by rw [hl2]; exact hpb.mono (by omega))).mp h))
-      -- the `intArg` steps of the other branch don't run
-      obtain ⟨ni, hli, hwi⟩ := wrap_guard_false (by rw [hl3, ← hk]; exact hpb.mono (by omega)) hnp3 hwe'
-      have hl5 : ((((ρF.pushAll nc).pushAll nt).pushAll ne).pushAll ni).tmps.length =
-          k + tmps (intArgIf cm k gt.val).1 := by
-        rw [length_pushAll, hl3, hli]
-      have hp5 : (Formula.not p).denote ((((ρF.pushAll nc).pushAll nt).pushAll ne).pushAll ni) :=
-        fun h => hnp3 ((Formula.denote_pushAll ni _ (by rw [hl3, ← hk]; exact hpb.mono (by omega))).mp h)
-      -- the `intArg` steps of this branch
-      have hwi2 := wrap_guard_true (show (Formula.not p).Below _ by rw [hl5, ← hk]; exact hpb.mono (by omega)) hp5 hwi
-      have hve5 : ge.val.Is ((((ρF.pushAll nc).pushAll nt).pushAll ne).pushAll ni) ve :=
-        (SVal.is_pushAll ni (by rw [hl3, ← hk]; exact oke.mono (by omega))).mpr hve
-      obtain ⟨nie, hlie, hwh, hvie⟩ := intArgIf_sound hl5
-        (show ge.val.Below _ by rw [← hk]; exact oke.mono (by omega)) hve5 hwi2
-      have hs3 := hse2
-      refine join (((ρF.pushAll nc).pushAll nt).pushAll ne) (ni ++ nie) ve μ₂ hl3
-        (by simp [hli, hlie]) ⟨nt ++ ne, by rw [pushAll_append], by simp [hlt, hle]⟩
-        (by rw [← pushAll_append]; exact hwh) (.inr ⟨hnp3, ?_, hs3⟩)
-      rw [← pushAll_append]
-      exact hvie
+      obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce hea
+      rw [pushAll_append] at hwe' hve hse2
+      refine join (nt ++ ne) ve μ₂ (by simp [hlt, hle]) hwe' (.inr ⟨?_, hve, hse2⟩)
+      exact fun h => hpd ((Formula.denote_pushAll _ _ hp1).mp h)
   | .assert c, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
@@ -3419,15 +3403,14 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     case h_1 c ts t hf ha =>
       -- the precondition on the store before the call,
       -- then the result and the store after, with the postcondition
-      simp only [Option.map_eq_some_iff] at hg
-      obtain ⟨s, hs, rfl⟩ := hg
+      simp only [Option.some.injEq] at hg
+      subst hg
       rw [hf] at okf
       have okt := asArg_below ha oka
       simp only [wrap_append] at hw
       simp only [wp]
       have sf := gen_store_ok hgf hσ hsb
       have sa := gen_store_ok hga (hσ.mono (Nat.le_add_right _ _)) sf
-      rw [hs] at sa
       refine gen_sound hgf hfs hL hn hag hσ hsb hst hw fun nf cf μ₁ hlf hwf hcf hsf => ?_
       rw [hf] at hcf
       obtain ⟨g', hi, hfn, hleft, hargs, hob, hlink⟩ := hcf
@@ -3452,8 +3435,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
         rw [hargs, List.map_append, hts]
         rfl
       -- the store before the call
-      have hμ₂ : s.denote ((ρF.pushAll nf).pushAll na) = μ₂ := by
-        rw [hs] at hsa
+      have hμ₂ : ga.store.denote ((ρF.pushAll nf).pushAll na) = μ₂ := by
         exact hsa
       obtain ⟨hpre, hpost⟩ := hwa
       have hpre' : c.spre ((ρF.pushAll nf).pushAll na) μ₂
@@ -3490,11 +3472,11 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
         · exact (okf u hu).mono (by omega)
         · exact okt
       have hts3 := map_vdenote_pushAll [c.res.slot v, .store μ'] hbelow
-      have hs3' : s.denote (((ρF.pushAll nf).pushAll na).pushAll [c.res.slot v, .store μ']) = μ₂ := by
+      have hs3' : ga.store.denote (((ρF.pushAll nf).pushAll na).pushAll [c.res.slot v, .store μ']) = μ₂ := by
         rw [STerm.denote_pushAll _ _ (by rw [hl2]; exact sa), hμ₂]
       have hob2 : ∀ u ∈ c.outer, u.Below ((ρF.pushAll nf).pushAll na).tmps.length :=
         fun u hu => Term.Below.mono (by rw [length_pushAll]; omega) (hob u hu)
-      have hA : (Formula.appS (2 * c.spec + 2) [s, .tmp (n + tmps gf.steps + tmps ga.steps + 1)]
+      have hA : (Formula.appS (2 * c.spec + 2) [ga.store, .tmp (n + tmps gf.steps + tmps ga.steps + 1)]
           (c.outer.map .int ++ ts ++ [t, c.res.term (n + tmps gf.steps + tmps ga.steps)])).denote
             ((((ρF.pushAll nf).pushAll na).pushAll [c.res.slot v]).pushS μ') := by
         rw [e3]
@@ -3613,64 +3595,57 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       hk.symm (paramArgs_denote hn1 hkh) ((hag'.pushAll hσ0 [.store μ₁]).pushAll hσ1 _)
     have hσB := sbelow_bind (x :: (splitLams b).1) ks σ (n + 1) (hσ.mono (by omega))
       (Nat.le_refl _)
-    have hsB : StoreBelow (n + 1 + (x :: (splitLams b).1).length) (some (.tmp n)) := by
+    have hsB : StoreBelow (n + 1 + (x :: (splitLams b).1).length) (.tmp n) := by
       show n < n + 1 + (x :: (splitLams b).1).length
       omega
     refine gen_sound (ρF := (ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)) hgb
       (funsOk_bind _ _ _ hzs ((hfs'.pushAll [.store μ₁]).pushAll _))
       ((hL.pushAll _).pushAll _) hlen hagB hσB hsB hstore1 hw' fun nb c' μ' _ hp hof hs' => ?_
     -- the result and the store at the end: the postcondition holds on them
-    cases hs2 : gb.store
+    generalize gb.store = s' at hp hs'
+    cases ht : gb.val.asArg
     case none =>
-      simp only [hs2, stResPost] at hp
+      simp only [stResPost, ht] at hp
       exact hp.elim
-    case some s' =>
-      cases ht : gb.val.asArg
-      case none =>
-        simp only [hs2, stResPost, ht] at hp
-        exact hp.elim
-      case some t =>
-        obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hof (asArg_not_fn ht)
-        have hvt := asArg_is ht hv
-        rw [hs2] at hs'
-        simp only [StoreIs] at hs'
-        have hb : ∀ u ∈ os.map VTerm.int ++ paramArgs (n + 1) ks,
-            u.Below ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
-          rw [hlen, ← hkl]
-          intro u hu
-          rcases List.mem_append.mp hu with hu | hu
-          · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hu
-            rw [hn] at hob
-            exact Term.Below.mono (by omega) (hob w hw)
-          · exact paramArgs_below u hu
-        have hsb1 : (STerm.tmp n).Below
-            ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
-          show n < _
-          rw [hlen]
-          omega
-        have hq : ρF.spreds (2 * j + 2) [μ₁, μ'] ((os.map (·.denote ρF)).map .int ++
-            (([va] ++ ws) ++ [v])) := by
-          have h2 := hp
-          simp only [hs2, stResPost, ht] at h2
-          change Formula.Env.spreds _ _ (List.map _ _) (List.map _ _) at h2
-          rw [List.map_append (l₁ := os.map VTerm.int ++ paramArgs (n + 1) ks),
-            map_vdenote_pushAll nb hb, hargs, List.append_assoc] at h2
-          simp only [List.map_cons, List.map_nil, STerm.denote_pushAll _ nb hsb1, hstore1, hs',
-            ← hvt] at h2
-          exact h2
-        exact hBL.1.2.2 ([va] ++ ws) μ₁ v μ' hP hq
+    case some t =>
+      obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hof (asArg_not_fn ht)
+      have hvt := asArg_is ht hv
+      simp only [StoreIs] at hs'
+      have hb : ∀ u ∈ os.map VTerm.int ++ paramArgs (n + 1) ks,
+          u.Below ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
+        rw [hlen, ← hkl]
+        intro u hu
+        rcases List.mem_append.mp hu with hu | hu
+        · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hu
+          rw [hn] at hob
+          exact Term.Below.mono (by omega) (hob w hw)
+        · exact paramArgs_below u hu
+      have hsb1 : (STerm.tmp n).Below
+          ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
+        show n < _
+        rw [hlen]
+        omega
+      have hq : ρF.spreds (2 * j + 2) [μ₁, μ'] ((os.map (·.denote ρF)).map .int ++
+          (([va] ++ ws) ++ [v])) := by
+        have h2 := hp
+        simp only [stResPost, ht] at h2
+        change Formula.Env.spreds _ _ (List.map _ _) (List.map _ _) at h2
+        rw [List.map_append (l₁ := os.map VTerm.int ++ paramArgs (n + 1) ks),
+          map_vdenote_pushAll nb hb, hargs, List.append_assoc] at h2
+        simp only [List.map_cons, List.map_nil, STerm.denote_pushAll _ nb hsb1, hstore1, hs',
+          ← hvt] at h2
+        exact h2
+      exact hBL.1.2.2 ([va] ++ ws) μ₁ v μ' hP hq
   | .ref _ e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ge, hge, s, hs, t, ht, rfl⟩ := hg
+    obtain ⟨ge, hge, t, ht, rfl⟩ := hg
     have se := gen_store_ok hge hσ hsb
-    rw [hs] at se
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hge hfs hL hn hag hσ hsb hst hw fun ne ce μ₁ hle hwe hce hse => ?_
     obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce (asArg_not_fn ht)
     obtain rfl := asArg_is ht hve
-    rw [hs] at hse
     have hl1 : (ρF.pushAll ne).tmps.length = n + tmps ge.steps := by
       rw [length_pushAll, hn, hle]
     obtain ⟨w, hok, hP, hv, -, hs2⟩ :=
@@ -3682,9 +3657,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .deref r, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, hgr, s, hs, t, ht, rfl⟩ := hg
+    obtain ⟨gr, hgr, t, ht, rfl⟩ := hg
     have sr := gen_store_ok hgr hσ hsb
-    rw [hs] at sr
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hgr hfs hL hn hag hσ hsb hst hw fun nr cr μ₁ hlr hwr hcr hsr => ?_
@@ -3692,7 +3666,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     obtain ⟨vr, rfl, hvr⟩ := hcr
     simp only [SVal.Is] at hvr
     subst hvr
-    rw [hs] at hsr
     have hl1 : (ρF.pushAll nr).tmps.length = n + tmps gr.steps := by
       rw [length_pushAll, hn, hlr]
     obtain ⟨w, hok, hP, hv, hs1, -⟩ :=
@@ -3703,7 +3676,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .assign r e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gr, hgr, ge, hge, s, hs, t, ht, u, hu, rfl⟩ := hg
+    obtain ⟨gr, hgr, ge, hge, t, ht, u, hu, rfl⟩ := hg
     have okr := gen_ok hgr hσ
     have sr := gen_store_ok hgr hσ hsb
     simp only [wrap_append] at hw
@@ -3719,7 +3692,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       (hσ.mono (Nat.le_add_right _ _)) sr hsr hwr fun ne ce μ₂ hle hwe hce hse => ?_
     obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce (asArg_not_fn hu)
     obtain rfl := asArg_is hu hve
-    rw [hs] at hse
     -- `r` was read before `e`
     have ea : t.denote ((ρF.pushAll nr).pushAll ne) = t.denote (ρF.pushAll nr) :=
       VTerm.denote_pushAll _ _ (by rw [hl1]; exact asList_below ht okr)
@@ -3732,12 +3704,11 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .alloc _ k e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨gk, hgk, ge, hge, s, hs, tk, htk, te, hte, rfl⟩ := hg
+    obtain ⟨gk, hgk, ge, hge, tk, htk, te, hte, rfl⟩ := hg
     have okk := gen_ok hgk hσ
     have oke := gen_ok hge (hσ.mono (Nat.le_add_right _ _))
     have sk := gen_store_ok hgk hσ hsb
     have se := gen_store_ok hge (hσ.mono (Nat.le_add_right _ _)) sk
-    rw [hs] at se
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hgk hfs hL hn hag hσ hsb hst hw fun nk ck μ₁ hlk hwk hck hsk => ?_
@@ -3749,7 +3720,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       (hσ.mono (Nat.le_add_right _ _)) sk hsk hwk fun ne ce μ₂ hle hwe hce hse => ?_
     obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce (asArg_not_fn hte)
     obtain rfl := asArg_is hte hve
-    rw [hs] at hse
     have hl2 : ((ρF.pushAll nk).pushAll ne).tmps.length = n + tmps gk.steps + tmps ge.steps := by
       rw [length_pushAll, hl1, hle]
     -- the size was computed before the initial value
@@ -3764,12 +3734,11 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .get a i, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, gi, hgi, s, hs, ta, hta, ti, hti, rfl⟩ := hg
+    obtain ⟨ga, hga, gi, hgi, ta, hta, ti, hti, rfl⟩ := hg
     have oka := gen_ok hga hσ
     have oki := gen_ok hgi (hσ.mono (Nat.le_add_right _ _))
     have sa := gen_store_ok hga hσ hsb
     have si := gen_store_ok hgi (hσ.mono (Nat.le_add_right _ _)) sa
-    rw [hs] at si
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hga hfs hL hn hag hσ hsb hst hw fun na ca μ₁ hla hwa hca hsa => ?_
@@ -3783,7 +3752,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       (hσ.mono (Nat.le_add_right _ _)) sa hsa hwa fun ni ci μ₂ hli hwi hci hsi => ?_
     obtain ⟨vi, rfl, hvi⟩ := SVal.of_not_fn hci (asArg_not_fn hti)
     obtain rfl := asArg_is hti hvi
-    rw [hs] at hsi
     have hl2 : ((ρF.pushAll na).pushAll ni).tmps.length = n + tmps ga.steps + tmps gi.steps := by
       rw [length_pushAll, hl1, hli]
     -- the array was computed before the index
@@ -3798,7 +3766,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .set a i e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, gi, hgi, ge, hge, s, hs, ta, hta, ti, hti, te, hte, rfl⟩ := hg
+    obtain ⟨ga, hga, gi, hgi, ge, hge, ta, hta, ti, hti, te, hte, rfl⟩ := hg
     have oka := gen_ok hga hσ
     have oki := gen_ok hgi (hσ.mono (Nat.le_add_right _ _))
     have sa := gen_store_ok hga hσ hsb
@@ -3824,7 +3792,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       fun ne ce μ₃ hle hwe hce hse => ?_
     obtain ⟨ve, rfl, hve⟩ := SVal.of_not_fn hce (asArg_not_fn hte)
     obtain rfl := asArg_is hte hve
-    rw [hs] at hse
     -- the array, then the index, were computed before the new value
     have ea : ta.denote (((ρF.pushAll na).pushAll ni).pushAll ne) = ta.denote (ρF.pushAll na) := by
       rw [VTerm.denote_pushAll _ ne (by rw [hl2]; exact (asList_below hta oka).mono (by omega)),
@@ -3842,9 +3809,8 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
   | .len a, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨ga, hga, s, hs, t, ht, rfl⟩ := hg
+    obtain ⟨ga, hga, t, ht, rfl⟩ := hg
     have sa := gen_store_ok hga hσ hsb
-    rw [hs] at sa
     simp only [wrap_append] at hw
     simp only [wp]
     refine gen_sound hga hfs hL hn hag hσ hsb hst hw fun na ca μ₁ hla hwa hca hsa => ?_
@@ -3852,7 +3818,6 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     obtain ⟨va, rfl, hva⟩ := hca
     simp only [SVal.Is] at hva
     subst hva
-    rw [hs] at hsa
     have hl1 : (ρF.pushAll na).tmps.length = n + tmps ga.steps := by
       rw [length_pushAll, hn, hla]
     obtain ⟨w, hok, hP, hv, hs1, -⟩ :=
@@ -3889,7 +3854,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
-    obtain ⟨_, hfx, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨hj1, w⟩, hj, rfl⟩ := hg
+    obtain ⟨_, hfx, gs, hgs, v, hv, gh, hgh, gm, hgm, ⟨js, w, s'⟩, hj, rfl⟩ := hg
     simp only [need_eq_some, Option.isNone_iff_eq_none] at hfx
     have oks : v.Below (n + tmps gs.steps) := by
       have h := gen_ok hgs hσ
@@ -3900,8 +3865,7 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     have okh := gen_ok hgh hσh
     have okm := gen_ok hgm (hσ.mono (by omega))
     have hpb : (Formula.vok (.payload c v)).Below (n + tmps gs.steps) := oks
-    obtain ⟨hta, hea⟩ := joinVal_not_fn hj
-    obtain ⟨hvok, hwb⟩ := joinVal_ok hj (hpb.mono (by omega)) (okh.mono (by omega)) okm
+    obtain ⟨hta, hea⟩ := joinBranches_not_fn hj
     have ss := gen_store_ok hgs hσ hsb
     have sh := gen_store_ok hgh hσh (ss.mono (by omega))
     have sm := gen_store_ok hgm (hσ.mono (by omega)) (ss.mono (by omega))
@@ -3920,28 +3884,31 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       rw [hl1]
       exact hpb
     have hag1 := hag.pushAll (by rw [hn]; exact hσ) nc
-    -- after the branch taken: the numbered integer of the `match`, its fact, and the store
+    -- after the steps of both branches, `joinBranches` gives the value and the store of the
+    -- `match`
     have join : ∀ (ns : List Slot) (r : Value) (μ' : Store),
         ns.length = 1 + tmps gh.steps + tmps gm.steps →
-        (wrap (hyps hj1) (wrap (joinSt (n + tmps gs.steps + 1 + tmps gh.steps + tmps gm.steps +
-          hj1.length) (.vok (.payload c v)) gh.store gm.store).1 P)).denote
-          ((ρF.pushAll nc).pushAll ns) →
+        (wrap js P).denote ((ρF.pushAll nc).pushAll ns) →
         ((Formula.vok (.payload c v)).denote ((ρF.pushAll nc).pushAll ns) ∧
+            gh.val.Is ((ρF.pushAll nc).pushAll ns) r ∧
             StoreIs ((ρF.pushAll nc).pushAll ns) gh.store μ' ∨
           ¬ (Formula.vok (.payload c v)).denote ((ρF.pushAll nc).pushAll ns) ∧
+            gm.val.Is ((ρF.pushAll nc).pushAll ns) r ∧
             StoreIs ((ρF.pushAll nc).pushAll ns) gm.store μ') →
-        (∀ nv, HypsHold hj1 ((ρF.pushAll nc).pushAll ns) nv →
-          w.Is (((ρF.pushAll nc).pushAll ns).pushAll (nv.map .int)) r) → K (.val r) μ' := by
-      intro ns r μ' hl hw3 hs3 hs
+        K (.val r) μ' := by
+      intro ns r μ' hl hw3 hab
       have hl3 : ((ρF.pushAll nc).pushAll ns).tmps.length =
           n + tmps gs.steps + 1 + tmps gh.steps + tmps gm.steps := by
         rw [length_pushAll, hl1, hl]
         omega
-      obtain ⟨nj, hlj, hPj, hrj, hsj⟩ := hypsJoin_sound hl3 hvok (hpb.mono (by omega))
-        (sh.mono (by omega)) sm hwb hw3 hs3 hs
+      rw [← hl3] at hj
+      obtain ⟨nj, hlj, hPj, hrj, hsj⟩ := joinBranches_sound hj
+        (by rw [hl3]; exact hpb.mono (by omega)) (by rw [hl3]; exact okh.mono (by omega))
+        (by rw [hl3]; exact okm) (by rw [hl3]; exact sh.mono (by omega)) (by rw [hl3]; exact sm)
+        hab hw3
       rw [pushAll_append, pushAll_append] at hPj hrj hsj
       exact hK (nc ++ (ns ++ nj)) (.val r) μ'
-        (by simp [tmps_append, tmps_guard, tmps_hyps, tmps, guard, hlc, hl, hlj]; omega)
+        (by simp [tmps_append, tmps_guard, tmps, guard, hlc, hl, hlj]; omega)
         hPj (SVal.of_val hrj) hsj
     refine ⟨hcd, fun vh hhit => ?_, fun c' vm hmiss hne => ?_⟩
     · -- the branch `C x`: `x` is the numbered value after those of `s`
@@ -3983,19 +3950,11 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       obtain ⟨nm, hlm, hwm⟩ := wrap_guard_false
         (show (Formula.not (.vok (.payload c v))).Below _ by rw [hl4]; exact hpb.mono (by omega))
         hnp hwh'
-      have hl5 : ((((ρF.pushAll nc).pushAll [vh]).pushAll nh).pushAll nm).tmps.length =
-          n + tmps gs.steps + 1 + tmps gh.steps + tmps gm.steps := by
-        rw [length_pushAll, hl4, hlm]
       have hs3 := StoreIs.pushAll nm (by rw [hl4]; exact sh) hsh
       have hvb' := (SVal.is_pushAll nm (by rw [hl4]; exact okh)).mpr hvb
-      rw [pushAll_append, pushAll_append] at hwm hl5 hs3 hvb'
-      rw [wrap_append] at hwm
-      refine join _ vb μ₂ (by simp [hlh, hlm]; omega) hwm
-        (.inl ⟨(Formula.denote_pushAll _ _ hp1).mpr hpd, hs3⟩) fun nv hnv => ?_
-      rw [← hl5] at hj
-      refine ((joinVal_sound hj (by rw [hl5]; exact hpb.mono (by omega))
-        (by rw [hl5]; exact okh.mono (by omega)) (by rw [hl5]; exact okm) hnv) vb).1 ?_ hvb'
-      exact (Formula.denote_pushAll _ _ hp1).mpr hpd
+      rw [pushAll_append, pushAll_append] at hwm hs3 hvb'
+      exact join _ vb μ₂ (by simp [hlh, hlm]; omega) hwm
+        (.inl ⟨(Formula.denote_pushAll _ _ hp1).mpr hpd, hvb', hs3⟩)
     · -- the branch `_`: `s` is another constructor
       have hmiss' : v.denote (ρF.pushAll nc) = .ctor c' vm := hmiss
       have hpd : ¬ (Formula.vok (.payload c v)).denote (ρF.pushAll nc) := by
@@ -4019,20 +3978,10 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
         (hσ.mono (by omega)) (ss.mono (by omega)) (StoreIs.pushAll nh (by rw [hl1]; exact ss) hsc)
         hwm fun nm cm μ₂ hlm hwm' hcm hsm => ?_
       obtain ⟨vb, rfl, hvb⟩ := SVal.of_not_fn hcm hea
-      have hl3 : (((ρF.pushAll nc).pushAll nh).pushAll nm).tmps.length =
-          n + tmps gs.steps + 1 + tmps gh.steps + tmps gm.steps := by
-        rw [length_pushAll, hl2, hlm]
-      rw [pushAll_append] at hwm' hl3 hsm
+      rw [pushAll_append] at hwm' hvb hsm
       have hp3 : ¬ (Formula.vok (.payload c v)).denote ((ρF.pushAll nc).pushAll (nh ++ nm)) :=
         fun h => hpd ((Formula.denote_pushAll _ _ hp1).mp h)
-      rw [wrap_append] at hwm'
-      refine join (nh ++ nm) vb μ₂ (by simp [hlh', hlm]) hwm' (.inr ⟨hp3, hsm⟩)
-        fun nv hnv => ?_
-      rw [← hl3] at hj
-      refine ((joinVal_sound hj (by rw [hl3]; exact hpb.mono (by omega))
-        (by rw [hl3]; exact okh.mono (by omega)) (by rw [hl3]; exact okm) hnv) vb).2 ?_
-        (by rw [← pushAll_append]; exact hvb)
-      exact fun h => hpd ((Formula.denote_pushAll _ _ hp1).mp h)
+      exact join (nh ++ nm) vb μ₂ (by simp [hlh', hlm]) hwm' (.inr ⟨hp3, hvb, hsm⟩)
   -- the fields run as the list `Expr.ofList es`
   | .record es, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -4143,7 +4092,7 @@ decreasing_by
     end and the result gives `K`. -/
 theorem vc_sound {S : Contracts} {locals : List (Var × LocalFn)} {Γ : List RecFun}
     {fs : List (Var × Option Callable)} {σ : List (Var × SVal)} {n : Nat} {e : Expr}
-    {Q : Option STerm → SVal → Formula} {int : Bool} {ρF : Formula.Env} {ρ : Diva.Env}
+    {Q : STerm → SVal → Formula} {int : Bool} {ρF : Formula.Env} {ρ : Diva.Env}
     {μ : Store} {K : CPost} (h : (vc locals fs σ n e Q int).denote ρF)
     (hfs : FunsOk ρ ρF Γ fs) (hL : LocalsOk S locals ρF) (hn : ρF.tmps.length = n)
     (hσ : Agree σ ρ ρF) (hσb : SBelow n σ) (hμ : ρF.store = μ)
@@ -4542,14 +4491,13 @@ theorem localsOk_bodyEnv {S : Contracts} {ρ : Diva.Env} {spost : Store → List
   exact hl E os hos
 
 /-- The postcondition, the predicate `0` of `spreds`, on the store `st` at the end and the
-    result `s`. A boolean result is `true` or `false`. `ff` if `st` is unknown. -/
-def resultPost : Option STerm → SVal → Formula
-  | some st, .bool p =>
+    result `s`. A boolean result is `true` or `false`. -/
+def resultPost (st : STerm) : SVal → Formula
+  | .bool p =>
     .and (.imp p (.appS 0 [st] [.bool (.lit 1)])) (.imp (.not p) (.appS 0 [st] [.bool (.lit 0)]))
-  | some st, s => match s.asArg with
+  | s => match s.asArg with
     | some t => .appS 0 [st] [t]
     | none => .ff
-  | none, _ => .ff
 
 /-- `vc` proves the body `e` of a function whose parameters are `xs` (integers), `ls`
     (values) and `bs` (booleans), where the global variables `gs` are at their addresses.
@@ -4571,28 +4519,25 @@ theorem vc_body {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : 
     (localsOk_bodyEnv hl) rfl (agree_params hx hv hb hg)
     (sbelow_params xs ls bs gs) rfl
   intro ns st s c μ' hq hc hst
-  cases st
-  case none => exact hq.elim
-  case some st =>
-    simp only [StoreIs] at hst
-    subst hst
-    cases s
-    case bool p =>
-      obtain ⟨v, rfl, b, rfl, hpb⟩ := hc
-      simp only [resultPost, Formula.denote] at hq
-      cases b
-      case true => simpa [VTerm.denote, Term.denote] using hK _ _ (hq.1 (hpb.mp rfl))
-      case false =>
-        have hnp : ¬ p.denote (Formula.Env.pushAll _ ns) := fun hp => by simpa using hpb.mpr hp
-        simpa [VTerm.denote, Term.denote] using hK _ _ (hq.2 hnp)
-    all_goals
-      simp only [resultPost] at hq
-      split at hq
-      case h_2 => exact hq.elim
-      case h_1 t ha =>
-        obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hc (asArg_not_fn ha)
-        obtain rfl := asArg_is ha hv
-        exact hK _ _ hq
+  simp only [StoreIs] at hst
+  subst hst
+  cases s
+  case bool p =>
+    obtain ⟨v, rfl, b, rfl, hpb⟩ := hc
+    simp only [resultPost, Formula.denote] at hq
+    cases b
+    case true => simpa [VTerm.denote, Term.denote] using hK _ _ (hq.1 (hpb.mp rfl))
+    case false =>
+      have hnp : ¬ p.denote (Formula.Env.pushAll _ ns) := fun hp => by simpa using hpb.mpr hp
+      simpa [VTerm.denote, Term.denote] using hK _ _ (hq.2 hnp)
+  all_goals
+    simp only [resultPost] at hq
+    split at hq
+    case h_2 => exact hq.elim
+    case h_1 t ha =>
+      obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hc (asArg_not_fn ha)
+      obtain rfl := asArg_is ha hv
+      exact hK _ _ hq
 
 /-- `vc_body_unit` for a function that reads or writes the global variables `gs`. `post`
     is on the store at the end. -/
@@ -4614,12 +4559,9 @@ theorem vc_body_unit {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost}
     (localsOk_bodyEnv hl) rfl (agree_params hx hv hb hg)
     (sbelow_params xs ls bs gs) rfl
   intro ns st _ c μ' hq _ hst
-  cases st
-  case none => exact hq.elim
-  case some s =>
-    simp only [StoreIs] at hst
-    subst hst
-    exact hK c _ hq
+  simp only [StoreIs] at hst
+  subst hst
+  exact hK c _ hq
 
 end Diva.Vc
 

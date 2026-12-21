@@ -20,12 +20,12 @@ local notation "vf" => (⟨2, "f"⟩ : Var)
 def σx : List (Var × SVal) := [(vx, .int (.var vx))]
 
 /-- The postcondition "the result is `()`", in any store. -/
-def isUnit : Option STerm → SVal → Formula
+def isUnit : STerm → SVal → Formula
   | _, .unit => .tt
   | _, _ => .ff
 
 /-- The postcondition that always holds. -/
-def any : Option STerm → SVal → Formula := fun _ _ => .tt
+def any : STerm → SVal → Formula := fun _ _ => .tt
 
 -- `let y = x + 1 in assert (x < y)`: the `let` gets the numbered integer `n`, with
 -- `n = x + 1`. The `assert` reads `n`, not a copy of `x + 1`.
