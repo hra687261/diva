@@ -36,7 +36,7 @@ exception Bad_contract of Location.t * string
    comes from. [to_sexp] prints it in the format of [Diva/Frontend/Sexp.lean]: it is the only
    place with the names of that format. *)
 
-type op = Add | Sub | Mul | Div | Mod | Eq | Ne | Lt | Le | Gt | Ge
+type op = Add | Sub | Mul | Div | Mod | Eq | Ne | Lt | Le | Gt | Ge | Land | Lor | Lxor | Lsl | Asr
 
 type expr = { loc : Location.t; desc : desc }
 
@@ -125,6 +125,11 @@ let op_name = function
   | Le -> "le"
   | Gt -> "gt"
   | Ge -> "ge"
+  | Land -> "band"
+  | Lor -> "bor"
+  | Lxor -> "bxor"
+  | Lsl -> "shl"
+  | Asr -> "shr"
 
 (* A function of the prelude. *)
 type prelude_fn = {
@@ -160,8 +165,7 @@ type library_fn =
   | Same
       (** [Char.code] and [Char.unsafe_chr]: the value itself. A [char] is its code. *)
   | Lnot  (** [lnot x] is [-1 - x]: it never overflows *)
-  | Shift of [ `Lsl | `Asr | `Lsr ]
-      (** [lsl], [asr] and [lsr], by a literal from [0] to [62] *)
+  | Shift of [ `Lsl | `Asr | `Lsr ]  (** [lsl], [asr] and [lsr] *)
   | Int_op of int * op
       (** [Int32.add], ...: an operation on integers of [bits] bits *)
   | Int_neg of int
@@ -445,6 +449,37 @@ let fresh =
     incr n;
     Printf.sprintf (if !in_prelude then "%%p%d" else "%%t%d") !n
 
+(* [k e], where [e] is used more than once: [e] itself if it is a name or a literal. *)
+let named loc e k =
+  match e.desc with
+  | Var _ | Int _ -> k e
+  | _ ->
+      let x = fresh () in
+      letin loc x e (k (var loc x))
+
+(* [a lsl k], [a asr k] or [a lsr k]. OCaml leaves a [k] that is negative or at least 63
+   unspecified, so it fails: a negative [k] fails in the core, and [k < 63] is checked
+   unless [k] is a literal. [lsl] is checked for overflow. [asr] rounds down. [lsr] reads a
+   negative [a] as [a + 2^63], its value as an unsigned integer. *)
+let shift loc s a k =
+  let op k =
+    named loc a (fun x ->
+        match s with
+        | `Lsl -> arith loc 63 Lsl x k
+        | `Asr -> binop loc Asr x k
+        | `Lsr ->
+            let half = pow2 loc 62 in
+            let unsigned = binop loc Add (binop loc Add x half) half in
+            ite loc (binop loc Le (int loc 0) x) (binop loc Asr x k)
+              (ite loc (binop loc Eq k (int loc 0)) x (binop loc Asr unsigned k)))
+  in
+  match k.desc with
+  | Int n when n >= 0L && n < 63L -> op k
+  | Int _ -> seq loc (mk loc (Assert (mk loc (Bool false)))) (int loc 0)
+  | _ ->
+      named loc k (fun k ->
+          seq loc (mk loc (Assert (binop loc Lt k (int loc 63)))) (op k))
+
 (**** Types ****)
 
 (* The type [ty] is [int], [char], [Int32.t] or [Int64.t] ([`Int]), [bool], [unit], a
@@ -577,6 +612,9 @@ let library_names =
     ("*", Op Mul);
     ("/", Op Div);
     ("mod", Op Mod);
+    ("land", Op Land);
+    ("lor", Op Lor);
+    ("lxor", Op Lxor);
     ("=", Op Eq);
     ("<>", Op Ne);
     ("<", Op Lt);
@@ -1365,23 +1403,7 @@ and apply ?(checked = true) loc f args =
   | Some Output, [ a ] -> seq loc (arg a) (unit loc)
   | Some Same, [ a ] -> expr a
   | Some Lnot, [ a ] -> binop loc Sub (int loc (-1)) (expr a)
-  (* [x lsl k] is [x * 2^k], checked for overflow. [x asr k] is [x / 2^k], rounded down.
-     [x lsr k] reads a negative [x] as [x + 2^63], its value as an unsigned integer. *)
-  | Some (Shift s), [ a; { exp_desc = Texp_constant (Const_int k); _ } ]
-    when k >= 0 && k < 63 ->
-      let m = Int64.shift_left 1L k in
-      let num n = mk loc (Int n) in
-      with_name loc a (fun x ->
-          let nonneg = binop loc Le (int loc 0) x in
-          let div e = binop loc Div e (num m) in
-          match s with
-          | `Lsl -> arith loc 63 Mul x (num m)
-          | `Asr -> ite loc nonneg (div x) (div (binop loc Sub x (num (Int64.pred m))))
-          | `Lsr ->
-              let half = num (Int64.shift_left 1L 62) in
-              ite loc nonneg (div x) (div (binop loc Add (binop loc Add x half) half)))
-  | Some (Shift _), _ ->
-      unsupported loc "a shift by an amount that isn't a literal from 0 to 62 (for now)"
+  | Some (Shift s), [ a; k ] -> ordered2 loc a k (fun a k -> shift loc s a k)
   | Some (Int_op (bits, op)), [ a; b ] ->
       ordered2 loc a b (fun a b -> arith loc bits op a b)
   | Some (Int_neg bits), [ a ] -> neg loc bits (expr a)

@@ -198,7 +198,8 @@ structure Env where
 /-- The operator of the C operator `op`, on `int`s. -/
 def arith : String → Option BinOp
   | "+" => some .add | "-" => some .sub | "*" => some .mul | "/" => some .div
-  | "%" => some .mod
+  | "%" => some .mod | "&" => some .band | "|" => some .bor | "^" => some .bxor
+  | "<<" => some .shl | ">>" => some .shr
   | _ => none
 
 /-- `e`, the operation `op` of the node `t`, with the check that its result fits in the
@@ -307,46 +308,39 @@ def modulo (t : Json) (n : Nat) (lo : Int) (e : Src.LExpr) : Src.LExpr :=
   node t (.binop .mod sum.expr m.expr) [sum, m]
 
 /-- `a op b` in the type `ty`: checked if `ty` is signed or `checks.unsigned`, else modulo
-    `2^n`. -/
+    `2^n`. Shifts are `shift`. -/
 def arithOp (checks : Checks) (t : Json) (ty : IntType) (op : BinOp) (a b : Src.LExpr) :
     Src.LExpr :=
   let e := node t (.binop op a.expr b.expr) [a, b]
   if ty.signed then
     if op == .mod then remChecked t ty a b else checked t ty op e
-  else if op == .div || op == .mod then e
+  -- these results fit in `ty`
+  else if [.div, .mod, .band, .bor, .bxor, .shr].contains op then e
   else if checks.unsigned then checked t ty op e
   else modulo t ty.bits (-ty.max) e
 
-/-- `a << k` or `a >> k` (`left` is `true` for `<<`) in the type `ty`, for a constant `k`.
-    A shift by a negative `k`, or by at least the width of `ty`, fails: it is undefined.
-    - `a << k` is `a * 2^k`, checked as `*` is. A negative `a` of a signed type fails,
-      because it is undefined too.
-    - `a >> k` is `a / 2^k`, rounded down, as clang does for a negative `a`. -/
-def shift (checks : Checks) (t : Json) (ty : IntType) (left : Bool) (a : Src.LExpr) (k : Int) :
+/-- `a << k` or `a >> k` (`op` is `shl` or `shr`) in the type `ty`. A shift by a negative
+    `k`, or by at least the width of `ty`, is undefined, so it fails. A negative `k` fails
+    in the core. `a << k` is checked as `*` is, and a negative `a` of a signed type fails
+    too. `a >> k` rounds down, as clang does for a negative `a`. -/
+def shift (checks : Checks) (t : Json) (ty : IntType) (op : BinOp) (a k : Src.LExpr) :
     Src.LExpr :=
-  let x : Src.LExpr := ⟨.var "%s", .leaf (span t)⟩
-  let zero := int t 0
-  let nonneg := node t (.binop .le zero.expr x.expr) [zero, x]
-  let m := int t (2 ^ k.toNat)
-  -- `let %s = a in body`
-  let bind (body : Src.LExpr) := node t (.letin "%s" a.expr body.expr) [a, body]
-  if k < 0 || ty.bits ≤ k then
-    let f := bool t false
-    node t (.assert f.expr) [f]
-  else if left then
-    if !ty.signed then arithOp checks t ty .mul a m
-    else
-      let check := node t (.assert nonneg.expr) [nonneg]
-      let r := arithOp checks t ty .mul x m
-      bind (node t (.letin "_" check.expr r.expr) [check, r])
-  else if !ty.signed then node t (.binop .div a.expr m.expr) [a, m]
-  else
-    -- `/` rounds toward `0`. For `%s < 0`, `(%s - (2^k - 1)) / 2^k` rounds down.
-    let down := int t (2 ^ k.toNat - 1)
-    let low := node t (.binop .sub x.expr down.expr) [x, down]
-    let neg := node t (.binop .div low.expr m.expr) [low, m]
-    let pos := node t (.binop .div x.expr m.expr) [x, m]
-    bind (ite t nonneg pos neg)
+  let v (x : String) : Src.LExpr := ⟨.var x, .leaf (span t)⟩
+  let assert (c : Src.LExpr) (body : Src.LExpr) :=
+    let check := node t (.assert c.expr) [c]
+    node t (.letin "_" check.expr body.expr) [check, body]
+  let le (x y : Src.LExpr) := node t (.binop .le x.expr y.expr) [x, y]
+  -- `a op %k`, with `a` checked first if it is a negative signed `a << %k`
+  let body (k : Src.LExpr) :=
+    if op == .shl && ty.signed then
+      let r := assert (le (int t 0) (v "%s")) (arithOp checks t ty op (v "%s") k)
+      node t (.letin "%s" a.expr r.expr) [a, r]
+    else arithOp checks t ty op a k
+  match k.expr with
+  | .int n => if 0 ≤ n && n < ty.bits then body k else assert (bool t false) (int t 0)
+  | _ =>
+    let inner := assert (le (v "%k") (int t (ty.bits - 1))) (body (v "%k"))
+    node t (.letin "%k" k.expr inner.expr) [k, inner]
 
 /-- `e` converted from `src` to `dst`. With `checks.conversion`, a value that doesn't fit in
     `dst` fails. Else it is taken modulo `2^n`, then, if `dst` is signed, a value above
@@ -597,12 +591,11 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
   | "BinaryOperator", [a, b] =>
     let opcode := (str t "opcode").getD ""
-    if opcode == "<<" || opcode == ">>" then
-      let .int k := (← expr env b).expr
-        | unsupported b "a shift by an amount that isn't a constant (for now)"
-      return shift env.checks t ty (opcode == "<<") (← expr env a) k
     match arith opcode with
-    | some op => return arithOp env.checks t ty op (← expr env a) (← expr env b)
+    | some op =>
+      -- the amount of a shift has its own type: its value is the same
+      if op == .shl || op == .shr then return shift env.checks t ty op (← expr env a) (← expr env b)
+      return arithOp env.checks t ty op (← expr env a) (← expr env b)
     | none => unsupported t s!"the operator `{opcode}`"
   | "UnaryOperator", [a] =>
     match str t "opcode" with
@@ -878,15 +871,11 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
   | "CompoundAssignOperator", some op, [l, r] =>
     let lt ← typeOf (qualType l)
     let ct ← typeOf (((field t "computeResultType").bind (str · "qualType")).getD "")
-    if op == "<<=" || op == ">>=" then
-      let .int k := (← expr env r).expr
-        | unsupported r "a shift by an amount that isn't a constant (for now)"
-      return ← assign l fun v =>
-        convert env.checks t ct lt (shift env.checks t ct (op == "<<=") (convert env.checks t lt ct v) k)
     let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t s!"the operator `{op}`"
     let r ← expr env r
+    let apply := if o == .shl || o == .shr then shift else arithOp
     assign l fun v =>
-      convert env.checks t ct lt (arithOp env.checks t ct o (convert env.checks t lt ct v) r)
+      convert env.checks t ct lt (apply env.checks t ct o (convert env.checks t lt ct v) r)
   | "UnaryOperator", some op, [l] =>
     if op == "++" || op == "--" then
       let o := if op == "++" then BinOp.add else .sub

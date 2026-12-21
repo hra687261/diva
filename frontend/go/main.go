@@ -345,7 +345,45 @@ func (f *function) define(id *ast.Ident) string {
 	return x
 }
 
-var arith = map[token.Token]string{token.ADD: "add", token.SUB: "sub", token.MUL: "mul", token.QUO: "div", token.REM: "mod"}
+var arith = map[token.Token]string{
+	token.ADD: "add", token.SUB: "sub", token.MUL: "mul", token.QUO: "div", token.REM: "mod",
+	token.AND: "band", token.OR: "bor", token.XOR: "bxor", token.AND_NOT: "band",
+	token.SHL: "shl", token.SHR: "shr",
+}
+
+// fits are the operators whose result fits in the type: `%` gives `0` for `MinInt % -1`,
+// and `>>` by at least the width gives `0` or `-1`.
+var fits = map[token.Token]bool{
+	token.REM: true, token.AND: true, token.OR: true, token.XOR: true, token.AND_NOT: true,
+	token.SHR: true,
+}
+
+// complement is `^a` on the integer type `ty`: `-1 - a`, or `max - a` if `ty` is unsigned.
+func (f *function) complement(n ast.Node, ty types.Type, a string) string {
+	bits, signed, ok := intType(ty)
+	if !ok {
+		unsupported(n, "this operation (only on integers, for now)")
+	}
+	all := "-1"
+	if !signed {
+		all = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), uint(bits)), big.NewInt(1)).String()
+	}
+	return f.binop(n, "sub", f.node("int", n, all), a)
+}
+
+// arithOp is `a op b` on the integer type `ty`, checked for overflow unless it `fits`. A
+// negative shift amount panics in Go, and fails in the core.
+func (f *function) arithOp(n ast.Node, op token.Token, ty types.Type, a, b string) string {
+	// `a &^ b` is `a & ^b`
+	if op == token.AND_NOT {
+		b = f.complement(n, ty, b)
+	}
+	v := f.binop(n, arith[op], a, b)
+	if fits[op] {
+		return v
+	}
+	return f.overflow(n, ty, v)
+}
 var cmp = map[token.Token]string{token.EQL: "eq", token.NEQ: "ne", token.LSS: "lt", token.LEQ: "le", token.GTR: "gt", token.GEQ: "ge"}
 
 // expr is the code of the expression `e`.
@@ -383,6 +421,8 @@ func (f *function) expr(e ast.Expr) string {
 			return f.overflow(e, tv.Type, f.binop(e, "sub", f.node("int", e, "0"), a))
 		case token.NOT:
 			return f.ite(e, a, f.node("bool", e, "false"), f.node("bool", e, "true"))
+		case token.XOR:
+			return f.complement(e, tv.Type, a)
 		}
 		unsupported(e, "this operator (for now)")
 	case *ast.BinaryExpr:
@@ -399,12 +439,8 @@ func (f *function) expr(e ast.Expr) string {
 			}
 			return f.binop(e, op, a, b)
 		}
-		if op, ok := arith[e.Op]; ok {
-			// `a % b` never overflows: Go gives `0` for `MinInt % -1`
-			if e.Op == token.REM {
-				return f.binop(e, op, a, b)
-			}
-			return f.overflow(e, tv.Type, f.binop(e, op, a, b))
+		if _, ok := arith[e.Op]; ok {
+			return f.arithOp(e, e.Op, tv.Type, a, b)
 		}
 		unsupported(e, "this operator (for now)")
 	case *ast.CallExpr:
@@ -1367,7 +1403,9 @@ func (f *function) store(n ast.Node, l ast.Expr, v, body string) string {
 
 var assignOps = map[token.Token]token.Token{
 	token.ADD_ASSIGN: token.ADD, token.SUB_ASSIGN: token.SUB, token.MUL_ASSIGN: token.MUL,
-	token.QUO_ASSIGN: token.QUO, token.REM_ASSIGN: token.REM,
+	token.QUO_ASSIGN: token.QUO, token.REM_ASSIGN: token.REM, token.AND_ASSIGN: token.AND,
+	token.OR_ASSIGN: token.OR, token.XOR_ASSIGN: token.XOR, token.AND_NOT_ASSIGN: token.AND_NOT,
+	token.SHL_ASSIGN: token.SHL, token.SHR_ASSIGN: token.SHR,
 }
 
 // assign is the code of `x := e`, `x = e`, `a, b = e1, e2` or `x op= e`, then of `next`.
@@ -1377,11 +1415,7 @@ func (f *function) assign(s *ast.AssignStmt, next func() string) string {
 	}
 	if op, ok := assignOps[s.Tok]; ok {
 		newValue := func(old string) string {
-			v := f.binop(s, arith[op], old, f.expr(s.Rhs[0]))
-			if op != token.REM {
-				v = f.overflow(s, f.info.Types[s.Lhs[0]].Type, v)
-			}
-			return v
+			return f.arithOp(s, op, f.info.Types[s.Lhs[0]].Type, old, f.expr(s.Rhs[0]))
 		}
 		// `a[i] op= e` computes `i` once
 		if ix, ok := f.index(s.Lhs[0]); ok {

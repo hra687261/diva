@@ -7,12 +7,12 @@ no runtime error is possible
 [exit 0]
 
 $ diva c opt shifts.c
-(let bits = (fun a -> (let %r = ((let %s = a in (let %r = (%s * 8) in %r)) + (let %s = a in (if (0 <= %s) then (%s / 2) else ((%s - 1) / 2)))) in %r)) in (let mask = (fun u -> ((4294967295 - u) / 268435456)) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((bits 5) + -3) in 39) + 8) in 47) + -3) in 44) + (let %c = (mask 0) in 15)) in 59) + 3) in 62)))
+(let bits = (fun a -> (let %r = ((let %s = a in (let %r = (%s lsl 3) in %r)) + (a asr 1)) in %r)) in (let mask = (fun u -> ((4294967295 - u) asr 28)) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((bits 5) + -3) in 39) + 8) in 47) + -3) in 44) + (let %c = (mask 0) in 15)) in 59) + 3) in 62)))
 [exit 0]
 
 $ diva c hints shifts.c
 a#0 : 5
-u#7 : 0
+u#6 : 0
 [exit 0]
 
 $ diva c cert --check shifts.c

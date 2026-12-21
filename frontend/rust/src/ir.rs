@@ -52,6 +52,10 @@ pub enum Arith {
     Mul,
     Div,
     Rem,
+    /// `&`, `|` and `^`: their result fits in the type of the operands.
+    BitAnd,
+    BitOr,
+    BitXor,
 }
 
 #[derive(Clone, Copy)]
@@ -108,8 +112,8 @@ pub enum Kind {
     Fits(Box<Expr>, Ty),
     /// `!e` on the integer type `t`.
     BitNot(Box<Expr>, Ty),
-    /// `e << k` (`left`) or `e >> k`, on the integer type `t`, for a literal `k`.
-    Shift { left: bool, e: Box<Expr>, k: u32, t: Ty },
+    /// `e << k` (`left`) or `e >> k`, on the integer type `t`. `k` has its own integer type.
+    Shift { left: bool, e: Box<Expr>, k: Box<Expr>, t: Ty },
     /// `e as t`: `e` has the type `from`, an integer type or `bool`, and `t` is an integer type.
     Cast(Box<Expr>, Ty, IntTy),
     /// `std::process::exit(e)`
@@ -162,7 +166,11 @@ impl Expr {
                 add(e);
                 add(v);
             }
-            Kind::Field(e, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Fits(e, _) | Kind::Shift { e, .. } => add(e),
+            Kind::Field(e, _) | Kind::Cast(e, _, _) | Kind::BitNot(e, _) | Kind::Fits(e, _) => add(e),
+            Kind::Shift { e, k, .. } => {
+                add(e);
+                add(k);
+            }
             Kind::If(c, t, f) => {
                 add(c);
                 add(&t.expr);

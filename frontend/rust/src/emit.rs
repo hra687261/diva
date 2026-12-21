@@ -108,6 +108,14 @@ fn binop(at: At, op: &'static str, a: Sexp, b: Sexp) -> Sexp {
     node("binop", at, vec![Sexp::atom(op), a, b])
 }
 
+/// The value of `e`, if it is an integer literal.
+fn literal(e: &Expr) -> Option<u128> {
+    match &e.kind {
+        Kind::Int(v) => v.parse().ok(),
+        _ => None,
+    }
+}
+
 fn arith_name(op: Arith) -> &'static str {
     match op {
         Arith::Add => "add",
@@ -115,6 +123,9 @@ fn arith_name(op: Arith) -> &'static str {
         Arith::Mul => "mul",
         Arith::Div => "div",
         Arith::Rem => "mod",
+        Arith::BitAnd => "band",
+        Arith::BitOr => "bor",
+        Arith::BitXor => "bxor",
     }
 }
 
@@ -412,28 +423,29 @@ impl<'a> Emit<'a> {
         binop(at, "sub", node("int", at, vec![Sexp::atom(&all)]), a)
     }
 
-    /// `a << k` (`left`) or `a >> k` on the integer type `t`. As in Rust, `k` must be less
-    /// than the number of bits of `t`, and the bits shifted out of `a << k` are lost.
-    /// `a >> k` rounds down, also for a negative `a`.
-    fn shift(&mut self, at: At, left: bool, k: u32, t: &Ty, a: Sexp) -> Sexp {
+    /// `a << k` (`left`) or `a >> k` on the integer type `t`. As in Rust, `k` must be from
+    /// `0` to the number of bits of `t` minus 1: else it panics, so it fails. The bits
+    /// shifted out of `a << k` are lost. `a >> k` rounds down. `lit`: `k`, if it is a literal.
+    fn shift(&mut self, at: At, left: bool, t: &Ty, a: Sexp, k: Sexp, lit: Option<u128>) -> Sexp {
         let t = self.f.types.int(t).expect("`lower` gives an integer type to a shift");
-        if k >= t.bits {
-            return node("assert", at, vec![bool_(at, false)]);
+        let op = |s: &mut Self, k| {
+            if left {
+                s.wrap(at, t, binop(at, "shl", a, k), false, false)
+            } else {
+                binop(at, "shr", a, k)
+            }
+        };
+        match lit {
+            Some(n) if n < t.bits as u128 => op(self, k),
+            Some(_) => seq(at, node("assert", at, vec![bool_(at, false)]), int(at, 0)),
+            None => {
+                // a negative `k` fails in the core
+                let x = self.fresh("%k");
+                let below = binop(at, "lt", var(at, &x), node("int", at, vec![Sexp::atom(t.bits)]));
+                let r = op(self, var(at, &x));
+                letin(at, &x, k, seq(at, node("assert", at, vec![below]), r))
+            }
         }
-        let m = || node("int", at, vec![Sexp::atom(1u128 << k)]);
-        if left {
-            return self.wrapping(at, Arith::Mul, t, a, m());
-        }
-        if !t.signed {
-            return binop(at, "div", a, m());
-        }
-        // `/` rounds toward `0`. For `%s < 0`, `(%s - (2^k - 1)) / 2^k` rounds down.
-        let s = self.fresh("%s");
-        let nonneg = binop(at, "le", int(at, 0), var(at, &s));
-        let down = node("int", at, vec![Sexp::atom((1u128 << k) - 1)]);
-        let neg = binop(at, "div", binop(at, "sub", var(at, &s), down), m());
-        let pos = binop(at, "div", var(at, &s), m());
-        letin(at, &s, a, ite(at, nonneg, pos, neg))
     }
 
     /// `v` modulo `2^bits`, as a value of `to`. `in_range`: `v` is already from `0` to
@@ -521,8 +533,9 @@ impl<'a> Emit<'a> {
                 self.bit_not(at, t, a)
             }
             Kind::Shift { left, e, k, t } => {
-                let a = self.direct(e)?;
-                self.shift(at, *left, *k, t, a)
+                let (a, lit) = (self.direct(e)?, literal(k));
+                let k = self.direct(k)?;
+                self.shift(at, *left, t, a, k, lit)
             }
             Kind::Assert(c) => node("assert", at, vec![self.direct(c)?]),
             Kind::If(c, t, f) => {
@@ -744,8 +757,8 @@ impl<'a> Emit<'a> {
                 let r = s.bit_not(at, t, v[0].clone());
                 Ok(next.give(at, r))
             })?,
-            Kind::Shift { left, e: a, k, t } => self.operands(at, &[a], |s, v| {
-                let r = s.shift(at, *left, *k, t, v[0].clone());
+            Kind::Shift { left, e: a, k, t } => self.operands(at, &[a, k], |s, v| {
+                let r = s.shift(at, *left, t, v[0].clone(), v[1].clone(), literal(k));
                 Ok(next.give(at, r))
             })?,
             Kind::Return(v) => match v {

@@ -200,6 +200,9 @@ fn update_op(op: &BinOp) -> Option<Arith> {
         BinOp::MulAssign(_) => Arith::Mul,
         BinOp::DivAssign(_) => Arith::Div,
         BinOp::RemAssign(_) => Arith::Rem,
+        BinOp::BitAndAssign(_) => Arith::BitAnd,
+        BinOp::BitOrAssign(_) => Arith::BitOr,
+        BinOp::BitXorAssign(_) => Arith::BitXor,
         _ => return None,
     })
 }
@@ -219,6 +222,9 @@ pub fn binary_op(op: &BinOp) -> Option<Op> {
         BinOp::Mul(_) => Op::Arith(Arith::Mul),
         BinOp::Div(_) => Op::Arith(Arith::Div),
         BinOp::Rem(_) => Op::Arith(Arith::Rem),
+        BinOp::BitAnd(_) => Op::Arith(Arith::BitAnd),
+        BinOp::BitOr(_) => Op::Arith(Arith::BitOr),
+        BinOp::BitXor(_) => Op::Arith(Arith::BitXor),
         BinOp::Eq(_) => Op::Cmp(Cmp::Eq),
         BinOp::Ne(_) => Op::Cmp(Cmp::Ne),
         BinOp::Lt(_) => Op::Cmp(Cmp::Lt),
@@ -1273,15 +1279,13 @@ impl Lower<'_> {
         Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(local(xp))))), t))
     }
 
-    /// `a << k` (`left`) or `a >> k`, where `k` is the literal `amount`.
+    /// `a << k` (`left`) or `a >> k`. `k` may have another integer type than `a`.
     fn shift(&mut self, at: Span, left: bool, a: &syn::Expr, amount: &syn::Expr) -> Result<(Kind, Ty)> {
-        let syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(k), .. }) = amount else {
-            return unsupported(amount.span(), "a shift by an amount that isn't a literal (for now)");
-        };
-        let k = k.base10_parse::<u32>().or_else(|_| unsupported(k.span(), "this shift amount"))?;
         let (e, t) = self.expr(a)?;
         self.integer(at, &t)?;
-        Ok((Kind::Shift { left, e: Box::new(e), k, t: t.clone() }, t))
+        let (k, tk) = self.expr(amount)?;
+        self.integer(amount.span(), &tk)?;
+        Ok((Kind::Shift { left, e: Box::new(e), k: Box::new(k), t: t.clone() }, t))
     }
 
     fn binary(&mut self, b: &syn::ExprBinary) -> Result<(Kind, Ty)> {

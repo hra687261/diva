@@ -15,9 +15,9 @@ namespace Diva
 
 namespace Overflow
 
-/-- The result of `op` may not fit in an integer type: `op` is `+`, `-`, `*` or `/`. -/
+/-- The result of `op` may not fit in an integer type: `op` is `+`, `-`, `*`, `/` or `<<`. -/
 def mayOverflow : BinOp → Bool
-  | .add | .sub | .mul | .div => true
+  | .add | .sub | .mul | .div | .shl => true
   | _ => false
 
 /-- The name of the result in a check, in the frontend (`Var.overflow` after it). A name
