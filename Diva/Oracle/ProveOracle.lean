@@ -123,7 +123,7 @@ where
   go : Nat → Nat → List (Var × String) → List String → Option String →
       ExceptT String m Outcome
     | k, i, proofs, log, rejected => do
-      let out ← liftExcept (Prove.file items proofs (l := l))
+      let out ← liftExcept ((Prove.file items proofs (l := l)).mapError (·.msg))
       let some errors ← (lean out.text : m _) | return ⟨log, none⟩
       match failing out errors, k with
       | f :: _, k + 1 => do

@@ -33,6 +33,33 @@ Not trusted: the proofs. Lean checks them.
 
 namespace Diva.Prove
 
+/-- Why `diva prove` can't write the Lean file. -/
+inductive Error where
+  /-- The contract of `f` uses `y`, which isn't a parameter or a global variable that holds
+      an integer. -/
+  | unknownName (f y : Var)
+  /-- The contract of `f` reads a field of `y` that the type of `y` doesn't have. -/
+  | badField (f y : Var)
+  /-- `f` has a contract but isn't a function. -/
+  | notFunction (f : Var)
+  /-- `f` has a contract, but `y`, defined before it, isn't a function. `y` has no name for an
+      expression `;; ...`. -/
+  | valueBefore (f y : Var)
+  /-- No function has a contract, in a program in the language `l`. -/
+  | noContract (l : Lang)
+
+/-- The message of `e`. -/
+def Error.msg : Error → String
+  | .unknownName f y =>
+    s!"the contract of `{f}` uses `{y}`, which isn't a parameter or a global variable that holds an integer"
+  | .badField f y => s!"the contract of `{f}` reads a field of `{y}` that its type doesn't have"
+  | .notFunction f => s!"`{f}` has a contract but isn't a function"
+  | .valueBefore f y =>
+    let before := if y.anonymous then "an expression `;; ...` comes before it"
+      else s!"`{y}`, defined before it, isn't a function"
+    s!"`{f}` has a contract, but {before}: not supported yet"
+  | .noContract l => s!"no function has a contract: write one {l.contractPlace}"
+
 /-- `op` as a Lean operator on `Int`, or a Lean relation. -/
 def binOp : BinOp → String
   | .add => "+" | .sub => "-" | .mul => "*" | .div => "/" | .mod => "%"
@@ -440,13 +467,13 @@ structure StSpec where
 /-- The errors in the contract `c`, with the global variables `gs`: a name that is neither a
     parameter, the result nor a global that holds an integer, or a field that the type of a
     record doesn't have. -/
-def StSpec.check (c : StSpec) (gs : List Global) : Except String Unit := do
+def StSpec.check (c : StSpec) (gs : List Global) : Except Error Unit := do
   let gvars := gs.map (·.var)
   for y in (c.sp.requiresTerms ++ c.sp.ensuresTerms).flatMap Term.vars do
     if !c.xs.contains y && !gvars.contains y && y != c.sp.result then
-      throw s!"the contract of `{c.f}` uses `{y}`, which isn't a parameter or a global variable that holds an integer"
+      throw (.unknownName c.f y)
   for t in (c.sp.requiresTerms ++ c.sp.ensuresTerms).flatMap (badFields c.sp.kindOf) do
-    throw s!"the contract of `{c.f}` reads a field of `{t.vars.headD c.sp.result}` that its type doesn't have"
+    throw (.badField c.f (t.vars.headD c.sp.result))
 
 /-- The parts that `pre` and `post` of the contract `c` share: the kinds of its names, the
     binders `∃ ys, parts`, the arguments `args`, and the facts of the record types. -/
@@ -547,7 +574,7 @@ theorem {n}_gives : {n}_spec.Gives {k} := by
     say that the store holds them (before and after the call), and `post` that those not
     in `writes` keep their values (`frame`). `unitResult`: `f` gives `()`. -/
 def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
-    (gs : List Global := []) (writes : List Var := []) : Except String String := do
+    (gs : List Global := []) (writes : List Var := []) : Except Error String := do
   let c : StSpec := { f, xs, sp, unitResult, writes }
   c.check gs
   let args := (List.range xs.length).map ValRef.arg
@@ -838,7 +865,7 @@ def unsupported : String := "  vc_unsupported"
 
 /-- The definition `f_fn` of `fn`, defined in `env`. `group`: the Lean name of its group. -/
 def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) :
-    Except String String := do
+    Except Error String := do
   let (rest, inner) := splitLams fn.body
   let xs := fn.x :: rest
   -- the contract, with the types of the parameters and of the result
@@ -1415,7 +1442,7 @@ theorem {(Thm.correct fn.f).text} : {fn.n}_fn.Meets :=
     part by part, with `RecFun.BodyOkPost`. `f_safe` checks the body with no `ensures`,
     and `f_ensuresi` with only the `i`-th `ensures`. `gs`: as in `bodyTheorem`. -/
 def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
-    Except String (String × List Check) := do
+    Except Error (String × List Check) := do
   let (f, x, body, sp, info) := (fn.f, fn.x, fn.body, fn.sp, fn.info)
   let (rest, inner) := splitLams body
   let xs := x :: rest
@@ -1529,7 +1556,7 @@ def calledWithoutContract (items : List Item) : List Var :=
 /-- The theorems of the group `fns`: all the `f_body`, then all the `f_correct`. With
     `diagnose`, only the `clauseChecks` of its functions. -/
 def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : State)
-    (fns : List Fn) : Except String State := do
+    (fns : List Fn) : Except Error State := do
   if fns.isEmpty then return st
   let gs := fns.map (·.f) :: st.groups
   let mut st := { st with groups := gs }
@@ -1551,11 +1578,11 @@ def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : Sta
     contract. `inferred`: the contracts inferred by the analysis. -/
 def define (called inferred : List Var) (st : State) (gname : Option String)
     (before : List (Var × Option String)) (b : Binding) (sp : Option Spec) (info : ItemInfo)
-    (sc : Scan) : Except String (State × Option String × Option Fn) := do
+    (sc : Scan) : Except Error (State × Option String × Option Fn) := do
   let f := b.name
   let n := declName f
   -- `f` gets a `RecFun`
-  let withFn (fn : Fn) (env : String) : Except String (State × Option String × Option Fn) := do
+  let withFn (fn : Fn) (env : String) : Except Error (State × Option String × Option Fn) := do
     let text ← fnDef st fn env gname
     let (rest, inner) := splitLams fn.body
     -- its contract, for the calls in `vcProof`
@@ -1575,14 +1602,11 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
     | .val _ (.lam x body) => some (false, x, body)
     | .val _ _ => none
   match fnInfo, sp with
-  | none, some _ => throw s!"`{f}` has a contract but isn't a function"
+  | none, some _ => throw (.notFunction f)
   | none, none => return (st, sc.value.bind valueTerm, none)
   | some (recursive, x, body), sp =>
     match envTerm before, sp with
-    | .error y, some _ =>
-      let before := if y.anonymous then "an expression `;; ...` comes before it"
-        else s!"`{y}`, defined before it, isn't a function"
-      throw s!"`{f}` has a contract, but {before}: not supported yet"
+    | .error y, some _ => throw (.valueBefore f y)
     | .error _, none => return (st, none, none)
     | .ok env, some sp =>
       withFn { n, f, recursive, x, body, sp, inferred := inferred.contains f, info }
@@ -1605,7 +1629,7 @@ def {n}_val : Value := .clos {group} {Cert.var x} {Cert.expr body} {env}
 
 /-- `prove` on one top-level item, outside a group. `called`, `inferred`: see `define`. -/
 def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose : List Var)
-    (st : State) : Item × Scan → Except String State
+    (st : State) : Item × Scan → Except Error State
   | (.expr e info, sc) =>
     let st := { st with globals := sc.globals, fnWrites := sc.fnWrites }
     let i := st.exprs + 1
@@ -1636,7 +1660,7 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
 
 /-- `prove` on a group `let rec ... and ...`: `f_group`, the definitions, then the theorems. -/
 def group (proofs : List (Var × String)) (called inferred : List Var) (diagnose : List Var)
-    (st : State) (items : List (Item × Scan)) : Except String State := do
+    (st : State) (items : List (Item × Scan)) : Except Error State := do
   let fs : Group := items.filterMap fun
     | (.decl (.recAnd f x b) _ _, _) | (.decl (.recFn f x b) _ _, _) => some (f, x, b)
     | _ => none
@@ -1693,7 +1717,7 @@ structure Output where
     theorem. `l` is the language of the program, for the error without contracts. -/
 def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     (inferred : List Var := []) (diagnose : List Var := [])
-    (l : Lang := .diva) : Except String Output := do
+    (l : Lang := .diva) : Except Error Output := do
   -- the join points of C are copied at their calls: `wp` doesn't go through local functions
   let copy (e : Expr) : Expr := (Inline.expand .all [] [] none [] e default).expr
   let items := items.map fun
@@ -1709,14 +1733,14 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     | some d => { out := #[d], contracts := "loopContracts" }
     | none => {}
   let called := calledWithoutContract items
-  let step (st : State) : Block → Except String State
+  let step (st : State) : Block → Except Error State
     | .one i => item proofs called inferred diagnose st i
     | .group is => group proofs called inferred diagnose st is
   let st ← (blocks (items.zip scans)).foldlM step init
   -- the empty contracts that `calledWithoutContract` gives don't count
   let written := items.any fun | .decl _ sp _ => sp.isSome | .expr .. => false
   if !written && items.all (·.invariants.isEmpty) then
-    throw s!"no function has a contract: write one {l.contractPlace}"
+    throw (.noContract l)
   let text := s!"import Diva.Verify.Vc
 import Diva.Verify.Tactics
 
@@ -1731,7 +1755,7 @@ open Diva
 
 /-- `fileWithChecks` without checks. -/
 def file (items : List Item) (proofs : List (Var × String) := [])
-    (inferred : List Var := []) (l : Lang := .diva) : Except String Output :=
+    (inferred : List Var := []) (l : Lang := .diva) : Except Error Output :=
   fileWithChecks items proofs inferred (l := l)
 
 /-- The theorems of the file `o` whose names are in `names`, such as the names that Lean's

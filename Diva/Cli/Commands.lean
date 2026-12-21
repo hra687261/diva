@@ -258,7 +258,7 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
   | .ok (items, inferred) =>
     match Prove.file items (inferred := inferred) (l := l) with
     | .ok o => { out := [o.text] }
-    | .error msg => { err := [msg], code := 1 }
+    | .error e => { err := [e.msg], code := 1 }
 
 /-- The Lean file of `equiv`, or the error to print. -/
 def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) :
@@ -268,7 +268,7 @@ def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) :
   let isB ← (b.2 b.1.text).mapError (parseError b.1)
   let p ← (programOf (isA ++ isB)).mapError (fail ·.msg)
   let prod ← (Equiv.product fn isA.length p).mapError fail
-  return (← (Prove.file prod.items (l := l)).mapError fail, prod)
+  return (← (Prove.file prod.items (l := l)).mapError (fail ·.msg), prod)
 
 /-- The lines printed before Lean's `errors` on the file `o` of `equiv`: what each
     function of `prod` with an error means. -/

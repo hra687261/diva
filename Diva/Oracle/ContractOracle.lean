@@ -294,7 +294,7 @@ where
         | .ok (src', items') =>
           if let some why := changes src' then reject why s!"rejected: {why}"
           else match Prove.file items' with
-            | .error msg => reject msg s!"rejected: {msg}"
+            | .error e => reject e.msg s!"rejected: {e.msg}"
             | .ok out =>
               match ← lean out.text with
               | none => return { log := log ++ ["accepted"], program := some prog }
@@ -537,7 +537,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     log := log ++ [s!"No loop invariants were accepted for {names missingInv}."]
   -- Lean checks the whole program
   match Prove.file items' with
-  | .error msg => return { log, program := some prog, errors := msg, complete := false }
+  | .error e => return { log, program := some prog, errors := e.msg, complete := false }
   | .ok out =>
     match ← lean out.text with
     | none =>
