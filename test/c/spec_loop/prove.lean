@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -72,11 +72,11 @@ theorem loop4_link :
 theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "n"⟩, .int)] []
     (fun (result₉_v : Value) (μ' : Store) => ∃ (result₉ : Int), result₉_v = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = n₀))
     [(⟨8, "count"⟩, none)] [(⟨4, "%loop"⟩, loop4_sspec)] [(⟨4, "%loop"⟩, ⟨[⟨0, "n"⟩], [.int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.and (.forall_ .store .tt (.forall_ .int .tt (.imp (.pre ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1)) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 3))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.pre ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.postOf ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1) (.int (.tmp 5)) (.tmp 6))) (.forall_ .int (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 2))) (.forall_ .int (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 8) (.tmp 5))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 8) (.tmp 7)))) (.forall_ .store (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.seq (.tmp 9) (.tmp 6))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.seq (.tmp 9) (.tmp 1)))) (.postOf ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1) (.int (.tmp 8)) (.tmp 9)))))))))))))) (.and (.pre ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨4, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop4_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop4_link⟩, trivial⟩)
     (fun _ _ ⟨result₉, hres, h⟩ => .intro n₀ (.intro result₉ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → ((∀ t1 : Store, True → (∀ t2 : Int, True → ((loop4_sspec.pre [(Value.int n₀), (Value.int t2)] (t1)) → (∀ t3 : Int, ((t2 < n₀) → (t3 = (t2 + (1 : Int)))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, ((t2 < n₀) → (t4 = t3)) → (((t2 < n₀) → (loop4_sspec.pre [(Value.int n₀), (Value.int t4)] (t1))) ∧ (∀ t5 : Int, True → (∀ t6 : Store, ((t2 < n₀) → (loop4_sspec.post [(Value.int n₀), (Value.int t4)] (t1) (Value.int t5) (t6))) → (∀ t7 : Int, ((¬ (t2 < n₀)) → (t7 = t2)) → (∀ t8 : Int, (((t2 < n₀) → (t8 = t5)) ∧ ((¬ (t2 < n₀)) → (t8 = t7))) → (∀ t9 : Store, (((t2 < n₀) → (t9 = t6)) ∧ ((¬ (t2 < n₀)) → (t9 = t1))) → (loop4_sspec.post [(Value.int n₀), (Value.int t2)] (t1) (Value.int t8) (t9)))))))))))))) ∧ ((loop4_sspec.pre [(Value.int n₀), (Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (loop4_sspec.post [(Value.int n₀), (Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (result₉ : Int), (Value.int t1) = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = n₀))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop4_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -91,9 +91,9 @@ theorem count₈_correct : count₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [count₈_fn] (.app (.var ⟨8, "count"⟩) (.int 5)) (fun _ _ => True) [(⟨8, "count"⟩, count₈_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨8, "count"⟩, some ⟨1, [], .int⟩)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨8, "count"⟩, some ⟨1, [], .int⟩)] [] []
     (.and (.pre ⟨8, "count"⟩ [(.int (.lit 5))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨8, "count"⟩ [(.int (.lit 5))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, count₈_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, count₈_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((count₈_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (count₈_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₈_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

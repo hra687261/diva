@@ -110,10 +110,6 @@ def simplify : Formula → Formula
   | or p q => mkOr (simplify p) (simplify q)
   | imp p q => mkImp (simplify p) (simplify q)
   | iff p q => mkIff (simplify p) (simplify q)
-  | allInt x p => allInt x (simplify p)
-  | exInt x p => exInt x (simplify p)
-  | allBool x p => allBool x (simplify p)
-  | exBool x p => exBool x (simplify p)
   | forall_ k h p => mkForall k (simplify h) (simplify p)
   | veq a b => mkVeq a b
   | eq a b => mkEq a b
@@ -225,10 +221,6 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | iff p q, ρ => by
     rw [simplify, mkIff_denote, simplify_sound p ρ, simplify_sound q ρ]
     rfl
-  | allInt x p, ρ => forall_congr' fun n => simplify_sound p (ρ.setInt x n)
-  | exInt x p, ρ => exists_congr fun n => simplify_sound p (ρ.setInt x n)
-  | allBool x p, ρ => forall_congr' fun b => simplify_sound p (ρ.setBool x b)
-  | exBool x p, ρ => exists_congr fun b => simplify_sound p (ρ.setBool x b)
   | forall_ k h p, ρ => by
     rw [simplify, mkForall_denote]
     exact forall_congr' fun x => imp_congr (simplify_sound h (ρ.pushAll [k.slot x]))

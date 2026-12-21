@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -38,11 +38,11 @@ theorem second₃_gives : second₃_spec.Gives .int := by
 theorem second₃_body : second₃_fn.BodyOk .none [second₃_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ (result₄ = (x₀ + 4)))
     [(⟨3, "second"⟩, none)] [] [] true
     (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.forall_ .val (.gives .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.get (.tmp 0) (.int (.lit 1)))) (.forall_ .val (.gives (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.get (.tmp 0) (.int (.lit 1))) (.tmp 1)) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.len (.tmp 0))) (.forall_ .val (.gives (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) (.len (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 4))) (.post (.after (.after .init (.alloc (.int (.lit 3)) (.int (.var ⟨0, "x"⟩)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.add (.var ⟨0, "x"⟩) (.lit 1))))) [(.int (.add (.tmp 3) (.tmp 4)))]))))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, h⟩ => .intro x₀ (.intro result₄ (⟨rfl, hres, h⟩)))
   kernel_show (((Outcome.isOk (allocV μ (Value.int (3 : Int)) (Value.int x₀)).1 = true) ∧ (∀ t0 : Value, ((allocV μ (Value.int (3 : Int)) (Value.int x₀)).1 = .ok t0) → ((Outcome.isOk (setV (allocV μ (Value.int (3 : Int)) (Value.int x₀)).2 t0 (Value.int (1 : Int)) (Value.int (x₀ + (1 : Int)))).1 = true) ∧ ((Outcome.isOk (getV (setV (allocV μ (Value.int (3 : Int)) (Value.int x₀)).2 t0 (Value.int (1 : Int)) (Value.int (x₀ + (1 : Int)))).2 t0 (Value.int (1 : Int))) = true) ∧ (∀ t1 : Value, ((getV (setV (allocV μ (Value.int (3 : Int)) (Value.int x₀)).2 t0 (Value.int (1 : Int)) (Value.int (x₀ + (1 : Int)))).2 t0 (Value.int (1 : Int))) = .ok t1) → ((Outcome.isOk (lenV (setV (allocV μ (Value.int (3 : Int)) (Value.int x₀)).2 t0 (Value.int (1 : Int)) (Value.int (x₀ + (1 : Int)))).2 t0) = true) ∧ (∀ t2 : Value, ((lenV (setV (allocV μ (Value.int (3 : Int)) (Value.int x₀)).2 t0 (Value.int (1 : Int)) (Value.int (x₀ + (1 : Int)))).2 t0) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∃ (result₄ : Int), (Value.int (t3 + t4)) = .int result₄ ∧ (result₄ = (x₀ + 4)))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢

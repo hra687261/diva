@@ -458,9 +458,11 @@ The commands are in [Commands.lean](Diva/Cli/Commands.lean).
   hints (intervals, kinds of values, function summaries). A checker, proved sound,
   checks them in one pass (`mayFail_sound`). Arrays, refs, exceptions and the parts of
   lists and ADT values are analyzed too, but that part isn't proved yet.
-- **Deductive verification** ([Wp.lean](Diva/Verify/Wp.lean), [Prove.lean](Diva/Verify/Prove.lean)):
-  a weakest-precondition calculus proves that each function with a contract, called on
-  arguments that satisfy its `requires`, gives a result that satisfies its `ensures`.
+- **Deductive verification** ([Vc.lean](Diva/Verify/Vc.lean), [Prove.lean](Diva/Verify/Prove.lean)):
+  each function with a contract gets a formula, its verification condition. Its proof
+  shows that the function, called on arguments that satisfy its `requires`, gives a result
+  that satisfies its `ensures`. The formula is proved sound against a weakest-precondition
+  calculus ([Wp.lean](Diva/Verify/Wp.lean)).
 - **Optimiser** ([Opt.lean](Diva/Verify/Opt.lean)): the program is rewritten with what the
   analysis proved about its values: constants are folded, dead branches and proved
   `assert`s are removed. The result is proved equivalent to the program

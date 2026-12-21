@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -38,11 +38,11 @@ theorem inv₂_gives : inv₂_spec.Gives .int := by
 theorem inv₂_body : inv₂_fn.BodyOk .none [inv₂_fn] := by
   intro va μ ⟨d₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "d"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "d"⟩, .int)] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃))
     [(⟨2, "inv"⟩, none)] [] [] true
     (.and (.not (.eq (.var ⟨0, "d"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.lit 100) (.var ⟨0, "d"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro d₀ (.intro result₃ (⟨rfl, hres, h⟩)))
   kernel_show (((¬ (d₀ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (100 : Int) d₀)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result₃ : Int), (Value.int t0) = .int result₃ ∧ (isSInt32 result₃))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -84,11 +84,11 @@ theorem one₆_gives : one₆_spec.Gives .int := by
 theorem one₆_body : one₆_fn.BodyOk .none [one₆_fn, inv₂_fn] := by
   intro va μ ⟨z₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨4, "z"⟩] [] [] []
+  apply Vc.vc_body [(⟨4, "z"⟩, .int)] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇) ∧ (result₇ = 1))
     [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨4, "z"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro z₄ (.intro result₇ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (z₄ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result₇ : Int), (Value.int t0) = .int result₇ ∧ (isSInt32 result₇) ∧ (result₇ = 1)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -103,9 +103,9 @@ theorem one₆_correct : one₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [one₆_fn, inv₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨6, "one"⟩) (.int 0)) (.app (.var ⟨2, "inv"⟩) (.int 0))) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨6, "one"⟩, one₆_fn.clos), (⟨2, "inv"⟩, inv₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨6, "one"⟩, some ⟨1, [], .int⟩), (⟨2, "inv"⟩, some ⟨1, [], .int⟩)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨6, "one"⟩, some ⟨1, [], .int⟩), (⟨2, "inv"⟩, some ⟨1, [], .int⟩)] [] []
     (.and (.pre ⟨6, "one"⟩ [(.int (.lit 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨6, "one"⟩ [(.int (.lit 0))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨2, "inv"⟩ [(.int (.lit 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "inv"⟩ [(.int (.lit 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.forall_ .int (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.post (.tmp 3) [])))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, one₆_gives⟩, rfl, ⟨rfl, rfl, rfl, inv₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, one₆_gives⟩, rfl, ⟨rfl, rfl, rfl, inv₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((one₆_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (one₆_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((inv₂_spec.pre [(Value.int (0 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (inv₂_spec.post [(Value.int (0 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, one₆_spec, inv₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

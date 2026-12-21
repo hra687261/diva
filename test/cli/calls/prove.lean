@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -38,11 +38,11 @@ theorem double₁_gives : double₁_spec.Gives .int := by
 theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ ≥ 0))
     [(⟨1, "double"⟩, none)] [] [] true
     (.post .init [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
   kernel_show ((∃ (r₂ : Int), (Value.int (x₀ + x₀)) = .int r₂ ∧ (r₂ ≥ 0)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -84,11 +84,11 @@ theorem quad₄_gives : quad₄_spec.Gives .int := by
 theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] [] [] []
+  apply Vc.vc_body [(⟨3, "x"⟩, .int)] []
     (fun (r₅_v : Value) (μ' : Store) => ∃ (r₅ : Int), r₅_v = .int r₅ ∧ (r₅ ≥ 0))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.and (.pre ⟨1, "double"⟩ [(.int (.var ⟨3, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨1, "double"⟩ [(.int (.var ⟨3, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨1, "double"⟩ [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨1, "double"⟩ [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, double₁_gives⟩, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, double₁_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₅, hres, h⟩ => .intro x₃ (.intro r₅ (⟨rfl, hres, h⟩)))
   kernel_show (((double₁_spec.pre [(Value.int x₃)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (double₁_spec.post [(Value.int x₃)] (μ) (Value.int t0) (t1)) → ((double₁_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₁_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₅ : Int), (Value.int t2) = .int r₅ ∧ (r₅ ≥ 0)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -103,9 +103,9 @@ theorem quad₄_correct : quad₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.int 3)) (fun _ _ => True) [(⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "quad"⟩, some ⟨1, [], .int⟩), (⟨1, "double"⟩, none)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨4, "quad"⟩, some ⟨1, [], .int⟩), (⟨1, "double"⟩, none)] [] []
     (.and (.pre ⟨4, "quad"⟩ [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨4, "quad"⟩ [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, quad₄_gives⟩, rfl, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, quad₄_gives⟩, rfl, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((quad₄_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₄_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, quad₄_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

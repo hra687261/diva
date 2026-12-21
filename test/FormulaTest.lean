@@ -10,25 +10,23 @@ computes the meaning, with no `simp`.
 open Diva Formula
 
 local notation "vx" => (⟨0, "x"⟩ : Var)
-local notation "vy" => (⟨1, "y"⟩ : Var)
-local notation "vb" => (⟨2, "b"⟩ : Var)
 local notation "vS" => (⟨3, "Some"⟩ : Var)
 local notation "vN" => (⟨4, "None"⟩ : Var)
 
 -- an atom on a name given by the environment
-example : (le (.lit 0) (.var vx)).denote { ints := fun _ => 5 } = ((0 : Int) ≤ 5) := rfl
+example : (le (.lit 0) (.var vx)).denote { vars := fun _ => .int 5 } = ((0 : Int) ≤ 5) := rfl
 
--- a quantifier binds its name: `x + x` reads the `n` of `∀ n`
-example : (allInt vx (le (.lit 0) (.add (.var vx) (.var vx)))).denote {} =
-    ∀ n : Int, 0 ≤ n + n := rfl
+-- `forall_ .int` binds the next numbered integer: `tmp 0` reads the `n` of `∀ n`
+example : (forall_ .int tt (le (.lit 0) (.add (.tmp 0) (.tmp 0)))).denote {} =
+    ∀ n : Int, True → 0 ≤ n + n := rfl
 
--- an inner quantifier on `x` hides the outer one, and `y` stays the outer one
-example : (allInt vx (allInt vy (exInt vx (lt (.var vy) (.var vx))))).denote {} =
-    ∀ _ : Int, ∀ m : Int, ∃ k : Int, m < k := rfl
+-- an inner `forall_` reads the outer integer as `tmp 0` and its own as `tmp 1`
+example : (forall_ .int tt (forall_ .int tt (lt (.tmp 0) (.tmp 1)))).denote {} =
+    ∀ n : Int, True → ∀ m : Int, True → n < m := rfl
 
--- a boolean name, and the connectives
-example : (allBool vb (imp (isTrue (.var vb)) (or (isTrue (.var vb)) ff))).denote {} =
-    ∀ b : Bool, b = true → b = true ∨ False := rfl
+-- a numbered boolean, and the connectives
+example : (forall_ .bool tt (imp (isTrue (.tmp 0)) (or (isTrue (.tmp 0)) ff))).denote {} =
+    ∀ b : Bool, True → b = true → b = true ∨ False := rfl
 
 
 -- `div` and `mod` round toward zero, as `BinOp.denote` does
@@ -36,7 +34,7 @@ example : (eq (.div (.lit (-7)) (.lit 2)) (.lit (-3))).denote {} := rfl
 example : (eq (.mod (.lit (-7)) (.lit 2)) (.lit (-1))).denote {} := rfl
 
 -- a formula with its proof: the meaning is a plain `Prop`, for `omega`
-example : (allInt vx (imp (lt (.lit 0) (.var vx)) (le (.lit 1) (.var vx)))).denote {} := by
+example : (forall_ .int (lt (.lit 0) (.tmp 0)) (le (.lit 1) (.tmp 0))).denote {} := by
   show ∀ n : Int, 0 < n → 1 ≤ n
   omega
 

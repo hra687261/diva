@@ -107,9 +107,9 @@ theorem callMayFail_notFn {af aa : AVal A} {vf : Value} (hf : af.mem vf)
     `hb` says `mayFail` reports `b` may fail (induction hypothesis). -/
 theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
     {ρ' : Env} {va : Value} {μ μ' : Store} {k : Err} (hf : af.mem (.clos s x b ρ'))
-    (ha : aa.mem va) (hev : Eval (callEnv s x b ρ' va) μ b (.err k) μ')
-    (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x b ρ' va) →
-      σ.Bound (callEnv s x b ρ' va) → mayFail H σ b = true) :
+    (ha : aa.mem va) (hev : Eval (callEnv s x ρ' va) μ b (.err k) μ')
+    (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x ρ' va) →
+      σ.Bound (callEnv s x ρ' va) → mayFail H σ b = true) :
     callMayFail af aa = true := by
   unfold callMayFail
   cases hc : (af.toFlat.leq Flat.bot && af.elems.isNone &&
@@ -155,7 +155,7 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
         simp only [Checked] at hchk
         have hok := hchk.2 (hF' hF)
         -- but it fails
-        have hfail := hb H _ (AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv)
+        have hfail := hb H _ (AEnv.Describes.body (x := x) hd hB hgrp hv)
           (AEnv.Bound.body hB)
         simp [hok] at hfail
     next => cases hcall   -- no summary contains the argument: the checks don't pass

@@ -1,7 +1,7 @@
 import Diva.Core.Semantics
 
 /-!
-# Contracts as triples, and their proof rules (trusted)
+# Contracts as triples, their proof rules, and the integer types (trusted)
 
 `HoareTriple P e Q`: every run of `e` that starts where the precondition
 `P` holds gives a value, and the postcondition `Q` holds for it. Runs that never end
@@ -51,5 +51,25 @@ theorem HoareTriple.conseq {P P' : Pre} {e : Expr} {Q Q' : Post}
     HoareTriple P' e Q' := by
   intro ρ μ hp
   exact (h ρ μ (hP ρ μ hp)).conseq hQ
+
+/-! The integer types: the contracts that `diva prove` writes say that a value of type
+`int` of C is a signed integer of 32 bits, with `isSInt32`. `simp` unfolds these
+predicates, so that `omega` sees the bounds. -/
+
+/-- `x` is a signed integer of `bits` bits: from `-2^(bits-1)` to `2^(bits-1) - 1`. -/
+@[simp] def isSInt (bits : Nat) (x : Int) : Prop := -2^(bits-1) ≤ x ∧ x ≤ 2^(bits-1) - 1
+
+/-- `x` is an unsigned integer of `bits` bits: from `0` to `2^bits - 1`. -/
+@[simp] def isUInt (bits : Nat) (x : Int) : Prop := 0 ≤ x ∧ x ≤ 2^bits - 1
+
+@[simp] def isSInt8 (x : Int) : Prop := isSInt 8 x
+@[simp] def isSInt16 (x : Int) : Prop := isSInt 16 x
+/-- `x` is a signed integer of 32 bits, such as an `int` of C. -/
+@[simp] def isSInt32 (x : Int) : Prop := isSInt 32 x
+@[simp] def isSInt64 (x : Int) : Prop := isSInt 64 x
+@[simp] def isUInt8 (x : Int) : Prop := isUInt 8 x
+@[simp] def isUInt16 (x : Int) : Prop := isUInt 16 x
+@[simp] def isUInt32 (x : Int) : Prop := isUInt 32 x
+@[simp] def isUInt64 (x : Int) : Prop := isUInt 64 x
 
 end Diva

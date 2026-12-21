@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -38,11 +38,11 @@ theorem f₉_gives : f₉_spec.Gives .int := by
 theorem f₉_body : f₉_fn.BodyOk .none [f₉_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
     (fun (r₁₀_v : Value) (μ' : Store) => ∃ (r₁₀ : Int), r₁₀_v = .int r₁₀ ∧ (r₁₀ ≥ 0))
     [(⟨9, "f"⟩, none)] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.forall_ .int (.eq (.tmp 1) (.tmp 0)) (.forall_ .int (.and (.imp (.lt (.tmp 1) (.lit 10)) (.eq (.tmp 2) (.add (.tmp 1) (.lit 1)))) (.imp (.not (.lt (.tmp 1) (.lit 10))) (.eq (.tmp 2) (.tmp 1)))) (.forall_ .int (.eq (.tmp 3) (.tmp 2)) (.forall_ .int (.and (.imp (.lt (.tmp 3) (.lit 20)) (.eq (.tmp 4) (.add (.tmp 3) (.lit 1)))) (.imp (.not (.lt (.tmp 3) (.lit 20))) (.eq (.tmp 4) (.tmp 3)))) (.forall_ .int (.eq (.tmp 5) (.tmp 4)) (.forall_ .int (.and (.imp (.lt (.tmp 5) (.lit 30)) (.eq (.tmp 6) (.add (.tmp 5) (.lit 1)))) (.imp (.not (.lt (.tmp 5) (.lit 30))) (.eq (.tmp 6) (.tmp 5)))) (.forall_ .int (.eq (.tmp 7) (.tmp 6)) (.forall_ .int (.and (.imp (.lt (.tmp 7) (.lit 40)) (.eq (.tmp 8) (.add (.tmp 7) (.lit 1)))) (.imp (.not (.lt (.tmp 7) (.lit 40))) (.eq (.tmp 8) (.tmp 7)))) (.forall_ .int (.eq (.tmp 9) (.tmp 8)) (.forall_ .int (.and (.imp (.lt (.tmp 9) (.lit 50)) (.eq (.tmp 10) (.add (.tmp 9) (.lit 1)))) (.imp (.not (.lt (.tmp 9) (.lit 50))) (.eq (.tmp 10) (.tmp 9)))) (.forall_ .int (.eq (.tmp 11) (.tmp 10)) (.forall_ .int (.and (.imp (.lt (.tmp 11) (.lit 60)) (.eq (.tmp 12) (.add (.tmp 11) (.lit 1)))) (.imp (.not (.lt (.tmp 11) (.lit 60))) (.eq (.tmp 12) (.tmp 11)))) (.forall_ .int (.eq (.tmp 13) (.tmp 12)) (.forall_ .int (.and (.imp (.lt (.tmp 13) (.lit 70)) (.eq (.tmp 14) (.add (.tmp 13) (.lit 1)))) (.imp (.not (.lt (.tmp 13) (.lit 70))) (.eq (.tmp 14) (.tmp 13)))) (.forall_ .int (.eq (.tmp 15) (.tmp 14)) (.post .init [(.int (.tmp 15))])))))))))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₀, hres, h⟩ => .intro x₀ (.intro r₁₀ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) ∧ ((¬ (x₀ < (0 : Int))) → (t0 = x₀))) → (∀ t1 : Int, (t1 = t0) → (∀ t2 : Int, (((t1 < (10 : Int)) → (t2 = (t1 + (1 : Int)))) ∧ ((¬ (t1 < (10 : Int))) → (t2 = t1))) → (∀ t3 : Int, (t3 = t2) → (∀ t4 : Int, (((t3 < (20 : Int)) → (t4 = (t3 + (1 : Int)))) ∧ ((¬ (t3 < (20 : Int))) → (t4 = t3))) → (∀ t5 : Int, (t5 = t4) → (∀ t6 : Int, (((t5 < (30 : Int)) → (t6 = (t5 + (1 : Int)))) ∧ ((¬ (t5 < (30 : Int))) → (t6 = t5))) → (∀ t7 : Int, (t7 = t6) → (∀ t8 : Int, (((t7 < (40 : Int)) → (t8 = (t7 + (1 : Int)))) ∧ ((¬ (t7 < (40 : Int))) → (t8 = t7))) → (∀ t9 : Int, (t9 = t8) → (∀ t10 : Int, (((t9 < (50 : Int)) → (t10 = (t9 + (1 : Int)))) ∧ ((¬ (t9 < (50 : Int))) → (t10 = t9))) → (∀ t11 : Int, (t11 = t10) → (∀ t12 : Int, (((t11 < (60 : Int)) → (t12 = (t11 + (1 : Int)))) ∧ ((¬ (t11 < (60 : Int))) → (t12 = t11))) → (∀ t13 : Int, (t13 = t12) → (∀ t14 : Int, (((t13 < (70 : Int)) → (t14 = (t13 + (1 : Int)))) ∧ ((¬ (t13 < (70 : Int))) → (t14 = t13))) → (∀ t15 : Int, (t15 = t14) → (∃ (r₁₀ : Int), (Value.int t15) = .int r₁₀ ∧ (r₁₀ ≥ 0)))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -57,9 +57,9 @@ theorem f₉_correct : f₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₉_fn] (.app (.var ⟨9, "f"⟩) (.int 5)) (fun _ _ => True) [(⟨9, "f"⟩, f₉_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨9, "f"⟩, some ⟨1, [], .int⟩)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨9, "f"⟩, some ⟨1, [], .int⟩)] [] []
     (.and (.pre ⟨9, "f"⟩ [(.int (.lit 5))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨9, "f"⟩ [(.int (.lit 5))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, f₉_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, f₉_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((f₉_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₉_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₉_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

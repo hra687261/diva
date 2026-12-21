@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -73,11 +73,11 @@ theorem odd₁_gives : odd₁_spec.Gives .bool := by
 theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨2, "n"⟩] [] [] []
+  apply Vc.vc_body [(⟨2, "n"⟩, .int)] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Bool), result₄_v = .bool result₄ ∧ True)
     [(⟨0, "even"⟩, none), (⟨1, "odd"⟩, some ⟨1, [], .bool⟩)] [] [] false
     (.forall_ .int (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.pre ⟨1, "odd"⟩ [(.int (.tmp 0))] .init)) (.forall_ .bool .tt (.forall_ .store (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.postOf ⟨1, "odd"⟩ [(.int (.tmp 0))] .init (.bool (.tmp 1)) (.tmp 2))) (.forall_ .store (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.isTrue (.tmp 1)))) (.post (.tmp 3) [(.bool (.lit true))])) (.imp (.not (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.isTrue (.tmp 1))))) (.post (.tmp 3) [(.bool (.lit false))])))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, odd₁_gives⟩, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, odd₁_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, h⟩ => .intro n₂ (.intro result₄ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → (odd₁_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Bool, True → (∀ t2 : Store, ((¬ (n₂ = (0 : Int))) → (odd₁_spec.post [(Value.int t0)] (μ) (Value.bool t1) (t2))) → (∀ t3 : Store, (((n₂ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₂ = (0 : Int))) → (t3 = t2))) → ((((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (t1 = true))) → (∃ (result₄ : Bool), (Value.bool true) = .bool result₄ ∧ True)) ∧ ((¬ ((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (t1 = true)))) → (∃ (result₄ : Bool), (Value.bool false) = .bool result₄ ∧ True))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, odd₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
@@ -87,11 +87,11 @@ theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
 theorem odd₁_body : odd₁_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "n"⟩] [] [] []
+  apply Vc.vc_body [(⟨5, "n"⟩, .int)] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Bool), result₇_v = .bool result₇ ∧ True)
     [(⟨0, "even"⟩, some ⟨1, [], .bool⟩), (⟨1, "odd"⟩, none)] [] [] false
     (.forall_ .int (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.pre ⟨0, "even"⟩ [(.int (.tmp 0))] .init)) (.forall_ .bool .tt (.forall_ .store (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.postOf ⟨0, "even"⟩ [(.int (.tmp 0))] .init (.bool (.tmp 1)) (.tmp 2))) (.forall_ .store (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.isTrue (.tmp 1))) (.post (.tmp 3) [(.bool (.lit true))])) (.imp (.not (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.isTrue (.tmp 1)))) (.post (.tmp 3) [(.bool (.lit false))])))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, even₀_gives⟩, rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, even₀_gives⟩, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro n₅ (.intro result₇ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → (even₀_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Bool, True → (∀ t2 : Store, ((¬ (n₅ = (0 : Int))) → (even₀_spec.post [(Value.int t0)] (μ) (Value.bool t1) (t2))) → (∀ t3 : Store, (((n₅ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₅ = (0 : Int))) → (t3 = t2))) → ((((¬ (n₅ = (0 : Int))) ∧ (t1 = true)) → (∃ (result₇ : Bool), (Value.bool true) = .bool result₇ ∧ True)) ∧ ((¬ ((¬ (n₅ = (0 : Int))) ∧ (t1 = true))) → (∃ (result₇ : Bool), (Value.bool false) = .bool result₇ ∧ True))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, even₀_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢

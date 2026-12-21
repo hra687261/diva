@@ -33,6 +33,7 @@ import Diva.Verify.Tactics
 import Diva.Verify.Formula
 import Diva.Verify.Simplify
 import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.CheckFile
 import Diva.Oracle.ParseProof
 import Diva.Verify.Prove

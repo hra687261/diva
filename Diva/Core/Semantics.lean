@@ -158,10 +158,9 @@ def setFieldV : Value → Nat → Value → Outcome
 @[simp] def groupEnv (fs : Group) (ρ : Env) : Env :=
   fs.map (fun (g, y, c) => (g, .clos fs y c ρ)) ++ ρ
 
-/-- The call environment of a function. Calling `clos fs x body ρ` on `va` extends
-the env `ρ` with `x := va`, and with the functions of the group `fs`, so that the body
-can call them. -/
-def callEnv (fs : Group) (x : Var) (body : Expr) (ρ : Env) (va : Value) : Env :=
+/-- The environment of a call of `clos fs x body ρ` on `va`: `ρ` with `x := va`, and with
+the functions of the group `fs`, so that `body` can call them. -/
+def callEnv (fs : Group) (x : Var) (ρ : Env) (va : Value) : Env :=
   (x, va) :: groupEnv fs ρ
 
 def Value.isClos : Value → Bool
@@ -236,7 +235,7 @@ inductive Eval : Env → Store → Expr → Outcome → Store → Prop where
     Eval ρ μ (.letand f x e1 rest) r μ'
   | app  :
     Eval ρ μ f (.ok (.clos s x body ρ')) μ₁ → Eval ρ μ₁ a (.ok va) μ₂ →
-    Eval (callEnv s x body ρ' va) μ₂ body r μ₃ →
+    Eval (callEnv s x ρ' va) μ₂ body r μ₃ →
     Eval ρ μ (.app f a) r μ₃
   | appNotFn :
     Eval ρ μ f (.ok vf) μ₁ → vf.isClos = false → Eval ρ μ₁ a (.ok va) μ₂ →

@@ -610,7 +610,7 @@ structure Summary (A : Type) where
 /-- The closure `clos fs x b ρ` satisfies the summary `S`, when `S.rest` is empty. -/
 def Sat [NumDomain A] (S : Summary A) (s : Group) (x : Var) (b : Expr)
     (ρ : Env) : Prop :=
-  ∀ v w μ μ', S.pre.mem v → Eval (callEnv s x b ρ v) μ b (.ok w) μ' → S.res.mem w
+  ∀ v w μ μ', S.pre.mem v → Eval (callEnv s x ρ v) μ b (.ok w) μ' → S.res.mem w
 
 /-- `Flat`, plus a summary that the closures it may be satisfy (`fn`: any closure),
     and a description of the elements of the lists it may be (`list`: any list).

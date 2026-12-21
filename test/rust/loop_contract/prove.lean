@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -72,11 +72,11 @@ theorem loop6_link :
 theorem sum₁₁_body : sum₁₁_fn.BodyOk loopContracts [sum₁₁_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "n"⟩, .int)] []
     (fun («%result₁₂_v» : Value) (μ' : Store) => ∃ («%result₁₂» : Int), «%result₁₂_v» = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ («%result₁₂» ≥ 0))
     [(⟨11, "sum"⟩, none)] [(⟨6, "%loop"⟩, loop6_sspec)] [(⟨6, "%loop"⟩, ⟨[⟨0, "n"⟩], [.int, .int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.forall_ .int (.eq (.tmp 1) (.lit 0)) (.forall_ .int (.eq (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 5))] (.tmp 3)) (.forall_ .int (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 6) (.add (.tmp 5) (.tmp 4)))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 4) (.lit 1))), (.int (.tmp 7))] (.tmp 3))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 4) (.tmp 2)) (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 4) (.lit 1))), (.int (.tmp 7))] (.tmp 3) (.int (.tmp 8)) (.tmp 9))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 10) (.tmp 5))) (.forall_ .int (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 11) (.tmp 10)))) (.forall_ .store (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.seq (.tmp 12) (.tmp 9))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.seq (.tmp 12) (.tmp 3)))) (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 5))] (.tmp 3) (.int (.tmp 11)) (.tmp 12))))))))))))))) (.and (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init (.int (.tmp 3)) (.tmp 4)) (.post (.tmp 4) [(.int (.tmp 3))]))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop6_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop6_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₁₂», hres, h⟩ => .intro n₀ (.intro «%result₁₂» (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → (∀ t2 : Int, (t2 = n₀) → ((∀ t3 : Store, True → (∀ t4 : Int, True → (∀ t5 : Int, True → ((loop6_sspec.pre [(Value.int n₀), (Value.int t4), (Value.int t5)] (t3)) → (∀ t6 : Int, ((t4 < t2) → (t6 = (t5 + t4))) → (((t4 < t2) → (((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int)))) ∧ (∀ t7 : Int, ((t4 < t2) → (t7 = t6)) → (((t4 < t2) → (loop6_sspec.pre [(Value.int n₀), (Value.int (t4 + (1 : Int))), (Value.int t7)] (t3))) ∧ (∀ t8 : Int, True → (∀ t9 : Store, ((t4 < t2) → (loop6_sspec.post [(Value.int n₀), (Value.int (t4 + (1 : Int))), (Value.int t7)] (t3) (Value.int t8) (t9))) → (∀ t10 : Int, ((¬ (t4 < t2)) → (t10 = t5)) → (∀ t11 : Int, (((t4 < t2) → (t11 = t8)) ∧ ((¬ (t4 < t2)) → (t11 = t10))) → (∀ t12 : Store, (((t4 < t2) → (t12 = t9)) ∧ ((¬ (t4 < t2)) → (t12 = t3))) → (loop6_sspec.post [(Value.int n₀), (Value.int t4), (Value.int t5)] (t3) (Value.int t11) (t12))))))))))))))) ∧ ((loop6_sspec.pre [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (loop6_sspec.post [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ) (Value.int t3) (t4)) → (∃ («%result₁₂» : Int), (Value.int t3) = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ («%result₁₂» ≥ 0))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop6_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -91,9 +91,9 @@ theorem sum₁₁_correct : sum₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [sum₁₁_fn] (.app (.var ⟨11, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨11, "sum"⟩, sum₁₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "sum"⟩, some ⟨1, [], .int⟩)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨11, "sum"⟩, some ⟨1, [], .int⟩)] [] []
     (.and (.pre ⟨11, "sum"⟩ [(.int (.lit 10))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨11, "sum"⟩ [(.int (.lit 10))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, sum₁₁_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, sum₁₁_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₁₁_spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₁_spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

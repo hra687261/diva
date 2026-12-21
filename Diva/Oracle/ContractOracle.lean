@@ -89,7 +89,7 @@ def loopsWithoutInvariant (i : Src.Item) : List Nat :=
 def invariantEdits (src : String) (items : List (Src.Item × Loc))
     (invs : List (String × List String)) : Except String (List Splice.Edit) := do
   let edits ← invs.mapM fun (f, texts) => do
-    let some (i, l) := items.find? fun (i, _) => functions [i] == [f]
+    let some (i, _) := items.find? fun (i, _) => functions [i] == [f]
       | throw s!"`{f}` isn't a function"
     let starts := loopsWithoutInvariant i
     if texts.length != starts.length then
@@ -409,7 +409,7 @@ def unprovedNow [Monad m] (lean : String → m (Option String)) (items : List It
 def withLoopsToFill (located : List (Src.Item × Loc)) (items : List Item) : List Var :=
   let need := toSpecify items
   let fnItems := located.filter fun (i, _) => !(functions [i]).isEmpty
-  ((functions items).zip (fnItems.zip (functionItems items))).filterMap fun (f, (i, l), it) =>
+  ((functions items).zip (fnItems.zip (functionItems items))).filterMap fun (f, (i, _), it) =>
     if (loopsWithoutInvariant i).isEmpty then none
     else if need.contains f || hasContract it then some f else none
 

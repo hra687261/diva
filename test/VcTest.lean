@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 
 /-!
 # Proof obligations as formulas
@@ -32,7 +32,7 @@ def any : STerm → SVal → Formula := fun _ _ => .tt
 def letAssert : Expr :=
   .letin vy (.binop .add (.var vx) (.int 1)) (.assert (.binop .lt (.var vx) (.var vy)))
 
-example (k : Int) : (vc [] [] σx 0 letAssert isUnit).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 letAssert isUnit).denote { vars := fun _ => .int k } =
     (True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True) := rfl
 
 -- `if x < 0 then 0 - x else x`: the result is the numbered integer `n`, with one fact per
@@ -42,7 +42,7 @@ def absDiv : Expr :=
   .ite (.binop .lt (.var vx) (.int 0)) (.binop .sub (.int 0) (.var vx))
     (.binop .div (.int 10) (.var vx))
 
-example (k : Int) : (vc [] [] σx 0 absDiv any).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 absDiv any).denote { vars := fun _ => .int k } =
     (True ∧ (k < 0 → True) ∧ (¬ k < 0 → ¬ k = 0) ∧
       ∀ n : Int, ((k < 0 → n = 0 - k) ∧ (¬ k < 0 → n = Int.tdiv 10 k)) → True) := rfl
 
@@ -52,7 +52,7 @@ def twoIfs : Expr :=
   .letin vy (.ite (.binop .lt (.var vx) (.int 0)) (.int 0) (.var vx))
     (.ite (.binop .lt (.var vy) (.int 5)) (.var vy) (.int 5))
 
-example (k : Int) : (vc [] [] σx 0 twoIfs any).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 twoIfs any).denote { vars := fun _ => .int k } =
     (True ∧ ∀ a : Int, ((k < 0 → a = 0) ∧ (¬ k < 0 → a = k)) →
       ∀ b : Int, b = a →
         True ∧ ∀ c : Int, ((b < 5 → c = b) ∧ (¬ b < 5 → c = 5)) → True) := rfl
@@ -67,7 +67,7 @@ example (k : Int) (μ : Store) (Q : Store → List Value → Prop)
     (Pre : Var → List Value → Store → Prop)
     (Post : Var → List Value → Store → Value → Store → Prop) :
     (vc [] [(vf, some { arity := 1 })] σx 0 callF resultPost).denote
-      { ints := fun _ => k, post := Q, pre := Pre, postOf := Post, store := μ } =
+      { vars := fun _ => .int k, post := Q, pre := Pre, postOf := Post, store := μ } =
     (True ∧ Pre vf [.int (k + 1)] μ ∧ ∀ r : Int, True → ∀ μ' : Store,
       Post vf [.int (k + 1)] μ (.int r) μ' → Q μ' [.int r]) := rfl
 
@@ -80,7 +80,7 @@ example : vc [] [(vf, some { arity := 1 })] σx 0
 -- their conditions are `True`.
 example (k : Int) :
     (vc [] [] σx 0 (.listLen (.cons (.var vx) .nil)) resultPost).denote
-      { ints := fun _ => k, post := fun _ ns => ns = [.int 1] } =
+      { vars := fun _ => .int k, post := fun _ ns => ns = [.int 1] } =
     (True ∧ True ∧ [Value.int (Value.cons (.int k) .nil).length] = [.int 1]) := rfl
 
 -- `let y = [] in x :: y`: the `let` keeps the list term `[]`, with no numbered value.
@@ -92,19 +92,19 @@ example : vc [] [] σx 0 (.letin vy .nil (.cons (.var vx) (.var vy))) any =
 -- is left, and the result `r` is `1`.
 example (k : Int) :
     (simplify (vc [] [] σx 0 (.matchList .nil (.int 1) vy (⟨3, "t"⟩ : Var) (.int 2))
-      resultPost)).denote { ints := fun _ => k, post := fun _ ns => ns = [.int 1] } =
+      resultPost)).denote { vars := fun _ => .int k, post := fun _ ns => ns = [.int 1] } =
     (∀ _ : Value, True → ∀ _ : Value, True → ∀ r : Int, r = 1 → [Value.int r] = [.int 1]) := rfl
 
 -- `length l`, where `l` is a parameter that is a list: `l` must be a list, which the formula
 -- can't see, so the condition is `isList l`.
 example (w : Value) :
-    (vc [] [] (params [] [vy]) 0 (.listLen (.var vy)) resultPost).denote
-      { vals := fun _ => w, post := fun _ ns => ns = [.int 2] } =
+    (vc [] [] (params [(vy, .val)]) 0 (.listLen (.var vy)) resultPost).denote
+      { vars := fun _ => w, post := fun _ ns => ns = [.int 2] } =
     ((w.isProperList = true) ∧ [Value.int w.length] = [.int 2]) := rfl
 
 -- `x + 1`, where the parameter `x` is a value, not known to be an integer: `x` must be an
 -- integer (`isInt`), and the numbered integer `t0` is that integer.
-example : vc [] [] (params [] [vx]) 0 (.binop .add (.var vx) (.int 1)) resultPost =
+example : vc [] [] (params [(vx, .val)]) 0 (.binop .add (.var vx) (.int 1)) resultPost =
     .and (.isInt (.var vx)) (.forall_ .int (.veq (.var vx) (.int (.tmp 0)))
       (.and .tt (.post .init [.int (.add (.tmp 0) (.lit 1))]))) := rfl
 
@@ -120,7 +120,7 @@ example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
   refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
     (int := false)
-    (ρF := { ints := fun _ => k, store := μ }) ?_ ⟨fun _ => rfl, fun h => by simp at h⟩ (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
+    (ρF := { vars := fun _ => .int k, store := μ }) ?_ ⟨fun _ => rfl, fun h => by simp at h⟩ (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
     omega
@@ -163,7 +163,7 @@ example : vc [] [] [] 0 (.assign (.ref 0 (.int 1)) (.int 2)) any =
 
 -- `x := 2`, where `x` is a global variable at the address `0`: the postcondition `post` on
 -- the store at the end.
-example : vc [] [] (params [] [] [] [(vx, 0)]) 0 (.assign (.var vx) (.int 2))
+example : vc [] [] (params [] [(vx, 0)]) 0 (.assign (.var vx) (.int 2))
       (fun st _ => .post st []) =
     .and (.ok .init (.assign (.ref 0) (.int (.lit 2))))
       (.post (.after .init (.assign (.ref 0) (.int (.lit 2)))) []) := rfl

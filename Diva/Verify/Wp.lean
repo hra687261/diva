@@ -3,6 +3,12 @@ import Diva.Verify.Hoare
 /-!
 # Weakest preconditions (proved)
 
+`wp` is the program logic that `Vc` is proved against. `diva prove` never unfolds `wp`
+itself: it proves each `wp` goal with `Vc.vc_body`, from the formula that `Vc.gen`
+computes. `Vc.gen_sound` shows that this formula gives `wp`, and `wp_sound` shows that
+`wp` gives the run that the contract asks for, by the semantics `Eval`. A proof written
+by hand can still unfold `wp`, for a program that `Vc` doesn't support.
+
 `wp S Γ e K` is a property of the environment and the store. If it holds before `e`,
 every run of `e` gives a value, and `K` holds after it (`wp_sound`).
 - `S`: the contracts of the functions defined by `let rec` inside `e`, by name.
@@ -15,8 +21,7 @@ one asks for the precondition of `f` and assumes its postcondition. At
 assuming it at the recursive calls. This is sound because `wp_sound` is by induction on
 the run, and a recursive call's run is part of the run of `body`.
 
-To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`). `diva prove`
-proves `wp` with `Vc`: a formula, then the tactics of `Tactics`.
+To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`).
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays, refs,
 constructors, full calls of the functions of `Γ`, and `let rec` with a contract in `S`.
@@ -24,26 +29,6 @@ Anything else gives `False`. A contract reads the store before and after the cal
 -/
 
 namespace Diva
-
-/-! The integer types: the contracts that `diva prove` writes say that a value of type
-`int` of C is a signed integer of 32 bits, with `isSInt32`. `simp` unfolds these
-predicates, so that `omega` sees the bounds. -/
-
-/-- `x` is a signed integer of `bits` bits: from `-2^(bits-1)` to `2^(bits-1) - 1`. -/
-@[simp] def isSInt (bits : Nat) (x : Int) : Prop := -2^(bits-1) ≤ x ∧ x ≤ 2^(bits-1) - 1
-
-/-- `x` is an unsigned integer of `bits` bits: from `0` to `2^bits - 1`. -/
-@[simp] def isUInt (bits : Nat) (x : Int) : Prop := 0 ≤ x ∧ x ≤ 2^bits - 1
-
-@[simp] def isSInt8 (x : Int) : Prop := isSInt 8 x
-@[simp] def isSInt16 (x : Int) : Prop := isSInt 16 x
-/-- `x` is a signed integer of 32 bits, such as an `int` of C. -/
-@[simp] def isSInt32 (x : Int) : Prop := isSInt 32 x
-@[simp] def isSInt64 (x : Int) : Prop := isSInt 64 x
-@[simp] def isUInt8 (x : Int) : Prop := isUInt 8 x
-@[simp] def isUInt16 (x : Int) : Prop := isUInt 16 x
-@[simp] def isUInt32 (x : Int) : Prop := isUInt 32 x
-@[simp] def isUInt64 (x : Int) : Prop := isUInt 64 x
 
 /-- The contract of a function: `pre` on the arguments and the store before the call.
     `post` on the arguments, the store before the call, the result, and the store after. -/
@@ -78,7 +63,7 @@ def RecFun.clos (g : RecFun) : Value := .clos g.group g.x (lams g.rest g.body) g
 
 /-- The environment in which a call of `g` on its first argument `v` runs. -/
 @[simp] def RecFun.env₁ (g : RecFun) (v : Value) : Env :=
-  callEnv g.group g.x (lams g.rest g.body) g.ρ v
+  callEnv g.group g.x g.ρ v
 
 /-- What `wp` knows about a function value at a call. -/
 inductive Callee where
@@ -200,10 +185,10 @@ def wp (S : Contracts) : List RecFun → Expr → CPost → Env → Store → Pr
   | Γ, .letrec f x body e₂, K, ρ, μ =>
     ∃ c, S f = some c ∧
       let g : RecFun := ⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, c ρ, [(f, x, body)]⟩
-      (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv [(f, x, body)] x body ρ va) body
+      (∀ va, if body.isLam then wpFun S (g :: Γ) (c ρ) [va] (callEnv [(f, x, body)] x ρ va) body
         else ∀ μ₁, (c ρ).pre [va] μ₁ →
           wp S (g :: Γ) body (fun c' μ₂ => (c ρ).post [va] μ₁ c'.value μ₂)
-            (callEnv [(f, x, body)] x body ρ va) μ₁) ∧
+            (callEnv [(f, x, body)] x ρ va) μ₁) ∧
       wp S (g :: Γ) e₂ K ((f, .clos [(f, x, body)] x body ρ) :: ρ) μ
   -- the call of what `fn` gives, on what `a` gives (`Callee.step`)
   | Γ, .app fn a, K, ρ, μ =>
@@ -341,11 +326,11 @@ theorem RecFun.bodyFrom_of_wpBody {S : Contracts} {g : RecFun} {Γ : List RecFun
 theorem RecFun.bodyOk_of_wp {S : Contracts} {Γ : List RecFun} {f x : Var} {body : Expr}
     {ρ : Env} {sp : FunSpec}
     (h : ∀ va, wpBody S (⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) sp
-      [va] (callEnv [(f, x, body)] x body ρ va) body) :
+      [va] (callEnv [(f, x, body)] x ρ va) body) :
     RecFun.BodyOk ⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ S
       (⟨f, true, x, (splitLams body).1, (splitLams body).2, ρ, sp, [(f, x, body)]⟩ :: Γ) := by
   intro v
-  simp only [RecFun.env₁, lams_splitLams]
+  simp only [RecFun.env₁]
   exact RecFun.bodyFrom_of_wpBody body (h v) rfl
 
 /-- What `wp_sound` knows about a `Callee`: a function has its proof obligation (after its

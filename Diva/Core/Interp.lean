@@ -44,7 +44,7 @@ def eval : Nat → Env → Store → Expr → Result
         match eval fuel ρ μ₁ a with
         | .ok va μ₂ =>
           match vf with
-          | .clos s x b ρ' => eval fuel (callEnv s x b ρ' va) μ₂ b
+          | .clos s x b ρ' => eval fuel (callEnv s x ρ' va) μ₂ b
           | _ => .err .typeError μ₂
         | r => r
       | r => r

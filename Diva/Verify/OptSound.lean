@@ -611,7 +611,7 @@ theorem call {s s' : Group} {x : Var} {b b' : Expr} {σ : AEnv A} {va va' : Valu
     (hρ : EnvRel H E N ρ ρ') (hNb : ∀ y ∈ freeNames [] b', y ∈ x :: (s.map (·.1) ++ N))
     (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hg : GroupOpt H E σ N s s' x b b')
     (hv : VR H E va va') :
-    EnvRel H E (x :: (s.map (·.1) ++ N)) (callEnv s x b ρ va) (callEnv s' x b' ρ' va') := by
+    EnvRel H E (x :: (s.map (·.1) ++ N)) (callEnv s x ρ va) (callEnv s' x ρ' va') := by
   cases hg with
   | lam _ => exact hρ.cons hv
   | recFn hob => exact (hρ.cons (.clos σ N hρ.1 hρ.2 hNb hσ hB (.recFn hob))).cons hv
@@ -639,7 +639,7 @@ theorem GroupOpt.body {H : Hints A} {σ : AEnv A} {N : List Var} {ρ : Env} {s s
     {x : Var} {b b' : Expr} (hg : GroupOpt H E σ N s s' x b b') (hσ : σ.Describes ρ)
     (hB : σ.Bound ρ) :
     ∃ σb, Optimizes H E σb b b' ∧
-      ∀ va, σb.Describes (callEnv s x b ρ va) ∧ σb.Bound (callEnv s x b ρ va) := by
+      ∀ va, σb.Describes (callEnv s x ρ va) ∧ σb.Bound (callEnv s x ρ va) := by
   cases hg with
   | lam hob => exact ⟨_, hob, fun va => ⟨hσ.cons (AVal.mem_top va), hB.cons⟩⟩
   | recFn hob =>

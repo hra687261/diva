@@ -151,8 +151,7 @@ inductive Formula.STerm where
   | tmp (i : Nat)
   deriving Repr, Inhabited, BEq, DecidableEq
 
-/-- A formula. The names are integers (`allInt`, `exInt`) or booleans (`allBool`,
-    `exBool`, `isTrue`).
+/-- A formula.
     `forall_ k h p`: for every entry `x` of the kind `k` such that `h` holds, `p` holds,
     where `x` is the next `tmp`. An integer is a special case of a value. `forall_ .int`
     binds the bare `Int`, so `omega` can use it. -/
@@ -184,10 +183,6 @@ inductive Formula where
   | or (p q : Formula)
   | imp (p q : Formula)
   | iff (p q : Formula)
-  | allInt (x : Var) (p : Formula)
-  | exInt (x : Var) (p : Formula)
-  | allBool (x : Var) (p : Formula)
-  | exBool (x : Var) (p : Formula)
   /-- The postcondition of the body on the store `s` at the end and the values `ts`. -/
   | post (s : Formula.STerm) (ts : List Formula.VTerm)
   /-- The precondition of the contract of the function `f` on the arguments `ts` and the
@@ -209,9 +204,9 @@ namespace Formula
     An integer is there as `.int n`. Names are compared by their ids: the frontend gives each
     symbol its own id. -/
 structure Env where
-  ints : Var → Int := fun _ => 0
-  bools : Var → Bool := fun _ => false
-  vals : Var → Value := fun _ => .unit
+  /-- The values of the names. An integer name reads its value with `toInt`, and a boolean
+      name with `toBool`. -/
+  vars : Var → Value := fun _ => .unit
   /-- The postcondition of the body, on the store at the end and values (`Formula.post`). -/
   post : Store → List Value → Prop := fun _ _ => False
   /-- The preconditions of the contracts, by function name, as in `FunSpec.pre`. -/
@@ -224,13 +219,6 @@ structure Env where
 
 namespace Env
 
-/-- `ρ` where the integer name `x` is `n`. -/
-def setInt (ρ : Env) (x : Var) (n : Int) : Env :=
-  { ρ with ints := fun y => if y.id = x.id then n else ρ.ints y }
-
-/-- `ρ` where the boolean name `x` is `b`. -/
-def setBool (ρ : Env) (x : Var) (b : Bool) : Env :=
-  { ρ with bools := fun y => if y.id = x.id then b else ρ.bools y }
 
 /-- `ρ` with the slots `vs` after its `tmps`. -/
 def pushAll (ρ : Env) (vs : List Slot) : Env :=
@@ -260,14 +248,14 @@ def toBool : Value → Bool
 /-- The value of a boolean term. -/
 def BTerm.denote (ρ : Env) : BTerm → Bool
   | .lit b => b
-  | .var x => ρ.bools x
+  | .var x => toBool (ρ.vars x)
   | .tmp i => toBool (ρ.tmps.getD i (.val .unit)).value
 
 mutual
 
 /-- The value of an integer term. -/
 def Term.denote (ρ : Env) : Term → Int
-  | .var x => ρ.ints x
+  | .var x => toInt (ρ.vars x)
   | .tmp i => toInt (ρ.tmps.getD i (.val .unit)).value
   | .lit n => n
   | .add a b => a.denote ρ + b.denote ρ
@@ -279,7 +267,7 @@ def Term.denote (ρ : Env) : Term → Int
 
 /-- The value of a value term. -/
 def VTerm.denote (ρ : Env) : VTerm → Value
-  | .var x => ρ.vals x
+  | .var x => ρ.vars x
   | .tmp i => (ρ.tmps.getD i (.val .unit)).value
   | .int t => .int (t.denote ρ)
   | .nil => .nil
@@ -336,10 +324,6 @@ def denote (ρ : Env) : Formula → Prop
   | or p q => p.denote ρ ∨ q.denote ρ
   | imp p q => p.denote ρ → q.denote ρ
   | iff p q => (p.denote ρ ↔ q.denote ρ)
-  | allInt x p => ∀ n : Int, p.denote (ρ.setInt x n)
-  | exInt x p => ∃ n : Int, p.denote (ρ.setInt x n)
-  | allBool x p => ∀ b : Bool, p.denote (ρ.setBool x b)
-  | exBool x p => ∃ b : Bool, p.denote (ρ.setBool x b)
   | post s ts => ρ.post (s.denote ρ) (ts.map (·.denote ρ))
   | pre f ts s => ρ.pre f (ts.map (·.denote ρ)) (s.denote ρ)
   | postOf f ts s r s' => ρ.postOf f (ts.map (·.denote ρ)) (s.denote ρ) (r.denote ρ) (s'.denote ρ)
@@ -406,7 +390,7 @@ def Below (k : Nat) : Formula → Prop
   | isCtor v => v.Below k
   | vok o => o.Below k
   | vgives o v => o.Below k ∧ v.Below k
-  | not p | allInt _ p | exInt _ p | allBool _ p | exBool _ p => p.Below k
+  | not p => p.Below k
   | and p q | or p q | imp p q | iff p q => p.Below k ∧ q.Below k
   | post s ts | pre _ ts s => s.Below k ∧ ∀ t ∈ ts, t.Below k
   | postOf _ ts s r s' => s.Below k ∧ s'.Below k ∧ r.Below k ∧ ∀ t ∈ ts, t.Below k
@@ -465,8 +449,7 @@ theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k �
   | isCtor _, h => VTerm.Below.mono hkl h
   | vok _, h => VOp.Below.mono hkl h
   | vgives _ _, ⟨ho, hv⟩ => ⟨VOp.Below.mono hkl ho, VTerm.Below.mono hkl hv⟩
-  | not p, h | allInt _ p, h | exInt _ p, h | allBool _ p, h | exBool _ p, h =>
-    Below.mono (p := p) hkl h
+  | not p, h => Below.mono (p := p) hkl h
   | and _ _, ⟨hp, hq⟩ | or _ _, ⟨hp, hq⟩ | imp _ _, ⟨hp, hq⟩ | iff _ _, ⟨hp, hq⟩ =>
     ⟨hp.mono hkl, hq.mono hkl⟩
   | post _ _, ⟨hs, h⟩ | pre _ _ _, ⟨hs, h⟩ =>
@@ -555,10 +538,6 @@ theorem denote_pushAll (vs : List Slot) :
   | not p, ρ, h => not_congr (denote_pushAll vs ρ h)
   | and p q, ρ, ⟨hp, hq⟩ | or p q, ρ, ⟨hp, hq⟩ | imp p q, ρ, ⟨hp, hq⟩ | iff p q, ρ, ⟨hp, hq⟩ => by
     simp only [denote, denote_pushAll vs ρ hp, denote_pushAll vs ρ hq]
-  | allInt x p, ρ, h => forall_congr' fun n => denote_pushAll vs (ρ.setInt x n) h
-  | exInt x p, ρ, h => exists_congr fun n => denote_pushAll vs (ρ.setInt x n) h
-  | allBool x p, ρ, h => forall_congr' fun b => denote_pushAll vs (ρ.setBool x b) h
-  | exBool x p, ρ, h => exists_congr fun b => denote_pushAll vs (ρ.setBool x b) h
   | post s ts, ρ, ⟨hs, h⟩ | pre _ ts s, ρ, ⟨hs, h⟩ => by
     have hts : ts.map (·.denote (ρ.pushAll vs)) = ts.map (·.denote ρ) :=
       List.map_congr_left fun t ht => VTerm.denote_pushAll ρ vs (h t ht)

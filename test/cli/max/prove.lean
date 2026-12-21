@@ -1,4 +1,4 @@
-import Diva.Verify.Vc
+import Diva.Verify.VcSound
 import Diva.Verify.Tactics
 
 /-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
@@ -39,11 +39,11 @@ theorem max₂_gives : max₂_spec.Gives .int := by
 theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
+  apply Vc.vc_body [(⟨0, "a"⟩, .int), (⟨1, "b"⟩, .int)] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))
     [(⟨2, "max"⟩, none)] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩)) (.eq (.tmp 0) (.var ⟨1, "b"⟩))) (.imp (.not (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩))) (.eq (.tmp 0) (.var ⟨0, "a"⟩)))) (.post .init [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro a₀ (.intro b₁ (.intro r₃ (⟨rfl, rfl, hres, h⟩))))
   kernel_show ((∀ t0 : Int, (((a₀ < b₁) → (t0 = b₁)) ∧ ((¬ (a₀ < b₁)) → (t0 = a₀))) → (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -58,9 +58,9 @@ theorem max₂_correct : max₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₂_fn] (.app (.app (.var ⟨2, "max"⟩) (.int 1)) (.int 2)) (fun _ _ => True) [(⟨2, "max"⟩, max₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "max"⟩, some ⟨2, [], .int⟩)] [] []
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨2, "max"⟩, some ⟨2, [], .int⟩)] [] []
     (.and (.pre ⟨2, "max"⟩ [(.int (.lit 1)), (.int (.lit 2))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "max"⟩ [(.int (.lit 1)), (.int (.lit 2))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, max₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, max₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((max₂_spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

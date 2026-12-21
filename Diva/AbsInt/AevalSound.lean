@@ -66,6 +66,7 @@ theorem Bound.none {x : Var} (hb : σ.Bound ρ) (hx : ρ.lookup x = none) :
   · have h := hb x (by simp [hs])
     simp [hx] at h
 
+omit [NumDomain A] in
 /-- The functions `ms` of a group `s`, bound to the abstract values `val m` and to their
     closures, keep `σ` bound in `ρ`. -/
 theorem Bound.group {s : Group} {val : Var × Var × Expr → AVal A} (hb : σ.Bound ρ) :
@@ -77,9 +78,9 @@ theorem Bound.group {s : Group} {val : Var × Var × Expr → AVal A} (hb : σ.B
 
 /-- A closure's body is checked in an abstract environment that knows only
     variables bound in its call environment. -/
-theorem Bound.body {s : Group} {G : Var × Var × Expr → Summary A} {x : Var} {b : Expr}
+theorem Bound.body {s : Group} {G : Var × Var × Expr → Summary A} {x : Var}
     {P : Flat A} {va : Value} (hb : σ.Bound ρ) :
-    (bodyEnv s G x P σ).Bound (callEnv s x b ρ va) :=
+    (bodyEnv s G x P σ).Bound (callEnv s x ρ va) :=
   (Bound.group hb s).cons
 
 /-- The functions `ms` of a group `s`, bound to the abstract values `val m` and to their
@@ -97,9 +98,9 @@ theorem Describes.group {s : Group} {val : Var × Var × Expr → AVal A} (hσ :
 /-- A closure's body is checked in an abstract environment that describes its call
     environment, if the argument meets the precondition `P`. -/
 theorem Describes.body {H : Hints A} {s : Group} {G : Var × Var × Expr → Summary A}
-    {x : Var} {b : Expr} {P : Flat A} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    {x : Var} {P : Flat A} {va : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
     (hgrp : GroupChecked H s G σ) (hv : P.mem va) :
-    (bodyEnv s G x P σ).Describes (callEnv s x b ρ va) := by
+    (bodyEnv s G x P σ).Describes (callEnv s x ρ va) := by
   -- each function of the group is described by its summary, by the checks of the group
   have hm : ∀ m ∈ s, (AVal.summary (G m)).mem (.clos s m.2.1 m.2.2 ρ) := fun m hm =>
     AVal.mem_summary H σ G (Flat.sub_refl _) (Flat.subs_refl _) (Flat.sub_refl _) id hσ hB
@@ -909,8 +910,8 @@ theorem next_promises [NumDomain A] {H : Hints A} {G : Var × Var × Expr → Su
     {T T' : Summary A} (hT : Promises H σ G s x (.lam y b') T) (hd : σ.Describes ρ')
     (hB : σ.Bound ρ') (hgrp : GroupChecked H s G σ) (ha : aa.mem va)
     (hpre : aa.flat.leq T.pre = true) (hnext : T.next = some T') :
-    ∃ σ' : AEnv A, Promises H σ' G [] y b' T' ∧ σ'.Describes (callEnv s x (.lam y b') ρ' va) ∧
-      σ'.Bound (callEnv s x (.lam y b') ρ' va) ∧ GroupChecked H [] G σ' := by
+    ∃ σ' : AEnv A, Promises H σ' G [] y b' T' ∧ σ'.Describes (callEnv s x ρ' va) ∧
+      σ'.Bound (callEnv s x ρ' va) ∧ GroupChecked H [] G σ' := by
   obtain ⟨S₀, hP, hPs, hR, hF, hchk⟩ := hT
   -- the argument meets `T.pre`, so the precondition `S₀.pre` the body was checked with
   have hv := hP va (Flat.mem_leq (AVal.mem_flat ha) hpre)
@@ -938,9 +939,9 @@ theorem next_promises [NumDomain A] {H : Hints A} {G : Var × Var × Expr → Su
 theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
     {b : Expr} {ρ' : Env} {va v : Value} {μ μ' : Store}
     (hf : af.mem (.clos s x b ρ')) (ha : aa.mem va)
-    (hev : Eval (callEnv s x b ρ' va) μ b (.ok v) μ')
-    (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x b ρ' va) →
-      σ.Bound (callEnv s x b ρ' va) → (aeval H σ b).mem v) :
+    (hev : Eval (callEnv s x ρ' va) μ b (.ok v) μ')
+    (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x ρ' va) →
+      σ.Bound (callEnv s x ρ' va) → (aeval H σ b).mem v) :
     (apply false af aa).mem v := by
   unfold apply
   split
@@ -965,7 +966,7 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
       -- no more parameters: the body was checked against `S₀.res`
       obtain ⟨S₀, hP, hPs, hR, _, hchk⟩ := hpro
       have hv := hP va (Flat.mem_leq (AVal.mem_flat ha) hpre)
-      have hd' := AEnv.Describes.body (x := x) (b := b) hd hB hgrp hv
+      have hd' := AEnv.Describes.body (x := x) hd hB hgrp hv
       have h0 : S₀.rest = [] := by
         rw [hrest] at hPs
         cases h : S₀.rest with
@@ -986,8 +987,8 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
           next_promises hpro hd hB hgrp ha hpre hnext
         -- the other summaries: one for each other summary `T` that the call uses
         have hex : ∀ T' : Summary A, ∃ σ'' : AEnv A, T' ∈ Ss.filterMap Summary.next →
-            Promises H σ'' G [] y b' T' ∧ σ''.Describes (callEnv s x (.lam y b') ρ' va) ∧
-              σ''.Bound (callEnv s x (.lam y b') ρ' va) ∧ GroupChecked H [] G σ'' := by
+            Promises H σ'' G [] y b' T' ∧ σ''.Describes (callEnv s x ρ' va) ∧
+              σ''.Bound (callEnv s x ρ' va) ∧ GroupChecked H [] G σ'' := by
           intro T'
           by_cases hT' : T' ∈ Ss.filterMap Summary.next
           · obtain ⟨T, hT, hTn⟩ := List.mem_filterMap.1 hT'
@@ -1397,7 +1398,7 @@ theorem letrec_sat [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {f x : V
     Sat S [(f, x, b)] x b ρ := by
   intro v w μ μ' hv hev
   -- the body is checked in an abstract environment describing the call's
-  have hd := AEnv.Describes.body (x := x) (b := b) hσ hB (GroupChecked.single hchk) hv
+  have hd := AEnv.Describes.body (x := x) hσ hB (GroupChecked.single hchk) hv
   have hchk' := hchk
   rw [hrest] at hchk'
   simp only [Checked] at hchk'
