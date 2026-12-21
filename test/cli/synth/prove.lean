@@ -37,7 +37,7 @@ theorem abs₁_gives : abs₁_spec.Gives .int := by
 theorem abs₁_body : abs₁_fn.BodyOk .none [abs₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀)))))
     [(⟨1, "abs"⟩, none)] [.value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
@@ -56,7 +56,7 @@ theorem abs₁_correct : abs₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [abs₁_fn] (.app (.var ⟨1, "abs"⟩) (.binop .sub (.int 0) (.int 7))) (fun _ _ => True) [(⟨1, "abs"⟩, abs₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨1, "abs"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨1, "abs"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.sub (.lit 0) (.lit 7)))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.lit 0) (.lit 7))), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨abs₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((abs₁_spec.pre [(Value.int ((0 : Int) - (7 : Int)))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (abs₁_spec.post [(Value.int ((0 : Int) - (7 : Int)))] (μ) (Value.int t0) (t1)) → True)))

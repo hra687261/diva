@@ -7,10 +7,6 @@ A `Formula` is a formula of a proof obligation, as data. `Formula.denote` gives 
 meaning, a Lean `Prop`. The functions that build or simplify formulas are then proved
 once about `denote`, instead of `simp` working on each program.
 
-A formula may name a predicate once (`letP`) and use it many times (`app`). The code after
-a branch is such a predicate, used in each branch. So a formula stays as small as its
-program.
-
 The integers and the values that a formula introduces (`forallInt`, `forallVal`) have no name:
 the `i`-th one is `Term.tmp i` or `VTerm.tmp i`, in the order of the `forallInt`s and
 `forallVal`s from the outside in. They never clash with the names of the program.
@@ -112,9 +108,7 @@ inductive Formula.STerm where
   deriving Repr, Inhabited, BEq, DecidableEq
 
 /-- A formula. The names are integers (`allInt`, `exInt`) or booleans (`allBool`,
-    `exBool`, `bvar`). `letP k ps body rest` names `k` the predicate on the integers
-    `ps` that `body` states, in `rest`. `app k ts` applies the predicate `k` to the values
-    `ts`.
+    `exBool`, `bvar`).
     `forallInt h p`: for every integer `n` such that `h` holds, `p` holds, where `n` is the
     next `Term.tmp`. `forallVal h p` is the same for a value, the next `VTerm.tmp`.
     An integer is a special case of a value. `forallInt` binds the bare `Int`, so `omega` can use it. -/
@@ -149,12 +143,12 @@ inductive Formula where
   | exInt (x : Var) (p : Formula)
   | allBool (x : Var) (p : Formula)
   | exBool (x : Var) (p : Formula)
-  | app (k : Nat) (ts : List Formula.VTerm)
+
   /-- The predicate `k` of `spreds` on the stores `ss` and the values `ts`. -/
   | appS (k : Nat) (ss : List Formula.STerm) (ts : List Formula.VTerm)
   /-- The stores `a` and `b` are the same. -/
   | seq (a b : Formula.STerm)
-  | letP (k : Nat) (ps : List Var) (body rest : Formula)
+
   | forallInt (h p : Formula)
   | forallVal (h p : Formula)
   /-- `∀ μ : Store, h → p`, where `μ` is the next `STerm.tmp`. -/
@@ -163,7 +157,7 @@ inductive Formula where
 
 namespace Formula
 
-/-- The values of the names of a formula, the predicates named by `letP`, and the
+/-- The values of the names of a formula, the predicates of `appS`, and the
     integers, values and stores of the `forallInt`s, `forallVal`s and `forallStore`s around (`tmps`).
     An integer is there as `.int n`. Names are compared by their ids: the frontend gives each
     symbol its own id. -/
@@ -171,7 +165,7 @@ structure Env where
   ints : Var → Int := fun _ => 0
   bools : Var → Bool := fun _ => false
   vals : Var → Value := fun _ => .unit
-  preds : Nat → List Value → Prop := fun _ _ => False
+
   /-- The predicates of `appS`, on stores and values. -/
   spreds : Nat → List Store → List Value → Prop := fun _ _ _ => False
   tmps : List Slot := []
@@ -188,14 +182,6 @@ def setInt (ρ : Env) (x : Var) (n : Int) : Env :=
 def setBool (ρ : Env) (x : Var) (b : Bool) : Env :=
   { ρ with bools := fun y => if y.id = x.id then b else ρ.bools y }
 
-/-- `ρ` where each name of `xs` is the integer at the same place in `ns`. -/
-def setInts (ρ : Env) : List Var → List Int → Env
-  | x :: xs, n :: ns => (ρ.setInt x n).setInts xs ns
-  | _, _ => ρ
-
-/-- `ρ` where the predicate `k` is `P`. -/
-def setPred (ρ : Env) (k : Nat) (P : List Value → Prop) : Env :=
-  { ρ with preds := fun j => if j = k then P else ρ.preds j }
 
 /-- `ρ` with the slots `vs` after its `tmps`. -/
 def pushAll (ρ : Env) (vs : List Slot) : Env :=
@@ -269,8 +255,7 @@ def STerm.denote (ρ : Env) : STerm → Store
   | .after s o => (o.denote ρ (s.denote ρ)).2
   | .tmp i => (ρ.tmps.getD i (.val .unit)).toStore
 
-/-- The meaning of a formula. The body of `letP` sees the names and predicates of the
-    place of `letP`, and its parameters. -/
+/-- The meaning of a formula. -/
 def denote (ρ : Env) : Formula → Prop
   | tt => True
   | ff => False
@@ -295,11 +280,10 @@ def denote (ρ : Env) : Formula → Prop
   | exInt x p => ∃ n : Int, p.denote (ρ.setInt x n)
   | allBool x p => ∀ b : Bool, p.denote (ρ.setBool x b)
   | exBool x p => ∃ b : Bool, p.denote (ρ.setBool x b)
-  | app k ts => ρ.preds k (ts.map (·.denote ρ))
+
   | appS k ss ts => ρ.spreds k (ss.map (·.denote ρ)) (ts.map (·.denote ρ))
   | seq a b => a.denote ρ = b.denote ρ
-  | letP k ps body rest =>
-    rest.denote (ρ.setPred k fun vs => body.denote (ρ.setInts ps (vs.map toInt)))
+
   | forallInt h p => ∀ n : Int, h.denote (ρ.push n) → p.denote (ρ.push n)
   | forallVal h p => ∀ v : Value, h.denote (ρ.pushV v) → p.denote (ρ.pushV v)
   | forallStore h p => ∀ μ : Store, h.denote (ρ.pushS μ) → p.denote (ρ.pushS μ)
@@ -359,8 +343,7 @@ def Below (k : Nat) : Formula → Prop
   | vok o => o.Below k
   | vgives o v => o.Below k ∧ v.Below k
   | not p | allInt _ p | exInt _ p | allBool _ p | exBool _ p => p.Below k
-  | and p q | or p q | imp p q | iff p q | letP _ _ p q => p.Below k ∧ q.Below k
-  | app _ ts => ∀ t ∈ ts, t.Below k
+  | and p q | or p q | imp p q | iff p q => p.Below k ∧ q.Below k
   | appS _ ss ts => (∀ s ∈ ss, s.Below k) ∧ ∀ t ∈ ts, t.Below k
   | seq a b => a.Below k ∧ b.Below k
   | forallInt _ _ | forallVal _ _ | forallStore _ _ => False
@@ -414,9 +397,8 @@ theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k �
   | vgives _ _, ⟨ho, hv⟩ => ⟨VOp.Below.mono hkl ho, VTerm.Below.mono hkl hv⟩
   | not p, h | allInt _ p, h | exInt _ p, h | allBool _ p, h | exBool _ p, h =>
     Below.mono (p := p) hkl h
-  | and _ _, ⟨hp, hq⟩ | or _ _, ⟨hp, hq⟩ | imp _ _, ⟨hp, hq⟩ | iff _ _, ⟨hp, hq⟩
-  | letP _ _ _ _, ⟨hp, hq⟩ => ⟨hp.mono hkl, hq.mono hkl⟩
-  | app _ _, h => fun t ht => (h t ht).mono hkl
+  | and _ _, ⟨hp, hq⟩ | or _ _, ⟨hp, hq⟩ | imp _ _, ⟨hp, hq⟩ | iff _ _, ⟨hp, hq⟩ =>
+    ⟨hp.mono hkl, hq.mono hkl⟩
   | appS _ _ _, ⟨hs, h⟩ =>
     ⟨fun s hs' => STerm.Below.mono hkl (hs s hs'), fun t ht => (h t ht).mono hkl⟩
   | seq _ _, ⟨ha, hb⟩ => ⟨STerm.Below.mono hkl ha, STerm.Below.mono hkl hb⟩
@@ -472,17 +454,6 @@ theorem STerm.denote_pushAll (ρ : Env) (vs : List Slot) :
     simp only [STerm.denote, STerm.denote_pushAll ρ vs hs, Op.denote_pushAll ρ vs _ ho]
   | .tmp _, h => by simp only [STerm.denote, getD_pushAll ρ vs h]
 
-/-- `setInts` leaves the tmps as they are. -/
-theorem Env.setInts_tmps (ρ : Env) : ∀ (xs : List Var) (ns : List Int),
-    (ρ.setInts xs ns).tmps = ρ.tmps
-  | x :: xs, n :: ns => Env.setInts_tmps (ρ.setInt x n) xs ns
-  | [], _ | _ :: _, [] => rfl
-
-/-- `setInts` and `pushAll` change different fields. -/
-theorem Env.setInts_pushAll (ρ : Env) (ms : List Slot) : ∀ (xs : List Var) (ns : List Int),
-    (ρ.pushAll ms).setInts xs ns = (ρ.setInts xs ns).pushAll ms
-  | x :: xs, n :: ns => Env.setInts_pushAll (ρ.setInt x n) ms xs ns
-  | [], _ | _ :: _, [] => rfl
 
 theorem denote_pushAll (vs : List Slot) :
     ∀ {p : Formula} (ρ : Env), p.Below ρ.tmps.length → (p.denote (ρ.pushAll vs) ↔ p.denote ρ)
@@ -509,11 +480,7 @@ theorem denote_pushAll (vs : List Slot) :
   | exInt x p, ρ, h => exists_congr fun n => denote_pushAll vs (ρ.setInt x n) h
   | allBool x p, ρ, h => forall_congr' fun b => denote_pushAll vs (ρ.setBool x b) h
   | exBool x p, ρ, h => exists_congr fun b => denote_pushAll vs (ρ.setBool x b) h
-  | app k ts, ρ, h => by
-    have hts : ts.map (·.denote (ρ.pushAll vs)) = ts.map (·.denote ρ) :=
-      List.map_congr_left fun t ht => VTerm.denote_pushAll ρ vs (h t ht)
-    simp only [denote, hts]
-    rfl
+
   | appS k ss ts, ρ, ⟨hs, h⟩ => by
     have hss : ss.map (·.denote (ρ.pushAll vs)) = ss.map (·.denote ρ) :=
       List.map_congr_left fun s hs' => STerm.denote_pushAll ρ vs (hs s hs')
@@ -523,15 +490,7 @@ theorem denote_pushAll (vs : List Slot) :
     rfl
   | seq _ _, ρ, ⟨ha, hb⟩ => by
     simp only [denote, STerm.denote_pushAll ρ vs ha, STerm.denote_pushAll ρ vs hb]
-  | letP k ps body rest, ρ, ⟨hb, hr⟩ => by
-    have hP : (fun (ws : List Value) => body.denote ((ρ.pushAll vs).setInts ps (ws.map toInt))) =
-        (fun (ws : List Value) => body.denote (ρ.setInts ps (ws.map toInt))) := by
-      funext ws
-      rw [Env.setInts_pushAll]
-      apply propext
-      exact denote_pushAll vs (ρ.setInts ps (ws.map toInt)) (by rw [Env.setInts_tmps]; exact hb)
-    simp only [denote, hP]
-    exact denote_pushAll vs (ρ.setPred k _) hr
+
   | forallInt _ _, _, h | forallVal _ _, _, h | forallStore _ _, _, h => h.elim
 
 end Formula

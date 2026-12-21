@@ -38,7 +38,7 @@ theorem max₂_gives : max₂_spec.Gives .int := by
 theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
     (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))
     [(⟨2, "max"⟩, none)] [.value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
@@ -57,7 +57,7 @@ theorem max₂_correct : max₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₂_fn] (.app (.app (.var ⟨2, "max"⟩) (.int 3)) (.int 4)) (fun _ _ => True) [(⟨2, "max"⟩, max₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "max"⟩, some 2)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "max"⟩, some 2)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3)), (.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.lit 4)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((max₂_spec.pre [(Value.int (3 : Int)), (Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_spec.post [(Value.int (3 : Int)), (Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → True)))

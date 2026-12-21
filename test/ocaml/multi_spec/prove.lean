@@ -37,7 +37,7 @@ theorem Lib.inc₂_gives : Lib.inc₂_spec.Gives .int := by
 theorem Lib.inc₂_body : Lib.inc₂_fn.BodyOk .none [Lib.inc₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
     [(⟨2, "Lib.inc"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -83,7 +83,7 @@ theorem next₅_gives : next₅_spec.Gives .int := by
 theorem next₅_body : next₅_fn.BodyOk .none [next₅_fn, Lib.inc₂_fn] := by
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨4, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ = (x₄ + 1)))
     [(⟨5, "next"⟩, none), (⟨2, "Lib.inc"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨4, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨4, "x"⟩)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] [(.int (.tmp 0))]))))
@@ -102,7 +102,7 @@ theorem next₅_correct : next₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₅_fn, Lib.inc₂_fn] (.letin ⟨7, "_"⟩ (.app (.var ⟨5, "next"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨5, "next"⟩, next₅_fn.clos), (⟨2, "Lib.inc"⟩, Lib.inc₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "next"⟩, some 1), (⟨2, "Lib.inc"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "next"⟩, some 1), (⟨2, "Lib.inc"⟩, none)] [.int, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨next₅_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((next₅_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (next₅_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

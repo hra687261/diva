@@ -41,7 +41,7 @@ theorem clamp₆_gives : clamp₆_spec.Gives .int := by
 theorem clamp₆_body : clamp₆_fn.BodyOk .none [clamp₆_fn] := by
   intro va0 va1 va2 μ ⟨x₃, lo₄, hi₅, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨3, "x"⟩, ⟨4, "lo"⟩, ⟨5, "hi"⟩] [] [] []
+  apply Vc.vc_body [⟨3, "x"⟩, ⟨4, "lo"⟩, ⟨5, "hi"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((lo₄ ≤ r₇) ∧ (r₇ ≤ hi₅)))
     [(⟨6, "clamp"⟩, none)] [.value] [] [] true
     (.forallInt (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.and (.imp (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩)) (.eq (.tmp 0) (.var ⟨5, "hi"⟩))) (.imp (.not (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩))) (.eq (.tmp 0) (.var ⟨3, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩)) (.eq (.tmp 1) (.var ⟨4, "lo"⟩))) (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
@@ -90,7 +90,7 @@ theorem twice_equiv₁₂_gives : twice_equiv₁₂_spec.Gives .bool := by
 theorem twice_equiv₁₂_body : twice_equiv₁₂_fn.BodyOk .none [twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₁₁_v : Value) (μ' : Store) => ∃ (r₁₁ : Bool), r₁₁_v = .bool r₁₁ ∧ (r₁₁ = true))
     [(⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value] [] [] false
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.forallInt (.eq (.tmp 1) (.var ⟨0, "x"⟩)) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.tmp 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 2)) (.le (.tmp 2) (.lit 4611686018427387903))) (.and (.imp (.eq (.tmp 0) (.tmp 2)) (.appS 0 [.init] [(.bool (.lit 1))])) (.imp (.not (.eq (.tmp 0) (.tmp 2))) (.appS 0 [.init] [(.bool (.lit 0))]))))))))
@@ -127,7 +127,7 @@ def twice_requires_a_b₁₃_fn : RecFun where
 theorem twice_requires_a_b₁₃_body : twice_requires_a_b₁₃_fn.BodyOk .none [twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_unit_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body_unit [⟨0, "x"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value, .value] [] []
     (.appS 0 [.init] [])
@@ -164,7 +164,7 @@ def twice_requires_b_a₁₄_fn : RecFun where
 theorem twice_requires_b_a₁₄_body : twice_requires_b_a₁₄_fn.BodyOk .none [twice_requires_b_a₁₄_fn, twice_requires_a_b₁₃_fn, twice_equiv₁₂_fn, clamp₆_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_unit_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body_unit [⟨0, "x"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨14, "twice_requires_b_a"⟩, none), (⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value, .value, .value] [] []
     (.appS 0 [.init] [])

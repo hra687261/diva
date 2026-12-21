@@ -49,7 +49,7 @@ theorem square₁_correct : square₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [square₁_fn] (.app (.var ⟨1, "square"⟩) (.int 3)) (fun _ _ => True) [(⟨1, "square"⟩, square₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨1, "square"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨1, "square"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨square₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((square₁_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (square₁_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

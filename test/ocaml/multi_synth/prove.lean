@@ -37,7 +37,7 @@ theorem Lib.twice₂_gives : Lib.twice₂_spec.Gives .int := by
 theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (2 * x₀)))
     [(⟨2, "Lib.twice"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -56,7 +56,7 @@ theorem Lib.twice₂_correct : Lib.twice₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.twice₂_fn] (.letin ⟨4, "_"⟩ (.app (.var ⟨2, "Lib.twice"⟩) (.int 4)) .unit) (fun _ _ => True) [(⟨2, "Lib.twice"⟩, Lib.twice₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "Lib.twice"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "Lib.twice"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨Lib.twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((Lib.twice₂_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.twice₂_spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

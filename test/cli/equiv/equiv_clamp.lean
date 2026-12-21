@@ -38,7 +38,7 @@ theorem clamp₃_gives : clamp₃_spec.Gives .int := by
 theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun («%result₄_v» : Value) (μ' : Store) => ∃ («%result₄» : Int), «%result₄_v» = .int «%result₄» ∧ (isSInt32 «%result₄»))
     [(⟨3, "clamp"⟩, none)] [.value] [] [] true
     (.forallInt (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
@@ -85,7 +85,7 @@ theorem clamp₈_gives : clamp₈_spec.Gives .int := by
 theorem clamp₈_body : clamp₈_fn.BodyOk .none [clamp₈_fn, clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₅, lo₆, hi₇, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨5, "x"⟩, ⟨6, "lo"⟩, ⟨7, "hi"⟩] [] [] []
+  apply Vc.vc_body [⟨5, "x"⟩, ⟨6, "lo"⟩, ⟨7, "hi"⟩] [] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((lo₆ ≤ r₉) ∧ (r₉ ≤ hi₇)))
     [(⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.imp (.not (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩))) (.and (.imp (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩)) (.eq (.tmp 0) (.var ⟨7, "hi"⟩))) (.imp (.not (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩))) (.eq (.tmp 0) (.var ⟨5, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.eq (.tmp 1) (.var ⟨6, "lo"⟩))) (.imp (.not (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
@@ -135,7 +135,7 @@ theorem clamp_equiv₁₄_gives : clamp_equiv₁₄_spec.Gives .bool := by
 theorem clamp_equiv₁₄_body : clamp_equiv₁₄_fn.BodyOk .none [clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun (r₁₃_v : Value) (μ' : Store) => ∃ (r₁₃ : Bool), r₁₃_v = .bool r₁₃ ∧ (r₁₃ = true))
     [(⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.value, .value, .value] [] [] false
     (.forallInt (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.forallInt (.eq (.tmp 2) (.var ⟨0, "x"⟩)) (.forallInt (.eq (.tmp 3) (.var ⟨1, "lo"⟩)) (.forallInt (.eq (.tmp 4) (.var ⟨2, "hi"⟩)) (.forallInt (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 5) (.tmp 2))))) (.forallInt (.and (.imp (.lt (.tmp 2) (.tmp 3)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.eq (.tmp 6) (.tmp 5)))) (.and (.imp (.eq (.tmp 1) (.tmp 6)) (.appS 0 [.init] [(.bool (.lit 1))])) (.imp (.not (.eq (.tmp 1) (.tmp 6))) (.appS 0 [.init] [(.bool (.lit 0))]))))))))))
@@ -173,7 +173,7 @@ def clamp_requires_a_b₁₅_fn : RecFun where
 theorem clamp_requires_a_b₁₅_body : clamp_requires_a_b₁₅_fn.BodyOk .none [clamp_requires_a_b₁₅_fn, clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_unit_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun μ' : Store => (lo₁ ≤ hi₂))
     [(⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.value, .value, .value, .value] [] []
     (.appS 0 [.init] [])
@@ -211,7 +211,7 @@ def clamp_requires_b_a₁₆_fn : RecFun where
 theorem clamp_requires_b_a₁₆_body : clamp_requires_b_a₁₆_fn.BodyOk .none [clamp_requires_b_a₁₆_fn, clamp_requires_a_b₁₅_fn, clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_unit_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun μ' : Store => (lo₁ ≤ hi₂))
     [(⟨16, "clamp_requires_b_a"⟩, none), (⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.value, .value, .value, .value, .value] [] []
     (.appS 0 [.init] [])

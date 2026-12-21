@@ -37,7 +37,7 @@ theorem succ_opt₅_gives : succ_opt₅_spec.Gives .int := by
 theorem succ_opt₅_body : succ_opt₅_fn.BodyOk .none [succ_opt₅_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₆_v : Value) (μ' : Store) => ∃ (result₆ : Int), result₆_v = .int result₆ ∧ ((-4611686018427387904) ≤ result₆) ∧ (result₆ ≤ 4611686018427387903) ∧ (result₆ = (x₀ + 1)))
     [(⟨5, "succ_opt"⟩, none)] [.value] [] [] true
     (.forallVal (.vgives (.ctor ⟨1, "Some"⟩ (.int (.var ⟨0, "x"⟩))) (.tmp 0)) (.and (.isCtor (.tmp 0)) (.forallVal (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.vgives (.payload ⟨1, "Some"⟩ (.tmp 0)) (.tmp 1))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.isInt (.tmp 1))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.veq (.tmp 1) (.int (.tmp 2)))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 4) (.tmp 3))) (.imp (.not (.vok (.payload ⟨1, "Some"⟩ (.tmp 0)))) (.eq (.tmp 4) (.lit 0)))) (.appS 0 [.init] [(.int (.tmp 4))])))))))))

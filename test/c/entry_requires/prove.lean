@@ -37,7 +37,7 @@ theorem twice₂_gives : twice₂_spec.Gives .int := by
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃))
     [(⟨2, "twice"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))

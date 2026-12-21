@@ -37,7 +37,7 @@ theorem share₃_gives : share₃_spec.Gives .int := by
 theorem share₃_body : share₃_fn.BodyOk .none [share₃_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "a"⟩] [] [] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ (isSInt32 result₄) ∧ ((0 ≤ result₄) ∧ (result₄ ≤ 100)))
     [(⟨3, "share"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "a"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.and (.not (.eq (.tmp 0) (.lit 0))) (.forallInt (.eq (.tmp 1) (.div (.lit 100) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 1))]))))))
@@ -56,7 +56,7 @@ theorem share₃_correct : share₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [share₃_fn] (.app (.var ⟨3, "share"⟩) (.int 3)) (fun _ _ => True) [(⟨3, "share"⟩, share₃_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨3, "share"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨3, "share"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨share₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((share₃_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (share₃_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

@@ -37,7 +37,7 @@ theorem inc₂_gives : inc₂_spec.Gives .int := by
 theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
     [(⟨2, "inc"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -84,7 +84,7 @@ theorem double₆_gives : double₆_spec.Gives .int := by
 theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := by
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨4, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
     [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -130,7 +130,7 @@ theorem quad₈_gives : quad₈_spec.Gives .int := by
 theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂_fn] := by
   intro va μ ⟨x₇, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨7, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨7, "x"⟩] [] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
     [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [.value, .int, .int] [] [] true
     (.and (.appS 5 [.init] [(.int (.var ⟨7, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.and (.appS 3 [(.tmp 3)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 3), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
@@ -149,7 +149,7 @@ theorem quad₈_correct : quad₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₈_fn, double₆_fn, inc₂_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "quad"⟩, quad₈_fn.clos), (⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.int, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.int, .value, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨quad₈_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((quad₈_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₈_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

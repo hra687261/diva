@@ -37,7 +37,7 @@ theorem digit₁_gives : digit₁_spec.Gives .int := by
 theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂» : Int), «%result₂_v» = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10))
     [(⟨1, "digit"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
@@ -83,7 +83,7 @@ theorem dec₅_gives : dec₅_spec.Gives .int := by
 theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
     [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -102,7 +102,7 @@ theorem dec₅_correct : dec₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₅_fn, digit₁_fn] (.ite (.binop .eq (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨5, "dec"⟩) (.int 0))) (.int 9)) (.int 9) .unit) (fun _ _ => True) [(⟨5, "dec"⟩, dec₅_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [.int, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.forallVal (.and (.imp (.eq (.tmp 2) (.lit 9)) (.veq (.tmp 4) (.int (.lit 9)))) (.imp (.not (.eq (.tmp 2) (.lit 9))) (.veq (.tmp 4) .unit))) (.appS 0 [(.tmp 3)] []))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₅_gives, digit₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((dec₅_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dec₅_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((digit₁_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (digit₁_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∀ t4 : Value, (((t2 = (9 : Int)) → (t4 = (Value.int (9 : Int)))) ∧ ((¬ (t2 = (9 : Int))) → (t4 = Value.unit))) → True)))))))

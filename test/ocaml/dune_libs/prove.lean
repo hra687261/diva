@@ -37,7 +37,7 @@ theorem Mylib.Util.next₃_gives : Mylib.Util.next₃_spec.Gives .int := by
 theorem Mylib.Util.next₃_body : Mylib.Util.next₃_fn.BodyOk .none [Mylib.Util.next₃_fn] := by
   intro va μ ⟨x₁, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨1, "x"⟩, ⟨0, "Base.Consts.one"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "x"⟩, ⟨0, "Base.Consts.one"⟩] [] [] []
     (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1)))
     [(⟨3, "Mylib.Util.next"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.var ⟨0, "Base.Consts.one"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -83,7 +83,7 @@ theorem Mylib.Calc.twice₆_gives : Mylib.Calc.twice₆_spec.Gives .int := by
 theorem Mylib.Calc.twice₆_body : Mylib.Calc.twice₆_fn.BodyOk .none [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨5, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2)))
     [(⟨6, "Mylib.Calc.twice"⟩, none), (⟨3, "Mylib.Util.next"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨5, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨5, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -102,7 +102,7 @@ theorem Mylib.Calc.twice₆_correct : Mylib.Calc.twice₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Mylib.Calc.twice₆_fn, Mylib.Util.next₃_fn] (.letin ⟨8, "_"⟩ (.app (.var ⟨6, "Mylib.Calc.twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨6, "Mylib.Calc.twice"⟩, Mylib.Calc.twice₆_fn.clos), (⟨3, "Mylib.Util.next"⟩, Mylib.Util.next₃_fn.clos), (⟨0, "Base.Consts.one"⟩, (.int 1))] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨6, "Mylib.Calc.twice"⟩, some 1), (⟨3, "Mylib.Util.next"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨6, "Mylib.Calc.twice"⟩, some 1), (⟨3, "Mylib.Util.next"⟩, none)] [.int, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨Mylib.Calc.twice₆_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((Mylib.Calc.twice₆_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Mylib.Calc.twice₆_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

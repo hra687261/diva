@@ -37,7 +37,7 @@ theorem f₉_gives : f₉_spec.Gives .int := by
 theorem f₉_body : f₉_fn.BodyOk .none [f₉_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₁₀_v : Value) (μ' : Store) => ∃ (r₁₀ : Int), r₁₀_v = .int r₁₀ ∧ (r₁₀ ≥ 0))
     [(⟨9, "f"⟩, none)] [.value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.forallInt (.and (.imp (.lt (.tmp 1) (.lit 10)) (.eq (.tmp 2) (.add (.tmp 1) (.lit 1)))) (.imp (.not (.lt (.tmp 1) (.lit 10))) (.eq (.tmp 2) (.tmp 1)))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.forallInt (.and (.imp (.lt (.tmp 3) (.lit 20)) (.eq (.tmp 4) (.add (.tmp 3) (.lit 1)))) (.imp (.not (.lt (.tmp 3) (.lit 20))) (.eq (.tmp 4) (.tmp 3)))) (.forallInt (.eq (.tmp 5) (.tmp 4)) (.forallInt (.and (.imp (.lt (.tmp 5) (.lit 30)) (.eq (.tmp 6) (.add (.tmp 5) (.lit 1)))) (.imp (.not (.lt (.tmp 5) (.lit 30))) (.eq (.tmp 6) (.tmp 5)))) (.forallInt (.eq (.tmp 7) (.tmp 6)) (.forallInt (.and (.imp (.lt (.tmp 7) (.lit 40)) (.eq (.tmp 8) (.add (.tmp 7) (.lit 1)))) (.imp (.not (.lt (.tmp 7) (.lit 40))) (.eq (.tmp 8) (.tmp 7)))) (.forallInt (.eq (.tmp 9) (.tmp 8)) (.forallInt (.and (.imp (.lt (.tmp 9) (.lit 50)) (.eq (.tmp 10) (.add (.tmp 9) (.lit 1)))) (.imp (.not (.lt (.tmp 9) (.lit 50))) (.eq (.tmp 10) (.tmp 9)))) (.forallInt (.eq (.tmp 11) (.tmp 10)) (.forallInt (.and (.imp (.lt (.tmp 11) (.lit 60)) (.eq (.tmp 12) (.add (.tmp 11) (.lit 1)))) (.imp (.not (.lt (.tmp 11) (.lit 60))) (.eq (.tmp 12) (.tmp 11)))) (.forallInt (.eq (.tmp 13) (.tmp 12)) (.forallInt (.and (.imp (.lt (.tmp 13) (.lit 70)) (.eq (.tmp 14) (.add (.tmp 13) (.lit 1)))) (.imp (.not (.lt (.tmp 13) (.lit 70))) (.eq (.tmp 14) (.tmp 13)))) (.forallInt (.eq (.tmp 15) (.tmp 14)) (.appS 0 [.init] [(.int (.tmp 15))])))))))))))))))))
@@ -56,7 +56,7 @@ theorem f₉_correct : f₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₉_fn] (.app (.var ⟨9, "f"⟩) (.int 5)) (fun _ _ => True) [(⟨9, "f"⟩, f₉_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨9, "f"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨9, "f"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨f₉_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((f₉_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₉_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))

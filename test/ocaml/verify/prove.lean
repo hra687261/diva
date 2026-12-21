@@ -38,7 +38,7 @@ theorem abs₂_gives : abs₂_spec.Gives .int := by
 theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
     [(⟨2, "abs"⟩, none)] [.value] [] [] true
     (.forallInt (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 1))]))))
@@ -85,7 +85,7 @@ theorem dist₆_gives : dist₆_spec.Gives .int := by
 theorem dist₆_body : dist₆_fn.BodyOk .none [dist₆_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₃, b₄, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨3, "a"⟩, ⟨4, "b"⟩] [] [] []
+  apply Vc.vc_body [⟨3, "a"⟩, ⟨4, "b"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))
     [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [.value, .int] [] [] true
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "a"⟩) (.var ⟨4, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.appS 3 [.init] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))]) (.appS 0 [(.tmp 2)] [(.int (.tmp 1))]))))))
@@ -132,7 +132,7 @@ theorem close₁₁_gives : close₁₁_spec.Gives .bool := by
 theorem close₁₁_body : close₁₁_fn.BodyOk .none [close₁₁_fn, dist₆_fn, abs₂_fn] := by
   intro va0 va1 va2 μ ⟨a₈, b₉, d₁₀, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "d"⟩] [] [] []
+  apply Vc.vc_body [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "d"⟩] [] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Bool), r₁₂_v = .bool r₁₂ ∧ ((r₁₂ = true) ↔ (((a₈ - b₉) ≤ d₁₀) ∧ ((b₉ - a₈) ≤ d₁₀))))
     [(⟨11, "close"⟩, none), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.value, .value, .value] [] [] false
     .ff
@@ -151,7 +151,7 @@ theorem close₁₁_correct : close₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₁_fn, dist₆_fn, abs₂_fn] (.letin ⟨13, "_"⟩ (.ite (.app (.app (.app (.var ⟨11, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨11, "close"⟩, close₁₁_fn.clos), (⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨11, "close"⟩, some 3), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.bool, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "close"⟩, some 3), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.bool, .value, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2)), (.bool (.tmp 0))]) (.forallInt (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.eq (.tmp 2) (.lit 0)))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.appS 0 [(.tmp 1)] []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨close₁₁_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((close₁₁_spec.pre [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (close₁₁_spec.post [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ) (Value.bool (decide (t0 ≠ 0))) (t1)) → (∀ t2 : Int, (((¬ (t0 = (0 : Int))) → (t2 = (1 : Int))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → (t2 = (0 : Int)))) → (∀ t3 : Int, (t3 = t2) → True)))))

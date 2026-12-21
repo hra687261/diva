@@ -72,7 +72,7 @@ theorem odd₁_gives : odd₁_spec.Gives .bool := by
 theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨2, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨2, "n"⟩] [] [] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Bool), result₄_v = .bool result₄ ∧ True)
     [(⟨0, "even"⟩, none), (⟨1, "odd"⟩, some 1)] [.value, .bool] [] [] false
     (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 3 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.bool (.tmp 1))])) (.forallStore (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 1))])) (.imp (.not (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 0))])))))))))
@@ -86,7 +86,7 @@ theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
 theorem odd₁_body : odd₁_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨5, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨5, "n"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Bool), result₇_v = .bool result₇ ∧ True)
     [(⟨0, "even"⟩, some 1), (⟨1, "odd"⟩, none)] [.bool, .value] [] [] false
     (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.bool (.tmp 1))])) (.forallStore (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.appS 0 [(.tmp 3)] [(.bool (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 0))])))))))))

@@ -37,7 +37,7 @@ theorem dec₂_gives : dec₂_spec.Gives .int := by
 theorem dec₂_body : dec₂_fn.BodyOk .none [dec₂_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "n"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (n₀ - 1)))
     [(⟨2, "dec"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨0, "n"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -118,7 +118,7 @@ theorem odd₅_gives : odd₅_spec.Gives .int := by
 theorem even₄_body : even₄_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
   intro va μ ⟨n₆, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨6, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨6, "n"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇))
     [(⟨4, "even"⟩, none), (⟨5, "odd"⟩, some 1), (⟨2, "dec"⟩, some 1)] [.value, .int, .int] [] [] true
     (.and (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.appS 5 [.init] [(.int (.var ⟨6, "n"⟩))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨6, "n"⟩)), (.int (.tmp 0))])) (.and (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.appS 3 [(.tmp 1)] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))])) (.forallInt (.and (.imp (.eq (.var ⟨6, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 2)))) (.forallStore (.and (.imp (.eq (.var ⟨6, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.eq (.var ⟨6, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 3)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))])))))))))
@@ -132,7 +132,7 @@ theorem even₄_body : even₄_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn
 theorem odd₅_body : odd₅_fn.BodyOk .none [even₄_fn, odd₅_fn, dec₂_fn] := by
   intro va μ ⟨n₈, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨8, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨8, "n"⟩] [] [] []
     (fun (result₉_v : Value) (μ' : Store) => ∃ (result₉ : Int), result₉_v = .int result₉ ∧ (isSInt32 result₉))
     [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, some 1)] [.int, .value, .int] [] [] true
     (.and (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.appS 5 [.init] [(.int (.var ⟨8, "n"⟩))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨8, "n"⟩)), (.int (.tmp 0))])) (.and (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.appS 1 [(.tmp 1)] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))])) (.forallInt (.and (.imp (.eq (.var ⟨8, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 2)))) (.forallStore (.and (.imp (.eq (.var ⟨8, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.eq (.var ⟨8, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 3)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))])))))))))
@@ -156,7 +156,7 @@ theorem odd₅_correct : odd₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [even₄_fn, odd₅_fn, dec₂_fn] (.app (.var ⟨4, "even"⟩) (.int 4)) (fun _ _ => True) [(⟨4, "even"⟩, even₄_fn.clos), (⟨5, "odd"⟩, odd₅_fn.clos), (⟨2, "dec"⟩, dec₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, none)] [.int, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "even"⟩, some 1), (⟨5, "odd"⟩, none), (⟨2, "dec"⟩, none)] [.int, .value, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨even₄_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((even₄_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (even₄_spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → True)))

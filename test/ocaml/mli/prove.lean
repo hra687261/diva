@@ -37,7 +37,7 @@ theorem inc₂_gives : inc₂_spec.Gives .int := by
 theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
     [(⟨2, "inc"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -83,7 +83,7 @@ theorem twice₅_gives : twice₅_spec.Gives .int := by
 theorem twice₅_body : twice₅_fn.BodyOk .none [twice₅_fn, inc₂_fn] := by
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨4, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ = (x₄ + 2)))
     [(⟨5, "twice"⟩, none), (⟨2, "inc"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨4, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨4, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -102,7 +102,7 @@ theorem twice₅_correct : twice₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [twice₅_fn, inc₂_fn] (.letin ⟨7, "_"⟩ (.app (.var ⟨5, "twice"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨5, "twice"⟩, twice₅_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "twice"⟩, some 1), (⟨2, "inc"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "twice"⟩, some 1), (⟨2, "inc"⟩, none)] [.int, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨twice₅_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((twice₅_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₅_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

@@ -28,7 +28,7 @@ def check_range₃_fn : RecFun where
 theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_unit_st [⟨0, "a"⟩] [] [] []
+  apply Vc.vc_body_unit [⟨0, "a"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨3, "check_range"⟩, none)] [.value] [] []
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.appS 0 [.init] []))))
@@ -47,7 +47,7 @@ theorem check_range₃_correct : check_range₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [check_range₃_fn] (.letin ⟨5, "_"⟩ (.app (.var ⟨3, "check_range"⟩) (.int 3)) (.int 0)) (fun _ _ => True) [(⟨3, "check_range"⟩, check_range₃_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨3, "check_range"⟩, some 1)] [.value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨3, "check_range"⟩, some 1)] [.value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.tmp 0)]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((check_range₃_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (check_range₃_spec.post [(Value.int (3 : Int))] (μ) t0 (t1)) → True)))

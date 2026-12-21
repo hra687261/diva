@@ -36,7 +36,7 @@ theorem clampX₁_gives : clampX₁_spec.Gives .int := by
 /-- The proof obligation of `clampX`. If the proof fails, write one by hand. -/
 theorem clampX₁_body : clampX₁_fn.BodyOk .none [clampX₁_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
-  apply Vc.vc_body_st [] [⟨0, "p"⟩] [] []
+  apply Vc.vc_body [] [⟨0, "p"⟩] [] []
     (fun (result₂_v : Value) (μ' : Store) => ∃ (result₂ : Int), result₂_v = .int result₂ ∧ (isSInt32 result₂) ∧ (result₂ ≥ 0))
     [(⟨1, "clampX"⟩, none)] [.value] [] [] true
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vok (.field 0 (.var ⟨0, "p"⟩)))) (.forallVal (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 2))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.isInt (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.veq (.tmp 2) (.int (.tmp 3)))) (.forallInt (.and (.imp (.lt (.tmp 1) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.appS 0 [.init] [(.int (.tmp 4))]))))))))))
@@ -83,7 +83,7 @@ theorem lowest₈_gives : lowest₈_spec.Gives .int := by
 theorem lowest₈_body : lowest₈_fn.BodyOk .none [lowest₈_fn, clampX₁_fn] := by
   intro p₃ va1 μ ⟨p₃_0, p₃_1, d₄, hva0, hva1, hr0, hr1, hpre⟩
   subst hva1
-  apply Vc.vc_body_st [⟨4, "d"⟩] [⟨3, "p"⟩] [] []
+  apply Vc.vc_body [⟨4, "d"⟩] [⟨3, "p"⟩] [] []
     (fun (result₉_v : Value) (μ' : Store) => ∃ (result₉ : Int), result₉_v = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ ≥ (0 - 10)))
     [(⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [.value, .value] [] [] true
     (.and (.vok (.setField 1 (.var ⟨3, "p"⟩) (.int (.var ⟨4, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨3, "p"⟩) (.int (.var ⟨4, "d"⟩))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.forallInt (.imp (.lt (.tmp 2) (.lit 0)) (.eq (.tmp 3) (.sub (.lit 0) (.var ⟨4, "d"⟩)))) (.and (.imp (.lt (.tmp 2) (.lit 0)) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.and (.imp (.not (.lt (.tmp 2) (.lit 0))) (.vok (.field 1 (.tmp 0)))) (.forallVal (.imp (.not (.lt (.tmp 2) (.lit 0))) (.vgives (.field 1 (.tmp 0)) (.tmp 4))) (.and (.imp (.not (.lt (.tmp 2) (.lit 0))) (.isInt (.tmp 4))) (.forallInt (.imp (.not (.lt (.tmp 2) (.lit 0))) (.veq (.tmp 4) (.int (.tmp 5)))) (.forallInt (.and (.imp (.lt (.tmp 2) (.lit 0)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.lit 0))) (.eq (.tmp 6) (.tmp 5)))) (.appS 0 [.init] [(.int (.tmp 6))]))))))))))))))
@@ -129,7 +129,7 @@ theorem sumOfShifted₁₃_gives : sumOfShifted₁₃_spec.Gives .int := by
 theorem sumOfShifted₁₃_body : sumOfShifted₁₃_fn.BodyOk .none [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
   intro va μ ⟨hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [] [] [] []
+  apply Vc.vc_body [] [] [] []
     (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄ : Int), result₁₄_v = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ = 3))
     [(⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [.value, .value, .value] [] [] true
     (.forallVal (.vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 5))]))))))))))))
@@ -174,7 +174,7 @@ theorem next₁₇_gives : next₁₇_spec.Gives .int := by
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
 theorem next₁₇_body : next₁₇_fn.BodyOk .none [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
   intro p₁₅ μ ⟨p₁₅_0, p₁₅_1, hva, hr0, hr1, hpre⟩
-  apply Vc.vc_body_st [] [⟨15, "p"⟩] [] []
+  apply Vc.vc_body [] [⟨15, "p"⟩] [] []
     (fun (result₁₈_v : Value) (μ' : Store) => ∃ (result₁₈ : Int), result₁₈_v = .int result₁₈ ∧ (isSInt32 result₁₈) ∧ (result₁₈ ≥ 0))
     [(⟨17, "next"⟩, none), (⟨13, "sumOfShifted"⟩, none), (⟨8, "lowest"⟩, none), (⟨1, "clampX"⟩, none)] [.value, .value, .value, .value] [] [] true
     (.and (.vok (.field 0 (.var ⟨15, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨15, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vok (.field 0 (.var ⟨15, "p"⟩)))) (.forallVal (.imp (.not (.lt (.tmp 1) (.lit 0))) (.vgives (.field 0 (.var ⟨15, "p"⟩)) (.tmp 2))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.isInt (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.veq (.tmp 2) (.int (.tmp 3)))) (.forallInt (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 4) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.not (.lt (.tmp 1) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.tmp 1) (.lit 0)) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.lt (.tmp 1) (.lit 0))) (.eq (.tmp 5) (.tmp 4)))) (.appS 0 [.init] [(.int (.tmp 5))]))))))))))))
@@ -193,7 +193,7 @@ theorem next₁₇_correct : next₁₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] (.letin ⟨20, "p"⟩ (.record [(.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.int 3)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))), (.int 4)]) (.letin ⟨21, "_"⟩ (.app (.var ⟨1, "clampX"⟩) (.var ⟨20, "p"⟩)) (.letin ⟨22, "_"⟩ (.app (.app (.var ⟨8, "lowest"⟩) (.var ⟨20, "p"⟩)) (.int 2)) (.letin ⟨23, "_"⟩ (.app (.var ⟨17, "next"⟩) (.var ⟨20, "p"⟩)) (.app (.var ⟨13, "sumOfShifted"⟩) .unit))))) (fun _ _ => True) [(⟨17, "next"⟩, next₁₇_fn.clos), (⟨13, "sumOfShifted"⟩, sumOfShifted₁₃_fn.clos), (⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨17, "next"⟩, some 1), (⟨13, "sumOfShifted"⟩, some 1), (⟨8, "lowest"⟩, some 2), (⟨1, "clampX"⟩, some 1)] [.int, .int, .int, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨17, "next"⟩, some 1), (⟨13, "sumOfShifted"⟩, some 1), (⟨8, "lowest"⟩, some 2), (⟨1, "clampX"⟩, some 1)] [.int, .int, .int, .int] [] []
     (.forallInt (.eq (.tmp 0) (.lit (-3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallVal (.vgives (.record (.cons (.int (.tmp 0)) (.cons (.int (.lit 4)) .nil))) (.tmp 1)) (.and (.appS 7 [.init] [(.tmp 1)]) (.forallInt .tt (.forallStore (.appS 8 [.init, (.tmp 3)] [(.tmp 1), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.tmp 2)) (.and (.appS 5 [(.tmp 3)] [(.tmp 1), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 3), (.tmp 6)] [(.tmp 1), (.int (.lit 2)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.tmp 5)) (.and (.appS 1 [(.tmp 6)] [(.tmp 1)]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 6), (.tmp 9)] [(.tmp 1), (.int (.tmp 8))]) (.forallInt (.eq (.tmp 10) (.tmp 8)) (.and (.appS 3 [(.tmp 9)] [.unit]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 9), (.tmp 12)] [.unit, (.int (.tmp 11))]) (.appS 0 [(.tmp 12)] [])))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨next₁₇_gives, sumOfShifted₁₃_gives, lowest₈_gives, clampX₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show (∀ t0 : Int, (t0 = (-3 : Int)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int t0) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t1) → ((clampX₁_spec.pre [t1] (μ)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (clampX₁_spec.post [t1] (μ) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = t2) → ((lowest₈_spec.pre [t1, (Value.int (2 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (lowest₈_spec.post [t1, (Value.int (2 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((next₁₇_spec.pre [t1] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (next₁₇_spec.post [t1] (t6) (Value.int t8) (t9)) → (∀ t10 : Int, (t10 = t8) → ((sumOfShifted₁₃_spec.pre [Value.unit] (t9)) ∧ (∀ t11 : Int, True → (∀ t12 : Store, (sumOfShifted₁₃_spec.post [Value.unit] (t9) (Value.int t11) (t12)) → True))))))))))))))))))

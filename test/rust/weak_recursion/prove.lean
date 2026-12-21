@@ -37,7 +37,7 @@ theorem sum₀_gives : sum₀_spec.Gives .int := by
 theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨1, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "n"⟩] [] [] []
     (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» ≥ 0))
     [(⟨0, "sum"⟩, some 1)] [.int] [] [] true
     (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.var ⟨1, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forallInt (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forallStore (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
@@ -56,7 +56,7 @@ theorem sum₀_correct : sum₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum₀_fn] (.app (.var ⟨0, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨0, "sum"⟩, sum₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨0, "sum"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨0, "sum"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₀_spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₀_spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → True)))

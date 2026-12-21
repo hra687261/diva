@@ -37,7 +37,7 @@ theorem inv₂_gives : inv₂_spec.Gives .int := by
 theorem inv₂_body : inv₂_fn.BodyOk .none [inv₂_fn] := by
   intro va μ ⟨d₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "d"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "d"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃))
     [(⟨2, "inv"⟩, none)] [.value] [] [] true
     (.and (.not (.eq (.var ⟨0, "d"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 100) (.var ⟨0, "d"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))]))))
@@ -83,7 +83,7 @@ theorem one₆_gives : one₆_spec.Gives .int := by
 theorem one₆_body : one₆_fn.BodyOk .none [one₆_fn, inv₂_fn] := by
   intro va μ ⟨z₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨4, "z"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "z"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇) ∧ (result₇ = 1))
     [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "z"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -102,7 +102,7 @@ theorem one₆_correct : one₆_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [one₆_fn, inv₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨6, "one"⟩) (.int 0)) (.app (.var ⟨2, "inv"⟩) (.int 0))) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨6, "one"⟩, one₆_fn.clos), (⟨2, "inv"⟩, inv₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨6, "one"⟩, some 1), (⟨2, "inv"⟩, some 1)] [.int, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨6, "one"⟩, some 1), (⟨2, "inv"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 0)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨one₆_gives, inv₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((one₆_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (one₆_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((inv₂_spec.pre [(Value.int (0 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (inv₂_spec.post [(Value.int (0 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))

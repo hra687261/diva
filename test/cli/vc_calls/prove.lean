@@ -37,7 +37,7 @@ theorem double₁_gives : double₁_spec.Gives .int := by
 theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ = (x₀ + x₀)))
     [(⟨1, "double"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
@@ -83,7 +83,7 @@ theorem quad₄_gives : quad₄_spec.Gives .int := by
 theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun (r₅_v : Value) (μ' : Store) => ∃ (r₅ : Int), r₅_v = .int r₅ ∧ (r₅ = (4 * x₃)))
     [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨3, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -130,7 +130,7 @@ theorem add₈_gives : add₈_spec.Gives .int := by
 theorem add₈_body : add₈_fn.BodyOk .none [add₈_fn, quad₄_fn, double₁_fn] := by
   intro va0 va1 μ ⟨x₆, y₇, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨6, "x"⟩, ⟨7, "y"⟩] [] [] []
+  apply Vc.vc_body [⟨6, "x"⟩, ⟨7, "y"⟩] [] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ (r₉ = (x₆ + y₇)))
     [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .value, .value] [] [] true
     (.appS 0 [.init] [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
@@ -176,7 +176,7 @@ theorem add3₁₁_gives : add3₁₁_spec.Gives .int := by
 theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨10, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨10, "x"⟩] [] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Int), r₁₂_v = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 3)))
     [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .int, .value, .value] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -222,7 +222,7 @@ theorem sum₁₃_gives : sum₁₃_spec.Gives .int := by
 theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨n₁₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨14, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨14, "n"⟩] [] [] []
     (fun (r₁₅_v : Value) (μ' : Store) => ∃ (r₁₅ : Int), r₁₅_v = .int r₁₅ ∧ (r₁₅ ≥ n₁₄))
     [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.int, .value, .value, .value, .value] [] [] true
     (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
@@ -241,7 +241,7 @@ theorem sum₁₃_correct : sum₁₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.app (.var ⟨11, "add3"⟩) (.app (.var ⟨13, "sum"⟩) (.int 4)))) (fun _ _ => True) [(⟨13, "sum"⟩, sum₁₃_fn.clos), (⟨11, "add3"⟩, add3₁₁_fn.clos), (⟨8, "add"⟩, add₈_fn.clos), (⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, some 1), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [.int, .int, .value, .int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, some 1), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [.int, .int, .value, .int, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.and (.appS 7 [(.tmp 3)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 3), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] []))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_gives, add3₁₁_gives, trivial, quad₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₁₃_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₃_spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → ((add3₁₁_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add3₁₁_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((quad₄_spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (quad₄_spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → True)))))))))

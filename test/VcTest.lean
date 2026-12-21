@@ -4,9 +4,10 @@ import Diva.Verify.Vc
 # Proof obligations as formulas
 
 Each test shows the formula that `vc` gives for a small program, by `rfl`: Lean computes
-the formula and its meaning. The formula follows the run: a `∀` for each numbered
-integer, and a `∧` for each condition. The `True`s are the conditions of the code that
-can't fail. `simplify` removes them.
+the formula and its meaning. The postcondition `Q` of `vc` is on the store at the end and
+the result. `resultPost` is the predicate `0` of `spreds` on them. The formula follows the
+run: a `∀` for each numbered integer, and a `∧` for each condition. The `True`s are the
+conditions of the code that can't fail. `simplify` removes them.
 -/
 
 open Diva Diva.Vc Formula
@@ -18,10 +19,13 @@ local notation "vf" => (⟨2, "f"⟩ : Var)
 /-- `x` is a parameter: an integer that the formula names `x`. -/
 def σx : List (Var × SVal) := [(vx, .int (.var vx))]
 
-/-- The postcondition "the result is `()`". -/
-def isUnit : SVal → Formula
-  | .unit => .tt
-  | _ => .ff
+/-- The postcondition "the result is `()`", in any store. -/
+def isUnit : Option STerm → SVal → Formula
+  | _, .unit => .tt
+  | _, _ => .ff
+
+/-- The postcondition that always holds. -/
+def any : Option STerm → SVal → Formula := fun _ _ => .tt
 
 -- `let y = x + 1 in assert (x < y)`: the `let` gets the numbered integer `n`, with
 -- `n = x + 1`. The `assert` reads `n`, not a copy of `x + 1`.
@@ -38,7 +42,7 @@ def absDiv : Expr :=
   .ite (.binop .lt (.var vx) (.int 0)) (.binop .sub (.int 0) (.var vx))
     (.binop .div (.int 10) (.var vx))
 
-example (k : Int) : (vc [] [] σx 0 absDiv fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 absDiv any).denote { ints := fun _ => k } =
     (True ∧ (k < 0 → True) ∧ (¬ k < 0 → ¬ k = 0) ∧
       ∀ n : Int, ((k < 0 → n = 0 - k) ∧ (¬ k < 0 → n = Int.tdiv 10 k)) → True) := rfl
 
@@ -48,68 +52,72 @@ def twoIfs : Expr :=
   .letin vy (.ite (.binop .lt (.var vx) (.int 0)) (.int 0) (.var vx))
     (.ite (.binop .lt (.var vy) (.int 5)) (.var vy) (.int 5))
 
-example (k : Int) : (vc [] [] σx 0 twoIfs fun _ => .tt).denote { ints := fun _ => k } =
+example (k : Int) : (vc [] [] σx 0 twoIfs any).denote { ints := fun _ => k } =
     (True ∧ ∀ a : Int, ((k < 0 → a = 0) ∧ (¬ k < 0 → a = k)) →
       ∀ b : Int, b = a →
         True ∧ ∀ c : Int, ((b < 5 → c = b) ∧ (¬ b < 5 → c = 5)) → True) := rfl
 
 -- `f (x + 1)`, where `f` is the function `0` of `Γ`, with one parameter: the precondition
--- of `f` (the predicate `1`) on `x + 1`, then the result `r` with the postcondition of `f`
--- (the predicate `2`). The postcondition of the body (the predicate `0`) holds on `r`.
+-- of `f` (the predicate `1`) on the store `μ` and `x + 1`. Then the result `r` and the
+-- store `μ'` after the call, with the postcondition of `f` (the predicate `2`). The
+-- postcondition of the body (the predicate `0`) holds on `μ'` and `r`.
 def callF : Expr := .app (.var vf) (.binop .add (.var vx) (.int 1))
 
-example (k : Int) (P : Nat → List Value → Prop) :
-    (vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 callF intPost).denote { ints := fun _ => k, preds := P } =
-    (True ∧ P 1 [.int (k + 1)] ∧ ∀ r : Int, P 2 [.int (k + 1), .int r] → P 0 [.int r]) := rfl
+example (k : Int) (μ : Store) (P : Nat → List Store → List Value → Prop) :
+    (vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 callF resultPost).denote
+      { ints := fun _ => k, spreds := P, store := μ } =
+    (True ∧ P 1 [μ] [.int (k + 1)] ∧ ∀ r : Int, True → ∀ μ' : Store,
+      P 2 [μ, μ'] [.int (k + 1), .int r] → P 0 [μ'] [.int r]) := rfl
 
 -- A name defined by `let` as a function isn't covered: the call must name `f`.
-example : vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 (.letin vy (.var vf) (.app (.var vy) (.var vx))) intPost =
-    .ff := rfl
+example : vc [] [(vf, some { arity := 1, spec := 0 })] σx 0
+    (.letin vy (.var vf) (.app (.var vy) (.var vx))) resultPost = .ff := rfl
 
 -- `length (x :: [])`: the list is a term of the formula, and its length is `len` of that
 -- term. The tail of `::` and the argument of `length` are written out, so they are lists:
 -- their conditions are `True`.
 example (k : Int) :
-    (vc [] [] σx 0 (.listLen (.cons (.var vx) .nil)) intPost).denote
-      { ints := fun _ => k, preds := fun _ ns => ns = [.int 1] } =
+    (vc [] [] σx 0 (.listLen (.cons (.var vx) .nil)) resultPost).denote
+      { ints := fun _ => k, spreds := fun _ _ ns => ns = [.int 1] } =
     (True ∧ True ∧ [Value.int (Value.cons (.int k) .nil).length] = [.int 1]) := rfl
 
 -- `let y = [] in x :: y`: the `let` keeps the list term `[]`, with no numbered value.
-example : vc [] [] σx 0 (.letin vy .nil (.cons (.var vx) (.var vy))) (fun _ => .tt) =
+example : vc [] [] σx 0 (.letin vy .nil (.cons (.var vx) (.var vy))) any =
     .and .tt .tt := rfl
 
 -- `match [] with [] -> 1 | y :: t -> 2`: as an `if` on `[] = []`. The branch `::` names the
 -- head and the tail first, with no facts here. `simplify` decides `[] = []`: only the branch `[]`
 -- is left, and the result `r` is `1`.
 example (k : Int) :
-    (simplify (vc [] [] σx 0 (.matchList .nil (.int 1) vy (⟨3, "t"⟩ : Var) (.int 2)) intPost)).denote
-      { ints := fun _ => k, preds := fun _ ns => ns = [.int 1] } =
+    (simplify (vc [] [] σx 0 (.matchList .nil (.int 1) vy (⟨3, "t"⟩ : Var) (.int 2))
+      resultPost)).denote { ints := fun _ => k, spreds := fun _ _ ns => ns = [.int 1] } =
     (∀ _ : Value, True → ∀ _ : Value, True → ∀ r : Int, r = 1 → [Value.int r] = [.int 1]) := rfl
 
 -- `length l`, where `l` is a parameter that is a list: `l` must be a list, which the formula
 -- can't see, so the condition is `isList l`.
 example (w : Value) :
-    (vc [] [] (params [] [vy]) 0 (.listLen (.var vy)) intPost).denote
-      { vals := fun _ => w, preds := fun _ ns => ns = [.int 2] } =
+    (vc [] [] (params [] [vy]) 0 (.listLen (.var vy)) resultPost).denote
+      { vals := fun _ => w, spreds := fun _ _ ns => ns = [.int 2] } =
     ((w.isProperList = true) ∧ [Value.int w.length] = [.int 2]) := rfl
 
 -- `x + 1`, where the parameter `x` is a value, not known to be an integer: `x` must be an
 -- integer (`isInt`), and the numbered integer `t0` is that integer.
-example : vc [] [] (params [] [vx]) 0 (.binop .add (.var vx) (.int 1)) intPost =
+example : vc [] [] (params [] [vx]) 0 (.binop .add (.var vx) (.int 1)) resultPost =
     .and (.isInt (.var vx)) (.forallInt (.veq (.var vx) (.int (.tmp 0)))
-      (.and .tt (.app 0 [.int (.add (.tmp 0) (.lit 1))]))) := rfl
+      (.and .tt (.appS 0 [.init] [.int (.add (.tmp 0) (.lit 1))]))) := rfl
 
 -- `x :: 1`: the tail isn't a list.
-example : vc [] [] σx 0 (.cons (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
+example : vc [] [] σx 0 (.cons (.var vx) (.int 1)) any = .ff := rfl
 
 -- Code that `vc` doesn't cover yet gives `ff`.
-example : vc [] [] σx 0 (.app (.var vx) (.int 1)) (fun _ => .tt) = .ff := rfl
+example : vc [] [] σx 0 (.app (.var vx) (.int 1)) any = .ff := rfl
 
 -- `vc_sound` in use: the formula of `letAssert`, proved by `omega`, gives `wp`, so the
 -- program doesn't fail and gives `()`, for every integer `x`.
 example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
   refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
+    (int := false)
     (ρF := { ints := fun _ => k, store := μ }) ?_ trivial (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
@@ -124,7 +132,7 @@ example (S : Contracts) (k : Int) (μ : Store) :
     simp only [σx, List.mem_singleton] at hp
     subst hp
     trivial
-  · intro ns s c μ' hq hc
+  · intro ns st s c μ' hq hc _
     cases s with
     | unit =>
       obtain ⟨v, rfl, hv⟩ := hc
@@ -141,19 +149,19 @@ def s1 : STerm := .after .init ref1
 
 -- `!(ref 1)`: the new reference is the numbered value `0`. `!` checks that the cell holds
 -- a value, and names it `1`.
-example : vc [] [] [] 0 (.deref (.ref 0 (.int 1))) (fun _ => .tt) =
+example : vc [] [] [] 0 (.deref (.ref 0 (.int 1))) any =
     .and (.ok .init ref1) (.forallVal (.gives .init ref1 (.tmp 0))
       (.and (.ok s1 (.deref (.tmp 0))) (.forallVal (.gives s1 (.deref (.tmp 0)) (.tmp 1)) .tt))) :=
   rfl
 
 -- `ref 1 := 2`: `:=` checks that the reference is a cell of the store.
-example : vc [] [] [] 0 (.assign (.ref 0 (.int 1)) (.int 2)) (fun _ => .tt) =
+example : vc [] [] [] 0 (.assign (.ref 0 (.int 1)) (.int 2)) any =
     .and (.ok .init ref1) (.forallVal (.gives .init ref1 (.tmp 0))
       (.and (.ok s1 (.assign (.tmp 0) (.int (.lit 2)))) .tt)) := rfl
 
--- `x := 2`, where `x` is a global variable at the address `0`: `vcSt` gives the predicate
--- `0` of `spreds` on the store at the end.
-example : vcSt [] [] (params [] [] [] [(vx, 0)]) 0 (.assign (.var vx) (.int 2))
+-- `x := 2`, where `x` is a global variable at the address `0`: the predicate `0` of
+-- `spreds` on the store at the end.
+example : vc [] [] (params [] [] [] [(vx, 0)]) 0 (.assign (.var vx) (.int 2))
       (fun st _ => stPost [] st) =
     .and (.ok .init (.assign (.ref 0) (.int (.lit 2))))
       (.appS 0 [.after .init (.assign (.ref 0) (.int (.lit 2)))] []) := rfl
@@ -163,7 +171,7 @@ def make2 : Op := .alloc (.int (.lit 2)) (.int (.lit 0))
 
 -- `(Array.make 2 0).(1)`: the new array is the numbered value `0`. `.(1)` checks that `1`
 -- is an index of the array, and names the element `1`.
-example : vc [] [] [] 0 (.get (.alloc 0 (.int 2) (.int 0)) (.int 1)) (fun _ => .tt) =
+example : vc [] [] [] 0 (.get (.alloc 0 (.int 2) (.int 0)) (.int 1)) any =
     .and (.ok .init make2) (.forallVal (.gives .init make2 (.tmp 0))
       (.and (.ok (.after .init make2) (.get (.tmp 0) (.int (.lit 1))))
         (.forallVal (.gives (.after .init make2) (.get (.tmp 0) (.int (.lit 1))) (.tmp 1)) .tt))) :=
@@ -174,13 +182,13 @@ example : vc [] [] [] 0 (.get (.alloc 0 (.int 2) (.int 0)) (.int 1)) (fun _ => .
 local notation "vS" => (⟨3, "Some"⟩ : Var)
 
 -- `Some x`: the value is the numbered value `0`.
-example : vc [] [] σx 0 (.ctor vS (.var vx)) (fun _ => .tt) =
+example : vc [] [] σx 0 (.ctor vS (.var vx)) any =
     .forallVal (.vgives (.ctor vS (.int (.var vx))) (.tmp 0)) .tt := rfl
 
 -- `match Some x with Some y -> y + 1 | _ -> 0`, simplified: `s` is a constructor, and in the
 -- branch `Some y`, `y` is the numbered value `1`, which must be an integer.
 example : simplify (vc [] [] σx 0 (.ctorCase (.ctor vS (.var vx)) vS vy
-      (.binop .add (.var vy) (.int 1)) (.int 0)) (fun _ => .tt)) =
+      (.binop .add (.var vy) (.int 1)) (.int 0)) any) =
     .forallVal (.vgives (.ctor vS (.int (.var vx))) (.tmp 0))
       (.and (.isCtor (.tmp 0))
         (.forallVal (.imp (.vok (.payload vS (.tmp 0))) (.vgives (.payload vS (.tmp 0)) (.tmp 1)))
@@ -192,12 +200,11 @@ example : simplify (vc [] [] σx 0 (.ctorCase (.ctor vS (.var vx)) vS vy
 def xOne : VTerm := .cons (.int (.var vx)) (.cons (.int (.lit 1)) .nil)
 
 -- `{x; 1}.0`, simplified: the record is the numbered value `0`, and its field `0` must exist.
-example : simplify (vc [] [] σx 0 (.field (.record [.var vx, .int 1]) 0) (fun _ => .tt)) =
+example : simplify (vc [] [] σx 0 (.field (.record [.var vx, .int 1]) 0) any) =
     .forallVal (.vgives (.record xOne) (.tmp 0)) (.vok (.field 0 (.tmp 0))) := rfl
 
 -- `{{x; 1} with 1 = 2}`, simplified: the record must have a field `1`.
-example : simplify (vc [] [] σx 0 (.setField (.record [.var vx, .int 1]) 1 (.int 2))
-      (fun _ => .tt)) =
+example : simplify (vc [] [] σx 0 (.setField (.record [.var vx, .int 1]) 1 (.int 2)) any) =
     .forallVal (.vgives (.record xOne) (.tmp 0)) (.vok (.setField 1 (.tmp 0) (.int (.lit 2)))) :=
   rfl
 
@@ -208,8 +215,9 @@ local notation "vE" => (⟨3, "E"⟩ : Var)
 -- `if x < 0 then raise E else x`, simplified: proved code never raises, so `x < 0` must not
 -- hold.
 example : simplify (vc [] [] σx 0
-      (.ite (.binop .lt (.var vx) (.int 0)) (.raise (.ctor vE .unit)) (.var vx)) intPost) =
-    .and (.not (.lt (.var vx) (.lit 0))) (.app 0 [.int (.var vx)]) := rfl
+      (.ite (.binop .lt (.var vx) (.int 0)) (.raise (.ctor vE .unit)) (.var vx)) resultPost) =
+    .and (.not (.lt (.var vx) (.lit 0))) (.appS 0 [.init] [.int (.var vx)]) := rfl
 
 -- `try x with y -> 0`: the body must not raise, so the handler is left out.
-example : vc [] [] σx 0 (.tryw (.var vx) vy (.int 0)) intPost = .app 0 [.int (.var vx)] := rfl
+example : vc [] [] σx 0 (.tryw (.var vx) vy (.int 0)) resultPost =
+    .appS 0 [.init] [.int (.var vx)] := rfl

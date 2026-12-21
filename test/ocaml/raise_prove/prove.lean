@@ -37,7 +37,7 @@ theorem next₃_gives : next₃_spec.Gives .int := by
 theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ ((-4611686018427387904) ≤ result₄) ∧ (result₄ ≤ 4611686018427387903) ∧ (result₄ = (x₀ + 1)))
     [(⟨3, "next"⟩, none)] [.value] [] [] true
     (.and (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1)))) (.and (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.appS 0 [.init] [(.int (.tmp 0))]))))
@@ -83,7 +83,7 @@ theorem guarded₉_gives : guarded₉_spec.Gives .int := by
 theorem guarded₉_body : guarded₉_fn.BodyOk .none [guarded₉_fn, next₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨5, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (result₁₀_v : Value) (μ' : Store) => ∃ (result₁₀ : Int), result₁₀_v = .int result₁₀ ∧ ((-4611686018427387904) ≤ result₁₀) ∧ (result₁₀ ≤ 4611686018427387903) ∧ (result₁₀ = (x₅ + 1)))
     [(⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -129,7 +129,7 @@ theorem wrong₁₃_gives : wrong₁₃_spec.Gives .int := by
 theorem wrong₁₃_body : wrong₁₃_fn.BodyOk .none [wrong₁₃_fn, guarded₉_fn, next₃_fn] := by
   intro va μ ⟨x₁₁, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨11, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨11, "x"⟩] [] [] []
     (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄ : Int), result₁₄_v = .int result₁₄ ∧ ((-4611686018427387904) ≤ result₁₄) ∧ (result₁₄ ≤ 4611686018427387903) ∧ (result₁₄ = x₁₁))
     [(⟨13, "wrong"⟩, none), (⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [.value, .value, .value] [] [] true
     (.and (.not (.lt (.var ⟨11, "x"⟩) (.lit 0))) (.appS 0 [.init] [(.int (.var ⟨11, "x"⟩))]))

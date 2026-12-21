@@ -37,7 +37,7 @@ theorem sum₀_gives : sum₀_spec.Gives .int := by
 theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨1, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "n"⟩] [] [] []
     (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁))))
     [(⟨0, "sum"⟩, some 1)] [.int] [] [] true
     (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.var ⟨1, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forallStore (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
@@ -84,7 +84,7 @@ theorem next32₇_gives : next32₇_spec.Gives .int := by
 theorem next32₇_body : next32₇_fn.BodyOk .none [next32₇_fn, sum₀_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨5, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647))
     [(⟨7, "next32"⟩, none), (⟨0, "sum"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -103,7 +103,7 @@ theorem next32₇_correct : next32₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next32₇_fn, sum₀_fn] (.letin ⟨8, "%t2"⟩ (.app (.var ⟨7, "next32"⟩) (.int 2147483647)) (.letin ⟨9, "%t1"⟩ (.app (.var ⟨0, "sum"⟩) (.int 10)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨9, "%t1"⟩) (.var ⟨8, "%t2"⟩)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (fun _ _ => True) [(⟨7, "next32"⟩, next32₇_fn.clos), (⟨0, "sum"⟩, sum₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨7, "next32"⟩, some 1), (⟨0, "sum"⟩, some 1)] [.int, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨7, "next32"⟩, some 1), (⟨0, "sum"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 2147483647))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 2147483647)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 4)] [(.int (.lit 10)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 5) (.tmp 3)) (.forallInt (.eq (.tmp 6) (.add (.tmp 5) (.tmp 2))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 6)) (.le (.tmp 6) (.lit 4611686018427387903))) (.appS 0 [(.tmp 4)] [])))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨next32₇_gives, sum₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((next32₇_spec.pre [(Value.int (2147483647 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (next32₇_spec.post [(Value.int (2147483647 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → ((sum₀_spec.pre [(Value.int (10 : Int))] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (sum₀_spec.post [(Value.int (10 : Int))] (t1) (Value.int t3) (t4)) → (∀ t5 : Int, (t5 = t3) → (∀ t6 : Int, (t6 = (t5 + t2)) → ((((-4611686018427387904 : Int) ≤ t6) ∧ (t6 ≤ (4611686018427387903 : Int))) ∧ True))))))))))

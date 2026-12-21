@@ -37,7 +37,7 @@ theorem sum₀_gives : sum₀_spec.Gives .int := by
 theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨1, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "n"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ ((r₂ ≥ 0) ∧ (r₂ ≥ n₁)))
     [(⟨0, "sum"⟩, some 1)] [.int] [] [] true
     (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨1, "n"⟩) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
@@ -56,7 +56,7 @@ theorem sum₀_correct : sum₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum₀_fn] (.app (.var ⟨0, "sum"⟩) (.int 10)) (fun _ _ => True) [(⟨0, "sum"⟩, sum₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨0, "sum"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨0, "sum"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₀_spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₀_spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → True)))

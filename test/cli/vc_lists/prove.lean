@@ -37,7 +37,7 @@ theorem three₁_gives : three₁_spec.Gives .int := by
 theorem three₁_body : three₁_fn.BodyOk .none [three₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ = 3))
     [(⟨1, "three"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
@@ -83,7 +83,7 @@ theorem more₅_gives : more₅_spec.Gives .int := by
 theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ (r₆ = (x₃ + 3)))
     [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [.value, .value] [] [] true
     (.appS 0 [.init] [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
@@ -102,7 +102,7 @@ theorem more₅_correct : more₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [more₅_fn, three₁_fn] (.binop .add (.app (.var ⟨1, "three"⟩) (.int 5)) (.app (.var ⟨5, "more"⟩) (.int 2))) (fun _ _ => True) [(⟨5, "more"⟩, more₅_fn.clos), (⟨1, "three"⟩, three₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [.int, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 3 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_gives, three₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((three₁_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (three₁_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → ((more₅_spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (more₅_spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))

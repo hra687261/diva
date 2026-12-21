@@ -72,7 +72,7 @@ theorem pong₁_gives : pong₁_spec.Gives .int := by
 theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨2, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨2, "n"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ True)
     [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [.value, .int] [] [] true
     (.and (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.appS 3 [.init] [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.appS 4 [.init, (.tmp 1)] [(.int (.sub (.var ⟨2, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.lit 1) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
@@ -86,7 +86,7 @@ theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
 theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨4, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "n"⟩] [] [] []
     (fun (result₅_v : Value) (μ' : Store) => ∃ (result₅ : Int), result₅_v = .int result₅ ∧ True)
     [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .value] [] [] true
     (.and (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.var ⟨4, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.lit 2) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨4, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨4, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))

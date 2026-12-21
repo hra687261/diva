@@ -37,7 +37,7 @@ theorem inv₁_gives : inv₁_spec.Gives .int := by
 theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ True)
     [(⟨1, "inv"⟩, none)] [.value] [] [] true
     (.and (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))) (.appS 0 [.init] [(.int (.div (.lit 100) (.var ⟨0, "x"⟩)))]))
@@ -56,7 +56,7 @@ theorem inv₁_correct : inv₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [inv₁_fn] (.app (.var ⟨1, "inv"⟩) (.int 0)) (fun _ _ => True) [(⟨1, "inv"⟩, inv₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨1, "inv"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨1, "inv"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨inv₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((inv₁_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inv₁_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → True)))

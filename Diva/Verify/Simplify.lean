@@ -120,7 +120,7 @@ def simplify : Formula → Formula
   | exInt x p => exInt x (simplify p)
   | allBool x p => allBool x (simplify p)
   | exBool x p => exBool x (simplify p)
-  | letP k ps body rest => letP k ps (simplify body) (simplify rest)
+
   | forallInt h p => mkAllTmp (simplify h) (simplify p)
   | forallVal h p => mkAllVal (simplify h) (simplify p)
   | forallStore h p => forallStore (simplify h) (simplify p)
@@ -243,13 +243,7 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | exInt x p, ρ => exists_congr fun n => simplify_sound p (ρ.setInt x n)
   | allBool x p, ρ => forall_congr' fun b => simplify_sound p (ρ.setBool x b)
   | exBool x p, ρ => exists_congr fun b => simplify_sound p (ρ.setBool x b)
-  | letP k ps body rest, ρ => by
-    have hb : (fun (vs : List Value) => (simplify body).denote (ρ.setInts ps (vs.map toInt))) =
-        (fun (vs : List Value) => body.denote (ρ.setInts ps (vs.map toInt))) := by
-      funext vs
-      exact propext (simplify_sound body (ρ.setInts ps (vs.map toInt)))
-    simp only [simplify, denote, hb]
-    exact simplify_sound rest _
+
   | forallInt h p, ρ => by
     rw [simplify, mkAllTmp_denote]
     exact forall_congr' fun n =>
@@ -266,7 +260,7 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | eq a b, ρ => by rw [simplify, mkEq_denote]; rfl
   | le a b, ρ => by rw [simplify, mkLe_denote]; rfl
   | lt a b, ρ => by rw [simplify, mkLt_denote]; rfl
-  | tt, _ | ff, _ | bvar _, _ | app _ _, _
+  | tt, _ | ff, _ | bvar _, _
   | isList _, _ => Iff.rfl
   | isInt _, _ => Iff.rfl
   | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ | appS _ _ _, _

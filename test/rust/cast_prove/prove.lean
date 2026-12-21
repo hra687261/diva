@@ -37,7 +37,7 @@ theorem to_i8₂_gives : to_i8₂_spec.Gives .int := by
 theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "a"⟩] [] [] []
     (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
     [(⟨2, "to_i8"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.forallInt (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.appS 0 [.init] [(.int (.tmp 1))])))
@@ -56,7 +56,7 @@ theorem to_i8₂_correct : to_i8₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [to_i8₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.app (.var ⟨2, "to_i8"⟩) (.int 200))) (.letin ⟨4, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨2, "to_i8"⟩, to_i8₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "to_i8"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "to_i8"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 200))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 200)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.sub (.lit 0) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [(.tmp 1)] []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨to_i8₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((to_i8₂_spec.pre [(Value.int (200 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (to_i8₂_spec.post [(Value.int (200 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = ((0 : Int) - t0)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ True)))))

@@ -50,7 +50,7 @@ def loop5_sspec : Vc.StoreSpec := Vc.StoreSpec.ofContract loopContracts ⟨5, "%
 
 /-- `loop5_sspec` says what the contract of the loop says. -/
 theorem loop5_link :
-    (Vc.LocalSpec.store loop5_sspec).LocalLink loopContracts ⟨5, "%loop"⟩ [⟨0, "n"⟩] [.int, .int] .int := by
+    loop5_sspec.LocalLink loopContracts ⟨5, "%loop"⟩ [⟨0, "n"⟩] [.int, .int] .int := by
   refine Vc.StoreSpec.ofContract_link rfl (fun E os h => by
     match os, h with
     | [o0], ⟨ho0, _⟩ =>
@@ -71,11 +71,11 @@ theorem loop5_link :
 theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "n"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "n"⟩] [] [] []
     (fun («%result₁₄_v» : Value) (μ' : Store) => ∃ («%result₁₄» : Int), «%result₁₄_v» = .int «%result₁₄» ∧ (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀)))
-    [(⟨13, "twice"⟩, none)] [.value] [.store loop5_sspec] [(⟨5, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], true, .int⟩)] true
+    [(⟨13, "twice"⟩, none)] [.value] [loop5_sspec] [(⟨5, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], .int⟩)] true
     (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.and (.forallStore .tt (.forallInt .tt (.forallInt .tt (.imp (.appS 3 [(.tmp 2)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))]) (.forallInt (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 5) (.tmp 3))) (.forallInt (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 6) (.add (.tmp 4) (.lit 2)))) (.and (.imp (.lt (.tmp 3) (.tmp 1)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 7) (.tmp 6))) (.forallInt (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 8) (.add (.tmp 5) (.lit 100)))) (.and (.imp (.lt (.tmp 3) (.tmp 1)) (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 9) (.tmp 8))) (.and (.imp (.lt (.tmp 3) (.tmp 1)) (.appS 3 [(.tmp 2)] [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 3) (.lit 1))), (.int (.tmp 7))])) (.forallInt .tt (.forallStore (.imp (.lt (.tmp 3) (.tmp 1)) (.appS 4 [(.tmp 2), (.tmp 11)] [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 3) (.lit 1))), (.int (.tmp 7)), (.int (.tmp 10))])) (.forallInt (.imp (.not (.lt (.tmp 3) (.tmp 1))) (.eq (.tmp 12) (.tmp 4))) (.forallInt (.and (.imp (.lt (.tmp 3) (.tmp 1)) (.eq (.tmp 13) (.tmp 10))) (.imp (.not (.lt (.tmp 3) (.tmp 1))) (.eq (.tmp 13) (.tmp 12)))) (.forallStore (.and (.imp (.lt (.tmp 3) (.tmp 1)) (.seq (.tmp 14) (.tmp 11))) (.imp (.not (.lt (.tmp 3) (.tmp 1))) (.seq (.tmp 14) (.tmp 2)))) (.appS 4 [(.tmp 2), (.tmp 14)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4)), (.int (.tmp 13))])))))))))))))))))) (.and (.appS 3 [.init] [(.int (.var ⟨0, "n"⟩)), (.int (.lit 0)), (.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 3)] [(.int (.var ⟨0, "n"⟩)), (.int (.lit 0)), (.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop5_link⟩, trivial⟩)
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop5_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₁₄», hres, h⟩ => .intro n₀ (.intro «%result₁₄» (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → ((∀ t2 : Store, True → (∀ t3 : Int, True → (∀ t4 : Int, True → ((loop5_sspec.pre (t2) [(Value.int n₀), (Value.int t3), (Value.int t4)]) → (∀ t5 : Int, ((t3 < t1) → (t5 = t3)) → (∀ t6 : Int, ((t3 < t1) → (t6 = (t4 + (2 : Int)))) → (((t3 < t1) → (((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int)))) ∧ (∀ t7 : Int, ((t3 < t1) → (t7 = t6)) → (∀ t8 : Int, ((t3 < t1) → (t8 = (t5 + (100 : Int)))) → (((t3 < t1) → (((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int)))) ∧ (∀ t9 : Int, ((t3 < t1) → (t9 = t8)) → (((t3 < t1) → (loop5_sspec.pre (t2) [(Value.int n₀), (Value.int (t3 + (1 : Int))), (Value.int t7)])) ∧ (∀ t10 : Int, True → (∀ t11 : Store, ((t3 < t1) → (loop5_sspec.post (t2) (t11) [(Value.int n₀), (Value.int (t3 + (1 : Int))), (Value.int t7), (Value.int t10)])) → (∀ t12 : Int, ((¬ (t3 < t1)) → (t12 = t4)) → (∀ t13 : Int, (((t3 < t1) → (t13 = t10)) ∧ ((¬ (t3 < t1)) → (t13 = t12))) → (∀ t14 : Store, (((t3 < t1) → (t14 = t11)) ∧ ((¬ (t3 < t1)) → (t14 = t2))) → (loop5_sspec.post (t2) (t14) [(Value.int n₀), (Value.int t3), (Value.int t4), (Value.int t13)])))))))))))))))))) ∧ ((loop5_sspec.pre (μ) [(Value.int n₀), (Value.int (0 : Int)), (Value.int t0)]) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (loop5_sspec.post (μ) (t3) [(Value.int n₀), (Value.int (0 : Int)), (Value.int t0), (Value.int t2)]) → (∃ («%result₁₄» : Int), (Value.int t2) = .int «%result₁₄» ∧ (isSInt32 «%result₁₄») ∧ («%result₁₄» = (2 * n₀))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop5_sspec, Vc.StoreSpec.ofContract, Vc.splitEnv, loopContracts, List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -90,7 +90,7 @@ theorem twice₁₃_correct : twice₁₃_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [twice₁₃_fn] (.app (.var ⟨13, "twice"⟩) (.int 5)) (fun _ _ => True) [(⟨13, "twice"⟩, twice₁₃_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨13, "twice"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨13, "twice"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₁₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((twice₁₃_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₁₃_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))

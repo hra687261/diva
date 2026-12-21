@@ -38,7 +38,7 @@ theorem both₂_gives : both₂_spec.Gives .bool := by
 theorem both₂_body : both₂_fn.BodyOk .none [both₂_fn] := by
   intro va0 va1 μ ⟨a₀_b, b₁_b, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [] [] [⟨0, "a"⟩, ⟨1, "b"⟩] []
+  apply Vc.vc_body [] [] [⟨0, "a"⟩, ⟨1, "b"⟩] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Bool), r₃_v = .bool r₃ ∧ ((r₃ = true) ↔ ((a₀_b = true) ∧ (b₁_b = true))))
     [(⟨2, "both"⟩, none)] [.value] [] [] false
     (.and (.imp (.and (.not (.eq (.var ⟨0, "a"⟩) (.lit 0))) (.not (.eq (.var ⟨1, "b"⟩) (.lit 0)))) (.appS 0 [.init] [(.bool (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨0, "a"⟩) (.lit 0))) (.not (.eq (.var ⟨1, "b"⟩) (.lit 0))))) (.appS 0 [.init] [(.bool (.lit 0))])))
@@ -86,7 +86,7 @@ theorem length₄_gives : length₄_spec.Gives .int := by
 theorem length₄_body : length₄_fn.BodyOk .none [length₄_fn, both₂_fn] := by
   intro va μ ⟨l₅, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body_st [] [⟨5, "l"⟩] [] []
+  apply Vc.vc_body [] [⟨5, "l"⟩] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅)))
     [(⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [.int, .value] [] [] true
     (.and (.isList (.var ⟨5, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.veq (.var ⟨5, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.appS 1 [.init] [(.tmp 1)])) (.forallInt .tt (.forallStore (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.appS 2 [.init, (.tmp 3)] [(.tmp 1), (.int (.tmp 2))])) (.forallInt (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 4) (.add (.lit 1) (.tmp 2)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 4)) (.le (.tmp 4) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.forallStore (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.seq (.tmp 6) .init)) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.seq (.tmp 6) (.tmp 3)))) (.appS 0 [(.tmp 6)] [(.int (.tmp 5))])))))))))))
@@ -132,7 +132,7 @@ theorem has_two₁₅_gives : has_two₁₅_spec.Gives .bool := by
 theorem has_two₁₅_body : has_two₁₅_fn.BodyOk .none [has_two₁₅_fn, length₄_fn, both₂_fn] := by
   intro va μ ⟨l₁₀, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body_st [] [⟨10, "l"⟩] [] []
+  apply Vc.vc_body [] [⟨10, "l"⟩] [] []
     (fun (r₁₆_v : Value) (μ' : Store) => ∃ (r₁₆ : Bool), r₁₆_v = .bool r₁₆ ∧ ((r₁₆ = true) ↔ ((Diva.Value.length l₁₀) ≥ 2)))
     [(⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [.value, .value, .value] [] [] false
     (.and (.isList (.var ⟨10, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.veq (.var ⟨10, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.isList (.tmp 1))) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.and (.imp (.and (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.not (.veq (.tmp 1) .nil))) (.appS 0 [.init] [(.bool (.lit 1))])) (.imp (.not (.and (.not (.veq (.var ⟨10, "l"⟩) .nil)) (.not (.veq (.tmp 1) .nil)))) (.appS 0 [.init] [(.bool (.lit 0))])))))))))
@@ -178,7 +178,7 @@ theorem size₁₈_gives : size₁₈_spec.Gives .int := by
 theorem size₁₈_body : size₁₈_fn.BodyOk .none [size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] := by
   intro va μ ⟨l₁₇, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body_st [] [⟨17, "l"⟩] [] []
+  apply Vc.vc_body [] [⟨17, "l"⟩] [] []
     (fun (r₁₉_v : Value) (μ' : Store) => ∃ (r₁₉ : Int), r₁₉_v = .int r₁₉ ∧ ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇)))
     [(⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, none)] [.value, .value, .int, .value] [] [] true
     (.and (.appS 5 [.init] [(.var ⟨17, "l"⟩)]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.var ⟨17, "l"⟩), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] [(.int (.tmp 0))]))))
@@ -224,7 +224,7 @@ theorem count_pos₂₀_gives : count_pos₂₀_spec.Gives .int := by
 theorem count_pos₂₀_body : count_pos₂₀_fn.BodyOk .none [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] := by
   intro va μ ⟨l₂₁, hva, hl, hpre⟩
   subst va
-  apply Vc.vc_body_st [] [⟨21, "l"⟩] [] []
+  apply Vc.vc_body [] [⟨21, "l"⟩] [] []
     (fun (r₂₇_v : Value) (μ' : Store) => ∃ (r₂₇ : Int), r₂₇_v = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))
     [(⟨20, "count_pos"⟩, some 1), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [.int, .value, .value, .value, .value] [] [] true
     (.and (.isList (.var ⟨21, "l"⟩)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.var ⟨21, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.appS 1 [.init] [(.tmp 1)])) (.forallInt .tt (.forallStore (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.appS 2 [.init, (.tmp 3)] [(.tmp 1), (.int (.tmp 2))])) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 4) (.tmp 2))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.isInt (.tmp 0))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.tmp 0) (.int (.tmp 5)))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.imp (.lt (.lit 0) (.tmp 5)) (.eq (.tmp 6) (.lit 1))) (.imp (.not (.lt (.lit 0) (.tmp 5))) (.eq (.tmp 6) (.lit 0))))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 7) (.tmp 6))) (.forallInt (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 8) (.add (.tmp 7) (.tmp 4)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 8)) (.le (.tmp 8) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.eq (.tmp 9) (.lit 0))) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 9) (.tmp 8)))) (.forallStore (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.seq (.tmp 10) .init)) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.seq (.tmp 10) (.tmp 3)))) (.appS 0 [(.tmp 10)] [(.int (.tmp 9))]))))))))))))))))
@@ -243,7 +243,7 @@ theorem count_pos₂₀_correct : count_pos₂₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [count_pos₂₀_fn, size₁₈_fn, has_two₁₅_fn, length₄_fn, both₂_fn] (.ite (.app (.app (.var ⟨2, "both"⟩) (.bool true)) (.app (.var ⟨15, "has_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.letin ⟨28, "_"⟩ (.app (.var ⟨4, "length"⟩) (.cons (.int 1) (.cons (.int 2) .nil))) .unit) .unit) (fun _ _ => True) [(⟨20, "count_pos"⟩, count_pos₂₀_fn.clos), (⟨18, "size"⟩, size₁₈_fn.clos), (⟨15, "has_two"⟩, has_two₁₅_fn.clos), (⟨4, "length"⟩, length₄_fn.clos), (⟨2, "both"⟩, both₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨20, "count_pos"⟩, none), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, some 1), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, some 2)] [.value, .value, .bool, .int, .bool] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨20, "count_pos"⟩, none), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, some 1), (⟨4, "length"⟩, some 1), (⟨2, "both"⟩, some 2)] [.value, .value, .bool, .int, .bool] [] []
     (.and (.appS 5 [.init] [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil)), (.bool (.tmp 0))]) (.and (.appS 9 [(.tmp 1)] [(.bool (.lit 1)), (.bool (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 10 [(.tmp 1), (.tmp 3)] [(.bool (.lit 1)), (.bool (.tmp 0)), (.bool (.tmp 2))]) (.and (.imp (.not (.eq (.tmp 2) (.lit 0))) (.appS 7 [(.tmp 3)] [(.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.tmp 2) (.lit 0))) (.appS 8 [(.tmp 3), (.tmp 5)] [(.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil)), (.int (.tmp 4))])) (.forallInt (.imp (.not (.eq (.tmp 2) (.lit 0))) (.eq (.tmp 6) (.tmp 4))) (.forallStore (.and (.imp (.not (.eq (.tmp 2) (.lit 0))) (.seq (.tmp 7) (.tmp 5))) (.imp (.not (.not (.eq (.tmp 2) (.lit 0)))) (.seq (.tmp 7) (.tmp 3)))) (.appS 0 [(.tmp 7)] []))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial, has_two₁₅_gives, length₄_gives, both₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((has_two₁₅_spec.pre [(Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (has_two₁₅_spec.post [(Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))] (μ) (Value.bool (decide (t0 ≠ 0))) (t1)) → ((both₂_spec.pre [(Value.bool (decide ((1 : Int) ≠ 0))), (Value.bool (decide (t0 ≠ 0)))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (both₂_spec.post [(Value.bool (decide ((1 : Int) ≠ 0))), (Value.bool (decide (t0 ≠ 0)))] (t1) (Value.bool (decide (t2 ≠ 0))) (t3)) → (((¬ (t2 = (0 : Int))) → (length₄_spec.pre [(Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))] (t3))) ∧ (∀ t4 : Int, True → (∀ t5 : Store, ((¬ (t2 = (0 : Int))) → (length₄_spec.post [(Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))] (t3) (Value.int t4) (t5))) → (∀ t6 : Int, ((¬ (t2 = (0 : Int))) → (t6 = t4)) → (∀ t7 : Store, (((¬ (t2 = (0 : Int))) → (t7 = t5)) ∧ ((¬ (¬ (t2 = (0 : Int)))) → (t7 = t3))) → True)))))))))))

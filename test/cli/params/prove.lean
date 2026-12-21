@@ -38,7 +38,7 @@ theorem mul₀_gives : mul₀_spec.Gives .int := by
 theorem mul₀_body : mul₀_fn.BodyOk .none [mul₀_fn] := by
   intro va0 va1 μ ⟨a₁, b₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨1, "a"⟩, ⟨2, "b"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "a"⟩, ⟨2, "b"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ (r₃ ≥ 0))
     [(⟨0, "mul"⟩, some 2)] [.int] [] [] true
     (.and (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.var ⟨1, "a"⟩)), (.int (.sub (.var ⟨2, "b"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.var ⟨1, "a"⟩)), (.int (.sub (.var ⟨2, "b"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨2, "b"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨1, "a"⟩) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨2, "b"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨2, "b"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
@@ -85,7 +85,7 @@ theorem max₆_gives : max₆_spec.Gives .int := by
 theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, mul₀_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
+  apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((r₇ ≥ a₄) ∧ (r₇ ≥ b₅)))
     [(⟨6, "max"⟩, none), (⟨0, "mul"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩)) (.eq (.tmp 0) (.var ⟨5, "b"⟩))) (.imp (.not (.lt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.eq (.tmp 0) (.var ⟨4, "a"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
@@ -132,7 +132,7 @@ theorem max3₁₁_gives : max3₁₁_spec.Gives .int := by
 theorem max3₁₁_body : max3₁₁_fn.BodyOk .none [max3₁₁_fn, max₆_fn, mul₀_fn] := by
   intro va0 va1 va2 μ ⟨a₈, b₉, c₁₀, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_st [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "c"⟩] [] [] []
+  apply Vc.vc_body [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "c"⟩] [] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Int), r₁₂_v = .int r₁₂ ∧ ((r₁₂ ≥ a₈) ∧ ((r₁₂ ≥ b₉) ∧ (r₁₂ ≥ c₁₀))))
     [(⟨11, "max3"⟩, none), (⟨6, "max"⟩, some 2), (⟨0, "mul"⟩, none)] [.value, .int, .value] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨8, "a"⟩)), (.int (.var ⟨9, "b"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨8, "a"⟩)), (.int (.var ⟨9, "b"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0)), (.int (.var ⟨10, "c"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.var ⟨10, "c"⟩)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -179,7 +179,7 @@ theorem area₁₅_gives : area₁₅_spec.Gives .int := by
 theorem area₁₅_body : area₁₅_fn.BodyOk .none [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn] := by
   intro va0 va1 μ ⟨w₁₃, h₁₄, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨13, "w"⟩, ⟨14, "h"⟩] [] [] []
+  apply Vc.vc_body [⟨13, "w"⟩, ⟨14, "h"⟩] [] [] []
     (fun (r₁₆_v : Value) (μ' : Store) => ∃ (r₁₆ : Int), r₁₆_v = .int r₁₆ ∧ (r₁₆ ≥ 0))
     [(⟨15, "area"⟩, none), (⟨11, "max3"⟩, none), (⟨6, "max"⟩, some 2), (⟨0, "mul"⟩, some 2)] [.value, .value, .int, .int] [] [] true
     (.and (.appS 5 [.init] [(.int (.var ⟨13, "w"⟩)), (.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨13, "w"⟩)), (.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 7 [(.tmp 1)] [(.int (.tmp 0)), (.int (.var ⟨14, "h"⟩))]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.var ⟨14, "h"⟩)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
@@ -198,7 +198,7 @@ theorem area₁₅_correct : area₁₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [area₁₅_fn, max3₁₁_fn, max₆_fn, mul₀_fn] (.app (.app (.var ⟨15, "area"⟩) (.app (.app (.app (.var ⟨11, "max3"⟩) (.int 1)) (.int 5)) (.int 2))) (.int 3)) (fun _ _ => True) [(⟨15, "area"⟩, area₁₅_fn.clos), (⟨11, "max3"⟩, max3₁₁_fn.clos), (⟨6, "max"⟩, max₆_fn.clos), (⟨0, "mul"⟩, mul₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨15, "area"⟩, some 2), (⟨11, "max3"⟩, some 3), (⟨6, "max"⟩, none), (⟨0, "mul"⟩, none)] [.int, .int, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨15, "area"⟩, some 2), (⟨11, "max3"⟩, some 3), (⟨6, "max"⟩, none), (⟨0, "mul"⟩, none)] [.int, .int, .value, .value] [] []
     (.and (.appS 3 [.init] [(.int (.lit 1)), (.int (.lit 5)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.lit 5)), (.int (.lit 2)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.tmp 0)), (.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.lit 3)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨area₁₅_gives, max3₁₁_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((max3₁₁_spec.pre [(Value.int (1 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max3₁₁_spec.post [(Value.int (1 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ) (Value.int t0) (t1)) → ((area₁₅_spec.pre [(Value.int t0), (Value.int (3 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (area₁₅_spec.post [(Value.int t0), (Value.int (3 : Int))] (t1) (Value.int t2) (t3)) → True))))))

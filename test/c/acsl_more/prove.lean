@@ -37,7 +37,7 @@ theorem fold₂_gives : fold₂_spec.Gives .int := by
 theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀)))
     [(⟨2, "fold"⟩, none)] [.value] [] [] true
     (.forallInt (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.sub (.var ⟨0, "x"⟩) (.lit 50)))) (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.lit 50) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 1))]))))
@@ -56,7 +56,7 @@ theorem fold₂_correct : fold₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold₂_fn] (.app (.var ⟨2, "fold"⟩) (.int 70)) (fun _ _ => True) [(⟨2, "fold"⟩, fold₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "fold"⟩, some 1)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "fold"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 70))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 70)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fold₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((fold₂_spec.pre [(Value.int (70 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (fold₂_spec.post [(Value.int (70 : Int))] (μ) (Value.int t0) (t1)) → True)))

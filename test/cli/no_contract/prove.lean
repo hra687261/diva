@@ -38,7 +38,7 @@ theorem half₁_gives : half₁_spec.Gives .int := by
 theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
     [(⟨1, "half"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))])
@@ -85,7 +85,7 @@ theorem inv₃_gives : inv₃_spec.Gives .int := by
 theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨2, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨2, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
     [(⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.value, .value] [] [] true
     (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.appS 0 [.init] [(.int (.div (.lit 100) (.var ⟨2, "x"⟩)))]))
@@ -134,7 +134,7 @@ theorem f₇_gives : f₇_spec.Gives .int := by
 theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨6, "x"⟩] [] [] []
+  apply Vc.vc_body [⟨6, "x"⟩] [] [] []
     (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ True)
     [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [.value, .int, .int] [] [] true
     (.and (.appS 5 [.init] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.add (.tmp 0) (.tmp 2)))])))))))
@@ -153,7 +153,7 @@ theorem f₇_correct : f₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [f₇_fn, inv₃_fn, half₁_fn] (.app (.var ⟨7, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "f"⟩, f₇_fn.clos), (⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨7, "f"⟩, some 1), (⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.int, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨7, "f"⟩, some 1), (⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.int, .value, .value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨f₇_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((f₇_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₇_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

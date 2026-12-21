@@ -36,7 +36,7 @@ theorem nextX₂_gives : nextX₂_spec.Gives .int := by
 /-- The proof obligation of `nextX`. If the proof fails, write one by hand. -/
 theorem nextX₂_body : nextX₂_fn.BodyOk .none [nextX₂_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
-  apply Vc.vc_body_st [] [⟨0, "p"⟩] [] []
+  apply Vc.vc_body [] [⟨0, "p"⟩] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1)))
     [(⟨2, "nextX"⟩, none)] [.value] [] [] true
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 2))])))))))
@@ -74,7 +74,7 @@ def withY₇_fn : RecFun where
 theorem withY₇_body : withY₇_fn.BodyOk .none [withY₇_fn, nextX₂_fn] := by
   intro p₄ va1 μ ⟨p₄_0, p₄_1, d₅, hva0, hva1, hr0, hr1, hpre⟩
   subst hva1
-  apply Vc.vc_body_st [⟨5, "d"⟩] [⟨4, "p"⟩] [] []
+  apply Vc.vc_body [⟨5, "d"⟩] [⟨4, "p"⟩] [] []
     (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈_0 : Int) (result₈_1 : Int), result₈_v = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅)))
     [(⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value] [] [] false
     (.and (.vok (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩))) (.tmp 0)) (.appS 0 [.init] [(.tmp 0)])))
@@ -119,7 +119,7 @@ theorem width₁₁_gives : width₁₁_spec.Gives .int := by
 /-- The proof obligation of `width`. If the proof fails, write one by hand. -/
 theorem width₁₁_body : width₁₁_fn.BodyOk .none [width₁₁_fn, withY₇_fn, nextX₂_fn] := by
   intro s₉ μ ⟨s₉_0_0, s₉_0_1, s₉_1_0, s₉_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
-  apply Vc.vc_body_st [] [⟨9, "s"⟩] [] []
+  apply Vc.vc_body [] [⟨9, "s"⟩] [] []
     (fun (result₁₂_v : Value) (μ' : Store) => ∃ (result₁₂ : Int), result₁₂_v = .int result₁₂ ∧ (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000)))
     [(⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value] [] [] true
     (.and (.vok (.field 1 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨9, "s"⟩)) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨9, "s"⟩)) (.tmp 2)) (.and (.vok (.field 0 (.tmp 2))) (.forallVal (.vgives (.field 0 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 6))])))))))))))))))
@@ -164,7 +164,7 @@ theorem getY₁₄_gives : getY₁₄_spec.Gives .int := by
 /-- The proof obligation of `getY`. If the proof fails, write one by hand. -/
 theorem getY₁₄_body : getY₁₄_fn.BodyOk .none [getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn] := by
   intro p₁₃ μ ⟨p₁₃_0, p₁₃_1, hva, hr0, hr1, hpre⟩
-  apply Vc.vc_body_st [] [⟨13, "p"⟩] [] []
+  apply Vc.vc_body [] [⟨13, "p"⟩] [] []
     (fun (result₁₅_v : Value) (μ' : Store) => ∃ (result₁₅ : Int), result₁₅_v = .int result₁₅ ∧ (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0))
     [(⟨14, "getY"⟩, none), (⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value, .value] [] [] true
     (.and (.vok (.field 1 (.var ⟨13, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨13, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.appS 0 [.init] [(.int (.tmp 1))])))))
@@ -183,7 +183,7 @@ theorem getY₁₄_correct : getY₁₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn] (.letin ⟨16, "p"⟩ (.record [(.int 3), (.int 4)]) (.letin ⟨17, "s"⟩ (.record [(.var ⟨16, "p"⟩), (.record [(.int 10), (.int 0)])]) (.letin ⟨18, "q"⟩ (.app (.app (.var ⟨7, "withY"⟩) (.var ⟨16, "p"⟩)) (.int 7)) (.letin ⟨19, "_"⟩ (.app (.var ⟨14, "getY"⟩) (.var ⟨18, "q"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨2, "nextX"⟩) (.var ⟨16, "p"⟩)) (.app (.var ⟨11, "width"⟩) (.var ⟨17, "s"⟩))) (.letin ⟨20, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨18, "q"⟩) 1)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))))) (fun _ _ => True) [(⟨14, "getY"⟩, getY₁₄_fn.clos), (⟨11, "width"⟩, width₁₁_fn.clos), (⟨7, "withY"⟩, withY₇_fn.clos), (⟨2, "nextX"⟩, nextX₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨14, "getY"⟩, some 1), (⟨11, "width"⟩, some 1), (⟨7, "withY"⟩, some 2), (⟨2, "nextX"⟩, some 1)] [.int, .int, .value, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨14, "getY"⟩, some 1), (⟨11, "width"⟩, some 1), (⟨7, "withY"⟩, some 2), (⟨2, "nextX"⟩, some 1)] [.int, .int, .value, .int] [] []
     (.forallVal (.vgives (.record (.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.int (.lit 10)) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.tmp 1) .nil))) (.tmp 2)) (.and (.appS 5 [.init] [(.tmp 0), (.int (.lit 7))]) (.forallVal .tt (.forallStore (.appS 6 [.init, (.tmp 4)] [(.tmp 0), (.int (.lit 7)), (.tmp 3)]) (.and (.appS 1 [(.tmp 4)] [(.tmp 3)]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 4), (.tmp 6)] [(.tmp 3), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.tmp 5)) (.and (.appS 7 [(.tmp 6)] [(.tmp 0)]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 6), (.tmp 9)] [(.tmp 0), (.int (.tmp 8))]) (.and (.appS 3 [(.tmp 9)] [(.tmp 2)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 9), (.tmp 11)] [(.tmp 2), (.int (.tmp 10))]) (.forallInt (.eq (.tmp 12) (.add (.tmp 8) (.tmp 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 12)) (.le (.tmp 12) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 3))) (.forallVal (.vgives (.field 1 (.tmp 3)) (.tmp 13)) (.and (.isInt (.tmp 13)) (.forallInt (.veq (.tmp 13) (.int (.tmp 14))) (.forallInt (.eq (.tmp 15) (.add (.tmp 12) (.tmp 14))) (.and (.and (.le (.lit (-2147483648)) (.tmp 15)) (.le (.tmp 15) (.lit 2147483647))) (.appS 0 [(.tmp 11)] [])))))))))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨getY₁₄_gives, width₁₁_gives, trivial, nextX₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t0) → (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (10 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → ((withY₇_spec.pre [t0, (Value.int (7 : Int))] (μ)) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (withY₇_spec.post [t0, (Value.int (7 : Int))] (μ) t3 (t4)) → ((getY₁₄_spec.pre [t3] (t4)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (getY₁₄_spec.post [t3] (t4) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((nextX₂_spec.pre [t0] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (nextX₂_spec.post [t0] (t6) (Value.int t8) (t9)) → ((width₁₁_spec.pre [t2] (t9)) ∧ (∀ t10 : Int, True → (∀ t11 : Store, (width₁₁_spec.post [t2] (t9) (Value.int t10) (t11)) → (∀ t12 : Int, (t12 = (t8 + t10)) → ((((-2147483648 : Int) ≤ t12) ∧ (t12 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t3 1) = true) ∧ (∀ t13 : Value, ((fieldV t3 1) = .ok t13) → ((Value.isInt t13 = true) ∧ (∀ t14 : Int, (t13 = (Value.int t14)) → (∀ t15 : Int, (t15 = (t12 + t14)) → ((((-2147483648 : Int) ≤ t15) ∧ (t15 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))))

@@ -37,7 +37,7 @@ theorem next₃_gives : next₃_spec.Gives .int := by
 theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
   intro va μ ⟨x₁, count₀, hg0, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_st [⟨1, "x"⟩] [] [] [(⟨0, "count"⟩, 0)]
+  apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "count"⟩, 0)]
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 count₀) ∧ (isSInt32 result₄) ∧ (result₄ = (x₁ + 1)))
     [(⟨3, "next"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
@@ -74,7 +74,7 @@ def tick₈_fn : RecFun where
 theorem tick₈_body : tick₈_fn.BodyOk .none [tick₈_fn, next₃_fn] := by
   intro va μ ⟨count₀, hg0, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)]
+  apply Vc.vc_body_unit [] [] [] [(⟨0, "count"⟩, 0)]
     (fun μ' : Store => ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100)))
     [(⟨8, "tick"⟩, none), (⟨3, "next"⟩, none)] [.value, .value] [] []
     (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.ok .init (.assign (.ref 0) (.int (.tmp 2)))) (.appS 0 [(.after .init (.assign (.ref 0) (.int (.tmp 2))))] []))))))))
@@ -95,7 +95,7 @@ theorem tick₈_correct : tick₈_fn.Meets :=
 theorem top1_wp :
     wp .none [tick₈_fn, next₃_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "tick"⟩) .unit) (.app (.var ⟨3, "next"⟩) (.deref (.var ⟨0, "count"⟩)))) (fun _ _ => True) [(⟨8, "tick"⟩, tick₈_fn.clos), (⟨3, "next"⟩, next₃_fn.clos), (⟨0, "count"⟩, (.ref 0))] [[(.int 10)]] := by
   generalize hμ : ([[(.int 10)]] : Store) = μ
-  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)] (fun _ => True) [(⟨8, "tick"⟩, some 1), (⟨3, "next"⟩, some 1)] [.value, .int] [] []
+  apply Vc.vc_body_unit [] [] [] [(⟨0, "count"⟩, 0)] (fun _ => True) [(⟨8, "tick"⟩, some 1), (⟨3, "next"⟩, some 1)] [.value, .int] [] []
     (.and (.appS 1 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.appS 3 [(.tmp 1)] [(.tmp 2)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 4)] [(.tmp 2), (.int (.tmp 3))]) (.appS 0 [(.tmp 4)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, next₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((tick₈_spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₈_spec.post [Value.unit] (μ) t0 (t1)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((next₃_spec.pre [t2] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (next₃_spec.post [t2] (t1) (Value.int t3) (t4)) → True))))))))

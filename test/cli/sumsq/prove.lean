@@ -38,7 +38,7 @@ theorem sumsq₀_gives : sumsq₀_spec.Gives .int := by
 theorem sumsq₀_body : sumsq₀_fn.BodyOk .none [sumsq₀_fn] := by
   intro va0 va1 μ ⟨n₁, acc₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body_st [⟨1, "n"⟩, ⟨2, "acc"⟩] [] [] []
+  apply Vc.vc_body [⟨1, "n"⟩, ⟨2, "acc"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ (result ≥ 0))
     [(⟨0, "sumsq"⟩, some 2)] [.int] [] [] true
     (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨2, "acc"⟩) (.mul (.var ⟨1, "n"⟩) (.var ⟨1, "n"⟩))))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))]))) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0)), (.int (.tmp 1))]))) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.eq (.tmp 3) (.tmp 1))))) (.forallStore (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.seq (.tmp 4) (.tmp 2))))) (.forallInt (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 5) (.var ⟨2, "acc"⟩))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 5) (.tmp 3)))) (.forallStore (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 6) .init)) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 6) (.tmp 4)))) (.appS 0 [(.tmp 6)] [(.int (.tmp 5))])))))))))
@@ -57,7 +57,7 @@ theorem sumsq₀_correct : sumsq₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sumsq₀_fn] (.app (.app (.var ⟨0, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨0, "sumsq"⟩, sumsq₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨0, "sumsq"⟩, some 2)] [.int] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨0, "sumsq"⟩, some 2)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 10)), (.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.lit 0)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sumsq₀_spec.pre [(Value.int (10 : Int)), (Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sumsq₀_spec.post [(Value.int (10 : Int)), (Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → True)))
