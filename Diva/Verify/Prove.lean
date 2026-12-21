@@ -1167,14 +1167,14 @@ structure LoopInt where
   globals : List Global := []
 
 /-- The loop `(ln, x, lb)` of a function with the global variables `gs` and the contract `sp`
-    (with types), if its contract reads no name outside the loop and doesn't name the
-    result. Its parameters are integers or `_`. `inner`: the body of the function. -/
+    (with types), if its contract reads no name outside the loop. Its parameters are integers
+    or `_`. `inner`: the body of the function. -/
 def loopSt (sp : Spec) (info : ItemInfo) (inner : Expr) (gs : List Global) (ln x : Var)
     (lb : Expr) : Option LoopInt := do
   let (lps, lsp, inv) := loopInputs sp info ln x lb
   let p := loopParts lps lsp inv (givesUnit inner) (gs.map (·.var))
   let kinds := lsp.kindOf inv
-  guard (!p.named && p.outerPre.isEmpty && p.outerPost.isEmpty &&
+  guard (p.outerPre.isEmpty && p.outerPost.isEmpty &&
     lps.all fun y => y.anonymous || kinds y == .int)
   let ks := lps.map fun y => if y.anonymous then .val else .int
   return { ln, ys := [], lps, ks, result := lsp.result, kinds, pre := p.requires ++ inv,
@@ -1216,6 +1216,14 @@ def lspecsTerm (loops : List LoopInt) : String :=
   ", ".intercalate (loops.map fun l =>
     if l.globals.isEmpty then s!".int {l.name}_ispec" else s!".store {l.name}_sspec")
 
+/-- The definitions to unfold for the contracts on the store of the loops: `loopN_sspec`,
+    `contracts`, where they are read, and the lemmas for the arguments and the result. -/
+def loopStSimps (contracts : String) (loops : List LoopInt) : String :=
+  if loops.all (·.globals.isEmpty) then "" else
+    String.join (loops.map (s!", {·.name}_sspec")) ++ s!", Vc.StoreSpec.ofContract, {contracts}" ++
+      ", List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, " ++
+      "List.getLast?_singleton, Option.getD_some"
+
 /-- The proof of `LocalSpecsOk` for the loops. -/
 def localsOk (loops : List LoopInt) : String :=
   if loops.isEmpty then "trivial" else "(by exact ⟨" ++ ", ".intercalate
@@ -1235,28 +1243,17 @@ def loopStDef (contracts owner : String) (l : LoopInt) : String :=
   let unders := List.replicate ((l.lps.filter (!·.anonymous)).length + 2 * l.globals.length) "_"
   s!"/-- The contract on the store of a loop of {owner}, for the proof by `vc`: the contract
     in `{contracts}`, which reads no other name. -/
-def {l.name}_sspec : Vc.StoreSpec where
-  pre μ vs := match {c} with
-    | some c => (c []).pre vs μ
-    | none => False
-  post μ μ' vs := match {c} with
-    | some c => (c []).post vs.dropLast μ (vs.getLast?.getD .unit) μ'
-    | none => False
+def {l.name}_sspec : Vc.StoreSpec := Vc.StoreSpec.ofContract {c}
 
 /-- `{l.name}_sspec` says what the contract of the loop says. -/
 theorem {l.name}_link :
-    (Vc.LocalSpec.store {l.name}_sspec).LocalLink {c} [] {kindsTerm l.ks} := by
-  refine ⟨_, rfl, fun E os hl => ?_⟩
-  match os, hl with
-  | [], _ =>
-    refine ⟨⟨fun vs μ h => h, fun vs μ v μ' _ h => h⟩, fun vs μ h => ⟨?_, h⟩,
-      fun vs μ v μ' _ h => h⟩
+    (Vc.LocalSpec.store {l.name}_sspec).LocalLink {c} [] {kindsTerm l.ks} :=
+  Vc.StoreSpec.ofContract_link rfl (fun _ => rfl) fun vs _ h => by
     match vs with
     | [{", ".intercalate args}] =>
       obtain ⟨{", ".intercalate (unders ++ args.map (s!"h{·}") ++ ["_"])}⟩ := h
       exact ⟨{", ".intercalate (holds ++ ["trivial"])}⟩
     | {otherLengths args.length} => exact h.elim
-  | _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
 
 "
 
@@ -1590,9 +1587,6 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let cases := String.join (bools.map (s!"\n  all_goals cases {boolName ·}"))
   let boolSimps := if bools.isEmpty && !boolRes && !hasBools funs then "" else
     ", ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq"
-  -- the contracts on the store of the loops are in `loopContracts`
-  let loopSimps := if gs.isEmpty || loops.isEmpty then "" else
-    String.join (loops.map (s!", {·.name}_sspec")) ++ s!", {st.contracts}"
   let callees := (fns.zip funs).filterMap fun (g, o) => o.map fun _ => g
   return (String.join (loops.map (loopSpecDef st.contracts (some fn.f))), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten ++ hrs)}, hpre⟩{
     if substs.isEmpty then "" else s!"\n  subst {" ".intercalate substs}"}
@@ -1604,7 +1598,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
       if gs.isEmpty then s!" (by exact ⟨{specsOk}⟩)" else ""} {localsOk loops}
     {if void || recordRes then "(fun _ _" else "(fun r _"} {hPost} => {hK})
   kernel_show ({lets}{goal}){cases}
-  all_goals try simp only [{typePreds}{boolSimps}{loopSimps}] at {" ".intercalate ("hpre" :: hrs)} ⊢
+  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
 /-- The proof of `topi_wp` by `Vc.vc_top`, the definitions that it needs before the theorem
@@ -1651,31 +1645,42 @@ def storeTerm (μ : Store) : Option String := do
     pure ("[" ++ ", ".intercalate ts ++ "]")
   pure ("[" ++ ", ".intercalate cells ++ "]")
 
-/-- `vcTop` for a top-level expression with global variables, which runs from the store `μ₀`. -/
-def vcTopSt (st : State) (fns : List Var) (e : Expr) (μ₀ : Store) : Option String := do
+/-- `vcTop` for a top-level expression with global variables, which runs from the store `μ₀`.
+    Its loops have contracts on the store. -/
+def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : Store) :
+    Option (String × String × List Var) := do
   let gs := st.globals
   let μt ← storeTerm μ₀
   let fs := stFuns st fns (freeNames [] e)
+  -- the loops: their contracts are after those of `fns`, as in `vcTop`
+  let sp := typedSpec Spec.empty [] info.params info.result
+  let loops ← (cLoops (info.loops.map (·.1)) e).mapM fun (ln, x, lb) =>
+    loopSt sp info e gs ln x lb
+  let locals := loops.zipIdx.map fun (l, k) => (l.ln,
+    { spec := fns.length + k, outer := l.ys, kinds := l.ks, store := true : Vc.LocalFn })
   let σ := Vc.params [] [] [] (gs.map fun g => (g.var, g.loc))
   let tfs := Vc.topFuns 0 fs true
-  guard (Vc.gen [] tfs σ 0 (some .init) e).isSome
-  let f := Formula.simplify (Vc.vcSt [] tfs σ 0 e fun st _ => Vc.stPost [] st)
+  guard (Vc.gen locals tfs σ 0 (some .init) e).isSome
+  let f := Formula.simplify (Vc.vcSt locals tfs σ 0 e fun st _ => Vc.stPost [] st)
   -- the predicate `0` of `spreds` is the postcondition, `True`
   let spred (j : Nat) (ss : List Formula.STerm) (vs : List Formula.VTerm) : Option String :=
     match j with
     | 0 => some "True"
-    | j + 1 => calleeSpred st fns j ss vs
+    | j + 1 => calleeSpred st fns j ss vs loops
   let goal ← formulaProp (fun _ _ => none) spred 0 f
   let (fsTerm, _, _, _) := callTerms fns (fns.map fun _ => none) fs
+  -- Without functions `NamesOk` is `True`. `by` waits until the list of functions is known.
+  let namesOk := if fs.isEmpty then "(by trivial)" else s!"(by exact ⟨{stNamesOk fs}⟩)"
   let gsArg := ", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")
-  return s!"  generalize hμ : ({μt} : Store) = μ
-  apply Vc.vc_body_unit_st [] [] [] [{gsArg}] (fun _ => True) [{fsTerm}] [] []
+  return (String.join (loops.map (loopSpecDef st.contracts none)),
+    s!"  generalize hμ : ({μt} : Store) = μ
+  apply Vc.vc_body_unit_st [] [] [] [{gsArg}] (fun _ => True) [{fsTerm}] [{lspecsTerm loops}] {localsTerm locals}
     {formulaExpr f}
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨{stNamesOk fs}⟩) trivial (fun _ _ _ => trivial)
+    (by decide +kernel) rfl rfl rfl rfl {namesOk} {localsOk loops} (fun _ _ _ => trivial)
   kernel_show {goal}
   subst hμ
-  try simp only [{typePreds}]
-  all_goals split_omega"
+  try simp only [{typePreds}{loopStSimps st.contracts loops}]
+  all_goals split_omega", [])
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
     first of which has `fn`. `proofs`: tactics by function, else `vcProof`, else
@@ -1925,9 +1930,9 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
       let loops := !(cLoops info.loops.unzip.1 e).isEmpty
-      let vt := if st.globals.isEmpty then vcTop st st.fns e info else none
-      let proof := if st.globals.isEmpty then vt.map (·.2.1) else if loops then none else
-        sc.store.bind (vcTopSt st st.fns e)
+      let vt := if st.globals.isEmpty then vcTop st st.fns e info
+        else sc.store.bind (vcTopSt st st.fns e info)
+      let proof := vt.map (·.2.1)
       let needed := ((vt.map (·.2.2)).getD []).filter (!st.specsDone.contains ·)
       let specs := needed.filterMap fun g =>
         (st.ints.lookup g).map (intSpecDef g)

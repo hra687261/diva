@@ -136,28 +136,17 @@ def reset₂₈_fn : RecFun where
 
 /-- The contract on the store of a loop of `reset`, for the proof by `vc`: the contract
     in `loopContracts`, which reads no other name. -/
-def loop22_sspec : Vc.StoreSpec where
-  pre μ vs := match loopContracts ⟨22, "%loop"⟩ with
-    | some c => (c []).pre vs μ
-    | none => False
-  post μ μ' vs := match loopContracts ⟨22, "%loop"⟩ with
-    | some c => (c []).post vs.dropLast μ (vs.getLast?.getD .unit) μ'
-    | none => False
+def loop22_sspec : Vc.StoreSpec := Vc.StoreSpec.ofContract loopContracts ⟨22, "%loop"⟩
 
 /-- `loop22_sspec` says what the contract of the loop says. -/
 theorem loop22_link :
-    (Vc.LocalSpec.store loop22_sspec).LocalLink loopContracts ⟨22, "%loop"⟩ [] [.val] := by
-  refine ⟨_, rfl, fun E os hl => ?_⟩
-  match os, hl with
-  | [], _ =>
-    refine ⟨⟨fun vs μ h => h, fun vs μ v μ' _ h => h⟩, fun vs μ h => ⟨?_, h⟩,
-      fun vs μ v μ' _ h => h⟩
+    (Vc.LocalSpec.store loop22_sspec).LocalLink loopContracts ⟨22, "%loop"⟩ [] [.val] :=
+  Vc.StoreSpec.ofContract_link rfl (fun _ => rfl) fun vs _ h => by
     match vs with
     | [arg0] =>
       obtain ⟨_, _, _, _, harg0, _⟩ := h
       exact ⟨trivial, trivial⟩
     | [] | _ :: _ :: _ => exact h.elim
-  | _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
 
 /-- The proof obligation of `reset`. If the proof fails, write one by hand. -/
 theorem reset₂₈_body : reset₂₈_fn.BodyOk loopContracts [reset₂₈_fn, bump₁₇_fn, add₁₀_fn, tick₅_fn] := by
@@ -170,7 +159,7 @@ theorem reset₂₈_body : reset₂₈_fn.BodyOk loopContracts [reset₂₈_fn, 
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop22_link⟩, trivial⟩)
     (fun _ _ ⟨w0, w1, hc0, hc1, hf0, h⟩ => .intro w0 (.intro w1 (⟨hc0, hc1, hf0, rfl, h⟩)))
   kernel_show (((∀ t0 : Store, True → (∀ t1 : Value, True → ((loop22_sspec.pre (t0) [t1]) → ((Outcome.isOk (derefV t0 (Value.ref 1)) = true) ∧ (∀ t2 : Value, ((derefV t0 (Value.ref 1)) = .ok t2) → ((Value.isInt t2 = true) ∧ (∀ t3 : Int, (t2 = (Value.int t3)) → (((¬ (t3 = (0 : Int))) → (Outcome.isOk (derefV t0 (Value.ref 1)) = true)) ∧ (∀ t4 : Value, ((¬ (t3 = (0 : Int))) → ((derefV t0 (Value.ref 1)) = .ok t4)) → (((¬ (t3 = (0 : Int))) → (Value.isInt t4 = true)) ∧ (∀ t5 : Int, ((¬ (t3 = (0 : Int))) → (t4 = (Value.int t5))) → (((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (Outcome.isOk (derefV t0 (Value.ref 1)) = true))) ∧ (∀ t6 : Value, ((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → ((derefV t0 (Value.ref 1)) = .ok t6))) → (((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (Value.isInt t6 = true))) ∧ (∀ t7 : Int, ((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (t6 = (Value.int t7)))) → (∀ t8 : Int, ((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (t8 = (t7 - (1 : Int))))) → (((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))))) ∧ (((¬ (t3 = (0 : Int))) → (((0 : Int) < t5) → (Outcome.isOk (assignV t0 (Value.ref 1) (Value.int t8)).1 = true))) ∧ (((¬ (t3 = (0 : Int))) → ((¬ ((0 : Int) < t5)) → (Outcome.isOk (assignV t0 (Value.ref 1) (Value.int (0 : Int))).1 = true))) ∧ (∀ t9 : Store, ((¬ (t3 = (0 : Int))) → ((((0 : Int) < t5) → (t9 = (assignV t0 (Value.ref 1) (Value.int t8)).2)) ∧ ((¬ ((0 : Int) < t5)) → (t9 = (assignV t0 (Value.ref 1) (Value.int (0 : Int))).2)))) → (((¬ (t3 = (0 : Int))) → (loop22_sspec.pre (t9) [Value.unit])) ∧ (∀ t10 : Value, True → (∀ t11 : Store, ((¬ (t3 = (0 : Int))) → (loop22_sspec.post (t9) (t11) [Value.unit, t10])) → (∀ t12 : Value, (((¬ (t3 = (0 : Int))) → (t12 = t10)) ∧ ((¬ (¬ (t3 = (0 : Int)))) → (t12 = Value.unit))) → (∀ t13 : Store, (((¬ (t3 = (0 : Int))) → (t13 = t11)) ∧ ((¬ (¬ (t3 = (0 : Int)))) → (t13 = t0))) → (loop22_sspec.post (t0) (t13) [t1, t12])))))))))))))))))))))))))) ∧ ((loop22_sspec.pre (μ) [Value.unit]) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (loop22_sspec.post (μ) (t1) [Value.unit, t0]) → (∃ (count₀ : Int) (total₁ : Int), t1[0]? = some [.int count₀] ∧ t1[1]? = some [.int total₁] ∧ t1[0]? = μ[0]? ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ = 0)))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop22_sspec, loopContracts] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop22_sspec, Vc.StoreSpec.ofContract, loopContracts, List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some] at hpre ⊢
   all_goals split_omega
 
 /-- `reset` meets its contract: every call of `reset` on arguments that satisfy

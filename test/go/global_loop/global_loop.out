@@ -1,0 +1,33 @@
+$ diva go run global_loop.go
+7
+[exit 0]
+
+$ diva go print global_loop.go
+(let last = (ref 0) in (let i = 0 in (let %k = (fun i -> !last) in (let rec %loop i = (if (i < 3) then (let _ = (last := 7) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (%loop i))) else (%k i)) in (%loop i)))))
+[exit 0]
+
+$ diva go analyze global_loop.go
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go opt global_loop.go
+(let last = (ref 0) in (let %k = (fun i -> !last) in (let rec %loop i = (if (i < 3) then (let _ = (last := 7) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in (%loop i))) else (%k i)) in (%loop 0))))
+[exit 0]
+
+$ diva go hints global_loop.go
+!0 : 0 ∪ 7
+i#2 : 3
+i#5 : [0, 3]
+$%loop#4 : [0, 7]
+[exit 0]
+
+$ diva go cert --check global_loop.go
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva go prove --check -o prove.lean global_loop.go
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

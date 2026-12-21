@@ -4915,6 +4915,32 @@ def LocalSpec.LocalLink (s : LocalSpec) (S : Contracts) (f : Var) (ys : List Var
       StBodyLink ks (fun μ vs => s.pre μ (os.map .int ++ vs))
         (fun μ μ' vs => s.post μ μ' (os.map .int ++ vs)) (c E)
 
+/-- The contract of the loop `f` in `S`, as a `StoreSpec`, for a contract that reads no name
+    outside the loop. `post` reads the arguments, then the result. -/
+def StoreSpec.ofContract (S : Contracts) (f : Var) : StoreSpec where
+  pre μ vs := match S f with
+    | some c => (c []).pre vs μ
+    | none => False
+  post μ μ' vs := match S f with
+    | some c => (c []).post vs.dropLast μ (vs.getLast?.getD .unit) μ'
+    | none => False
+
+/-- `ofContract` says what the contract `c` of `f` says, if `c` doesn't read its environment
+    and its precondition gives arguments of the kinds `ks`. -/
+theorem StoreSpec.ofContract_link {S : Contracts} {f : Var} {c : Diva.Env → FunSpec}
+    {ks : List ParamKind} (hc : S f = some c) (henv : ∀ E, c E = c [])
+    (hk : ∀ vs μ, (c []).pre vs μ → KindsHold ks vs) :
+    (LocalSpec.store (StoreSpec.ofContract S f)).LocalLink S f [] ks := by
+  refine ⟨c, hc, fun E os hl => ?_⟩
+  match os, hl with
+  | [], _ =>
+    simp only [List.map_nil, List.nil_append, StoreSpec.ofContract, hc, henv E]
+    refine ⟨⟨fun vs μ h => h, fun vs μ v μ' _ h => ?_⟩, fun vs μ h => ⟨hk vs μ h, h⟩,
+      fun vs μ v μ' _ h => ?_⟩
+    · simpa using h
+    · simpa using h
+  | _ :: _, h => exact absurd (Lookups.length h) (by simp)
+
 /-- Each loop `f` of `locals`, `l`, has the contract `l.spec - n` of `lspecs`, after the `n`
     functions, with its `LocalLink`. The contract reads the store if `l` does. -/
 def LocalSpecsOk (S : Contracts) (n : Nat) (lspecs : List LocalSpec) :

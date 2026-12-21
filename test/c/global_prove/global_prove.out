@@ -40,7 +40,7 @@ global_prove.c:48:3-8: `tick()`: may break `requires 0 <= count && count < 100` 
    48 |   tick();
       |   ^^^^^^
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:208:12: error: omega could not prove the goal:
+prove.lean:197:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ d ≤ 2147483647
   100 ≤ c ≤ 2147483647
