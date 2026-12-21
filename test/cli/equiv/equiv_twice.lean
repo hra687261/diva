@@ -44,7 +44,7 @@ theorem clamp₆_body : clamp₆_fn.BodyOk .none [clamp₆_fn] := by
   apply Vc.vc_body [⟨3, "x"⟩, ⟨4, "lo"⟩, ⟨5, "hi"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((lo₄ ≤ r₇) ∧ (r₇ ≤ hi₅)))
     [(⟨6, "clamp"⟩, none)] [.value] [] [] true
-    (.forallInt (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.and (.imp (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩)) (.eq (.tmp 0) (.var ⟨5, "hi"⟩))) (.imp (.not (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩))) (.eq (.tmp 0) (.var ⟨3, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩)) (.eq (.tmp 1) (.var ⟨4, "lo"⟩))) (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
+    (.forall_ .int (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.and (.imp (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩)) (.eq (.tmp 0) (.var ⟨5, "hi"⟩))) (.imp (.not (.lt (.var ⟨5, "hi"⟩) (.var ⟨3, "x"⟩))) (.eq (.tmp 0) (.var ⟨3, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩)) (.eq (.tmp 1) (.var ⟨4, "lo"⟩))) (.imp (.not (.lt (.var ⟨3, "x"⟩) (.var ⟨4, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.post .init [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₇, hres, h⟩ => .intro x₃ (.intro lo₄ (.intro hi₅ (.intro r₇ (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (x₃ < lo₄)) → (((hi₅ < x₃) → (t0 = hi₅)) ∧ ((¬ (hi₅ < x₃)) → (t0 = x₃)))) → (∀ t1 : Int, (((x₃ < lo₄) → (t1 = lo₄)) ∧ ((¬ (x₃ < lo₄)) → (t1 = t0))) → (∃ (r₇ : Int), (Value.int t1) = .int r₇ ∧ ((lo₄ ≤ r₇) ∧ (r₇ ≤ hi₅))))))
@@ -93,7 +93,7 @@ theorem twice_equiv₁₂_body : twice_equiv₁₂_fn.BodyOk .none [twice_equiv�
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₁₁_v : Value) (μ' : Store) => ∃ (r₁₁ : Bool), r₁₁_v = .bool r₁₁ ∧ (r₁₁ = true))
     [(⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value] [] [] false
-    (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.forallInt (.eq (.tmp 1) (.var ⟨0, "x"⟩)) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.tmp 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 2)) (.le (.tmp 2) (.lit 4611686018427387903))) (.and (.imp (.eq (.tmp 0) (.tmp 2)) (.appS 0 [.init] [(.bool (.lit 1))])) (.imp (.not (.eq (.tmp 0) (.tmp 2))) (.appS 0 [.init] [(.bool (.lit 0))]))))))))
+    (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.forall_ .int (.eq (.tmp 1) (.var ⟨0, "x"⟩)) (.forall_ .int (.eq (.tmp 2) (.add (.tmp 1) (.tmp 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 2)) (.le (.tmp 2) (.lit 4611686018427387903))) (.and (.imp (.eq (.tmp 0) (.tmp 2)) (.post .init [(.bool (.lit 1))])) (.imp (.not (.eq (.tmp 0) (.tmp 2))) (.post .init [(.bool (.lit 0))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₁, hres, h⟩ => .intro x₀ (.intro r₁₁ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∀ t1 : Int, (t1 = x₀) → (∀ t2 : Int, (t2 = (t1 + t1)) → ((((-4611686018427387904 : Int) ≤ t2) ∧ (t2 ≤ (4611686018427387903 : Int))) ∧ (((t0 = t2) → (∃ (r₁₁ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₁₁ ∧ (r₁₁ = true))) ∧ ((¬ (t0 = t2)) → (∃ (r₁₁ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₁₁ ∧ (r₁₁ = true))))))))))
@@ -130,7 +130,7 @@ theorem twice_requires_a_b₁₃_body : twice_requires_a_b₁₃_fn.BodyOk .none
   apply Vc.vc_body_unit [⟨0, "x"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value, .value] [] []
-    (.appS 0 [.init] [])
+    (.post .init [])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (⟨rfl, h⟩))
   kernel_show ((True))
@@ -167,7 +167,7 @@ theorem twice_requires_b_a₁₄_body : twice_requires_b_a₁₄_fn.BodyOk .none
   apply Vc.vc_body_unit [⟨0, "x"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨14, "twice_requires_b_a"⟩, none), (⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [.value, .value, .value, .value] [] []
-    (.appS 0 [.init] [])
+    (.post .init [])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (⟨rfl, h⟩))
   kernel_show ((True))

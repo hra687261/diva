@@ -339,6 +339,10 @@ def formulaVTerm : Formula.VTerm → String
 
 end
 
+/-- The value terms `ts` of a formula as a Lean `List Value`. -/
+def formulaVTerms (ts : List Formula.VTerm) : String :=
+  "[" ++ ", ".intercalate (ts.map formulaVTerm) ++ "]"
+
 /-- The outcome of the operation `o` on values, as a Lean `Outcome`. -/
 def vopOutcome : Formula.VOp → String
   | .ctor c v => s!"(Outcome.ok (Value.ctor {Cert.var c} {formulaVTerm v}))"
@@ -901,6 +905,10 @@ def vtermExpr : Formula.VTerm → String
 
 end
 
+/-- The value terms `ts` of a formula as a Lean term of type `List Formula.VTerm`. -/
+def vtermsExpr (ts : List Formula.VTerm) : String :=
+  "[" ++ ", ".intercalate (ts.map vtermExpr) ++ "]"
+
 /-- The operation `o` of a formula as a Lean term of type `Formula.Op`. -/
 def opExpr : Formula.Op → String
   | .ref v => s!"(.ref {vtermExpr v})"
@@ -925,6 +933,18 @@ def stermExpr : Formula.STerm → String
   | .init => ".init"
   | .tmp i => s!"(.tmp {i})"
   | .after s o => s!"(.after {stermExpr s} {opExpr o})"
+
+/-- The kind `k` as a Lean term of type `Formula.SlotKind`. -/
+def slotKindExpr : Formula.SlotKind → String
+  | .int => ".int"
+  | .val => ".val"
+  | .store => ".store"
+
+/-- The Lean type of an entry of the kind `k`. -/
+def slotKindType : Formula.SlotKind → String
+  | .int => "Int"
+  | .val => "Value"
+  | .store => "Store"
 
 /-- The formula `p` as a Lean term of type `Formula`. -/
 def formulaExpr : Formula → String
@@ -951,20 +971,19 @@ def formulaExpr : Formula → String
   | .exInt x p => s!"(.exInt {Cert.var x} {formulaExpr p})"
   | .allBool x p => s!"(.allBool {Cert.var x} {formulaExpr p})"
   | .exBool x p => s!"(.exBool {Cert.var x} {formulaExpr p})"
-
-  | .appS k ss ts =>
-    s!"(.appS {k} [{", ".intercalate (ss.map stermExpr)}] [{", ".intercalate (ts.map vtermExpr)}])"
+  | .post s ts => s!"(.post {stermExpr s} {vtermsExpr ts})"
+  | .pre j ts s => s!"(.pre {j} {vtermsExpr ts} {stermExpr s})"
+  | .postOf j ts s r s' =>
+    s!"(.postOf {j} {vtermsExpr ts} {stermExpr s} {vtermExpr r} {stermExpr s'})"
   | .seq a b => s!"(.seq {stermExpr a} {stermExpr b})"
-
-  | .forallInt h p => s!"(.forallInt {formulaExpr h} {formulaExpr p})"
-  | .forallVal h p => s!"(.forallVal {formulaExpr h} {formulaExpr p})"
-  | .forallStore h p => s!"(.forallStore {formulaExpr h} {formulaExpr p})"
+  | .forall_ k h p => s!"(.forall_ {slotKindExpr k} {formulaExpr h} {formulaExpr p})"
 
 /-- The formula `p` as a Lean `Prop`, as `Vc.vc_body` reads it. `k` numbered integers are
-    bound around `p`. `spred j ss ts` is the text of the predicate `j` of `spreds` on the
-    stores `ss` and the terms `ts`. `none` for the formulas that `vc` doesn't give. -/
-def formulaProp (spred : Nat → List Formula.STerm → List Formula.VTerm → Option String)
-    (k : Nat) : Formula → Option String
+    bound around `p`. `post s ts` is the text of the postcondition on the store `s` and the
+    terms `ts`. `spec j` is the name of the contract `j`. `none` for the formulas that `vc`
+    doesn't give. -/
+def formulaProp (post : Formula.STerm → List Formula.VTerm → Option String)
+    (spec : Nat → Option String) (k : Nat) : Formula → Option String
   | .tt => "True"
   | .ff => "False"
   | .eq a b => s!"({formulaTerm a} = {formulaTerm b})"
@@ -978,24 +997,19 @@ def formulaProp (spred : Nat → List Formula.STerm → List Formula.VTerm → O
   | .vok o => s!"(Outcome.isOk {vopOutcome o} = true)"
   | .vgives o v => s!"({vopOutcome o} = .ok {formulaVTerm v})"
   | .veq a b => s!"({formulaVTerm a} = {formulaVTerm b})"
-  | .not p => return s!"(¬ {← formulaProp spred k p})"
-  | .and p q => return s!"({← formulaProp spred k p} ∧ {← formulaProp spred k q})"
-  | .or p q => return s!"({← formulaProp spred k p} ∨ {← formulaProp spred k q})"
-  | .imp p q => return s!"({← formulaProp spred k p} → {← formulaProp spred k q})"
-  | .iff p q => return s!"({← formulaProp spred k p} ↔ {← formulaProp spred k q})"
-  | .forallInt h p => do
-    let h ← formulaProp spred (k + 1) h
-    return s!"(∀ t{k} : Int, {h} → {← formulaProp spred (k + 1) p})"
-  | .forallVal h p => do
-    let h ← formulaProp spred (k + 1) h
-    return s!"(∀ t{k} : Value, {h} → {← formulaProp spred (k + 1) p})"
-
-  | .appS j ss ts =>
-    spred j ss ts
+  | .not p => return s!"(¬ {← formulaProp post spec k p})"
+  | .and p q => return s!"({← formulaProp post spec k p} ∧ {← formulaProp post spec k q})"
+  | .or p q => return s!"({← formulaProp post spec k p} ∨ {← formulaProp post spec k q})"
+  | .imp p q => return s!"({← formulaProp post spec k p} → {← formulaProp post spec k q})"
+  | .iff p q => return s!"({← formulaProp post spec k p} ↔ {← formulaProp post spec k q})"
+  | .forall_ kind h p => do
+    let h ← formulaProp post spec (k + 1) h
+    return s!"(∀ t{k} : {slotKindType kind}, {h} → {← formulaProp post spec (k + 1) p})"
+  | .post s ts => post s ts
+  | .pre j ts s => return s!"({← spec j}.pre {formulaVTerms ts} ({formulaSTerm s}))"
+  | .postOf j ts s r s' => return s!"({← spec j}.post {formulaVTerms ts} ({formulaSTerm s}) " ++
+    s!"{formulaVTerm r} ({formulaSTerm s'}))"
   | .seq a b => s!"({formulaSTerm a} = {formulaSTerm b})"
-  | .forallStore h p => do
-    let h ← formulaProp spred (k + 1) h
-    return s!"(∀ t{k} : Store, {h} → {← formulaProp spred (k + 1) p})"
   | _ => none
 
 /-- The parameters and the contract with types of `fn`, if `fn` is a function on integers:
@@ -1091,17 +1105,15 @@ def lspecsTerm (loops : List Loop) : String :=
 def loopStSimps (contracts : String) (loops : List Loop) : String :=
   if loops.isEmpty then "" else
     String.join (loops.map (s!", {·.name}_sspec")) ++
-      s!", Vc.StoreSpec.ofContract, Vc.splitEnv, {contracts}" ++
-      ", List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, " ++
-      "List.getLast?_singleton, Option.getD_some, List.lookup, Var.mk_beq_mk, " ++
-      "beq_self_eq_true, Bool.and_self"
+      s!", Vc.ofContract, Vc.splitEnv, {contracts}" ++
+      ", List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self"
 
 /-- The proof of `LocalSpecsOk` for the loops. -/
 def localsOk (loops : List Loop) : String :=
   if loops.isEmpty then "trivial" else "(by exact ⟨" ++ ", ".intercalate
     (loops.map (s!"⟨by decide, _, rfl, {·.name}_link⟩") ++ ["trivial"]) ++ "⟩)"
 
-/-- `loopN_sspec`, the contract of the loop `l` in `contracts` as a `Vc.StoreSpec`, and
+/-- `loopN_sspec`, the contract of the loop `l` in `contracts` as a `FunSpec`, and
     `loopN_link`. `owner`: the function around the loop. -/
 def loopStDef (contracts owner : String) (l : Loop) : String :=
   let c := s!"{contracts} {Cert.var l.ln}"
@@ -1129,12 +1141,12 @@ def loopStDef (contracts owner : String) (l : Loop) : String :=
     "intro _ vs μ v μ' h\n    simp only [Vc.ResKind.Fits] at h ⊢\n    grind"
   s!"/-- The contract on the store of a loop of {owner}, for the proof by `vc`: the contract
     in `{contracts}`. -/
-def {l.name}_sspec : Vc.StoreSpec := Vc.StoreSpec.ofContract {c} {ys}
+def {l.name}_sspec : FunSpec := Vc.ofContract {c} {ys}
 
 /-- `{l.name}_sspec` says what the contract of the loop says. -/
 theorem {l.name}_link :
-    {l.name}_sspec.LocalLink {c} {ys} {kindsTerm l.ks} {resKindTerm l.res} := by
-  refine Vc.StoreSpec.ofContract_link rfl ({env}) (fun _ vs _ h => ?_) ?_
+    Vc.LocalLink {l.name}_sspec {c} {ys} {kindsTerm l.ks} {resKindTerm l.res} := by
+  refine Vc.ofContract_link rfl ({env}) (fun _ vs _ h => ?_) ?_
   · match vs with
     | [{", ".intercalate args}] =>
       obtain ⟨{", ".intercalate (unders ++ args.map (s!"h{·}") ++ ["_"])}⟩ := h
@@ -1196,28 +1208,6 @@ def contractSimps : String :=
   ", Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, " ++
     "exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true"
 
-/-- The predicate `j + 1` of `spreds` on the stores `ss` and the values `vs`: the precondition
-    (`j` even) or the postcondition (`j` odd) of the function `fns[j / 2]`, then of the loops
-    `loops`. The contract of a function is `f_spec` itself. -/
-def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm)
-    (vs : List Formula.VTerm) (loops : List Loop := []) : Option String := do
-  if fns.length ≤ j / 2 then
-    let l ← loops[j / 2 - fns.length]?
-    let vs := "[" ++ ", ".intercalate (vs.map formulaVTerm) ++ "]"
-    let ss := " ".intercalate (ss.map fun s => s!"({formulaSTerm s})")
-    return s!"({l.name}_sspec.{if j % 2 == 0 then "pre" else "post"} {ss} {vs})"
-  let g ← fns[j / 2]?
-  let _ ← st.stSpecs.lookup g
-  let args (vs : List Formula.VTerm) := "[" ++ ", ".intercalate (vs.map formulaVTerm) ++ "]"
-  let spec := s!"{declName g}_spec"
-  if j % 2 == 0 then
-    let [μ] := ss | none
-    some s!"({spec}.pre {args vs} ({formulaSTerm μ}))"
-  else
-    let [μ, μ'] := ss | none
-    let res := formulaVTerm (vs.getLast?.getD .unit)
-    some s!"({spec}.post {args vs.dropLast} ({formulaSTerm μ}) {res} ({formulaSTerm μ'}))"
-
 /-- What `vc` reads for the body `e` of a function or of a top-level expression. -/
 structure VcCtx where
   /-- The loops of `e`. Their contracts come after those of the functions. -/
@@ -1245,14 +1235,14 @@ def vcCtx (st : State) (fns xs : List Var) (sp : Spec) (info : ItemInfo) (e : Ex
   guard (Vc.gen locals tfs σ 0 .init e).isSome
   return ⟨loops, locals, fs, vals, tfs⟩
 
-/-- The predicate `j` of `spreds` on the stores `ss` and the values `vs`: `post0 ss vs` for
-    the postcondition `0`, else the contract of a function of `fns` or of a loop. -/
-def VcCtx.spred (c : VcCtx) (st : State) (fns : List Var)
-    (post0 : List Formula.STerm → List Formula.VTerm → Option String) (j : Nat)
-    (ss : List Formula.STerm) (vs : List Formula.VTerm) : Option String :=
-  match j with
-  | 0 => post0 ss vs
-  | j + 1 => calleeSpred st fns j ss vs c.loops
+/-- The name of the contract `j`: `f_spec` for the function `fns[j]`, then `loopN_sspec`
+    for the loops. -/
+def VcCtx.spec (c : VcCtx) (st : State) (fns : List Var) (j : Nat) : Option String :=
+  match fns[j]? with
+  | some g => do
+    let _ ← st.stSpecs.lookup g
+    return s!"{declName g}_spec"
+  | none => (c.loops[j - fns.length]?).map (s!"{·.name}_sspec")
 
 /-- The arguments of `Vc.vc_body` and `Vc.vc_body_unit` for the functions and the loops. -/
 def VcCtx.funArgs (c : VcCtx) : String :=
@@ -1294,7 +1284,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let c ← vcCtx st fns xs sp fn.info inner σ
   let intRes := kinds sp.result == .int
   let f := Formula.simplify <|
-    if void then Vc.vc c.locals c.tfs σ 0 inner fun st _ => Vc.stPost [] st
+    if void then Vc.vc c.locals c.tfs σ 0 inner fun st _ => .post st []
     else Vc.vc c.locals c.tfs σ 0 inner Vc.resultPost intRes
   -- a boolean parameter `b` is the `Bool` `b_b` in the proof, and the `Int` `b` in the formula
   let boolName (b : Var) : String := nameWith (leanName b) "_b"
@@ -1316,13 +1306,12 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let postV (t : String) (s : StoreRef) : String :=
     s!"∃ {binder (kinds sp.result) sp.result}, " ++ " ∧ ".intercalate
       ([s!"{t} = {kindValue r (kinds sp.result)}"] ++ resFacts ++ [postSt s])
-  -- the postcondition, the predicate `0` of `spreds`
-  let post0 (ss : List Formula.STerm) (vs : List Formula.VTerm) : Option String :=
-    match ss, vs with
-    | [s], [v] => some s!"({postV (formulaVTerm v) (.term s)})"
-    | [s], [] => some s!"({postSt (.term s)})"
-    | _, _ => none
-  let goal ← formulaProp (c.spred st fns post0) 0 f
+  -- the postcondition on the store `s` at the end and the result
+  let post (s : Formula.STerm) : List Formula.VTerm → Option String
+    | [v] => some s!"({postV (formulaVTerm v) (.term s)})"
+    | [] => some s!"({postSt (.term s)})"
+    | _ => none
+  let goal ← formulaProp post (c.spec st fns) 0 f
   -- the argument of a record parameter `p` is named `p`, and its equation `p = .record ...` stays
   let (vs, hs) := argVars xs
   let vs := (xs.zip vs).map fun (x, v) => if isRecord x then leanName x else v
@@ -1400,9 +1389,9 @@ def vcTop (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : Op
   let sp := typedSpec Spec.empty [] info.params info.result
   let σ := Vc.params [] [] [] (gs.map fun g => (g.var, g.loc))
   let c ← vcCtx st fns [] sp info e σ
-  let f := Formula.simplify (Vc.vc c.locals c.tfs σ 0 e fun st _ => Vc.stPost [] st)
-  -- the postcondition, the predicate `0` of `spreds`, is `True`
-  let goal ← formulaProp (c.spred st fns fun _ _ => some "True") 0 f
+  let f := Formula.simplify (Vc.vc c.locals c.tfs σ 0 e fun st _ => .post st [])
+  -- the postcondition is `True`
+  let goal ← formulaProp (fun _ _ => some "True") (c.spec st fns) 0 f
   let gsArg := ", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")
   let (gen, subst) := match start with
     | some μt => (s!"  generalize hμ : ({μt} : Store) = μ\n", "\n  subst hμ")

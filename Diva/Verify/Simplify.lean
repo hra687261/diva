@@ -50,17 +50,11 @@ def mkIff : Formula → Formula → Formula
   | p, tt => p
   | p, q => iff p q
 
-/-- `forallInt h p`, or `True` if `p` is `True` or `h` is `False`. -/
-def mkAllTmp : Formula → Formula → Formula
+/-- `forall_ k h p`, or `True` if `p` is `True` or `h` is `False`. -/
+def mkForall (k : SlotKind) : Formula → Formula → Formula
   | _, tt => tt
   | ff, _ => tt
-  | h, p => forallInt h p
-
-/-- `forallVal h p`, or `True` if `p` is `True` or `h` is `False`. -/
-def mkAllVal : Formula → Formula → Formula
-  | _, tt => tt
-  | ff, _ => tt
-  | h, p => forallVal h p
+  | h, p => forall_ k h p
 
 /-- `a = b` on values. It is decided when both sides are written out with `[]`, `::` or an
     integer. -/
@@ -120,10 +114,7 @@ def simplify : Formula → Formula
   | exInt x p => exInt x (simplify p)
   | allBool x p => allBool x (simplify p)
   | exBool x p => exBool x (simplify p)
-
-  | forallInt h p => mkAllTmp (simplify h) (simplify p)
-  | forallVal h p => mkAllVal (simplify h) (simplify p)
-  | forallStore h p => forallStore (simplify h) (simplify p)
+  | forall_ k h p => mkForall k (simplify h) (simplify p)
   | veq a b => mkVeq a b
   | eq a b => mkEq a b
   | le a b => mkLe a b
@@ -156,14 +147,9 @@ theorem mkIff_denote (ρ : Env) (p q : Formula) :
   unfold mkIff
   split <;> simp [denote]
 
-theorem mkAllTmp_denote (ρ : Env) (h p : Formula) :
-    (mkAllTmp h p).denote ρ ↔ ∀ n : Int, h.denote (ρ.push n) → p.denote (ρ.push n) := by
-  unfold mkAllTmp
-  split <;> simp [denote]
-
-theorem mkAllVal_denote (ρ : Env) (h p : Formula) :
-    (mkAllVal h p).denote ρ ↔ ∀ v : Value, h.denote (ρ.pushV v) → p.denote (ρ.pushV v) := by
-  unfold mkAllVal
+theorem mkForall_denote (ρ : Env) (k : SlotKind) (h p : Formula) :
+    (mkForall k h p).denote ρ ↔ (forall_ k h p).denote ρ := by
+  unfold mkForall
   split <;> simp [denote]
 
 theorem mkVeq_denote (ρ : Env) : ∀ a b : VTerm, (mkVeq a b).denote ρ ↔ a.denote ρ = b.denote ρ
@@ -243,19 +229,10 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | exInt x p, ρ => exists_congr fun n => simplify_sound p (ρ.setInt x n)
   | allBool x p, ρ => forall_congr' fun b => simplify_sound p (ρ.setBool x b)
   | exBool x p, ρ => exists_congr fun b => simplify_sound p (ρ.setBool x b)
-
-  | forallInt h p, ρ => by
-    rw [simplify, mkAllTmp_denote]
-    exact forall_congr' fun n =>
-      imp_congr (simplify_sound h (ρ.push n)) (simplify_sound p (ρ.push n))
-  | forallVal h p, ρ => by
-    rw [simplify, mkAllVal_denote]
-    exact forall_congr' fun v =>
-      imp_congr (simplify_sound h (ρ.pushV v)) (simplify_sound p (ρ.pushV v))
-  | forallStore h p, ρ => by
-    rw [simplify]
-    exact forall_congr' fun μ =>
-      imp_congr (simplify_sound h (ρ.pushS μ)) (simplify_sound p (ρ.pushS μ))
+  | forall_ k h p, ρ => by
+    rw [simplify, mkForall_denote]
+    exact forall_congr' fun x => imp_congr (simplify_sound h (ρ.pushAll [k.slot x]))
+      (simplify_sound p (ρ.pushAll [k.slot x]))
   | veq a b, ρ => by rw [simplify, mkVeq_denote]; rfl
   | eq a b, ρ => by rw [simplify, mkEq_denote]; rfl
   | le a b, ρ => by rw [simplify, mkLe_denote]; rfl
@@ -263,7 +240,8 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | tt, _ | ff, _ | bvar _, _
   | isList _, _ => Iff.rfl
   | isInt _, _ => Iff.rfl
-  | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ | appS _ _ _, _
+  | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ | post _ _, _
+  | pre _ _ _, _ | postOf _ _ _ _ _, _
   | seq _ _, _ => Iff.rfl
 
 end Diva.Formula

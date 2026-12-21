@@ -1165,7 +1165,7 @@ macro "split_omega" : tactic =>
 open Lean Meta Elab Tactic in
 /-- `kernel_show P`: the goal becomes `P`, as with `show`, but only the kernel checks that `P`
     is the goal, when it checks the theorem. The kernel shares its work on the terms. `show`
-    doesn't, and takes a time exponential in the number of `forallInt`s of a `Formula`. -/
+    doesn't, and takes a time exponential in the number of `forall_`s of a `Formula`. -/
 elab "kernel_show " t:term : tactic => withMainContext do
   let g ← getMainGoal
   let p ← instantiateMVars (← elabTerm t (mkSort .zero))

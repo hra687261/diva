@@ -31,7 +31,7 @@ theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn]
   apply Vc.vc_body_unit [⟨0, "a"⟩] [] [] []
     (fun μ' : Store => True)
     [(⟨3, "check_range"⟩, none)] [.value] [] []
-    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.appS 0 [.init] []))))
+    (.forall_ .int (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forall_ .int (.eq (.tmp 1) (.tmp 0)) (.post .init []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ h => .intro a₀ (⟨rfl, h⟩))
   kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Int, (t1 = t0) → (True)))))
@@ -48,7 +48,7 @@ theorem check_range₃_correct : check_range₃_fn.Meets :=
 theorem top1_wp (μ : Store) :
     wp .none [check_range₃_fn] (.letin ⟨5, "_"⟩ (.app (.var ⟨3, "check_range"⟩) (.int 3)) (.int 0)) (fun _ _ => True) [(⟨3, "check_range"⟩, check_range₃_fn.clos)] μ := by
   apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨3, "check_range"⟩, some 1)] [.value] [] []
-    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.tmp 0)]) (.appS 0 [(.tmp 1)] []))))
+    (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .val .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.tmp 0) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((check_range₃_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (check_range₃_spec.post [(Value.int (3 : Int))] (μ) t0 (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, check_range₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]

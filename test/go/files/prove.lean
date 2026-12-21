@@ -40,7 +40,7 @@ theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
   apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "Base"⟩, 0)]
     (fun («%result₄_v» : Value) (μ' : Store) => ∃ («%result₄» : Int), «%result₄_v» = .int «%result₄» ∧ ∃ (Base₀ : Int), μ'[0]? = some [.int Base₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt64 Base₀) ∧ (isSInt64 «%result₄»))
     [(⟨3, "twice"⟩, none)] [.value] [] [] true
-    (.forallInt (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨1, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (.forall_ .int (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨1, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₄», hres, w0, hc0, hf0, h⟩ => .intro x₁ (.intro «%result₄» (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
   kernel_show ((∀ t0 : Int, (t0 = ((2 : Int) * x₁)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∃ («%result₄» : Int), (Value.int t0) = .int «%result₄» ∧ ∃ (Base₀ : Int), μ[0]? = some [.int Base₀] ∧ μ[0]? = μ[0]? ∧ (isSInt64 Base₀) ∧ (isSInt64 «%result₄»)))))
@@ -59,7 +59,7 @@ theorem top1_wp :
     wp .none [twice₃_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨3, "twice"⟩) (.int 5)) (.deref (.var ⟨0, "Base"⟩))) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-9223372036854775808)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 9223372036854775807)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨3, "twice"⟩, twice₃_fn.clos), (⟨0, "Base"⟩, (.ref 0))] [[(.int 1)]] := by
   generalize hμ : ([[(.int 1)]] : Store) = μ
   apply Vc.vc_body_unit [] [] [] [(⟨0, "Base"⟩, 0)] (fun _ => True) [(⟨3, "twice"⟩, some 1)] [.int] [] []
-    (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 3))) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 3))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 4)) (.le (.tmp 4) (.lit 9223372036854775807))) (.appS 0 [(.tmp 1)] []))))))))))
+    (.and (.pre 0 [(.int (.lit 5))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 5))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forall_ .val (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 3))) (.forall_ .int (.eq (.tmp 4) (.add (.tmp 0) (.tmp 3))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 4)) (.le (.tmp 4) (.lit 9223372036854775807))) (.post (.tmp 1) []))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((twice₃_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₃_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((Value.isInt t2 = true) ∧ (∀ t3 : Int, (t2 = (Value.int t3)) → (∀ t4 : Int, (t4 = (t0 + t3)) → ((((-9223372036854775808 : Int) ≤ t4) ∧ (t4 ≤ (9223372036854775807 : Int))) ∧ True)))))))))
   subst hμ

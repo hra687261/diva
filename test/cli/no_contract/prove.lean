@@ -41,7 +41,7 @@ theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
     [(⟨1, "half"⟩, none)] [.value] [] [] true
-    (.appS 0 [.init] [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))])
+    (.post .init [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₀ (.intro result (⟨rfl, hres, h⟩)))
   kernel_show ((∃ (result : Int), (Value.int (Int.tdiv x₀ (2 : Int))) = .int result ∧ True))
@@ -88,7 +88,7 @@ theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   apply Vc.vc_body [⟨2, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
     [(⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.value, .value] [] [] true
-    (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.appS 0 [.init] [(.int (.div (.lit 100) (.var ⟨2, "x"⟩)))]))
+    (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.post .init [(.int (.div (.lit 100) (.var ⟨2, "x"⟩)))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₂ (.intro result (⟨rfl, hres, h⟩)))
   kernel_show (((¬ (x₂ = (0 : Int))) ∧ (∃ (result : Int), (Value.int (Int.tdiv (100 : Int) x₂)) = .int result ∧ True)))
@@ -137,7 +137,7 @@ theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
   apply Vc.vc_body [⟨6, "x"⟩] [] [] []
     (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ True)
     [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [.value, .int, .int] [] [] true
-    (.and (.appS 5 [.init] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.add (.tmp 0) (.tmp 2)))])))))))
+    (.and (.pre 2 [(.int (.var ⟨6, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 2 [(.int (.var ⟨6, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.var ⟨6, "x"⟩))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨6, "x"⟩))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.add (.tmp 0) (.tmp 2)))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inv₃_gives, half₁_gives, trivial⟩) trivial
     (fun _ _ ⟨r₈, hres, h⟩ => .intro x₆ (.intro r₈ (⟨rfl, hres, h⟩)))
   kernel_show (((half₁_spec.pre [(Value.int x₆)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (half₁_spec.post [(Value.int x₆)] (μ) (Value.int t0) (t1)) → ((inv₃_spec.pre [(Value.int x₆)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (inv₃_spec.post [(Value.int x₆)] (t1) (Value.int t2) (t3)) → (∃ (r₈ : Int), (Value.int (t0 + t2)) = .int r₈ ∧ True))))))))
@@ -154,7 +154,7 @@ theorem f₇_correct : f₇_fn.Meets :=
 theorem top1_wp (μ : Store) :
     wp .none [f₇_fn, inv₃_fn, half₁_fn] (.app (.var ⟨7, "f"⟩) (.int 3)) (fun _ _ => True) [(⟨7, "f"⟩, f₇_fn.clos), (⟨5, "unused"⟩, unused₅_val), (⟨3, "inv"⟩, inv₃_fn.clos), (⟨1, "half"⟩, half₁_fn.clos)] μ := by
   apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨7, "f"⟩, some 1), (⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.int, .value, .value] [] []
-    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨f₇_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((f₇_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₇_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₇_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
