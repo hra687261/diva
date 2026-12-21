@@ -1,4 +1,5 @@
 import Diva.AbsInt.Infer
+import Diva.Cli.Reasons
 import Diva.Frontend.Loc
 import Diva.Frontend.Overflow
 import Diva.Transform.Inline
@@ -26,7 +27,7 @@ namespace Diva.Report
 
 open AbsInt AbsDomain NumDomain
 
-variable {A : Type} [NumDomain A] [ToString A]
+variable {A : Type} [NumDomain A] [ToString A] [BEq A]
 
 /-- What a message of `diagnose` is about. -/
 inductive MsgKind where
@@ -36,15 +37,20 @@ inductive MsgKind where
   | other
   deriving BEq, Hashable
 
-/-- A message of `diagnose`: what it is about, the span of the code that it is about, and
-    its text, with the position. -/
-structure Msg where
-  kind : MsgKind
+deriving instance BEq for Flat, Summary, AVal
+
+/-- A message of `diagnose`: what it is about, its span, the code it is about (an expression
+    and its span), and why it may fail. -/
+structure Msg (A : Type) where
+  kind : MsgKind := .other
   span : Span
-  text : String
-  /-- The message already names its call, or is at the call. -/
+  code : Option (Expr × Span) := none
+  reasons : List (Reason (AVal A) (Flat A))
+  /-- The innermost call whose body it is in, if the message isn't at that call. -/
+  call : Option Span := none
+  /-- The message already has its call (`call`), or is at the call. -/
   named : Bool := false
-  deriving BEq, Hashable
+  deriving BEq
 
 /-- `xs` with each key once: the first element of each `key`, in the order of `xs`. -/
 def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
@@ -52,49 +58,38 @@ def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
     if seen.contains (key x) then (out, seen) else (out.push x, seen.insert (key x))
   out.toList
 
+/-- `xs` with each element once (`==`): the first, in the order of `xs`. Only the elements
+    with the same `bucket` are compared. -/
+def once [BEq α] [BEq β] [Hashable β] (bucket : α → β) (xs : List α) : List α :=
+  let (out, _) := xs.foldl (init := (#[], (∅ : Std.HashMap β (List α)))) fun (out, seen) x =>
+    let same := (seen.getD (bucket x) []).contains x
+    if same then (out, seen) else (out.push x, seen.alter (bucket x) fun ys => x :: ys.getD [])
+  out.toList
+
 /-- The code that a message is about, in backquotes, cut to 60 characters. It is the
-    text of the file at the span of `l`, as the user wrote it (`code` gives it). If the
-    file has no text there, for example for a check that DIVA added, it is the
-    expression `e`, printed. -/
-def snippet (code : Span → String) (e : Expr) (l : Loc) : String :=
-  let s := match code l.span with
+    text of the file at `sp`, as the user wrote it (`code` gives it). If the file has no
+    text there, for example for a check that DIVA added, it is the expression `e`,
+    printed. -/
+def snippet (code : Span → String) (e : Expr) (sp : Span) : String :=
+  let s := match code sp with
     | "" => ppExpr e
     | s => s
   if s.length ≤ 60 then s!"`{s}`" else s!"`{s.take 57}...`"
 
-/-- Why a call of `af` on `aa` may fail (when `callMayFail` says so). -/
-def callReason (af aa : AVal A) : String :=
-  match af.sum with
-  | none =>
-    if af.within Flat.fnV then "calls a function the analysis knows nothing about"
-    else s!"may call something that is not a function ({af})"
-  | some S =>
-    if !af.toFlat.leq Flat.bot || af.elems.isSome then
-      s!"may call something that is not a function ({af})"
-    else if af.more.isEmpty && !aa.flat.leq S.pre then
-      s!"the argument ({aa}) is not in the precondition ({S.pre})"
-    else if af.sums.all fun T => !aa.flat.leq T.pre then
-      s!"the argument ({aa}) is in none of the preconditions \\
-        ({", ".intercalate (af.sums.map (toString ·.pre))})"
-    else "the function called may fail"
-
-/-- Why `op` may fail on `a` and `b` (when `opMayFail` says so). -/
-def opReason (op : BinOp) (a b : AVal A) : String :=
-  match op with
-  | .eq | .ne => s!"the operands may not be two integers or two booleans ({a} and {b})"
-  | .div | .mod =>
-    let ints := a.within Flat.ints && b.within Flat.ints
-    let zero := (cmpEq b.int (const 0)).1
-    ", ".intercalate
-      ((if ints then [] else [s!"the operands may not be integers ({a} and {b})"]) ++
-       (if zero then [s!"possible division by zero (divisor: {b})"] else []))
-  | .shl | .shr =>
-    let ints := a.within Flat.ints && b.within Flat.ints
-    let neg := (cmpLt b.int (const 0)).1
-    ", ".intercalate
-      ((if ints then [] else [s!"the operands may not be integers ({a} and {b})"]) ++
-       (if neg then [s!"possible shift by a negative amount ({b})"] else []))
-  | _ => s!"the operands may not be integers ({a} and {b})"
+/-- The text of `m`: its position, the code it is about, its reasons and its call. This is
+    the only place where a message becomes text. -/
+def Msg.text (place code : Span → String) (m : Msg A) : String :=
+  let why := ", ".intercalate (m.reasons.map (·.text place code))
+  let body := match m.code with
+    | none => why
+    | some (e, sp) =>
+      let sep := if m.reasons.any (·.verb) then " " else ": "
+      s!"{snippet code e sp}{sep}{why}"
+  let p := place m.span
+  let suffix := match m.call.map code with
+    | some "" | none => ""
+    | some s => s!" (in the call `{s}`)"
+  (if p.isEmpty then body else s!"{p}: {body}") ++ suffix
 
 /-- `σ`, with each function of the group `fs` bound to its summary in `σ`, changed to say
     that the function doesn't fail. The bodies of a group are analyzed so, as in
@@ -125,9 +120,9 @@ inductive Step (A : Type) where
   /-- The body `e` of a function at its call `call`, with its parameters in the context of
       the call (`σ`). `key` names this body in this context. If no message, `fallback`. -/
   | body (key : List Int) (D : List (Var × FnDef A)) (μ : AState A) (σ : AEnv A) (e : Expr) (l : Loc)
-      (call : Span) (fallback : List Msg)
+      (call : Span) (fallback : List (Msg A))
   /-- Messages about the expression itself. -/
-  | msgs (ms : List Msg)
+  | msgs (ms : List (Msg A))
 
 /-- The body `b` of `fun x -> b`, once per precondition of `x`. A context without values
     can't fail. -/
@@ -155,21 +150,21 @@ def usedSummary (sums : List (Summary A)) (vs : List (AVal A)) : Option (Nat × 
 /-- The steps of `diagnose` at `e`, in the order of the messages. The environments of the
     parts are those of `mayFailExt`, and only the branches that can be taken are kept. The
     arguments are those of `diagnose`. -/
-def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span → String) (call : Option Span)
+def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
     (D : List (Var × FnDef A)) (key : List Int) :
     AEnv A → Expr → Loc → List (Step A)
   | _, .int _, _ | _, .bool _, _ | _, .unit, _ | _, .nil, _ => []
-  | σ, .var x, l => [.msgs (if (σ.lookup x).isNone then [msg l s!"`{x}` may be unbound"] else [])]
+  | σ, .var x, l => [.msgs (if (σ.lookup x).isNone then [msg l (.unbound x)] else [])]
   | σ, e@(.binop op a b), l =>
     let va := aevalExt H μ σ a
     let vb := aevalExt H μ σ b
     [.part D μ σ a (l.kid 0) call, .part D μ σ b (l.kid 1) call,
-     .msgs (if opMayFail op va vb then [msg l s!"{snippet code e l}: {opReason op va vb}"] else [])]
+     .msgs (if opMayFail op va vb then [about l e (opReasons op va vb)] else [])]
   | σ, e@(.cons a b), l =>
     let vb := aevalExt H μ σ b
     [.part D μ σ a (l.kid 0) call, .part D μ σ b (l.kid 1) call,
      .msgs (if vb.within Flat.listV then []
-       else [msg l s!"{snippet code e l}: the tail may not be a list ({vb})"])]
+       else [about l e [.tailNotList vb]])]
   | σ, e@(.letin x e1 e2), l =>
     -- the state for `e1` and for `e2`, as in `aevalM`
     let μ₁ := μ.first true x e1 e2 σ
@@ -184,44 +179,32 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     | .assert c =>
       if x == Var.requires then
         let vc := aevalExt H μ σ c
-        let values := ", ".intercalate
-          ((freeNames [] c).eraseDups.map fun y => s!"{y}: {aevalExt H μ σ (.var y)}")
-        -- the clause as the contract writes it, and where it is, if the file has it
+        let values := (freeNames [] c).eraseDups.map fun y => (y, aevalExt H μ σ (.var y))
         let clause := (l.kid 0).span
-        let req := match code clause with
-          | "" => s!"the requires `{condText c}`"
-          | s => match place clause with
-            | "" => s!"`{s}`"
-            | p => s!"`{s}` at {p}"
         let broken :=
-          if !vc.within Flat.anyBool then [msg l s!"{req} may not be a boolean ({vc})"]
+          if !vc.within Flat.anyBool then [msg l (.requiresNotBool clause c vc)]
           else if vc.ff then
             [match call with
-             | some sp =>
-               let what := match code sp with
-                 | "" => "the call"
-                 | s => s!"`{s}`"
-               atSpan sp s!"{what}: may break {req} ({values})" .requires
+             | some sp => { kind := .requires, span := sp, reasons := [.requiresBroken call clause c values] }
              -- The check isn't in a body diagnosed at a call (`Step.body`). It is in the body
              -- of a recursive function, analyzed once with the values of all its calls, which
              -- the summary joins (`n` in [-1, 10] for `sum(10)` and `sum(n - 1)`). No call
              -- is known to break the `requires`. So the message has the kind `.other`, and
              -- `prove` doesn't print it.
-             | none => msg l s!"a call may break {req} ({values})"]
+             | none => msg l (.requiresBroken none clause c values)]
           else []
         [.part D μ σ c (l.kid 0 |>.kid 0) call, .msgs broken] ++ after call
       -- the check of `a % b` in C (`Var.rem`): its message says which case fails
       else if x == Var.rem && (aevalExt H μ σ c).ff then
         [.part D μ σ c (l.kid 0 |>.kid 0) call,
-         .msgs [msg l s!"{snippet code e2 l}: may be `INT_MIN % -1`, whose quotient doesn't \
-           fit in an `int` (undefined in C)"]] ++ after call
+         .msgs [about l e2 [.remOverflow]]] ++ after call
       -- the read of a C local that may not be set (`Var.uninit`): `e2` is the local
       else if x == Var.uninit && (aevalExt H μ σ c).ff then
         [.part D μ σ c (l.kid 0 |>.kid 0) call,
-         .msgs [msg l s!"{snippet code e2 l} may be read before it is set"]] ++ after call
+         .msgs [about l e2 [.uninit]]] ++ after call
       -- the end of a C function that returns a value (`Var.noReturn`), reached: no result
       else if x == Var.noReturn then
-        [.msgs [msg l "the function may end here without `return`"]]
+        [.msgs [msg l .noReturn]]
       else .part D μ₁ σ e1 (l.kid 0) call :: after call
     | _ =>
       -- a function defined by `let` that isn't recursive: its body is diagnosed at its calls,
@@ -243,7 +226,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
       | some t =>
         [.part D μ₁ σ e1 (l.kid 0) call,
          .msgs (if ((σ.afterAssert e1).map fun σ' => mayFailExt H μ₂ ((x, v1) :: σ') e2).getD false
-           then [msg l s!"{snippet code e1 (l.kid 0)}: may overflow {t.describe} (result: {v1})"]
+           then [{ span := l.span, code := some (e1, (l.kid 0).span), reasons := [.overflow t v1] }]
            else [])]
       | none => .part D μ₁ σ e1 (l.kid 0) call :: after call
   | σ, .lam x b, l => bodyStep H μ D σ x b (l.kid 0)
@@ -251,12 +234,8 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     let (g, args) := Inline.spine e l
     -- the current elements of the arrays don't fit the entry of the function called
     let entry :=
-      if μ.entryFails true H σ e then
-        [msg l s!"{snippet code e l}: the elements of an array may not be in the hints of \
-          the function called"]
-      else if μ.relFails true H σ e then
-        [msg l s!"{snippet code e l}: the relations between the arguments may not be those \
-          that the function called starts with"]
+      if μ.entryFails true H σ e then [about l e [.entryElems]]
+      else if μ.relFails true H σ e then [about l e [.entryRels]]
       else []
     -- a call of a function of `D` with all its arguments, and the summary that it uses
     let used := match g with
@@ -275,7 +254,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
         (if S.fails then
           [Step.body (d.key ++ [h.id, i, l.span.start, l.span.stop]) D
             ((d.params.getLast?.map (d.μ.body true · d.body)).getD d.μ) env d.body d.loc l.span
-            [msg l s!"{snippet code e l}: the function called may fail"]]
+            [about l e [.callFails]]]
          else []) ++ [.msgs entry]
     | none =>
     let vf := aevalExt H μ σ f
@@ -285,18 +264,14 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
       | .var g => joins.contains g
       | _ => false
     [.part D μ σ f (l.kid 0) call, .part D μ σ a (l.kid 1) call,
-     .msgs (if callMayFail vf va && !join then [msg l s!"{snippet code e l}: {callReason vf va}"]
-       else []), .msgs entry]
+     .msgs (if callMayFail vf va && !join then [about l e [callReason vf va]] else []), .msgs entry]
   | σ, .letand f x b r, l =>
     let fs := (Expr.letand f x b r).group.1
     let σg := letandEnv false true H μ σ f x b r
     -- the bodies, assuming that the functions of the group don't fail (as in `mayFail`)
     let σb := noFails fs σg
     let rejected :=
-      if (σg.get f).sum.isNone then
-        [msg l s!"{", ".intercalate (fs.map (s!"`{·.1}`"))}: the result of a body is not in \
-          its claimed result, so the calls of these functions are unknown"]
-      else []
+      if (σg.get f).sum.isNone then [msg l (.groupRejected (fs.map (·.1)))] else []
     bodyStep H μ D σb x b (l.kid 0) ++ [.msgs rejected] ++ chainSteps H μ D call σb σg r (l.kid 1)
   | σ, .letrec f x b e2, l =>
     -- the body, assuming that the recursive calls don't fail (as in `mayFail`)
@@ -307,17 +282,14 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     let S : Summary A :=
       ⟨P, restPres H b, H.result f, false, (vf.sum.map Summary.raises).getD Flat.ctorV⟩
     let rejected :=
-      if vf.sum.isNone then
-        [msg l s!"`{f}`: the result of its body is not in the claimed result \
-          ({H.result f}), so its calls are unknown"]
-      else []
+      if vf.sum.isNone then [msg l (.letrecRejected f (H.result f))] else []
     bodyStep H μ' D ((f, AVal.summary S) :: σ) x b (l.kid 0) ++
       [.msgs rejected, .part D μ' ((f, vf) :: σ) e2 (l.kid 1) call]
   | σ, .ite c t e, l =>
     let vc := aevalExt H μ σ c
     [.part D μ σ c (l.kid 0) call,
      .msgs (if vc.within Flat.anyBool then []
-       else [msg (l.kid 0) s!"{snippet code c (l.kid 0)} may not be a boolean ({vc})"])] ++
+       else [about (l.kid 0) c [.notBool vc]])] ++
       (if vc.tt then
         ((μ.branch false true H c true σ).map fun σ' => [.part D (μ.assumeRel true c true) σ' t (l.kid 1) call]).getD []
        else []) ++
@@ -327,15 +299,14 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.assert c), l =>
     let vc := aevalExt H μ σ c
     [.part D μ σ c (l.kid 0) call,
-     .msgs (if !vc.within Flat.anyBool then
-         [msg l s!"{snippet code e l}: the condition may not be a boolean ({vc})"]
-       else if vc.ff && !μ.proves true H σ c then [msg l s!"{snippet code e l} may fail"]
+     .msgs (if !vc.within Flat.anyBool then [about l e [.condNotBool vc]]
+       else if vc.ff && !μ.proves true H σ c then [about l e [.assertFails]]
        else [])]
   | σ, e@(.matchList s n x xs c), l =>
     let vs := aevalExt H μ σ s
     [.part D μ σ s (l.kid 0) call,
      .msgs (if vs.within Flat.listV then []
-       else [msg l s!"{snippet code e l}: may not match a list ({vs})"])] ++
+       else [about l e [.notMatchList vs]])] ++
       (if vs.mayBeNilI then [.part D μ σ n (l.kid 1) call] else []) ++
       (if vs.headsI.leq Flat.bot then []
        else [.part D μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c (l.kid 2) call])
@@ -345,22 +316,18 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.deref r), l =>
     let ar := aevalExt H μ σ r
     [.part D μ σ r (l.kid 0) call,
-     .msgs (if ar.refsOnly then [] else [msg l s!"{snippet code e l}: may not be a ref ({ar})"])]
+     .msgs (if ar.refsOnly then [] else [about l e [.notRef ar]])]
   | σ, e@(.assign r v), l =>
     let ar := aevalExt H μ σ r
     [.part D μ σ r (l.kid 0) call, .part D μ σ v (l.kid 1) call,
      .msgs (if ar.refsOnly then writeMsgs l e ar.refs (aevalExt H μ σ v)
-       else [msg l s!"{snippet code e l}: may not be a ref ({ar})"])]
+       else [about l e [.notRef ar]])]
   | σ, e@(.alloc site n v), l =>
     let an := aevalExt H μ σ n
     [.part D μ σ n (l.kid 0) call, .part D μ σ v (l.kid 1) call,
-     .msgs ((if !an.within Flat.ints then
-         [msg l s!"{snippet code e l}: the length may not be an integer ({an})"]
-       else if (cmpLe (const 0) an.int).2 then
-         [msg l s!"{snippet code e l}: the length may be negative ({an})"]
-       else if !an.flat.leq (H.len site) then
-         [msg l s!"{snippet code e l}: the length ({an}) is not in the hint `!{site}.length` \
-           ({H.len site})"]
+     .msgs ((if !an.within Flat.ints then [about l e [.lenNotInt an]]
+       else if (cmpLe (const 0) an.int).2 then [about l e [.lenNegative an]]
+       else if !an.flat.leq (H.len site) then [about l e [.lenNotInHint site an (H.len site)]]
        else []) ++
       writeMsgs l e [site] (aevalExt H μ σ v))]
   | σ, e@(.get a i), l =>
@@ -375,18 +342,18 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.len a), l =>
     let aa := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call,
-     .msgs (if aa.arrsOnly then [] else [msg l s!"{snippet code e l}: may not be an array ({aa})"])]
+     .msgs (if aa.arrsOnly then [] else [about l e [.notArray aa]])]
   | σ, e@(.listLen a), l =>
     let va := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call,
-     .msgs (if va.within Flat.listV then [] else [msg l s!"{snippet code e l}: may not be a list ({va})"])]
+     .msgs (if va.within Flat.listV then [] else [about l e [.notList va]])]
   -- exceptions (as in `mayFailExt`)
   | σ, .ctor _ a, l => [.part D μ σ a (l.kid 0) call]
   | σ, e@(.raise v), l =>
     let vv := aevalExt H μ σ v
     [.part D μ σ v (l.kid 0) call,
      .msgs (if vv.ctorsOnly then []
-       else [msg l s!"{snippet code e l}: may not raise an exception ({vv})"])]
+       else [about l e [.notExn vv]])]
   | σ, .tryw a k h, l =>
     let ea := raisesExt H μ σ a
     .part D μ σ a (l.kid 0) call ::
@@ -395,7 +362,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
     let vs := aevalExt H μ σ s
     [.part D μ σ s (l.kid 0) call,
      .msgs (if vs.ctorsOnly then []
-       else [msg l s!"{snippet code e l}: may not match an exception or a constructor ({vs})"])] ++
+       else [about l e [.notCtor vs]])] ++
       (if vs.mayBeCtor c then [.part D μ (hitEnv σ s vs c x) h (l.kid 1) call] else []) ++
       (if vs.mayBeOtherCtor c then [.part D μ (σ.bind s (vs.withoutCtor c)) m (l.kid 2) call]
        else [])
@@ -403,107 +370,95 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span �
   | σ, e@(.field a i), l =>
     let va := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call,
-     .msgs (if va.hasField i then []
-       else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
+     .msgs (if va.hasField i then [] else [about l e [.notRecord i va]])]
   | σ, e@(.setField a i v), l =>
     let va := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call, .part D μ σ v (l.kid 1) call,
-     .msgs (if va.hasField i then []
-       else [msg l s!"{snippet code e l}: may not be a record with a field {i} ({va})"])]
+     .msgs (if va.hasField i then [] else [about l e [.notRecord i va]])]
   -- `record fs`: the messages of its fields
   | σ, .record fs, l => fs.mapIdx fun i f => .part D μ σ f (l.kid i) call
 where
-  /-- `m`, after the position of `l` if `place` prints one. -/
-  msg (l : Loc) (m : String) (kind : MsgKind := .other) : Msg := atSpan l.span m kind
-  /-- `m`, after the position `sp` if `place` prints one. -/
-  atSpan (sp : Span) (m : String) (kind : MsgKind := .other) : Msg :=
-    let p := place sp
-    { kind, span := sp, text := if p.isEmpty then m else s!"{p}: {m}" }
+  /-- The message at `l`, for `r`. -/
+  msg (l : Loc) (r : Reason (AVal A) (Flat A)) : Msg A := { span := l.span, reasons := [r] }
+  /-- The message about the code `e` at `l`, for `rs`. -/
+  about (l : Loc) (e : Expr) (rs : List (Reason (AVal A) (Flat A))) : Msg A :=
+    { span := l.span, code := some (e, l.span), reasons := rs }
   /-- The messages of the write `e` of `v` to the sites `ss`: for each site whose
       hint `!s` doesn't contain `v`. -/
-  writeMsgs (l : Loc) (e : Expr) (ss : List Nat) (v : AVal A) : List Msg :=
+  writeMsgs (l : Loc) (e : Expr) (ss : List Nat) (v : AVal A) : List (Msg A) :=
     ss.filterMap fun s =>
-      if v.flat.leq (H.cell s) then none
-      else some (msg l s!"{snippet code e l}: the value written ({v}) is not in the hint \
-        `!{s}` ({H.cell s})")
+      if v.flat.leq (H.cell s) then none else some (about l e [.writeNotInHint s v (H.cell s)])
   /-- The messages of the access `e` to the array `ea` at the index `ei`, of values `a` and `i`. -/
-  accessMsgs (μ : AState A) (l : Loc) (e ea ei : Expr) (a i : AVal A) : List Msg :=
-    if !a.arrsOnly then [msg l s!"{snippet code e l}: may not be an array ({a})"]
+  accessMsgs (μ : AState A) (l : Loc) (e ea ei : Expr) (a i : AVal A) : List (Msg A) :=
+    if !a.arrsOnly then [about l e [.notArray a]]
     else if μ.inBoundsAt H ea ei a i then []
-    else [msg l s!"{snippet code e l}: the index ({i}) may be out of bounds (length: \
-      {Hints.joinAt H.len a.arrs})"]
+    else [about l e [.outOfBounds i (Hints.joinAt H.len a.arrs)]]
 
 /-- The messages of each body diagnosed at a call, by key (`Step.body`). -/
-abbrev Memo := StateM (Std.HashMap (List Int) (List Msg))
+abbrev Memo (A : Type) := StateM (Std.HashMap (List Int) (List (Msg A)))
 
 /-- The messages for `e`, analyzed in `σ`. `call`: the call whose body `e` is in, where a
     broken `requires` is reported. `D`: the functions defined by `let` around `e`. `key`: the
     body `e` is in. `joins`: the join points of C. -/
-partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span → String)
+partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var)
     (call : Option Span) (D : List (Var × FnDef A)) (key : List Int) (σ : AEnv A) (e : Expr)
-    (l : Loc) : Memo (List Msg) := do
+    (l : Loc) : Memo A (List (Msg A)) := do
   let mut out := []
-  for st in steps H μ joins place code call D key σ e l do
+  for st in steps H μ joins call D key σ e l do
     match st with
     | .part D' μ' σ' e' l' call' =>
-      out := out ++ (← diagnoseM H μ' joins place code call' D' key σ' e' l')
+      out := out ++ (← diagnoseM H μ' joins call' D' key σ' e' l')
     | .body k D' μ' σ' e' l' sp fallback =>
       let ms ← match (← get).get? k with
         | some ms => pure ms
         | none => do
-          let ms ← diagnoseM H μ' joins place code (some sp) D' k σ' e' l'
+          let ms ← diagnoseM H μ' joins (some sp) D' k σ' e' l'
           modify (·.insert k ms)
           pure ms
       -- the messages name the call. A message at the call itself already shows it, and a
       -- message of a body called inside already names that call: the innermost one.
-      let suffix := match code sp with
-        | "" => ""
-        | s => s!" (in the call `{s}`)"
       let ms := ms.map fun m =>
         if m.span == sp || m.named then { m with named := true }
-        else { m with text := m.text ++ suffix, named := true }
+        else { m with call := some sp, named := true }
       out := out ++ (if ms.isEmpty then fallback else ms)
     | .msgs ms => out := out ++ ms
   -- each message once: the bodies of several calls may give the same messages
-  return onceBy id out
+  return once (fun m => (m.kind, m.span)) out
 
 /-- The messages for the program `e` (see `diagnoseM`). -/
-def diagnose (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span → String)
-    (σ : AEnv A) (e : Expr) (l : Loc) : List Msg :=
-  (diagnoseM H μ joins place code none [] [] σ e l).run' {}
+def diagnose (H : Hints A) (μ : AState A) (joins : List Var)
+    (σ : AEnv A) (e : Expr) (l : Loc) : List (Msg A) :=
+  (diagnoseM H μ joins none [] [] σ e l).run' {}
 /-- The message for the top-level item `e`, if it may raise an exception that isn't
     caught. -/
-def uncaughtItem (H : Hints A) (μ : AState A) (place code : Span → String) (σ : AEnv A)
-    (e : Expr) (l : Loc) : List Msg :=
+def uncaughtItem (H : Hints A) (μ : AState A) (σ : AEnv A)
+    (e : Expr) (l : Loc) : List (Msg A) :=
   let r := raisesExt H μ σ e
   if r.leq Flat.bot then []
-  else
-    let p := place l.span
-    let m := s!"{snippet code e l}: may raise an exception that isn't caught ({r})"
-    [{ kind := .other, span := l.span, text := if p.isEmpty then m else s!"{p}: {m}" }]
+  else [{ span := l.span, code := some (e, l.span), reasons := [.uncaught r] }]
 
 mutual
 
 /-- The messages for the exceptions that the program `e` may raise without catching
     them: one for each top-level item of `e` that may raise one. `e`'s top-level items
     are its `let`s and `let rec`s, one inside the other, and the expression at the end. -/
-def uncaught (H : Hints A) (μ : AState A) (place code : Span → String) :
-    AEnv A → Expr → Loc → List Msg
+def uncaught (H : Hints A) (μ : AState A) :
+    AEnv A → Expr → Loc → List (Msg A)
   | σ, .letin x e1 e2, l =>
-    uncaughtItem H μ place code σ e1 (l.kid 0) ++
-      uncaught H μ place code ((x, aevalExt H μ σ e1) :: σ) e2 (l.kid 1)
+    uncaughtItem H μ σ e1 (l.kid 0) ++
+      uncaught H μ ((x, aevalExt H μ σ e1) :: σ) e2 (l.kid 1)
   | σ, .letrec f x b e2, l =>
-    uncaught H μ place code ((f, aevalExt H μ σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
+    uncaught H μ ((f, aevalExt H μ σ (.letrec f x b (.var f))) :: σ) e2 (l.kid 1)
   | σ, .letand f x b r, l =>
-    uncaughtAfter H μ place code (letandEnv false true H μ σ f x b r) r (l.kid 1)
-  | σ, e, l => uncaughtItem H μ place code σ e l
+    uncaughtAfter H μ (letandEnv false true H μ σ f x b r) r (l.kid 1)
+  | σ, e, l => uncaughtItem H μ σ e l
 
 /-- `uncaught` on the code after a group, whose chain goes on with `e`
     (`Expr.group`). `σ` has the functions of the group. -/
-def uncaughtAfter (H : Hints A) (μ : AState A) (place code : Span → String) (σ : AEnv A) :
-    Expr → Loc → List Msg
-  | .letand _ _ _ r, l => uncaughtAfter H μ place code σ r (l.kid 1)
-  | .letrec _ _ _ e2, l => uncaught H μ place code σ e2 (l.kid 1)
+def uncaughtAfter (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    Expr → Loc → List (Msg A)
+  | .letand _ _ _ r, l => uncaughtAfter H μ σ r (l.kid 1)
+  | .letrec _ _ _ e2, l => uncaught H μ σ e2 (l.kid 1)
   | _, _ => []
 
 end
@@ -535,8 +490,10 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := [])
 /-- The lines of the messages `ms`: each text once, then the lines that `excerpt` gives
     for its span (the source line, with `^` under the code). A copy of a function gives
     its messages again: they are kept once. -/
-def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
-  (onceBy (·.text) ms).flatMap fun m => m.text :: excerpt m.span
+def lines (place code : Span → String) (excerpt : Span → List String) (ms : List (Msg A)) :
+    List String :=
+  (onceBy (·.1) (ms.map fun m => (m.text place code, m.span))).flatMap fun (t, sp) =>
+    t :: excerpt sp
 
 /-- What `diva analyze` prints for `e`, and whether `e` may fail. If the checker `mayFail`
     proves that `e` can't fail, it says so. Otherwise it lists the places where the unproved
@@ -555,8 +512,8 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
   else
     let (⟨e', l'⟩, HS, μ) := unprovedHints σ e fixed l fuel
     if mayFailExt HS μ σ e' then
-      let ds := diagnose HS μ joins place code σ e' l' ++ uncaught HS μ place code σ e' l'
-      match lines excerpt ds with
+      let ds := diagnose HS μ joins σ e' l' ++ uncaught HS μ σ e' l'
+      match lines place code excerpt ds with
       | [] => (["may fail"], true)   -- not expected: `diagnose` follows `mayFailExt`
       | ds => (ds, true)
     else ([unprovedSafe], false)
@@ -570,7 +527,7 @@ def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
     (fuel : Option Nat := none) (joins : List Var := [])
     (excerpt : Span → List String := fun _ => []) : List String :=
   let (⟨e', l'⟩, HS, μ) := unprovedHints σ e [] l fuel
-  let ds := (diagnose HS μ joins place code σ e' l').filter (·.kind == .requires)
-  lines excerpt ds
+  let ds := (diagnose HS μ joins σ e' l').filter (·.kind == .requires)
+  lines place code excerpt ds
 
 end Diva.Report
