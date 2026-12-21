@@ -1806,19 +1806,21 @@ def declFreeNames : Binding → List Var
   | .val _ e => freeNames [] e
   | .recFn f x e | .recAnd f x e => freeNames [f, x] e
 
-/-- The functions of `items` without a contract that are called by a function with a
-    contract or with loop invariants, or by a function of this list. -/
+/-- The functions of `items` without a contract that are called by a top-level expression, by a
+    function with a contract or with loop invariants, or by a function of this list. -/
 def calledWithoutContract (items : List Item) : List Var :=
   let decls := items.filterMap fun
     | .decl b sp info => some (b, sp.isSome || !info.invariants.isEmpty)
     | .expr _ _ => none
+  let tops := items.flatMap fun
+    | .expr e _ => freeNames [] e
+    | .decl .. => []
+  let noContract (y : Var) : Bool := decls.any fun (c, hasC) => c.name == y && !hasC
   -- `called`: the functions found so far. Each step adds the ones that they call.
   let step (called : List Var) : List Var :=
-    called ++ (decls.flatMap fun (b, has) =>
-      if has || called.contains b.name then
-        (declFreeNames b).filter fun y =>
-          !called.contains y && decls.any fun (c, hasC) => c.name == y && !hasC
-      else []).eraseDups
+    called ++ ((tops ++ decls.flatMap fun (b, has) =>
+      if has || called.contains b.name then declFreeNames b else []).filter fun y =>
+        !called.contains y && noContract y).eraseDups
   (decls.foldl (fun called _ => step called) []).eraseDups
 
 /-- The theorems of the group `fns`: all the `f_body`, then all the `f_correct`. With
@@ -1847,8 +1849,8 @@ def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : Sta
 
 /-- The Lean definition of `b`, in the environment `before`. Gives its value as a Lean term,
     and its `Fn` if it gets a `RecFun`. `gname`: the Lean name of its group. A function of
-    `called` (called by a function with a contract) gets the empty contract. `inferred`:
-    the contracts inferred by the analysis. -/
+    `called` (called by a top-level expression or by a function with a contract) gets the empty
+    contract. `inferred`: the contracts inferred by the analysis. -/
 def define (called inferred : List Var) (st : State) (gname : Option String)
     (before : List (Var × Option String)) (b : Binding) (sp : Option Spec) (info : ItemInfo)
     (sc : Scan) : Except String (State × Option String × Option Fn) := do
@@ -2029,7 +2031,9 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
     | .one i => item proofs called inferred diagnose st i
     | .group is => group proofs called inferred diagnose st is
   let st ← (blocks (items.zip scans)).foldlM step init
-  if st.fns.isEmpty && items.all (·.invariants.isEmpty) then
+  -- the empty contracts that `calledWithoutContract` gives don't count
+  let written := items.any fun | .decl _ sp _ => sp.isSome | .expr .. => false
+  if !written && items.all (·.invariants.isEmpty) then
     throw s!"no function has a contract: write one {l.contractPlace}"
   let text := s!"import Diva.Verify.Vc
 

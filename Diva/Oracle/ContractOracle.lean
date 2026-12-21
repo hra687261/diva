@@ -12,7 +12,7 @@ To prove the contract of `f`, `diva prove` needs contracts for the functions `f`
 An LLM writes them.
 
 - `calledWithoutContract`: the functions that need one, called (maybe indirectly) by a
-  function with a contract. All functions if none has a contract.
+  top-level expression or by a function with a contract. All functions if none has a contract.
 - `prompt`: the program, the functions that need a contract, and why the previous
   answer was rejected.
 - `consult`: adds the contracts (`contractEdits`), and in C and Rust the loop invariants

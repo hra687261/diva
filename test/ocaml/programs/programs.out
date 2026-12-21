@@ -31,48 +31,172 @@ $ diva ocaml prove --check -o prove.lean programs.ml
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause
 wrote prove.lean
+`length` may fail, or break a `requires` or a loop invariant
+`head` may fail, or break a `requires` or a loop invariant
+`safe_head` may not meet `ensures -4611686018427387904 <= result`
+`safe_head` may not meet `ensures result <= 4611686018427387903`
+`sum_to` may fail, or break a `requires` or a loop invariant
 `fact` may fail, or break a `requires` or a loop invariant
-prove.lean:73:12: error: omega could not prove the goal:
+prove.lean:63:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:63:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:98:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:98:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:98:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:159:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≤ -4611686018427387905
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
-  2 ≤ a ≤ 4611686018427387903
+  a ≤ -4611686018427387905
 where
- a := n₂₅
- b := t1✝
- c := n₂₅ * t1✝
-prove.lean:73:12: error: omega could not prove the goal:
+ a := t0✝
+prove.lean:159:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 4611686018427387904
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
-  2 ≤ a ≤ 4611686018427387903
+  a ≥ 4611686018427387904
 where
- a := n₂₅
- b := t1✝
- c := n₂₅ * t1✝
-prove.lean:73:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≤ -4611686018427387905
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
-  2 ≤ a ≤ 4611686018427387903
-where
- a := n₂₅
- b := t1✝
- c := n₂₅ * t1✝
-prove.lean:73:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  c ≥ 4611686018427387904
-  -4611686018427387904 ≤ b ≤ 4611686018427387903
-  2 ≤ a ≤ 4611686018427387903
-where
- a := n₂₅
- b := t1✝
- c := n₂₅ * t1✝
-prove.lean:85:12: error: omega could not prove the goal:
+ a := t0✝
+prove.lean:187:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ 4611686018427387903
 where
- a := m✝
+ a := n₁₄
+prove.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≤ -4611686018427387905
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  2 ≤ a ≤ 4611686018427387903
+where
+ a := n₂₅
+ b := t1✝
+ c := n₂₅ * t1✝
+prove.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 4611686018427387904
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  2 ≤ a ≤ 4611686018427387903
+where
+ a := n₂₅
+ b := t1✝
+ c := n₂₅ * t1✝
+prove.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≤ -4611686018427387905
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  2 ≤ a ≤ 4611686018427387903
+where
+ a := n₂₅
+ b := t1✝
+ c := n₂₅ * t1✝
+prove.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 4611686018427387904
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  2 ≤ a ≤ 4611686018427387903
+where
+ a := n₂₅
+ b := t1✝
+ c := n₂₅ * t1✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  c + d ≤ -4611686018427387905
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  c + d ≥ 4611686018427387904
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  b + c + d ≤ -4611686018427387905
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  b + c + d ≥ 4611686018427387904
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+  a + b + c + d ≤ -4611686018427387905
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
+prove.lean:313:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ c ≤ 4611686018427387903
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  -4611686018427387904 ≤ a ≤ 4611686018427387903
+  a + b + c + d ≥ 4611686018427387904
+where
+ a := t1✝
+ b := t3✝
+ c := t5✝
+ d := t7✝
 [exit 1]
 
 $ diva ocaml print programs.ml

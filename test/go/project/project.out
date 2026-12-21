@@ -52,6 +52,7 @@ $ diva go prove --check -o prove.lean go.mod
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `mathx.Add` may fail, or break a `requires` or a loop invariant
+`twice` may fail, or break a `requires` or a loop invariant
 prove.lean:48:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 9223372036854775807
@@ -78,39 +79,108 @@ where
  a := «mathx.Calls₀»
  b := a₁
  c := b₂
-prove.lean:64:12: error: omega could not prove the goal:
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -9223372036854775808 ≤ c ≤ 9223372036854775807
-  -9223372036854775808 ≤ b ≤ 2
+  -9223372036854775808 ≤ b ≤ -4611686018427387905
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := x✝²
- b := x✝¹
- c := x✝
-prove.lean:64:12: error: omega could not prove the goal:
+ a := «mathx.Calls₀»
+ b := x₈
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ b ≤ 9223372036854775807
+  4611686018427387904 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := x✝²
- b := x✝¹
-prove.lean:64:12: error: omega could not prove the goal:
+ a := «mathx.Calls₀»
+ b := x₈
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -9223372036854775808 ≤ c ≤ 9223372036854775807
-  3 ≤ b ≤ 9223372036854775807
-  101 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := x✝²
- b := x✝¹
- c := x✝
-prove.lean:64:12: error: omega could not prove the goal:
+ a := «mathx.Calls₀»
+ b := x₈
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ d ≤ 2
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ -1
+where
+ a := x✝³
+ b := x✝
+ c := x✝¹
+ d := x✝²
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ d ≤ 2
+  -9223372036854775808 ≤ c ≤ -1
+  -9223372036854775808 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝³
+ b := x✝
+ c := x✝¹
+ d := x✝²
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  d ≥ 9223372036854775807
+  3 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝
+ b := t13✝
+ c := t14✝
+ d := t16✝
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  3 ≤ c ≤ 9223372036854775807
+  101 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝
+ b := t13✝
+ c := t14✝
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  3 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 100
+  b + d ≤ -9223372036854775809
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝
+ b := t13✝
+ c := t14✝
+ d := t19✝
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  3 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 100
+  b + d ≥ 9223372036854775808
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
+where
+ a := x✝
+ b := t13✝
+ c := t14✝
+ d := t19✝
+prove.lean:117:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   3 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 100
 where
- a := x✝²
- b := x✝¹
- c := x✝
+ a := t13✝
+ b := t14✝
+ c := t16✝
+prove.lean:117:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  101 ≤ a ≤ 9223372036854775807
+where
+ a := t13✝
+ b := t14✝
+ c := t16✝
 [exit 1]
 
