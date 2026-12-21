@@ -53,14 +53,14 @@ $ diva go prove --check -o prove.lean go.mod
 wrote prove.lean
 `mathx.Add` may fail, or break a `requires` or a loop invariant
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:54:12: error: omega could not prove the goal:
+prove.lean:60:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 9223372036854775807
   0 ≤ a ≤ 9223372036854775807
 where
  a := a₁
  b := b₂
-prove.lean:54:12: error: omega could not prove the goal:
+prove.lean:60:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 9223372036854775807
   0 ≤ b ≤ 9223372036854775807
@@ -70,7 +70,7 @@ where
  a := «mathx.Calls₀»
  b := a₁
  c := b₂
-prove.lean:54:12: error: omega could not prove the goal:
+prove.lean:60:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 9223372036854775807
   0 ≤ b ≤ 9223372036854775807
@@ -79,28 +79,28 @@ where
  a := «mathx.Calls₀»
  b := a₁
  c := b₂
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:107:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ b ≤ -4611686018427387905
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
  a := «mathx.Calls₀»
  b := x₈
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:107:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   4611686018427387904 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
  a := «mathx.Calls₀»
  b := x₈
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:107:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
  a := «mathx.Calls₀»
  b := x₈
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ d ≤ 2
   -9223372036854775808 ≤ c ≤ 9223372036854775807
@@ -111,7 +111,7 @@ where
  b := x✝
  c := x✝¹
  d := x✝²
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ d ≤ 2
   -9223372036854775808 ≤ c ≤ -1
@@ -122,7 +122,7 @@ where
  b := x✝
  c := x✝¹
  d := x✝²
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   d ≥ 9223372036854775807
   3 ≤ c ≤ 9223372036854775807
@@ -133,7 +133,7 @@ where
  b := t14✝
  c := t15✝
  d := t17✝
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   3 ≤ c ≤ 9223372036854775807
   101 ≤ b ≤ 9223372036854775807
@@ -142,7 +142,7 @@ where
  a := x✝
  b := t14✝
  c := t15✝
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   3 ≤ c ≤ 9223372036854775807
   -9223372036854775808 ≤ b ≤ 100
@@ -153,7 +153,7 @@ where
  b := t14✝
  c := t15✝
  d := t20✝
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   3 ≤ c ≤ 9223372036854775807
   -9223372036854775808 ≤ b ≤ 100
@@ -164,7 +164,7 @@ where
  b := t14✝
  c := t15✝
  d := t20✝
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   3 ≤ b ≤ 9223372036854775807
@@ -173,7 +173,7 @@ where
  a := t14✝
  b := t15✝
  c := t17✝
-prove.lean:132:12: error: omega could not prove the goal:
+prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ c ≤ 9223372036854775807
   3 ≤ b ≤ 9223372036854775807

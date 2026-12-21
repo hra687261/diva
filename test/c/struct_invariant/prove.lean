@@ -17,14 +17,8 @@ def loopContracts : Contracts := fun f => match f.id with
       post := fun _ _ res _ => ∃ (n₀ : Int) (result₁₁ : Int), ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁) ∧ (result₁₁ = (2 * n₀)) }
   | _ => none
 
-/-- `let twice n = ...`, with its contract. -/
-def twice₁₀_fn : RecFun where
-  name := ⟨10, "twice"⟩
-  recursive := false
-  x := ⟨0, "n"⟩
-  body := (.letin ⟨1, "c"⟩ (.record [(.int 0), (.int 0)]) (.letrec ⟨4, "%loop"⟩ ⟨5, "c"⟩ (.ite (.binop .lt (.field (.var ⟨5, "c"⟩) 0) (.var ⟨0, "n"⟩)) (.letin ⟨7, "c"⟩ (.setField (.var ⟨5, "c"⟩) 1 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨5, "c"⟩) 1) (.int 2)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨9, "c"⟩ (.setField (.var ⟨7, "c"⟩) 0 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨7, "c"⟩) 0) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨9, "c"⟩)))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "c"⟩ (.var ⟨5, "c"⟩) (.field (.var ⟨2, "c"⟩) 1)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨1, "c"⟩))))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₁₀_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₀ : Int), arg0 = .int n₀ ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
       | _, _ => False
@@ -32,11 +26,23 @@ def twice₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) (result₁₁ : Int), arg0 = .int n₀ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁) ∧ (result₁₁ = (2 * n₀))
       | _, _, _, _ => False }
 
+/-- `let twice n = ...`, with its contract. -/
+def twice₁₀_fn : RecFun where
+  name := ⟨10, "twice"⟩
+  recursive := false
+  x := ⟨0, "n"⟩
+  body := (.letin ⟨1, "c"⟩ (.record [(.int 0), (.int 0)]) (.letrec ⟨4, "%loop"⟩ ⟨5, "c"⟩ (.ite (.binop .lt (.field (.var ⟨5, "c"⟩) 0) (.var ⟨0, "n"⟩)) (.letin ⟨7, "c"⟩ (.setField (.var ⟨5, "c"⟩) 1 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨5, "c"⟩) 1) (.int 2)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨9, "c"⟩ (.setField (.var ⟨7, "c"⟩) 0 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨7, "c"⟩) 0) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨9, "c"⟩)))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "c"⟩ (.var ⟨5, "c"⟩) (.field (.var ⟨2, "c"⟩) 1)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨1, "c"⟩))))
+  ρ := []
+  spec := twice₁₀_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₁₀_gives : twice₁₀_fn.spec.Gives .int := by
+theorem twice₁₀_gives : twice₁₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₁₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₁₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on integers and records of a loop of `twice`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
@@ -126,8 +132,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨10, "twice"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₁₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₁₀_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₁₀_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₀_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((twice₁₀_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₁₀_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₀_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/

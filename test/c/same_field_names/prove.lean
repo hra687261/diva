@@ -6,6 +6,15 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
+/-- The contract of `swap`. -/
+def swap₂_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ (((0 ≤ p₀_0) ∧ (p₀_0 ≤ 10)) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 10)))
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (result₃_0 : Int) (result₃_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int result₃_0, .int result₃_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 result₃_0 ∧ isSInt32 result₃_1 ∧ ((result₃_1 = p₀_0) ∧ (result₃_0 = p₀_1))
+      | _, _, _, _ => False }
+
 /-- `let swap p = ...`, with its contract. -/
 def swap₂_fn : RecFun where
   name := ⟨2, "swap"⟩
@@ -13,13 +22,7 @@ def swap₂_fn : RecFun where
   x := ⟨0, "p"⟩
   body := (.letin ⟨1, "q"⟩ (.record [(.field (.var ⟨0, "p"⟩) 1), (.field (.var ⟨0, "p"⟩) 0)]) (.var ⟨1, "q"⟩))
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ (((0 ≤ p₀_0) ∧ (p₀_0 ≤ 10)) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 10)))
-      | _, _ => False
-    post := fun
-      | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (result₃_0 : Int) (result₃_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int result₃_0, .int result₃_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 result₃_0 ∧ isSInt32 result₃_1 ∧ ((result₃_1 = p₀_0) ∧ (result₃_0 = p₀_1))
-      | _, _, _, _ => False }
+  spec := swap₂_spec
 
 /-- The proof obligation of `swap`. If the proof fails, write one by hand. -/
 theorem swap₂_body : swap₂_fn.BodyOk .none [swap₂_fn] := by
@@ -46,8 +49,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "swap"⟩, some 1)] [.value] [] []
     (.forallVal (.vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.appS 1 [.init] [(.tmp 0)]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 2)] [(.tmp 0), (.tmp 1)]) (.and (.vok (.field 1 (.tmp 1))) (.forallVal (.vgives (.field 1 (.tmp 1)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.mul (.tmp 4) (.lit 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.and (.vok (.field 0 (.tmp 1))) (.forallVal (.vgives (.field 0 (.tmp 1)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.add (.tmp 5) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.appS 0 [(.tmp 2)] [])))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((swap₂_fn.spec.pre [t0] (μ)) ∧ (∀ t1 : Value, True → (∀ t2 : Store, (swap₂_fn.spec.post [t0] (μ) t1 (t2)) → ((Outcome.isOk (fieldV t1 1) = true) ∧ (∀ t3 : Value, ((fieldV t1 1) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t4 * (10 : Int))) → ((((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t1 0) = true) ∧ (∀ t6 : Value, ((fieldV t1 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t5 + t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ True))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, swap₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((swap₂_spec.pre [t0] (μ)) ∧ (∀ t1 : Value, True → (∀ t2 : Store, (swap₂_spec.post [t0] (μ) t1 (t2)) → ((Outcome.isOk (fieldV t1 1) = true) ∧ (∀ t3 : Value, ((fieldV t1 1) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t4 * (10 : Int))) → ((((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t1 0) = true) ∧ (∀ t6 : Value, ((fieldV t1 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t5 + t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ True))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, swap₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {1; 2} in (let q = (swap p) in (let %r = ((let %r = (q.1 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/

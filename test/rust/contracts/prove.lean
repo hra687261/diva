@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₂_fn : RecFun where
-  name := ⟨2, "twice"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
       | _, _ => False
@@ -21,11 +15,23 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₃» : Int), arg0 = .int x₀ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₂_fn : RecFun where
+  name := ⟨2, "twice"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := twice₂_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+theorem twice₂_gives : twice₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
@@ -46,6 +52,15 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
 theorem twice₂_correct : twice₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice₂_fn]) (.cons .nil twice₂_body) (by simp)
 
+/-- The contract of `max`. -/
+def max₈_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) («%result₉» : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100)
+      | _, _, _, _ => False }
+
 /-- `let max a b = ...`, with its contract. -/
 def max₈_fn : RecFun where
   name := ⟨8, "max"⟩
@@ -54,19 +69,16 @@ def max₈_fn : RecFun where
   rest := [⟨5, "b"⟩]
   body := (.ite (.binop .gt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩)) (.var ⟨4, "a"⟩) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨6, "_"⟩ .unit (.var ⟨5, "b"⟩))))
   ρ := [(⟨2, "twice"⟩, twice₂_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) («%result₉» : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100)
-      | _, _, _, _ => False }
+  spec := max₈_spec
 
 /-- The result of `max` is an integer. -/
-theorem max₈_gives : max₈_fn.spec.Gives .int := by
+theorem max₈_gives : max₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [max₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [max₈_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn, twice₂_fn] := by
@@ -94,8 +106,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "max"⟩, some 2), (⟨2, "twice"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 3 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₈_gives, twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₂_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₈_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₈_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₈_fn, twice₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((twice₂_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₈_spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₈_spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₈_spec, twice₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

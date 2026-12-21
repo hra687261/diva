@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let inv x = ...`, with its contract. -/
-def inv₁_fn : RecFun where
-  name := ⟨1, "inv"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.binop .div (.int 100) (.var ⟨0, "x"⟩))
-  ρ := []
-  spec := {
+/-- The contract of `inv`. -/
+def inv₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (x₀ ≠ 0)
       | _, _ => False
@@ -21,11 +15,23 @@ def inv₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₂ : Int), arg0 = .int x₀ ∧ res = .int r₂ ∧ True
       | _, _, _, _ => False }
 
+/-- `let inv x = ...`, with its contract. -/
+def inv₁_fn : RecFun where
+  name := ⟨1, "inv"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.binop .div (.int 100) (.var ⟨0, "x"⟩))
+  ρ := []
+  spec := inv₁_spec
+
 /-- The result of `inv` is an integer. -/
-theorem inv₁_gives : inv₁_fn.spec.Gives .int := by
+theorem inv₁_gives : inv₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [inv₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [inv₁_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `inv`. If the proof fails, write one by hand. -/
 theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
@@ -53,8 +59,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨1, "inv"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨inv₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((inv₁_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inv₁_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, inv₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((inv₁_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inv₁_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, inv₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(inv 0)` runs without error. -/

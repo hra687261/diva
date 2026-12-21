@@ -6,6 +6,15 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
+/-- The contract of `clamp`. -/
+def clamp₃_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) («%result₄» : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .int «%result₄» ∧ (isSInt32 «%result₄»)
+      | _, _, _, _ => False }
+
 /-- `let clamp x lo hi = ...`, with its contract. -/
 def clamp₃_fn : RecFun where
   name := ⟨3, "clamp"⟩
@@ -14,19 +23,16 @@ def clamp₃_fn : RecFun where
   rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := (.ite (.binop .gt (.var ⟨0, "x"⟩) (.var ⟨2, "hi"⟩)) (.var ⟨2, "hi"⟩) (.ite (.binop .lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.var ⟨1, "lo"⟩) (.var ⟨0, "x"⟩)))
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) («%result₄» : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .int «%result₄» ∧ (isSInt32 «%result₄»)
-      | _, _, _, _ => False }
+  spec := clamp₃_spec
 
 /-- The result of `clamp` is an integer. -/
-theorem clamp₃_gives : clamp₃_fn.spec.Gives .int := by
+theorem clamp₃_gives : clamp₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [clamp₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [clamp₃_spec] at h
+  split at h
+  · obtain ⟨_, _, _, r, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
 theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
@@ -47,6 +53,15 @@ theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
 theorem clamp₃_correct : clamp₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp₃_fn]) (.cons .nil clamp₃_body) (by simp)
 
+/-- The contract of `clamp`. -/
+def clamp₈_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ (lo₆ ≤ hi₇)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int) (r₉ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ res = .int r₉ ∧ ((lo₆ ≤ r₉) ∧ (r₉ ≤ hi₇))
+      | _, _, _, _ => False }
+
 /-- `let clamp x lo hi = ...`, with its contract. -/
 def clamp₈_fn : RecFun where
   name := ⟨8, "clamp"⟩
@@ -55,19 +70,16 @@ def clamp₈_fn : RecFun where
   rest := [⟨6, "lo"⟩, ⟨7, "hi"⟩]
   body := (.ite (.binop .lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.var ⟨6, "lo"⟩) (.ite (.binop .gt (.var ⟨5, "x"⟩) (.var ⟨7, "hi"⟩)) (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩)))
   ρ := [(⟨3, "clamp"⟩, clamp₃_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ (lo₆ ≤ hi₇)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int) (r₉ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ res = .int r₉ ∧ ((lo₆ ≤ r₉) ∧ (r₉ ≤ hi₇))
-      | _, _, _, _ => False }
+  spec := clamp₈_spec
 
 /-- The result of `clamp` is an integer. -/
-theorem clamp₈_gives : clamp₈_fn.spec.Gives .int := by
+theorem clamp₈_gives : clamp₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [clamp₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [clamp₈_spec] at h
+  split at h
+  · obtain ⟨_, _, _, r, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
 theorem clamp₈_body : clamp₈_fn.BodyOk .none [clamp₈_fn, clamp₃_fn] := by
@@ -91,6 +103,15 @@ theorem clamp₈_correct : clamp₈_fn.Meets :=
 /-- `twice`, which has no contract. -/
 def twice₁₂_val : Value := .clos [] ⟨10, "x"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨10, "x"⟩) (.var ⟨10, "x"⟩)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) [(⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
 
+/-- The contract of `clamp_equiv`. -/
+def clamp_equiv₁₄_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₃ : Bool), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₃ ∧ (r₁₃ = true)
+      | _, _, _, _ => False }
+
 /-- `let clamp_equiv x lo hi = ...`, with its contract. -/
 def clamp_equiv₁₄_fn : RecFun where
   name := ⟨14, "clamp_equiv"⟩
@@ -99,19 +120,16 @@ def clamp_equiv₁₄_fn : RecFun where
   rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := (.binop .eq (.ite (.binop .gt (.var ⟨0, "x"⟩) (.var ⟨2, "hi"⟩)) (.var ⟨2, "hi"⟩) (.ite (.binop .lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.var ⟨1, "lo"⟩) (.var ⟨0, "x"⟩))) (.letin ⟨5, "x"⟩ (.var ⟨0, "x"⟩) (.letin ⟨6, "lo"⟩ (.var ⟨1, "lo"⟩) (.letin ⟨7, "hi"⟩ (.var ⟨2, "hi"⟩) (.ite (.binop .lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.var ⟨6, "lo"⟩) (.ite (.binop .gt (.var ⟨5, "x"⟩) (.var ⟨7, "hi"⟩)) (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩)))))))
   ρ := [(⟨12, "twice"⟩, twice₁₂_val), (⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₃ : Bool), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₃ ∧ (r₁₃ = true)
-      | _, _, _, _ => False }
+  spec := clamp_equiv₁₄_spec
 
 /-- The result of `clamp_equiv` is a boolean. -/
-theorem clamp_equiv₁₄_gives : clamp_equiv₁₄_fn.spec.Gives .bool := by
+theorem clamp_equiv₁₄_gives : clamp_equiv₁₄_spec.Gives .bool := by
   intro vs μ v μ' h
-  simp only [clamp_equiv₁₄_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [clamp_equiv₁₄_spec] at h
+  split at h
+  · obtain ⟨_, _, _, r, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `clamp_equiv`. If the proof fails, write one by hand. -/
 theorem clamp_equiv₁₄_body : clamp_equiv₁₄_fn.BodyOk .none [clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by
@@ -132,6 +150,15 @@ theorem clamp_equiv₁₄_body : clamp_equiv₁₄_fn.BodyOk .none [clamp_equiv�
 theorem clamp_equiv₁₄_correct : clamp_equiv₁₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn]) (.cons (.cons (.cons .nil clamp₃_body) clamp₈_body) clamp_equiv₁₄_body) (by simp)
 
+/-- The contract of `clamp_requires_a_b`. -/
+def clamp_requires_a_b₁₅_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
+      | _, _, _, _ => False }
+
 /-- `let clamp_requires_a_b x lo hi = ...`, with its contract. -/
 def clamp_requires_a_b₁₅_fn : RecFun where
   name := ⟨15, "clamp_requires_a_b"⟩
@@ -140,13 +167,7 @@ def clamp_requires_a_b₁₅_fn : RecFun where
   rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := .unit
   ρ := [(⟨14, "clamp_equiv"⟩, clamp_equiv₁₄_fn.clos), (⟨12, "twice"⟩, twice₁₂_val), (⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
-      | _, _, _, _ => False }
+  spec := clamp_requires_a_b₁₅_spec
 
 /-- The proof obligation of `clamp_requires_a_b`. If the proof fails, write one by hand. -/
 theorem clamp_requires_a_b₁₅_body : clamp_requires_a_b₁₅_fn.BodyOk .none [clamp_requires_a_b₁₅_fn, clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by
@@ -167,6 +188,15 @@ theorem clamp_requires_a_b₁₅_body : clamp_requires_a_b₁₅_fn.BodyOk .none
 theorem clamp_requires_a_b₁₅_correct : clamp_requires_a_b₁₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clamp_requires_a_b₁₅_fn, clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn]) (.cons (.cons (.cons (.cons .nil clamp₃_body) clamp₈_body) clamp_equiv₁₄_body) clamp_requires_a_b₁₅_body) (by simp)
 
+/-- The contract of `clamp_requires_b_a`. -/
+def clamp_requires_b_a₁₆_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
+      | _, _, _, _ => False }
+
 /-- `let clamp_requires_b_a x lo hi = ...`, with its contract. -/
 def clamp_requires_b_a₁₆_fn : RecFun where
   name := ⟨16, "clamp_requires_b_a"⟩
@@ -175,13 +205,7 @@ def clamp_requires_b_a₁₆_fn : RecFun where
   rest := [⟨1, "lo"⟩, ⟨2, "hi"⟩]
   body := .unit
   ρ := [(⟨15, "clamp_requires_a_b"⟩, clamp_requires_a_b₁₅_fn.clos), (⟨14, "clamp_equiv"⟩, clamp_equiv₁₄_fn.clos), (⟨12, "twice"⟩, twice₁₂_val), (⟨8, "clamp"⟩, clamp₈_fn.clos), (⟨3, "clamp"⟩, clamp₃_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
-      | _, _, _, _ => False }
+  spec := clamp_requires_b_a₁₆_spec
 
 /-- The proof obligation of `clamp_requires_b_a`. If the proof fails, write one by hand. -/
 theorem clamp_requires_b_a₁₆_body : clamp_requires_b_a₁₆_fn.BodyOk .none [clamp_requires_b_a₁₆_fn, clamp_requires_a_b₁₅_fn, clamp_equiv₁₄_fn, clamp₈_fn, clamp₃_fn] := by

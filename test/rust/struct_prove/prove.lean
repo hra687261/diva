@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let sum a = ...`, with its contract. -/
-def sum₄_fn : RecFun where
-  name := ⟨4, "sum"⟩
-  recursive := false
-  x := ⟨0, "a"⟩
-  body := (.letin ⟨1, "p"⟩ (.record [(.var ⟨0, "a"⟩), (.int 2)]) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨1, "p"⟩) 0) (.field (.var ⟨1, "p"⟩) 0)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨1, "p"⟩) 1)) (.letin ⟨3, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
-  ρ := []
-  spec := {
+/-- The contract of `sum`. -/
+def sum₄_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ (isSInt32 a₀) ∧ ((a₀ > 0) ∧ (a₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def sum₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₀ : Int) («%result₅» : Int), arg0 = .int a₀ ∧ res = .int «%result₅» ∧ (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2))
       | _, _, _, _ => False }
 
+/-- `let sum a = ...`, with its contract. -/
+def sum₄_fn : RecFun where
+  name := ⟨4, "sum"⟩
+  recursive := false
+  x := ⟨0, "a"⟩
+  body := (.letin ⟨1, "p"⟩ (.record [(.var ⟨0, "a"⟩), (.int 2)]) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨1, "p"⟩) 0) (.field (.var ⟨1, "p"⟩) 0)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨1, "p"⟩) 1)) (.letin ⟨3, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := []
+  spec := sum₄_spec
+
 /-- The result of `sum` is an integer. -/
-theorem sum₄_gives : sum₄_fn.spec.Gives .int := by
+theorem sum₄_gives : sum₄_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [sum₄_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [sum₄_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₄_body : sum₄_fn.BodyOk .none [sum₄_fn] := by
@@ -46,14 +52,8 @@ theorem sum₄_body : sum₄_fn.BodyOk .none [sum₄_fn] := by
 theorem sum₄_correct : sum₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum₄_fn]) (.cons .nil sum₄_body) (by simp)
 
-/-- `let bump a = ...`, with its contract. -/
-def bump₁₀_fn : RecFun where
-  name := ⟨10, "bump"⟩
-  recursive := false
-  x := ⟨6, "a"⟩
-  body := (.letin ⟨7, "q"⟩ (.record [(.var ⟨6, "a"⟩), (.int 1)]) (.letin ⟨9, "q"⟩ (.setField (.var ⟨7, "q"⟩) 0 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨7, "q"⟩) 0) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.field (.var ⟨9, "q"⟩) 0)))
-  ρ := [(⟨4, "sum"⟩, sum₄_fn.clos)]
-  spec := {
+/-- The contract of `bump`. -/
+def bump₁₀_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₆ : Int), arg0 = .int a₆ ∧ (isSInt32 a₆) ∧ ((a₆ > 0) ∧ (a₆ < 100))
       | _, _ => False
@@ -61,11 +61,23 @@ def bump₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₆ : Int) («%result₁₁» : Int), arg0 = .int a₆ ∧ res = .int «%result₁₁» ∧ (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1))
       | _, _, _, _ => False }
 
+/-- `let bump a = ...`, with its contract. -/
+def bump₁₀_fn : RecFun where
+  name := ⟨10, "bump"⟩
+  recursive := false
+  x := ⟨6, "a"⟩
+  body := (.letin ⟨7, "q"⟩ (.record [(.var ⟨6, "a"⟩), (.int 1)]) (.letin ⟨9, "q"⟩ (.setField (.var ⟨7, "q"⟩) 0 (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨7, "q"⟩) 0) (.int 1)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.field (.var ⟨9, "q"⟩) 0)))
+  ρ := [(⟨4, "sum"⟩, sum₄_fn.clos)]
+  spec := bump₁₀_spec
+
 /-- The result of `bump` is an integer. -/
-theorem bump₁₀_gives : bump₁₀_fn.spec.Gives .int := by
+theorem bump₁₀_gives : bump₁₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [bump₁₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [bump₁₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `bump`. If the proof fails, write one by hand. -/
 theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] := by
@@ -93,8 +105,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨10, "bump"⟩, some 1), (⟨4, "sum"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 3 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨bump₁₀_gives, sum₄_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((sum₄_fn.spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₄_fn.spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → ((bump₁₀_fn.spec.pre [(Value.int (1 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₁₀_fn.spec.post [(Value.int (1 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₁₀_fn, sum₄_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((sum₄_spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₄_spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → ((bump₁₀_spec.pre [(Value.int (1 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₁₀_spec.post [(Value.int (1 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₁₀_spec, sum₄_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let to_i8 a = ...`, with its contract. -/
-def to_i8₂_fn : RecFun where
-  name := ⟨2, "to_i8"⟩
-  recursive := false
-  x := ⟨0, "a"⟩
-  body := (.letin ⟨1, "%c"⟩ (.binop .mod (.binop .add (.binop .mod (.var ⟨0, "a"⟩) (.int 256)) (.int 256)) (.int 256)) (.ite (.binop .le (.var ⟨1, "%c"⟩) (.int 127)) (.var ⟨1, "%c"⟩) (.binop .sub (.var ⟨1, "%c"⟩) (.int 256))))
-  ρ := []
-  spec := {
+/-- The contract of `to_i8`. -/
+def to_i8₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ (isSInt32 a₀) ∧ ((a₀ ≥ 128) ∧ (a₀ < 256))
       | _, _ => False
@@ -21,11 +15,23 @@ def to_i8₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₀ : Int) («%result₃» : Int), arg0 = .int a₀ ∧ res = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256))
       | _, _, _, _ => False }
 
+/-- `let to_i8 a = ...`, with its contract. -/
+def to_i8₂_fn : RecFun where
+  name := ⟨2, "to_i8"⟩
+  recursive := false
+  x := ⟨0, "a"⟩
+  body := (.letin ⟨1, "%c"⟩ (.binop .mod (.binop .add (.binop .mod (.var ⟨0, "a"⟩) (.int 256)) (.int 256)) (.int 256)) (.ite (.binop .le (.var ⟨1, "%c"⟩) (.int 127)) (.var ⟨1, "%c"⟩) (.binop .sub (.var ⟨1, "%c"⟩) (.int 256))))
+  ρ := []
+  spec := to_i8₂_spec
+
 /-- The result of `to_i8` is an integer. -/
-theorem to_i8₂_gives : to_i8₂_fn.spec.Gives .int := by
+theorem to_i8₂_gives : to_i8₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [to_i8₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [to_i8₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `to_i8`. If the proof fails, write one by hand. -/
 theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
@@ -53,8 +59,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "to_i8"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 200))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 200)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.sub (.lit 0) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [(.tmp 1)] []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨to_i8₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((to_i8₂_fn.spec.pre [(Value.int (200 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (to_i8₂_fn.spec.post [(Value.int (200 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = ((0 : Int) - t0)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ True)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, to_i8₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((to_i8₂_spec.pre [(Value.int (200 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (to_i8₂_spec.post [(Value.int (200 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = ((0 : Int) - t0)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ True)))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, to_i8₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = (0 - (to_i8 200)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

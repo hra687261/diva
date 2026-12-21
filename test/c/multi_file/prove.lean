@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let next x = ...`, with its contract. -/
-def next₃_fn : RecFun where
-  name := ⟨3, "next"⟩
-  recursive := false
-  x := ⟨1, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨0, "count"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `next`. -/
+def next₃_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₁ : Int) (count₀ : Int), μ[0]? = some [.int count₀] ∧ arg0 = .int x₁ ∧ (isSInt32 count₀) ∧ (isSInt32 x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 1000))
       | _, _ => False
@@ -21,11 +15,23 @@ def next₃_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁ : Int) (result₄ : Int) (count₀ : Int), μ'[0]? = some [.int count₀] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int result₄ ∧ (isSInt32 count₀) ∧ (isSInt32 result₄) ∧ (result₄ = (x₁ + 1))
       | _, _, _, _ => False }
 
+/-- `let next x = ...`, with its contract. -/
+def next₃_fn : RecFun where
+  name := ⟨3, "next"⟩
+  recursive := false
+  x := ⟨1, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨0, "count"⟩, (.ref 0))]
+  spec := next₃_spec
+
 /-- The result of `next` is an integer. -/
-theorem next₃_gives : next₃_fn.spec.Gives .int := by
+theorem next₃_gives : next₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [next₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [next₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
 theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
@@ -46,6 +52,15 @@ theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
 theorem next₃_correct : next₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₃_fn]) (.cons .nil next₃_body) (by simp)
 
+/-- The contract of `tick`. -/
+def tick₈_spec : FunSpec := {
+    pre := fun
+      | [arg0], μ => ∃ (count₀ : Int), μ[0]? = some [.int count₀] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))
+      | _, _ => False
+    post := fun
+      | [arg0], _, _, μ' => ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100))
+      | _, _, _, _ => False }
+
 /-- `let tick _ = ...`, with its contract. -/
 def tick₈_fn : RecFun where
   name := ⟨8, "tick"⟩
@@ -53,13 +68,7 @@ def tick₈_fn : RecFun where
   x := ⟨5, "_"⟩
   body := (.letin ⟨7, "_"⟩ (.assign (.var ⟨0, "count"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨0, "count"⟩)) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit)
   ρ := [(⟨3, "next"⟩, next₃_fn.clos), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0], μ => ∃ (count₀ : Int), μ[0]? = some [.int count₀] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))
-      | _, _ => False
-    post := fun
-      | [arg0], _, _, μ' => ∃ (count₀ : Int), μ'[0]? = some [.int count₀] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100))
-      | _, _, _, _ => False }
+  spec := tick₈_spec
 
 /-- The proof obligation of `tick`. If the proof fails, write one by hand. -/
 theorem tick₈_body : tick₈_fn.BodyOk .none [tick₈_fn, next₃_fn] := by
@@ -89,9 +98,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)] (fun _ => True) [(⟨8, "tick"⟩, some 1), (⟨3, "next"⟩, some 1)] [.value, .int] [] []
     (.and (.appS 1 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.appS 3 [(.tmp 1)] [(.tmp 2)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 4)] [(.tmp 2), (.int (.tmp 3))]) (.appS 0 [(.tmp 4)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, next₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((tick₈_fn.spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₈_fn.spec.post [Value.unit] (μ) t0 (t1)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((next₃_fn.spec.pre [t2] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (next₃_fn.spec.post [t2] (t1) (Value.int t3) (t4)) → True))))))))
+  kernel_show ((tick₈_spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₈_spec.post [Value.unit] (μ) t0 (t1)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((next₃_spec.pre [t2] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (next₃_spec.post [t2] (t1) (Value.int t3) (t4)) → True))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, tick₈_fn, next₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, tick₈_spec, next₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (next !count))` runs without error. -/

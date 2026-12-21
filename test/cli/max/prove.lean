@@ -6,6 +6,15 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
+/-- The contract of `max`. -/
+def max₂_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], _ => ∃ (a₀ : Int) (b₁ : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ True
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, _ => ∃ (a₀ : Int) (b₁ : Int) (r₃ : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ res = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁))
+      | _, _, _, _ => False }
+
 /-- `let max a b = ...`, with its contract. -/
 def max₂_fn : RecFun where
   name := ⟨2, "max"⟩
@@ -14,19 +23,16 @@ def max₂_fn : RecFun where
   rest := [⟨1, "b"⟩]
   body := (.ite (.binop .lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩)) (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0, arg1], _ => ∃ (a₀ : Int) (b₁ : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ True
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₀ : Int) (b₁ : Int) (r₃ : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ res = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁))
-      | _, _, _, _ => False }
+  spec := max₂_spec
 
 /-- The result of `max` is an integer. -/
-theorem max₂_gives : max₂_fn.spec.Gives .int := by
+theorem max₂_gives : max₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [max₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [max₂_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
@@ -54,8 +60,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "max"⟩, some 2)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((max₂_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((max₂_spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((max 1) 2)` runs without error. -/

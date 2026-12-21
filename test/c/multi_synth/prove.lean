@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₂_fn : RecFun where
-  name := ⟨2, "twice"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₃ : Int), arg0 = .int x₀ ∧ res = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (2 * x₀))
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₂_fn : RecFun where
+  name := ⟨2, "twice"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := twice₂_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+theorem twice₂_gives : twice₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
@@ -53,8 +59,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "twice"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₂_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((twice₂_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(twice 4)` runs without error. -/

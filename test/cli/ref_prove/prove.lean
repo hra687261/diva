@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let add x = ...`, with its contract. -/
-def add₃_fn : RecFun where
-  name := ⟨3, "add"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨1, "r"⟩ (.ref 0 (.int 1)) (.letin ⟨2, "_"⟩ (.assign (.var ⟨1, "r"⟩) (.binop .add (.deref (.var ⟨1, "r"⟩)) (.var ⟨0, "x"⟩))) (.deref (.var ⟨1, "r"⟩))))
-  ρ := []
-  spec := {
+/-- The contract of `add`. -/
+def add₃_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def add₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₄ : Int), arg0 = .int x₀ ∧ res = .int result₄ ∧ (result₄ = (x₀ + 1))
       | _, _, _, _ => False }
 
+/-- `let add x = ...`, with its contract. -/
+def add₃_fn : RecFun where
+  name := ⟨3, "add"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨1, "r"⟩ (.ref 0 (.int 1)) (.letin ⟨2, "_"⟩ (.assign (.var ⟨1, "r"⟩) (.binop .add (.deref (.var ⟨1, "r"⟩)) (.var ⟨0, "x"⟩))) (.deref (.var ⟨1, "r"⟩))))
+  ρ := []
+  spec := add₃_spec
+
 /-- The result of `add` is an integer. -/
-theorem add₃_gives : add₃_fn.spec.Gives .int := by
+theorem add₃_gives : add₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [add₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [add₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
 theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let clampX p = ...`, with its contract. -/
-def clampX₁_fn : RecFun where
-  name := ⟨1, "clampX"⟩
-  recursive := false
-  x := ⟨0, "p"⟩
-  body := (.ite (.binop .lt (.field (.var ⟨0, "p"⟩) 0) (.int 0)) (.int 0) (.field (.var ⟨0, "p"⟩) 0))
-  ρ := []
-  spec := {
+/-- The contract of `clampX`. -/
+def clampX₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ True
       | _, _ => False
@@ -21,11 +15,23 @@ def clampX₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (result₂ : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .int result₂ ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ (isSInt32 result₂) ∧ (result₂ ≥ 0)
       | _, _, _, _ => False }
 
+/-- `let clampX p = ...`, with its contract. -/
+def clampX₁_fn : RecFun where
+  name := ⟨1, "clampX"⟩
+  recursive := false
+  x := ⟨0, "p"⟩
+  body := (.ite (.binop .lt (.field (.var ⟨0, "p"⟩) 0) (.int 0)) (.int 0) (.field (.var ⟨0, "p"⟩) 0))
+  ρ := []
+  spec := clampX₁_spec
+
 /-- The result of `clampX` is an integer. -/
-theorem clampX₁_gives : clampX₁_fn.spec.Gives .int := by
+theorem clampX₁_gives : clampX₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [clampX₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [clampX₁_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `clampX`. If the proof fails, write one by hand. -/
 theorem clampX₁_body : clampX₁_fn.BodyOk .none [clampX₁_fn] := by
@@ -45,6 +51,15 @@ theorem clampX₁_body : clampX₁_fn.BodyOk .none [clampX₁_fn] := by
 theorem clampX₁_correct : clampX₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [clampX₁_fn]) (.cons .nil clampX₁_body) (by simp)
 
+/-- The contract of `lowest`. -/
+def lowest₈_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], _ => ∃ (p₃_0 : Int) (p₃_1 : Int) (d₄ : Int), arg0 = .record [.int p₃_0, .int p₃_1] ∧ arg1 = .int d₄ ∧ isSInt32 p₃_0 ∧ isSInt32 p₃_1 ∧ (isSInt32 d₄) ∧ ((d₄ ≥ 0) ∧ (d₄ ≤ 10))
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, _ => ∃ (p₃_0 : Int) (p₃_1 : Int) (d₄ : Int) (result₉ : Int), arg0 = .record [.int p₃_0, .int p₃_1] ∧ arg1 = .int d₄ ∧ res = .int result₉ ∧ isSInt32 p₃_0 ∧ isSInt32 p₃_1 ∧ (isSInt32 result₉) ∧ (result₉ ≥ (0 - 10))
+      | _, _, _, _ => False }
+
 /-- `let lowest p d = ...`, with its contract. -/
 def lowest₈_fn : RecFun where
   name := ⟨8, "lowest"⟩
@@ -53,19 +68,16 @@ def lowest₈_fn : RecFun where
   rest := [⟨4, "d"⟩]
   body := (.letin ⟨5, "q"⟩ (.var ⟨3, "p"⟩) (.letin ⟨6, "q"⟩ (.setField (.var ⟨5, "q"⟩) 1 (.var ⟨4, "d"⟩)) (.ite (.binop .lt (.field (.var ⟨6, "q"⟩) 0) (.int 0)) (.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.var ⟨4, "d"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨6, "q"⟩) 1))))
   ρ := [(⟨1, "clampX"⟩, clampX₁_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1], _ => ∃ (p₃_0 : Int) (p₃_1 : Int) (d₄ : Int), arg0 = .record [.int p₃_0, .int p₃_1] ∧ arg1 = .int d₄ ∧ isSInt32 p₃_0 ∧ isSInt32 p₃_1 ∧ (isSInt32 d₄) ∧ ((d₄ ≥ 0) ∧ (d₄ ≤ 10))
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, _ => ∃ (p₃_0 : Int) (p₃_1 : Int) (d₄ : Int) (result₉ : Int), arg0 = .record [.int p₃_0, .int p₃_1] ∧ arg1 = .int d₄ ∧ res = .int result₉ ∧ isSInt32 p₃_0 ∧ isSInt32 p₃_1 ∧ (isSInt32 result₉) ∧ (result₉ ≥ (0 - 10))
-      | _, _, _, _ => False }
+  spec := lowest₈_spec
 
 /-- The result of `lowest` is an integer. -/
-theorem lowest₈_gives : lowest₈_fn.spec.Gives .int := by
+theorem lowest₈_gives : lowest₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [lowest₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [lowest₈_spec] at h
+  split at h
+  · obtain ⟨_, _, _, r, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `lowest`. If the proof fails, write one by hand. -/
 theorem lowest₈_body : lowest₈_fn.BodyOk .none [lowest₈_fn, clampX₁_fn] := by
@@ -86,14 +98,8 @@ theorem lowest₈_body : lowest₈_fn.BodyOk .none [lowest₈_fn, clampX₁_fn] 
 theorem lowest₈_correct : lowest₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [lowest₈_fn, clampX₁_fn]) (.cons (.cons .nil clampX₁_body) lowest₈_body) (by simp)
 
-/-- `let sumOfShifted _ = ...`, with its contract. -/
-def sumOfShifted₁₃_fn : RecFun where
-  name := ⟨13, "sumOfShifted"⟩
-  recursive := false
-  x := ⟨10, "_"⟩
-  body := (.letin ⟨11, "p"⟩ (.record [(.int 1), (.int 2)]) (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨11, "p"⟩) 0) (.field (.var ⟨11, "p"⟩) 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
-  ρ := [(⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)]
-  spec := {
+/-- The contract of `sumOfShifted`. -/
+def sumOfShifted₁₃_spec : FunSpec := {
     pre := fun
       | [arg0], _ => arg0 = .unit ∧ True
       | _, _ => False
@@ -101,11 +107,23 @@ def sumOfShifted₁₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (result₁₄ : Int), arg0 = .unit ∧ res = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ = 3)
       | _, _, _, _ => False }
 
+/-- `let sumOfShifted _ = ...`, with its contract. -/
+def sumOfShifted₁₃_fn : RecFun where
+  name := ⟨13, "sumOfShifted"⟩
+  recursive := false
+  x := ⟨10, "_"⟩
+  body := (.letin ⟨11, "p"⟩ (.record [(.int 1), (.int 2)]) (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨11, "p"⟩) 0) (.field (.var ⟨11, "p"⟩) 1)) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := [(⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)]
+  spec := sumOfShifted₁₃_spec
+
 /-- The result of `sumOfShifted` is an integer. -/
-theorem sumOfShifted₁₃_gives : sumOfShifted₁₃_fn.spec.Gives .int := by
+theorem sumOfShifted₁₃_gives : sumOfShifted₁₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [sumOfShifted₁₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [sumOfShifted₁₃_spec] at h
+  split at h
+  · obtain ⟨r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `sumOfShifted`. If the proof fails, write one by hand. -/
 theorem sumOfShifted₁₃_body : sumOfShifted₁₃_fn.BodyOk .none [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
@@ -126,14 +144,8 @@ theorem sumOfShifted₁₃_body : sumOfShifted₁₃_fn.BodyOk .none [sumOfShift
 theorem sumOfShifted₁₃_correct : sumOfShifted₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn]) (.cons (.cons (.cons .nil clampX₁_body) lowest₈_body) sumOfShifted₁₃_body) (by simp)
 
-/-- `let next p = ...`, with its contract. -/
-def next₁₇_fn : RecFun where
-  name := ⟨17, "next"⟩
-  recursive := false
-  x := ⟨15, "p"⟩
-  body := (.ite (.binop .lt (.field (.var ⟨15, "p"⟩) 0) (.int 0)) (.int 0) (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨15, "p"⟩) 0) (.int 1)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
-  ρ := [(⟨13, "sumOfShifted"⟩, sumOfShifted₁₃_fn.clos), (⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)]
-  spec := {
+/-- The contract of `next`. -/
+def next₁₇_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (p₁₅_0 : Int) (p₁₅_1 : Int), arg0 = .record [.int p₁₅_0, .int p₁₅_1] ∧ isSInt32 p₁₅_0 ∧ isSInt32 p₁₅_1 ∧ True
       | _, _ => False
@@ -141,11 +153,23 @@ def next₁₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (p₁₅_0 : Int) (p₁₅_1 : Int) (result₁₈ : Int), arg0 = .record [.int p₁₅_0, .int p₁₅_1] ∧ res = .int result₁₈ ∧ isSInt32 p₁₅_0 ∧ isSInt32 p₁₅_1 ∧ (isSInt32 result₁₈) ∧ (result₁₈ ≥ 0)
       | _, _, _, _ => False }
 
+/-- `let next p = ...`, with its contract. -/
+def next₁₇_fn : RecFun where
+  name := ⟨17, "next"⟩
+  recursive := false
+  x := ⟨15, "p"⟩
+  body := (.ite (.binop .lt (.field (.var ⟨15, "p"⟩) 0) (.int 0)) (.int 0) (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨15, "p"⟩) 0) (.int 1)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := [(⟨13, "sumOfShifted"⟩, sumOfShifted₁₃_fn.clos), (⟨8, "lowest"⟩, lowest₈_fn.clos), (⟨1, "clampX"⟩, clampX₁_fn.clos)]
+  spec := next₁₇_spec
+
 /-- The result of `next` is an integer. -/
-theorem next₁₇_gives : next₁₇_fn.spec.Gives .int := by
+theorem next₁₇_gives : next₁₇_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [next₁₇_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [next₁₇_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
 theorem next₁₇_body : next₁₇_fn.BodyOk .none [next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn] := by
@@ -172,8 +196,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨17, "next"⟩, some 1), (⟨13, "sumOfShifted"⟩, some 1), (⟨8, "lowest"⟩, some 2), (⟨1, "clampX"⟩, some 1)] [.int, .int, .int, .int] [] []
     (.forallInt (.eq (.tmp 0) (.lit (-3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallVal (.vgives (.record (.cons (.int (.tmp 0)) (.cons (.int (.lit 4)) .nil))) (.tmp 1)) (.and (.appS 7 [.init] [(.tmp 1)]) (.forallInt .tt (.forallStore (.appS 8 [.init, (.tmp 3)] [(.tmp 1), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.tmp 2)) (.and (.appS 5 [(.tmp 3)] [(.tmp 1), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 3), (.tmp 6)] [(.tmp 1), (.int (.lit 2)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.tmp 5)) (.and (.appS 1 [(.tmp 6)] [(.tmp 1)]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 6), (.tmp 9)] [(.tmp 1), (.int (.tmp 8))]) (.forallInt (.eq (.tmp 10) (.tmp 8)) (.and (.appS 3 [(.tmp 9)] [.unit]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 9), (.tmp 12)] [.unit, (.int (.tmp 11))]) (.appS 0 [(.tmp 12)] [])))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨next₁₇_gives, sumOfShifted₁₃_gives, lowest₈_gives, clampX₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show (∀ t0 : Int, (t0 = (-3 : Int)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int t0) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t1) → ((clampX₁_fn.spec.pre [t1] (μ)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (clampX₁_fn.spec.post [t1] (μ) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = t2) → ((lowest₈_fn.spec.pre [t1, (Value.int (2 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (lowest₈_fn.spec.post [t1, (Value.int (2 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((next₁₇_fn.spec.pre [t1] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (next₁₇_fn.spec.post [t1] (t6) (Value.int t8) (t9)) → (∀ t10 : Int, (t10 = t8) → ((sumOfShifted₁₃_fn.spec.pre [Value.unit] (t9)) ∧ (∀ t11 : Int, True → (∀ t12 : Store, (sumOfShifted₁₃_fn.spec.post [Value.unit] (t9) (Value.int t11) (t12)) → True))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, next₁₇_fn, sumOfShifted₁₃_fn, lowest₈_fn, clampX₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show (∀ t0 : Int, (t0 = (-3 : Int)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int t0) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t1) → ((clampX₁_spec.pre [t1] (μ)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (clampX₁_spec.post [t1] (μ) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = t2) → ((lowest₈_spec.pre [t1, (Value.int (2 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (lowest₈_spec.post [t1, (Value.int (2 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((next₁₇_spec.pre [t1] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (next₁₇_spec.post [t1] (t6) (Value.int t8) (t9)) → (∀ t10 : Int, (t10 = t8) → ((sumOfShifted₁₃_spec.pre [Value.unit] (t9)) ∧ (∀ t11 : Int, True → (∀ t12 : Store, (sumOfShifted₁₃_spec.post [Value.unit] (t9) (Value.int t11) (t12)) → True))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, next₁₇_spec, sumOfShifted₁₃_spec, lowest₈_spec, clampX₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {(let %r = (0 - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)); 4} in (let _ = (clampX p) in (let _ = ((lowest p) 2) in (let _ = (next p) in (sumOfShifted ())))))` runs without error. -/

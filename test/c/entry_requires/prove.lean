@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₂_fn : RecFun where
-  name := ⟨2, "twice"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
       | _, _ => False
@@ -21,11 +15,23 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₃ : Int), arg0 = .int x₀ ∧ res = .int result₃ ∧ (isSInt32 result₃)
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₂_fn : RecFun where
+  name := ⟨2, "twice"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := twice₂_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+theorem twice₂_gives : twice₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by

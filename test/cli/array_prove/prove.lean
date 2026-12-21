@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let second x = ...`, with its contract. -/
-def second₃_fn : RecFun where
-  name := ⟨3, "second"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨1, "a"⟩ (.alloc 0 (.int 3) (.var ⟨0, "x"⟩)) (.letin ⟨2, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 1) (.binop .add (.var ⟨0, "x"⟩) (.int 1))) (.binop .add (.get (.var ⟨1, "a"⟩) (.int 1)) (.len (.var ⟨1, "a"⟩)))))
-  ρ := []
-  spec := {
+/-- The contract of `second`. -/
+def second₃_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def second₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₄ : Int), arg0 = .int x₀ ∧ res = .int result₄ ∧ (result₄ = (x₀ + 4))
       | _, _, _, _ => False }
 
+/-- `let second x = ...`, with its contract. -/
+def second₃_fn : RecFun where
+  name := ⟨3, "second"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨1, "a"⟩ (.alloc 0 (.int 3) (.var ⟨0, "x"⟩)) (.letin ⟨2, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 1) (.binop .add (.var ⟨0, "x"⟩) (.int 1))) (.binop .add (.get (.var ⟨1, "a"⟩) (.int 1)) (.len (.var ⟨1, "a"⟩)))))
+  ρ := []
+  spec := second₃_spec
+
 /-- The result of `second` is an integer. -/
-theorem second₃_gives : second₃_fn.spec.Gives .int := by
+theorem second₃_gives : second₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [second₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [second₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `second`. If the proof fails, write one by hand. -/
 theorem second₃_body : second₃_fn.BodyOk .none [second₃_fn] := by

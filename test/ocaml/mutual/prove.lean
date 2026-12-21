@@ -12,6 +12,15 @@ def even₀_group : Group := [
   (⟨0, "even"⟩, ⟨2, "n"⟩, (.ite (.binop .eq (.var ⟨2, "n"⟩) (.int 0)) (.bool true) (.app (.var ⟨1, "odd"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨2, "n"⟩) (.int 1)) (.letin ⟨3, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))))),
   (⟨1, "odd"⟩, ⟨5, "n"⟩, (.ite (.binop .eq (.var ⟨5, "n"⟩) (.int 0)) (.bool false) (.app (.var ⟨0, "even"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨5, "n"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))))]
 
+/-- The contract of `even`. -/
+def even₀_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (n₂ : Int), arg0 = .int n₂ ∧ ((-4611686018427387904) ≤ n₂) ∧ (n₂ ≤ 4611686018427387903) ∧ (n₂ ≥ 0)
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (n₂ : Int) (result₄ : Bool), arg0 = .int n₂ ∧ res = .bool result₄ ∧ True
+      | _, _, _, _ => False }
+
 /-- `let rec even n = ...`, with its contract. -/
 def even₀_fn : RecFun where
   name := ⟨0, "even"⟩
@@ -19,20 +28,26 @@ def even₀_fn : RecFun where
   x := ⟨2, "n"⟩
   body := (.ite (.binop .eq (.var ⟨2, "n"⟩) (.int 0)) (.bool true) (.app (.var ⟨1, "odd"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨2, "n"⟩) (.int 1)) (.letin ⟨3, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))))
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0], _ => ∃ (n₂ : Int), arg0 = .int n₂ ∧ ((-4611686018427387904) ≤ n₂) ∧ (n₂ ≤ 4611686018427387903) ∧ (n₂ ≥ 0)
-      | _, _ => False
-    post := fun
-      | [arg0], _, res, _ => ∃ (n₂ : Int) (result₄ : Bool), arg0 = .int n₂ ∧ res = .bool result₄ ∧ True
-      | _, _, _, _ => False }
+  spec := even₀_spec
   group := even₀_group
 
 /-- The result of `even` is a boolean. -/
-theorem even₀_gives : even₀_fn.spec.Gives .bool := by
+theorem even₀_gives : even₀_spec.Gives .bool := by
   intro vs μ v μ' h
-  simp only [even₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [even₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
+
+/-- The contract of `odd`. -/
+def odd₁_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (n₅ : Int), arg0 = .int n₅ ∧ ((-4611686018427387904) ≤ n₅) ∧ (n₅ ≤ 4611686018427387903) ∧ (n₅ ≥ 0)
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (n₅ : Int) (result₇ : Bool), arg0 = .int n₅ ∧ res = .bool result₇ ∧ True
+      | _, _, _, _ => False }
 
 /-- `let rec odd n = ...`, with its contract. -/
 def odd₁_fn : RecFun where
@@ -41,20 +56,17 @@ def odd₁_fn : RecFun where
   x := ⟨5, "n"⟩
   body := (.ite (.binop .eq (.var ⟨5, "n"⟩) (.int 0)) (.bool false) (.app (.var ⟨0, "even"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨5, "n"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))))
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0], _ => ∃ (n₅ : Int), arg0 = .int n₅ ∧ ((-4611686018427387904) ≤ n₅) ∧ (n₅ ≤ 4611686018427387903) ∧ (n₅ ≥ 0)
-      | _, _ => False
-    post := fun
-      | [arg0], _, res, _ => ∃ (n₅ : Int) (result₇ : Bool), arg0 = .int n₅ ∧ res = .bool result₇ ∧ True
-      | _, _, _, _ => False }
+  spec := odd₁_spec
   group := even₀_group
 
 /-- The result of `odd` is a boolean. -/
-theorem odd₁_gives : odd₁_fn.spec.Gives .bool := by
+theorem odd₁_gives : odd₁_spec.Gives .bool := by
   intro vs μ v μ' h
-  simp only [odd₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [odd₁_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `even`. If the proof fails, write one by hand. -/
 theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
@@ -66,8 +78,8 @@ theorem even₀_body : even₀_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
     (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 3 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.bool (.tmp 1))])) (.forallStore (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 1))])) (.imp (.not (.or (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.and (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 0))])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, odd₁_gives, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, h⟩ => .intro n₂ (.intro result₄ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → (odd₁_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₂ = (0 : Int))) → (odd₁_fn.spec.post [(Value.int t0)] (μ) (Value.bool (decide (t1 ≠ 0))) (t2))) → (∀ t3 : Store, (((n₂ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₂ = (0 : Int))) → (t3 = t2))) → ((((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (∃ (result₄ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool result₄ ∧ True)) ∧ ((¬ ((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))))) → (∃ (result₄ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool result₄ ∧ True))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, odd₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → (odd₁_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₂ = (0 : Int))) → (odd₁_spec.post [(Value.int t0)] (μ) (Value.bool (decide (t1 ≠ 0))) (t2))) → (∀ t3 : Store, (((n₂ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₂ = (0 : Int))) → (t3 = t2))) → ((((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (∃ (result₄ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool result₄ ∧ True)) ∧ ((¬ ((n₂ = (0 : Int)) ∨ ((¬ (n₂ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))))) → (∃ (result₄ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool result₄ ∧ True))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, odd₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `odd`. If the proof fails, write one by hand. -/
@@ -80,8 +92,8 @@ theorem odd₁_body : odd₁_fn.BodyOk .none [even₀_fn, odd₁_fn] := by
     (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.bool (.tmp 1))])) (.forallStore (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 2)))) (.and (.imp (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0)))) (.appS 0 [(.tmp 3)] [(.bool (.lit 1))])) (.imp (.not (.and (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.not (.eq (.tmp 1) (.lit 0))))) (.appS 0 [(.tmp 3)] [(.bool (.lit 0))])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨even₀_gives, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro n₅ (.intro result₇ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → (even₀_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₅ = (0 : Int))) → (even₀_fn.spec.post [(Value.int t0)] (μ) (Value.bool (decide (t1 ≠ 0))) (t2))) → (∀ t3 : Store, (((n₅ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₅ = (0 : Int))) → (t3 = t2))) → ((((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))) → (∃ (result₇ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool result₇ ∧ True)) ∧ ((¬ ((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (∃ (result₇ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool result₇ ∧ True))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, even₀_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → (even₀_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₅ = (0 : Int))) → (even₀_spec.post [(Value.int t0)] (μ) (Value.bool (decide (t1 ≠ 0))) (t2))) → (∀ t3 : Store, (((n₅ = (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₅ = (0 : Int))) → (t3 = t2))) → ((((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int)))) → (∃ (result₇ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool result₇ ∧ True)) ∧ ((¬ ((¬ (n₅ = (0 : Int))) ∧ (¬ (t1 = (0 : Int))))) → (∃ (result₇ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool result₇ ∧ True))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, even₀_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `even` meets its contract: every call of `even` on arguments that satisfy

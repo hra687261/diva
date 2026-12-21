@@ -17,6 +17,15 @@ def loopContracts : Contracts := fun f => match f.id with
       post := fun _ μ _ μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ = 0) }
   | _ => none
 
+/-- The contract of `tick`. -/
+def tick₅_spec : FunSpec := {
+    pre := fun
+      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))
+      | _, _ => False
+    post := fun
+      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (count₀ ≥ 1)
+      | _, _, _, _ => False }
+
 /-- `let tick _ = ...`, with its contract. -/
 def tick₅_fn : RecFun where
   name := ⟨5, "tick"⟩
@@ -24,13 +33,7 @@ def tick₅_fn : RecFun where
   x := ⟨2, "_"⟩
   body := (.letin ⟨4, "_"⟩ (.assign (.var ⟨0, "count"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨0, "count"⟩)) (.int 1)) (.letin ⟨3, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit)
   ρ := [(⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))
-      | _, _ => False
-    post := fun
-      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (count₀ ≥ 1)
-      | _, _, _, _ => False }
+  spec := tick₅_spec
 
 /-- The proof obligation of `tick`. If the proof fails, write one by hand. -/
 theorem tick₅_body : tick₅_fn.BodyOk loopContracts [tick₅_fn] := by
@@ -51,14 +54,8 @@ theorem tick₅_body : tick₅_fn.BodyOk loopContracts [tick₅_fn] := by
 theorem tick₅_correct : tick₅_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [tick₅_fn]) (.cons .nil tick₅_body) (by simp)
 
-/-- `let add v = ...`, with its contract. -/
-def add₁₀_fn : RecFun where
-  name := ⟨10, "add"⟩
-  recursive := false
-  x := ⟨7, "v"⟩
-  body := (.letin ⟨9, "_"⟩ (.assign (.var ⟨1, "total"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨1, "total"⟩)) (.var ⟨7, "v"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.deref (.var ⟨1, "total"⟩)))
-  ρ := [(⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `add`. -/
+def add₁₀_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (v₇ : Int) (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .int v₇ ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (isSInt32 v₇) ∧ ((0 ≤ v₇) ∧ ((v₇ ≤ 100) ∧ ((0 ≤ total₁) ∧ (total₁ ≤ 1000))))
       | _, _ => False
@@ -66,11 +63,23 @@ def add₁₀_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (v₇ : Int) (result₁₁ : Int) (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int v₇ ∧ res = .int result₁₁ ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (isSInt32 result₁₁) ∧ (result₁₁ = total₁)
       | _, _, _, _ => False }
 
+/-- `let add v = ...`, with its contract. -/
+def add₁₀_fn : RecFun where
+  name := ⟨10, "add"⟩
+  recursive := false
+  x := ⟨7, "v"⟩
+  body := (.letin ⟨9, "_"⟩ (.assign (.var ⟨1, "total"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨1, "total"⟩)) (.var ⟨7, "v"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.deref (.var ⟨1, "total"⟩)))
+  ρ := [(⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
+  spec := add₁₀_spec
+
 /-- The result of `add` is an integer. -/
-theorem add₁₀_gives : add₁₀_fn.spec.Gives .int := by
+theorem add₁₀_gives : add₁₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [add₁₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [add₁₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
 theorem add₁₀_body : add₁₀_fn.BodyOk loopContracts [add₁₀_fn, tick₅_fn] := by
@@ -91,6 +100,15 @@ theorem add₁₀_body : add₁₀_fn.BodyOk loopContracts [add₁₀_fn, tick�
 theorem add₁₀_correct : add₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [add₁₀_fn, tick₅_fn]) (.cons (.cons .nil tick₅_body) add₁₀_body) (by simp)
 
+/-- The contract of `bump`. -/
+def bump₁₇_spec : FunSpec := {
+    pre := fun
+      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ ≤ 100))
+      | _, _ => False
+    post := fun
+      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (count₀ ≥ 1)
+      | _, _, _, _ => False }
+
 /-- `let bump _ = ...`, with its contract. -/
 def bump₁₇_fn : RecFun where
   name := ⟨17, "bump"⟩
@@ -98,13 +116,7 @@ def bump₁₇_fn : RecFun where
   x := ⟨12, "_"⟩
   body := (.letin ⟨16, "_"⟩ (.ite (.binop .gt (.deref (.var ⟨0, "count"⟩)) (.int 0)) (.letin ⟨14, "_"⟩ (.assign (.var ⟨0, "count"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨0, "count"⟩)) (.int 1)) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit) (.letin ⟨15, "_"⟩ (.assign (.var ⟨0, "count"⟩) (.int 1)) .unit)) .unit)
   ρ := [(⟨10, "add"⟩, add₁₀_fn.clos), (⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ ≤ 100))
-      | _, _ => False
-    post := fun
-      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (count₀ ≥ 1)
-      | _, _, _, _ => False }
+  spec := bump₁₇_spec
 
 /-- The proof obligation of `bump`. If the proof fails, write one by hand. -/
 theorem bump₁₇_body : bump₁₇_fn.BodyOk loopContracts [bump₁₇_fn, add₁₀_fn, tick₅_fn] := by
@@ -125,6 +137,15 @@ theorem bump₁₇_body : bump₁₇_fn.BodyOk loopContracts [bump₁₇_fn, add
 theorem bump₁₇_correct : bump₁₇_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [bump₁₇_fn, add₁₀_fn, tick₅_fn]) (.cons (.cons (.cons .nil tick₅_body) add₁₀_body) bump₁₇_body) (by simp)
 
+/-- The contract of `reset`. -/
+def reset₂₈_spec : FunSpec := {
+    pre := fun
+      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ ≥ 0)
+      | _, _ => False
+    post := fun
+      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[0]? = μ[0]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ = 0)
+      | _, _, _, _ => False }
+
 /-- `let reset _ = ...`, with its contract. -/
 def reset₂₈_fn : RecFun where
   name := ⟨28, "reset"⟩
@@ -132,13 +153,7 @@ def reset₂₈_fn : RecFun where
   x := ⟨19, "_"⟩
   body := (.letrec ⟨22, "%loop"⟩ ⟨23, "_"⟩ (.ite (.binop .ne (.deref (.var ⟨1, "total"⟩)) (.int 0)) (.letin ⟨27, "_"⟩ (.ite (.binop .gt (.deref (.var ⟨1, "total"⟩)) (.int 0)) (.letin ⟨25, "_"⟩ (.assign (.var ⟨1, "total"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.deref (.var ⟨1, "total"⟩)) (.int 1)) (.letin ⟨24, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit) (.letin ⟨26, "_"⟩ (.assign (.var ⟨1, "total"⟩) (.int 0)) .unit)) (.app (.var ⟨22, "%loop"⟩) .unit)) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨20, "_"⟩ .unit .unit))) (.app (.var ⟨22, "%loop"⟩) .unit))
   ρ := [(⟨17, "bump"⟩, bump₁₇_fn.clos), (⟨10, "add"⟩, add₁₀_fn.clos), (⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ ≥ 0)
-      | _, _ => False
-    post := fun
-      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[0]? = μ[0]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ (total₁ = 0)
-      | _, _, _, _ => False }
+  spec := reset₂₈_spec
 
 /-- The contract on the store of a loop of `reset`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -174,6 +189,15 @@ theorem reset₂₈_body : reset₂₈_fn.BodyOk loopContracts [reset₂₈_fn, 
 theorem reset₂₈_correct : reset₂₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [reset₂₈_fn, bump₁₇_fn, add₁₀_fn, tick₅_fn]) (.cons (.cons (.cons (.cons .nil tick₅_body) add₁₀_body) bump₁₇_body) reset₂₈_body) (by simp)
 
+/-- The contract of `twice`. -/
+def twice₃₃_spec : FunSpec := {
+    pre := fun
+      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ < 50))
+      | _, _ => False
+    post := fun
+      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁)
+      | _, _, _, _ => False }
+
 /-- `let twice _ = ...`, with its contract. -/
 def twice₃₃_fn : RecFun where
   name := ⟨33, "twice"⟩
@@ -181,13 +205,7 @@ def twice₃₃_fn : RecFun where
   x := ⟨30, "_"⟩
   body := (.letin ⟨31, "_"⟩ (.app (.var ⟨5, "tick"⟩) .unit) (.letin ⟨32, "_"⟩ (.app (.var ⟨5, "tick"⟩) .unit) .unit))
   ρ := [(⟨28, "reset"⟩, reset₂₈_fn.clos), (⟨17, "bump"⟩, bump₁₇_fn.clos), (⟨10, "add"⟩, add₁₀_fn.clos), (⟨5, "tick"⟩, tick₅_fn.clos), (⟨1, "total"⟩, (.ref 1)), (⟨0, "count"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0], μ => ∃ (count₀ : Int) (total₁ : Int), μ[0]? = some [.int count₀] ∧ μ[1]? = some [.int total₁] ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁) ∧ ((0 ≤ count₀) ∧ (count₀ < 50))
-      | _, _ => False
-    post := fun
-      | [arg0], μ, _, μ' => ∃ (count₀ : Int) (total₁ : Int), μ'[0]? = some [.int count₀] ∧ μ'[1]? = some [.int total₁] ∧ μ'[1]? = μ[1]? ∧ arg0 = .unit ∧ (isSInt32 count₀) ∧ (isSInt32 total₁)
-      | _, _, _, _ => False }
+  spec := twice₃₃_spec
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₃₃_body : twice₃₃_fn.BodyOk loopContracts [twice₃₃_fn, reset₂₈_fn, bump₁₇_fn, add₁₀_fn, tick₅_fn] := by
@@ -199,8 +217,8 @@ theorem twice₃₃_body : twice₃₃_fn.BodyOk loopContracts [twice₃₃_fn, 
     (.and (.appS 9 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 10 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.appS 9 [(.tmp 1)] [.unit]) (.forallVal .tt (.forallStore (.appS 10 [(.tmp 1), (.tmp 3)] [.unit, (.tmp 2)]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨w0, w1, hc0, hc1, hf0, h⟩ => .intro w0 (.intro w1 (⟨hc0, hc1, hf0, rfl, h⟩)))
-  kernel_show (((tick₅_fn.spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₅_fn.spec.post [Value.unit] (μ) t0 (t1)) → ((tick₅_fn.spec.pre [Value.unit] (t1)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (tick₅_fn.spec.post [Value.unit] (t1) t2 (t3)) → (∃ (count₀ : Int) (total₁ : Int), t3[0]? = some [.int count₀] ∧ t3[1]? = some [.int total₁] ∧ t3[1]? = μ[1]? ∧ (isSInt32 count₀) ∧ (isSInt32 total₁)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, tick₅_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  kernel_show (((tick₅_spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₅_spec.post [Value.unit] (μ) t0 (t1)) → ((tick₅_spec.pre [Value.unit] (t1)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (tick₅_spec.post [Value.unit] (t1) t2 (t3)) → (∃ (count₀ : Int) (total₁ : Int), t3[0]? = some [.int count₀] ∧ t3[1]? = some [.int total₁] ∧ t3[1]? = μ[1]? ∧ (isSInt32 count₀) ∧ (isSInt32 total₁)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, tick₅_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -217,9 +235,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0), (⟨1, "total"⟩, 1)] (fun _ => True) [(⟨33, "twice"⟩, none), (⟨28, "reset"⟩, some 1), (⟨17, "bump"⟩, none), (⟨10, "add"⟩, none), (⟨5, "tick"⟩, some 1)] [.value, .value, .value, .value, .value] [] []
     (.and (.appS 9 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 10 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.appS 3 [(.tmp 1)] [.unit]) (.forallVal .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [.unit, (.tmp 2)]) (.and (.ok (.tmp 3) (.deref (.ref 0))) (.forallVal (.gives (.tmp 3) (.deref (.ref 0)) (.tmp 4)) (.and (.ok (.tmp 3) (.deref (.ref 1))) (.forallVal (.gives (.tmp 3) (.deref (.ref 1)) (.tmp 5)) (.and (.isInt (.tmp 4)) (.forallInt (.veq (.tmp 4) (.int (.tmp 6))) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.add (.tmp 6) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((tick₅_fn.spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₅_fn.spec.post [Value.unit] (μ) t0 (t1)) → ((reset₂₈_fn.spec.pre [Value.unit] (t1)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (reset₂₈_fn.spec.post [Value.unit] (t1) t2 (t3)) → ((Outcome.isOk (derefV t3 (Value.ref 0)) = true) ∧ (∀ t4 : Value, ((derefV t3 (Value.ref 0)) = .ok t4) → ((Outcome.isOk (derefV t3 (Value.ref 1)) = true) ∧ (∀ t5 : Value, ((derefV t3 (Value.ref 1)) = .ok t5) → ((Value.isInt t4 = true) ∧ (∀ t6 : Int, (t4 = (Value.int t6)) → ((Value.isInt t5 = true) ∧ (∀ t7 : Int, (t5 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t6 + t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ True))))))))))))))))
+  kernel_show ((tick₅_spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₅_spec.post [Value.unit] (μ) t0 (t1)) → ((reset₂₈_spec.pre [Value.unit] (t1)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (reset₂₈_spec.post [Value.unit] (t1) t2 (t3)) → ((Outcome.isOk (derefV t3 (Value.ref 0)) = true) ∧ (∀ t4 : Value, ((derefV t3 (Value.ref 0)) = .ok t4) → ((Outcome.isOk (derefV t3 (Value.ref 1)) = true) ∧ (∀ t5 : Value, ((derefV t3 (Value.ref 1)) = .ok t5) → ((Value.isInt t4 = true) ∧ (∀ t6 : Int, (t4 = (Value.int t6)) → ((Value.isInt t5 = true) ∧ (∀ t7 : Int, (t5 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t6 + t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ True))))))))))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, reset₂₈_fn, tick₅_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, reset₂₈_spec, tick₅_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (let _ = (reset ()) in (let %r = (!count + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/

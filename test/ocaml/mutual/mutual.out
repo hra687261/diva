@@ -39,7 +39,7 @@ the program may fail, so there is no certificate (see `diva analyze`)
 $ diva ocaml prove --check -o prove.lean mutual.ml
 [diva] running Lean on prove.lean
 wrote prove.lean
-prove.lean:101:2: error: `vc` doesn't support a construct of this code yet
+prove.lean:113:2: error: `vc` doesn't support a construct of this code yet
 [exit 1]
 
 $ diva ocaml hints mutual.ml

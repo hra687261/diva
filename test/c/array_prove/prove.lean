@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let f x = ...`, with its contract. -/
-def f₈_fn : RecFun where
-  name := ⟨8, "f"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨1, "a"⟩ (.alloc 0 (.int 3) (.int 0)) (.letin ⟨2, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 0) (.int 1)) (.letin ⟨3, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 1) (.int 2)) (.letin ⟨4, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 2) (.int 3)) (.letin ⟨5, "%i"⟩ (.int 1) (.letin ⟨6, "_"⟩ (.set (.var ⟨1, "a"⟩) (.var ⟨5, "%i"⟩) (.var ⟨0, "x"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.get (.var ⟨1, "a"⟩) (.int 0)) (.get (.var ⟨1, "a"⟩) (.int 1))) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))))))
-  ρ := []
-  spec := {
+/-- The contract of `f`. -/
+def f₈_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def f₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₉ : Int), arg0 = .int x₀ ∧ res = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = (1 + x₀))
       | _, _, _, _ => False }
 
+/-- `let f x = ...`, with its contract. -/
+def f₈_fn : RecFun where
+  name := ⟨8, "f"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨1, "a"⟩ (.alloc 0 (.int 3) (.int 0)) (.letin ⟨2, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 0) (.int 1)) (.letin ⟨3, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 1) (.int 2)) (.letin ⟨4, "_"⟩ (.set (.var ⟨1, "a"⟩) (.int 2) (.int 3)) (.letin ⟨5, "%i"⟩ (.int 1) (.letin ⟨6, "_"⟩ (.set (.var ⟨1, "a"⟩) (.var ⟨5, "%i"⟩) (.var ⟨0, "x"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.get (.var ⟨1, "a"⟩) (.int 0)) (.get (.var ⟨1, "a"⟩) (.int 1))) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))))))
+  ρ := []
+  spec := f₈_spec
+
 /-- The result of `f` is an integer. -/
-theorem f₈_gives : f₈_fn.spec.Gives .int := by
+theorem f₈_gives : f₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [f₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [f₈_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f₈_body : f₈_fn.BodyOk .none [f₈_fn] := by
@@ -46,14 +52,8 @@ theorem f₈_body : f₈_fn.BodyOk .none [f₈_fn] := by
 theorem f₈_correct : f₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [f₈_fn]) (.cons .nil f₈_body) (by simp)
 
-/-- `let g i = ...`, with its contract. -/
-def g₁₇_fn : RecFun where
-  name := ⟨17, "g"⟩
-  recursive := false
-  x := ⟨10, "i"⟩
-  body := (.letin ⟨11, "%set_a"⟩ (.alloc 1 (.int 3) (.bool false)) (.letin ⟨12, "a"⟩ (.alloc 2 (.int 3) (.int 0)) (.letin ⟨13, "%i"⟩ (.var ⟨10, "i"⟩) (.letin ⟨14, "_"⟩ (.set (.var ⟨12, "a"⟩) (.var ⟨13, "%i"⟩) (.int 7)) (.letin ⟨15, "_"⟩ (.set (.var ⟨11, "%set_a"⟩) (.var ⟨13, "%i"⟩) (.bool true)) (.letin ⟨16, "%i"⟩ (.var ⟨10, "i"⟩) (.letin ⟨-8, "%uninit"⟩ (.assert (.get (.var ⟨11, "%set_a"⟩) (.var ⟨16, "%i"⟩))) (.get (.var ⟨12, "a"⟩) (.var ⟨16, "%i"⟩)))))))))
-  ρ := [(⟨8, "f"⟩, f₈_fn.clos)]
-  spec := {
+/-- The contract of `g`. -/
+def g₁₇_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (i₁₀ : Int), arg0 = .int i₁₀ ∧ (isSInt32 i₁₀) ∧ ((0 ≤ i₁₀) ∧ (i₁₀ < 3))
       | _, _ => False
@@ -61,11 +61,23 @@ def g₁₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (i₁₀ : Int) (result₁₈ : Int), arg0 = .int i₁₀ ∧ res = .int result₁₈ ∧ (isSInt32 result₁₈) ∧ (result₁₈ = 7)
       | _, _, _, _ => False }
 
+/-- `let g i = ...`, with its contract. -/
+def g₁₇_fn : RecFun where
+  name := ⟨17, "g"⟩
+  recursive := false
+  x := ⟨10, "i"⟩
+  body := (.letin ⟨11, "%set_a"⟩ (.alloc 1 (.int 3) (.bool false)) (.letin ⟨12, "a"⟩ (.alloc 2 (.int 3) (.int 0)) (.letin ⟨13, "%i"⟩ (.var ⟨10, "i"⟩) (.letin ⟨14, "_"⟩ (.set (.var ⟨12, "a"⟩) (.var ⟨13, "%i"⟩) (.int 7)) (.letin ⟨15, "_"⟩ (.set (.var ⟨11, "%set_a"⟩) (.var ⟨13, "%i"⟩) (.bool true)) (.letin ⟨16, "%i"⟩ (.var ⟨10, "i"⟩) (.letin ⟨-8, "%uninit"⟩ (.assert (.get (.var ⟨11, "%set_a"⟩) (.var ⟨16, "%i"⟩))) (.get (.var ⟨12, "a"⟩) (.var ⟨16, "%i"⟩)))))))))
+  ρ := [(⟨8, "f"⟩, f₈_fn.clos)]
+  spec := g₁₇_spec
+
 /-- The result of `g` is an integer. -/
-theorem g₁₇_gives : g₁₇_fn.spec.Gives .int := by
+theorem g₁₇_gives : g₁₇_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [g₁₇_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [g₁₇_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `g`. If the proof fails, write one by hand. -/
 theorem g₁₇_body : g₁₇_fn.BodyOk .none [g₁₇_fn, f₈_fn] := by
@@ -86,14 +98,8 @@ theorem g₁₇_body : g₁₇_fn.BodyOk .none [g₁₇_fn, f₈_fn] := by
 theorem g₁₇_correct : g₁₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [g₁₇_fn, f₈_fn]) (.cons (.cons .nil f₈_body) g₁₇_body) (by simp)
 
-/-- `let h i = ...`, with its contract. -/
-def h₂₄_fn : RecFun where
-  name := ⟨24, "h"⟩
-  recursive := false
-  x := ⟨19, "i"⟩
-  body := (.letin ⟨20, "a"⟩ (.alloc 3 (.int 3) (.int 0)) (.letin ⟨21, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 0) (.int 0)) (.letin ⟨22, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 1) (.int 0)) (.letin ⟨23, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 2) (.int 0)) (.get (.var ⟨20, "a"⟩) (.var ⟨19, "i"⟩))))))
-  ρ := [(⟨17, "g"⟩, g₁₇_fn.clos), (⟨8, "f"⟩, f₈_fn.clos)]
-  spec := {
+/-- The contract of `h`. -/
+def h₂₄_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (i₁₉ : Int), arg0 = .int i₁₉ ∧ (isSInt32 i₁₉) ∧ ((0 ≤ i₁₉) ∧ (i₁₉ ≤ 3))
       | _, _ => False
@@ -101,11 +107,23 @@ def h₂₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (i₁₉ : Int) (result₂₅ : Int), arg0 = .int i₁₉ ∧ res = .int result₂₅ ∧ (isSInt32 result₂₅) ∧ (result₂₅ = 0)
       | _, _, _, _ => False }
 
+/-- `let h i = ...`, with its contract. -/
+def h₂₄_fn : RecFun where
+  name := ⟨24, "h"⟩
+  recursive := false
+  x := ⟨19, "i"⟩
+  body := (.letin ⟨20, "a"⟩ (.alloc 3 (.int 3) (.int 0)) (.letin ⟨21, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 0) (.int 0)) (.letin ⟨22, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 1) (.int 0)) (.letin ⟨23, "_"⟩ (.set (.var ⟨20, "a"⟩) (.int 2) (.int 0)) (.get (.var ⟨20, "a"⟩) (.var ⟨19, "i"⟩))))))
+  ρ := [(⟨17, "g"⟩, g₁₇_fn.clos), (⟨8, "f"⟩, f₈_fn.clos)]
+  spec := h₂₄_spec
+
 /-- The result of `h` is an integer. -/
-theorem h₂₄_gives : h₂₄_fn.spec.Gives .int := by
+theorem h₂₄_gives : h₂₄_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [h₂₄_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [h₂₄_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `h`. If the proof fails, write one by hand. -/
 theorem h₂₄_body : h₂₄_fn.BodyOk .none [h₂₄_fn, g₁₇_fn, f₈_fn] := by
@@ -133,8 +151,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨24, "h"⟩, some 1), (⟨17, "g"⟩, some 1), (⟨8, "f"⟩, some 1)] [.int, .int, .int] [] []
     (.and (.appS 5 [.init] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 1 [(.tmp 3)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 3), (.tmp 6)] [(.int (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨h₂₄_gives, g₁₇_gives, f₈_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((f₈_fn.spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₈_fn.spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((g₁₇_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (g₁₇_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((h₂₄_fn.spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (h₂₄_fn.spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, h₂₄_fn, g₁₇_fn, f₈_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((f₈_spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₈_spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((g₁₇_spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (g₁₇_spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((h₂₄_spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (h₂₄_spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, h₂₄_spec, g₁₇_spec, f₈_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

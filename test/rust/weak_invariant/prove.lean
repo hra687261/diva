@@ -17,14 +17,8 @@ def loopContracts : Contracts := fun f => match f.id with
       post := fun _ _ res _ => ∃ (n₀ : Int) («%result₁₂» : Int), ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ res = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ («%result₁₂» = (2 * n₀)) }
   | _ => none
 
-/-- `let twice n = ...`, with its contract. -/
-def twice₁₁_fn : RecFun where
-  name := ⟨11, "twice"⟩
-  recursive := false
-  x := ⟨0, "n"⟩
-  body := (.letin ⟨1, "s"⟩ (.int 0) (.letin ⟨4, "%start"⟩ (.int 0) (.letin ⟨5, "%end"⟩ (.var ⟨0, "n"⟩) (.letrec ⟨6, "%loop"⟩ ⟨7, "i"⟩ (.lam ⟨8, "s"⟩ (.ite (.binop .lt (.var ⟨7, "i"⟩) (.var ⟨5, "%end"⟩)) (.letin ⟨10, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨8, "s"⟩) (.int 2)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨6, "%loop"⟩) (.binop .add (.var ⟨7, "i"⟩) (.int 1))) (.var ⟨10, "s"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "s"⟩ (.var ⟨8, "s"⟩) (.var ⟨2, "s"⟩))))) (.app (.app (.var ⟨6, "%loop"⟩) (.var ⟨4, "%start"⟩)) (.var ⟨1, "s"⟩))))))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₁₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₀ : Int), arg0 = .int n₀ ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
       | _, _ => False
@@ -32,11 +26,23 @@ def twice₁₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) («%result₁₂» : Int), arg0 = .int n₀ ∧ res = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ («%result₁₂» = (2 * n₀))
       | _, _, _, _ => False }
 
+/-- `let twice n = ...`, with its contract. -/
+def twice₁₁_fn : RecFun where
+  name := ⟨11, "twice"⟩
+  recursive := false
+  x := ⟨0, "n"⟩
+  body := (.letin ⟨1, "s"⟩ (.int 0) (.letin ⟨4, "%start"⟩ (.int 0) (.letin ⟨5, "%end"⟩ (.var ⟨0, "n"⟩) (.letrec ⟨6, "%loop"⟩ ⟨7, "i"⟩ (.lam ⟨8, "s"⟩ (.ite (.binop .lt (.var ⟨7, "i"⟩) (.var ⟨5, "%end"⟩)) (.letin ⟨10, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨8, "s"⟩) (.int 2)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨6, "%loop"⟩) (.binop .add (.var ⟨7, "i"⟩) (.int 1))) (.var ⟨10, "s"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "s"⟩ (.var ⟨8, "s"⟩) (.var ⟨2, "s"⟩))))) (.app (.app (.var ⟨6, "%loop"⟩) (.var ⟨4, "%start"⟩)) (.var ⟨1, "s"⟩))))))
+  ρ := []
+  spec := twice₁₁_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₁₁_gives : twice₁₁_fn.spec.Gives .int := by
+theorem twice₁₁_gives : twice₁₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₁₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₁₁_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `twice`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -87,8 +93,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨11, "twice"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨twice₁₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₁₁_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₁₁_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((twice₁₁_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₁₁_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(twice 5)` runs without error. -/

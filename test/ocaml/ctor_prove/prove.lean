@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let succ_opt x = ...`, with its contract. -/
-def succ_opt₅_fn : RecFun where
-  name := ⟨5, "succ_opt"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨2, "o"⟩ (.ctor ⟨1, "Some"⟩ (.var ⟨0, "x"⟩)) (.ctorCase (.var ⟨2, "o"⟩) ⟨1, "Some"⟩ ⟨3, "y"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨3, "y"⟩) (.int 1)) (.letin ⟨4, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.int 0)))
-  ρ := []
-  spec := {
+/-- The contract of `succ_opt`. -/
+def succ_opt₅_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def succ_opt₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₆ : Int), arg0 = .int x₀ ∧ res = .int result₆ ∧ ((-4611686018427387904) ≤ result₆) ∧ (result₆ ≤ 4611686018427387903) ∧ (result₆ = (x₀ + 1))
       | _, _, _, _ => False }
 
+/-- `let succ_opt x = ...`, with its contract. -/
+def succ_opt₅_fn : RecFun where
+  name := ⟨5, "succ_opt"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨2, "o"⟩ (.ctor ⟨1, "Some"⟩ (.var ⟨0, "x"⟩)) (.ctorCase (.var ⟨2, "o"⟩) ⟨1, "Some"⟩ ⟨3, "y"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨3, "y"⟩) (.int 1)) (.letin ⟨4, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.int 0)))
+  ρ := []
+  spec := succ_opt₅_spec
+
 /-- The result of `succ_opt` is an integer. -/
-theorem succ_opt₅_gives : succ_opt₅_fn.spec.Gives .int := by
+theorem succ_opt₅_gives : succ_opt₅_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [succ_opt₅_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [succ_opt₅_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `succ_opt`. If the proof fails, write one by hand. -/
 theorem succ_opt₅_body : succ_opt₅_fn.BodyOk .none [succ_opt₅_fn] := by

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let add x = ...`, with its contract. -/
-def add₃_fn : RecFun where
-  name := ⟨3, "add"⟩
-  recursive := false
-  x := ⟨1, "x"⟩
-  body := (.letin ⟨2, "_"⟩ (.assign (.var ⟨0, "total"⟩) (.binop .add (.deref (.var ⟨0, "total"⟩)) (.var ⟨1, "x"⟩))) (.deref (.var ⟨0, "total"⟩)))
-  ρ := [(⟨0, "total"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `add`. -/
+def add₃_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₁ : Int) (total₀ : Int), μ[0]? = some [.int total₀] ∧ arg0 = .int x₁ ∧ ((0 ≤ x₁) ∧ (0 ≤ total₀))
       | _, _ => False
@@ -21,11 +15,23 @@ def add₃_fn : RecFun where
       | [arg0], _, res, μ' => ∃ (x₁ : Int) (result₄ : Int) (total₀ : Int), μ'[0]? = some [.int total₀] ∧ arg0 = .int x₁ ∧ res = .int result₄ ∧ ((result₄ = total₀) ∧ (total₀ ≥ x₁))
       | _, _, _, _ => False }
 
+/-- `let add x = ...`, with its contract. -/
+def add₃_fn : RecFun where
+  name := ⟨3, "add"⟩
+  recursive := false
+  x := ⟨1, "x"⟩
+  body := (.letin ⟨2, "_"⟩ (.assign (.var ⟨0, "total"⟩) (.binop .add (.deref (.var ⟨0, "total"⟩)) (.var ⟨1, "x"⟩))) (.deref (.var ⟨0, "total"⟩)))
+  ρ := [(⟨0, "total"⟩, (.ref 0))]
+  spec := add₃_spec
+
 /-- The result of `add` is an integer. -/
-theorem add₃_gives : add₃_fn.spec.Gives .int := by
+theorem add₃_gives : add₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [add₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [add₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
 theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
@@ -46,14 +52,8 @@ theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
 theorem add₃_correct : add₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [add₃_fn]) (.cons .nil add₃_body) (by simp)
 
-/-- `let double x = ...`, with its contract. -/
-def double₆_fn : RecFun where
-  name := ⟨6, "double"⟩
-  recursive := false
-  x := ⟨5, "x"⟩
-  body := (.binop .mul (.int 2) (.var ⟨5, "x"⟩))
-  ρ := [(⟨3, "add"⟩, add₃_fn.clos), (⟨0, "total"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `double`. -/
+def double₆_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₅ : Int) (total₀ : Int), μ[0]? = some [.int total₀] ∧ arg0 = .int x₅ ∧ True
       | _, _ => False
@@ -61,11 +61,23 @@ def double₆_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₅ : Int) (result₇ : Int) (total₀ : Int), μ'[0]? = some [.int total₀] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₅ ∧ res = .int result₇ ∧ (result₇ = (2 * x₅))
       | _, _, _, _ => False }
 
+/-- `let double x = ...`, with its contract. -/
+def double₆_fn : RecFun where
+  name := ⟨6, "double"⟩
+  recursive := false
+  x := ⟨5, "x"⟩
+  body := (.binop .mul (.int 2) (.var ⟨5, "x"⟩))
+  ρ := [(⟨3, "add"⟩, add₃_fn.clos), (⟨0, "total"⟩, (.ref 0))]
+  spec := double₆_spec
+
 /-- The result of `double` is an integer. -/
-theorem double₆_gives : double₆_fn.spec.Gives .int := by
+theorem double₆_gives : double₆_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [double₆_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [double₆_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
 theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, add₃_fn] := by
@@ -95,9 +107,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "total"⟩, 0)] (fun _ => True) [(⟨6, "double"⟩, some 1), (⟨3, "add"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 3 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 4)] [(.int (.lit 3)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 5) (.tmp 3)) (.and (.appS 3 [(.tmp 4)] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 4), (.tmp 7)] [(.int (.lit 1)), (.int (.tmp 6))]) (.appS 0 [(.tmp 7)] []))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨double₆_gives, add₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((add₃_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (add₃_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → ((double₆_fn.spec.pre [(Value.int (3 : Int))] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (double₆_fn.spec.post [(Value.int (3 : Int))] (t1) (Value.int t3) (t4)) → (∀ t5 : Int, (t5 = t3) → ((add₃_fn.spec.pre [(Value.int (1 : Int))] (t4)) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (add₃_fn.spec.post [(Value.int (1 : Int))] (t4) (Value.int t6) (t7)) → True)))))))))))
+  kernel_show ((add₃_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (add₃_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → ((double₆_spec.pre [(Value.int (3 : Int))] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (double₆_spec.post [(Value.int (3 : Int))] (t1) (Value.int t3) (t4)) → (∀ t5 : Int, (t5 = t3) → ((add₃_spec.pre [(Value.int (1 : Int))] (t4)) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (add₃_spec.post [(Value.int (1 : Int))] (t4) (Value.int t6) (t7)) → True)))))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₆_fn, add₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₆_spec, add₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (add 5) in (let _ = (double 3) in (add 1)))` runs without error. -/

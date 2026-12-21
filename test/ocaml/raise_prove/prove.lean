@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let next x = ...`, with its contract. -/
-def next₃_fn : RecFun where
-  name := ⟨3, "next"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.ite (.binop .lt (.var ⟨0, "x"⟩) (.int 0)) (.raise (.ctor ⟨1, "Negative"⟩ .unit)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨0, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))
-  ρ := []
-  spec := {
+/-- The contract of `next`. -/
+def next₃_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def next₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₄ : Int), arg0 = .int x₀ ∧ res = .int result₄ ∧ ((-4611686018427387904) ≤ result₄) ∧ (result₄ ≤ 4611686018427387903) ∧ (result₄ = (x₀ + 1))
       | _, _, _, _ => False }
 
+/-- `let next x = ...`, with its contract. -/
+def next₃_fn : RecFun where
+  name := ⟨3, "next"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.ite (.binop .lt (.var ⟨0, "x"⟩) (.int 0)) (.raise (.ctor ⟨1, "Negative"⟩ .unit)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨0, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := []
+  spec := next₃_spec
+
 /-- The result of `next` is an integer. -/
-theorem next₃_gives : next₃_fn.spec.Gives .int := by
+theorem next₃_gives : next₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [next₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [next₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `next`. If the proof fails, write one by hand. -/
 theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
@@ -46,14 +52,8 @@ theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
 theorem next₃_correct : next₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [next₃_fn]) (.cons .nil next₃_body) (by simp)
 
-/-- `let guarded x = ...`, with its contract. -/
-def guarded₉_fn : RecFun where
-  name := ⟨9, "guarded"⟩
-  recursive := false
-  x := ⟨5, "x"⟩
-  body := (.tryw (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨5, "x"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) ⟨7, "%exn"⟩ (.ctorCase (.var ⟨7, "%exn"⟩) ⟨1, "Negative"⟩ ⟨8, "_"⟩ (.int 0) (.raise (.var ⟨7, "%exn"⟩))))
-  ρ := [(⟨3, "next"⟩, next₃_fn.clos)]
-  spec := {
+/-- The contract of `guarded`. -/
+def guarded₉_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ ((-4611686018427387904) ≤ x₅) ∧ (x₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₅) ∧ (x₅ < 100))
       | _, _ => False
@@ -61,11 +61,23 @@ def guarded₉_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₅ : Int) (result₁₀ : Int), arg0 = .int x₅ ∧ res = .int result₁₀ ∧ ((-4611686018427387904) ≤ result₁₀) ∧ (result₁₀ ≤ 4611686018427387903) ∧ (result₁₀ = (x₅ + 1))
       | _, _, _, _ => False }
 
+/-- `let guarded x = ...`, with its contract. -/
+def guarded₉_fn : RecFun where
+  name := ⟨9, "guarded"⟩
+  recursive := false
+  x := ⟨5, "x"⟩
+  body := (.tryw (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨5, "x"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))) ⟨7, "%exn"⟩ (.ctorCase (.var ⟨7, "%exn"⟩) ⟨1, "Negative"⟩ ⟨8, "_"⟩ (.int 0) (.raise (.var ⟨7, "%exn"⟩))))
+  ρ := [(⟨3, "next"⟩, next₃_fn.clos)]
+  spec := guarded₉_spec
+
 /-- The result of `guarded` is an integer. -/
-theorem guarded₉_gives : guarded₉_fn.spec.Gives .int := by
+theorem guarded₉_gives : guarded₉_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [guarded₉_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [guarded₉_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `guarded`. If the proof fails, write one by hand. -/
 theorem guarded₉_body : guarded₉_fn.BodyOk .none [guarded₉_fn, next₃_fn] := by
@@ -86,14 +98,8 @@ theorem guarded₉_body : guarded₉_fn.BodyOk .none [guarded₉_fn, next₃_fn]
 theorem guarded₉_correct : guarded₉_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [guarded₉_fn, next₃_fn]) (.cons (.cons .nil next₃_body) guarded₉_body) (by simp)
 
-/-- `let wrong x = ...`, with its contract. -/
-def wrong₁₃_fn : RecFun where
-  name := ⟨13, "wrong"⟩
-  recursive := false
-  x := ⟨11, "x"⟩
-  body := (.ite (.binop .lt (.var ⟨11, "x"⟩) (.int 0)) (.raise (.ctor ⟨12, "Failure"⟩ .unit)) (.var ⟨11, "x"⟩))
-  ρ := [(⟨9, "guarded"⟩, guarded₉_fn.clos), (⟨3, "next"⟩, next₃_fn.clos)]
-  spec := {
+/-- The contract of `wrong`. -/
+def wrong₁₃_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₁₁ : Int), arg0 = .int x₁₁ ∧ ((-4611686018427387904) ≤ x₁₁) ∧ (x₁₁ ≤ 4611686018427387903) ∧ (x₁₁ < 100)
       | _, _ => False
@@ -101,11 +107,23 @@ def wrong₁₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₁₁ : Int) (result₁₄ : Int), arg0 = .int x₁₁ ∧ res = .int result₁₄ ∧ ((-4611686018427387904) ≤ result₁₄) ∧ (result₁₄ ≤ 4611686018427387903) ∧ (result₁₄ = x₁₁)
       | _, _, _, _ => False }
 
+/-- `let wrong x = ...`, with its contract. -/
+def wrong₁₃_fn : RecFun where
+  name := ⟨13, "wrong"⟩
+  recursive := false
+  x := ⟨11, "x"⟩
+  body := (.ite (.binop .lt (.var ⟨11, "x"⟩) (.int 0)) (.raise (.ctor ⟨12, "Failure"⟩ .unit)) (.var ⟨11, "x"⟩))
+  ρ := [(⟨9, "guarded"⟩, guarded₉_fn.clos), (⟨3, "next"⟩, next₃_fn.clos)]
+  spec := wrong₁₃_spec
+
 /-- The result of `wrong` is an integer. -/
-theorem wrong₁₃_gives : wrong₁₃_fn.spec.Gives .int := by
+theorem wrong₁₃_gives : wrong₁₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [wrong₁₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [wrong₁₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `wrong`. If the proof fails, write one by hand. -/
 theorem wrong₁₃_body : wrong₁₃_fn.BodyOk .none [wrong₁₃_fn, guarded₉_fn, next₃_fn] := by

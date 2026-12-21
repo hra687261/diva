@@ -27,7 +27,7 @@ wrote prove.lean
 square.ml:5:5-18: `square` may not meet `ensures r >= 0`
     5 |     ensures r >= 0 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:42:12: error: omega could not prove the goal:
+prove.lean:48:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1
 where
@@ -46,12 +46,12 @@ round 1: the answer of the oracle isn't in the format: the answer is not only JS
 round 2: the oracle proposes a proof of `square₁_body`
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square₁_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₁_fn, square₁_spec, wp, BinOp.denote, List.lookup, callEnv]
   grind
 round 3: the oracle proposes a proof of `square₁_body`
   intro va μ ⟨x, hva, hpre⟩
   subst hva
-  simp [square₁_fn, wp, BinOp.denote, List.lookup, callEnv]
+  simp [square₁_fn, square₁_spec, wp, BinOp.denote, List.lookup, callEnv]
   rcases Int.le_total 0 x with h | h
   · exact Int.mul_nonneg h h
   · exact Int.mul_nonneg_of_nonpos_of_nonpos h h

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let Lib.next x = ...`, with its contract. -/
-def Lib.next₃_fn : RecFun where
-  name := ⟨3, "Lib.next"⟩
-  recursive := false
-  x := ⟨1, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨0, "Lib.total"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `Lib.next`. -/
+def Lib.next₃_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁ ∧ ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def Lib.next₃_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁ : Int) (r₄ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
       | _, _, _, _ => False }
 
+/-- `let Lib.next x = ...`, with its contract. -/
+def Lib.next₃_fn : RecFun where
+  name := ⟨3, "Lib.next"⟩
+  recursive := false
+  x := ⟨1, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.int 1)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨0, "Lib.total"⟩, (.ref 0))]
+  spec := Lib.next₃_spec
+
 /-- The result of `Lib.next` is an integer. -/
-theorem Lib.next₃_gives : Lib.next₃_fn.spec.Gives .int := by
+theorem Lib.next₃_gives : Lib.next₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [Lib.next₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [Lib.next₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `Lib.next`. If the proof fails, write one by hand. -/
 theorem Lib.next₃_body : Lib.next₃_fn.BodyOk .none [Lib.next₃_fn] := by
@@ -49,14 +55,8 @@ theorem Lib.next₃_correct : Lib.next₃_fn.Meets :=
 /-- `Lib.add`, which has no contract. -/
 def Lib.add₁₀_val : Value := .clos [] ⟨5, "x"⟩ (.letin ⟨9, "_"⟩ (.assign (.var ⟨0, "Lib.total"⟩) (.letin ⟨6, "%t2"⟩ (.app (.var ⟨3, "Lib.next"⟩) (.var ⟨5, "x"⟩)) (.letin ⟨7, "%t1"⟩ (.deref (.var ⟨0, "Lib.total"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨7, "%t1"⟩) (.var ⟨6, "%t2"⟩)) (.letin ⟨8, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))))) (.deref (.var ⟨0, "Lib.total"⟩))) [(⟨3, "Lib.next"⟩, Lib.next₃_fn.clos), (⟨0, "Lib.total"⟩, (.ref 0))]
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₁₂_fn : RecFun where
-  name := ⟨12, "twice"⟩
-  recursive := false
-  x := ⟨11, "x"⟩
-  body := (.app (.var ⟨3, "Lib.next"⟩) (.app (.var ⟨3, "Lib.next"⟩) (.var ⟨11, "x"⟩)))
-  ρ := [(⟨10, "Lib.add"⟩, Lib.add₁₀_val), (⟨3, "Lib.next"⟩, Lib.next₃_fn.clos), (⟨0, "Lib.total"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `twice`. -/
+def twice₁₂_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₁₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁₁ ∧ ((-4611686018427387904) ≤ x₁₁) ∧ (x₁₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 50))
       | _, _ => False
@@ -64,11 +64,23 @@ def twice₁₂_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁₁ : Int) (r₁₃ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₁₂_fn : RecFun where
+  name := ⟨12, "twice"⟩
+  recursive := false
+  x := ⟨11, "x"⟩
+  body := (.app (.var ⟨3, "Lib.next"⟩) (.app (.var ⟨3, "Lib.next"⟩) (.var ⟨11, "x"⟩)))
+  ρ := [(⟨10, "Lib.add"⟩, Lib.add₁₀_val), (⟨3, "Lib.next"⟩, Lib.next₃_fn.clos), (⟨0, "Lib.total"⟩, (.ref 0))]
+  spec := twice₁₂_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₁₂_gives : twice₁₂_fn.spec.Gives .int := by
+theorem twice₁₂_gives : twice₁₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₁₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₁₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₁₂_body : twice₁₂_fn.BodyOk .none [twice₁₂_fn, Lib.next₃_fn] := by
@@ -80,8 +92,8 @@ theorem twice₁₂_body : twice₁₂_fn.BodyOk .none [twice₁₂_fn, Lib.next
     (.and (.appS 3 [.init] [(.int (.var ⟨11, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨11, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, Lib.next₃_gives, trivial⟩) trivial
     (fun _ _ ⟨r₁₃, hres, w0, hc0, hf0, h⟩ => .intro x₁₁ (.intro r₁₃ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
-  kernel_show (((Lib.next₃_fn.spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.next₃_fn.spec.post [(Value.int x₁₁)] (μ) (Value.int t0) (t1)) → ((Lib.next₃_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Lib.next₃_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₁₃ : Int), (Value.int t2) = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.next₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  kernel_show (((Lib.next₃_spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.next₃_spec.post [(Value.int x₁₁)] (μ) (Value.int t0) (t1)) → ((Lib.next₃_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Lib.next₃_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₁₃ : Int), (Value.int t2) = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.next₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -98,9 +110,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "Lib.total"⟩, 0)] (fun _ => True) [(⟨12, "twice"⟩, some 1), (⟨3, "Lib.next"⟩, none)] [.int, .value] [] []
     (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 2)] [(.int (.lit 4)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 3) (.tmp 1)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 5)) (.le (.tmp 5) (.lit 4611686018427387903))) (.forallInt (.eq (.tmp 6) (.tmp 5)) (.appS 0 [(.tmp 2)] []))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨twice₁₂_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((twice₁₂_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (twice₁₂_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t1) (t2)) → (∀ t3 : Int, (t3 = t1) → ((Value.isInt t0 = true) ∧ (∀ t4 : Int, (t0 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-4611686018427387904 : Int) ≤ t5) ∧ (t5 ≤ (4611686018427387903 : Int))) ∧ (∀ t6 : Int, (t6 = t5) → True)))))))))))
+  kernel_show ((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((twice₁₂_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (twice₁₂_spec.post [(Value.int (4 : Int))] (μ) (Value.int t1) (t2)) → (∀ t3 : Int, (t3 = t1) → ((Value.isInt t0 = true) ∧ (∀ t4 : Int, (t0 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-4611686018427387904 : Int) ≤ t5) ∧ (t5 ≤ (4611686018427387903 : Int))) ∧ (∀ t6 : Int, (t6 = t5) → True)))))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())` runs without error. -/

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let f x = ...`, with its contract. -/
-def f₉_fn : RecFun where
-  name := ⟨9, "f"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨1, "a0"⟩ (.ite (.binop .lt (.var ⟨0, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨0, "x"⟩)) (.var ⟨0, "x"⟩)) (.letin ⟨2, "a1"⟩ (.ite (.binop .lt (.var ⟨1, "a0"⟩) (.int 10)) (.binop .add (.var ⟨1, "a0"⟩) (.int 1)) (.var ⟨1, "a0"⟩)) (.letin ⟨3, "a2"⟩ (.ite (.binop .lt (.var ⟨2, "a1"⟩) (.int 20)) (.binop .add (.var ⟨2, "a1"⟩) (.int 1)) (.var ⟨2, "a1"⟩)) (.letin ⟨4, "a3"⟩ (.ite (.binop .lt (.var ⟨3, "a2"⟩) (.int 30)) (.binop .add (.var ⟨3, "a2"⟩) (.int 1)) (.var ⟨3, "a2"⟩)) (.letin ⟨5, "a4"⟩ (.ite (.binop .lt (.var ⟨4, "a3"⟩) (.int 40)) (.binop .add (.var ⟨4, "a3"⟩) (.int 1)) (.var ⟨4, "a3"⟩)) (.letin ⟨6, "a5"⟩ (.ite (.binop .lt (.var ⟨5, "a4"⟩) (.int 50)) (.binop .add (.var ⟨5, "a4"⟩) (.int 1)) (.var ⟨5, "a4"⟩)) (.letin ⟨7, "a6"⟩ (.ite (.binop .lt (.var ⟨6, "a5"⟩) (.int 60)) (.binop .add (.var ⟨6, "a5"⟩) (.int 1)) (.var ⟨6, "a5"⟩)) (.letin ⟨8, "a7"⟩ (.ite (.binop .lt (.var ⟨7, "a6"⟩) (.int 70)) (.binop .add (.var ⟨7, "a6"⟩) (.int 1)) (.var ⟨7, "a6"⟩)) (.var ⟨8, "a7"⟩)))))))))
-  ρ := []
-  spec := {
+/-- The contract of `f`. -/
+def f₉_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ True
       | _, _ => False
@@ -21,11 +15,23 @@ def f₉_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₁₀ : Int), arg0 = .int x₀ ∧ res = .int r₁₀ ∧ (r₁₀ ≥ 0)
       | _, _, _, _ => False }
 
+/-- `let f x = ...`, with its contract. -/
+def f₉_fn : RecFun where
+  name := ⟨9, "f"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨1, "a0"⟩ (.ite (.binop .lt (.var ⟨0, "x"⟩) (.int 0)) (.binop .sub (.int 0) (.var ⟨0, "x"⟩)) (.var ⟨0, "x"⟩)) (.letin ⟨2, "a1"⟩ (.ite (.binop .lt (.var ⟨1, "a0"⟩) (.int 10)) (.binop .add (.var ⟨1, "a0"⟩) (.int 1)) (.var ⟨1, "a0"⟩)) (.letin ⟨3, "a2"⟩ (.ite (.binop .lt (.var ⟨2, "a1"⟩) (.int 20)) (.binop .add (.var ⟨2, "a1"⟩) (.int 1)) (.var ⟨2, "a1"⟩)) (.letin ⟨4, "a3"⟩ (.ite (.binop .lt (.var ⟨3, "a2"⟩) (.int 30)) (.binop .add (.var ⟨3, "a2"⟩) (.int 1)) (.var ⟨3, "a2"⟩)) (.letin ⟨5, "a4"⟩ (.ite (.binop .lt (.var ⟨4, "a3"⟩) (.int 40)) (.binop .add (.var ⟨4, "a3"⟩) (.int 1)) (.var ⟨4, "a3"⟩)) (.letin ⟨6, "a5"⟩ (.ite (.binop .lt (.var ⟨5, "a4"⟩) (.int 50)) (.binop .add (.var ⟨5, "a4"⟩) (.int 1)) (.var ⟨5, "a4"⟩)) (.letin ⟨7, "a6"⟩ (.ite (.binop .lt (.var ⟨6, "a5"⟩) (.int 60)) (.binop .add (.var ⟨6, "a5"⟩) (.int 1)) (.var ⟨6, "a5"⟩)) (.letin ⟨8, "a7"⟩ (.ite (.binop .lt (.var ⟨7, "a6"⟩) (.int 70)) (.binop .add (.var ⟨7, "a6"⟩) (.int 1)) (.var ⟨7, "a6"⟩)) (.var ⟨8, "a7"⟩)))))))))
+  ρ := []
+  spec := f₉_spec
+
 /-- The result of `f` is an integer. -/
-theorem f₉_gives : f₉_fn.spec.Gives .int := by
+theorem f₉_gives : f₉_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [f₉_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [f₉_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f₉_body : f₉_fn.BodyOk .none [f₉_fn] := by
@@ -53,8 +59,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨9, "f"⟩, some 1)] [.int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨f₉_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((f₉_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₉_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₉_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((f₉_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₉_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₉_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(f 5)` runs without error. -/

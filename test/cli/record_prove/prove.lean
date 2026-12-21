@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let sum a = ...`, with its contract. -/
-def sum₂_fn : RecFun where
-  name := ⟨2, "sum"⟩
-  recursive := false
-  x := ⟨0, "a"⟩
-  body := (.letin ⟨1, "p"⟩ (.record [(.var ⟨0, "a"⟩), (.int 2)]) (.binop .add (.field (.var ⟨1, "p"⟩) 0) (.field (.var ⟨1, "p"⟩) 1)))
-  ρ := []
-  spec := {
+/-- The contract of `sum`. -/
+def sum₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ True
       | _, _ => False
@@ -21,11 +15,23 @@ def sum₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₀ : Int) (result₃ : Int), arg0 = .int a₀ ∧ res = .int result₃ ∧ (result₃ = (a₀ + 2))
       | _, _, _, _ => False }
 
+/-- `let sum a = ...`, with its contract. -/
+def sum₂_fn : RecFun where
+  name := ⟨2, "sum"⟩
+  recursive := false
+  x := ⟨0, "a"⟩
+  body := (.letin ⟨1, "p"⟩ (.record [(.var ⟨0, "a"⟩), (.int 2)]) (.binop .add (.field (.var ⟨1, "p"⟩) 0) (.field (.var ⟨1, "p"⟩) 1)))
+  ρ := []
+  spec := sum₂_spec
+
 /-- The result of `sum` is an integer. -/
-theorem sum₂_gives : sum₂_fn.spec.Gives .int := by
+theorem sum₂_gives : sum₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [sum₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [sum₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₂_body : sum₂_fn.BodyOk .none [sum₂_fn] := by
@@ -46,14 +52,8 @@ theorem sum₂_body : sum₂_fn.BodyOk .none [sum₂_fn] := by
 theorem sum₂_correct : sum₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum₂_fn]) (.cons .nil sum₂_body) (by simp)
 
-/-- `let bump a = ...`, with its contract. -/
-def bump₇_fn : RecFun where
-  name := ⟨7, "bump"⟩
-  recursive := false
-  x := ⟨4, "a"⟩
-  body := (.letin ⟨5, "q"⟩ (.record [(.var ⟨4, "a"⟩), (.int 1)]) (.letin ⟨6, "q"⟩ (.setField (.var ⟨5, "q"⟩) 0 (.binop .add (.field (.var ⟨5, "q"⟩) 0) (.field (.var ⟨5, "q"⟩) 1))) (.field (.var ⟨6, "q"⟩) 0)))
-  ρ := [(⟨2, "sum"⟩, sum₂_fn.clos)]
-  spec := {
+/-- The contract of `bump`. -/
+def bump₇_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₄ : Int), arg0 = .int a₄ ∧ True
       | _, _ => False
@@ -61,11 +61,23 @@ def bump₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₄ : Int) (result₈ : Int), arg0 = .int a₄ ∧ res = .int result₈ ∧ (result₈ = (a₄ + 1))
       | _, _, _, _ => False }
 
+/-- `let bump a = ...`, with its contract. -/
+def bump₇_fn : RecFun where
+  name := ⟨7, "bump"⟩
+  recursive := false
+  x := ⟨4, "a"⟩
+  body := (.letin ⟨5, "q"⟩ (.record [(.var ⟨4, "a"⟩), (.int 1)]) (.letin ⟨6, "q"⟩ (.setField (.var ⟨5, "q"⟩) 0 (.binop .add (.field (.var ⟨5, "q"⟩) 0) (.field (.var ⟨5, "q"⟩) 1))) (.field (.var ⟨6, "q"⟩) 0)))
+  ρ := [(⟨2, "sum"⟩, sum₂_fn.clos)]
+  spec := bump₇_spec
+
 /-- The result of `bump` is an integer. -/
-theorem bump₇_gives : bump₇_fn.spec.Gives .int := by
+theorem bump₇_gives : bump₇_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [bump₇_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [bump₇_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `bump`. If the proof fails, write one by hand. -/
 theorem bump₇_body : bump₇_fn.BodyOk .none [bump₇_fn, sum₂_fn] := by
@@ -86,14 +98,8 @@ theorem bump₇_body : bump₇_fn.BodyOk .none [bump₇_fn, sum₂_fn] := by
 theorem bump₇_correct : bump₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [bump₇_fn, sum₂_fn]) (.cons (.cons .nil sum₂_body) bump₇_body) (by simp)
 
-/-- `let wrong a = ...`, with its contract. -/
-def wrong₁₁_fn : RecFun where
-  name := ⟨11, "wrong"⟩
-  recursive := false
-  x := ⟨9, "a"⟩
-  body := (.letin ⟨10, "p"⟩ (.record [(.var ⟨9, "a"⟩), (.var ⟨9, "a"⟩)]) (.field (.var ⟨10, "p"⟩) 2))
-  ρ := [(⟨7, "bump"⟩, bump₇_fn.clos), (⟨2, "sum"⟩, sum₂_fn.clos)]
-  spec := {
+/-- The contract of `wrong`. -/
+def wrong₁₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (a₉ : Int), arg0 = .int a₉ ∧ True
       | _, _ => False
@@ -101,11 +107,23 @@ def wrong₁₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₉ : Int) (result₁₂ : Int), arg0 = .int a₉ ∧ res = .int result₁₂ ∧ (result₁₂ = a₉)
       | _, _, _, _ => False }
 
+/-- `let wrong a = ...`, with its contract. -/
+def wrong₁₁_fn : RecFun where
+  name := ⟨11, "wrong"⟩
+  recursive := false
+  x := ⟨9, "a"⟩
+  body := (.letin ⟨10, "p"⟩ (.record [(.var ⟨9, "a"⟩), (.var ⟨9, "a"⟩)]) (.field (.var ⟨10, "p"⟩) 2))
+  ρ := [(⟨7, "bump"⟩, bump₇_fn.clos), (⟨2, "sum"⟩, sum₂_fn.clos)]
+  spec := wrong₁₁_spec
+
 /-- The result of `wrong` is an integer. -/
-theorem wrong₁₁_gives : wrong₁₁_fn.spec.Gives .int := by
+theorem wrong₁₁_gives : wrong₁₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [wrong₁₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [wrong₁₁_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `wrong`. If the proof fails, write one by hand. -/
 theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_fn, sum₂_fn] := by
@@ -133,8 +151,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, some 1), (⟨2, "sum"⟩, some 1)] [.value, .int, .int] [] []
     (.and (.appS 5 [.init] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, bump₇_gives, sum₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((sum₂_fn.spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₂_fn.spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((bump₇_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₇_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₇_fn, sum₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((sum₂_spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₂_spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((bump₇_spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₇_spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₇_spec, sum₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((sum 1) + (bump 2))` runs without error. -/

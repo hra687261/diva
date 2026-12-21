@@ -198,10 +198,10 @@ where
 /-- The Lean names that bind the name `x` of the kind `k`. -/
 def binder (k : Kind) (x : Var) : String := " ".intercalate (kindBinders (leanName x) k)
 
-/-- `a` is the value of the name `x` of the kind `k`. -/
-def isValue (k : Kind) (a : String) (x : Var) : String := match k with
-  | .list e => s!"{a} = {leanName x} ∧ {listFacts (leanName x) e}"
-  | k => s!"{a} = {kindValue (leanName x) k}"
+/-- `a` is the value of the name `x` of the kind `k`, as a list of facts. -/
+def isValue (k : Kind) (a : String) (x : Var) : List String := match k with
+  | .list e => [s!"{a} = {leanName x}", listFacts (leanName x) e]
+  | k => [s!"{a} = {kindValue (leanName x) k}"]
 
 /-- The names `arg0`, `arg1`, ... of the arguments, one for each name of `xs`. -/
 def argNames (xs : List Var) : List String :=
@@ -442,7 +442,7 @@ def StSpec.check (c : StSpec) (gs : List Global) : Except String Unit := do
 structure StSpec.Parts where
   kinds : Var → Kind
   exists_ : List Var → List String → String
-  isArg : List ValRef → String
+  isArg : List ValRef → List String
   facts : List Var → List String
   xs' : List Var
 
@@ -461,22 +461,6 @@ def resKindTerm : Vc.ResKind → String
 def StSpec.resKind (c : StSpec) : Vc.ResKind :=
   if c.unitResult then .value else resKindOf (c.sp.kindOf [] c.sp.result)
 
-/-- The lemma `f_gives`: the result of the function of `c` is an integer or a boolean, as its
-    `post` says. Empty for another result. -/
-def givesLemma (c : StSpec) : String :=
-  let n := declName c.f
-  let (k, what) := match c.resKind with
-    | .int => (".int", "an integer")
-    | .bool => (".bool", "a boolean")
-    | .value => ("", "")
-  if k.isEmpty then "" else s!"
-/-- The result of `{c.f}` is {what}. -/
-theorem {n}_gives : {n}_fn.spec.Gives {k} := by
-  intro vs μ v μ' h
-  simp only [{n}_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
-"
-
 /-- The parts of the contract `c`. -/
 def StSpec.parts (c : StSpec) : StSpec.Parts :=
   let kinds := c.sp.kindOf
@@ -486,8 +470,8 @@ def StSpec.parts (c : StSpec) : StSpec.Parts :=
     let body := " ∧ ".intercalate (parts.filter (!·.isEmpty))
     if ys.isEmpty then body else s!"∃ {" ".intercalate (ys.map binder)}, {body}"
   -- a function without parameters (`f(void)` in C) has the parameter `_`, and gets `()`
-  let isArg (args : List ValRef) := " ∧ ".intercalate ((args.zip c.xs).map fun (a, x) =>
-    if x.anonymous then s!"{a.print} = .unit" else isValue (kinds x) a.print x)
+  let isArg (args : List ValRef) := (args.zip c.xs).flatMap fun (a, x) =>
+    if x.anonymous then [s!"{a.print} = .unit"] else isValue (kinds x) a.print x
   -- what the types of the records say about their fields
   let facts (xs : List Var) : List String := xs.flatMap fun x => recordFacts (leanName x) (kinds x)
   { kinds, exists_, isArg, facts, xs' := c.xs.filter (!·.anonymous) }
@@ -498,7 +482,13 @@ def StSpec.printPre (c : StSpec) (gs : List Global) (args : List ValRef) (μ : S
   let p := c.parts
   let (cells, gtypes) := globalCells gs μ
   p.exists_ (p.xs' ++ gs.map (·.var))
-    (cells ++ [p.isArg args] ++ p.facts p.xs' ++ [conj p.kinds (gtypes ++ c.sp.requiresTerms)])
+    (cells ++ p.isArg args ++ p.facts p.xs' ++ [conj p.kinds (gtypes ++ c.sp.requiresTerms)])
+
+/-- The facts of `post` of `c` before the one on the result: the global variables in the
+    store `μ'`, those that keep their values from `μ`, and the arguments. -/
+def StSpec.postBefore (c : StSpec) (gs : List Global) (args : List ValRef) (μ μ' : StoreRef) :
+    List String :=
+  (globalCells gs μ').1 ++ frame gs c.writes μ μ' ++ c.parts.isArg args
 
 /-- The result of `c` is named: `c` doesn't give `()`, or its `ensures` name the result. -/
 def StSpec.resNamed (c : StSpec) : Bool :=
@@ -509,14 +499,43 @@ def StSpec.resNamed (c : StSpec) : Bool :=
 def StSpec.printPost (c : StSpec) (gs : List Global) (args : List ValRef) (μ : StoreRef)
     (res : ValRef) (μ' : StoreRef) : String :=
   let p := c.parts
-  let (cells, gtypes) := globalCells gs μ'
-  let fr := frame gs c.writes μ μ'
-  let ensures := conj p.kinds (gtypes ++ c.sp.ensuresTerms)
+  let ensures := conj p.kinds ((globalCells gs μ').2 ++ c.sp.ensuresTerms)
+  let before := c.postBefore gs args μ μ'
   if c.resNamed then
     p.exists_ (p.xs' ++ [c.sp.result] ++ gs.map (·.var))
-      (cells ++ fr ++ [p.isArg args, isValue (p.kinds c.sp.result) res.print c.sp.result] ++
+      (before ++ isValue (p.kinds c.sp.result) res.print c.sp.result ++
         p.facts (p.xs' ++ [c.sp.result]) ++ [ensures])
-  else p.exists_ (p.xs' ++ gs.map (·.var)) (cells ++ fr ++ [p.isArg args] ++ p.facts p.xs' ++ [ensures])
+  else p.exists_ (p.xs' ++ gs.map (·.var)) (before ++ p.facts p.xs' ++ [ensures])
+
+/-- The pattern of `obtain` that gives `r` and `hr : res = .int r` from `post` of `c`, with
+    `_` for each name and fact that `printPost` puts before them. -/
+def StSpec.givesPattern (c : StSpec) (gs : List Global) : String :=
+  let p := c.parts
+  let names (ys : List Var) : Nat := (ys.flatMap fun y => kindNames (leanName y) (p.kinds y)).length
+  let args := (List.range c.xs.length).map ValRef.arg
+  let skip (n : Nat) : List String := List.replicate n "_"
+  let before := (c.postBefore gs args .before .after).filter (!·.isEmpty)
+  s!"⟨{", ".intercalate (skip (names p.xs') ++ ["r"] ++ skip (names (gs.map (·.var))) ++
+    skip before.length ++ ["hr", "_"])}⟩"
+
+/-- The lemma `f_gives`: the result of the function of `c` is an integer or a boolean, as its
+    `post` says. Empty for another result. -/
+def givesLemma (c : StSpec) (gs : List Global) : String :=
+  let n := declName c.f
+  let (k, what) := match c.resKind with
+    | .int => (".int", "an integer")
+    | .bool => (".bool", "a boolean")
+    | .value => ("", "")
+  if k.isEmpty then "" else s!"
+/-- The result of `{c.f}` is {what}. -/
+theorem {n}_gives : {n}_spec.Gives {k} := by
+  intro vs μ v μ' h
+  simp only [{n}_spec] at h
+  split at h
+  · obtain {c.givesPattern gs} := h
+    exact ⟨r, hr⟩
+  · exact h.elim
+"
 
 /-- The contract `sp` of `f`, with parameters `xs`, as a Lean `FunSpec`. The arguments are
     `arg0`, `arg1`, ... and the result `res`. With global variables `gs`, `pre` and `post`
@@ -611,7 +630,7 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let { requires, outerPre, outerPost, named } := loopParts lps sp inv unitResult gvars
   let binder (x : Var) : String := binder (kinds x) x
   -- `a` is the value of the name `x`
-  let isValue (a : String) (x : Var) : String := isValue (kinds x) a x
+  let isValue (a : String) (x : Var) : List String := isValue (kinds x) a x
   -- the value of the name `x` in `ρ`
   let inEnv (x : Var) : String := match kinds x with
     | .list e => s!"ρ.lookup {Cert.var x} = some {leanName x} ∧ {listFacts (leanName x) e}"
@@ -624,8 +643,8 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
     if xs.isEmpty then body else s!"∃ {" ".intercalate (xs.map binder)}, {body}"
   -- `pre`: a loop that changes no local has the parameter `_`, and gets `()`
   let args := argNames lps
-  let isArg := (args.zip lps).map fun (a, x) =>
-    if x.anonymous then s!"{a} = .unit" else isValue a x
+  let isArg := (args.zip lps).flatMap fun (a, x) =>
+    if x.anonymous then [s!"{a} = .unit"] else isValue a x
   let pre := exists_ (lps.filter (!·.anonymous) ++ outerPre ++ gvars)
     (cellsPre ++ isArg ++ outerPre.map inEnv ++ facts (lps ++ outerPre) ++
       [conj kinds (requires ++ inv ++ gtypes)])
@@ -635,7 +654,7 @@ def loopSpec (lps : List Var) (sp : Spec) (inv : List Term) (unitResult : Bool)
   let μpost := if fr.isEmpty then "_" else "μ"
   let post := if named then
       s!"fun _ {μpost} res {μ'} => {exists_ (outerPost ++ [sp.result] ++ gvars)
-        (cellsPost ++ fr ++ outerPost.map inEnv ++ [isValue "res" sp.result] ++
+        (cellsPost ++ fr ++ outerPost.map inEnv ++ isValue "res" sp.result ++
           facts (outerPost ++ [sp.result]) ++ [conj kinds (gtypes ++ sp.ensuresTerms)])}"
     else s!"fun _ {μpost} _ {μ'} => {exists_ (outerPost ++ gvars)
       (cellsPost ++ fr ++ outerPost.map inEnv ++ facts outerPost ++
@@ -843,14 +862,17 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
     says that `{fn.f}` doesn't fail on integers"
     else if fn.inferred then "with the contract that the analysis infers (`diva hints`)"
     else "with its contract"
-  return s!"/-- `{kw} {fn.f} {" ".intercalate (xs.map (·.name))} = ...`, {what}. -/
+  return s!"/-- The contract of `{fn.f}`. -/
+def {fn.n}_spec : FunSpec := {spec}
+
+/-- `{kw} {fn.f} {" ".intercalate (xs.map (·.name))} = ...`, {what}. -/
 def {fn.n}_fn : RecFun where
   name := {Cert.var fn.f}
   recursive := {fn.recursive}
   x := {Cert.var fn.x}{restField}
   body := {Cert.expr inner}
   ρ := {env}
-  spec := {spec}{groupField}
+  spec := {fn.n}_spec{groupField}
 "
 
 /-! ## Proofs by `vc`
@@ -1044,7 +1066,7 @@ def callPost (xs : List Var) (sp : Spec) (sub : Var → Option String := fun _ =
   withRecords xs sp.kindOf sub [] (conj sp.kindOf sp.ensuresTerms sub)
 
 /-- `f_ispec`, the contract of the function `f` (`g`), as a `Vc.IntSpec`, and `f_link`, which
-    says that it says what `f_fn.spec` says. -/
+    says that it says what `f_spec` says. -/
 def intSpecDef (f : Var) (g : IntFn) : String :=
   let (xs, sp) := (g.xs, g.sp)
   let fn := declName f
@@ -1117,7 +1139,7 @@ def {fn}_ispec : Vc.IntSpec where
     | _ => False{resField}
 
 /-- `{fn}_ispec` says what the contract of `{f}` says. -/
-theorem {fn}_link : {fn}_ispec.Link {fn}_fn.spec := by
+theorem {fn}_link : {fn}_ispec.Link {fn}_spec := by
   constructor
   · intro vs _ h
     simp only [{fn}_ispec] at h
@@ -1462,9 +1484,9 @@ def givesOk (fs : List (Var × Option Nat)) (vals : List Vc.ResKind) : String :=
   "(by exact ⟨" ++ ", ".intercalate (((fs.zip vals).map fun ((g, _), k) =>
     if k == .value then "trivial" else s!"{declName g}_gives") ++ ["trivial"]) ++ "⟩)"
 
-/-- The definitions `f_fn` of the functions of `fs` that the formula calls, for `simp`. -/
-def calleeFns (fs : List (Var × Option Nat)) : String :=
-  String.join (fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_fn")
+/-- The contracts `f_spec` of the functions of `fs` that the formula calls, for `simp`. -/
+def calleeSpecs (fs : List (Var × Option Nat)) : String :=
+  String.join (fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_spec")
 
 /-- The lemmas that match a contract with its arguments and its result, for `simp`: the
     equations `.int x = .int t` give `x`, and the facts of the lists are computed. -/
@@ -1474,7 +1496,7 @@ def contractSimps : String :=
 
 /-- The predicate `j + 1` of `spreds` on the stores `ss` and the values `vs`: the precondition
     (`j` even) or the postcondition (`j` odd) of the function `fns[j / 2]`, then of the loops
-    `loops`. The contract of a function is `f_fn.spec` itself. -/
+    `loops`. The contract of a function is `f_spec` itself. -/
 def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm)
     (vs : List Formula.VTerm) (loops : List LoopInt := []) : Option String := do
   if fns.length ≤ j / 2 then
@@ -1485,7 +1507,7 @@ def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm
   let g ← fns[j / 2]?
   let _ ← st.stSpecs.lookup g
   let args (vs : List Formula.VTerm) := "[" ++ ", ".intercalate (vs.map formulaVTerm) ++ "]"
-  let spec := s!"{declName g}_fn.spec"
+  let spec := s!"{declName g}_spec"
   if j % 2 == 0 then
     let [μ] := ss | none
     some s!"({spec}.pre {args vs} ({formulaSTerm μ}))"
@@ -1655,7 +1677,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
       if !store then s!"(by exact ⟨{specsOk}⟩)" else givesOk fs vals} {localsOk loops}
     {if void || resBound then "(fun _ _" else s!"(fun {r} _"} {hPost} => {hK})
   kernel_show ({lets}{goal}){cases}
-  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}{if store then calleeFns fs ++ contractSimps else ""}] at {" ".intercalate ("hpre" :: hrs)} ⊢
+  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}{if store then calleeSpecs fs ++ contractSimps else ""}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
 /-- The proof of `topi_wp` by `Vc.vc_top`, the definitions that it needs before the theorem
@@ -1739,7 +1761,7 @@ def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : 
     {formulaExpr f}
     (by decide +kernel) rfl rfl rfl rfl {namesOk} {givesOk fs vals} {localsOk loops} (fun _ _ _ => trivial)
   kernel_show {goal}{subst}
-  try simp only [{typePreds}{loopStSimps st.contracts loops}{calleeFns fs}{contractSimps}]
+  try simp only [{typePreds}{loopStSimps st.contracts loops}{calleeSpecs fs}{contractSimps}]
   all_goals split_omega", [])
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
@@ -1940,7 +1962,7 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
       { f := fn.f, xs, sp, unitResult := givesUnit inner, writes := writes st.fnWrites fn.body }
     let (stSpecs, gives) :=
       match c.check st.globals with
-      | .ok () => ((fn.f, c) :: st.stSpecs, givesLemma c)
+      | .ok () => ((fn.f, c) :: st.stSpecs, givesLemma c st.globals)
       | .error _ => (st.stSpecs, "")
     return ({ st with out := st.out.push (text ++ gives), ints, stSpecs },
       some s!"{n}_fn.clos", some fn)

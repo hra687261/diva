@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₂_fn : RecFun where
-  name := ⟨2, "twice"⟩
-  recursive := false
-  x := ⟨0, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `twice`. -/
+def twice₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
       | _, _ => False
@@ -21,11 +15,23 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₃» : Int), arg0 = .int x₀ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₂_fn : RecFun where
+  name := ⟨2, "twice"⟩
+  recursive := false
+  x := ⟨0, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "x"⟩) (.int 2)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := twice₂_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+theorem twice₂_gives : twice₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
@@ -46,6 +52,15 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
 theorem twice₂_correct : twice₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice₂_fn]) (.cons .nil twice₂_body) (by simp)
 
+/-- The contract of `max`. -/
+def max₆_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) («%result₇» : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100)
+      | _, _, _, _ => False }
+
 /-- `let max a b = ...`, with its contract. -/
 def max₆_fn : RecFun where
   name := ⟨6, "max"⟩
@@ -54,19 +69,16 @@ def max₆_fn : RecFun where
   rest := [⟨5, "b"⟩]
   body := (.ite (.binop .gt (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩)) (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))
   ρ := [(⟨2, "twice"⟩, twice₂_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) («%result₇» : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100)
-      | _, _, _, _ => False }
+  spec := max₆_spec
 
 /-- The result of `max` is an integer. -/
-theorem max₆_gives : max₆_fn.spec.Gives .int := by
+theorem max₆_gives : max₆_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [max₆_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [max₆_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
@@ -87,14 +99,8 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
 theorem max₆_correct : max₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₆_fn, twice₂_fn]) (.cons (.cons .nil twice₂_body) max₆_body) (by simp)
 
-/-- `let rec sum n = ...`, with its contract. -/
-def sum₈_fn : RecFun where
-  name := ⟨8, "sum"⟩
-  recursive := true
-  x := ⟨9, "n"⟩
-  body := (.ite (.binop .eq (.var ⟨9, "n"⟩) (.int 0)) (.int 0) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨9, "n"⟩) (.app (.var ⟨8, "sum"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨9, "n"⟩) (.int 1)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
-  ρ := [(⟨6, "max"⟩, max₆_fn.clos), (⟨2, "twice"⟩, twice₂_fn.clos)]
-  spec := {
+/-- The contract of `sum`. -/
+def sum₈_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₉ : Int), arg0 = .int n₉ ∧ (isSInt32 n₉) ∧ ((0 ≤ n₉) ∧ (n₉ ≤ 1000))
       | _, _ => False
@@ -102,11 +108,23 @@ def sum₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₉ : Int) («%result₁₂» : Int), arg0 = .int n₉ ∧ res = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉)))
       | _, _, _, _ => False }
 
+/-- `let rec sum n = ...`, with its contract. -/
+def sum₈_fn : RecFun where
+  name := ⟨8, "sum"⟩
+  recursive := true
+  x := ⟨9, "n"⟩
+  body := (.ite (.binop .eq (.var ⟨9, "n"⟩) (.int 0)) (.int 0) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨9, "n"⟩) (.app (.var ⟨8, "sum"⟩) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨9, "n"⟩) (.int 1)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
+  ρ := [(⟨6, "max"⟩, max₆_fn.clos), (⟨2, "twice"⟩, twice₂_fn.clos)]
+  spec := sum₈_spec
+
 /-- The result of `sum` is an integer. -/
-theorem sum₈_gives : sum₈_fn.spec.Gives .int := by
+theorem sum₈_gives : sum₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [sum₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [sum₈_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn, max₆_fn, twice₂_fn] := by
@@ -118,8 +136,8 @@ theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn, max₆_fn, twice₂_fn]
     (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨9, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.var ⟨9, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forallInt (.and (.imp (.eq (.var ⟨9, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forallStore (.and (.imp (.eq (.var ⟨9, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₈_gives, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₁₂», hres, h⟩ => .intro n₉ (.intro «%result₁₂» (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₉ = (0 : Int))) → (t0 = (n₉ - (1 : Int)))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₉ = (0 : Int))) → (t3 = (n₉ + t1))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₉ = (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₉ = (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₉ = (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₉ = (0 : Int))) → (t5 = t2))) → (∃ («%result₁₂» : Int), (Value.int t4) = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₉ = (0 : Int))) → (t0 = (n₉ - (1 : Int)))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₉ = (0 : Int))) → (sum₈_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₉ = (0 : Int))) → (sum₈_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₉ = (0 : Int))) → (t3 = (n₉ + t1))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₉ = (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₉ = (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₉ = (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₉ = (0 : Int))) → (t5 = t2))) → (∃ («%result₁₂» : Int), (Value.int t4) = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -134,8 +152,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "sum"⟩, some 1), (⟨6, "max"⟩, some 2), (⟨2, "twice"⟩, some 1)] [.int, .int, .int] [] []
     (.and (.appS 5 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 1 [(.tmp 3)] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 3), (.tmp 6)] [(.int (.lit 3)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₈_gives, max₆_gives, twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₂_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₆_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₆_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((sum₈_fn.spec.pre [(Value.int (3 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (sum₈_fn.spec.post [(Value.int (3 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, max₆_fn, twice₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((twice₂_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₆_spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₆_spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((sum₈_spec.pre [(Value.int (3 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (sum₈_spec.post [(Value.int (3 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_spec, max₆_spec, twice₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (sum 3)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

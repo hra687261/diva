@@ -47,14 +47,8 @@ def loopContracts : Contracts := fun f => match f.id with
       post := fun _ _ res _ => ∃ (result : Int), res = .int result ∧ True }
   | _ => none
 
-/-- `let count n = ...`, with its contract. -/
-def count₈_fn : RecFun where
-  name := ⟨8, "count"⟩
-  recursive := false
-  x := ⟨0, "n"⟩
-  body := (.letin ⟨1, "i"⟩ (.int 0) (.letrec ⟨4, "%loop"⟩ ⟨5, "i"⟩ (.ite (.binop .lt (.var ⟨5, "i"⟩) (.var ⟨0, "n"⟩)) (.letin ⟨7, "i"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨5, "i"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨7, "i"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "i"⟩ (.var ⟨5, "i"⟩) (.var ⟨2, "i"⟩)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨1, "i"⟩))))
-  ρ := []
-  spec := {
+/-- The contract of `count`. -/
+def count₈_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₀ : Int), arg0 = .int n₀ ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
       | _, _ => False
@@ -62,11 +56,23 @@ def count₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) («%result₉» : Int), arg0 = .int n₀ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉») ∧ («%result₉» = n₀)
       | _, _, _, _ => False }
 
+/-- `let count n = ...`, with its contract. -/
+def count₈_fn : RecFun where
+  name := ⟨8, "count"⟩
+  recursive := false
+  x := ⟨0, "n"⟩
+  body := (.letin ⟨1, "i"⟩ (.int 0) (.letrec ⟨4, "%loop"⟩ ⟨5, "i"⟩ (.ite (.binop .lt (.var ⟨5, "i"⟩) (.var ⟨0, "n"⟩)) (.letin ⟨7, "i"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨5, "i"⟩) (.int 1)) (.letin ⟨6, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨7, "i"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨2, "i"⟩ (.var ⟨5, "i"⟩) (.var ⟨2, "i"⟩)))) (.app (.var ⟨4, "%loop"⟩) (.var ⟨1, "i"⟩))))
+  ρ := []
+  spec := count₈_spec
+
 /-- The result of `count` is an integer. -/
-theorem count₈_gives : count₈_fn.spec.Gives .int := by
+theorem count₈_gives : count₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [count₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [count₈_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `count`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -110,14 +116,8 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
 theorem count₈_correct : count₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [count₈_fn]) (.cons .nil count₈_body) (by simp)
 
-/-- `let twice n = ...`, with its contract. -/
-def twice₂₁_fn : RecFun where
-  name := ⟨21, "twice"⟩
-  recursive := false
-  x := ⟨10, "n"⟩
-  body := (.letin ⟨11, "s"⟩ (.int 0) (.letin ⟨14, "%start"⟩ (.int 0) (.letin ⟨15, "%end"⟩ (.var ⟨10, "n"⟩) (.letrec ⟨16, "%loop"⟩ ⟨17, "i"⟩ (.lam ⟨18, "s"⟩ (.ite (.binop .lt (.var ⟨17, "i"⟩) (.var ⟨15, "%end"⟩)) (.letin ⟨20, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨18, "s"⟩) (.int 2)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨16, "%loop"⟩) (.binop .add (.var ⟨17, "i"⟩) (.int 1))) (.var ⟨20, "s"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨12, "s"⟩ (.var ⟨18, "s"⟩) (.var ⟨12, "s"⟩))))) (.app (.app (.var ⟨16, "%loop"⟩) (.var ⟨14, "%start"⟩)) (.var ⟨11, "s"⟩))))))
-  ρ := [(⟨8, "count"⟩, count₈_fn.clos)]
-  spec := {
+/-- The contract of `twice`. -/
+def twice₂₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₁₀ : Int), arg0 = .int n₁₀ ∧ (isSInt32 n₁₀) ∧ ((0 ≤ n₁₀) ∧ (n₁₀ ≤ 1000))
       | _, _ => False
@@ -125,11 +125,23 @@ def twice₂₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁₀ : Int) («%result₂₂» : Int), arg0 = .int n₁₀ ∧ res = .int «%result₂₂» ∧ (isSInt32 «%result₂₂») ∧ («%result₂₂» = (2 * n₁₀))
       | _, _, _, _ => False }
 
+/-- `let twice n = ...`, with its contract. -/
+def twice₂₁_fn : RecFun where
+  name := ⟨21, "twice"⟩
+  recursive := false
+  x := ⟨10, "n"⟩
+  body := (.letin ⟨11, "s"⟩ (.int 0) (.letin ⟨14, "%start"⟩ (.int 0) (.letin ⟨15, "%end"⟩ (.var ⟨10, "n"⟩) (.letrec ⟨16, "%loop"⟩ ⟨17, "i"⟩ (.lam ⟨18, "s"⟩ (.ite (.binop .lt (.var ⟨17, "i"⟩) (.var ⟨15, "%end"⟩)) (.letin ⟨20, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨18, "s"⟩) (.int 2)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨16, "%loop"⟩) (.binop .add (.var ⟨17, "i"⟩) (.int 1))) (.var ⟨20, "s"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨12, "s"⟩ (.var ⟨18, "s"⟩) (.var ⟨12, "s"⟩))))) (.app (.app (.var ⟨16, "%loop"⟩) (.var ⟨14, "%start"⟩)) (.var ⟨11, "s"⟩))))))
+  ρ := [(⟨8, "count"⟩, count₈_fn.clos)]
+  spec := twice₂₁_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₂₁_gives : twice₂₁_fn.spec.Gives .int := by
+theorem twice₂₁_gives : twice₂₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₂₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₂₁_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `twice`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -173,14 +185,8 @@ theorem twice₂₁_body : twice₂₁_fn.BodyOk loopContracts [twice₂₁_fn, 
 theorem twice₂₁_correct : twice₂₁_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₂₁_fn, count₈_fn]) (.cons (.cons .nil count₈_body) twice₂₁_body) (by simp)
 
-/-- `let down n = ...`, with its contract. -/
-def down₃₀_fn : RecFun where
-  name := ⟨30, "down"⟩
-  recursive := false
-  x := ⟨23, "n"⟩
-  body := (.letrec ⟨26, "%loop"⟩ ⟨27, "n"⟩ (.ite (.binop .gt (.var ⟨27, "n"⟩) (.int 0)) (.letin ⟨29, "n"⟩ (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨27, "n"⟩) (.int 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨26, "%loop"⟩) (.var ⟨29, "n"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨24, "n"⟩ (.var ⟨27, "n"⟩) (.var ⟨24, "n"⟩)))) (.app (.var ⟨26, "%loop"⟩) (.var ⟨23, "n"⟩)))
-  ρ := [(⟨21, "twice"⟩, twice₂₁_fn.clos), (⟨8, "count"⟩, count₈_fn.clos)]
-  spec := {
+/-- The contract of `down`. -/
+def down₃₀_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₂₃ : Int), arg0 = .int n₂₃ ∧ (isSInt32 n₂₃) ∧ ((0 ≤ n₂₃) ∧ (n₂₃ ≤ 1000))
       | _, _ => False
@@ -188,11 +194,23 @@ def down₃₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₂₃ : Int) («%result₃₁» : Int), arg0 = .int n₂₃ ∧ res = .int «%result₃₁» ∧ (isSInt32 «%result₃₁») ∧ («%result₃₁» = 0)
       | _, _, _, _ => False }
 
+/-- `let down n = ...`, with its contract. -/
+def down₃₀_fn : RecFun where
+  name := ⟨30, "down"⟩
+  recursive := false
+  x := ⟨23, "n"⟩
+  body := (.letrec ⟨26, "%loop"⟩ ⟨27, "n"⟩ (.ite (.binop .gt (.var ⟨27, "n"⟩) (.int 0)) (.letin ⟨29, "n"⟩ (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨27, "n"⟩) (.int 1)) (.letin ⟨28, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨26, "%loop"⟩) (.var ⟨29, "n"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨24, "n"⟩ (.var ⟨27, "n"⟩) (.var ⟨24, "n"⟩)))) (.app (.var ⟨26, "%loop"⟩) (.var ⟨23, "n"⟩)))
+  ρ := [(⟨21, "twice"⟩, twice₂₁_fn.clos), (⟨8, "count"⟩, count₈_fn.clos)]
+  spec := down₃₀_spec
+
 /-- The result of `down` is an integer. -/
-theorem down₃₀_gives : down₃₀_fn.spec.Gives .int := by
+theorem down₃₀_gives : down₃₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [down₃₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [down₃₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `down`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -236,14 +254,8 @@ theorem down₃₀_body : down₃₀_fn.BodyOk loopContracts [down₃₀_fn, twi
 theorem down₃₀_correct : down₃₀_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [down₃₀_fn, twice₂₁_fn, count₈_fn]) (.cons (.cons (.cons .nil count₈_body) twice₂₁_body) down₃₀_body) (by simp)
 
-/-- `let tens n = ...`, with its contract. -/
-def tens₄₈_fn : RecFun where
-  name := ⟨48, "tens"⟩
-  recursive := false
-  x := ⟨32, "n"⟩
-  body := (.letin ⟨33, "s"⟩ (.int 0) (.letin ⟨36, "%start"⟩ (.int 0) (.letin ⟨37, "%end"⟩ (.var ⟨32, "n"⟩) (.letrec ⟨38, "%loop"⟩ ⟨39, "i"⟩ (.lam ⟨40, "s"⟩ (.ite (.binop .lt (.var ⟨39, "i"⟩) (.var ⟨37, "%end"⟩)) (.letin ⟨41, "%start"⟩ (.int 0) (.letin ⟨42, "%end"⟩ (.int 10) (.letrec ⟨43, "%loop"⟩ ⟨44, "j"⟩ (.lam ⟨45, "s"⟩ (.ite (.binop .lt (.var ⟨44, "j"⟩) (.var ⟨42, "%end"⟩)) (.letin ⟨47, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨45, "s"⟩) (.int 1)) (.letin ⟨46, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨43, "%loop"⟩) (.binop .add (.var ⟨44, "j"⟩) (.int 1))) (.var ⟨47, "s"⟩))) (.app (.app (.var ⟨38, "%loop"⟩) (.binop .add (.var ⟨39, "i"⟩) (.int 1))) (.var ⟨45, "s"⟩)))) (.app (.app (.var ⟨43, "%loop"⟩) (.var ⟨41, "%start"⟩)) (.var ⟨40, "s"⟩))))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨34, "s"⟩ (.var ⟨40, "s"⟩) (.var ⟨34, "s"⟩))))) (.app (.app (.var ⟨38, "%loop"⟩) (.var ⟨36, "%start"⟩)) (.var ⟨33, "s"⟩))))))
-  ρ := [(⟨30, "down"⟩, down₃₀_fn.clos), (⟨21, "twice"⟩, twice₂₁_fn.clos), (⟨8, "count"⟩, count₈_fn.clos)]
-  spec := {
+/-- The contract of `tens`. -/
+def tens₄₈_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (n₃₂ : Int), arg0 = .int n₃₂ ∧ (isSInt32 n₃₂) ∧ ((0 ≤ n₃₂) ∧ (n₃₂ ≤ 100))
       | _, _ => False
@@ -251,11 +263,23 @@ def tens₄₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₃₂ : Int) («%result₄₉» : Int), arg0 = .int n₃₂ ∧ res = .int «%result₄₉» ∧ (isSInt32 «%result₄₉») ∧ («%result₄₉» = (10 * n₃₂))
       | _, _, _, _ => False }
 
+/-- `let tens n = ...`, with its contract. -/
+def tens₄₈_fn : RecFun where
+  name := ⟨48, "tens"⟩
+  recursive := false
+  x := ⟨32, "n"⟩
+  body := (.letin ⟨33, "s"⟩ (.int 0) (.letin ⟨36, "%start"⟩ (.int 0) (.letin ⟨37, "%end"⟩ (.var ⟨32, "n"⟩) (.letrec ⟨38, "%loop"⟩ ⟨39, "i"⟩ (.lam ⟨40, "s"⟩ (.ite (.binop .lt (.var ⟨39, "i"⟩) (.var ⟨37, "%end"⟩)) (.letin ⟨41, "%start"⟩ (.int 0) (.letin ⟨42, "%end"⟩ (.int 10) (.letrec ⟨43, "%loop"⟩ ⟨44, "j"⟩ (.lam ⟨45, "s"⟩ (.ite (.binop .lt (.var ⟨44, "j"⟩) (.var ⟨42, "%end"⟩)) (.letin ⟨47, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨45, "s"⟩) (.int 1)) (.letin ⟨46, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨43, "%loop"⟩) (.binop .add (.var ⟨44, "j"⟩) (.int 1))) (.var ⟨47, "s"⟩))) (.app (.app (.var ⟨38, "%loop"⟩) (.binop .add (.var ⟨39, "i"⟩) (.int 1))) (.var ⟨45, "s"⟩)))) (.app (.app (.var ⟨43, "%loop"⟩) (.var ⟨41, "%start"⟩)) (.var ⟨40, "s"⟩))))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨34, "s"⟩ (.var ⟨40, "s"⟩) (.var ⟨34, "s"⟩))))) (.app (.app (.var ⟨38, "%loop"⟩) (.var ⟨36, "%start"⟩)) (.var ⟨33, "s"⟩))))))
+  ρ := [(⟨30, "down"⟩, down₃₀_fn.clos), (⟨21, "twice"⟩, twice₂₁_fn.clos), (⟨8, "count"⟩, count₈_fn.clos)]
+  spec := tens₄₈_spec
+
 /-- The result of `tens` is an integer. -/
-theorem tens₄₈_gives : tens₄₈_fn.spec.Gives .int := by
+theorem tens₄₈_gives : tens₄₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [tens₄₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [tens₄₈_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `tens`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -322,6 +346,15 @@ theorem tens₄₈_body : tens₄₈_fn.BodyOk loopContracts [tens₄₈_fn, dow
 theorem tens₄₈_correct : tens₄₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [tens₄₈_fn, down₃₀_fn, twice₂₁_fn, count₈_fn]) (.cons (.cons (.cons (.cons .nil count₈_body) twice₂₁_body) down₃₀_body) tens₄₈_body) (by simp)
 
+/-- The contract of `steps`. -/
+def steps₅₈_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (n₅₀ : Int), arg0 = .int n₅₀ ∧ (isSInt32 n₅₀)
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (n₅₀ : Int) (result : Int), arg0 = .int n₅₀ ∧ res = .int result ∧ (isSInt32 result)
+      | _, _, _, _ => False }
+
 /-- `let steps n = ...`, without a contract: it gets the empty contract. Its proof
     says that `steps` doesn't fail on integers. -/
 def steps₅₈_fn : RecFun where
@@ -330,19 +363,16 @@ def steps₅₈_fn : RecFun where
   x := ⟨50, "n"⟩
   body := (.letin ⟨51, "i"⟩ (.int 0) (.letrec ⟨54, "%loop"⟩ ⟨55, "i"⟩ (.ite (.ite (.binop .lt (.var ⟨55, "i"⟩) (.var ⟨50, "n"⟩)) (.binop .lt (.var ⟨55, "i"⟩) (.int 100)) (.bool false)) (.letin ⟨57, "i"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨55, "i"⟩) (.int 1)) (.letin ⟨56, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨54, "%loop"⟩) (.var ⟨57, "i"⟩))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨52, "i"⟩ (.var ⟨55, "i"⟩) (.var ⟨52, "i"⟩)))) (.app (.var ⟨54, "%loop"⟩) (.var ⟨51, "i"⟩))))
   ρ := [(⟨48, "tens"⟩, tens₄₈_fn.clos), (⟨30, "down"⟩, down₃₀_fn.clos), (⟨21, "twice"⟩, twice₂₁_fn.clos), (⟨8, "count"⟩, count₈_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0], _ => ∃ (n₅₀ : Int), arg0 = .int n₅₀ ∧ (isSInt32 n₅₀)
-      | _, _ => False
-    post := fun
-      | [arg0], _, res, _ => ∃ (n₅₀ : Int) (result : Int), arg0 = .int n₅₀ ∧ res = .int result ∧ (isSInt32 result)
-      | _, _, _, _ => False }
+  spec := steps₅₈_spec
 
 /-- The result of `steps` is an integer. -/
-theorem steps₅₈_gives : steps₅₈_fn.spec.Gives .int := by
+theorem steps₅₈_gives : steps₅₈_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [steps₅₈_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [steps₅₈_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The contract on the store of a loop of `steps`, for the proof by `vc`: the contract
     in `loopContracts`. -/
@@ -411,8 +441,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨58, "steps"⟩, some 1), (⟨48, "tens"⟩, some 1), (⟨30, "down"⟩, some 1), (⟨21, "twice"⟩, some 1), (⟨8, "count"⟩, some 1)] [.int, .int, .int, .int, .int] [.store loop69_sspec] [(⟨69, "%loop"⟩, ⟨5, [], [.int, .int], true, .int⟩)]
     (.and (.appS 1 [.init] [(.int (.lit 7))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 7)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.forallInt (.eq (.tmp 3) (.lit 0)) (.forallInt (.eq (.tmp 4) (.lit 0)) (.forallInt (.eq (.tmp 5) (.lit 5)) (.and (.forallStore .tt (.forallInt .tt (.forallInt .tt (.imp (.appS 11 [(.tmp 6)] [(.int (.tmp 7)), (.int (.tmp 8))]) (.forallInt (.imp (.lt (.tmp 7) (.tmp 5)) (.eq (.tmp 9) (.add (.tmp 8) (.lit 3)))) (.and (.imp (.lt (.tmp 7) (.tmp 5)) (.and (.le (.lit (-2147483648)) (.tmp 9)) (.le (.tmp 9) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 7) (.tmp 5)) (.eq (.tmp 10) (.tmp 9))) (.and (.imp (.lt (.tmp 7) (.tmp 5)) (.appS 11 [(.tmp 6)] [(.int (.add (.tmp 7) (.lit 1))), (.int (.tmp 10))])) (.forallInt .tt (.forallStore (.imp (.lt (.tmp 7) (.tmp 5)) (.appS 12 [(.tmp 6), (.tmp 12)] [(.int (.add (.tmp 7) (.lit 1))), (.int (.tmp 10)), (.int (.tmp 11))])) (.forallInt (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 13) (.tmp 8))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 9 [(.tmp 6)] [(.int (.lit 3))])) (.forallInt .tt (.forallStore (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 10 [(.tmp 6), (.tmp 15)] [(.int (.lit 3)), (.int (.tmp 14))])) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 7 [(.tmp 15)] [(.int (.lit 4))])) (.forallInt .tt (.forallStore (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 8 [(.tmp 15), (.tmp 17)] [(.int (.lit 4)), (.int (.tmp 16))])) (.forallInt (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 18) (.add (.tmp 14) (.tmp 16)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.and (.le (.lit (-2147483648)) (.tmp 18)) (.le (.tmp 18) (.lit 2147483647)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 5 [(.tmp 17)] [(.int (.lit 5))])) (.forallInt .tt (.forallStore (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 6 [(.tmp 17), (.tmp 20)] [(.int (.lit 5)), (.int (.tmp 19))])) (.forallInt (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 21) (.add (.tmp 18) (.tmp 19)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.and (.le (.lit (-2147483648)) (.tmp 21)) (.le (.tmp 21) (.lit 2147483647)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 3 [(.tmp 20)] [(.int (.lit 2))])) (.forallInt .tt (.forallStore (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.appS 4 [(.tmp 20), (.tmp 23)] [(.int (.lit 2)), (.int (.tmp 22))])) (.forallInt (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 24) (.add (.tmp 21) (.tmp 22)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.and (.le (.lit (-2147483648)) (.tmp 24)) (.le (.tmp 24) (.lit 2147483647)))) (.forallInt (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 25) (.add (.tmp 24) (.tmp 13)))) (.and (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.and (.le (.lit (-2147483648)) (.tmp 25)) (.le (.tmp 25) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.tmp 7) (.tmp 5)) (.eq (.tmp 26) (.tmp 11))) (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.eq (.tmp 26) (.tmp 25)))) (.forallStore (.and (.imp (.lt (.tmp 7) (.tmp 5)) (.seq (.tmp 27) (.tmp 12))) (.imp (.not (.lt (.tmp 7) (.tmp 5))) (.seq (.tmp 27) (.tmp 23)))) (.appS 12 [(.tmp 6), (.tmp 27)] [(.int (.tmp 7)), (.int (.tmp 8)), (.int (.tmp 26))])))))))))))))))))))))))))))))))))) (.and (.appS 11 [(.tmp 1)] [(.int (.tmp 4)), (.int (.tmp 3))]) (.forallInt .tt (.forallStore (.appS 12 [(.tmp 1), (.tmp 7)] [(.int (.tmp 4)), (.int (.tmp 3)), (.int (.tmp 6))]) (.appS 0 [(.tmp 7)] []))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨steps₅₈_gives, tens₄₈_gives, down₃₀_gives, twice₂₁_gives, count₈_gives, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop69_link⟩, trivial⟩) (fun _ _ _ => trivial)
-  kernel_show ((steps₅₈_fn.spec.pre [(Value.int (7 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (steps₅₈_fn.spec.post [(Value.int (7 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → (∀ t3 : Int, (t3 = (0 : Int)) → (∀ t4 : Int, (t4 = (0 : Int)) → (∀ t5 : Int, (t5 = (5 : Int)) → ((∀ t6 : Store, True → (∀ t7 : Int, True → (∀ t8 : Int, True → ((loop69_sspec.pre (t6) [(Value.int t7), (Value.int t8)]) → (∀ t9 : Int, ((t7 < t5) → (t9 = (t8 + (3 : Int)))) → (((t7 < t5) → (((-2147483648 : Int) ≤ t9) ∧ (t9 ≤ (2147483647 : Int)))) ∧ (∀ t10 : Int, ((t7 < t5) → (t10 = t9)) → (((t7 < t5) → (loop69_sspec.pre (t6) [(Value.int (t7 + (1 : Int))), (Value.int t10)])) ∧ (∀ t11 : Int, True → (∀ t12 : Store, ((t7 < t5) → (loop69_sspec.post (t6) (t12) [(Value.int (t7 + (1 : Int))), (Value.int t10), (Value.int t11)])) → (∀ t13 : Int, ((¬ (t7 < t5)) → (t13 = t8)) → (((¬ (t7 < t5)) → (count₈_fn.spec.pre [(Value.int (3 : Int))] (t6))) ∧ (∀ t14 : Int, True → (∀ t15 : Store, ((¬ (t7 < t5)) → (count₈_fn.spec.post [(Value.int (3 : Int))] (t6) (Value.int t14) (t15))) → (((¬ (t7 < t5)) → (twice₂₁_fn.spec.pre [(Value.int (4 : Int))] (t15))) ∧ (∀ t16 : Int, True → (∀ t17 : Store, ((¬ (t7 < t5)) → (twice₂₁_fn.spec.post [(Value.int (4 : Int))] (t15) (Value.int t16) (t17))) → (∀ t18 : Int, ((¬ (t7 < t5)) → (t18 = (t14 + t16))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t18) ∧ (t18 ≤ (2147483647 : Int)))) ∧ (((¬ (t7 < t5)) → (down₃₀_fn.spec.pre [(Value.int (5 : Int))] (t17))) ∧ (∀ t19 : Int, True → (∀ t20 : Store, ((¬ (t7 < t5)) → (down₃₀_fn.spec.post [(Value.int (5 : Int))] (t17) (Value.int t19) (t20))) → (∀ t21 : Int, ((¬ (t7 < t5)) → (t21 = (t18 + t19))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t21) ∧ (t21 ≤ (2147483647 : Int)))) ∧ (((¬ (t7 < t5)) → (tens₄₈_fn.spec.pre [(Value.int (2 : Int))] (t20))) ∧ (∀ t22 : Int, True → (∀ t23 : Store, ((¬ (t7 < t5)) → (tens₄₈_fn.spec.post [(Value.int (2 : Int))] (t20) (Value.int t22) (t23))) → (∀ t24 : Int, ((¬ (t7 < t5)) → (t24 = (t21 + t22))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t24) ∧ (t24 ≤ (2147483647 : Int)))) ∧ (∀ t25 : Int, ((¬ (t7 < t5)) → (t25 = (t24 + t13))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t25) ∧ (t25 ≤ (2147483647 : Int)))) ∧ (∀ t26 : Int, (((t7 < t5) → (t26 = t11)) ∧ ((¬ (t7 < t5)) → (t26 = t25))) → (∀ t27 : Store, (((t7 < t5) → (t27 = t12)) ∧ ((¬ (t7 < t5)) → (t27 = t23))) → (loop69_sspec.post (t6) (t27) [(Value.int t7), (Value.int t8), (Value.int t26)])))))))))))))))))))))))))))))))))) ∧ ((loop69_sspec.pre (t1) [(Value.int t4), (Value.int t3)]) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (loop69_sspec.post (t1) (t7) [(Value.int t4), (Value.int t3), (Value.int t6)]) → True)))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop69_sspec, Vc.StoreSpec.ofContract, Vc.splitEnv, loopContracts, List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, steps₅₈_fn, tens₄₈_fn, down₃₀_fn, twice₂₁_fn, count₈_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((steps₅₈_spec.pre [(Value.int (7 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (steps₅₈_spec.post [(Value.int (7 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → (∀ t3 : Int, (t3 = (0 : Int)) → (∀ t4 : Int, (t4 = (0 : Int)) → (∀ t5 : Int, (t5 = (5 : Int)) → ((∀ t6 : Store, True → (∀ t7 : Int, True → (∀ t8 : Int, True → ((loop69_sspec.pre (t6) [(Value.int t7), (Value.int t8)]) → (∀ t9 : Int, ((t7 < t5) → (t9 = (t8 + (3 : Int)))) → (((t7 < t5) → (((-2147483648 : Int) ≤ t9) ∧ (t9 ≤ (2147483647 : Int)))) ∧ (∀ t10 : Int, ((t7 < t5) → (t10 = t9)) → (((t7 < t5) → (loop69_sspec.pre (t6) [(Value.int (t7 + (1 : Int))), (Value.int t10)])) ∧ (∀ t11 : Int, True → (∀ t12 : Store, ((t7 < t5) → (loop69_sspec.post (t6) (t12) [(Value.int (t7 + (1 : Int))), (Value.int t10), (Value.int t11)])) → (∀ t13 : Int, ((¬ (t7 < t5)) → (t13 = t8)) → (((¬ (t7 < t5)) → (count₈_spec.pre [(Value.int (3 : Int))] (t6))) ∧ (∀ t14 : Int, True → (∀ t15 : Store, ((¬ (t7 < t5)) → (count₈_spec.post [(Value.int (3 : Int))] (t6) (Value.int t14) (t15))) → (((¬ (t7 < t5)) → (twice₂₁_spec.pre [(Value.int (4 : Int))] (t15))) ∧ (∀ t16 : Int, True → (∀ t17 : Store, ((¬ (t7 < t5)) → (twice₂₁_spec.post [(Value.int (4 : Int))] (t15) (Value.int t16) (t17))) → (∀ t18 : Int, ((¬ (t7 < t5)) → (t18 = (t14 + t16))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t18) ∧ (t18 ≤ (2147483647 : Int)))) ∧ (((¬ (t7 < t5)) → (down₃₀_spec.pre [(Value.int (5 : Int))] (t17))) ∧ (∀ t19 : Int, True → (∀ t20 : Store, ((¬ (t7 < t5)) → (down₃₀_spec.post [(Value.int (5 : Int))] (t17) (Value.int t19) (t20))) → (∀ t21 : Int, ((¬ (t7 < t5)) → (t21 = (t18 + t19))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t21) ∧ (t21 ≤ (2147483647 : Int)))) ∧ (((¬ (t7 < t5)) → (tens₄₈_spec.pre [(Value.int (2 : Int))] (t20))) ∧ (∀ t22 : Int, True → (∀ t23 : Store, ((¬ (t7 < t5)) → (tens₄₈_spec.post [(Value.int (2 : Int))] (t20) (Value.int t22) (t23))) → (∀ t24 : Int, ((¬ (t7 < t5)) → (t24 = (t21 + t22))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t24) ∧ (t24 ≤ (2147483647 : Int)))) ∧ (∀ t25 : Int, ((¬ (t7 < t5)) → (t25 = (t24 + t13))) → (((¬ (t7 < t5)) → (((-2147483648 : Int) ≤ t25) ∧ (t25 ≤ (2147483647 : Int)))) ∧ (∀ t26 : Int, (((t7 < t5) → (t26 = t11)) ∧ ((¬ (t7 < t5)) → (t26 = t25))) → (∀ t27 : Store, (((t7 < t5) → (t27 = t12)) ∧ ((¬ (t7 < t5)) → (t27 = t23))) → (loop69_sspec.post (t6) (t27) [(Value.int t7), (Value.int t8), (Value.int t26)])))))))))))))))))))))))))))))))))) ∧ ((loop69_sspec.pre (t1) [(Value.int t4), (Value.int t3)]) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (loop69_sspec.post (t1) (t7) [(Value.int t4), (Value.int t3), (Value.int t6)]) → True)))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop69_sspec, Vc.StoreSpec.ofContract, Vc.splitEnv, loopContracts, List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, steps₅₈_spec, tens₄₈_spec, down₃₀_spec, twice₂₁_spec, count₈_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (steps 7) in (let s = 0 in (let %start = 0 in (let %end = 5 in (let rec %loop k = (fun s -> (if (k < %end) then (let s = (let %r = (s + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (k + 1)) s)) else (let %call = () in (let s = s in (let %r = ((let %r = ((let %r = ((let %r = ((count 3) + (twice 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (down 5)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (tens 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in ((%loop %start) s))))))` runs without error. -/

@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let line_comments y = ...`, with its contract. -/
-def line_comments₂_fn : RecFun where
-  name := ⟨2, "line_comments"⟩
-  recursive := false
-  x := ⟨0, "y"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨0, "y"⟩)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `line_comments`. -/
+def line_comments₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (y₀ : Int), arg0 = .int y₀ ∧ (isSInt32 y₀) ∧ (y₀ > 0)
       | _, _ => False
@@ -21,11 +15,23 @@ def line_comments₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (y₀ : Int) (result₃ : Int), arg0 = .int y₀ ∧ res = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (10 / y₀))
       | _, _, _, _ => False }
 
+/-- `let line_comments y = ...`, with its contract. -/
+def line_comments₂_fn : RecFun where
+  name := ⟨2, "line_comments"⟩
+  recursive := false
+  x := ⟨0, "y"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨0, "y"⟩)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := line_comments₂_spec
+
 /-- The result of `line_comments` is an integer. -/
-theorem line_comments₂_gives : line_comments₂_fn.spec.Gives .int := by
+theorem line_comments₂_gives : line_comments₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [line_comments₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [line_comments₂_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `line_comments`. If the proof fails, write one by hand. -/
 theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments₂_fn] := by
@@ -46,14 +52,8 @@ theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments�
 theorem line_comments₂_correct : line_comments₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [line_comments₂_fn]) (.cons .nil line_comments₂_body) (by simp)
 
-/-- `let comment_after z = ...`, with its contract. -/
-def comment_after₆_fn : RecFun where
-  name := ⟨6, "comment_after"⟩
-  recursive := false
-  x := ⟨4, "z"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨4, "z"⟩)) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨2, "line_comments"⟩, line_comments₂_fn.clos)]
-  spec := {
+/-- The contract of `comment_after`. -/
+def comment_after₆_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (z₄ : Int), arg0 = .int z₄ ∧ (isSInt32 z₄) ∧ (z₄ > 0)
       | _, _ => False
@@ -61,11 +61,23 @@ def comment_after₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (z₄ : Int) (result₇ : Int), arg0 = .int z₄ ∧ res = .int result₇ ∧ (isSInt32 result₇)
       | _, _, _, _ => False }
 
+/-- `let comment_after z = ...`, with its contract. -/
+def comment_after₆_fn : RecFun where
+  name := ⟨6, "comment_after"⟩
+  recursive := false
+  x := ⟨4, "z"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨4, "z"⟩)) (.letin ⟨5, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨2, "line_comments"⟩, line_comments₂_fn.clos)]
+  spec := comment_after₆_spec
+
 /-- The result of `comment_after` is an integer. -/
-theorem comment_after₆_gives : comment_after₆_fn.spec.Gives .int := by
+theorem comment_after₆_gives : comment_after₆_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [comment_after₆_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [comment_after₆_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `comment_after`. If the proof fails, write one by hand. -/
 theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after₆_fn, line_comments₂_fn] := by
@@ -86,14 +98,8 @@ theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after�
 theorem comment_after₆_correct : comment_after₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [comment_after₆_fn, line_comments₂_fn]) (.cons (.cons .nil line_comments₂_body) comment_after₆_body) (by simp)
 
-/-- `let on_prototype x = ...`, with its contract. -/
-def on_prototype₁₀_fn : RecFun where
-  name := ⟨10, "on_prototype"⟩
-  recursive := false
-  x := ⟨8, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨8, "x"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨6, "comment_after"⟩, comment_after₆_fn.clos), (⟨2, "line_comments"⟩, line_comments₂_fn.clos)]
-  spec := {
+/-- The contract of `on_prototype`. -/
+def on_prototype₁₀_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (x₈ : Int), arg0 = .int x₈ ∧ (isSInt32 x₈) ∧ (x₈ > 0)
       | _, _ => False
@@ -101,11 +107,23 @@ def on_prototype₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₈ : Int) (result₁₁ : Int), arg0 = .int x₈ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁)
       | _, _, _, _ => False }
 
+/-- `let on_prototype x = ...`, with its contract. -/
+def on_prototype₁₀_fn : RecFun where
+  name := ⟨10, "on_prototype"⟩
+  recursive := false
+  x := ⟨8, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.var ⟨8, "x"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨6, "comment_after"⟩, comment_after₆_fn.clos), (⟨2, "line_comments"⟩, line_comments₂_fn.clos)]
+  spec := on_prototype₁₀_spec
+
 /-- The result of `on_prototype` is an integer. -/
-theorem on_prototype₁₀_gives : on_prototype₁₀_fn.spec.Gives .int := by
+theorem on_prototype₁₀_gives : on_prototype₁₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [on_prototype₁₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [on_prototype₁₀_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `on_prototype`. If the proof fails, write one by hand. -/
 theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn] := by
@@ -133,8 +151,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨10, "on_prototype"⟩, some 1), (⟨6, "comment_after"⟩, some 1), (⟨2, "line_comments"⟩, some 1)] [.int, .int, .int] [] []
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 5 [(.tmp 1)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 1), (.tmp 3)] [(.int (.lit 0)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 3 [(.tmp 3)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 3), (.tmp 6)] [(.int (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨on_prototype₁₀_gives, comment_after₆_gives, line_comments₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((on_prototype₁₀_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (on_prototype₁₀_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((line_comments₂_fn.spec.pre [(Value.int (0 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (line_comments₂_fn.spec.post [(Value.int (0 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((comment_after₆_fn.spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (comment_after₆_fn.spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((on_prototype₁₀_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (on_prototype₁₀_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((line_comments₂_spec.pre [(Value.int (0 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (line_comments₂_spec.post [(Value.int (0 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((comment_after₆_spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (comment_after₆_spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, on_prototype₁₀_spec, comment_after₆_spec, line_comments₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

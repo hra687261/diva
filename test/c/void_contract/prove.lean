@@ -6,6 +6,15 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
+/-- The contract of `check_range`. -/
+def check_range₃_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
+      | _, _ => False
+    post := fun
+      | [arg0], _, _, _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ True
+      | _, _, _, _ => False }
+
 /-- `let check_range a = ...`, with its contract. -/
 def check_range₃_fn : RecFun where
   name := ⟨3, "check_range"⟩
@@ -13,13 +22,7 @@ def check_range₃_fn : RecFun where
   x := ⟨0, "a"⟩
   body := (.letin ⟨2, "b"⟩ (.letin ⟨-5, "%r"⟩ (.binop .mul (.var ⟨0, "a"⟩) (.int 1000)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) .unit)
   ρ := []
-  spec := {
-    pre := fun
-      | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
-      | _, _ => False
-    post := fun
-      | [arg0], _, _, _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ True
-      | _, _, _, _ => False }
+  spec := check_range₃_spec
 
 /-- The proof obligation of `check_range`. If the proof fails, write one by hand. -/
 theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn] := by
@@ -47,8 +50,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨3, "check_range"⟩, some 1)] [.value] [] []
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.tmp 0)]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((check_range₃_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (check_range₃_fn.spec.post [(Value.int (3 : Int))] (μ) t0 (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, check_range₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show ((check_range₃_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (check_range₃_spec.post [(Value.int (3 : Int))] (μ) t0 (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, check_range₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (check_range 3) in 0)` runs without error. -/

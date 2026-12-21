@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let nextX p = ...`, with its contract. -/
-def nextX₂_fn : RecFun where
-  name := ⟨2, "nextX"⟩
-  recursive := false
-  x := ⟨0, "p"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨0, "p"⟩) 0) (.int 1)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := []
-  spec := {
+/-- The contract of `nextX`. -/
+def nextX₂_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100))
       | _, _ => False
@@ -21,11 +15,23 @@ def nextX₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (result₃ : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .int result₃ ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1))
       | _, _, _, _ => False }
 
+/-- `let nextX p = ...`, with its contract. -/
+def nextX₂_fn : RecFun where
+  name := ⟨2, "nextX"⟩
+  recursive := false
+  x := ⟨0, "p"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.field (.var ⟨0, "p"⟩) 0) (.int 1)) (.letin ⟨1, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := []
+  spec := nextX₂_spec
+
 /-- The result of `nextX` is an integer. -/
-theorem nextX₂_gives : nextX₂_fn.spec.Gives .int := by
+theorem nextX₂_gives : nextX₂_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [nextX₂_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [nextX₂_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `nextX`. If the proof fails, write one by hand. -/
 theorem nextX₂_body : nextX₂_fn.BodyOk .none [nextX₂_fn] := by
@@ -45,6 +51,15 @@ theorem nextX₂_body : nextX₂_fn.BodyOk .none [nextX₂_fn] := by
 theorem nextX₂_correct : nextX₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [nextX₂_fn]) (.cons .nil nextX₂_body) (by simp)
 
+/-- The contract of `withY`. -/
+def withY₇_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], _ => ∃ (p₄_0 : Int) (p₄_1 : Int) (d₅ : Int), arg0 = .record [.int p₄_0, .int p₄_1] ∧ arg1 = .int d₅ ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ (isSInt32 d₅) ∧ ((0 ≤ d₅) ∧ (d₅ ≤ 10))
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, _ => ∃ (p₄_0 : Int) (p₄_1 : Int) (d₅ : Int) (result₈_0 : Int) (result₈_1 : Int), arg0 = .record [.int p₄_0, .int p₄_1] ∧ arg1 = .int d₅ ∧ res = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅))
+      | _, _, _, _ => False }
+
 /-- `let withY p d = ...`, with its contract. -/
 def withY₇_fn : RecFun where
   name := ⟨7, "withY"⟩
@@ -53,13 +68,7 @@ def withY₇_fn : RecFun where
   rest := [⟨5, "d"⟩]
   body := (.letin ⟨6, "p"⟩ (.setField (.var ⟨4, "p"⟩) 1 (.var ⟨5, "d"⟩)) (.var ⟨6, "p"⟩))
   ρ := [(⟨2, "nextX"⟩, nextX₂_fn.clos)]
-  spec := {
-    pre := fun
-      | [arg0, arg1], _ => ∃ (p₄_0 : Int) (p₄_1 : Int) (d₅ : Int), arg0 = .record [.int p₄_0, .int p₄_1] ∧ arg1 = .int d₅ ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ (isSInt32 d₅) ∧ ((0 ≤ d₅) ∧ (d₅ ≤ 10))
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, _ => ∃ (p₄_0 : Int) (p₄_1 : Int) (d₅ : Int) (result₈_0 : Int) (result₈_1 : Int), arg0 = .record [.int p₄_0, .int p₄_1] ∧ arg1 = .int d₅ ∧ res = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 p₄_0 ∧ isSInt32 p₄_1 ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅))
-      | _, _, _, _ => False }
+  spec := withY₇_spec
 
 /-- The proof obligation of `withY`. If the proof fails, write one by hand. -/
 theorem withY₇_body : withY₇_fn.BodyOk .none [withY₇_fn, nextX₂_fn] := by
@@ -80,14 +89,8 @@ theorem withY₇_body : withY₇_fn.BodyOk .none [withY₇_fn, nextX₂_fn] := b
 theorem withY₇_correct : withY₇_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [withY₇_fn, nextX₂_fn]) (.cons (.cons .nil nextX₂_body) withY₇_body) (by simp)
 
-/-- `let width s = ...`, with its contract. -/
-def width₁₁_fn : RecFun where
-  name := ⟨11, "width"⟩
-  recursive := false
-  x := ⟨9, "s"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .sub (.field (.field (.var ⟨9, "s"⟩) 1) 0) (.field (.field (.var ⟨9, "s"⟩) 0) 0)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨7, "withY"⟩, withY₇_fn.clos), (⟨2, "nextX"⟩, nextX₂_fn.clos)]
-  spec := {
+/-- The contract of `width`. -/
+def width₁₁_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (s₉_0_0 : Int) (s₉_0_1 : Int) (s₉_1_0 : Int) (s₉_1_1 : Int), arg0 = .record [.record [.int s₉_0_0, .int s₉_0_1], .record [.int s₉_1_0, .int s₉_1_1]] ∧ isSInt32 s₉_0_0 ∧ isSInt32 s₉_0_1 ∧ isSInt32 s₉_1_0 ∧ isSInt32 s₉_1_1 ∧ ((s₉_0_0 ≤ s₉_1_0) ∧ ((0 ≤ s₉_0_0) ∧ (s₉_1_0 ≤ 1000)))
       | _, _ => False
@@ -95,11 +98,23 @@ def width₁₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (s₉_0_0 : Int) (s₉_0_1 : Int) (s₉_1_0 : Int) (s₉_1_1 : Int) (result₁₂ : Int), arg0 = .record [.record [.int s₉_0_0, .int s₉_0_1], .record [.int s₉_1_0, .int s₉_1_1]] ∧ res = .int result₁₂ ∧ isSInt32 s₉_0_0 ∧ isSInt32 s₉_0_1 ∧ isSInt32 s₉_1_0 ∧ isSInt32 s₉_1_1 ∧ (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000))
       | _, _, _, _ => False }
 
+/-- `let width s = ...`, with its contract. -/
+def width₁₁_fn : RecFun where
+  name := ⟨11, "width"⟩
+  recursive := false
+  x := ⟨9, "s"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .sub (.field (.field (.var ⟨9, "s"⟩) 1) 0) (.field (.field (.var ⟨9, "s"⟩) 0) 0)) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨7, "withY"⟩, withY₇_fn.clos), (⟨2, "nextX"⟩, nextX₂_fn.clos)]
+  spec := width₁₁_spec
+
 /-- The result of `width` is an integer. -/
-theorem width₁₁_gives : width₁₁_fn.spec.Gives .int := by
+theorem width₁₁_gives : width₁₁_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [width₁₁_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [width₁₁_spec] at h
+  split at h
+  · obtain ⟨_, _, _, _, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `width`. If the proof fails, write one by hand. -/
 theorem width₁₁_body : width₁₁_fn.BodyOk .none [width₁₁_fn, withY₇_fn, nextX₂_fn] := by
@@ -119,14 +134,8 @@ theorem width₁₁_body : width₁₁_fn.BodyOk .none [width₁₁_fn, withY₇
 theorem width₁₁_correct : width₁₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [width₁₁_fn, withY₇_fn, nextX₂_fn]) (.cons (.cons (.cons .nil nextX₂_body) withY₇_body) width₁₁_body) (by simp)
 
-/-- `let getY p = ...`, with its contract. -/
-def getY₁₄_fn : RecFun where
-  name := ⟨14, "getY"⟩
-  recursive := false
-  x := ⟨13, "p"⟩
-  body := (.field (.var ⟨13, "p"⟩) 1)
-  ρ := [(⟨11, "width"⟩, width₁₁_fn.clos), (⟨7, "withY"⟩, withY₇_fn.clos), (⟨2, "nextX"⟩, nextX₂_fn.clos)]
-  spec := {
+/-- The contract of `getY`. -/
+def getY₁₄_spec : FunSpec := {
     pre := fun
       | [arg0], _ => ∃ (p₁₃_0 : Int) (p₁₃_1 : Int), arg0 = .record [.int p₁₃_0, .int p₁₃_1] ∧ isSInt32 p₁₃_0 ∧ isSInt32 p₁₃_1 ∧ True
       | _, _ => False
@@ -134,11 +143,23 @@ def getY₁₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (p₁₃_0 : Int) (p₁₃_1 : Int) (result₁₅ : Int), arg0 = .record [.int p₁₃_0, .int p₁₃_1] ∧ res = .int result₁₅ ∧ isSInt32 p₁₃_0 ∧ isSInt32 p₁₃_1 ∧ (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0)
       | _, _, _, _ => False }
 
+/-- `let getY p = ...`, with its contract. -/
+def getY₁₄_fn : RecFun where
+  name := ⟨14, "getY"⟩
+  recursive := false
+  x := ⟨13, "p"⟩
+  body := (.field (.var ⟨13, "p"⟩) 1)
+  ρ := [(⟨11, "width"⟩, width₁₁_fn.clos), (⟨7, "withY"⟩, withY₇_fn.clos), (⟨2, "nextX"⟩, nextX₂_fn.clos)]
+  spec := getY₁₄_spec
+
 /-- The result of `getY` is an integer. -/
-theorem getY₁₄_gives : getY₁₄_fn.spec.Gives .int := by
+theorem getY₁₄_gives : getY₁₄_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [getY₁₄_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [getY₁₄_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `getY`. If the proof fails, write one by hand. -/
 theorem getY₁₄_body : getY₁₄_fn.BodyOk .none [getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn] := by
@@ -165,8 +186,8 @@ theorem top1_wp (μ : Store) :
   apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨14, "getY"⟩, some 1), (⟨11, "width"⟩, some 1), (⟨7, "withY"⟩, some 2), (⟨2, "nextX"⟩, some 1)] [.int, .int, .value, .int] [] []
     (.forallVal (.vgives (.record (.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.int (.lit 10)) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.tmp 1) .nil))) (.tmp 2)) (.and (.appS 5 [.init] [(.tmp 0), (.int (.lit 7))]) (.forallVal .tt (.forallStore (.appS 6 [.init, (.tmp 4)] [(.tmp 0), (.int (.lit 7)), (.tmp 3)]) (.and (.appS 1 [(.tmp 4)] [(.tmp 3)]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 4), (.tmp 6)] [(.tmp 3), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.tmp 5)) (.and (.appS 7 [(.tmp 6)] [(.tmp 0)]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 6), (.tmp 9)] [(.tmp 0), (.int (.tmp 8))]) (.and (.appS 3 [(.tmp 9)] [(.tmp 2)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 9), (.tmp 11)] [(.tmp 2), (.int (.tmp 10))]) (.forallInt (.eq (.tmp 12) (.add (.tmp 8) (.tmp 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 12)) (.le (.tmp 12) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 3))) (.forallVal (.vgives (.field 1 (.tmp 3)) (.tmp 13)) (.and (.isInt (.tmp 13)) (.forallInt (.veq (.tmp 13) (.int (.tmp 14))) (.forallInt (.eq (.tmp 15) (.add (.tmp 12) (.tmp 14))) (.and (.and (.le (.lit (-2147483648)) (.tmp 15)) (.le (.tmp 15) (.lit 2147483647))) (.appS 0 [(.tmp 11)] [])))))))))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨getY₁₄_gives, width₁₁_gives, trivial, nextX₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t0) → (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (10 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → ((withY₇_fn.spec.pre [t0, (Value.int (7 : Int))] (μ)) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (withY₇_fn.spec.post [t0, (Value.int (7 : Int))] (μ) t3 (t4)) → ((getY₁₄_fn.spec.pre [t3] (t4)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (getY₁₄_fn.spec.post [t3] (t4) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((nextX₂_fn.spec.pre [t0] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (nextX₂_fn.spec.post [t0] (t6) (Value.int t8) (t9)) → ((width₁₁_fn.spec.pre [t2] (t9)) ∧ (∀ t10 : Int, True → (∀ t11 : Store, (width₁₁_fn.spec.post [t2] (t9) (Value.int t10) (t11)) → (∀ t12 : Int, (t12 = (t8 + t10)) → ((((-2147483648 : Int) ≤ t12) ∧ (t12 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t3 1) = true) ∧ (∀ t13 : Value, ((fieldV t3 1) = .ok t13) → ((Value.isInt t13 = true) ∧ (∀ t14 : Int, (t13 = (Value.int t14)) → (∀ t15 : Int, (t15 = (t12 + t14)) → ((((-2147483648 : Int) ≤ t15) ∧ (t15 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t0) → (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (10 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → ((withY₇_spec.pre [t0, (Value.int (7 : Int))] (μ)) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (withY₇_spec.post [t0, (Value.int (7 : Int))] (μ) t3 (t4)) → ((getY₁₄_spec.pre [t3] (t4)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (getY₁₄_spec.post [t3] (t4) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((nextX₂_spec.pre [t0] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (nextX₂_spec.post [t0] (t6) (Value.int t8) (t9)) → ((width₁₁_spec.pre [t2] (t9)) ∧ (∀ t10 : Int, True → (∀ t11 : Store, (width₁₁_spec.post [t2] (t9) (Value.int t10) (t11)) → (∀ t12 : Int, (t12 = (t8 + t10)) → ((((-2147483648 : Int) ≤ t12) ∧ (t12 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t3 1) = true) ∧ (∀ t13 : Value, ((fieldV t3 1) = .ok t13) → ((Value.isInt t13 = true) ∧ (∀ t14 : Int, (t13 = (Value.int t14)) → (∀ t15 : Int, (t15 = (t12 + t14)) → ((((-2147483648 : Int) ≤ t15) ∧ (t15 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, getY₁₄_spec, width₁₁_spec, withY₇_spec, nextX₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {3; 4} in (let s = {p; {10; 0}} in (let q = ((withY p) 7) in (let _ = (getY q) in (let %r = ((let %r = ((nextX p) + (width s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))` runs without error. -/

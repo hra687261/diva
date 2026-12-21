@@ -6,14 +6,8 @@ the proof obligation of `f`. If its proof fails, write one by hand. -/
 
 open Diva
 
-/-- `let twice x = ...`, with its contract. -/
-def twice₃_fn : RecFun where
-  name := ⟨3, "twice"⟩
-  recursive := false
-  x := ⟨1, "x"⟩
-  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.var ⟨1, "x"⟩)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
-  ρ := [(⟨0, "total"⟩, (.ref 0))]
-  spec := {
+/-- The contract of `twice`. -/
+def twice₃_spec : FunSpec := {
     pre := fun
       | [arg0], μ => ∃ (x₁ : Int) (total₀ : Int), μ[0]? = some [.int total₀] ∧ arg0 = .int x₁ ∧ (isSInt32 total₀) ∧ (isSInt32 x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 10))
       | _, _ => False
@@ -21,11 +15,23 @@ def twice₃_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁ : Int) (result₄ : Int) (total₀ : Int), μ'[0]? = some [.int total₀] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int result₄ ∧ (isSInt32 total₀) ∧ (isSInt32 result₄) ∧ (result₄ ≥ 0) ∧ (result₄ < 18)
       | _, _, _, _ => False }
 
+/-- `let twice x = ...`, with its contract. -/
+def twice₃_fn : RecFun where
+  name := ⟨3, "twice"⟩
+  recursive := false
+  x := ⟨1, "x"⟩
+  body := (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨1, "x"⟩) (.var ⟨1, "x"⟩)) (.letin ⟨2, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))
+  ρ := [(⟨0, "total"⟩, (.ref 0))]
+  spec := twice₃_spec
+
 /-- The result of `twice` is an integer. -/
-theorem twice₃_gives : twice₃_fn.spec.Gives .int := by
+theorem twice₃_gives : twice₃_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [twice₃_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [twice₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
@@ -46,6 +52,15 @@ theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
 theorem twice₃_correct : twice₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [twice₃_fn]) (.cons .nil twice₃_body) (by simp)
 
+/-- The contract of `ratio`. -/
+def ratio₁₀_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1], μ => ∃ (n₅ : Int) (d₆ : Int) (total₀ : Int), μ[0]? = some [.int total₀] ∧ arg0 = .int n₅ ∧ arg1 = .int d₆ ∧ (isSInt32 total₀) ∧ (isSInt32 n₅) ∧ (isSInt32 d₆) ∧ (d₆ ≠ 0)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1], _, res, μ' => ∃ (n₅ : Int) (d₆ : Int) (result₁₁ : Int) (total₀ : Int), μ'[0]? = some [.int total₀] ∧ arg0 = .int n₅ ∧ arg1 = .int d₆ ∧ res = .int result₁₁ ∧ (isSInt32 total₀) ∧ (isSInt32 result₁₁)
+      | _, _, _, _ => False }
+
 /-- `let ratio n d = ...`, with its contract. -/
 def ratio₁₀_fn : RecFun where
   name := ⟨10, "ratio"⟩
@@ -54,19 +69,16 @@ def ratio₁₀_fn : RecFun where
   rest := [⟨6, "d"⟩]
   body := (.letin ⟨8, "_"⟩ (.assign (.var ⟨0, "total"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.deref (.var ⟨0, "total"⟩)) (.var ⟨5, "n"⟩)) (.letin ⟨7, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨-5, "%r"⟩ (.binop .div (.var ⟨5, "n"⟩) (.var ⟨6, "d"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))
   ρ := [(⟨3, "twice"⟩, twice₃_fn.clos), (⟨0, "total"⟩, (.ref 0))]
-  spec := {
-    pre := fun
-      | [arg0, arg1], μ => ∃ (n₅ : Int) (d₆ : Int) (total₀ : Int), μ[0]? = some [.int total₀] ∧ arg0 = .int n₅ ∧ arg1 = .int d₆ ∧ (isSInt32 total₀) ∧ (isSInt32 n₅) ∧ (isSInt32 d₆) ∧ (d₆ ≠ 0)
-      | _, _ => False
-    post := fun
-      | [arg0, arg1], _, res, μ' => ∃ (n₅ : Int) (d₆ : Int) (result₁₁ : Int) (total₀ : Int), μ'[0]? = some [.int total₀] ∧ arg0 = .int n₅ ∧ arg1 = .int d₆ ∧ res = .int result₁₁ ∧ (isSInt32 total₀) ∧ (isSInt32 result₁₁)
-      | _, _, _, _ => False }
+  spec := ratio₁₀_spec
 
 /-- The result of `ratio` is an integer. -/
-theorem ratio₁₀_gives : ratio₁₀_fn.spec.Gives .int := by
+theorem ratio₁₀_gives : ratio₁₀_spec.Gives .int := by
   intro vs μ v μ' h
-  simp only [ratio₁₀_fn, Vc.ResKind.Fits] at h ⊢
-  split at h <;> grind
+  simp only [ratio₁₀_spec] at h
+  split at h
+  · obtain ⟨_, _, r, _, _, _, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
 
 /-- The proof obligation of `ratio`. If the proof fails, write one by hand. -/
 theorem ratio₁₀_body : ratio₁₀_fn.BodyOk .none [ratio₁₀_fn, twice₃_fn] := by
@@ -96,9 +108,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "total"⟩, 0)] (fun _ => True) [(⟨10, "ratio"⟩, some 2), (⟨3, "twice"⟩, some 1)] [.int, .int] [] []
     (.and (.appS 3 [.init] [(.int (.lit 12))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 12)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.forallInt (.eq (.tmp 3) (.sub (.tmp 2) (.lit 3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647))) (.and (.appS 1 [(.tmp 1)] [(.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 4))]) (.forallInt (.eq (.tmp 6) (.tmp 4)) (.forallInt (.eq (.tmp 7) (.add (.tmp 2) (.tmp 6))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.and (.ok (.tmp 5) (.deref (.ref 0))) (.forallVal (.gives (.tmp 5) (.deref (.ref 0)) (.tmp 8)) (.and (.isInt (.tmp 8)) (.forallInt (.veq (.tmp 8) (.int (.tmp 9))) (.forallInt (.eq (.tmp 10) (.add (.tmp 7) (.tmp 9))) (.and (.and (.le (.lit (-2147483648)) (.tmp 10)) (.le (.tmp 10) (.lit 2147483647))) (.appS 0 [(.tmp 5)] [])))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨ratio₁₀_gives, twice₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((twice₃_fn.spec.pre [(Value.int (12 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₃_fn.spec.post [(Value.int (12 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → (∀ t3 : Int, (t3 = (t2 - (3 : Int))) → ((((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int))) ∧ ((ratio₁₀_fn.spec.pre [(Value.int t2), (Value.int t3)] (t1)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (ratio₁₀_fn.spec.post [(Value.int t2), (Value.int t3)] (t1) (Value.int t4) (t5)) → (∀ t6 : Int, (t6 = t4) → (∀ t7 : Int, (t7 = (t2 + t6)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (derefV t5 (Value.ref 0)) = true) ∧ (∀ t8 : Value, ((derefV t5 (Value.ref 0)) = .ok t8) → ((Value.isInt t8 = true) ∧ (∀ t9 : Int, (t8 = (Value.int t9)) → (∀ t10 : Int, (t10 = (t7 + t9)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))
+  kernel_show ((twice₃_spec.pre [(Value.int (12 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₃_spec.post [(Value.int (12 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → (∀ t3 : Int, (t3 = (t2 - (3 : Int))) → ((((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int))) ∧ ((ratio₁₀_spec.pre [(Value.int t2), (Value.int t3)] (t1)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (ratio₁₀_spec.post [(Value.int t2), (Value.int t3)] (t1) (Value.int t4) (t5)) → (∀ t6 : Int, (t6 = t4) → (∀ t7 : Int, (t7 = (t2 + t6)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (derefV t5 (Value.ref 0)) = true) ∧ (∀ t8 : Value, ((derefV t5 (Value.ref 0)) = .ok t8) → ((Value.isInt t8 = true) ∧ (∀ t9 : Int, (t8 = (Value.int t9)) → (∀ t10 : Int, (t10 = (t7 + t9)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ratio₁₀_fn, twice₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ratio₁₀_spec, twice₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (twice 12) in (let b = ((ratio a) (let %r = (a - 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %r = ((let %r = (a + b) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + !total) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/
