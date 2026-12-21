@@ -32,13 +32,13 @@ theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
-    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃) ∧ (result₃ = (a₀ + 1)))
-    [(⟨2, "next"⟩, none)] [.value] [] []
+    (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (a₀ + 1)))
+    [(⟨2, "next"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "a"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (a₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (a₀ + 1))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₃, hres, h⟩ => .intro a₀ (.intro result₃ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (a₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result₃ : Int), (Value.int t0) = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (a₀ + 1))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -75,13 +75,13 @@ theorem twice₉_body : twice₉_fn.BodyOk .none [twice₉_fn, next₂_fn] := by
   intro va μ ⟨a₇, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨7, "a"⟩] [] [] []
-    (fun (result₁₀ : Int) (μ' : Store) => (isSInt32 result₁₀) ∧ (result₁₀ = (2 * a₇)))
-    [(⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [.value, .value] [] []
+    (fun (result₁₀_v : Value) (μ' : Store) => ∃ (result₁₀ : Int), result₁₀_v = .int result₁₀ ∧ (isSInt32 result₁₀) ∧ (result₁₀ = (2 * a₇)))
+    [(⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨7, "a"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₇ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = ((2 : Int) * a₇)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * a₇))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₁₀, hres, h⟩ => .intro a₇ (.intro result₁₀ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = ((2 : Int) * a₇)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result₁₀ : Int), (Value.int t0) = .int result₁₀ ∧ (isSInt32 result₁₀) ∧ (result₁₀ = (2 * a₇))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -107,14 +107,14 @@ def swapped₁₃_fn : RecFun where
 /-- The proof obligation of `swapped`. If the proof fails, write one by hand. -/
 theorem swapped₁₃_body : swapped₁₃_fn.BodyOk .none [swapped₁₃_fn, twice₉_fn, next₂_fn] := by
   intro p₁₁ μ ⟨p₁₁_0, p₁₁_1, hva, hr0, hr1, hpre⟩
-  apply Vc.vc_body_val [] [⟨11, "p"⟩] []
-    (fun (result₁₄ : Value) => ∃ (result₁₄_0 : Int) (result₁₄_1 : Int), result₁₄ = .record [.int result₁₄_0, .int result₁₄_1] ∧ isSInt32 result₁₄_0 ∧ isSInt32 result₁₄_1 ∧ ((result₁₄_0 = p₁₁_1) ∧ (result₁₄_1 = 0)))
-    [(⟨13, "swapped"⟩, none), (⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [none, none, none] [] []
-    (.and (.vok (.field 1 (.var ⟨11, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨11, "p"⟩)) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.app 0 [(.tmp 1)]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [] [⟨11, "p"⟩] [] []
+    (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄_0 : Int) (result₁₄_1 : Int), result₁₄_v = .record [.int result₁₄_0, .int result₁₄_1] ∧ isSInt32 result₁₄_0 ∧ isSInt32 result₁₄_1 ∧ ((result₁₄_0 = p₁₁_1) ∧ (result₁₄_1 = 0)))
+    [(⟨13, "swapped"⟩, none), (⟨9, "twice"⟩, none), (⟨2, "next"⟩, none)] [.value, .value, .value] [] [] false
+    (.and (.vok (.field 1 (.var ⟨11, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨11, "p"⟩)) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.appS 0 [.init] [(.tmp 1)]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₄_0, result₁₄_1, hres, hq0, hq1, h⟩ => .intro p₁₁_0 (.intro p₁₁_1 (.intro result₁₄_0 (.intro result₁₄_1 (⟨hva, hres, hr0, hr1, hq0, hq1, h⟩)))))
   kernel_show (((Outcome.isOk (fieldV p₁₁ 1) = true) ∧ (∀ t0 : Value, ((fieldV p₁₁ 1) = .ok t0) → (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t1) → (∃ (result₁₄_0 : Int) (result₁₄_1 : Int), t1 = .record [.int result₁₄_0, .int result₁₄_1] ∧ isSInt32 result₁₄_0 ∧ isSInt32 result₁₄_1 ∧ ((result₁₄_0 = p₁₁_1) ∧ (result₁₄_1 = 0)))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
 /-- `swapped` meets its contract: every call of `swapped` on arguments that satisfy
@@ -130,7 +130,7 @@ theorem top1_wp (μ : Store) :
     (.forallInt (.eq (.tmp 0) (.lit 255)) (.forallInt (.eq (.tmp 1) (.add (.tmp 0) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647))) (.forallInt (.eq (.tmp 2) (.mod (.add (.mod (.tmp 1) (.lit 256)) (.lit 256)) (.lit 256))) (.and (.appS 3 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 4)] [(.int (.lit 4)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 5) (.tmp 3)) (.and (.appS 5 [(.tmp 4)] [(.int (.tmp 5))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 4), (.tmp 7)] [(.int (.tmp 5)), (.int (.tmp 6))]) (.forallVal (.vgives (.record (.cons (.int (.tmp 6)) (.cons (.int (.lit 3)) .nil))) (.tmp 8)) (.and (.appS 1 [(.tmp 7)] [(.tmp 8)]) (.forallVal .tt (.forallStore (.appS 2 [(.tmp 7), (.tmp 10)] [(.tmp 8), (.tmp 9)]) (.and (.vok (.field 0 (.tmp 8))) (.forallVal (.vgives (.field 0 (.tmp 8)) (.tmp 11)) (.and (.vok (.field 1 (.tmp 8))) (.forallVal (.vgives (.field 1 (.tmp 8)) (.tmp 12)) (.and (.isInt (.tmp 11)) (.forallInt (.veq (.tmp 11) (.int (.tmp 13))) (.and (.isInt (.tmp 12)) (.forallInt (.veq (.tmp 12) (.int (.tmp 14))) (.forallInt (.eq (.tmp 15) (.add (.tmp 13) (.tmp 14))) (.and (.and (.le (.lit (-2147483648)) (.tmp 15)) (.le (.tmp 15) (.lit 2147483647))) (.and (.vok (.field 0 (.tmp 9))) (.forallVal (.vgives (.field 0 (.tmp 9)) (.tmp 16)) (.and (.isInt (.tmp 16)) (.forallInt (.veq (.tmp 16) (.int (.tmp 17))) (.forallInt (.eq (.tmp 18) (.add (.tmp 15) (.tmp 17))) (.and (.and (.le (.lit (-2147483648)) (.tmp 18)) (.le (.tmp 18) (.lit 2147483647))) (.appS 0 [(.tmp 10)] []))))))))))))))))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, twice₉_gives, next₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show (∀ t0 : Int, (t0 = (255 : Int)) → (∀ t1 : Int, (t1 = (t0 + (1 : Int))) → ((((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int))) ∧ (∀ t2 : Int, (t2 = (Int.tmod ((Int.tmod t1 (256 : Int)) + (256 : Int)) (256 : Int))) → ((twice₉_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (twice₉_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t3) (t4)) → (∀ t5 : Int, (t5 = t3) → ((next₂_fn.spec.pre [(Value.int t5)] (t4)) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (next₂_fn.spec.post [(Value.int t5)] (t4) (Value.int t6) (t7)) → (∀ t8 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int t6) (Value.cons (Value.int (3 : Int)) Value.nil))))) = .ok t8) → ((swapped₁₃_fn.spec.pre [t8] (t7)) ∧ (∀ t9 : Value, True → (∀ t10 : Store, (swapped₁₃_fn.spec.post [t8] (t7) t9 (t10)) → ((Outcome.isOk (fieldV t8 0) = true) ∧ (∀ t11 : Value, ((fieldV t8 0) = .ok t11) → ((Outcome.isOk (fieldV t8 1) = true) ∧ (∀ t12 : Value, ((fieldV t8 1) = .ok t12) → ((Value.isInt t11 = true) ∧ (∀ t13 : Int, (t11 = (Value.int t13)) → ((Value.isInt t12 = true) ∧ (∀ t14 : Int, (t12 = (Value.int t14)) → (∀ t15 : Int, (t15 = (t13 + t14)) → ((((-2147483648 : Int) ≤ t15) ∧ (t15 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t9 0) = true) ∧ (∀ t16 : Value, ((fieldV t9 0) = .ok t16) → ((Value.isInt t16 = true) ∧ (∀ t17 : Int, (t16 = (Value.int t17)) → (∀ t18 : Int, (t18 = (t15 + t17)) → ((((-2147483648 : Int) ≤ t18) ∧ (t18 ≤ (2147483647 : Int))) ∧ True)))))))))))))))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, swapped₁₃_fn, twice₉_fn, next₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, swapped₁₃_fn, twice₉_fn, next₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let small = (((255 mod 256) + 256) mod 256) in (let small = ((((let %r = (small + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) mod 256) + 256) mod 256) in (let t = (twice 4) in (let p = {(next t); 3} in (let s = (swapped p) in (let %r = ((let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s.0) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))` runs without error. -/

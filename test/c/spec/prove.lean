@@ -32,13 +32,13 @@ theorem count₀_body : count₀_fn.BodyOk .none [count₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨1, "n"⟩] [] [] []
-    (fun (result₄ : Int) (μ' : Store) => (isSInt32 result₄) ∧ (result₄ = n₁))
-    [(⟨0, "count"⟩, some 1)] [.int] [] []
+    (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ (isSInt32 result₄) ∧ (result₄ = n₁))
+    [(⟨0, "count"⟩, some 1)] [.int] [] [] true
     (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.lit 1) (.tmp 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forallInt (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forallStore (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₀_gives, trivial⟩) trivial
-    (fun r _ h => .intro n₁ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t0 = (n₁ - (1 : Int)))) → (((¬ (n₁ ≤ (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₁ ≤ (0 : Int))) → (count₀_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₁ ≤ (0 : Int))) → (count₀_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t3 = ((1 : Int) + t1))) → (((¬ (n₁ ≤ (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₁ ≤ (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₁ ≤ (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t5 = t2))) → ((isSInt32 t4) ∧ (t4 = n₁))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨result₄, hres, h⟩ => .intro n₁ (.intro result₄ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t0 = (n₁ - (1 : Int)))) → (((¬ (n₁ ≤ (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₁ ≤ (0 : Int))) → (count₀_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₁ ≤ (0 : Int))) → (count₀_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t3 = ((1 : Int) + t1))) → (((¬ (n₁ ≤ (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₁ ≤ (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₁ ≤ (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t5 = t2))) → (∃ (result₄ : Int), (Value.int t4) = .int result₄ ∧ (isSInt32 result₄) ∧ (result₄ = n₁))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₀_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem sum2₇_body : sum2₇_fn.BodyOk .none [sum2₇_fn, count₀_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨5, "n"⟩] [] [] []
-    (fun (result₈ : Int) (μ' : Store) => (isSInt32 result₈) ∧ (result₈ ≥ 0))
-    [(⟨7, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [.value, .int] [] []
+    (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈ : Int), result₈_v = .int result₈ ∧ (isSInt32 result₈) ∧ (result₈ ≥ 0))
+    [(⟨7, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨5, "n"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨5, "n"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.var ⟨5, "n"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.var ⟨5, "n"⟩)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [(.int (.tmp 4))])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, count₀_gives, trivial⟩) trivial
-    (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((count₀_fn.spec.pre [(Value.int n₅)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (count₀_fn.spec.post [(Value.int n₅)] (μ) (Value.int t0) (t1)) → ((count₀_fn.spec.pre [(Value.int n₅)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (count₀_fn.spec.post [(Value.int n₅)] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((isSInt32 t4) ∧ (t4 ≥ 0)))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨result₈, hres, h⟩ => .intro n₅ (.intro result₈ (⟨rfl, hres, h⟩)))
+  kernel_show (((count₀_fn.spec.pre [(Value.int n₅)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (count₀_fn.spec.post [(Value.int n₅)] (μ) (Value.int t0) (t1)) → ((count₀_fn.spec.pre [(Value.int n₅)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (count₀_fn.spec.post [(Value.int n₅)] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ (∃ (result₈ : Int), (Value.int t4) = .int result₈ ∧ (isSInt32 result₈) ∧ (result₈ ≥ 0)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₀_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum2` meets its contract: every call of `sum2` on arguments that satisfy
@@ -94,7 +94,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum2₇_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum2₇_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum2₇_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum2₇_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum2₇_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(sum2 3)` runs without error. -/

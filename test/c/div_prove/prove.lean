@@ -32,13 +32,13 @@ theorem share₃_body : share₃_fn.BodyOk .none [share₃_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
-    (fun (result₄ : Int) (μ' : Store) => (isSInt32 result₄) ∧ ((0 ≤ result₄) ∧ (result₄ ≤ 100)))
-    [(⟨3, "share"⟩, none)] [.value] [] []
+    (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ (isSInt32 result₄) ∧ ((0 ≤ result₄) ∧ (result₄ ≤ 100)))
+    [(⟨3, "share"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "a"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.and (.not (.eq (.tmp 0) (.lit 0))) (.forallInt (.eq (.tmp 1) (.div (.lit 100) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (a₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((¬ (t0 = (0 : Int))) ∧ (∀ t1 : Int, (t1 = (Int.tdiv (100 : Int) t0)) → ((((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int))) ∧ ((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 100)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₄, hres, h⟩ => .intro a₀ (.intro result₄ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (a₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((¬ (t0 = (0 : Int))) ∧ (∀ t1 : Int, (t1 = (Int.tdiv (100 : Int) t0)) → ((((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int))) ∧ (∃ (result₄ : Int), (Value.int t1) = .int result₄ ∧ (isSInt32 result₄) ∧ ((0 ≤ result₄) ∧ (result₄ ≤ 100)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `share` meets its contract: every call of `share` on arguments that satisfy
@@ -54,7 +54,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨share₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((share₃_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (share₃_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, share₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, share₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(share 3)` runs without error. -/

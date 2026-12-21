@@ -32,13 +32,13 @@ theorem next₂_body : next₂_fn.BodyOk .none [next₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃) ∧ (result₃ = (x₀ + 1)))
-    [(⟨2, "next"⟩, none)] [.value] [] []
+    (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (x₀ + 1)))
+    [(⟨2, "next"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (x₀ + 1))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₃, hres, h⟩ => .intro x₀ (.intro result₃ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result₃ : Int), (Value.int t0) = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (x₀ + 1))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `next` meets its contract: every call of `next` on arguments that satisfy
@@ -54,7 +54,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨next₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((next₂_fn.spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (next₂_fn.spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, next₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, next₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(next 10)` runs without error. -/

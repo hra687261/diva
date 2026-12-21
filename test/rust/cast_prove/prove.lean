@@ -32,13 +32,13 @@ theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
-    (fun («%result₃» : Int) (μ' : Store) => (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
-    [(⟨2, "to_i8"⟩, none)] [.value] [] []
+    (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
+    [(⟨2, "to_i8"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.forallInt (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.appS 0 [.init] [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → ((isSInt8 t1) ∧ (t1 = (a₀ - 256))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨«%result₃», hres, h⟩ => .intro a₀ (.intro «%result₃» (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → (∃ («%result₃» : Int), (Value.int t1) = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `to_i8` meets its contract: every call of `to_i8` on arguments that satisfy
@@ -54,7 +54,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 200))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 200)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.sub (.lit 0) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [(.tmp 1)] []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨to_i8₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((to_i8₂_fn.spec.pre [(Value.int (200 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (to_i8₂_fn.spec.post [(Value.int (200 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = ((0 : Int) - t0)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ True)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, to_i8₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, to_i8₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = (0 - (to_i8 200)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

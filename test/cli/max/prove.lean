@@ -33,13 +33,13 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body_st [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
-    (fun (r₃ : Int) (μ' : Store) => ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))
-    [(⟨2, "max"⟩, none)] [.value] [] []
+    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))
+    [(⟨2, "max"⟩, none)] [.value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩)) (.eq (.tmp 0) (.var ⟨1, "b"⟩))) (.imp (.not (.lt (.var ⟨0, "a"⟩) (.var ⟨1, "b"⟩))) (.eq (.tmp 0) (.var ⟨0, "a"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((∀ t0 : Int, (((a₀ < b₁) → (t0 = b₁)) ∧ ((¬ (a₀ < b₁)) → (t0 = a₀))) → (((t0 ≥ a₀) ∧ (t0 ≥ b₁)))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₃, hres, h⟩ => .intro a₀ (.intro b₁ (.intro r₃ (⟨rfl, rfl, hres, h⟩))))
+  kernel_show ((∀ t0 : Int, (((a₀ < b₁) → (t0 = b₁)) ∧ ((¬ (a₀ < b₁)) → (t0 = a₀))) → (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((r₃ ≥ a₀) ∧ (r₃ ≥ b₁)))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -55,7 +55,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((max₂_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((max 1) 2)` runs without error. -/

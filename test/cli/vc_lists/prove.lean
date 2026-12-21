@@ -32,13 +32,13 @@ theorem three₁_body : three₁_fn.BodyOk .none [three₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (r₂ : Int) (μ' : Store) => (r₂ = 3))
-    [(⟨1, "three"⟩, none)] [.value] [] []
+    (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ = 3))
+    [(⟨1, "three"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((Value.length (Value.cons (Value.int x₀) (Value.cons (Value.int (x₀ + (1 : Int))) (Value.cons (Value.int (0 : Int)) Value.nil)))) = 3)))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (r₂ : Int), (Value.int (Value.length (Value.cons (Value.int x₀) (Value.cons (Value.int (x₀ + (1 : Int))) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .int r₂ ∧ (r₂ = 3)))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `three` meets its contract: every call of `three` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
-    (fun (r₆ : Int) (μ' : Store) => (r₆ = (x₃ + 3)))
-    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [.value, .value] [] []
+    (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ (r₆ = (x₃ + 3)))
+    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [.value, .value] [] [] true
     (.appS 0 [.init] [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((((Value.length (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int x₃) (Value.cons (Value.int x₃) Value.nil)))) + x₃) = (x₃ + 3))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₆, hres, h⟩ => .intro x₃ (.intro r₆ (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (r₆ : Int), (Value.int ((Value.length (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int x₃) (Value.cons (Value.int x₃) Value.nil)))) + x₃)) = .int r₆ ∧ (r₆ = (x₃ + 3))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `more` meets its contract: every call of `more` on arguments that satisfy
@@ -94,7 +94,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 3 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_gives, three₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((three₁_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (three₁_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → ((more₅_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (more₅_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, more₅_fn, three₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, more₅_fn, three₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((three 5) + (more 2))` runs without error. -/

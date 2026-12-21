@@ -32,13 +32,13 @@ theorem sum₂_body : sum₂_fn.BodyOk .none [sum₂_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
-    (fun (result₃ : Int) (μ' : Store) => (result₃ = (a₀ + 2)))
-    [(⟨2, "sum"⟩, none)] [.value] [] []
+    (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (result₃ = (a₀ + 2)))
+    [(⟨2, "sum"⟩, none)] [.value] [] [] true
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.appS 0 [.init] [(.int (.add (.tmp 3) (.tmp 4)))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₀) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (((t3 + t4) = (a₀ + 2)))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₃, hres, h⟩ => .intro a₀ (.intro result₃ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₀) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∃ (result₃ : Int), (Value.int (t3 + t4)) = .int result₃ ∧ (result₃ = (a₀ + 2)))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem bump₇_body : bump₇_fn.BodyOk .none [bump₇_fn, sum₂_fn] := by
   intro va μ ⟨a₄, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨4, "a"⟩] [] [] []
-    (fun (result₈ : Int) (μ' : Store) => (result₈ = (a₄ + 1)))
-    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.value, .value] [] []
+    (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈ : Int), result₈_v = .int result₈ ∧ (result₈ = (a₄ + 1)))
+    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.value, .value] [] [] true
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨4, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.and (.vok (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4))))) (.forallVal (.vgives (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4)))) (.tmp 5)) (.and (.vok (.field 0 (.tmp 5))) (.forallVal (.vgives (.field 0 (.tmp 5)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.appS 0 [.init] [(.int (.tmp 7))]))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₄) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → ((Outcome.isOk (setFieldV t0 0 (Value.int (t3 + t4))) = true) ∧ (∀ t5 : Value, ((setFieldV t0 0 (Value.int (t3 + t4))) = .ok t5) → ((Outcome.isOk (fieldV t5 0) = true) ∧ (∀ t6 : Value, ((fieldV t5 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → ((t7 = (a₄ + 1)))))))))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₈, hres, h⟩ => .intro a₄ (.intro result₈ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₄) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → ((Outcome.isOk (setFieldV t0 0 (Value.int (t3 + t4))) = true) ∧ (∀ t5 : Value, ((setFieldV t0 0 (Value.int (t3 + t4))) = .ok t5) → ((Outcome.isOk (fieldV t5 0) = true) ∧ (∀ t6 : Value, ((fieldV t5 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∃ (result₈ : Int), (Value.int t7) = .int result₈ ∧ (result₈ = (a₄ + 1)))))))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `bump` meets its contract: every call of `bump` on arguments that satisfy
@@ -112,13 +112,13 @@ theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_
   intro va μ ⟨a₉, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨9, "a"⟩] [] [] []
-    (fun (result₁₂ : Int) (μ' : Store) => (result₁₂ = a₉))
-    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.value, .value, .value] [] []
+    (fun (result₁₂_v : Value) (μ' : Store) => ∃ (result₁₂ : Int), result₁₂_v = .int result₁₂ ∧ (result₁₂ = a₉))
+    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.value, .value, .value] [] [] true
     (.forallVal (.vgives (.record (.cons (.int (.var ⟨9, "a"⟩)) (.cons (.int (.var ⟨9, "a"⟩)) .nil))) (.tmp 0)) (.and (.vok (.field 2 (.tmp 0))) (.forallVal (.vgives (.field 2 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.appS 0 [.init] [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₉ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₉) (Value.cons (Value.int a₉) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 2) = true) ∧ (∀ t1 : Value, ((fieldV t0 2) = .ok t1) → ((Value.isInt t1 = true) ∧ (∀ t2 : Int, (t1 = (Value.int t2)) → ((t2 = a₉))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₁₂, hres, h⟩ => .intro a₉ (.intro result₁₂ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₉) (Value.cons (Value.int a₉) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 2) = true) ∧ (∀ t1 : Value, ((fieldV t0 2) = .ok t1) → ((Value.isInt t1 = true) ∧ (∀ t2 : Int, (t1 = (Value.int t2)) → (∃ (result₁₂ : Int), (Value.int t2) = .int result₁₂ ∧ (result₁₂ = a₉))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `wrong` meets its contract: every call of `wrong` on arguments that satisfy
@@ -134,7 +134,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 5 [.init] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, bump₇_gives, sum₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₂_fn.spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₂_fn.spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((bump₇_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₇_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₇_fn, sum₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₇_fn, sum₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((sum 1) + (bump 2))` runs without error. -/

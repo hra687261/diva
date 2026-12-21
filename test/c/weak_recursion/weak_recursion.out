@@ -31,7 +31,7 @@ a possible counterexample may satisfy the constraints
   a + b ≥ 2147483648
 where
  a := n₁
- b := x✝
+ b := t1✝
 prove.lean:42:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ b ≤ 2147483647
@@ -39,6 +39,6 @@ a possible counterexample may satisfy the constraints
   a + b ≥ 2147483648
 where
  a := n₁
- b := x✝
+ b := t1✝
 [exit 1]
 

@@ -38,6 +38,6 @@ a possible counterexample may satisfy the constraints
   2*a - b ≥ 2
 where
  a := n₄
- b := x✝
+ b := t0✝
 [exit 1]
 

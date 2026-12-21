@@ -32,13 +32,13 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (result₂ : Int) (μ' : Store) => (isUInt32 result₂) ∧ (result₂ < 10))
-    [(⟨1, "digit"⟩, none)] [.value] [] []
+    (fun (result₂_v : Value) (μ' : Store) => ∃ (result₂ : Int), result₂_v = .int result₂ ∧ (isUInt32 result₂) ∧ (result₂ < 10))
+    [(⟨1, "digit"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10)))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₂, hres, h⟩ => .intro x₀ (.intro result₂ (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (result₂ : Int), (Value.int (Int.tmod x₀ (10 : Int))) = .int result₂ ∧ (isUInt32 result₂) ∧ (result₂ < 10)))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `digit` meets its contract: every call of `digit` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
-    (fun (result₅ : Int) (μ' : Store) => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
-    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.value, .value] [] []
+    (fun (result₅_v : Value) (μ' : Store) => ∃ (result₅ : Int), result₅_v = .int result₅ ∧ (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
+    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.value, .value] [] [] true
     (.appS 0 [.init] [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1)))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result₅, hres, h⟩ => .intro x₃ (.intro result₅ (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (result₅ : Int), (Value.int (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) = .int result₅ ∧ (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1)))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `dec` meets its contract: every call of `dec` on arguments that satisfy
@@ -94,7 +94,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.tmp 2)) (.forallInt (.and (.imp (.le (.tmp 4) (.lit 2147483647)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.le (.tmp 4) (.lit 2147483647))) (.eq (.tmp 5) (.sub (.tmp 4) (.lit 4294967296))))) (.appS 0 [(.tmp 3)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₄_gives, digit₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((dec₄_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dec₄_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((digit₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (digit₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = t2) → (∀ t5 : Int, (((t4 ≤ (2147483647 : Int)) → (t5 = t4)) ∧ ((¬ (t4 ≤ (2147483647 : Int))) → (t5 = (t4 - (4294967296 : Int))))) → True))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dec₄_fn, digit₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dec₄_fn, digit₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))` runs without error. -/

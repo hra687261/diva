@@ -33,13 +33,13 @@ theorem half₁_body : half₁_fn.BodyOk .none [half₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (result : Int) (μ' : Store) => True)
-    [(⟨1, "half"⟩, none)] [.value] [] []
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
+    [(⟨1, "half"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.div (.var ⟨0, "x"⟩) (.lit 2)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((True))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result, hres, h⟩ => .intro x₀ (.intro result (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (result : Int), (Value.int (Int.tdiv x₀ (2 : Int))) = .int result ∧ True))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `half` meets its contract: every call of `half` on arguments that satisfy
@@ -74,13 +74,13 @@ theorem inv₃_body : inv₃_fn.BodyOk .none [inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₂, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨2, "x"⟩] [] [] []
-    (fun (result : Int) (μ' : Store) => True)
-    [(⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.value, .value] [] []
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ True)
+    [(⟨3, "inv"⟩, none), (⟨1, "half"⟩, none)] [.value, .value] [] [] true
     (.and (.not (.eq (.var ⟨2, "x"⟩) (.lit 0))) (.appS 0 [.init] [(.int (.div (.lit 100) (.var ⟨2, "x"⟩)))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₂ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((¬ (x₂ = (0 : Int))) ∧ (True)))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨result, hres, h⟩ => .intro x₂ (.intro result (⟨rfl, hres, h⟩)))
+  kernel_show (((¬ (x₂ = (0 : Int))) ∧ (∃ (result : Int), (Value.int (Int.tdiv (100 : Int) x₂)) = .int result ∧ True)))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `inv` meets its contract: every call of `inv` on arguments that satisfy
@@ -117,13 +117,13 @@ theorem f₇_body : f₇_fn.BodyOk .none [f₇_fn, inv₃_fn, half₁_fn] := by
   intro va μ ⟨x₆, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨6, "x"⟩] [] [] []
-    (fun (r₈ : Int) (μ' : Store) => True)
-    [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [.value, .int, .int] [] []
+    (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ True)
+    [(⟨7, "f"⟩, none), (⟨3, "inv"⟩, some 1), (⟨1, "half"⟩, some 1)] [.value, .int, .int] [] [] true
     (.and (.appS 5 [.init] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.var ⟨6, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.var ⟨6, "x"⟩)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.add (.tmp 0) (.tmp 2)))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, inv₃_gives, half₁_gives, trivial⟩) trivial
-    (fun r _ h => .intro x₆ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((half₁_fn.spec.pre [(Value.int x₆)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (half₁_fn.spec.post [(Value.int x₆)] (μ) (Value.int t0) (t1)) → ((inv₃_fn.spec.pre [(Value.int x₆)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (inv₃_fn.spec.post [(Value.int x₆)] (t1) (Value.int t2) (t3)) → (True))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, inv₃_fn, half₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₈, hres, h⟩ => .intro x₆ (.intro r₈ (⟨rfl, hres, h⟩)))
+  kernel_show (((half₁_fn.spec.pre [(Value.int x₆)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (half₁_fn.spec.post [(Value.int x₆)] (μ) (Value.int t0) (t1)) → ((inv₃_fn.spec.pre [(Value.int x₆)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (inv₃_fn.spec.post [(Value.int x₆)] (t1) (Value.int t2) (t3)) → (∃ (r₈ : Int), (Value.int (t0 + t2)) = .int r₈ ∧ True))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, inv₃_fn, half₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `f` meets its contract: every call of `f` on arguments that satisfy
@@ -139,7 +139,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨f₇_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((f₇_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₇_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₇_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, f₇_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(f 3)` runs without error. -/

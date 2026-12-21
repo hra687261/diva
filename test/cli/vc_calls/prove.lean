@@ -32,13 +32,13 @@ theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (r₂ : Int) (μ' : Store) => (r₂ = (x₀ + x₀)))
-    [(⟨1, "double"⟩, none)] [.value] [] []
+    (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ = (x₀ + x₀)))
+    [(⟨1, "double"⟩, none)] [.value] [] [] true
     (.appS 0 [.init] [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((x₀ + x₀) = (x₀ + x₀))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
+  kernel_show ((∃ (r₂ : Int), (Value.int (x₀ + x₀)) = .int r₂ ∧ (r₂ = (x₀ + x₀))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `double` meets its contract: every call of `double` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
-    (fun (r₅ : Int) (μ' : Store) => (r₅ = (4 * x₃)))
-    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.value, .int] [] []
+    (fun (r₅_v : Value) (μ' : Store) => ∃ (r₅ : Int), r₅_v = .int r₅ ∧ (r₅ = (4 * x₃)))
+    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.value, .int] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨3, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_gives, trivial⟩) trivial
-    (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((double₁_fn.spec.pre [(Value.int x₃)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (double₁_fn.spec.post [(Value.int x₃)] (μ) (Value.int t0) (t1)) → ((double₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((t2 = (4 * x₃))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₅, hres, h⟩ => .intro x₃ (.intro r₅ (⟨rfl, hres, h⟩)))
+  kernel_show (((double₁_fn.spec.pre [(Value.int x₃)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (double₁_fn.spec.post [(Value.int x₃)] (μ) (Value.int t0) (t1)) → ((double₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₅ : Int), (Value.int t2) = .int r₅ ∧ (r₅ = (4 * x₃))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₁_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -113,13 +113,13 @@ theorem add₈_body : add₈_fn.BodyOk .none [add₈_fn, quad₄_fn, double₁_f
   intro va0 va1 μ ⟨x₆, y₇, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body_st [⟨6, "x"⟩, ⟨7, "y"⟩] [] [] []
-    (fun (r₉ : Int) (μ' : Store) => (r₉ = (x₆ + y₇)))
-    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .value, .value] [] []
+    (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ (r₉ = (x₆ + y₇)))
+    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .value, .value] [] [] true
     (.appS 0 [.init] [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₆ (.intro y₇ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((((x₆ + y₇) = (x₆ + y₇))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₉, hres, h⟩ => .intro x₆ (.intro y₇ (.intro r₉ (⟨rfl, rfl, hres, h⟩))))
+  kernel_show ((∃ (r₉ : Int), (Value.int (x₆ + y₇)) = .int r₉ ∧ (r₉ = (x₆ + y₇))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `add` meets its contract: every call of `add` on arguments that satisfy
@@ -153,13 +153,13 @@ theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, 
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨10, "x"⟩] [] [] []
-    (fun (r₁₂ : Int) (μ' : Store) => (r₁₂ = (x₁₀ + 3)))
-    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .int, .value, .value] [] []
+    (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Int), r₁₂_v = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 3)))
+    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .int, .value, .value] [] [] true
     (.and (.appS 3 [.init] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_gives, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₁₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((add₈_fn.spec.pre [(Value.int x₁₀), (Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (add₈_fn.spec.post [(Value.int x₁₀), (Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((add₈_fn.spec.pre [(Value.int t0), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add₈_fn.spec.post [(Value.int t0), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → ((t2 = (x₁₀ + 3))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, add₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₁₂, hres, h⟩ => .intro x₁₀ (.intro r₁₂ (⟨rfl, hres, h⟩)))
+  kernel_show (((add₈_fn.spec.pre [(Value.int x₁₀), (Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (add₈_fn.spec.post [(Value.int x₁₀), (Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((add₈_fn.spec.pre [(Value.int t0), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add₈_fn.spec.post [(Value.int t0), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∃ (r₁₂ : Int), (Value.int t2) = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 3))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, add₈_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `add3` meets its contract: every call of `add3` on arguments that satisfy
@@ -193,13 +193,13 @@ theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn,
   intro va μ ⟨n₁₄, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨14, "n"⟩] [] [] []
-    (fun (r₁₅ : Int) (μ' : Store) => (r₁₅ ≥ n₁₄))
-    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.int, .value, .value, .value, .value] [] []
+    (fun (r₁₅_v : Value) (μ' : Store) => ∃ (r₁₅ : Int), r₁₅_v = .int r₁₅ ∧ (r₁₅ ≥ n₁₄))
+    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.int, .value, .value, .value, .value] [] [] true
     (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_gives, trivial, trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro n₁₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.pre [(Value.int (n₁₄ - (1 : Int)))] (μ))) ∧ (∀ t0 : Int, True → (∀ t1 : Store, ((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.post [(Value.int (n₁₄ - (1 : Int)))] (μ) (Value.int t0) (t1))) → (∀ t2 : Int, (((n₁₄ ≤ (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t2 = (n₁₄ + t0)))) → (∀ t3 : Store, (((n₁₄ ≤ (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t3 = t1))) → ((t2 ≥ n₁₄))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₁₅, hres, h⟩ => .intro n₁₄ (.intro r₁₅ (⟨rfl, hres, h⟩)))
+  kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.pre [(Value.int (n₁₄ - (1 : Int)))] (μ))) ∧ (∀ t0 : Int, True → (∀ t1 : Store, ((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.post [(Value.int (n₁₄ - (1 : Int)))] (μ) (Value.int t0) (t1))) → (∀ t2 : Int, (((n₁₄ ≤ (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t2 = (n₁₄ + t0)))) → (∀ t3 : Store, (((n₁₄ ≤ (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t3 = t1))) → (∃ (r₁₅ : Int), (Value.int t2) = .int r₁₅ ∧ (r₁₅ ≥ n₁₄))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -215,7 +215,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.and (.appS 7 [(.tmp 3)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 3), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] []))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_gives, add3₁₁_gives, trivial, quad₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₁₃_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₃_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → ((add3₁₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add3₁₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((quad₄_fn.spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (quad₄_fn.spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → True)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, add3₁₁_fn, quad₄_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, add3₁₁_fn, quad₄_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(quad (add3 (sum 4)))` runs without error. -/

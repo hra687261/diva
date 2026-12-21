@@ -34,7 +34,7 @@ a possible counterexample may satisfy the constraints
   3 ≤ a ≤ 2147483647
   a + b ≥ 2147483648
 where
- a := x✝¹
- b := x✝
+ a := t0✝
+ b := t2✝
 [exit 1]
 

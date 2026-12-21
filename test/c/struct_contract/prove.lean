@@ -31,13 +31,13 @@ theorem nextX₂_gives : nextX₂_fn.spec.Gives .int := by
 theorem nextX₂_body : nextX₂_fn.BodyOk .none [nextX₂_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body_st [] [⟨0, "p"⟩] [] []
-    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1)))
-    [(⟨2, "nextX"⟩, none)] [.value] [] []
+    (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1)))
+    [(⟨2, "nextX"⟩, none)] [.value] [] [] true
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro p₀_0 (.intro p₀_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))
-  kernel_show (((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 0) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → (∀ t2 : Int, (t2 = (t1 + (1 : Int))) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ ((isSInt32 t2) ∧ (t2 = (p₀_0 + 1))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 ⊢
+    (fun _ _ ⟨result₃, hres, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro result₃ (⟨hva, hres, hr0, hr1, h⟩))))
+  kernel_show (((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 0) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → (∀ t2 : Int, (t2 = (t1 + (1 : Int))) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ (∃ (result₃ : Int), (Value.int t2) = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (p₀_0 + 1))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
 /-- `nextX` meets its contract: every call of `nextX` on arguments that satisfy
@@ -65,14 +65,14 @@ def withY₇_fn : RecFun where
 theorem withY₇_body : withY₇_fn.BodyOk .none [withY₇_fn, nextX₂_fn] := by
   intro p₄ va1 μ ⟨p₄_0, p₄_1, d₅, hva0, hva1, hr0, hr1, hpre⟩
   subst hva1
-  apply Vc.vc_body_val [⟨5, "d"⟩] [⟨4, "p"⟩] []
-    (fun (result₈ : Value) => ∃ (result₈_0 : Int) (result₈_1 : Int), result₈ = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅)))
-    [(⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [none, none] [] []
-    (.and (.vok (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩))) (.tmp 0)) (.app 0 [(.tmp 0)])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨5, "d"⟩] [⟨4, "p"⟩] [] []
+    (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈_0 : Int) (result₈_1 : Int), result₈_v = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅)))
+    [(⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value] [] [] false
+    (.and (.vok (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩)))) (.forallVal (.vgives (.setField 1 (.var ⟨4, "p"⟩) (.int (.var ⟨5, "d"⟩))) (.tmp 0)) (.appS 0 [.init] [(.tmp 0)])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₈_0, result₈_1, hres, hq0, hq1, h⟩ => .intro p₄_0 (.intro p₄_1 (.intro d₅ (.intro result₈_0 (.intro result₈_1 (⟨hva0, rfl, hres, hr0, hr1, hq0, hq1, h⟩))))))
   kernel_show (((Outcome.isOk (setFieldV p₄ 1 (Value.int d₅)) = true) ∧ (∀ t0 : Value, ((setFieldV p₄ 1 (Value.int d₅)) = .ok t0) → (∃ (result₈_0 : Int) (result₈_1 : Int), t0 = .record [.int result₈_0, .int result₈_1] ∧ isSInt32 result₈_0 ∧ isSInt32 result₈_1 ∧ ((result₈_0 = p₄_0) ∧ (result₈_1 = d₅))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
 /-- `withY` meets its contract: every call of `withY` on arguments that satisfy
@@ -105,13 +105,13 @@ theorem width₁₁_gives : width₁₁_fn.spec.Gives .int := by
 theorem width₁₁_body : width₁₁_fn.BodyOk .none [width₁₁_fn, withY₇_fn, nextX₂_fn] := by
   intro s₉ μ ⟨s₉_0_0, s₉_0_1, s₉_1_0, s₉_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
   apply Vc.vc_body_st [] [⟨9, "s"⟩] [] []
-    (fun (result₁₂ : Int) (μ' : Store) => (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000)))
-    [(⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value] [] []
+    (fun (result₁₂_v : Value) (μ' : Store) => ∃ (result₁₂ : Int), result₁₂_v = .int result₁₂ ∧ (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000)))
+    [(⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value] [] [] true
     (.and (.vok (.field 1 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨9, "s"⟩)) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨9, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨9, "s"⟩)) (.tmp 2)) (.and (.vok (.field 0 (.tmp 2))) (.forallVal (.vgives (.field 0 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 6))])))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro s₉_0_0 (.intro s₉_0_1 (.intro s₉_1_0 (.intro s₉_1_1 (.intro r (⟨hva, rfl, hr0, hr1, hr2, hr3, h⟩))))))
-  kernel_show (((Outcome.isOk (fieldV s₉ 1) = true) ∧ (∀ t0 : Value, ((fieldV s₉ 1) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV s₉ 0) = true) ∧ (∀ t2 : Value, ((fieldV s₉ 0) = .ok t2) → ((Outcome.isOk (fieldV t2 0) = true) ∧ (∀ t3 : Value, ((fieldV t2 0) = .ok t3) → ((Value.isInt t1 = true) ∧ (∀ t4 : Int, (t1 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ ((isSInt32 t6) ∧ ((0 ≤ t6) ∧ (t6 ≤ 1000))))))))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 hr2 hr3 ⊢
+    (fun _ _ ⟨result₁₂, hres, h⟩ => .intro s₉_0_0 (.intro s₉_0_1 (.intro s₉_1_0 (.intro s₉_1_1 (.intro result₁₂ (⟨hva, hres, hr0, hr1, hr2, hr3, h⟩))))))
+  kernel_show (((Outcome.isOk (fieldV s₉ 1) = true) ∧ (∀ t0 : Value, ((fieldV s₉ 1) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV s₉ 0) = true) ∧ (∀ t2 : Value, ((fieldV s₉ 0) = .ok t2) → ((Outcome.isOk (fieldV t2 0) = true) ∧ (∀ t3 : Value, ((fieldV t2 0) = .ok t3) → ((Value.isInt t1 = true) ∧ (∀ t4 : Int, (t1 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∃ (result₁₂ : Int), (Value.int t6) = .int result₁₂ ∧ (isSInt32 result₁₂) ∧ ((0 ≤ result₁₂) ∧ (result₁₂ ≤ 1000))))))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 hr2 hr3 ⊢
   all_goals split_omega
 
 /-- `width` meets its contract: every call of `width` on arguments that satisfy
@@ -144,13 +144,13 @@ theorem getY₁₄_gives : getY₁₄_fn.spec.Gives .int := by
 theorem getY₁₄_body : getY₁₄_fn.BodyOk .none [getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn] := by
   intro p₁₃ μ ⟨p₁₃_0, p₁₃_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body_st [] [⟨13, "p"⟩] [] []
-    (fun (result₁₅ : Int) (μ' : Store) => (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0))
-    [(⟨14, "getY"⟩, none), (⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value, .value] [] []
+    (fun (result₁₅_v : Value) (μ' : Store) => ∃ (result₁₅ : Int), result₁₅_v = .int result₁₅ ∧ (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0))
+    [(⟨14, "getY"⟩, none), (⟨11, "width"⟩, none), (⟨7, "withY"⟩, none), (⟨2, "nextX"⟩, none)] [.value, .value, .value, .value] [] [] true
     (.and (.vok (.field 1 (.var ⟨13, "p"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨13, "p"⟩)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 1))) (.appS 0 [.init] [(.int (.tmp 1))])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro p₁₃_0 (.intro p₁₃_1 (.intro r (⟨hva, rfl, hr0, hr1, h⟩))))
-  kernel_show (((Outcome.isOk (fieldV p₁₃ 1) = true) ∧ (∀ t0 : Value, ((fieldV p₁₃ 1) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → ((isSInt32 t1) ∧ (t1 ≥ 0)))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 ⊢
+    (fun _ _ ⟨result₁₅, hres, h⟩ => .intro p₁₃_0 (.intro p₁₃_1 (.intro result₁₅ (⟨hva, hres, hr0, hr1, h⟩))))
+  kernel_show (((Outcome.isOk (fieldV p₁₃ 1) = true) ∧ (∀ t0 : Value, ((fieldV p₁₃ 1) = .ok t0) → ((Value.isInt t0 = true) ∧ (∀ t1 : Int, (t0 = (Value.int t1)) → (∃ (result₁₅ : Int), (Value.int t1) = .int result₁₅ ∧ (isSInt32 result₁₅) ∧ (result₁₅ ≥ 0)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
 /-- `getY` meets its contract: every call of `getY` on arguments that satisfy
@@ -166,7 +166,7 @@ theorem top1_wp (μ : Store) :
     (.forallVal (.vgives (.record (.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))) (.tmp 0)) (.forallVal (.vgives (.record (.cons (.int (.lit 10)) (.cons (.int (.lit 0)) .nil))) (.tmp 1)) (.forallVal (.vgives (.record (.cons (.tmp 0) (.cons (.tmp 1) .nil))) (.tmp 2)) (.and (.appS 5 [.init] [(.tmp 0), (.int (.lit 7))]) (.forallVal .tt (.forallStore (.appS 6 [.init, (.tmp 4)] [(.tmp 0), (.int (.lit 7)), (.tmp 3)]) (.and (.appS 1 [(.tmp 4)] [(.tmp 3)]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 4), (.tmp 6)] [(.tmp 3), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.tmp 5)) (.and (.appS 7 [(.tmp 6)] [(.tmp 0)]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 6), (.tmp 9)] [(.tmp 0), (.int (.tmp 8))]) (.and (.appS 3 [(.tmp 9)] [(.tmp 2)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 9), (.tmp 11)] [(.tmp 2), (.int (.tmp 10))]) (.forallInt (.eq (.tmp 12) (.add (.tmp 8) (.tmp 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 12)) (.le (.tmp 12) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 3))) (.forallVal (.vgives (.field 1 (.tmp 3)) (.tmp 13)) (.and (.isInt (.tmp 13)) (.forallInt (.veq (.tmp 13) (.int (.tmp 14))) (.forallInt (.eq (.tmp 15) (.add (.tmp 12) (.tmp 14))) (.and (.and (.le (.lit (-2147483648)) (.tmp 15)) (.le (.tmp 15) (.lit 2147483647))) (.appS 0 [(.tmp 11)] [])))))))))))))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨getY₁₄_gives, width₁₁_gives, trivial, nextX₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t0) → (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (10 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → ((withY₇_fn.spec.pre [t0, (Value.int (7 : Int))] (μ)) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (withY₇_fn.spec.post [t0, (Value.int (7 : Int))] (μ) t3 (t4)) → ((getY₁₄_fn.spec.pre [t3] (t4)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (getY₁₄_fn.spec.post [t3] (t4) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = t5) → ((nextX₂_fn.spec.pre [t0] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (nextX₂_fn.spec.post [t0] (t6) (Value.int t8) (t9)) → ((width₁₁_fn.spec.pre [t2] (t9)) ∧ (∀ t10 : Int, True → (∀ t11 : Store, (width₁₁_fn.spec.post [t2] (t9) (Value.int t10) (t11)) → (∀ t12 : Int, (t12 = (t8 + t10)) → ((((-2147483648 : Int) ≤ t12) ∧ (t12 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t3 1) = true) ∧ (∀ t13 : Value, ((fieldV t3 1) = .ok t13) → ((Value.isInt t13 = true) ∧ (∀ t14 : Int, (t13 = (Value.int t14)) → (∀ t15 : Int, (t15 = (t12 + t14)) → ((((-2147483648 : Int) ≤ t15) ∧ (t15 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, getY₁₄_fn, width₁₁_fn, withY₇_fn, nextX₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let p = {3; 4} in (let s = {p; {10; 0}} in (let q = ((withY p) 7) in (let _ = (getY q) in (let %r = ((let %r = ((nextX p) + (width s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))))` runs without error. -/

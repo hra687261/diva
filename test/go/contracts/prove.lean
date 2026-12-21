@@ -32,13 +32,13 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun («%result₃» : Int) (μ' : Store) => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀)))
-    [(⟨2, "twice"⟩, none)] [.value] [] []
+    (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀)))
+    [(⟨2, "twice"⟩, none)] [.value] [] [] true
     (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ * (2 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * x₀))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨«%result₃», hres, h⟩ => .intro x₀ (.intro «%result₃» (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ * (2 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ («%result₃» : Int), (Value.int t0) = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -73,13 +73,13 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body_st [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
-    (fun («%result₇» : Int) (μ' : Store) => (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100))
-    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.value, .value] [] []
+    (fun («%result₇_v» : Value) (μ' : Store) => ∃ («%result₇» : Int), «%result₇_v» = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100))
+    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.value, .value] [] [] true
     (.forallInt (.and (.imp (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩)) (.eq (.tmp 0) (.var ⟨4, "a"⟩))) (.imp (.not (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩))) (.eq (.tmp 0) (.var ⟨5, "b"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((∀ t0 : Int, (((b₅ < a₄) → (t0 = a₄)) ∧ ((¬ (b₅ < a₄)) → (t0 = b₅))) → ((isSInt32 t0) ∧ ((t0 ≥ a₄) ∧ (t0 ≥ b₅)) ∧ (t0 ≤ 100))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨«%result₇», hres, h⟩ => .intro a₄ (.intro b₅ (.intro «%result₇» (⟨rfl, rfl, hres, h⟩))))
+  kernel_show ((∀ t0 : Int, (((b₅ < a₄) → (t0 = a₄)) ∧ ((¬ (b₅ < a₄)) → (t0 = b₅))) → (∃ («%result₇» : Int), (Value.int t0) = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((«%result₇» ≥ a₄) ∧ («%result₇» ≥ b₅)) ∧ («%result₇» ≤ 100))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `max` meets its contract: every call of `max` on arguments that satisfy
@@ -113,13 +113,13 @@ theorem sum₈_body : sum₈_fn.BodyOk .none [sum₈_fn, max₆_fn, twice₂_fn]
   intro va μ ⟨n₉, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨9, "n"⟩] [] [] []
-    (fun («%result₁₂» : Int) (μ' : Store) => (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))
-    [(⟨8, "sum"⟩, some 1), (⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.int, .value, .value] [] []
+    (fun («%result₁₂_v» : Value) (μ' : Store) => ∃ («%result₁₂» : Int), «%result₁₂_v» = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))
+    [(⟨8, "sum"⟩, some 1), (⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.int, .value, .value] [] [] true
     (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨9, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.var ⟨9, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forallInt (.and (.imp (.eq (.var ⟨9, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forallStore (.and (.imp (.eq (.var ⟨9, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.eq (.var ⟨9, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₈_gives, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro n₉ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₉ = (0 : Int))) → (t0 = (n₉ - (1 : Int)))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₉ = (0 : Int))) → (t3 = (n₉ + t1))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₉ = (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₉ = (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₉ = (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₉ = (0 : Int))) → (t5 = t2))) → ((isSInt32 t4) ∧ ((0 ≤ t4) ∧ (t4 ≤ (1000 * n₉))))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨«%result₁₂», hres, h⟩ => .intro n₉ (.intro «%result₁₂» (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, ((¬ (n₉ = (0 : Int))) → (t0 = (n₉ - (1 : Int)))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₉ = (0 : Int))) → (sum₈_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₉ = (0 : Int))) → (t3 = (n₉ + t1))) → (((¬ (n₉ = (0 : Int))) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, (((n₉ = (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₉ = (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₉ = (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₉ = (0 : Int))) → (t5 = t2))) → (∃ («%result₁₂» : Int), (Value.int t4) = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ ((0 ≤ «%result₁₂») ∧ («%result₁₂» ≤ (1000 * n₉))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -135,7 +135,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 5 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 1 [(.tmp 3)] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 3), (.tmp 6)] [(.int (.lit 3)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₈_gives, max₆_gives, twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((twice₂_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₆_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₆_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((sum₈_fn.spec.pre [(Value.int (3 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (sum₈_fn.spec.post [(Value.int (3 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, max₆_fn, twice₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₈_fn, max₆_fn, twice₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (sum 3)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

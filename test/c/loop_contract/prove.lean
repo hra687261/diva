@@ -38,78 +38,41 @@ theorem sum₁₃_gives : sum₁₃_fn.spec.Gives .int := by
   simp only [sum₁₃_fn, Vc.ResKind.Fits] at h ⊢
   split at h <;> grind
 
-/-- The contract on integers and records of a loop of `sum`, for the proof by `vc`:
-    the values of the names that it reads, then its parameters. -/
-def loop6_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₀, .int i₇, .int s₈] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 100)) ∧ (isSInt32 i₇) ∧ (isSInt32 s₈)
-    | _ => False
-  post := fun
-    | [.int n₀, .int i₇, .int s₈, .int result₁₄] => (isSInt32 result₁₄) ∧ (result₁₄ ≥ 0)
-    | _ => False
+/-- The contract on the store of a loop of `sum`, for the proof by `vc`: the contract
+    in `loopContracts`. -/
+def loop6_sspec : Vc.StoreSpec := Vc.StoreSpec.ofContract loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩]
 
-/-- `loop6_ispec` says what the contract of the loop says. -/
+/-- `loop6_sspec` says what the contract of the loop says. -/
 theorem loop6_link :
-    (Vc.LocalSpec.int loop6_ispec).LocalLink loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩]
-      [.int, .int] := by
-  refine ⟨_, rfl, fun E os hl => ?_⟩
-  match os, hl with
-  | [n₀], ⟨hn₀, _⟩ =>
-    refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-    · intro ns _ h
-      simp only [loop6_ispec] at h
-      generalize hvs : List.map Value.int [n₀] ++ ns = vs at h
-      split at h
-      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
-          List.cons.injEq, Value.int.injEq] at hvs
-        obtain ⟨rfl, rfl⟩ := hvs
-        exact ⟨_, _, _, rfl, rfl, hn₀, h⟩
-      · exact h.elim
-    · intro ns _ v _ hp h
-      simp only [loop6_ispec] at hp
-      generalize hvs : List.map Value.int [n₀] ++ ns = vs at hp
-      split at hp
-      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
-          List.cons.injEq, Value.int.injEq] at hvs
-        obtain ⟨rfl, rfl⟩ := hvs
-        obtain ⟨r, hv, h⟩ := h
-        exact ⟨r, hv, h⟩
-      · exact hp.elim
-    · intro vs _ h
-      match vs with
-      | [arg0, arg1] =>
-        obtain ⟨i₇, s₈, n₀', harg0, harg1, hn₀', h⟩ := h
-        rw [hn₀] at hn₀'
-        cases hn₀'
-        subst harg0 harg1
-        exact ⟨⟨⟨_, rfl⟩, ⟨_, rfl⟩, trivial⟩, h⟩
-      | [] => exact h.elim
-      | [_] => exact h.elim
-      | _ :: _ :: _ :: _ => exact h.elim
-    · intro ns _ r _ hp h
-      simp only [loop6_ispec] at hp
-      generalize hvs : List.map Value.int [n₀] ++ ns = vs at hp
-      split at hp
-      · simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
-          List.cons.injEq, Value.int.injEq] at hvs
-        obtain ⟨rfl, rfl⟩ := hvs
-        exact ⟨r, rfl, h⟩
-      · exact hp.elim
-  | [], h => exact absurd (Vc.Lookups.length h) (by simp)
-  | _ :: _ :: _, h => exact absurd (Vc.Lookups.length h) (by simp)
+    (Vc.LocalSpec.store loop6_sspec).LocalLink loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩] [.int, .int] .int := by
+  refine Vc.StoreSpec.ofContract_link rfl (fun E os h => by
+    match os, h with
+    | [o0], ⟨ho0, _⟩ =>
+      simp only [ho0, List.map, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
+      rfl
+    | [], h | _ :: _ :: _, h =>
+      exact absurd (Vc.Lookups.length h) (by simp)) (fun _ vs _ h => ?_) ?_
+  · match vs with
+    | [arg0, arg1] =>
+      obtain ⟨_, _, _, harg0, harg1, _⟩ := h
+      exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+  · intro _ vs μ v μ' h
+    simp only [Vc.ResKind.Fits] at h ⊢
+    grind
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₁₃_body : sum₁₃_fn.BodyOk loopContracts [sum₁₃_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] [] []
-    (fun result₁₄ : Int => (isSInt32 result₁₄) ∧ (result₁₄ ≥ 0))
-    [(⟨13, "sum"⟩, none)] [none] [.int loop6_ispec] [(⟨6, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], false⟩)]
-    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 0)) (.and (.forallInt .tt (.forallInt .tt (.imp (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3))]) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.add (.tmp 3) (.tmp 2)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 5) (.tmp 4))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 6) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 7)), (.int (.tmp 5))])) (.forallInt (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 7)), (.int (.tmp 5)), (.int (.tmp 8))])) (.forallInt (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 9) (.tmp 2))) (.forallInt (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 10) (.tmp 3))) (.forallInt (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 11) (.tmp 10)))) (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2)), (.int (.tmp 3)), (.int (.tmp 11))]))))))))))))))) (.and (.app 3 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop6_link⟩, trivial⟩)
-    (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Int, True → (∀ t3 : Int, True → (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 100)) ∧ (isSInt32 t2) ∧ (isSInt32 t3)) → (∀ t4 : Int, ((t2 < n₀) → (t4 = (t3 + t2))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int)))) ∧ (∀ t5 : Int, ((t2 < n₀) → (t5 = t4)) → (∀ t6 : Int, ((t2 < n₀) → (t6 = (t2 + (1 : Int)))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int)))) ∧ (∀ t7 : Int, ((t2 < n₀) → (t7 = t6)) → (((t2 < n₀) → ((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 100)) ∧ (isSInt32 t7) ∧ (isSInt32 t5))) ∧ (∀ t8 : Int, ((t2 < n₀) → ((isSInt32 t8) ∧ (t8 ≥ 0))) → (∀ t9 : Int, ((¬ (t2 < n₀)) → (t9 = t2)) → (∀ t10 : Int, ((¬ (t2 < n₀)) → (t10 = t3)) → (∀ t11 : Int, (((t2 < n₀) → (t11 = t8)) ∧ ((¬ (t2 < n₀)) → (t11 = t10))) → ((isSInt32 t11) ∧ (t11 ≥ 0)))))))))))))))) ∧ (((isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 100)) ∧ (isSInt32 t1) ∧ (isSInt32 t0)) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 ≥ 0)) → ((isSInt32 t2) ∧ (t2 ≥ 0))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  apply Vc.vc_body_st [⟨0, "n"⟩] [] [] []
+    (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄ : Int), result₁₄_v = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ ≥ 0))
+    [(⟨13, "sum"⟩, none)] [.value] [.store loop6_sspec] [(⟨6, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], true, .int⟩)] true
+    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 0)) (.and (.forallStore .tt (.forallInt .tt (.forallInt .tt (.imp (.appS 3 [(.tmp 2)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))]) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 5) (.add (.tmp 4) (.tmp 3)))) (.and (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 6) (.tmp 5))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647)))) (.forallInt (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 8) (.tmp 7))) (.and (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.appS 3 [(.tmp 2)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 8)), (.int (.tmp 6))])) (.forallInt .tt (.forallStore (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.appS 4 [(.tmp 2), (.tmp 10)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 8)), (.int (.tmp 6)), (.int (.tmp 9))])) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 11) (.tmp 3))) (.forallInt (.imp (.not (.lt (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 12) (.tmp 4))) (.forallInt (.and (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 13) (.tmp 9))) (.imp (.not (.lt (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 13) (.tmp 12)))) (.forallStore (.and (.imp (.lt (.tmp 3) (.var ⟨0, "n"⟩)) (.seq (.tmp 14) (.tmp 10))) (.imp (.not (.lt (.tmp 3) (.var ⟨0, "n"⟩))) (.seq (.tmp 14) (.tmp 2)))) (.appS 4 [(.tmp 2), (.tmp 14)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4)), (.int (.tmp 13))])))))))))))))))))) (.and (.appS 3 [.init] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 3)] [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, rfl, loop6_link⟩, trivial⟩)
+    (fun _ _ ⟨result₁₄, hres, h⟩ => .intro n₀ (.intro result₁₄ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Store, True → (∀ t3 : Int, True → (∀ t4 : Int, True → ((loop6_sspec.pre (t2) [(Value.int n₀), (Value.int t3), (Value.int t4)]) → (∀ t5 : Int, ((t3 < n₀) → (t5 = (t4 + t3))) → (((t3 < n₀) → (((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int)))) ∧ (∀ t6 : Int, ((t3 < n₀) → (t6 = t5)) → (∀ t7 : Int, ((t3 < n₀) → (t7 = (t3 + (1 : Int)))) → (((t3 < n₀) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (∀ t8 : Int, ((t3 < n₀) → (t8 = t7)) → (((t3 < n₀) → (loop6_sspec.pre (t2) [(Value.int n₀), (Value.int t8), (Value.int t6)])) ∧ (∀ t9 : Int, True → (∀ t10 : Store, ((t3 < n₀) → (loop6_sspec.post (t2) (t10) [(Value.int n₀), (Value.int t8), (Value.int t6), (Value.int t9)])) → (∀ t11 : Int, ((¬ (t3 < n₀)) → (t11 = t3)) → (∀ t12 : Int, ((¬ (t3 < n₀)) → (t12 = t4)) → (∀ t13 : Int, (((t3 < n₀) → (t13 = t9)) ∧ ((¬ (t3 < n₀)) → (t13 = t12))) → (∀ t14 : Store, (((t3 < n₀) → (t14 = t10)) ∧ ((¬ (t3 < n₀)) → (t14 = t2))) → (loop6_sspec.post (t2) (t14) [(Value.int n₀), (Value.int t3), (Value.int t4), (Value.int t13)])))))))))))))))))) ∧ ((loop6_sspec.pre (μ) [(Value.int n₀), (Value.int t1), (Value.int t0)]) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (loop6_sspec.post (μ) (t3) [(Value.int n₀), (Value.int t1), (Value.int t0), (Value.int t2)]) → (∃ (result₁₄ : Int), (Value.int t2) = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ ≥ 0)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop6_sspec, Vc.StoreSpec.ofContract, Vc.splitEnv, loopContracts, List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -125,7 +88,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sum₁₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₁₃_fn.spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₃_fn.spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → True)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(sum 10)` runs without error. -/

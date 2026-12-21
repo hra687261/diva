@@ -31,33 +31,33 @@ $ diva rust prove --check -o prove.lean weak_invariant.rs
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:115:12: error: omega could not prove the goal:
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 1000
   2147483646 ≤ b ≤ 2147483647
   0 ≤ a ≤ 2147483647
   a - c ≤ -1
 where
- a := t3✝
- b := t4✝
+ a := t4✝
+ b := t5✝
  c := t2✝
-prove.lean:115:12: error: omega could not prove the goal:
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   0 ≤ c ≤ 1000
   2147483646 ≤ b ≤ 2147483647
   0 ≤ a ≤ 2147483647
   a - c ≤ -1
 where
- a := t3✝
- b := t4✝
+ a := t4✝
+ b := t5✝
  c := t2✝
-prove.lean:115:12: error: omega could not prove the goal:
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   2*a - b ≥ 1
 where
  a := t2✝
- b := t9✝
+ b := t11✝
 [exit 1]
 

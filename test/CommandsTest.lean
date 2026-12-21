@@ -117,12 +117,12 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
   err := ["`f` doesn't have the same number of parameters in the two programs: 1 in the first, 2 in the second"],
   code := 1 }
 
--- `equivNotes`: an error of Lean in the theorem `thm` gives these lines
+-- `equivNotes`: an error of Lean in the body theorem of `thm` gives these lines
 private def equivNotesAt (thm : String) : List String :=
   match equivFile "f" ("let f x = x", parseItemsLoc) ("let f y = y", parseItemsLoc) .diva with
   | .ok (o, prod) =>
     let lines := (o.text.splitOn "\n").zipIdx
-    match lines.find? (·.1.startsWith s!"theorem {thm}") with
+    match lines.find? fun (l, _) => l.startsWith s!"theorem {thm}" && (l.splitOn "_body :").length > 1 with
     | some (_, i) => equivNotes "f" o prod s!"equiv.lean:{i + 2}:1: error: e"
     | none => []
   | .error _ => []

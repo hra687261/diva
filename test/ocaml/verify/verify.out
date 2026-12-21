@@ -49,7 +49,7 @@ a possible counterexample may satisfy the constraints
 where
  a := a₃
  b := b₄
- c := x✝
+ c := t1✝
 prove.lean:84:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -60,7 +60,7 @@ a possible counterexample may satisfy the constraints
 where
  a := a₃
  b := b₄
- c := x✝
+ c := t1✝
 prove.lean:125:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ b ≤ 1000

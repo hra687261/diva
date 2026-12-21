@@ -35,14 +35,14 @@ wrote prove.lean
 spec_loop.go:9:13-23: `count` may not meet `result == n`
     9 | //@ ensures result == n
       |             ^^^^^^^^^^^
-prove.lean:114:12: error: omega could not prove the goal:
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647
   0 ≤ a ≤ 1000
   a - b ≤ -1
 where
  a := n₀
- b := t6✝
+ b := t8✝
 [exit 1]
 
 $ diva go spec --oracle ./llm.sh --lean prove.lean -o spec_loop.new spec_loop.go

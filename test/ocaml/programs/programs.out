@@ -51,12 +51,12 @@ prove.lean:125:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -4611686018427387905
 where
- a := x✝
+ a := t0✝
 prove.lean:125:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 4611686018427387904
 where
- a := x✝
+ a := t0✝
 prove.lean:156:2: error: `vc` doesn't support a construct of this code yet
 prove.lean:196:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
@@ -65,8 +65,8 @@ a possible counterexample may satisfy the constraints
   2 ≤ a ≤ 4611686018427387903
 where
  a := n₂₅
- b := x✝
- c := n₂₅ * x✝
+ b := t1✝
+ c := n₂₅ * t1✝
 prove.lean:196:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
@@ -74,8 +74,8 @@ a possible counterexample may satisfy the constraints
   2 ≤ a ≤ 4611686018427387903
 where
  a := n₂₅
- b := x✝
- c := n₂₅ * x✝
+ b := t1✝
+ c := n₂₅ * t1✝
 prove.lean:196:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -4611686018427387905
@@ -83,8 +83,8 @@ a possible counterexample may satisfy the constraints
   2 ≤ a ≤ 4611686018427387903
 where
  a := n₂₅
- b := x✝
- c := n₂₅ * x✝
+ b := t1✝
+ c := n₂₅ * t1✝
 prove.lean:196:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
@@ -92,8 +92,8 @@ a possible counterexample may satisfy the constraints
   2 ≤ a ≤ 4611686018427387903
 where
  a := n₂₅
- b := x✝
- c := n₂₅ * x✝
+ b := t1✝
+ c := n₂₅ * t1✝
 prove.lean:212:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903

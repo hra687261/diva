@@ -32,13 +32,13 @@ theorem tail_length₃_body : tail_length₃_fn.BodyOk .none [tail_length₃_fn]
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (r₄ : Int) (μ' : Store) => (r₄ = 1))
-    [(⟨3, "tail_length"⟩, none)] [.value] [] []
+    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ (r₄ = 1))
+    [(⟨3, "tail_length"⟩, none)] [.value] [] [] true
     (.forallVal .tt (.forallVal (.and (.veq (.int (.var ⟨0, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.lit 2)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forallInt (.eq (.tmp 2) (.len (.tmp 1))) (.appS 0 [.init] [(.int (.tmp 2))])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₀) = t0) ∧ ((Value.cons (Value.int (2 : Int)) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Int, (t2 = (Value.length t1)) → ((t2 = 1)))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₄, hres, h⟩ => .intro x₀ (.intro r₄ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₀) = t0) ∧ ((Value.cons (Value.int (2 : Int)) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Int, (t2 = (Value.length t1)) → (∃ (r₄ : Int), (Value.int t2) = .int r₄ ∧ (r₄ = 1)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `tail_length` meets its contract: every call of `tail_length` on arguments that satisfy
@@ -72,13 +72,13 @@ theorem count2₁₁_body : count2₁₁_fn.BodyOk .none [count2₁₁_fn, tail_
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨5, "x"⟩] [] [] []
-    (fun (r₁₂ : Int) (μ' : Store) => (r₁₂ = 2))
-    [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value] [] []
+    (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Int), r₁₂_v = .int r₁₂ ∧ (r₁₂ = 2))
+    [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value] [] [] true
     (.forallVal .tt (.forallVal (.and (.veq (.int (.var ⟨5, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.var ⟨5, "x"⟩)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forallVal .tt (.forallVal (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3)))) (.forallInt (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2)))) (.forallInt (.eq (.tmp 5) (.tmp 4)) (.appS 0 [.init] [(.int (.tmp 5))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₅) = t0) ∧ ((Value.cons (Value.int x₅) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3))) → (∀ t4 : Int, (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int)))) → (∀ t5 : Int, (t5 = t4) → ((t5 = 2))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₁₂, hres, h⟩ => .intro x₅ (.intro r₁₂ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, (((Value.int x₅) = t0) ∧ ((Value.cons (Value.int x₅) Value.nil) = t1)) → ((Value.isProperList t1 = true) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3))) → (∀ t4 : Int, (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int)))) → (∀ t5 : Int, (t5 = t4) → (∃ (r₁₂ : Int), (Value.int t5) = .int r₁₂ ∧ (r₁₂ = 2))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `count2` meets its contract: every call of `count2` on arguments that satisfy
@@ -112,13 +112,13 @@ theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2�
   intro va μ ⟨x₁₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨13, "x"⟩] [] [] []
-    (fun (r₁₇ : Int) (μ' : Store) => (r₁₇ = x₁₃))
-    [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value, .value] [] []
+    (fun (r₁₇_v : Value) (μ' : Store) => ∃ (r₁₇ : Int), r₁₇_v = .int r₁₇ ∧ (r₁₇ = x₁₃))
+    [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value, .value] [] [] true
     (.forallVal .tt (.forallVal .tt (.forallInt (.eq (.tmp 2) (.var ⟨13, "x"⟩)) (.appS 0 [.init] [(.int (.tmp 2))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₁₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, True → (∀ t2 : Int, (t2 = x₁₃) → ((t2 = x₁₃))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₁₇, hres, h⟩ => .intro x₁₃ (.intro r₁₇ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, True → (∀ t1 : Value, True → (∀ t2 : Int, (t2 = x₁₃) → (∃ (r₁₇ : Int), (Value.int t2) = .int r₁₇ ∧ (r₁₇ = x₁₃))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `empty` meets its contract: every call of `empty` on arguments that satisfy
@@ -134,7 +134,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 5 [.init] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.and (.appS 1 [(.tmp 3)] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 3), (.tmp 5)] [(.int (.lit 3)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] []))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨empty₁₆_gives, count2₁₁_gives, tail_length₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((tail_length₃_fn.spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (tail_length₃_fn.spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((count2₁₁_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (count2₁₁_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → ((empty₁₆_fn.spec.pre [(Value.int (3 : Int))] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (empty₁₆_fn.spec.post [(Value.int (3 : Int))] (t3) (Value.int t4) (t5)) → True)))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, empty₁₆_fn, count2₁₁_fn, tail_length₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, empty₁₆_fn, count2₁₁_fn, tail_length₃_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(((tail_length 1) + (count2 2)) + (empty 3))` runs without error. -/

@@ -34,8 +34,8 @@ a possible counterexample may satisfy the constraints
   b ≤ -1
   a ≥ 0
 where
- a := x✝²
- b := x✝
+ a := x₂
+ b := t2✝
 [exit 1]
 
 $ diva spec --oracle ./llm.sh --lean prove.lean -o calls.new calls.ml

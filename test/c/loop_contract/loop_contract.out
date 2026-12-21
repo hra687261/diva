@@ -29,7 +29,7 @@ $ diva c prove --check -o prove.lean loop_contract.c
 wrote prove.lean
 `sum` has a loop without an invariant: `prove` uses the invariant `True`
 `sum` may fail, or break a `requires` or a loop invariant
-prove.lean:113:12: error: omega could not prove the goal:
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -38,9 +38,9 @@ a possible counterexample may satisfy the constraints
   a - b ≥ 1
 where
  a := n₀
- b := t2✝
- c := t3✝
-prove.lean:113:12: error: omega could not prove the goal:
+ b := t3✝
+ c := t4✝
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -49,9 +49,9 @@ a possible counterexample may satisfy the constraints
   a - b ≥ 1
 where
  a := n₀
- b := t2✝
- c := t3✝
-prove.lean:113:12: error: omega could not prove the goal:
+ b := t3✝
+ c := t4✝
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -60,9 +60,9 @@ a possible counterexample may satisfy the constraints
   a - b ≥ 1
 where
  a := n₀
- b := t2✝
- c := t3✝
-prove.lean:113:12: error: omega could not prove the goal:
+ b := t3✝
+ c := t4✝
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -71,9 +71,9 @@ a possible counterexample may satisfy the constraints
   a - b ≥ 1
 where
  a := n₀
- b := t2✝
- c := t3✝
-prove.lean:113:12: error: omega could not prove the goal:
+ b := t3✝
+ c := t4✝
+prove.lean:76:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ -1
   -2147483648 ≤ b ≤ 2147483647
@@ -81,7 +81,7 @@ a possible counterexample may satisfy the constraints
   a - b ≤ 0
 where
  a := n₀
- b := t9✝
- c := t11✝
+ b := t11✝
+ c := t13✝
 [exit 1]
 

@@ -32,13 +32,13 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
-    (fun (r₃ : Int) (μ' : Store) => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
-    [(⟨2, "abs"⟩, none)] [.value] [] []
+    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
+    [(⟨2, "abs"⟩, none)] [.value] [] [] true
     (.forallInt (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
-    (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903) ∧ ((t1 ≥ 0) ∧ ((t1 = x₀) ∨ (t1 = (0 - x₀)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+    (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (∃ (r₃ : Int), (Value.int t1) = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `abs` meets its contract: every call of `abs` on arguments that satisfy
@@ -73,13 +73,13 @@ theorem dist₇_body : dist₇_fn.BodyOk .none [dist₇_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body_st [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
-    (fun (r₈ : Int) (μ' : Store) => ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
-    [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [.value, .int] [] []
+    (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
+    [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [.value, .int] [] [] true
     (.forallInt (.eq (.tmp 0) (.sub (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.appS 3 [.init] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))]) (.appS 0 [(.tmp 2)] [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_gives, trivial⟩) trivial
-    (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((∀ t0 : Int, (t0 = (a₄ - b₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_fn.spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903) ∧ ((t1 ≥ 0) ∧ ((t1 = (a₄ - b₅)) ∨ (t1 = (b₅ - a₄)))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, abs₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₈, hres, h⟩ => .intro a₄ (.intro b₅ (.intro r₈ (⟨rfl, rfl, hres, h⟩))))
+  kernel_show ((∀ t0 : Int, (t0 = (a₄ - b₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_fn.spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (r₈ : Int), (Value.int t1) = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, abs₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -109,44 +109,18 @@ theorem close₁₂_gives : close₁₂_fn.spec.Gives .bool := by
   simp only [close₁₂_fn, Vc.ResKind.Fits] at h ⊢
   split at h <;> grind
 
-/-- The contract of `dist` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def dist₇_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₄, .int b₅] => ((-4611686018427387904) ≤ a₄) ∧ (a₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₅) ∧ (b₅ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))
-    | _ => False
-  post := fun
-    | [.int a₄, .int b₅, .int r₈] => ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
-    | _ => False
-
-/-- `dist₇_ispec` says what the contract of `dist` says. -/
-theorem dist₇_link : dist₇_ispec.Link dist₇_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [dist₇_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [dist₇_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of `close`. If the proof fails, write one by hand. -/
 theorem close₁₂_body : close₁₂_fn.BodyOk .none [close₁₂_fn, dist₇_fn, abs₂_fn] := by
   intro va0 va1 va2 μ ⟨a₉, b₁₀, d₁₁, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_bool [⟨9, "a"⟩, ⟨10, "b"⟩, ⟨11, "d"⟩] [] []
-    (fun r₁₃ : Bool => ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))
-    [(⟨12, "close"⟩, none), (⟨7, "dist"⟩, some 2), (⟨2, "abs"⟩, none)] [none, some dist₇_ispec, none] [] []
-    (.and (.app 3 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩)), (.int (.tmp 0))]) (.and (.imp (.le (.tmp 0) (.var ⟨11, "d"⟩)) (.app 0 [(.int (.lit 1))])) (.imp (.not (.le (.tmp 0) (.var ⟨11, "d"⟩))) (.app 0 [(.int (.lit 0))])))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, dist₇_link, trivial, trivial⟩) trivial
-    (fun r _ h => .intro a₉ (.intro b₁₀ (.intro d₁₁ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
-  kernel_show (((((-4611686018427387904) ≤ a₉) ∧ (a₉ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₀) ∧ (b₁₀ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ ((t0 ≥ 0) ∧ ((t0 = (a₉ - b₁₀)) ∨ (t0 = (b₁₀ - a₉))))) → (((t0 ≤ d₁₁) → ((((decide ((1 : Int) ≠ 0)) = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))) ∧ ((¬ (t0 ≤ d₁₁)) → ((((decide ((0 : Int) ≠ 0)) = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
+  apply Vc.vc_body_st [⟨9, "a"⟩, ⟨10, "b"⟩, ⟨11, "d"⟩] [] [] []
+    (fun (r₁₃_v : Value) (μ' : Store) => ∃ (r₁₃ : Bool), r₁₃_v = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))
+    [(⟨12, "close"⟩, none), (⟨7, "dist"⟩, some 2), (⟨2, "abs"⟩, none)] [.value, .int, .value] [] [] false
+    (.and (.appS 3 [.init] [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨9, "a"⟩)), (.int (.var ⟨10, "b"⟩)), (.int (.tmp 0))]) (.and (.imp (.le (.tmp 0) (.var ⟨11, "d"⟩)) (.appS 0 [(.tmp 1)] [(.bool (.lit 1))])) (.imp (.not (.le (.tmp 0) (.var ⟨11, "d"⟩))) (.appS 0 [(.tmp 1)] [(.bool (.lit 0))]))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨trivial, dist₇_gives, trivial, trivial⟩) trivial
+    (fun _ _ ⟨r₁₃, hres, h⟩ => .intro a₉ (.intro b₁₀ (.intro d₁₁ (.intro r₁₃ (⟨rfl, rfl, rfl, hres, h⟩)))))
+  kernel_show (((dist₇_fn.spec.pre [(Value.int a₉), (Value.int b₁₀)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dist₇_fn.spec.post [(Value.int a₉), (Value.int b₁₀)] (μ) (Value.int t0) (t1)) → (((t0 ≤ d₁₁) → (∃ (r₁₃ : Bool), (Value.bool (decide ((1 : Int) ≠ 0))) = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))) ∧ ((¬ (t0 ≤ d₁₁)) → (∃ (r₁₃ : Bool), (Value.bool (decide ((0 : Int) ≠ 0))) = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, dist₇_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `close` meets its contract: every call of `close` on arguments that satisfy
@@ -162,7 +136,7 @@ theorem top1_wp (μ : Store) :
     (.and (.appS 1 [.init] [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2)), (.bool (.tmp 0))]) (.forallInt (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.eq (.tmp 2) (.lit 0)))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.appS 0 [(.tmp 1)] []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨close₁₂_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((close₁₂_fn.spec.pre [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (close₁₂_fn.spec.post [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ) (Value.bool (decide (t0 ≠ 0))) (t1)) → (∀ t2 : Int, (((¬ (t0 = (0 : Int))) → (t2 = (1 : Int))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → (t2 = (0 : Int)))) → (∀ t3 : Int, (t3 = t2) → True)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, close₁₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, close₁₂_fn, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (if (((close 3) 5) 2) then 1 else 0) in ())` runs without error. -/

@@ -52,13 +52,13 @@ where
  a := x₀
 prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -4611686018427387904 ≤ c ≤ 4611686018427387903
-  0 ≤ b ≤ 1000
-  -4611686018427387904 ≤ a ≤ -1
+  -4611686018427387904 ≤ c ≤ -1
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  0 ≤ a ≤ 1000
 where
- a := x✝
- b := x✝²
- c := x✝¹
+ a := x₃
+ b := t0✝
+ c := t2✝
 [exit 1]
 
 $ diva ocaml spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.ml

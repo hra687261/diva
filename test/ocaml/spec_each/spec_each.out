@@ -58,15 +58,15 @@ where
  a := x₃
 prove.lean:124:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -4611686018427387904 ≤ d ≤ 4611686018427387903
+  -4611686018427387904 ≤ d ≤ 3
   -4611686018427387904 ≤ c ≤ 4611686018427387903
-  0 ≤ b ≤ 1000
-  -4611686018427387904 ≤ a ≤ 3
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  0 ≤ a ≤ 1000
 where
- a := x✝
- b := x✝³
- c := x✝²
- d := x✝¹
+ a := x₆
+ b := t0✝
+ c := t2✝
+ d := t4✝
 [exit 1]
 
 $ diva ocaml spec --oracle ./llm.sh --rounds 2 --lean prove.lean -o spec_each.new spec_each.ml
@@ -115,13 +115,13 @@ where
  a := x₄
 prove.lean:123:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -4611686018427387904 ≤ c ≤ 4611686018427387903
-  0 ≤ b ≤ 1000
-  -4611686018427387904 ≤ a ≤ 3
+  -4611686018427387904 ≤ c ≤ 3
+  -4611686018427387904 ≤ b ≤ 4611686018427387903
+  0 ≤ a ≤ 1000
 where
- a := x✝
- b := x✝²
- c := x✝¹
+ a := x₇
+ b := t2✝
+ c := t4✝
 
 [exit 1]
 
