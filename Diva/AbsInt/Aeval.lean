@@ -1214,8 +1214,9 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       else Flat.bot
     -- whether the last body may fail, assuming that the recursive calls don't
     let fails := lastFailsOf b (aevalM opt ext H μb (env false E) b) (mayFailM opt ext H μb (env false E) b)
-    -- the last body's result, assuming the claimed summary for the recursive calls
-    let res := lastResOf b (aevalM opt ext H μb (env fails E) b)
+    -- the last body's result, assuming the claimed summary for the recursive calls. The
+    -- inference (`opt`) assumes that they don't fail: the checker checks its final hints.
+    let res := lastResOf b (aevalM opt ext H μb (env (!opt && fails) E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     aevalM opt ext H μ' ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
@@ -1346,7 +1347,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     -- whether the last body may fail, assuming that the recursive calls don't
     let fails := lastFailsOf b (aevalM opt ext H μb (env false E) b) (mayFailM opt ext H μb (env false E) b)
     -- the last body's result, assuming the claimed summary for the recursive calls
-    let res := lastResOf b (aevalM opt ext H μb (env fails E) b)
+    let res := lastResOf b (aevalM opt ext H μb (env (!opt && fails) E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     mayFailM opt ext H μ' ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
@@ -1477,7 +1478,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
         else if (raisesIn E₀).leq E₀ then E₀ else Flat.ctorV
       else Flat.bot
     let fails := lastFailsOf b (aevalM opt ext H μb (env false E) b) (mayFailM opt ext H μb (env false E) b)
-    let res := lastResOf b (aevalM opt ext H μb (env fails E) b)
+    let res := lastResOf b (aevalM opt ext H μb (env (!opt && fails) E) b)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     raisesM opt ext H μ' ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
   | .letand f x b r =>
@@ -1782,10 +1783,11 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
         if E₀.leq Flat.bot then E₀
         else if (raisesIn E₀).leq E₀ then E₀ else Flat.ctorV
       else Flat.bot
-    -- one pass for whether the last body may fail, and for its result when it can't
+    -- one pass for whether the last body may fail, and for its result when it can't. The
+    -- inference (`opt`) doesn't run the body again: the checker checks its final hints.
     let r := runM opt ext H μb (env false E) b
     let fails := lastFailsOf b r.val r.fails
-    let res := lastResOf b (rerun (fun F => (runM opt ext H μb (env F E) b).val) fails r.val)
+    let res := lastResOf b (rerun (fun F => (runM opt ext H μb (env F E) b).val) (!opt && fails) r.val)
     let S : Summary A := ⟨P, Ps, R, fails, E⟩
     let r2 := runM opt ext H μ' ((f, if opt || res.leq R then AVal.summary S else AVal.fnV) :: σ) e2
     ⟨r2.val, r2.fails, r2.raises, μ.stay (.letrec f x b e2)⟩
