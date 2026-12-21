@@ -142,12 +142,13 @@ def runLean (p : Parsed) (output : String) : IO (Option String) := do
   initSearchPath
   CheckFile.run output (← IO.FS.readFile output)
 
-/-- The environment of the files that `diva prove` writes: Lean's own modules, and
-    `Diva.Verify.Vc`. It has the tactics, which `ParseProof.check` needs to parse a proof.
+/-- The environment of the files that `diva prove` writes: Lean's own modules,
+    `Diva.Verify.Vc` and `Diva.Verify.Tactics`. It has the tactics, which `ParseProof.check`
+    needs to parse a proof.
     `main` must run `Lean.enableInitializersExecution` first. -/
 def proofEnv : IO Lean.Environment := do
   initSearchPath
-  return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Verify.Vc" "<header>")).1
+  return (← CheckFile.header (Lean.Parser.mkInputContext "import Diva.Verify.Vc\nimport Diva.Verify.Tactics" "<header>")).1
 
 /-- The parts of the contracts that Lean can't prove, when it rejects the file of `prove`
     with `errors` (`Commands.clauseFile`, checked without writing it). -/

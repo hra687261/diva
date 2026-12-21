@@ -31,7 +31,7 @@ wrote prove.lean
 struct_contract.c:34:5-24: `getY` may not meet `ensures \result >= 0`
    34 | /*@ ensures \result >= 0; */
       |     ^^^^^^^^^^^^^^^^^^^^
-prove.lean:175:12: error: omega could not prove the goal:
+prove.lean:176:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ -1
   -2147483648 ≤ a ≤ 2147483647

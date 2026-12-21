@@ -32,31 +32,31 @@ wrote prove.lean
 spec_each.ml:13:5-18: `quad` may not meet `ensures r >= 4`
    13 |     ensures r >= 4 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:49:12: error: omega could not prove the goal:
+prove.lean:50:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:49:12: error: omega could not prove the goal:
+prove.lean:50:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:96:12: error: omega could not prove the goal:
+prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₃
-prove.lean:96:12: error: omega could not prove the goal:
+prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₃
-prove.lean:96:12: error: omega could not prove the goal:
+prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₃
-prove.lean:96:12: error: omega could not prove the goal:
+prove.lean:97:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₃
-prove.lean:142:12: error: omega could not prove the goal:
+prove.lean:143:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 3
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -93,27 +93,27 @@ Lean can't prove the whole program:
   `quad` may not meet its contract
 
 wrote spec_each.new
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₄
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₄
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ a ≤ -2305843009213693953
 where
  a := x₄
-prove.lean:95:12: error: omega could not prove the goal:
+prove.lean:96:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 4611686018427387903
 where
  a := x₄
-prove.lean:141:12: error: omega could not prove the goal:
+prove.lean:142:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 3
   -4611686018427387904 ≤ b ≤ 4611686018427387903

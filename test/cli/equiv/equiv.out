@@ -40,7 +40,7 @@ $ diva equiv --fn clamp --check -o equiv_unchecked.lean unchecked.rs equiv.ml
 wrote equiv_unchecked.lean
 `clamp` may fail or give different results in the two programs
 the `requires` of the two programs differ
-equiv_unchecked.lean:102:12: error: omega could not prove the goal:
+equiv_unchecked.lean:103:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -52,7 +52,7 @@ where
  a := t2✝
  b := t4✝
  c := t6✝
-equiv_unchecked.lean:140:12: error: omega could not prove the goal:
+equiv_unchecked.lean:141:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ c ≤ 2147483647
   -2147483648 ≤ b ≤ 2147483647
@@ -72,22 +72,22 @@ $ diva equiv --fn twice --check -o equiv_twice.lean twice.rs equiv.ml
 [diva] running Lean on equiv_twice.lean
 wrote equiv_twice.lean
 `twice` may fail or give different results in the two programs
-equiv_twice.lean:101:12: error: omega could not prove the goal:
+equiv_twice.lean:102:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ a ≤ -4611686018427387905
 where
  a := x₀
-equiv_twice.lean:101:12: error: omega could not prove the goal:
+equiv_twice.lean:102:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   4611686018427387904 ≤ a ≤ 9223372036854775807
 where
  a := x₀
-equiv_twice.lean:101:12: error: omega could not prove the goal:
+equiv_twice.lean:102:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -9223372036854775808 ≤ a ≤ -2305843009213693953
 where
  a := t1✝
-equiv_twice.lean:101:12: error: omega could not prove the goal:
+equiv_twice.lean:102:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   2305843009213693952 ≤ a ≤ 9223372036854775807
 where

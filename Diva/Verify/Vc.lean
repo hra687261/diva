@@ -2603,13 +2603,6 @@ decreasing_by
   all_goals simp_wf
   all_goals omega
 
-/-- What `assert c` needs, when `c` isn't the literal `false`. -/
-theorem wp_assert {S : Contracts} {Γ : List RecFun} {c : Expr} {K : CPost} {ρ : Diva.Env}
-    {μ : Store} (hc : c ≠ .bool false) :
-    wp S Γ (.assert c) K ρ μ =
-      wp S Γ c (fun cc μ₁ => cc.value = .bool true ∧ K (.val .unit) μ₁) ρ μ := by
-  rw [wp.eq_def]
-  split <;> simp_all
 
 /-! ### The soundness of `let rec` -/
 
@@ -3196,20 +3189,13 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       Option.some.injEq] at hg
     obtain ⟨gc, hgc, p, hp, rfl⟩ := hg
     simp only [wrap_append] at hw
-    by_cases hc : c = .bool false
-    · subst hc
-      simp only [gen, Option.some.injEq] at hgc
-      subst hgc
-      simp only [SVal.asCond, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hp
-      subst hp
-      exact hw.1.elim
-    · rw [wp_assert hc]
-      refine gen_sound hgc hfs hL hn hag hσ hsb hst hw fun nc cc μ₁ hlc hwc hcc hsc => ?_
-      obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hcc (asCond_not_fn hp)
-      obtain ⟨hpd, hP⟩ := hwc
-      have hpv := (asCond_is hp hv).mp hpd
-      exact ⟨hpv, hK nc (.val .unit) μ₁ (by simp [tmps_append, tmps, hlc]) hP
-        (SVal.of_val (assertVal_is hpd)) hsc⟩
+    simp only [wp]
+    refine gen_sound hgc hfs hL hn hag hσ hsb hst hw fun nc cc μ₁ hlc hwc hcc hsc => ?_
+    obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hcc (asCond_not_fn hp)
+    obtain ⟨hpd, hP⟩ := hwc
+    have hpv := (asCond_is hp hv).mp hpd
+    exact ⟨hpv, hK nc (.val .unit) μ₁ (by simp [tmps_append, tmps, hlc]) hP
+      (SVal.of_val (assertVal_is hpd)) hsc⟩
   | .app f a, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff] at hg
     obtain ⟨gf, hgf, ga, hga, hg⟩ := hg
@@ -4343,8 +4329,3 @@ theorem vc_body_unit {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost}
   exact hK c _ hq
 
 end Diva.Vc
-
-open Lean Elab Tactic in
-/-- The proof of a goal that `vc` doesn't cover: it fails with a message, without the goal. -/
-elab "vc_unsupported" : tactic =>
-  throwError "`vc` doesn't support a construct of this code yet"

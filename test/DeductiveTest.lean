@@ -1,5 +1,6 @@
 import Diva.Core.Interp
 import Diva.Verify.Wp
+import Diva.Verify.Tactics
 
 /-!
 # Deductive verification: contracts

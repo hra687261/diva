@@ -29,6 +29,7 @@ import Diva.Cli.Load
 import Diva.Verify.Cert
 import Diva.Verify.Hoare
 import Diva.Verify.Wp
+import Diva.Verify.Tactics
 import Diva.Verify.Formula
 import Diva.Verify.Simplify
 import Diva.Verify.Vc

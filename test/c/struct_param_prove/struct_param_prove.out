@@ -29,12 +29,12 @@ $ diva c prove --check -o prove.lean struct_param_prove.c
 [diva] the proof failed: checking each clause
 wrote prove.lean
 `next` may fail, or break a `requires` or a loop invariant
-prove.lean:185:12: error: omega could not prove the goal:
+prove.lean:186:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ a ≤ 2147483647
 where
  a := p₁₅_1
-prove.lean:185:12: error: omega could not prove the goal:
+prove.lean:186:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ a ≤ 2147483647
 where

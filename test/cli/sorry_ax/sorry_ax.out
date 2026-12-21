@@ -27,7 +27,7 @@ wrote prove.lean
 sorry_ax.ml:6:5-18: `square` may not meet `ensures r >= 0`
     6 |     ensures r >= 0 *)
       |     ^^^^^^^^^^^^^^
-prove.lean:48:12: error: omega could not prove the goal:
+prove.lean:49:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≤ -1
 where
@@ -43,9 +43,9 @@ round 1: the oracle proposes a proof of `square₁_body`
   subst hva
   simp [square₁_fn, wp, BinOp.denote, List.lookup, callEnv]
   exact sorryAx _ false
-prove.lean:37:0: error: `square₁_body` uses the axioms [sorryAx], so it isn't proved
-prove.lean:45:0: error: `square₁_correct` uses the axioms [sorryAx], so it isn't proved
-prove.lean:60:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
+prove.lean:38:0: error: `square₁_body` uses the axioms [sorryAx], so it isn't proved
+prove.lean:46:0: error: `square₁_correct` uses the axioms [sorryAx], so it isn't proved
+prove.lean:61:0: error: `top1_safe` uses the axioms [sorryAx], so it isn't proved
 
 [exit 1]
 
