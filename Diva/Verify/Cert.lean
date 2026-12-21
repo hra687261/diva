@@ -33,6 +33,7 @@ def int (n : Int) : String := if n < 0 then s!"({n})" else toString n
 def binOp : BinOp → String
   | .add => ".add" | .sub => ".sub" | .mul => ".mul" | .div => ".div" | .mod => ".mod"
   | .eq => ".eq" | .ne => ".ne" | .lt => ".lt" | .le => ".le" | .gt => ".gt" | .ge => ".ge"
+  | .band => ".band" | .bor => ".bor" | .bxor => ".bxor" | .shl => ".shl" | .shr => ".shr"
 
 /-- `e` as a Lean term of type `Diva.Expr`. -/
 def expr : Expr → String

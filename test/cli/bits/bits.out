@@ -1,0 +1,27 @@
+$ diva run bits.ml
+8198
+[exit 0]
+
+$ diva analyze bits.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt bits.ml
+(let f = (fun x -> (fun k -> (let a = (x land 255) in (let b = (x asr k) in (let c = (x lsl k) in (let d = (x lor 7) in (let e = (x lxor k) in (let g = ((x - 2000) land (k - 8)) in (((((a + b) + c) + d) + e) + g))))))))) in (((f (5000 land 1000)) (3 land 7)) + -5))
+[exit 0]
+
+$ diva hints bits.ml
+x#0 : [0, 1000]
+k#1 : [0, 3]
+[exit 0]
+
+$ diva cert --check bits.ml
+[diva] running Lean on bits.lean
+wrote bits.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean bits.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

@@ -29,7 +29,7 @@ e ::= n                              -- an integer: run, analyze, prove
     | true | false | ()              -- run, analyze, prove
     | x                              -- a name: run, analyze, prove
     | - e                            -- `0 - e`: run, analyze, prove
-    | e op e                         -- op: + - * / mod = <> < <= > >=: run, analyze, prove
+    | e op e                         -- op: + - * / mod land lor lxor lsl asr = <> < <= > >=: run, analyze, prove
     | e && e | e || e | not e        -- run, analyze, prove
     | if e then e else e             -- run, analyze, prove
     | if e then e                    -- `else ()`: run, analyze, prove

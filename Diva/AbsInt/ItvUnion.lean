@@ -116,6 +116,9 @@ def div (a b : ItvUnion) : ItvUnion :=
   ofItv (neg.join pos)
 def mod (a b : ItvUnion) : ItvUnion := ofItv (a.hull.mod b.hull)
 
+/-- A bit operation `op` of `Itv`, on the hulls. -/
+def bitOp (op : Itv → Itv → Itv) (a b : ItvUnion) : ItvUnion := ofItv (op a.hull b.hull)
+
 def cmpLt (a b : ItvUnion) : Bool × Bool := a.hull.cmpLt b.hull
 def cmpLe (a b : ItvUnion) : Bool × Bool := a.hull.cmpLe b.hull
 
@@ -435,6 +438,11 @@ instance : NumDomain ItvUnion where
   mul := ItvUnion.mul
   div := ItvUnion.div
   mod := ItvUnion.mod
+  band := ItvUnion.bitOp Itv.band
+  bor := ItvUnion.bitOp Itv.bor
+  bxor := ItvUnion.bitOp Itv.bxor
+  shl := ItvUnion.bitOp Itv.shl
+  shr := ItvUnion.bitOp Itv.shr
   cmpLt := ItvUnion.cmpLt
   cmpLe := ItvUnion.cmpLe
   cmpEq := ItvUnion.cmpEq
@@ -456,6 +464,11 @@ instance : NumDomain ItvUnion where
   mul_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_mul h1.1 h2.1)
   div_sound := ItvUnion.mem_div
   mod_sound := fun h1 h2 hm => ItvUnion.mem_ofItv (Itv.mem_mod h1.1 h2.1 hm)
+  band_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_band h1.1 h2.1)
+  bor_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_bor h1.1 h2.1)
+  bxor_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_bxor h1.1 h2.1)
+  shl_sound := fun h1 h2 hm => ItvUnion.mem_ofItv (Itv.mem_shl h1.1 h2.1 hm)
+  shr_sound := fun h1 h2 hm => ItvUnion.mem_ofItv (Itv.mem_shr h1.1 h2.1 hm)
   cmpLt_sound := fun h1 h2 => Itv.cmpLt_sound h1.1 h2.1
   cmpLe_sound := fun h1 h2 => Itv.cmpLe_sound h1.1 h2.1
   cmpEq_sound := ItvUnion.cmpEq_sound

@@ -209,6 +209,11 @@ def abinop [NumDomain A] : BinOp → AVal A → AVal A → AVal A
   | .mul, a, b => AVal.ofInt (mul a.int b.int)
   | .div, a, b => AVal.ofInt (div a.int b.int)
   | .mod, a, b => AVal.ofInt (mod a.int b.int)
+  | .band, a, b => AVal.ofInt (band a.int b.int)
+  | .bor, a, b => AVal.ofInt (bor a.int b.int)
+  | .bxor, a, b => AVal.ofInt (bxor a.int b.int)
+  | .shl, a, b => AVal.ofInt (shl a.int b.int)
+  | .shr, a, b => AVal.ofInt (shr a.int b.int)
   | .lt, a, b => ofCmp (cmpLt a.int b.int)
   | .le, a, b => ofCmp (cmpLe a.int b.int)
   | .gt, a, b => ofCmp (cmpLt b.int a.int)
@@ -344,7 +349,11 @@ def lastFailsOf [NumDomain A] (b : Expr) (v : AVal A) (bodyFails : Bool) : Bool 
 /-- `op` may fail on values that `a` and `b` describe. -/
 def opMayFail [NumDomain A] : BinOp → AVal A → AVal A → Bool
   | .add, a, b | .sub, a, b | .mul, a, b | .lt, a, b | .le, a, b | .gt, a, b
-  | .ge, a, b => !(a.within Flat.ints && b.within Flat.ints)
+  | .ge, a, b | .band, a, b | .bor, a, b | .bxor, a, b =>
+    !(a.within Flat.ints && b.within Flat.ints)
+  -- also when the amount of the shift may be negative
+  | .shl, a, b | .shr, a, b =>
+    !(a.within Flat.ints && b.within Flat.ints) || (cmpLt b.int (const 0)).1
   -- also when the divisor may be `0`
   | .div, a, b | .mod, a, b =>
     !(a.within Flat.ints && b.within Flat.ints) || (cmpEq b.int (const 0)).1

@@ -82,6 +82,12 @@ def opReason (op : BinOp) (a b : AVal A) : String :=
     ", ".intercalate
       ((if ints then [] else [s!"the operands may not be integers ({a} and {b})"]) ++
        (if zero then [s!"possible division by zero (divisor: {b})"] else []))
+  | .shl | .shr =>
+    let ints := a.within Flat.ints && b.within Flat.ints
+    let neg := (cmpLt b.int (const 0)).1
+    ", ".intercalate
+      ((if ints then [] else [s!"the operands may not be integers ({a} and {b})"]) ++
+       (if neg then [s!"possible shift by a negative amount ({b})"] else []))
   | _ => s!"the operands may not be integers ({a} and {b})"
 
 /-- `σ`, with each function of the group `fs` bound to its summary in `σ`, changed to say

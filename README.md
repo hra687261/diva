@@ -521,10 +521,9 @@ make test-update -j4  # the same, and rewrite the expected outputs
 ## TODO
 
 - C: pointers (other than array parameters), global structs.
-- `&`, `|` and `^` (`land`, `lor` and `lxor` in OCaml): new operations of the core
-  language, with their intervals in `analyze` and their proofs. `prove` needs
-  `bv_decide` for them, because `omega` doesn't handle them. And shifts by an amount
-  that isn't a literal.
+- Bit operations (`land`, `lor`, `lxor`, `lsl`, `asr` in the core): `&`, `|`, `^` and
+  shifts by a variable in the frontends, and `prove` for them (`omega` doesn't handle
+  them).
 - `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
   (`a[i]`), and have no `\old` or `assigns`.
 - `analyze`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and

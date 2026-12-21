@@ -64,6 +64,16 @@ def Error.msg : Error → String
 def binOp : BinOp → String
   | .add => "+" | .sub => "-" | .mul => "*" | .div => "/" | .mod => "%"
   | .eq => "=" | .ne => "≠" | .lt => "<" | .le => "≤" | .gt => ">" | .ge => "≥"
+  | .band => "&&&" | .bor => "|||" | .bxor => "^^^" | .shl => "<<<" | .shr => ">>>"
+
+/-- `a op b` in Lean, for the Lean texts `a` and `b`, as `BinOp.denote` computes it. -/
+def binApp (op : BinOp) (a b : String) : String :=
+  match op with
+  | .band => s!"(Diva.Bits.land {a} {b})"
+  | .bor => s!"(Diva.Bits.lor {a} {b})"
+  | .bxor => s!"(Diva.Bits.lxor {a} {b})"
+  | .shl | .shr => s!"({a} {binOp op} ({b}).toNat)"
+  | _ => s!"({a} {binOp op} {b})"
 
 /-- `i` with subscript digits: `12` gives `₁₂`. -/
 def subscript (i : Nat) : String :=
@@ -130,7 +140,7 @@ partial def intTerm (kinds : Var → Kind) (sub : Var → Option String) : Term 
     | none => "False"
   | .binop op a b =>
     if op.isCmp then propTerm kinds sub (.binop op a b)
-    else s!"({intTerm kinds sub a} {binOp op} {intTerm kinds sub b})"
+    else binApp op (intTerm kinds sub a) (intTerm kinds sub b)
   | t => propTerm kinds sub t
 
 /-- `t` as a Lean `Prop`: a boolean `b` is `b = true`, and `=` on booleans is `↔`. -/
@@ -148,7 +158,7 @@ partial def propTerm (kinds : Var → Kind) (sub : Var → Option String) : Term
       | none, _, _ => false
     if bools && op == .eq then s!"({propTerm kinds sub a} ↔ {propTerm kinds sub b})"
     else if bools && op == .ne then s!"(¬ ({propTerm kinds sub a} ↔ {propTerm kinds sub b}))"
-    else s!"({intTerm kinds sub a} {binOp op} {intTerm kinds sub b})"
+    else binApp op (intTerm kinds sub a) (intTerm kinds sub b)
   | .inRange t a => s!"({intPred t} {intTerm kinds sub a})"
   | t@(.field ..) => match fieldName kinds t with
     | some (n, .bool) => s!"({n} = true)"

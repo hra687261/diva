@@ -1,4 +1,5 @@
 import Diva.Core.Ast
+import Diva.Core.Bits
 
 /-!
 # Operational semantics (trusted)
@@ -36,6 +37,8 @@ abbrev Store := List (List Value)
 /-- Runtime errors, and raised exceptions (`exn v`: the exception `v`, a constructor applied to its argument). -/
 inductive Err where
   | divZero | assertFail | typeError | unbound | outOfBounds
+  /-- A shift by a negative amount. -/
+  | badShift
   | exn : Value → Err
   deriving Repr, Inhabited
 
@@ -52,7 +55,7 @@ def Outcome.isOk : Outcome → Bool
 
 /-- Denotation of a binary operator on values.
 Ill-typed operands (e.g. `true + 1`) give `typeError`, division by zero gives
-`divZero`.
+`divZero`, a shift by a negative amount gives `badShift`. `>>` rounds down.
 `Eval`'s `binop` rule is stated over this so there is one place defining what
 each operator means. -/
 def BinOp.denote : BinOp → Value → Value → Outcome
@@ -67,6 +70,11 @@ def BinOp.denote : BinOp → Value → Value → Outcome
   | .le,  .int x, .int y => .ok (.bool (x ≤ y))
   | .gt,  .int x, .int y => .ok (.bool (x > y))
   | .ge,  .int x, .int y => .ok (.bool (x ≥ y))
+  | .band, .int x, .int y => .ok (.int (Bits.land x y))
+  | .bor, .int x, .int y => .ok (.int (Bits.lor x y))
+  | .bxor, .int x, .int y => .ok (.int (Bits.lxor x y))
+  | .shl, .int x, .int y => if y < 0 then .err .badShift else .ok (.int (x <<< y.toNat))
+  | .shr, .int x, .int y => if y < 0 then .err .badShift else .ok (.int (x >>> y.toNat))
   | .eq,  .bool x, .bool y => .ok (.bool (x == y))
   | .ne,  .bool x, .bool y => .ok (.bool (x != y))
   | .eq,  .unit, .unit   => .ok (.bool true)

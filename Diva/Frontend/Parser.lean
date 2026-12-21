@@ -48,7 +48,7 @@ def rawIdent : P String := do
 /-- Reserved words that may not be used as identifiers. -/
 def keywords : List String :=
   ["let", "in", "fun", "if", "then", "else", "true", "false", "rec", "and",
-   "match", "with", "mod", "not", "assert", "_",
+   "match", "with", "mod", "land", "lor", "lxor", "lsl", "asr", "not", "assert", "_",
    "for", "to", "do", "done", "while", "raise", "try"]
 
 /-- A symbolic token such as `"+"` or `"->"`. -/
@@ -68,7 +68,13 @@ def opbp: P ((Src.Expr → Src.Expr → Src.Expr) × Nat × Nat) :=
   (symbol "-"    *> pure (.binop .sub, (1, 2))) <|>
   (symbol "*"    *> pure (.binop .mul, (3, 4))) <|>
   (symbol "/"    *> pure (.binop .div, (3, 4))) <|>
-  (keyword "mod" *> pure (.binop .mod, (3, 4)))
+  (keyword "mod" *> pure (.binop .mod, (3, 4))) <|>
+  (keyword "land" *> pure (.binop .band, (3, 4))) <|>
+  (keyword "lor" *> pure (.binop .bor, (3, 4))) <|>
+  (keyword "lxor" *> pure (.binop .bxor, (3, 4))) <|>
+  -- as in OCaml, shifts bind tighter, to the right
+  (keyword "lsl" *> pure (.binop .shl, (6, 5))) <|>
+  (keyword "asr" *> pure (.binop .shr, (6, 5)))
 
 /-- A variable: a non-keyword identifier that is not capitalised. -/
 def identTok : P String := lexeme do

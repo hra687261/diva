@@ -92,6 +92,8 @@ def binOp : Sexp → Except String BinOp
   | .atom "div" => .ok .div | .atom "mod" => .ok .mod | .atom "eq" => .ok .eq
   | .atom "ne" => .ok .ne | .atom "lt" => .ok .lt | .atom "le" => .ok .le
   | .atom "gt" => .ok .gt | .atom "ge" => .ok .ge
+  | .atom "band" => .ok .band | .atom "bor" => .ok .bor | .atom "bxor" => .ok .bxor
+  | .atom "shl" => .ok .shl | .atom "shr" => .ok .shr
   | x => .error s!"`{x.text}` is not an operator"
 
 /-- `e`, followed by the check that its value fits in `t`. An operation whose result always

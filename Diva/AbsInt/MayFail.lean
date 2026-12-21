@@ -76,6 +76,19 @@ theorem opMayFail_sound {op : BinOp} {a b : AVal A} {va vb : Value} {k : Err}
       subst hy
       have h0 := (cmpEq_sound (AVal.mem_int hb) (const_sound 0)).1 rfl
       simp [h0] at hz
+    case shl | shr =>
+      simp only [opMayFail, Bool.or_eq_false_iff, Bool.not_eq_false', Bool.and_eq_true] at hm
+      obtain ⟨⟨hwa, hwb⟩, hn⟩ := hm
+      obtain ⟨x, rfl⟩ := int_of_within hwa ha
+      obtain ⟨y, rfl⟩ := int_of_within hwb hb
+      -- the error is a negative amount, but `b` can't be negative
+      have hy : y < 0 := by
+        simp only [BinOp.denote] at h
+        split at h
+        · assumption
+        · cases h
+      have h0 := (cmpLt_sound (AVal.mem_int hb) (const_sound 0)).1 hy
+      simp [h0] at hn
     all_goals
       simp only [opMayFail, Bool.not_eq_false', Bool.and_eq_true] at hm
       obtain ⟨x, rfl⟩ := int_of_within hm.1 ha

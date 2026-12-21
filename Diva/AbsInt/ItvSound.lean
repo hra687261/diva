@@ -526,6 +526,213 @@ theorem cmpEq_sound {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) :
       · cases b <;> cases c <;> cases d <;> cases a <;> simp_all <;> omega
       · cases a <;> cases b <;> cases c <;> cases d <;> simp_all <;> omega
 
+/-! ## Bit operations -/
+
+/-- `2^k ≤ 2^l` for `k ≤ l`. -/
+private theorem two_pow_le {k l : Nat} (h : k ≤ l) : (2 : Int) ^ k ≤ 2 ^ l := by
+  have := Nat.pow_le_pow_right (n := 2) (by decide) h
+  exact_mod_cast this
+
+theorem inBits_bitLen (n : Int) : Bits.InBits (bitLen n) n := by
+  unfold Bits.InBits bitLen
+  by_cases hn : n < 0
+  · simp only [hn, if_true]
+    have h := Int.ofNat_lt.mpr (@Nat.lt_log2_self (-n - 1).toNat)
+    simp only [Int.natCast_pow, Int.cast_ofNat_Int] at h
+    generalize (2 : Int) ^ ((-n - 1).toNat.log2 + 1) = p at h ⊢
+    omega
+  · simp only [hn, if_false]
+    have h := Int.ofNat_lt.mpr (@Nat.lt_log2_self n.toNat)
+    simp only [Int.natCast_pow, Int.cast_ofNat_Int] at h
+    generalize (2 : Int) ^ (n.toNat.log2 + 1) = p at h ⊢
+    omega
+
+theorem inBits_mono {k l : Nat} {n : Int} (h : Bits.InBits k n) (hkl : k ≤ l) :
+    Bits.InBits l n := by
+  have := two_pow_le hkl
+  unfold Bits.InBits at *
+  omega
+
+/-- `bitsRange i j` holds every `r` that fits in `k + 1` bits when `n` and `m` do. -/
+theorem mem_bitsRange {i j : Itv} {n m r : Int} (h1 : i.mem n) (h2 : j.mem m)
+    (hr : ∀ k, Bits.InBits k n → Bits.InBits k m → Bits.InBits k r) :
+    (bitsRange i j).mem r := by
+  unfold bitsRange
+  split
+  next a b c d =>
+    simp only [mem, fin_le_fin] at h1 h2 ⊢
+    generalize hk : max (max (bitLen a) (bitLen b)) (max (bitLen c) (bitLen d)) = k
+    have ha := inBits_mono (inBits_bitLen a) (show bitLen a ≤ k by omega)
+    have hb := inBits_mono (inBits_bitLen b) (show bitLen b ≤ k by omega)
+    have hc := inBits_mono (inBits_bitLen c) (show bitLen c ≤ k by omega)
+    have hd := inBits_mono (inBits_bitLen d) (show bitLen d ≤ k by omega)
+    unfold Bits.InBits at ha hb hc hd
+    have := hr k (by unfold Bits.InBits; omega) (by unfold Bits.InBits; omega)
+    unfold Bits.InBits at this
+    omega
+  next => exact mem_top _
+
+/-- From `a ≤ n` with `0 ≤ a`: `0 ≤ n`. -/
+private theorem nonneg_of {a : Bound} {n : Int} (ha : fin 0 ≤ a) (h : a ≤ fin n) : 0 ≤ n := by
+  simpa using le_trans ha h
+
+theorem mem_band {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) :
+    (i.band j).mem (Bits.land n m) := by
+  unfold band
+  split
+  · simp [mem] at h1
+  · simp [mem] at h2
+  next a b c d =>
+    split
+    next ha =>
+      simp only [mem] at h1 h2 ⊢
+      have ⟨h0, hle⟩ := Bits.land_le_left (y := m) (nonneg_of ha h1.1)
+      refine ⟨fin_le_fin.mpr h0, ?_⟩
+      split
+      next hc =>
+        have ⟨_, hle'⟩ := Bits.land_le_right (x := n) (nonneg_of hc h2.1)
+        exact le_min (le_trans (fin_le_fin.mpr hle) h1.2) (le_trans (fin_le_fin.mpr hle') h2.2)
+      next => exact le_trans (fin_le_fin.mpr hle) h1.2
+    next =>
+      split
+      next hc =>
+        simp only [mem] at h1 h2 ⊢
+        have ⟨h0, hle⟩ := Bits.land_le_right (x := n) (nonneg_of hc h2.1)
+        exact ⟨fin_le_fin.mpr h0, le_trans (fin_le_fin.mpr hle) h2.2⟩
+      next => exact mem_bitsRange h1 h2 fun _ hx hy => Bits.land_inBits hx hy
+
+theorem mem_bor {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) :
+    (i.bor j).mem (Bits.lor n m) := by
+  unfold bor
+  split
+  · simp [mem] at h1
+  · simp [mem] at h2
+  next a b c d =>
+    have hbits := mem_bitsRange h1 h2 fun _ hx hy => Bits.lor_inBits hx hy
+    split
+    next hpos =>
+      simp only [mem] at h1 h2
+      have ⟨hx, hy⟩ := Bits.le_lor (nonneg_of hpos.1 h1.1) (nonneg_of hpos.2 h2.1)
+      refine mem_meet ?_ hbits
+      simp only [mem]
+      exact ⟨max_le (le_trans h1.1 (fin_le_fin.mpr hx)) (le_trans h2.1 (fin_le_fin.mpr hy)),
+        le_posInf _⟩
+    next => exact hbits
+
+theorem mem_bxor {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) :
+    (i.bxor j).mem (Bits.lxor n m) := by
+  unfold bxor
+  split
+  · simp [mem] at h1
+  · simp [mem] at h2
+  next a b c d =>
+    have hbits := mem_bitsRange h1 h2 fun _ hx hy => Bits.lxor_inBits hx hy
+    split
+    next hpos =>
+      simp only [mem] at h1 h2
+      have h0 := Bits.lxor_nonneg (nonneg_of hpos.1 h1.1) (nonneg_of hpos.2 h2.1)
+      refine mem_meet ?_ hbits
+      simp only [mem, fin_le_fin]
+      exact ⟨h0, le_posInf _⟩
+    next => exact hbits
+
+theorem mem_amounts {j : Itv} {m : Int} (h : j.mem m) (hm : 0 ≤ m) : (amounts j).mem m :=
+  mem_meet h (by simp [mem]; exact hm)
+
+theorem mem_pow2 {j : Itv} {m : Int} (h : j.mem m) : (pow2 j).mem (2 ^ m.toNat) := by
+  unfold pow2
+  split
+  · simp [mem] at h
+  next k l =>
+    simp only [mem, fin_le_fin] at h ⊢
+    exact ⟨two_pow_le (Int.toNat_le_toNat h.1), two_pow_le (Int.toNat_le_toNat h.2)⟩
+  next k _ _ =>
+    simp only [mem, fin_le_fin] at h ⊢
+    exact ⟨two_pow_le (Int.toNat_le_toNat h.1), le_posInf _⟩
+  next => exact mem_top _
+
+theorem mem_shl {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (hm : 0 ≤ m) :
+    (i.shl j).mem (n <<< m.toNat) := by
+  rw [Bits.shl_eq]
+  exact mem_mul h1 (mem_pow2 (mem_amounts h2 hm))
+
+private theorem shrLo_le {a : Bound} {n : Int} {K M : Nat} {L : Option Nat} (hKM : K ≤ M)
+    (hL : ∀ l, L = some l → M ≤ l) (h : a ≤ fin n) : shrLo K L a ≤ fin (n >>> M) := by
+  cases a with
+  | negInf => simp [shrLo]
+  | posInf => simp at h
+  | fin x =>
+    simp only [fin_le_fin] at h
+    simp only [shrLo]
+    split
+    next hx =>
+      have hn : 0 ≤ n := by omega
+      cases L with
+      | none => simpa using (Bits.shr_anti_nonneg hn (Nat.le_refl M)).1
+      | some l =>
+        simp only [fin_le_fin]
+        exact Int.le_trans (Bits.shr_mono l h) (Bits.shr_anti_nonneg hn (hL l rfl)).2
+    next hx =>
+      simp only [fin_le_fin]
+      have h1 := Bits.shr_mono K h
+      by_cases hn : n < 0
+      · exact Int.le_trans h1 (Bits.shr_mono_neg hn hKM).1
+      · have := (Bits.shr_mono_neg (show x < 0 by omega) (Nat.le_refl K)).2
+        have := (Bits.shr_anti_nonneg (show 0 ≤ n by omega) (Nat.le_refl M)).1
+        omega
+
+private theorem le_shrHi {b : Bound} {n : Int} {K M : Nat} {L : Option Nat} (hKM : K ≤ M)
+    (hL : ∀ l, L = some l → M ≤ l) (h : fin n ≤ b) : fin (n >>> M) ≤ shrHi K L b := by
+  cases b with
+  | posInf => simp [shrHi]
+  | negInf => simp at h
+  | fin y =>
+    simp only [fin_le_fin] at h
+    simp only [shrHi]
+    split
+    next hy =>
+      simp only [fin_le_fin]
+      exact Int.le_trans (Bits.shr_mono M h) (Bits.shr_anti_nonneg hy hKM).2
+    next hy =>
+      have hn : n < 0 := by omega
+      cases L with
+      | none =>
+        have := (Bits.shr_mono_neg hn (Nat.le_refl M)).2
+        simp only [fin_le_fin]
+        omega
+      | some l =>
+        simp only [fin_le_fin]
+        exact Int.le_trans (Bits.shr_mono_neg hn (hL l rfl)).1 (Bits.shr_mono l h)
+
+theorem mem_shr {i j : Itv} {n m : Int} (h1 : i.mem n) (h2 : j.mem m) (hm : 0 ≤ m) :
+    (i.shr j).mem (n >>> m.toNat) := by
+  have h2' := mem_amounts h2 hm
+  unfold shr
+  generalize amounts j = j' at h2' ⊢
+  cases i with
+  | bot => simp [mem] at h1
+  | range a b =>
+    cases j' with
+    | bot => simp [mem] at h2'
+    | range lo hi =>
+      cases lo with
+      | negInf => exact mem_top _
+      | posInf => exact mem_top _
+      | fin k =>
+        simp only [mem] at h1 h2' ⊢
+        have hKM : k.toNat ≤ m.toNat := Int.toNat_le_toNat (by simpa using h2'.1)
+        have hL : ∀ l, (match hi with | fin l => some l.toNat | _ => none) = some l →
+            m.toNat ≤ l := by
+          intro l hl
+          cases hi with
+          | fin l' =>
+            simp only [Option.some.injEq] at hl
+            subst hl
+            exact Int.toNat_le_toNat (by simpa using h2'.2)
+          | negInf => simp at hl
+          | posInf => simp at hl
+        exact ⟨shrLo_le hKM hL h1.1, le_shrHi hKM hL h1.2⟩
+
 end Itv
 
 /-! ## Intervals as a `NumDomain` -/
@@ -547,6 +754,11 @@ instance : NumDomain Itv where
   mul := Itv.mul
   div := Itv.div
   mod := Itv.mod
+  band := Itv.band
+  bor := Itv.bor
+  bxor := Itv.bxor
+  shl := Itv.shl
+  shr := Itv.shr
   cmpLt := Itv.cmpLt
   cmpLe := Itv.cmpLe
   cmpEq := Itv.cmpEq
@@ -569,6 +781,11 @@ instance : NumDomain Itv where
   mul_sound := Itv.mem_mul
   div_sound := Itv.mem_div
   mod_sound := Itv.mem_mod
+  band_sound := Itv.mem_band
+  bor_sound := Itv.mem_bor
+  bxor_sound := Itv.mem_bxor
+  shl_sound := Itv.mem_shl
+  shr_sound := Itv.mem_shr
   cmpLt_sound := Itv.cmpLt_sound
   cmpLe_sound := Itv.cmpLe_sound
   cmpEq_sound := Itv.cmpEq_sound

@@ -196,6 +196,73 @@ def mod : Itv → Itv → Itv
     else top
   | _, _ => top
 
+/-! ## Bit operations -/
+
+/-- A `k` with `n` in `[-2^k, 2^k)`. -/
+def bitLen (n : Int) : Nat := (if n < 0 then (-n - 1).toNat else n.toNat).log2 + 1
+
+/-- `[-2^k, 2^k - 1]` for a `k` that holds the values of `i` and `j`: a bit operation on
+    them gives a value in it too. -/
+def bitsRange : Itv → Itv → Itv
+  | range (fin a) (fin b), range (fin c) (fin d) =>
+    let k := max (max (bitLen a) (bitLen b)) (max (bitLen c) (bitLen d))
+    range (fin (-2 ^ k)) (fin (2 ^ k - 1))
+  | _, _ => top
+
+/-- `x & y`: in `[0, y]` if `y ≥ 0`, and the same for `x`. -/
+def band : Itv → Itv → Itv
+  | bot, _ | _, bot => bot
+  | range a b, range c d =>
+    if fin 0 ≤ a then range (fin 0) (if fin 0 ≤ c then min b d else b)
+    else if fin 0 ≤ c then range (fin 0) d
+    else bitsRange (range a b) (range c d)
+
+/-- `x | y`: at least `x` and `y` if both are `≥ 0`. -/
+def bor : Itv → Itv → Itv
+  | bot, _ | _, bot => bot
+  | range a b, range c d =>
+    if fin 0 ≤ a ∧ fin 0 ≤ c then (range (max a c) posInf).meet (bitsRange (range a b) (range c d))
+    else bitsRange (range a b) (range c d)
+
+/-- `x ^ y`: at least `0` if `x` and `y` are `≥ 0`. -/
+def bxor : Itv → Itv → Itv
+  | bot, _ | _, bot => bot
+  | range a b, range c d =>
+    if fin 0 ≤ a ∧ fin 0 ≤ c then (range (fin 0) posInf).meet (bitsRange (range a b) (range c d))
+    else bitsRange (range a b) (range c d)
+
+/-- The amounts of a shift in `j`: a negative one fails. -/
+def amounts (j : Itv) : Itv := j.meet (range (fin 0) posInf)
+
+/-- `2^k` for `k ≥ 0` in `j`. -/
+def pow2 : Itv → Itv
+  | bot => bot
+  | range (fin k) (fin l) => range (fin (2 ^ k.toNat)) (fin (2 ^ l.toNat))
+  | range (fin k) _ => range (fin (2 ^ k.toNat)) posInf
+  | _ => top
+
+/-- `x << k` is `x * 2^k`. -/
+def shl (i j : Itv) : Itv := i.mul (pow2 (amounts j))
+
+/-- `x >> k` with `x ≥ a`, for `k` in `[k, l]`: the smallest result. `l` is `none` for `+∞`. -/
+def shrLo (k : Nat) (l : Option Nat) : Bound → Bound
+  | fin x => if 0 ≤ x then (match l with | some l => fin (x >>> l) | none => fin 0) else fin (x >>> k)
+  | a => a
+
+/-- `x >> k` with `x ≤ b`, for `k` in `[k, l]`: the largest result. -/
+def shrHi (k : Nat) (l : Option Nat) : Bound → Bound
+  | fin y => if 0 ≤ y then fin (y >>> k) else (match l with | some l => fin (y >>> l) | none => fin (-1))
+  | b => b
+
+/-- `x >> k`, rounded down. It grows with `x`. It moves toward `0` or `-1` as `k` grows. -/
+def shr (i j : Itv) : Itv :=
+  match i, amounts j with
+  | bot, _ | _, bot => bot
+  | range a b, range (fin k) l =>
+    let l := match l with | fin l => some l.toNat | _ => none
+    range (shrLo k.toNat l a) (shrHi k.toNat l b)
+  | _, _ => top
+
 /-- Narrow `x ∈ i`, `y ∈ j` assuming `x < y`: `x ≤ hi j - 1` and `y ≥ lo i + 1`. -/
 def assumeLt : Itv → Itv → Itv × Itv
   | range a b, range c d =>

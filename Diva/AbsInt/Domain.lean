@@ -1,3 +1,5 @@
+import Diva.Core.Bits
+
 /-!
 # Abstract domains, with their soundness obligations (proved)
 
@@ -39,6 +41,12 @@ class NumDomain (A : Type) extends AbsDomain A Int where
   mul : A → A → A
   div : A → A → A
   mod : A → A → A
+  /-- Bit operations: `&`, `|`, `^`, `<<`, `>>`. -/
+  band : A → A → A
+  bor : A → A → A
+  bxor : A → A → A
+  shl : A → A → A
+  shr : A → A → A
   /-- Comparisons, as `(may be true, may be false)`. -/
   cmpLt : A → A → Bool × Bool
   cmpLe : A → A → Bool × Bool
@@ -61,6 +69,11 @@ class NumDomain (A : Type) extends AbsDomain A Int where
   mul_sound : ∀ {a b n m}, γ a n → γ b m → γ (mul a b) (n * m)
   div_sound : ∀ {a b n m}, γ a n → γ b m → m ≠ 0 → γ (div a b) (n.tdiv m)
   mod_sound : ∀ {a b n m}, γ a n → γ b m → m ≠ 0 → γ (mod a b) (n.tmod m)
+  band_sound : ∀ {a b n m}, γ a n → γ b m → γ (band a b) (Bits.land n m)
+  bor_sound : ∀ {a b n m}, γ a n → γ b m → γ (bor a b) (Bits.lor n m)
+  bxor_sound : ∀ {a b n m}, γ a n → γ b m → γ (bxor a b) (Bits.lxor n m)
+  shl_sound : ∀ {a b n m}, γ a n → γ b m → 0 ≤ m → γ (shl a b) (n <<< m.toNat)
+  shr_sound : ∀ {a b n m}, γ a n → γ b m → 0 ≤ m → γ (shr a b) (n >>> m.toNat)
   cmpLt_sound : ∀ {a b n m}, γ a n → γ b m →
     (n < m → (cmpLt a b).1 = true) ∧ (¬ n < m → (cmpLt a b).2 = true)
   cmpLe_sound : ∀ {a b n m}, γ a n → γ b m →

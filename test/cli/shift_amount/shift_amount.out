@@ -1,0 +1,27 @@
+$ diva run shift_amount.ml
+2
+[exit 0]
+
+$ diva analyze shift_amount.ml
+shift_amount.ml:3:17-23: `x lsl k`: possible shift by a negative amount ([-1, 1]) (in the call `shift 1 (1 - (2 land 5))`)
+    3 | let shift x k = x lsl k
+      |                 ^^^^^^^
+[exit 1]
+
+$ diva opt shift_amount.ml
+(let shift = (fun x -> (fun k -> (x lsl k))) in ((shift 1) (1 - (2 land 5))))
+[exit 0]
+
+$ diva hints shift_amount.ml
+x#0 : 1
+k#1 : [-1, 1]
+[exit 0]
+
+$ diva cert --check shift_amount.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva prove --check -o prove.lean shift_amount.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

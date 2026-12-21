@@ -558,6 +558,7 @@ def ppErr : Err → String
   | .typeError  => "type error"
   | .unbound    => "unbound variable"
   | .outOfBounds => "index out of bounds"
+  | .badShift => "shift by a negative amount"
   | .exn v       => s!"uncaught exception {ppValue v}"
 
 def ppOutcome : Outcome → String

@@ -88,6 +88,8 @@ end Var
 inductive BinOp where
   | add | sub | mul | div | mod
   | eq | ne | lt | le | gt | ge
+  /-- Bit operations: `&`, `|`, `^`, `<<` and `>>`. -/
+  | band | bor | bxor | shl | shr
   deriving Repr, DecidableEq, Inhabited
 
 def ppBinOp : BinOp → String
@@ -102,6 +104,11 @@ def ppBinOp : BinOp → String
   | .le  => "<="
   | .gt  => ">"
   | .ge  => ">="
+  | .band => "land"
+  | .bor => "lor"
+  | .bxor => "lxor"
+  | .shl => "lsl"
+  | .shr => "asr"
 
 /-- `op` is a comparison: its result is a boolean. -/
 def BinOp.isCmp : BinOp → Bool

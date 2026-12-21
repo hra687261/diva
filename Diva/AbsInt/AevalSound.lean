@@ -626,6 +626,17 @@ theorem abinop_sound [NumDomain A] {op : BinOp} {a b : AVal A} {va vb v : Value}
     split at h
     next => cases h
     next hy => cases h; exact .flat (mod_sound ha hb hy)
+  case band => cases h; exact .flat (band_sound ha hb)
+  case bor => cases h; exact .flat (bor_sound ha hb)
+  case bxor => cases h; exact .flat (bxor_sound ha hb)
+  case shl =>
+    split at h
+    next => cases h   -- a negative amount: an error
+    next hy => cases h; exact .flat (shl_sound ha hb (by omega))
+  case shr =>
+    split at h
+    next => cases h
+    next hy => cases h; exact .flat (shr_sound ha hb (by omega))
   case lt => cases h; exact AVal.mem_bools (cmpLt_sound ha hb)
   case le => cases h; exact AVal.mem_bools (cmpLe_sound ha hb)
   case gt => cases h; exact AVal.mem_bools (cmpLt_sound hb ha)
@@ -683,7 +694,8 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
     | binop hl hr =>
       cases op
       -- arithmetic doesn't narrow
-      case add | sub | mul | div | mod => exact ⟨σ, by cases b <;> rfl, hσ⟩
+      case add | sub | mul | div | mod | band | bor | bxor | shl | shr =>
+        exact ⟨σ, by cases b <;> rfl, hσ⟩
       -- `=` and `<>` narrow both when they are `true` and when they are `false`
       case eq =>
         cases b
