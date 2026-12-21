@@ -84,7 +84,7 @@ theorem loop4_link :
       exact ⟨⟨_, harg0⟩, trivial⟩
     | [] | _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
@@ -93,7 +93,7 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] [] []
     (fun («%result₉_v» : Value) (μ' : Store) => ∃ («%result₉» : Int), «%result₉_v» = .int «%result₉» ∧ (isSInt32 «%result₉») ∧ («%result₉» = n₀))
-    [(⟨8, "count"⟩, none)] [.value] [loop4_sspec] [(⟨4, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int], .int⟩)] true
+    [(⟨8, "count"⟩, none)] [.val] [loop4_sspec] [(⟨4, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.and (.forall_ .store .tt (.forall_ .int .tt (.imp (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1)) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 3))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1) (.int (.tmp 5)) (.tmp 6))) (.forall_ .int (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 2))) (.forall_ .int (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 8) (.tmp 5))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 8) (.tmp 7)))) (.forall_ .store (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.seq (.tmp 9) (.tmp 6))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.seq (.tmp 9) (.tmp 1)))) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1) (.int (.tmp 8)) (.tmp 9)))))))))))))) (.and (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop4_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₉», hres, h⟩ => .intro n₀ (.intro «%result₉» (⟨rfl, hres, h⟩)))
@@ -153,7 +153,7 @@ theorem loop16_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
@@ -162,7 +162,7 @@ theorem twice₂₃_body : twice₂₃_fn.BodyOk loopContracts [twice₂₃_fn, 
   subst hva
   apply Vc.vc_body [⟨10, "n"⟩] [] [] []
     (fun («%result₂₄_v» : Value) (μ' : Store) => ∃ («%result₂₄» : Int), «%result₂₄_v» = .int «%result₂₄» ∧ (isSInt32 «%result₂₄») ∧ («%result₂₄» = (2 * n₁₀)))
-    [(⟨23, "twice"⟩, none), (⟨8, "count"⟩, none)] [.value, .value] [loop16_sspec] [(⟨16, "%loop"⟩, ⟨2, [⟨10, "n"⟩], [.int, .int], .int⟩)] true
+    [(⟨23, "twice"⟩, none), (⟨8, "count"⟩, none)] [.val, .val] [loop16_sspec] [(⟨16, "%loop"⟩, ⟨2, [⟨10, "n"⟩], [.int, .int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.forall_ .int (.eq (.tmp 1) (.lit 0)) (.and (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2)) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.eq (.tmp 5) (.add (.tmp 3) (.lit 2)))) (.and (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.eq (.tmp 6) (.tmp 5))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.eq (.tmp 7) (.add (.tmp 4) (.lit 1)))) (.and (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.eq (.tmp 8) (.tmp 7))) (.and (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.pre 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 6)), (.int (.tmp 8))] (.tmp 2))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.postOf 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 6)), (.int (.tmp 8))] (.tmp 2) (.int (.tmp 9)) (.tmp 10))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.var ⟨10, "n"⟩))) (.eq (.tmp 11) (.tmp 3))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.var ⟨10, "n"⟩))) (.eq (.tmp 12) (.tmp 4))) (.forall_ .int (.and (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.eq (.tmp 13) (.tmp 9))) (.imp (.not (.lt (.tmp 4) (.var ⟨10, "n"⟩))) (.eq (.tmp 13) (.tmp 11)))) (.forall_ .store (.and (.imp (.lt (.tmp 4) (.var ⟨10, "n"⟩)) (.seq (.tmp 14) (.tmp 10))) (.imp (.not (.lt (.tmp 4) (.var ⟨10, "n"⟩))) (.seq (.tmp 14) (.tmp 2)))) (.postOf 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2) (.int (.tmp 13)) (.tmp 14))))))))))))))))))) (.and (.pre 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 2 [(.int (.var ⟨10, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))] .init (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop16_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₂₄», hres, h⟩ => .intro n₁₀ (.intro «%result₂₄» (⟨rfl, hres, h⟩)))
@@ -222,7 +222,7 @@ theorem loop31_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The contract on the store of a loop of `tens`, for the proof by `vc`: the contract
@@ -245,7 +245,7 @@ theorem loop40_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `tens`. If the proof fails, write one by hand. -/
@@ -254,7 +254,7 @@ theorem tens₄₇_body : tens₄₇_fn.BodyOk loopContracts [tens₄₇_fn, twi
   subst hva
   apply Vc.vc_body [⟨25, "n"⟩] [] [] []
     (fun («%result₄₈_v» : Value) (μ' : Store) => ∃ («%result₄₈» : Int), «%result₄₈_v» = .int «%result₄₈» ∧ (isSInt32 «%result₄₈») ∧ («%result₄₈» = (10 * n₂₅)))
-    [(⟨47, "tens"⟩, none), (⟨23, "twice"⟩, none), (⟨8, "count"⟩, none)] [.value, .value, .value] [loop31_sspec, loop40_sspec] [(⟨31, "%loop"⟩, ⟨3, [⟨25, "n"⟩], [.int, .int], .int⟩), (⟨40, "%loop"⟩, ⟨4, [⟨25, "n"⟩, ⟨33, "i"⟩], [.int, .int], .int⟩)] true
+    [(⟨47, "tens"⟩, none), (⟨23, "twice"⟩, none), (⟨8, "count"⟩, none)] [.val, .val, .val] [loop31_sspec, loop40_sspec] [(⟨31, "%loop"⟩, ⟨3, [⟨25, "n"⟩], [.int, .int], .int⟩), (⟨40, "%loop"⟩, ⟨4, [⟨25, "n"⟩, ⟨33, "i"⟩], [.int, .int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.forall_ .int (.eq (.tmp 1) (.lit 0)) (.and (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2)) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.eq (.tmp 5) (.lit 0))) (.and (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 7)), (.int (.tmp 8))] (.tmp 6)) (.forall_ .int (.imp (.lt (.tmp 8) (.lit 10)) (.eq (.tmp 9) (.add (.tmp 7) (.lit 1)))) (.and (.imp (.lt (.tmp 8) (.lit 10)) (.and (.le (.lit (-2147483648)) (.tmp 9)) (.le (.tmp 9) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 8) (.lit 10)) (.eq (.tmp 10) (.tmp 9))) (.forall_ .int (.imp (.lt (.tmp 8) (.lit 10)) (.eq (.tmp 11) (.add (.tmp 8) (.lit 1)))) (.and (.imp (.lt (.tmp 8) (.lit 10)) (.and (.le (.lit (-2147483648)) (.tmp 11)) (.le (.tmp 11) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 8) (.lit 10)) (.eq (.tmp 12) (.tmp 11))) (.and (.imp (.lt (.tmp 8) (.lit 10)) (.pre 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 10)), (.int (.tmp 12))] (.tmp 6))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 8) (.lit 10)) (.postOf 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 10)), (.int (.tmp 12))] (.tmp 6) (.int (.tmp 13)) (.tmp 14))) (.forall_ .int (.imp (.not (.lt (.tmp 8) (.lit 10))) (.eq (.tmp 15) (.tmp 7))) (.forall_ .int (.imp (.not (.lt (.tmp 8) (.lit 10))) (.eq (.tmp 16) (.tmp 8))) (.forall_ .int (.imp (.not (.lt (.tmp 8) (.lit 10))) (.eq (.tmp 17) (.add (.tmp 4) (.lit 1)))) (.and (.imp (.not (.lt (.tmp 8) (.lit 10))) (.and (.le (.lit (-2147483648)) (.tmp 17)) (.le (.tmp 17) (.lit 2147483647)))) (.forall_ .int (.imp (.not (.lt (.tmp 8) (.lit 10))) (.eq (.tmp 18) (.tmp 17))) (.and (.imp (.not (.lt (.tmp 8) (.lit 10))) (.pre 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 15)), (.int (.tmp 18))] (.tmp 6))) (.forall_ .int .tt (.forall_ .store (.imp (.not (.lt (.tmp 8) (.lit 10))) (.postOf 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 15)), (.int (.tmp 18))] (.tmp 6) (.int (.tmp 19)) (.tmp 20))) (.forall_ .int (.and (.imp (.lt (.tmp 8) (.lit 10)) (.eq (.tmp 21) (.tmp 13))) (.imp (.not (.lt (.tmp 8) (.lit 10))) (.eq (.tmp 21) (.tmp 19)))) (.forall_ .store (.and (.imp (.lt (.tmp 8) (.lit 10)) (.seq (.tmp 22) (.tmp 14))) (.imp (.not (.lt (.tmp 8) (.lit 10))) (.seq (.tmp 22) (.tmp 20)))) (.postOf 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 7)), (.int (.tmp 8))] (.tmp 6) (.int (.tmp 21)) (.tmp 22)))))))))))))))))))))))))) (.and (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.pre 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 3)), (.int (.tmp 5))] (.tmp 2))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.postOf 4 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 3)), (.int (.tmp 5))] (.tmp 2) (.int (.tmp 6)) (.tmp 7))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.var ⟨25, "n"⟩))) (.eq (.tmp 8) (.tmp 3))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.var ⟨25, "n"⟩))) (.eq (.tmp 9) (.tmp 4))) (.forall_ .int (.and (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.eq (.tmp 10) (.tmp 6))) (.imp (.not (.lt (.tmp 4) (.var ⟨25, "n"⟩))) (.eq (.tmp 10) (.tmp 8)))) (.forall_ .store (.and (.imp (.lt (.tmp 4) (.var ⟨25, "n"⟩)) (.seq (.tmp 11) (.tmp 7))) (.imp (.not (.lt (.tmp 4) (.var ⟨25, "n"⟩))) (.seq (.tmp 11) (.tmp 2)))) (.postOf 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2) (.int (.tmp 10)) (.tmp 11))))))))))))))) (.and (.pre 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 3 [(.int (.var ⟨25, "n"⟩)), (.int (.tmp 0)), (.int (.tmp 1))] .init (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop31_link⟩, ⟨by decide, _, rfl, loop40_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₄₈», hres, h⟩ => .intro n₂₅ (.intro «%result₄₈» (⟨rfl, hres, h⟩)))
@@ -281,7 +281,7 @@ theorem loop57_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 

@@ -35,9 +35,10 @@ abbrev Formula.Slot.int (n : Int) : Formula.Slot := .val (.int n)
   | .store μ => μ
   | .val _ => []
 
-/-- The kind of a numbered entry: an integer, a value or a store. -/
+/-- The kind of a numbered entry: an integer, a boolean, a value or a store. -/
 inductive Formula.SlotKind where
   | int
+  | bool
   | val
   | store
   deriving Repr, Inhabited, BEq, DecidableEq
@@ -45,20 +46,39 @@ inductive Formula.SlotKind where
 /-- The Lean type of an entry of the kind `k`. -/
 abbrev Formula.SlotKind.carrier : Formula.SlotKind → Type
   | .int => Int
+  | .bool => Bool
   | .val => Value
   | .store => Store
 
-/-- An entry of the kind `k`: `0`, `()` or the empty store. -/
+/-- An entry of the kind `k`: `0`, `false`, `()` or the empty store. -/
 def Formula.SlotKind.default : (k : Formula.SlotKind) → k.carrier
   | .int => 0
+  | .bool => false
   | .val => .unit
   | .store => []
 
 /-- The entry `x` of the kind `k`, as a slot. -/
 abbrev Formula.SlotKind.slot : (k : Formula.SlotKind) → k.carrier → Formula.Slot
   | .int, n => .int n
+  | .bool, b => .val (.bool b)
   | .val, v => .val v
   | .store, μ => .store μ
+
+/-- The value `v` has the kind `k`: an integer for `int`, a boolean for `bool`, any value
+    for `val`. A store is no value. -/
+def Formula.SlotKind.Fits : Formula.SlotKind → Value → Prop
+  | .int, v => ∃ n, v = .int n
+  | .bool, v => ∃ b, v = .bool b
+  | .val, _ => True
+  | .store, _ => False
+
+/-- A boolean term of a formula: a literal, the boolean name `x`, or the boolean of the
+    `i`-th `forall_ .bool` around. -/
+inductive Formula.BTerm where
+  | lit (b : Bool)
+  | var (x : Var)
+  | tmp (i : Nat)
+  deriving Repr, Inhabited, BEq, DecidableEq
 
 mutual
 
@@ -91,8 +111,8 @@ inductive Formula.VTerm where
   | ref (l : Nat)
   /-- `()`, such as the argument of a function without parameters. -/
   | unit
-  /-- The boolean `t ≠ 0`, such as a boolean argument. -/
-  | bool (t : Formula.Term)
+  /-- The boolean `b`, such as a boolean argument. -/
+  | bool (b : Formula.BTerm)
   deriving Repr, Inhabited, BEq, DecidableEq
 
 end
@@ -132,14 +152,15 @@ inductive Formula.STerm where
   deriving Repr, Inhabited, BEq, DecidableEq
 
 /-- A formula. The names are integers (`allInt`, `exInt`) or booleans (`allBool`,
-    `exBool`, `bvar`).
+    `exBool`, `isTrue`).
     `forall_ k h p`: for every entry `x` of the kind `k` such that `h` holds, `p` holds,
     where `x` is the next `tmp`. An integer is a special case of a value. `forall_ .int`
     binds the bare `Int`, so `omega` can use it. -/
 inductive Formula where
   | tt
   | ff
-  | bvar (x : Var)
+  /-- The boolean `b` is `true`. -/
+  | isTrue (b : Formula.BTerm)
   | eq (a b : Formula.Term)
   | le (a b : Formula.Term)
   | lt (a b : Formula.Term)
@@ -230,6 +251,17 @@ def toInt : Value → Int
   | .int n => n
   | _ => 0
 
+/-- The boolean that `v` holds, or `false`. -/
+def toBool : Value → Bool
+  | .bool b => b
+  | _ => false
+
+/-- The value of a boolean term. -/
+def BTerm.denote (ρ : Env) : BTerm → Bool
+  | .lit b => b
+  | .var x => ρ.bools x
+  | .tmp i => toBool (ρ.tmps.getD i (.val .unit)).value
+
 mutual
 
 /-- The value of an integer term. -/
@@ -253,7 +285,7 @@ def VTerm.denote (ρ : Env) : VTerm → Value
   | .cons a b => .cons (a.denote ρ) (b.denote ρ)
   | .ref l => .ref l
   | .unit => .unit
-  | .bool t => .bool (decide (t.denote ρ ≠ 0))
+  | .bool b => .bool (b.denote ρ)
 
 end
 
@@ -286,7 +318,7 @@ def STerm.denote (ρ : Env) : STerm → Store
 def denote (ρ : Env) : Formula → Prop
   | tt => True
   | ff => False
-  | bvar x => ρ.bools x = true
+  | isTrue b => b.denote ρ = true
   | eq a b => a.denote ρ = b.denote ρ
   | le a b => a.denote ρ ≤ b.denote ρ
   | lt a b => a.denote ρ < b.denote ρ
@@ -318,6 +350,11 @@ def denote (ρ : Env) : Formula → Prop
 
 Their meaning doesn't change when more tmps come after (`denote_pushAll`). -/
 
+/-- Each `tmp i` of the boolean term has `i < k`. -/
+def BTerm.Below (k : Nat) : BTerm → Prop
+  | .lit _ | .var _ => True
+  | .tmp i => i < k
+
 mutual
 
 /-- Each `tmp i` of the term has `i < k`. -/
@@ -332,7 +369,7 @@ def VTerm.Below (k : Nat) : VTerm → Prop
   | .var _ | .nil | .ref _ | .unit => True
   | .tmp i => i < k
   | .int t => t.Below k
-  | .bool t => t.Below k
+  | .bool b => b.Below k
   | .cons a b => a.Below k ∧ b.Below k
 
 end
@@ -357,7 +394,8 @@ def STerm.Below (k : Nat) : STerm → Prop
 
 /-- Each `tmp i` of the formula has `i < k`, and the formula has no `forall_`. -/
 def Below (k : Nat) : Formula → Prop
-  | tt | ff | bvar _ => True
+  | tt | ff => True
+  | isTrue b => b.Below k
   | eq a b | le a b | lt a b => a.Below k ∧ b.Below k
   | isList v => v.Below k
   | isInt v => v.Below k
@@ -374,6 +412,10 @@ def Below (k : Nat) : Formula → Prop
   | seq a b => a.Below k ∧ b.Below k
   | forall_ _ _ _ => False
 
+theorem BTerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {b : BTerm}, b.Below k → b.Below l
+  | .lit _, _ | .var _, _ => trivial
+  | .tmp _, h => Nat.lt_of_lt_of_le h hkl
+
 mutual
 
 theorem Term.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {t : Term}, t.Below k → t.Below l
@@ -387,7 +429,7 @@ theorem VTerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {v : VTerm}, v.Below 
   | .var _, _ | .nil, _ | .ref _, _ | .unit, _ => trivial
   | .tmp _, h => Nat.lt_of_lt_of_le h hkl
   | .int _, h => Term.Below.mono hkl h
-  | .bool _, h => Term.Below.mono hkl h
+  | .bool _, h => BTerm.Below.mono hkl h
   | .cons _ _, ⟨ha, hb⟩ => ⟨VTerm.Below.mono hkl ha, VTerm.Below.mono hkl hb⟩
 
 end
@@ -410,7 +452,8 @@ theorem STerm.Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {s : STerm}, s.Below 
   | .tmp _, h => Nat.lt_of_lt_of_le h hkl
 
 theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k → p.Below l
-  | tt, _ | ff, _ | bvar _, _ => trivial
+  | tt, _ | ff, _ => trivial
+  | isTrue _, h => BTerm.Below.mono hkl h
   | eq _ _, ⟨ha, hb⟩ | le _ _, ⟨ha, hb⟩ | lt _ _, ⟨ha, hb⟩ => ⟨ha.mono hkl, hb.mono hkl⟩
   | isList _, h => VTerm.Below.mono hkl h
   | isInt _, h => VTerm.Below.mono hkl h
@@ -437,6 +480,11 @@ theorem getD_pushAll (ρ : Env) (vs : List Slot) {i : Nat} (h : i < ρ.tmps.leng
     (ρ.pushAll vs).tmps.getD i (.val .unit) = ρ.tmps.getD i (.val .unit) := by
   simp only [Env.pushAll, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
 
+theorem BTerm.denote_pushAll (ρ : Env) (vs : List Slot) :
+    ∀ {b : BTerm}, b.Below ρ.tmps.length → b.denote (ρ.pushAll vs) = b.denote ρ
+  | .lit _, _ | .var _, _ => rfl
+  | .tmp _, h => by simp only [BTerm.denote, getD_pushAll ρ vs h]
+
 mutual
 
 theorem Term.denote_pushAll (ρ : Env) (vs : List Slot) :
@@ -453,7 +501,7 @@ theorem VTerm.denote_pushAll (ρ : Env) (vs : List Slot) :
   | .var _, _ | .nil, _ | .ref _, _ | .unit, _ => rfl
   | .tmp _, h => by simp only [VTerm.denote, getD_pushAll ρ vs h]
   | .int _, h => by simp only [VTerm.denote, Term.denote_pushAll ρ vs h]
-  | .bool _, h => by simp only [VTerm.denote, Term.denote_pushAll ρ vs h]
+  | .bool _, h => by simp only [VTerm.denote, BTerm.denote_pushAll ρ vs h]
   | .cons _ _, ⟨ha, hb⟩ => by
     simp only [VTerm.denote, VTerm.denote_pushAll ρ vs ha, VTerm.denote_pushAll ρ vs hb]
 
@@ -486,7 +534,8 @@ theorem STerm.denote_pushAll (ρ : Env) (vs : List Slot) :
 
 theorem denote_pushAll (vs : List Slot) :
     ∀ {p : Formula} (ρ : Env), p.Below ρ.tmps.length → (p.denote (ρ.pushAll vs) ↔ p.denote ρ)
-  | tt, _, _ | ff, _, _ | bvar _, _, _ => Iff.rfl
+  | tt, _, _ | ff, _, _ => Iff.rfl
+  | isTrue _, ρ, h => by simp only [denote, BTerm.denote_pushAll ρ vs h]
   | eq _ _, ρ, ⟨ha, hb⟩ | le _ _, ρ, ⟨ha, hb⟩ | lt _ _, ρ, ⟨ha, hb⟩ => by
     simp only [denote, Term.denote_pushAll ρ vs ha, Term.denote_pushAll ρ vs hb]
   | isList _, ρ, h => by simp only [denote, VTerm.denote_pushAll ρ vs h]

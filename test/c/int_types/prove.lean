@@ -39,7 +39,7 @@ theorem low₂_body : low₂_fn.BodyOk .none [low₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "big"⟩, 0)]
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ ∃ (big₀ : Int), μ'[0]? = some [.int big₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt64 big₀) ∧ (isUInt8 result₃) ∧ ((¬ ((x₁ ≥ 0) ∧ (x₁ < 256))) ∨ (result₃ = x₁)))
-    [(⟨2, "low"⟩, none)] [.value] [] [] true
+    [(⟨2, "low"⟩, none)] [.val] [] [] true
     (.post .init [(.int (.mod (.add (.mod (.var ⟨1, "x"⟩) (.lit 256)) (.lit 256)) (.lit 256)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, w0, hc0, hf0, h⟩ => .intro x₁ (.intro result₃ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))

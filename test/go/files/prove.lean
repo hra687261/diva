@@ -39,7 +39,7 @@ theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "Base"⟩, 0)]
     (fun («%result₄_v» : Value) (μ' : Store) => ∃ («%result₄» : Int), «%result₄_v» = .int «%result₄» ∧ ∃ (Base₀ : Int), μ'[0]? = some [.int Base₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt64 Base₀) ∧ (isSInt64 «%result₄»))
-    [(⟨3, "twice"⟩, none)] [.value] [] [] true
+    [(⟨3, "twice"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨1, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₄», hres, w0, hc0, hf0, h⟩ => .intro x₁ (.intro «%result₄» (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))

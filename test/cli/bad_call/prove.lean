@@ -39,7 +39,7 @@ theorem inv₁_body : inv₁_fn.BodyOk .none [inv₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ True)
-    [(⟨1, "inv"⟩, none)] [.value] [] [] true
+    [(⟨1, "inv"⟩, none)] [.val] [] [] true
     (.and (.not (.eq (.var ⟨0, "x"⟩) (.lit 0))) (.post .init [(.int (.div (.lit 100) (.var ⟨0, "x"⟩)))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))

@@ -40,7 +40,7 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((r₃ ≥ a₀) ∧ ((r₃ ≥ b₁) ∧ ((r₃ = a₀) ∨ (r₃ = b₁)))))
-    [(⟨2, "max"⟩, none)] [.value] [] [] true
+    [(⟨2, "max"⟩, none)] [.val] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.post .init [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro a₀ (.intro b₁ (.intro r₃ (⟨rfl, rfl, hres, h⟩))))

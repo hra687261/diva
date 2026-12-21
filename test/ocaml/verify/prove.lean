@@ -40,7 +40,7 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨2, "abs"⟩, none)] [.value] [] [] true
+    [(⟨2, "abs"⟩, none)] [.val] [] [] true
     (.forall_ .int (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.post .init [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₀ (.intro result (⟨rfl, hres, h⟩)))
@@ -87,7 +87,7 @@ theorem dist₆_body : dist₆_fn.BodyOk .none [dist₆_fn, abs₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨3, "a"⟩, ⟨4, "b"⟩] [] [] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))
-    [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some 1)] [.val, .int] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.sub (.var ⟨3, "a"⟩) (.var ⟨4, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.pre 1 [(.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₂_gives, trivial⟩) trivial
     (fun _ _ ⟨r₇, hres, h⟩ => .intro a₃ (.intro b₄ (.intro r₇ (⟨rfl, rfl, hres, h⟩))))
@@ -134,7 +134,7 @@ theorem close₁₁_body : close₁₁_fn.BodyOk .none [close₁₁_fn, dist₆_
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨8, "a"⟩, ⟨9, "b"⟩, ⟨10, "d"⟩] [] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Bool), r₁₂_v = .bool r₁₂ ∧ ((r₁₂ = true) ↔ (((a₈ - b₉) ≤ d₁₀) ∧ ((b₉ - a₈) ≤ d₁₀))))
-    [(⟨11, "close"⟩, none), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.value, .value, .value] [] [] false
+    [(⟨11, "close"⟩, none), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.val, .val, .val] [] [] false
     .ff
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₂, hres, h⟩ => .intro a₈ (.intro b₉ (.intro d₁₀ (.intro r₁₂ (⟨rfl, rfl, rfl, hres, h⟩)))))
@@ -151,10 +151,10 @@ theorem close₁₁_correct : close₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [close₁₁_fn, dist₆_fn, abs₂_fn] (.letin ⟨13, "_"⟩ (.ite (.app (.app (.app (.var ⟨11, "close"⟩) (.int 3)) (.int 5)) (.int 2)) (.int 1) (.int 0)) .unit) (fun _ _ => True) [(⟨11, "close"⟩, close₁₁_fn.clos), (⟨6, "dist"⟩, dist₆_fn.clos), (⟨2, "abs"⟩, abs₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "close"⟩, some 3), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.bool, .value, .value] [] []
-    (.and (.pre 0 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))] .init (.bool (.tmp 0)) (.tmp 1)) (.forall_ .int (.and (.imp (.not (.eq (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.not (.eq (.tmp 0) (.lit 0)))) (.eq (.tmp 2) (.lit 0)))) (.forall_ .int (.eq (.tmp 3) (.tmp 2)) (.post (.tmp 1) []))))))
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "close"⟩, some 3), (⟨6, "dist"⟩, none), (⟨2, "abs"⟩, none)] [.bool, .val, .val] [] []
+    (.and (.pre 0 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))] .init) (.forall_ .bool .tt (.forall_ .store (.postOf 0 [(.int (.lit 3)), (.int (.lit 5)), (.int (.lit 2))] .init (.bool (.tmp 0)) (.tmp 1)) (.forall_ .int (.and (.imp (.isTrue (.tmp 0)) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.isTrue (.tmp 0))) (.eq (.tmp 2) (.lit 0)))) (.forall_ .int (.eq (.tmp 3) (.tmp 2)) (.post (.tmp 1) []))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨close₁₁_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((close₁₁_spec.pre [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (close₁₁_spec.post [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ) (Value.bool (decide (t0 ≠ 0))) (t1)) → (∀ t2 : Int, (((¬ (t0 = (0 : Int))) → (t2 = (1 : Int))) ∧ ((¬ (¬ (t0 = (0 : Int)))) → (t2 = (0 : Int)))) → (∀ t3 : Int, (t3 = t2) → True)))))
+  kernel_show ((close₁₁_spec.pre [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ)) ∧ (∀ t0 : Bool, True → (∀ t1 : Store, (close₁₁_spec.post [(Value.int (3 : Int)), (Value.int (5 : Int)), (Value.int (2 : Int))] (μ) (Value.bool t0) (t1)) → (∀ t2 : Int, (((t0 = true) → (t2 = (1 : Int))) ∧ ((¬ (t0 = true)) → (t2 = (0 : Int)))) → (∀ t3 : Int, (t3 = t2) → True)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, close₁₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 

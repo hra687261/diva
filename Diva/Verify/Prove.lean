@@ -312,6 +312,12 @@ def typeTerms (x : Var) : Ty → List Term
 
 /-! ## Formula terms as Lean text -/
 
+/-- The boolean term `b` of a formula as a Lean `Bool`. The `i`-th numbered boolean is `t{i}`. -/
+def formulaBTerm : Formula.BTerm → String
+  | .lit b => toString b
+  | .var x => leanName x
+  | .tmp i => s!"t{i}"
+
 mutual
 
 /-- The term `t` of a formula as a Lean `Int`. The `i`-th numbered integer is `t{i}`. -/
@@ -335,7 +341,7 @@ def formulaVTerm : Formula.VTerm → String
   | .cons a b => s!"(Value.cons {formulaVTerm a} {formulaVTerm b})"
   | .ref l => s!"(Value.ref {l})"
   | .unit => "Value.unit"
-  | .bool t => s!"(Value.bool (decide ({formulaTerm t} ≠ 0)))"
+  | .bool b => s!"(Value.bool {formulaBTerm b})"
 
 end
 
@@ -452,19 +458,13 @@ structure StSpec.Parts where
   xs' : List Var
 
 /-- The kind of a result whose contract gives it the kind `k`. -/
-def resKindOf (k : Kind) : Vc.ResKind :=
-  if k == .int then .int else if k == .bool then .bool else .value
-
-/-- `k` as a Lean term. -/
-def resKindTerm : Vc.ResKind → String
-  | .int => ".int"
-  | .bool => ".bool"
-  | .value => ".value"
+def resKindOf (k : Kind) : Formula.SlotKind :=
+  if k == .int then .int else if k == .bool then .bool else .val
 
 /-- The kind of the result of the function of `c`, for a call in the store mode: an integer
     or a boolean if its contract says so, else a value. -/
-def StSpec.resKind (c : StSpec) : Vc.ResKind :=
-  if c.unitResult then .value else resKindOf (c.sp.kindOf [] c.sp.result)
+def StSpec.resKind (c : StSpec) : Formula.SlotKind :=
+  if c.unitResult then .val else resKindOf (c.sp.kindOf [] c.sp.result)
 
 /-- The parts of the contract `c`. -/
 def StSpec.parts (c : StSpec) : StSpec.Parts :=
@@ -530,7 +530,7 @@ def givesLemma (c : StSpec) (gs : List Global) : String :=
   let (k, what) := match c.resKind with
     | .int => (".int", "an integer")
     | .bool => (".bool", "a boolean")
-    | .value => ("", "")
+    | _ => ("", "")
   if k.isEmpty then "" else s!"
 /-- The result of `{c.f}` is {what}. -/
 theorem {n}_gives : {n}_spec.Gives {k} := by
@@ -878,6 +878,12 @@ checks that `vc` and `simplify` compute it (`decide +kernel`). The file also giv
 -/
 
 
+/-- The boolean term `b` of a formula as a Lean term of type `Formula.BTerm`. -/
+def btermExpr : Formula.BTerm → String
+  | .lit b => s!"(.lit {b})"
+  | .var x => s!"(.var {Cert.var x})"
+  | .tmp i => s!"(.tmp {i})"
+
 mutual
 
 /-- The term `t` of a formula as a Lean term of type `Formula.Term`. -/
@@ -901,7 +907,7 @@ def vtermExpr : Formula.VTerm → String
   | .cons a b => s!"(.cons {vtermExpr a} {vtermExpr b})"
   | .ref l => s!"(.ref {l})"
   | .unit => ".unit"
-  | .bool t => s!"(.bool {termExpr t})"
+  | .bool b => s!"(.bool {btermExpr b})"
 
 end
 
@@ -937,12 +943,14 @@ def stermExpr : Formula.STerm → String
 /-- The kind `k` as a Lean term of type `Formula.SlotKind`. -/
 def slotKindExpr : Formula.SlotKind → String
   | .int => ".int"
+  | .bool => ".bool"
   | .val => ".val"
   | .store => ".store"
 
 /-- The Lean type of an entry of the kind `k`. -/
 def slotKindType : Formula.SlotKind → String
   | .int => "Int"
+  | .bool => "Bool"
   | .val => "Value"
   | .store => "Store"
 
@@ -950,7 +958,7 @@ def slotKindType : Formula.SlotKind → String
 def formulaExpr : Formula → String
   | .tt => ".tt"
   | .ff => ".ff"
-  | .bvar x => s!"(.bvar {Cert.var x})"
+  | .isTrue b => s!"(.isTrue {btermExpr b})"
   | .eq a b => s!"(.eq {termExpr a} {termExpr b})"
   | .le a b => s!"(.le {termExpr a} {termExpr b})"
   | .lt a b => s!"(.lt {termExpr a} {termExpr b})"
@@ -986,6 +994,7 @@ def formulaProp (post : Formula.STerm → List Formula.VTerm → Option String)
     (spec : Nat → Option String) (k : Nat) : Formula → Option String
   | .tt => "True"
   | .ff => "False"
+  | .isTrue b => s!"({formulaBTerm b} = true)"
   | .eq a b => s!"({formulaTerm a} = {formulaTerm b})"
   | .le a b => s!"({formulaTerm a} ≤ {formulaTerm b})"
   | .lt a b => s!"({formulaTerm a} < {formulaTerm b})"
@@ -1047,7 +1056,7 @@ structure Loop where
   /-- The parameters of the loop. -/
   lps : List Var
   /-- What each parameter holds: an integer or a record. -/
-  ks : List Vc.ParamKind
+  ks : List Formula.SlotKind
   /-- The name of the result in the `ensures`. -/
   result : Var
   kinds : Var → Kind
@@ -1062,7 +1071,7 @@ structure Loop where
   /-- The global variables. -/
   globals : List Global := []
   /-- The kind of the result. -/
-  res : Vc.ResKind := .value
+  res : Formula.SlotKind := .val
 
 /-- The loop `(ln, x, lb)` of a function with the global variables `gs` and the contract `sp`
     (with types). Its parameters are integers, records or `_`. The names outside the loop
@@ -1076,21 +1085,21 @@ def loopSt (sp : Spec) (info : ItemInfo) (inner : Expr) (gs : List Global) (ln x
   guard (ys.all (fun y => kinds y == .int && !y.anonymous) &&
     lps.all fun y => y.anonymous || kinds y == .int || (kinds y).isRecord)
   let ks := lps.map fun y => if !y.anonymous && kinds y == .int then .int else .val
-  let res := if p.named then resKindOf (kinds lsp.result) else .value
+  let res := if p.named then resKindOf (kinds lsp.result) else .val
   return { ln, ys, lps, ks, result := lsp.result, kinds, pre := p.requires ++ inv,
            post := lsp.ensuresTerms, outerPre := p.outerPre, outerPost := p.outerPost,
            globals := gs, res }
 
 /-- The kinds `ks` of the parameters of a function, as a Lean term. -/
-def kindsTerm (ks : List Vc.ParamKind) : String :=
-  "[" ++ ", ".intercalate (ks.map fun | .int => ".int" | .val => ".val") ++ "]"
+def kindsTerm (ks : List Formula.SlotKind) : String :=
+  "[" ++ ", ".intercalate (ks.map slotKindExpr) ++ "]"
 
 /-- The functions `locals` defined by `let rec`, as a Lean term: for each one, its name, the
     number of its contract, the outer names that it reads, the kinds of its parameters, and
     the kind of its result. -/
 def localsTerm (locals : List (Var × Vc.LocalFn)) : String :=
   "[" ++ ", ".intercalate (locals.map fun (ln, l) =>
-    s!"({Cert.var ln}, ⟨{l.spec}, [{", ".intercalate (l.outer.map Cert.var)}], {kindsTerm l.kinds}, {resKindTerm l.res}⟩)") ++ "]"
+    s!"({Cert.var ln}, ⟨{l.spec}, [{", ".intercalate (l.outer.map Cert.var)}], {kindsTerm l.kinds}, {slotKindExpr l.res}⟩)") ++ "]"
 
 /-- The Lean name of the contract of the loop `l`. -/
 def Loop.name (l : Loop) : String := s!"loop{l.ln.id}"
@@ -1132,20 +1141,20 @@ def loopStDef (contracts owner : String) (l : Loop) : String :=
   -- the parameters have their kinds: `⟨_, hI⟩` for an integer, from its equation `hI`
   let holds := (args.zip l.ks).map fun
     | (a, .int) => s!"⟨_, h{a}⟩"
-    | (_, .val) => "trivial"
+    | _ => "trivial"
   -- the names that `pre` binds (one per field of a record), then the cells of the globals
   let names := (l.lps.filter (!·.anonymous)).flatMap fun y => kindNames (leanName y) (l.kinds y)
   let unders := List.replicate (names.length + l.outerPre.length + 2 * l.globals.length) "_"
   -- the result has the kind `l.res`, as `post` says
-  let gives := if l.res == .value then "exact fun _ => trivial" else
-    "intro _ vs μ v μ' h\n    simp only [Vc.ResKind.Fits] at h ⊢\n    grind"
+  let gives := if l.res == .val then "exact fun _ => trivial" else
+    "intro _ vs μ v μ' h\n    simp only [Formula.SlotKind.Fits] at h ⊢\n    grind"
   s!"/-- The contract on the store of a loop of {owner}, for the proof by `vc`: the contract
     in `{contracts}`. -/
 def {l.name}_sspec : FunSpec := Vc.ofContract {c} {ys}
 
 /-- `{l.name}_sspec` says what the contract of the loop says. -/
 theorem {l.name}_link :
-    Vc.LocalLink {l.name}_sspec {c} {ys} {kindsTerm l.ks} {resKindTerm l.res} := by
+    Vc.LocalLink {l.name}_sspec {c} {ys} {kindsTerm l.ks} {slotKindExpr l.res} := by
   refine Vc.ofContract_link rfl ({env}) (fun _ vs _ h => ?_) ?_
   · match vs with
     | [{", ".intercalate args}] =>
@@ -1183,20 +1192,20 @@ def stNamesOk (fs : List (Var × Option Nat)) : String :=
 
 /-- With global variables: the kind of the result of each function of `fs`. A function that
     the formula doesn't call gives a value. -/
-def stVals (st : State) (fs : List (Var × Option Nat)) : List Vc.ResKind :=
-  fs.map fun (g, o) => if o.isSome then ((st.stSpecs.lookup g).map (·.resKind)).getD .value
-    else .value
+def stVals (st : State) (fs : List (Var × Option Nat)) : List Formula.SlotKind :=
+  fs.map fun (g, o) => if o.isSome then ((st.stSpecs.lookup g).map (·.resKind)).getD .val
+    else .val
 
 /-- `vals` as a Lean term. -/
-def valsTerm (vals : List Vc.ResKind) : String :=
-  "[" ++ ", ".intercalate (vals.map resKindTerm) ++ "]"
+def valsTerm (vals : List Formula.SlotKind) : String :=
+  "[" ++ ", ".intercalate (vals.map slotKindExpr) ++ "]"
 
 /-- The proof of `GivesOk` for the functions `fs` and the kinds `vals`: `f_gives` for an
     integer or a boolean result. -/
-def givesOk (fs : List (Var × Option Nat)) (vals : List Vc.ResKind) : String :=
+def givesOk (fs : List (Var × Option Nat)) (vals : List Formula.SlotKind) : String :=
   if fs.isEmpty then "(by trivial)" else
   "(by exact ⟨" ++ ", ".intercalate (((fs.zip vals).map fun ((g, _), k) =>
-    if k == .value then "trivial" else s!"{declName g}_gives") ++ ["trivial"]) ++ "⟩)"
+    if k == .val then "trivial" else s!"{declName g}_gives") ++ ["trivial"]) ++ "⟩)"
 
 /-- The contracts `f_spec` of the functions of `fs` that the formula calls, for `simp`. -/
 def calleeSpecs (fs : List (Var × Option Nat)) : String :=
@@ -1217,7 +1226,7 @@ structure VcCtx where
   /-- The functions with a contract, with their number of parameters if `e` calls them. -/
   fs : List (Var × Option Nat)
   /-- The kind of the result of each function of `fs`. -/
-  vals : List Vc.ResKind
+  vals : List Formula.SlotKind
   /-- The functions of `fs`, as `gen` reads them. -/
   tfs : List (Var × Option Vc.Callable)
 
@@ -1286,9 +1295,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let f := Formula.simplify <|
     if void then Vc.vc c.locals c.tfs σ 0 inner fun st _ => .post st []
     else Vc.vc c.locals c.tfs σ 0 inner Vc.resultPost intRes
-  -- a boolean parameter `b` is the `Bool` `b_b` in the proof, and the `Int` `b` in the formula
-  let boolName (b : Var) : String := nameWith (leanName b) "_b"
-  let boolSub (y : Var) : Option String := if bools.contains y then some (boolName y) else none
+
   -- the result `r`: its names (`r`, or `r_0`, `r_1`, ... for the fields of a record), and
   -- what its type says
   let r := leanName sp.result
@@ -1301,7 +1308,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let postSt (s : StoreRef) : String :=
     let (cells, _) := globalCells gs s
     (if gs.isEmpty then "" else s!"∃ {" ".intercalate (gs.map fun g => binder (kinds g.var) g.var)}, ") ++
-      " ∧ ".intercalate (cells ++ frame gs ws .before s ++ [conj kinds (gtypes ++ sp.ensuresTerms) boolSub])
+      " ∧ ".intercalate (cells ++ frame gs ws .before s ++ [conj kinds (gtypes ++ sp.ensuresTerms)])
   -- the postcondition on the result value `t` and the store `s`, as in `funSpec`
   let postV (t : String) (s : StoreRef) : String :=
     s!"∃ {binder (kinds sp.result) sp.result}, " ++ " ∧ ".intercalate
@@ -1317,8 +1324,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let vs := (xs.zip vs).map fun (x, v) => if isRecord x then leanName x else v
   -- a record parameter has a name for each field
   let names := (xs.filter (!·.anonymous)).flatMap fun x =>
-    if bools.contains x then [boolName x]
-    else if isRecord x then (kindNames (leanName x) (kinds x)).map (·.1) else [leanName x]
+    if isRecord x then (kindNames (leanName x) (kinds x)).map (·.1) else [leanName x]
   -- the facts of the types of the fields, such as `isSInt32 p_0`, named `hr0`, `hr1`, ...
   let hrs := ((xs.filter isRecord).flatMap fun x => recordFacts (leanName x) (kinds x)).zipIdx.map
     (s!"hr{·.2}")
@@ -1353,11 +1359,9 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   -- the global variables and their addresses, and their equations `hg0`, `hg1`, ... in `pre`
   let gsArg := ", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")
   let hgs := (List.range gs.length).map (s!"hg{·}")
-  -- the `Int` of a boolean parameter is `1` or `0`. A top-level integer is its value.
-  let lets := String.join (bools.map fun b =>
-    s!"let {leanName b} : Int := (if {boolName b} then 1 else 0); ") ++
-    String.join (consts.map fun (c, k) => s!"let {leanName c} : Int := ({k}); ")
-  let cases := String.join (bools.map (s!"\n  all_goals cases {boolName ·}"))
+  -- a top-level integer is its value
+  let lets := String.join (consts.map fun (c, k) => s!"let {leanName c} : Int := ({k}); ")
+  let cases := String.join (bools.map (s!"\n  all_goals cases {leanName ·}"))
   let boolSimps := if bools.isEmpty && kinds sp.result != .bool then "" else
     ", ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq"
   return (String.join (c.loops.map (loopSpecDef st.contracts (some fn.f))), s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate (names ++ gs.map (leanName ·.var) ++ hgs ++ listFacts.flatten ++ hrs)}, hpre⟩{

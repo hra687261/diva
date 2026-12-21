@@ -39,7 +39,7 @@ theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ ≥ 0))
-    [(⟨1, "double"⟩, none)] [.value] [] [] true
+    [(⟨1, "double"⟩, none)] [.val] [] [] true
     (.post .init [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun (r₅_v : Value) (μ' : Store) => ∃ (r₅ : Int), r₅_v = .int r₅ ∧ (r₅ ≥ 0))
-    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.val, .int] [] [] true
     (.and (.pre 1 [(.int (.var ⟨3, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨3, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_gives, trivial⟩) trivial
     (fun _ _ ⟨r₅, hres, h⟩ => .intro x₃ (.intro r₅ (⟨rfl, hres, h⟩)))
@@ -102,7 +102,7 @@ theorem quad₄_correct : quad₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.int 3)) (fun _ _ => True) [(⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨quad₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((quad₄_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₄_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

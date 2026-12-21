@@ -39,7 +39,7 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
-    [(⟨2, "inc"⟩, none)] [.value] [] [] true
+    [(⟨2, "inc"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
@@ -86,7 +86,7 @@ theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := 
   subst hva
   apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.value, .value] [] [] true
+    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.val, .val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₄ (.intro result (⟨rfl, hres, h⟩)))
@@ -132,7 +132,7 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
   subst hva
   apply Vc.vc_body [⟨7, "x"⟩] [] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
-    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [.value, .int, .int] [] [] true
+    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [.val, .int, .int] [] [] true
     (.and (.pre 2 [(.int (.var ⟨7, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 2 [(.int (.var ⟨7, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.and (.pre 1 [(.int (.tmp 2))] (.tmp 3)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 2))] (.tmp 3) (.int (.tmp 4)) (.tmp 5)) (.post (.tmp 5) [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₆_gives, inc₂_gives, trivial⟩) trivial
     (fun _ _ ⟨r₉, hres, h⟩ => .intro x₇ (.intro r₉ (⟨rfl, hres, h⟩)))
@@ -149,7 +149,7 @@ theorem quad₈_correct : quad₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₈_fn, double₆_fn, inc₂_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "quad"⟩, quad₈_fn.clos), (⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.int, .value, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.int, .val, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.tmp 0)) (.post (.tmp 1) [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨quad₈_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((quad₈_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₈_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

@@ -39,7 +39,7 @@ theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀)))
-    [(⟨2, "fold"⟩, none)] [.value] [] [] true
+    [(⟨2, "fold"⟩, none)] [.val] [] [] true
     (.forall_ .int (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.sub (.var ⟨0, "x"⟩) (.lit 50)))) (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.forall_ .int (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.lit 50) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.post .init [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro x₀ (.intro result₃ (⟨rfl, hres, h⟩)))

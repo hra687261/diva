@@ -39,7 +39,7 @@ theorem double₂_body : double₂_fn.BodyOk .none [double₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + x₀)))
-    [(⟨2, "double"⟩, none)] [.value] [] [] true
+    [(⟨2, "double"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem quad₅_body : quad₅_fn.BodyOk .none [quad₅_fn, double₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ ((-4611686018427387904) ≤ r₆) ∧ (r₆ ≤ 4611686018427387903) ∧ (r₆ ≥ 0))
-    [(⟨5, "quad"⟩, none), (⟨2, "double"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨5, "quad"⟩, none), (⟨2, "double"⟩, some 1)] [.val, .int] [] [] true
     (.and (.pre 1 [(.int (.var ⟨4, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨4, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₂_gives, trivial⟩) trivial
     (fun _ _ ⟨r₆, hres, h⟩ => .intro x₄ (.intro r₆ (⟨rfl, hres, h⟩)))
@@ -102,7 +102,7 @@ theorem quad₅_correct : quad₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₅_fn, double₂_fn] (.letin ⟨7, "_"⟩ (.app (.var ⟨5, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨5, "quad"⟩, quad₅_fn.clos), (⟨2, "double"⟩, double₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "quad"⟩, some 1), (⟨2, "double"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "quad"⟩, some 1), (⟨2, "double"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.tmp 0)) (.post (.tmp 1) [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨quad₅_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((quad₅_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₅_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))

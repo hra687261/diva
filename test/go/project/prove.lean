@@ -51,7 +51,7 @@ theorem mathx.Add₆_body : mathx.Add₆_fn.BodyOk loopContracts [mathx.Add₆_f
   subst hva0 hva1
   apply Vc.vc_body [⟨1, "a"⟩, ⟨2, "b"⟩] [] [] [(⟨0, "mathx.Calls"⟩, 0)]
     (fun («%result₇_v» : Value) (μ' : Store) => ∃ («%result₇» : Int), «%result₇_v» = .int «%result₇» ∧ ∃ («mathx.Calls₀» : Int), μ'[0]? = some [.int «mathx.Calls₀»] ∧ (isSInt64 «mathx.Calls₀») ∧ (isSInt64 «%result₇»))
-    [(⟨6, "mathx.Add"⟩, none)] [.value] [] [] true
+    [(⟨6, "mathx.Add"⟩, none)] [.val] [] [] true
     (.and (.ok .init (.deref (.ref 0))) (.forall_ .val (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forall_ .int (.veq (.tmp 0) (.int (.tmp 1))) (.forall_ .int (.eq (.tmp 2) (.add (.tmp 1) (.lit 1))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 2)) (.le (.tmp 2) (.lit 9223372036854775807))) (.and (.ok .init (.assign (.ref 0) (.int (.tmp 2)))) (.forall_ .int (.eq (.tmp 3) (.add (.var ⟨1, "a"⟩) (.var ⟨2, "b"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 3)) (.le (.tmp 3) (.lit 9223372036854775807))) (.post (.after .init (.assign (.ref 0) (.int (.tmp 2)))) [(.int (.tmp 3))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₇», hres, w0, hc0, h⟩ => .intro a₁ (.intro b₂ (.intro «%result₇» (.intro w0 (⟨hc0, rfl, rfl, hres, h⟩)))))
@@ -98,7 +98,7 @@ theorem twice₁₀_body : twice₁₀_fn.BodyOk loopContracts [twice₁₀_fn, 
   subst hva
   apply Vc.vc_body [⟨8, "x"⟩] [] [] [(⟨0, "mathx.Calls"⟩, 0)]
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ∃ («mathx.Calls₀» : Int), μ'[0]? = some [.int «mathx.Calls₀»] ∧ μ'[0]? = μ[0]? ∧ (isSInt64 «mathx.Calls₀») ∧ (isSInt64 result))
-    [(⟨10, "twice"⟩, none), (⟨6, "mathx.Add"⟩, none)] [.value, .value] [] [] true
+    [(⟨10, "twice"⟩, none), (⟨6, "mathx.Add"⟩, none)] [.val, .val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.mul (.lit 2) (.var ⟨8, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, w0, hc0, hf0, h⟩ => .intro x₈ (.intro result (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
@@ -125,7 +125,7 @@ theorem loop20_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 

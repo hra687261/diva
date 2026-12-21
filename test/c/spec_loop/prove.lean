@@ -64,7 +64,7 @@ theorem loop4_link :
       exact ⟨⟨_, harg0⟩, trivial⟩
     | [] | _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `count`. If the proof fails, write one by hand. -/
@@ -73,7 +73,7 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] [] []
     (fun (result₉_v : Value) (μ' : Store) => ∃ (result₉ : Int), result₉_v = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = n₀))
-    [(⟨8, "count"⟩, none)] [.value] [loop4_sspec] [(⟨4, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int], .int⟩)] true
+    [(⟨8, "count"⟩, none)] [.val] [loop4_sspec] [(⟨4, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.and (.forall_ .store .tt (.forall_ .int .tt (.imp (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1)) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 4) (.tmp 3))) (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4))] (.tmp 1) (.int (.tmp 5)) (.tmp 6))) (.forall_ .int (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 7) (.tmp 2))) (.forall_ .int (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.eq (.tmp 8) (.tmp 5))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.eq (.tmp 8) (.tmp 7)))) (.forall_ .store (.and (.imp (.lt (.tmp 2) (.var ⟨0, "n"⟩)) (.seq (.tmp 9) (.tmp 6))) (.imp (.not (.lt (.tmp 2) (.var ⟨0, "n"⟩))) (.seq (.tmp 9) (.tmp 1)))) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 2))] (.tmp 1) (.int (.tmp 8)) (.tmp 9)))))))))))))) (.and (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop4_link⟩, trivial⟩)
     (fun _ _ ⟨result₉, hres, h⟩ => .intro n₀ (.intro result₉ (⟨rfl, hres, h⟩)))

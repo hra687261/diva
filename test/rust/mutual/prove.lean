@@ -74,7 +74,7 @@ theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨2, "n"⟩] [] [] []
     (fun («%result₄_v» : Value) (μ' : Store) => ∃ («%result₄» : Int), «%result₄_v» = .int «%result₄» ∧ (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1)))
-    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [.val, .int] [] [] true
     (.forall_ .int (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.pre 1 [(.int (.tmp 0))] .init)) (.forall_ .int .tt (.forall_ .store (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.postOf 1 [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2))) (.forall_ .int (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 1)))) (.forall_ .store (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 4) (.tmp 2)))) (.post (.tmp 4) [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_gives, trivial⟩) trivial
     (fun _ _ ⟨«%result₄», hres, h⟩ => .intro n₂ (.intro «%result₄» (⟨rfl, hres, h⟩)))
@@ -88,7 +88,7 @@ theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨5, "n"⟩] [] [] []
     (fun («%result₇_v» : Value) (μ' : Store) => ∃ («%result₇» : Int), «%result₇_v» = .int «%result₇» ∧ (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1)))
-    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .value] [] [] true
+    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .val] [] [] true
     (.forall_ .int (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.pre 0 [(.int (.tmp 0))] .init)) (.forall_ .int .tt (.forall_ .store (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.postOf 0 [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2))) (.forall_ .int (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 1))) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 1)))) (.forall_ .store (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.seq (.tmp 4) (.tmp 2)))) (.post (.tmp 4) [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_gives, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₇», hres, h⟩ => .intro n₅ (.intro «%result₇» (⟨rfl, hres, h⟩)))
@@ -110,7 +110,7 @@ theorem pong₁_correct : pong₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ping₀_fn, pong₁_fn] (.letin ⟨8, "_"⟩ (.assert (.binop .le (.app (.var ⟨0, "ping"⟩) (.int 4)) (.int 1))) .unit) (fun _ _ => True) [(⟨0, "ping"⟩, ping₀_fn.clos), (⟨1, "pong"⟩, pong₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 4))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 4))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.le (.tmp 0) (.lit 1)) (.post (.tmp 1) [])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((ping₀_spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (ping₀_spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → ((t0 ≤ (1 : Int)) ∧ True))))

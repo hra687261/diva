@@ -39,7 +39,7 @@ theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ (result₄ = (x₀ + 1)))
-    [(⟨3, "add"⟩, none)] [.value] [] [] true
+    [(⟨3, "add"⟩, none)] [.val] [] [] true
     (.and (.ok .init (.ref (.int (.lit 1)))) (.forall_ .val (.gives .init (.ref (.int (.lit 1))) (.tmp 0)) (.and (.ok (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0))) (.forall_ .val (.gives (.after .init (.ref (.int (.lit 1)))) (.deref (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 2))) (.and (.ok (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.and (.ok (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.deref (.tmp 0))) (.forall_ .val (.gives (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) (.deref (.tmp 0)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forall_ .int (.veq (.tmp 3) (.int (.tmp 4))) (.post (.after (.after .init (.ref (.int (.lit 1)))) (.assign (.tmp 0) (.int (.add (.tmp 2) (.var ⟨0, "x"⟩))))) [(.int (.tmp 4))]))))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, h⟩ => .intro x₀ (.intro result₄ (⟨rfl, hres, h⟩)))

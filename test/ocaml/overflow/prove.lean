@@ -86,7 +86,7 @@ theorem next32₇_body : next32₇_fn.BodyOk .none [next32₇_fn, sum₀_fn] := 
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647))
-    [(⟨7, "next32"⟩, none), (⟨0, "sum"⟩, none)] [.value, .value] [] [] true
+    [(⟨7, "next32"⟩, none), (⟨0, "sum"⟩, none)] [.val, .val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₅ (.intro result (⟨rfl, hres, h⟩)))

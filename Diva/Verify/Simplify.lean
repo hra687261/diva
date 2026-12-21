@@ -237,7 +237,7 @@ theorem simplify_sound : ∀ (p : Formula) (ρ : Env), (simplify p).denote ρ �
   | eq a b, ρ => by rw [simplify, mkEq_denote]; rfl
   | le a b, ρ => by rw [simplify, mkLe_denote]; rfl
   | lt a b, ρ => by rw [simplify, mkLt_denote]; rfl
-  | tt, _ | ff, _ | bvar _, _
+  | tt, _ | ff, _ | isTrue _, _
   | isList _, _ => Iff.rfl
   | isInt _, _ => Iff.rfl
   | ok _ _, _ | gives _ _ _, _ | isCtor _, _ | vok _, _ | vgives _ _, _ | post _ _, _

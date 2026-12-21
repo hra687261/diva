@@ -39,7 +39,7 @@ theorem lib.inc₂_body : lib.inc₂_fn.BodyOk .none [lib.inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (x₀ + 1)))
-    [(⟨2, "lib::inc"⟩, none)] [.value] [] [] true
+    [(⟨2, "lib::inc"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₃», hres, h⟩ => .intro x₀ (.intro «%result₃» (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem next₅_body : next₅_fn.BodyOk .none [next₅_fn, lib.inc₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "x"⟩] [] [] []
     (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = (x₄ + 1)))
-    [(⟨5, "next"⟩, none), (⟨2, "lib::inc"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨5, "next"⟩, none), (⟨2, "lib::inc"⟩, some 1)] [.val, .int] [] [] true
     (.and (.pre 1 [(.int (.var ⟨4, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨4, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, lib.inc₂_gives, trivial⟩) trivial
     (fun _ _ ⟨«%result₆», hres, h⟩ => .intro x₄ (.intro «%result₆» (⟨rfl, hres, h⟩)))
@@ -102,7 +102,7 @@ theorem next₅_correct : next₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [next₅_fn, lib.inc₂_fn] (.app (.var ⟨5, "next"⟩) (.int 3)) (fun _ _ => True) [(⟨5, "next"⟩, next₅_fn.clos), (⟨2, "lib::inc"⟩, lib.inc₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "next"⟩, some 1), (⟨2, "lib::inc"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "next"⟩, some 1), (⟨2, "lib::inc"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨next₅_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((next₅_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (next₅_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

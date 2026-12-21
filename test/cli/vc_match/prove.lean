@@ -39,7 +39,7 @@ theorem tail_length₃_body : tail_length₃_fn.BodyOk .none [tail_length₃_fn]
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ (r₄ = 1))
-    [(⟨3, "tail_length"⟩, none)] [.value] [] [] true
+    [(⟨3, "tail_length"⟩, none)] [.val] [] [] true
     (.forall_ .val .tt (.forall_ .val (.and (.veq (.int (.var ⟨0, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.lit 2)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.len (.tmp 1))) (.post .init [(.int (.tmp 2))])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₄, hres, h⟩ => .intro x₀ (.intro r₄ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem count2₁₁_body : count2₁₁_fn.BodyOk .none [count2₁₁_fn, tail_
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Int), r₁₂_v = .int r₁₂ ∧ (r₁₂ = 2))
-    [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value] [] [] true
+    [(⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.val, .val] [] [] true
     (.forall_ .val .tt (.forall_ .val (.and (.veq (.int (.var ⟨5, "x"⟩)) (.tmp 0)) (.veq (.cons (.int (.var ⟨5, "x"⟩)) .nil) (.tmp 1))) (.and (.isList (.tmp 1)) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3)))) (.forall_ .int (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2)))) (.forall_ .int (.eq (.tmp 5) (.tmp 4)) (.post .init [(.int (.tmp 5))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₂, hres, h⟩ => .intro x₅ (.intro r₁₂ (⟨rfl, hres, h⟩)))
@@ -131,7 +131,7 @@ theorem empty₁₆_body : empty₁₆_fn.BodyOk .none [empty₁₆_fn, count2�
   subst hva
   apply Vc.vc_body [⟨13, "x"⟩] [] [] []
     (fun (r₁₇_v : Value) (μ' : Store) => ∃ (r₁₇ : Int), r₁₇_v = .int r₁₇ ∧ (r₁₇ = x₁₃))
-    [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.value, .value, .value] [] [] true
+    [(⟨16, "empty"⟩, none), (⟨11, "count2"⟩, none), (⟨3, "tail_length"⟩, none)] [.val, .val, .val] [] [] true
     (.forall_ .val .tt (.forall_ .val .tt (.forall_ .int (.eq (.tmp 2) (.var ⟨13, "x"⟩)) (.post .init [(.int (.tmp 2))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₇, hres, h⟩ => .intro x₁₃ (.intro r₁₇ (⟨rfl, hres, h⟩)))

@@ -39,7 +39,7 @@ theorem abs₁_body : abs₁_fn.BodyOk .none [abs₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀)))))
-    [(⟨1, "abs"⟩, none)] [.value] [] [] true
+    [(⟨1, "abs"⟩, none)] [.val] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.post .init [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem dist₄_body : dist₄_fn.BodyOk .none [dist₄_fn, abs₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "a"⟩] [] [] []
     (fun (result₅_v : Value) (μ' : Store) => ∃ (result₅ : Int), result₅_v = .int result₅ ∧ (result₅ ≥ 0))
-    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [.val, .int] [] [] true
     (.and (.pre 1 [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10)))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10)))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₁_gives, trivial⟩) trivial
     (fun _ _ ⟨result₅, hres, h⟩ => .intro a₃ (.intro result₅ (⟨rfl, hres, h⟩)))
@@ -102,7 +102,7 @@ theorem dist₄_correct : dist₄_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dist₄_fn, abs₁_fn] (.app (.var ⟨4, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨4, "dist"⟩, dist₄_fn.clos), (⟨1, "abs"⟩, abs₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "dist"⟩, some 1), (⟨1, "abs"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨4, "dist"⟩, some 1), (⟨1, "abs"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨dist₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((dist₄_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dist₄_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

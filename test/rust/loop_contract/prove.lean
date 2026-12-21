@@ -64,7 +64,7 @@ theorem loop6_link :
       exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
     | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
@@ -73,7 +73,7 @@ theorem sum₁₁_body : sum₁₁_fn.BodyOk loopContracts [sum₁₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "n"⟩] [] [] []
     (fun («%result₁₂_v» : Value) (μ' : Store) => ∃ («%result₁₂» : Int), «%result₁₂_v» = .int «%result₁₂» ∧ (isSInt32 «%result₁₂») ∧ («%result₁₂» ≥ 0))
-    [(⟨11, "sum"⟩, none)] [.value] [loop6_sspec] [(⟨6, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], .int⟩)] true
+    [(⟨11, "sum"⟩, none)] [.val] [loop6_sspec] [(⟨6, "%loop"⟩, ⟨1, [⟨0, "n"⟩], [.int, .int], .int⟩)] true
     (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.forall_ .int (.eq (.tmp 1) (.lit 0)) (.forall_ .int (.eq (.tmp 2) (.var ⟨0, "n"⟩)) (.and (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 5))] (.tmp 3)) (.forall_ .int (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 6) (.add (.tmp 5) (.tmp 4)))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 7) (.tmp 6))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 4) (.lit 1))), (.int (.tmp 7))] (.tmp 3))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 4) (.tmp 2)) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.add (.tmp 4) (.lit 1))), (.int (.tmp 7))] (.tmp 3) (.int (.tmp 8)) (.tmp 9))) (.forall_ .int (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 10) (.tmp 5))) (.forall_ .int (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 11) (.tmp 8))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 11) (.tmp 10)))) (.forall_ .store (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.seq (.tmp 12) (.tmp 9))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.seq (.tmp 12) (.tmp 3)))) (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 4)), (.int (.tmp 5))] (.tmp 3) (.int (.tmp 11)) (.tmp 12))))))))))))))) (.and (.pre 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init (.int (.tmp 3)) (.tmp 4)) (.post (.tmp 4) [(.int (.tmp 3))]))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop6_link⟩, trivial⟩)
     (fun _ _ ⟨«%result₁₂», hres, h⟩ => .intro n₀ (.intro «%result₁₂» (⟨rfl, hres, h⟩)))

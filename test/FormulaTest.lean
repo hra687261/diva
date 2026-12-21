@@ -27,7 +27,7 @@ example : (allInt vx (allInt vy (exInt vx (lt (.var vy) (.var vx))))).denote {} 
     ∀ _ : Int, ∀ m : Int, ∃ k : Int, m < k := rfl
 
 -- a boolean name, and the connectives
-example : (allBool vb (imp (bvar vb) (or (bvar vb) ff))).denote {} =
+example : (allBool vb (imp (isTrue (.var vb)) (or (isTrue (.var vb)) ff))).denote {} =
     ∀ b : Bool, b = true → b = true ∨ False := rfl
 
 

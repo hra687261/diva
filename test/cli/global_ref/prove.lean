@@ -39,7 +39,7 @@ theorem add₃_body : add₃_fn.BodyOk .none [add₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "total"⟩, 0)]
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ ∃ (total₀ : Int), μ'[0]? = some [.int total₀] ∧ ((result₄ = total₀) ∧ (total₀ ≥ x₁)))
-    [(⟨3, "add"⟩, none)] [.value] [] [] true
+    [(⟨3, "add"⟩, none)] [.val] [] [] true
     (.and (.ok .init (.deref (.ref 0))) (.forall_ .val (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forall_ .int (.veq (.tmp 0) (.int (.tmp 1))) (.and (.ok .init (.assign (.ref 0) (.int (.add (.tmp 1) (.var ⟨1, "x"⟩))))) (.and (.ok (.after .init (.assign (.ref 0) (.int (.add (.tmp 1) (.var ⟨1, "x"⟩))))) (.deref (.ref 0))) (.forall_ .val (.gives (.after .init (.assign (.ref 0) (.int (.add (.tmp 1) (.var ⟨1, "x"⟩))))) (.deref (.ref 0)) (.tmp 2)) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 3))) (.post (.after .init (.assign (.ref 0) (.int (.add (.tmp 1) (.var ⟨1, "x"⟩))))) [(.int (.tmp 3))]))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, w0, hc0, h⟩ => .intro x₁ (.intro result₄ (.intro w0 (⟨hc0, rfl, hres, h⟩))))
@@ -85,7 +85,7 @@ theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, add₃_fn] := 
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] [] [(⟨0, "total"⟩, 0)]
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ ∃ (total₀ : Int), μ'[0]? = some [.int total₀] ∧ μ'[0]? = μ[0]? ∧ (result₇ = (2 * x₅)))
-    [(⟨6, "double"⟩, none), (⟨3, "add"⟩, none)] [.value, .value] [] [] true
+    [(⟨6, "double"⟩, none), (⟨3, "add"⟩, none)] [.val, .val] [] [] true
     (.post .init [(.int (.mul (.lit 2) (.var ⟨5, "x"⟩)))])
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, w0, hc0, hf0, h⟩ => .intro x₅ (.intro result₇ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))

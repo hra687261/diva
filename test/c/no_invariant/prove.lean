@@ -69,7 +69,7 @@ theorem loop3_link :
       exact ⟨⟨_, harg0⟩, trivial⟩
     | [] | _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `halve`. If the proof fails, write one by hand. -/
@@ -78,7 +78,7 @@ theorem halve₇_body : halve₇_fn.BodyOk loopContracts [halve₇_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈ : Int), result₈_v = .int result₈ ∧ (isSInt32 result₈) ∧ (result₈ ≤ 0))
-    [(⟨7, "halve"⟩, none)] [.value] [loop3_sspec] [(⟨3, "%loop"⟩, ⟨1, [⟨0, "x"⟩], [.int], .int⟩)] true
+    [(⟨7, "halve"⟩, none)] [.val] [loop3_sspec] [(⟨3, "%loop"⟩, ⟨1, [⟨0, "x"⟩], [.int], .int⟩)] true
     (.and (.forall_ .store .tt (.forall_ .int .tt (.imp (.pre 1 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 1))] (.tmp 0)) (.forall_ .int (.imp (.lt (.lit 0) (.tmp 1)) (.eq (.tmp 2) (.div (.tmp 1) (.lit 2)))) (.and (.imp (.lt (.lit 0) (.tmp 1)) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647)))) (.forall_ .int (.imp (.lt (.lit 0) (.tmp 1)) (.eq (.tmp 3) (.tmp 2))) (.and (.imp (.lt (.lit 0) (.tmp 1)) (.pre 1 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 3))] (.tmp 0))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.lit 0) (.tmp 1)) (.postOf 1 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 3))] (.tmp 0) (.int (.tmp 4)) (.tmp 5))) (.forall_ .int (.imp (.not (.lt (.lit 0) (.tmp 1))) (.eq (.tmp 6) (.tmp 1))) (.forall_ .int (.and (.imp (.lt (.lit 0) (.tmp 1)) (.eq (.tmp 7) (.tmp 4))) (.imp (.not (.lt (.lit 0) (.tmp 1))) (.eq (.tmp 7) (.tmp 6)))) (.forall_ .store (.and (.imp (.lt (.lit 0) (.tmp 1)) (.seq (.tmp 8) (.tmp 5))) (.imp (.not (.lt (.lit 0) (.tmp 1))) (.seq (.tmp 8) (.tmp 0)))) (.postOf 1 [(.int (.var ⟨0, "x"⟩)), (.int (.tmp 1))] (.tmp 0) (.int (.tmp 7)) (.tmp 8)))))))))))))) (.and (.pre 1 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨0, "x"⟩)), (.int (.var ⟨0, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) [(.int (.tmp 0))])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop3_link⟩, trivial⟩)
     (fun _ _ ⟨result₈, hres, h⟩ => .intro x₀ (.intro result₈ (⟨rfl, hres, h⟩)))
@@ -138,7 +138,7 @@ theorem loop12_link :
       exact ⟨⟨_, harg0⟩, trivial⟩
     | [] | _ :: _ :: _ => exact h.elim
   · intro _ vs μ v μ' h
-    simp only [Vc.ResKind.Fits] at h ⊢
+    simp only [Formula.SlotKind.Fits] at h ⊢
     grind
 
 /-- The proof obligation of `grow`. If the proof fails, write one by hand. -/
@@ -147,7 +147,7 @@ theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, hal
   subst hva
   apply Vc.vc_body [⟨9, "x"⟩] [] [] []
     (fun (result₁₇_v : Value) (μ' : Store) => ∃ (result₁₇ : Int), result₁₇_v = .int result₁₇ ∧ (isSInt32 result₁₇) ∧ ((result₁₇ ≤ 0) ∨ (result₁₇ ≥ 1000)))
-    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [.value, .value] [loop12_sspec] [(⟨12, "%loop"⟩, ⟨2, [⟨9, "x"⟩], [.int], .int⟩)] true
+    [(⟨16, "grow"⟩, none), (⟨7, "halve"⟩, none)] [.val, .val] [loop12_sspec] [(⟨12, "%loop"⟩, ⟨2, [⟨9, "x"⟩], [.int], .int⟩)] true
     (.and (.forall_ .store .tt (.forall_ .int .tt (.imp (.pre 2 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 1))] (.tmp 0)) (.forall_ .int (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.eq (.tmp 2) (.mul (.tmp 1) (.lit 2)))) (.and (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647)))) (.forall_ .int (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.eq (.tmp 3) (.tmp 2))) (.and (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.pre 2 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 3))] (.tmp 0))) (.forall_ .int .tt (.forall_ .store (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.postOf 2 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 3))] (.tmp 0) (.int (.tmp 4)) (.tmp 5))) (.forall_ .int (.imp (.not (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000)))) (.eq (.tmp 6) (.tmp 1))) (.forall_ .int (.and (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.eq (.tmp 7) (.tmp 4))) (.imp (.not (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000)))) (.eq (.tmp 7) (.tmp 6)))) (.forall_ .store (.and (.imp (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000))) (.seq (.tmp 8) (.tmp 5))) (.imp (.not (.and (.lt (.lit 0) (.tmp 1)) (.lt (.tmp 1) (.lit 1000)))) (.seq (.tmp 8) (.tmp 0)))) (.postOf 2 [(.int (.var ⟨9, "x"⟩)), (.int (.tmp 1))] (.tmp 0) (.int (.tmp 7)) (.tmp 8)))))))))))))) (.and (.pre 2 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 2 [(.int (.var ⟨9, "x"⟩)), (.int (.var ⟨9, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) [(.int (.tmp 0))])))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop12_link⟩, trivial⟩)
     (fun _ _ ⟨result₁₇, hres, h⟩ => .intro x₉ (.intro result₁₇ (⟨rfl, hres, h⟩)))

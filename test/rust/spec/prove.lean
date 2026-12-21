@@ -85,7 +85,7 @@ theorem sum2₉_body : sum2₉_fn.BodyOk .none [sum2₉_fn, count₀_fn] := by
   subst hva
   apply Vc.vc_body [⟨7, "n"⟩] [] [] []
     (fun («%result₁₀_v» : Value) (μ' : Store) => ∃ («%result₁₀» : Int), «%result₁₀_v» = .int «%result₁₀» ∧ (isSInt32 «%result₁₀») ∧ («%result₁₀» ≥ 0))
-    [(⟨9, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [.value, .int] [] [] true
+    [(⟨9, "sum2"⟩, none), (⟨0, "count"⟩, some 1)] [.val, .int] [] [] true
     (.and (.pre 1 [(.int (.var ⟨7, "n"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨7, "n"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.var ⟨7, "n"⟩))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.var ⟨7, "n"⟩))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.forall_ .int (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.post (.tmp 3) [(.int (.tmp 4))])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, count₀_gives, trivial⟩) trivial
     (fun _ _ ⟨«%result₁₀», hres, h⟩ => .intro n₇ (.intro «%result₁₀» (⟨rfl, hres, h⟩)))
@@ -102,7 +102,7 @@ theorem sum2₉_correct : sum2₉_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum2₉_fn, count₀_fn] (.app (.var ⟨9, "sum2"⟩) (.int 3)) (fun _ _ => True) [(⟨9, "sum2"⟩, sum2₉_fn.clos), (⟨0, "count"⟩, count₀_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨9, "sum2"⟩, some 1), (⟨0, "count"⟩, none)] [.int, .value] [] []
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨9, "sum2"⟩, some 1), (⟨0, "count"⟩, none)] [.int, .val] [] []
     (.and (.pre 0 [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum2₉_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum2₉_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum2₉_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))

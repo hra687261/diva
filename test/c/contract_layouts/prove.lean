@@ -39,7 +39,7 @@ theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments�
   subst hva
   apply Vc.vc_body [⟨0, "y"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (10 / y₀)))
-    [(⟨2, "line_comments"⟩, none)] [.value] [] [] true
+    [(⟨2, "line_comments"⟩, none)] [.val] [] [] true
     (.and (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro y₀ (.intro result₃ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after�
   subst hva
   apply Vc.vc_body [⟨4, "z"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇))
-    [(⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.value, .value] [] [] true
+    [(⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.val, .val] [] [] true
     (.and (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro z₄ (.intro result₇ (⟨rfl, hres, h⟩)))
@@ -131,7 +131,7 @@ theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototy
   subst hva
   apply Vc.vc_body [⟨8, "x"⟩] [] [] []
     (fun (result₁₁_v : Value) (μ' : Store) => ∃ (result₁₁ : Int), result₁₁_v = .int result₁₁ ∧ (isSInt32 result₁₁))
-    [(⟨10, "on_prototype"⟩, none), (⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.value, .value, .value] [] [] true
+    [(⟨10, "on_prototype"⟩, none), (⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.val, .val, .val] [] [] true
     (.and (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₁, hres, h⟩ => .intro x₈ (.intro result₁₁ (⟨rfl, hres, h⟩)))

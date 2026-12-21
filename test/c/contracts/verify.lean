@@ -39,7 +39,7 @@ theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (2 * x₀)))
-    [(⟨2, "twice"⟩, none)] [.value] [] [] true
+    [(⟨2, "twice"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro x₀ (.intro result₃ (⟨rfl, hres, h⟩)))
@@ -86,7 +86,7 @@ theorem max₆_body : max₆_fn.BodyOk .none [max₆_fn, twice₂_fn] := by
   subst hva0 hva1
   apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇) ∧ ((result₇ ≥ a₄) ∧ ((result₇ ≥ b₅) ∧ (result₇ ≤ 100))))
-    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.value, .value] [] [] true
+    [(⟨6, "max"⟩, none), (⟨2, "twice"⟩, none)] [.val, .val] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩)) (.eq (.tmp 0) (.var ⟨4, "a"⟩))) (.imp (.not (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩))) (.eq (.tmp 0) (.var ⟨5, "b"⟩)))) (.post .init [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro a₄ (.intro b₅ (.intro result₇ (⟨rfl, rfl, hres, h⟩))))

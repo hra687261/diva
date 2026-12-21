@@ -39,7 +39,7 @@ theorem inv₂_body : inv₂_fn.BodyOk .none [inv₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "d"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (isSInt32 result₃))
-    [(⟨2, "inv"⟩, none)] [.value] [] [] true
+    [(⟨2, "inv"⟩, none)] [.val] [] [] true
     (.and (.not (.eq (.var ⟨0, "d"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.lit 100) (.var ⟨0, "d"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro d₀ (.intro result₃ (⟨rfl, hres, h⟩)))
@@ -85,7 +85,7 @@ theorem one₆_body : one₆_fn.BodyOk .none [one₆_fn, inv₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "z"⟩] [] [] []
     (fun (result₇_v : Value) (μ' : Store) => ∃ (result₇ : Int), result₇_v = .int result₇ ∧ (isSInt32 result₇) ∧ (result₇ = 1))
-    [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [.value, .value] [] [] true
+    [(⟨6, "one"⟩, none), (⟨2, "inv"⟩, none)] [.val, .val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨4, "z"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₇, hres, h⟩ => .intro z₄ (.intro result₇ (⟨rfl, hres, h⟩)))

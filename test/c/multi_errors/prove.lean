@@ -39,7 +39,7 @@ theorem twice₃_body : twice₃_fn.BodyOk .none [twice₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨1, "x"⟩] [] [] [(⟨0, "total"⟩, 0)]
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ ∃ (total₀ : Int), μ'[0]? = some [.int total₀] ∧ μ'[0]? = μ[0]? ∧ (isSInt32 total₀) ∧ (isSInt32 result₄) ∧ (result₄ ≥ 0) ∧ (result₄ < 18))
-    [(⟨3, "twice"⟩, none)] [.value] [] [] true
+    [(⟨3, "twice"⟩, none)] [.val] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.var ⟨1, "x"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, w0, hc0, hf0, h⟩ => .intro x₁ (.intro result₄ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
@@ -86,7 +86,7 @@ theorem ratio₁₀_body : ratio₁₀_fn.BodyOk .none [ratio₁₀_fn, twice₃
   subst hva0 hva1
   apply Vc.vc_body [⟨5, "n"⟩, ⟨6, "d"⟩] [] [] [(⟨0, "total"⟩, 0)]
     (fun (result₁₁_v : Value) (μ' : Store) => ∃ (result₁₁ : Int), result₁₁_v = .int result₁₁ ∧ ∃ (total₀ : Int), μ'[0]? = some [.int total₀] ∧ (isSInt32 total₀) ∧ (isSInt32 result₁₁))
-    [(⟨10, "ratio"⟩, none), (⟨3, "twice"⟩, none)] [.value, .value] [] [] true
+    [(⟨10, "ratio"⟩, none), (⟨3, "twice"⟩, none)] [.val, .val] [] [] true
     (.and (.ok .init (.deref (.ref 0))) (.forall_ .val (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.isInt (.tmp 0)) (.forall_ .int (.veq (.tmp 0) (.int (.tmp 1))) (.forall_ .int (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨5, "n"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.ok .init (.assign (.ref 0) (.int (.tmp 2)))) (.and (.not (.eq (.var ⟨6, "d"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 3) (.div (.var ⟨5, "n"⟩) (.var ⟨6, "d"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647))) (.post (.after .init (.assign (.ref 0) (.int (.tmp 2)))) [(.int (.tmp 3))])))))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₁, hres, w0, hc0, h⟩ => .intro n₅ (.intro d₆ (.intro result₁₁ (.intro w0 (⟨hc0, rfl, rfl, hres, h⟩)))))
