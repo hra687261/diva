@@ -763,6 +763,8 @@ structure State where
   stSpecs : List (Var × StSpec) := []
   /-- The functions whose `f_ispec` and `f_link` the file has so far. -/
   specsDone : List Var := []
+  /-- The top-level names defined so far as integers, with their value. -/
+  consts : List (Var × Int) := []
 
 /-- The environment `env` as a Lean term, or the first name whose value isn't known. -/
 def envTerm (env : List (Var × Option String)) : Except Var String := do
@@ -1467,6 +1469,9 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let boolRes := kinds sp.result == .bool
   let recordRes := isRecord sp.result
   let ints := xs.filter fun x => !isList x && !isRecord x && !x.anonymous && kinds x != .bool
+  -- the top-level integers that the body reads: integer names whose value the proof gives
+  let consts := ((freeNames xs inner).filterMap fun y => (st.consts.lookup y).map (y, ·)).eraseDups
+  let ints := ints ++ consts.map (·.1)
   -- a list or a record parameter is a value in the formula
   let lists := xs.filter isList ++ xs.filter isRecord
   let bools := xs.filter (kinds · == .bool)
@@ -1581,9 +1586,10 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let gsArg := if gs.isEmpty then "" else
     s!" [{", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")}]"
   let hgs := (List.range gs.length).map (s!"hg{·}")
-  -- the `Int` of a boolean parameter is `1` or `0`
+  -- the `Int` of a boolean parameter is `1` or `0`. A top-level integer is its value.
   let lets := String.join (bools.map fun b =>
-    s!"let {leanName b} : Int := (if {boolName b} then 1 else 0); ")
+    s!"let {leanName b} : Int := (if {boolName b} then 1 else 0); ") ++
+    String.join (consts.map fun (c, k) => s!"let {leanName c} : Int := ({k}); ")
   let cases := String.join (bools.map (s!"\n  all_goals cases {boolName ·}"))
   let boolSimps := if bools.isEmpty && !boolRes && !hasBools funs then "" else
     ", ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq"
@@ -1949,7 +1955,10 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     let st := { st with globals := sc.globals, fnWrites := sc.fnWrites }
     let (st, v, fn) ← define called inferred st none st.env b sp info sc
     let st ← withTheorems proofs diagnose st fn.toList
-    return { st with env := (b.name, v) :: st.env }
+    let consts := match sc.value with
+      | some (.int k) => (b.name, k) :: st.consts
+      | _ => st.consts
+    return { st with env := (b.name, v) :: st.env, consts }
 
 /-- `prove` on a group `let rec ... and ...`: `f_group`, the definitions, then the theorems. -/
 def group (proofs : List (Var × String)) (called inferred : List Var) (diagnose : List Var)

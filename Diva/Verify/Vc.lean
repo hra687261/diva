@@ -216,6 +216,13 @@ def SVal.asBool : SVal → Option Formula
   | .bool p => some p
   | _ => none
 
+/-- The condition of `assert` on `s`: a boolean, or a value that must be `true`, such as an
+    element of an array. -/
+def SVal.asCond : SVal → Option Formula
+  | .bool p => some p
+  | .val v => some (.veq v (.bool (.lit 1)))
+  | _ => none
+
 /-- The boolean that the numbered integer `m` stands for: it isn't `0`. -/
 def isTrue (m : Nat) : Formula := .not (.eq (.tmp m) (.lit 0))
 
@@ -471,7 +478,7 @@ def gen (locals : List (Var × LocalFn)) (fs : List (Var × Option Callable))
   | .tryw e _ _ => gen locals fs σ n st e
   | .assert c => do
     let gc ← gen locals fs σ n st c
-    let p ← gc.val.asBool
+    let p ← gc.val.asCond
     return ⟨gc.steps ++ [.check p], .unit, gc.store⟩
   -- `ref e`: the new reference is a numbered value
   | .ref _ e => do
@@ -1986,6 +1993,30 @@ theorem asBool_some {s : SVal} {p : Formula} (h : s.asBool = some p) : s = .bool
     rw [h]
   | int _ | unit | val _ | fn | never => simp [SVal.asBool] at h
 
+/-- `asCond` gives `none` for a function. -/
+theorem asCond_not_fn {s : SVal} {p : Formula} (h : s.asCond = some p) :
+    ∀ i c ts k, s ≠ .fn i c ts k := by
+  intro i c ts k hs
+  subst hs
+  simp [SVal.asCond] at h
+
+/-- The condition that `asCond` gives holds if and only if the value is `true`. -/
+theorem asCond_is {s : SVal} {p : Formula} {ρ : Formula.Env} {v : Value}
+    (h : s.asCond = some p) (hs : s.Is ρ v) : p.denote ρ ↔ v = .bool true := by
+  cases s with
+  | bool q =>
+    simp only [SVal.asCond, Option.some.injEq] at h
+    subst h
+    obtain ⟨b, rfl, hb⟩ := hs
+    simp only [Value.bool.injEq]
+    exact hb.symm
+  | val t =>
+    simp only [SVal.asCond, Option.some.injEq] at h
+    subst h
+    subst hs
+    simp [Formula.denote, VTerm.denote, Term.denote]
+  | int _ | unit | fn | never => simp [SVal.asCond] at h
+
 /-! ### Stores -/
 
 /-- Each numbered value of the store `st`, if the formula knows it, is one of the first
@@ -3398,22 +3429,19 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg
     obtain ⟨gc, hgc, p, hp, rfl⟩ := hg
-    have hcv := asBool_some hp
     simp only [wrap_append] at hw
     by_cases hc : c = .bool false
     · subst hc
       simp only [gen, Option.some.injEq] at hgc
       subst hgc
-      simp only [Bool.false_eq_true, ↓reduceIte, SVal.bool.injEq] at hcv
-      subst hcv
+      simp only [SVal.asCond, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hp
+      subst hp
       exact hw.1.elim
     · rw [wp_assert hc]
       refine gen_sound hgc hfs hL hn hag hσ hsb hst hw fun nc cc μ₁ hlc hwc hcc hsc => ?_
-      rw [hcv] at hcc
-      obtain ⟨_, rfl, b, rfl, hb⟩ := hcc
+      obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hcc (asCond_not_fn hp)
       obtain ⟨hpd, hP⟩ := hwc
-      obtain rfl : b = true := hb.mpr hpd
-      exact ⟨rfl, hK nc (.val .unit) μ₁ (by simp [tmps_append, tmps, hlc]) hP (SVal.of_val rfl) hsc⟩
+      exact ⟨(asCond_is hp hv).mp hpd, hK nc (.val .unit) μ₁ (by simp [tmps_append, tmps, hlc]) hP (SVal.of_val rfl) hsc⟩
   | .app f a, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff] at hg
     obtain ⟨gf, hgf, ga, hga, hg⟩ := hg
