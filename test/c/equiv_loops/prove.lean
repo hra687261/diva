@@ -1,0 +1,103 @@
+import Diva.Verify.VcSound
+import Diva.Verify.Tactics
+
+/-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
+function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
+the proof obligation of `f`. If its proof fails, write one by hand. -/
+
+open Diva
+
+/-- The contracts of the loops, by the id of their function `%loop`: the
+    invariant (`True` if the loop has none), then the `ensures` of the function around
+    the loop. -/
+def loopContracts : Contracts := fun f => match f.id with
+  | 6 => some <| fun ρ => {
+      pre := fun
+        | [arg0, arg1], _ => ∃ (i₇ : Int) (s₈ : Int) (n₀ : Int), arg0 = .int i₇ ∧ arg1 = .int s₈ ∧ ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₇) ∧ (isSInt32 s₈) ∧ ((1 ≤ i₇) ∧ ((i₇ ≤ (n₀ + 1)) ∧ ((0 ≤ s₈) ∧ (s₈ ≤ (1000 * i₇)))))
+        | _, _ => False
+      post := fun _ _ res _ => ∃ (result₁₄ : Int), res = .int result₁₄ ∧ (isSInt32 result₁₄) }
+  | _ => none
+
+/-- The contract of `sum`. -/
+def sum₁₃_spec : FunSpec := {
+    pre := fun
+      | [arg0], _ => ∃ (n₀ : Int), arg0 = .int n₀ ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
+      | _, _ => False
+    post := fun
+      | [arg0], _, res, _ => ∃ (n₀ : Int) (result₁₄ : Int), arg0 = .int n₀ ∧ res = .int result₁₄ ∧ (isSInt32 result₁₄)
+      | _, _, _, _ => False }
+
+/-- `let sum n = ...`, with its contract. -/
+def sum₁₃_fn : RecFun where
+  name := ⟨13, "sum"⟩
+  recursive := false
+  x := ⟨0, "n"⟩
+  body := (.letin ⟨1, "s"⟩ (.int 0) (.letin ⟨2, "i"⟩ (.int 1) (.letrec ⟨6, "%loop"⟩ ⟨7, "i"⟩ (.lam ⟨8, "s"⟩ (.ite (.binop .le (.var ⟨7, "i"⟩) (.var ⟨0, "n"⟩)) (.letin ⟨10, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨8, "s"⟩) (.var ⟨7, "i"⟩)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.letin ⟨12, "i"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨7, "i"⟩) (.int 1)) (.letin ⟨11, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.app (.var ⟨6, "%loop"⟩) (.var ⟨12, "i"⟩)) (.var ⟨10, "s"⟩)))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨3, "i"⟩ (.var ⟨7, "i"⟩) (.letin ⟨4, "s"⟩ (.var ⟨8, "s"⟩) (.var ⟨4, "s"⟩)))))) (.app (.app (.var ⟨6, "%loop"⟩) (.var ⟨2, "i"⟩)) (.var ⟨1, "s"⟩)))))
+  ρ := []
+  spec := sum₁₃_spec
+
+/-- The result of `sum` is an integer. -/
+theorem sum₁₃_gives : sum₁₃_spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [sum₁₃_spec] at h
+  split at h
+  · obtain ⟨_, r, _, hr, _⟩ := h
+    exact ⟨r, hr⟩
+  · exact h.elim
+
+/-- The contract on the store of a loop of `sum`, for the proof by `vc`: the contract
+    in `loopContracts`. -/
+def loop6_sspec : FunSpec := Vc.ofContract loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩]
+
+/-- `loop6_sspec` says what the contract of the loop says. -/
+theorem loop6_link :
+    Vc.LocalLink loop6_sspec loopContracts ⟨6, "%loop"⟩ [⟨0, "n"⟩] [.int, .int] .int := by
+  refine Vc.ofContract_link rfl (fun E os h => by
+    match os, h with
+    | [o0], ⟨ho0, _⟩ =>
+      simp only [ho0, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
+      rfl
+    | [], h | _ :: _ :: _, h =>
+      exact absurd (Vc.Lookups.length h) (by simp)) (fun _ vs _ h => ?_) ?_
+  · match vs with
+    | [arg0, arg1] =>
+      obtain ⟨_, _, _, harg0, harg1, _⟩ := h
+      exact ⟨⟨_, harg0⟩, ⟨_, harg1⟩, trivial⟩
+    | [] | [_] | _ :: _ :: _ :: _ => exact h.elim
+  · intro _ vs μ v μ' h
+    simp only [Formula.SlotKind.Fits] at h ⊢
+    grind
+
+/-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
+theorem sum₁₃_body : sum₁₃_fn.BodyOk loopContracts [sum₁₃_fn] := by
+  intro va μ ⟨n₀, hva, hpre⟩
+  subst hva
+  apply Vc.vc_body [(⟨0, "n"⟩, .int)] []
+    (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄ : Int), result₁₄_v = .int result₁₄ ∧ (isSInt32 result₁₄))
+    [(⟨13, "sum"⟩, none)] [(⟨6, "%loop"⟩, loop6_sspec)] [(⟨6, "%loop"⟩, ⟨[⟨0, "n"⟩], [.int, .int], .int⟩)] true
+    (.forall_ .int (.eq (.tmp 0) (.lit 0)) (.forall_ .int (.eq (.tmp 1) (.lit 1)) (.and (.forall_ .store .tt (.forall_ .int .tt (.forall_ .int .tt (.imp (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2)) (.forall_ .int (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 5) (.add (.tmp 4) (.tmp 3)))) (.and (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647)))) (.forall_ .int (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 6) (.tmp 5))) (.forall_ .int (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 7) (.add (.tmp 3) (.lit 1)))) (.and (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647)))) (.forall_ .int (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 8) (.tmp 7))) (.and (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 8)), (.int (.tmp 6))] (.tmp 2))) (.forall_ .int .tt (.forall_ .store (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 8)), (.int (.tmp 6))] (.tmp 2) (.int (.tmp 9)) (.tmp 10))) (.forall_ .int (.imp (.not (.le (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 11) (.tmp 3))) (.forall_ .int (.imp (.not (.le (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 12) (.tmp 4))) (.forall_ .int (.and (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.eq (.tmp 13) (.tmp 9))) (.imp (.not (.le (.tmp 3) (.var ⟨0, "n"⟩))) (.eq (.tmp 13) (.tmp 12)))) (.forall_ .store (.and (.imp (.le (.tmp 3) (.var ⟨0, "n"⟩)) (.seq (.tmp 14) (.tmp 10))) (.imp (.not (.le (.tmp 3) (.var ⟨0, "n"⟩))) (.seq (.tmp 14) (.tmp 2)))) (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 3)), (.int (.tmp 4))] (.tmp 2) (.int (.tmp 13)) (.tmp 14))))))))))))))))))) (.and (.pre ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨6, "%loop"⟩ [(.int (.var ⟨0, "n"⟩)), (.int (.tmp 1)), (.int (.tmp 0))] .init (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop6_link⟩, trivial⟩)
+    (fun _ _ ⟨result₁₄, hres, h⟩ => .intro n₀ (.intro result₁₄ (⟨rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (1 : Int)) → ((∀ t2 : Store, True → (∀ t3 : Int, True → (∀ t4 : Int, True → ((loop6_sspec.pre [(Value.int n₀), (Value.int t3), (Value.int t4)] (t2)) → (∀ t5 : Int, ((t3 ≤ n₀) → (t5 = (t4 + t3))) → (((t3 ≤ n₀) → (((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int)))) ∧ (∀ t6 : Int, ((t3 ≤ n₀) → (t6 = t5)) → (∀ t7 : Int, ((t3 ≤ n₀) → (t7 = (t3 + (1 : Int)))) → (((t3 ≤ n₀) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (∀ t8 : Int, ((t3 ≤ n₀) → (t8 = t7)) → (((t3 ≤ n₀) → (loop6_sspec.pre [(Value.int n₀), (Value.int t8), (Value.int t6)] (t2))) ∧ (∀ t9 : Int, True → (∀ t10 : Store, ((t3 ≤ n₀) → (loop6_sspec.post [(Value.int n₀), (Value.int t8), (Value.int t6)] (t2) (Value.int t9) (t10))) → (∀ t11 : Int, ((¬ (t3 ≤ n₀)) → (t11 = t3)) → (∀ t12 : Int, ((¬ (t3 ≤ n₀)) → (t12 = t4)) → (∀ t13 : Int, (((t3 ≤ n₀) → (t13 = t9)) ∧ ((¬ (t3 ≤ n₀)) → (t13 = t12))) → (∀ t14 : Store, (((t3 ≤ n₀) → (t14 = t10)) ∧ ((¬ (t3 ≤ n₀)) → (t14 = t2))) → (loop6_sspec.post [(Value.int n₀), (Value.int t3), (Value.int t4)] (t2) (Value.int t13) (t14))))))))))))))))))) ∧ ((loop6_sspec.pre [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (loop6_sspec.post [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ) (Value.int t2) (t3)) → (∃ (result₁₄ : Int), (Value.int t2) = .int result₁₄ ∧ (isSInt32 result₁₄)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop6_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals split_omega
+
+/-- `sum` meets its contract: every call of `sum` on arguments that satisfy
+    `requires` gives a result that satisfies `ensures`. -/
+theorem sum₁₃_correct : sum₁₃_fn.Meets :=
+  RecFun.meets_of_verified (S := loopContracts) (Γ := [sum₁₃_fn]) (.cons .nil sum₁₃_body) (by simp)
+
+/-- The proof obligation of the top-level expression `(sum 3)`. Each call in it must
+    get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
+theorem top1_wp (μ : Store) :
+    wp loopContracts [sum₁₃_fn] (.app (.var ⟨13, "sum"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "sum"⟩, sum₁₃_fn.clos)] μ := by
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨13, "sum"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨13, "sum"⟩ [(.int (.lit 3))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨13, "sum"⟩ [(.int (.lit 3))] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) []))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, sum₁₃_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((sum₁₃_spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₃_spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  all_goals split_omega
+
+/-- The top-level expression `(sum 3)` runs without error. -/
+theorem top1_safe (μ : Store) : Holds (.app (.var ⟨13, "sum"⟩) (.int 3)) (fun _ _ => True) [(⟨13, "sum"⟩, sum₁₃_fn.clos)] μ :=
+  Holds.of_wp (S := loopContracts) (Γ := [sum₁₃_fn]) (.cons .nil sum₁₃_body) (top1_wp μ)

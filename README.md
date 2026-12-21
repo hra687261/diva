@@ -410,7 +410,7 @@ int inc(int x);
 | `diva opt FILE` | print the program optimised with what the analysis proved (`--cert`: a Lean file stating that both are equivalent) |
 | `diva cert FILE` | write a Lean file stating that the program can't fail (`--check` runs Lean on it) |
 | `diva prove FILE` | write a Lean file proving that the functions meet their contracts |
-| `diva equiv --fn f A B` | write a Lean file proving that `f` gives the same results in the programs `A` and `B`, such as a C function and its Rust port: both accept the same arguments (their `requires` are equivalent), and on these arguments neither fails and the results are equal. The language of each file comes from its extension. `f` can't be recursive yet |
+| `diva equiv --fn f A B` | prove that `f` gives the same results in `A` and `B`, such as a C function and its Rust port: the same `requires`, no failure, equal results. `f` can't be recursive yet. If both bodies end with a loop, `--invariant` relates the two loops (`s = s'`: a primed name is one of `B`). |
 | `diva c port --fn f --oracle CMD FILE.c` | an oracle writes the Rust version of the C function `f`, and Lean checks it as `equiv` does. If Lean rejects it, DIVA asks again with Lean's errors. DIVA writes the Rust file (`f.rs`, or `-o`) only if Lean accepts it |
 | `diva spec --oracle CMD FILE` | an oracle writes the missing contracts and loop invariants, Lean checks them, and DIVA writes them in `FILE` |
 | `diva synth --oracle CMD FILE` | for each function with a contract and the body `assert false`, an oracle writes a body, Lean checks that it meets the contract, and DIVA writes it in `FILE` |
@@ -493,7 +493,7 @@ A result of DIVA is correct if the trusted parts are correct:
   ([Cert.lean](Diva/Verify/Cert.lean), [Prove.lean](Diva/Verify/Prove.lean)): the
   theorems are about the printed program;
 - [Equiv.lean](Diva/Transform/Equiv.lean), which builds the function that `equiv` proves:
-  it compares the two bodies;
+  it compares the two bodies, and runs two loops side by side;
 - [Entries.lean](Diva/Transform/Entries.lean), which makes `analyze --entry f` analyze `f` on
   every argument that satisfies its `requires`;
 - [CheckFile.lean](Diva/Verify/CheckFile.lean), which runs Lean on a file inside `diva`
@@ -553,8 +553,11 @@ make test-update -j4  # the same, and rewrite the expected outputs
 - Records (structs, objects) in the core language.
 - `prove`: a type for records, so that it can prove that reading a field of a record
   parameter doesn't fail, and fields in contracts (`r.x`).
-- `diva equiv`: recursive functions and loops (relational contracts and invariants), calls
-  of functions without a contract in the two bodies, and whole programs.
+- `diva equiv`: recursive functions, loops that aren't in lockstep or that use memory,
+  calls of functions without a contract in the two bodies, and whole programs.
+- `diva equiv`: find the invariant of the two loops instead of `--invariant`. Keep the loop
+  invariants of each source, add the equalities between locals of the same type, and drop
+  those that Lean can't prove. Else ask the oracle.
 - `diva equiv`/`port`: whole files and projects.
 - `port`: other pairs of languages.
 - `port`: porting of spec/contracts.

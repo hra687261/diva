@@ -802,6 +802,35 @@ theorem asArg_not_fn {s : SVal} {t : VTerm} (h : s.asArg = some t) :
   rintro i c ts k rfl
   simp [SVal.asArg] at h
 
+/-- A result that `stResPost` accepts isn't a function. -/
+theorem stResPost_not_fn {ρ : Formula.Env} {f : Var} {s s' : STerm} {ts : List VTerm}
+    {sv : SVal} (h : (stResPost f s ts s' sv).denote ρ) :
+    ∀ i c us k, sv ≠ .fn i c us k := by
+  rintro i c us k rfl
+  simp [stResPost, SVal.asArg, Formula.denote] at h
+
+/-- `stResPost` on the result `sv`, whose value is `v`, gives the postcondition of `f` on
+    `v`. -/
+theorem stResPost_sound {ρ : Formula.Env} {f : Var} {s s' : STerm} {ts : List VTerm}
+    {sv : SVal} {v : Value} (h : (stResPost f s ts s' sv).denote ρ) (hv : sv.Is ρ v) :
+    ρ.postOf f (ts.map (·.denote ρ)) (s.denote ρ) v (s'.denote ρ) := by
+  cases sv
+  case bool p =>
+    obtain ⟨b, rfl, hb⟩ := hv
+    simp only [stResPost, Formula.denote] at h
+    cases b
+    case true => simpa [VTerm.denote, BTerm.denote] using h.1 (hb.mp rfl)
+    case false =>
+      have hnp : ¬ p.denote ρ := fun hp => by simpa using hb.mpr hp
+      simpa [VTerm.denote, BTerm.denote] using h.2 hnp
+  all_goals
+    simp only [stResPost] at h
+    split at h
+    case h_2 => exact h.elim
+    case h_1 t ht =>
+      obtain rfl := asArg_is ht hv
+      exact h
+
 /-- The two values after `ρ` are the head and the tail of `v`. -/
 theorem cons_fact {ρ : Formula.Env} {v : VTerm} {vh vt : Value} (hb : v.Below ρ.tmps.length)
     (hv : v.denote ρ = .cons vh vt) :
@@ -2695,34 +2724,27 @@ theorem gen_sound {S : Contracts} {locals : List (Var × LocalFn)} :
       ((hL.pushAll _).pushAll _) hlen hagB hσB hsB hstore1 hw' fun nb c' μ' _ hp hof hs' => ?_
     -- the result and the store at the end: the postcondition holds on them
     generalize gb.store = s' at hp hs'
-    cases ht : gb.val.asArg
-    case none =>
-      simp only [stResPost, ht] at hp
-      exact hp.elim
-    case some t =>
-      obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hof (asArg_not_fn ht)
-      have hvt := asArg_is ht hv
-      have hb : ∀ u ∈ os ++ paramArgs (n + 1) ks,
-          u.Below ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
-        rw [hlen, ← hkl]
-        intro u hu
-        rcases List.mem_append.mp hu with hu | hu
-        · rw [hn] at hob
-          exact VTerm.Below.mono (by omega) (hob u hu)
-        · exact paramArgs_below u hu
-      have hsb1 : (STerm.tmp n).Below
-          ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
-        show n < _
-        rw [hlen]
-        omega
-      have hq : ρF.postOf f (os.map (·.denote ρF) ++ ([va] ++ ws)) μ₁ v μ' := by
-        have h2 := hp
-        simp only [stResPost, ht] at h2
-        change Formula.Env.postOf _ _ (List.map _ _) _ _ _ at h2
-        rw [map_vdenote_pushAll nb hb, hargs, STerm.denote_pushAll _ nb hsb1, hstore1, hs',
-          ← hvt] at h2
-        exact h2
-      exact hBL.1.2.2 ([va] ++ ws) μ₁ v μ' hP hq
+    obtain ⟨v, rfl, hv⟩ := SVal.of_not_fn hof (stResPost_not_fn hp)
+    have hb : ∀ u ∈ os ++ paramArgs (n + 1) ks,
+        u.Below ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
+      rw [hlen, ← hkl]
+      intro u hu
+      rcases List.mem_append.mp hu with hu | hu
+      · rw [hn] at hob
+        exact VTerm.Below.mono (by omega) (hob u hu)
+      · exact paramArgs_below u hu
+    have hsb1 : (STerm.tmp n).Below
+        ((ρF.pushS μ₁).pushAll (([va] ++ ws).map .val)).tmps.length := by
+      show n < _
+      rw [hlen]
+      omega
+    have hq : ρF.postOf f (os.map (·.denote ρF) ++ ([va] ++ ws)) μ₁ v μ' := by
+      have h2 := stResPost_sound hp hv
+      change Formula.Env.postOf _ _ (List.map _ _) _ _ _ at h2
+      rw [map_vdenote_pushAll nb hb, hargs, STerm.denote_pushAll _ nb hsb1, hstore1,
+        hs'] at h2
+      exact h2
+    exact hBL.1.2.2 ([va] ++ ws) μ₁ v μ' hP hq
   | .ref _ e, Γ, fs, σ, n, st, g, hg, ρF, ρ, μ, K, P, hfs, hL, hn, hag, hσ, hsb, hst, hw, hK => by
     simp only [gen, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hg

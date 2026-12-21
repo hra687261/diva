@@ -229,6 +229,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     runWith' l (Commands.proveOracle l (← oracleOf p (cmd.as! String)) lean check (rounds p)
       (read := ← reader l p)) p
 
+
 /-- `diva equiv`: write a Lean file stating that the function `--fn` gives the same
     results in the two programs. With `--check`, also run Lean on it. -/
 def runEquiv (p : Parsed) : IO UInt32 := do
@@ -236,7 +237,8 @@ def runEquiv (p : Parsed) : IO UInt32 := do
     | do IO.eprintln "error: `equiv` needs the function to compare: `--fn f`"; return 1
   let (l, smA, readA) ← fileProgram p (p.positionalArg! "first" |>.as! String)
   let (_, smB, readB) ← fileProgram p (p.positionalArg! "second" |>.as! String)
-  let (o, prod) ← match Commands.equivFile fn (smA, readA) (smB, readB) l with
+  let inv := (p.flag? "invariant").map (·.as! String)
+  let (o, prod) ← match Commands.equivFile fn (smA, readA) (smB, readB) l inv with
     | .ok r => pure r
     | .error r => do
       for line in r.err do IO.eprintln line
@@ -773,12 +775,14 @@ def verifyCmd (l : Lang) : Cmd :=
 /-- `equiv`: two programs, each in the language of its extension (`langOf`). -/
 def equivCmd : Cmd := `[Cli|
   equiv VIA runEquiv;
-  "Write a Lean file stating that the function `--fn` gives the same results in both \
-   programs: their `requires` are equivalent, and on these arguments neither fails and the \
-   results are equal. The language of each file comes from its extension. The function \
-   can't be recursive."
+  "Prove that the function `--fn` gives the same results in both programs. The language of \
+   each file comes from its extension. The function can't be recursive. If both bodies end \
+   with a loop, `--invariant` relates them."
   FLAGS:
     fn : String; "The function to compare (required)."
+    invariant : String; "The invariant that relates the loop at the end of each body, such \
+      as \"s = s' && i = i'\". A primed name is a local of the second program. Given once: \
+      only one loop per body is supported."
     check; "Also run Lean on the file. Exits with 1 if Lean rejects it."
     o, output : String; "The file to write. By default `equiv.lean`."
     quiet; quietDoc
@@ -842,6 +846,7 @@ def cCmd : Cmd :=
     synthCmd .c, proveCmd .c)
   let verify := verifyCmd .c
   let port := portCmd
+  let equiv := equivCmd
   `[Cli|
   c VIA runDiva;
   "Run a command on a C file: clang type-checks it, and DIVA's C frontend translates it \
@@ -857,7 +862,8 @@ def cCmd : Cmd :=
     spec;
     synth;
     verify;
-    port
+    port;
+    equiv
 ]
 
 def rustCmd : Cmd :=

@@ -1,0 +1,6 @@
+equiv --fn sum --check -o equiv_sum.lean --invariant s=s'&&i=i'&&1<=i&&i<=n+1&&0<=s&&s<=1000*i sum.rs
+equiv --fn sum --check -o equiv_shifted.lean --invariant s=s'&&i=i'-1&&1<=i'&&i'<=n+1&&0<=s'&&s'<=1000*i' shifted.rs
+equiv --fn sum --check -o equiv_weak.lean --invariant s=s'&&i=i'&&1<=i&&0<=s&&s<=1000*(n+1) sum.rs
+equiv --fn sum --check -o equiv_extra.lean --invariant s=s'&&i=i'&&1<=i'&&i'<=n+1&&0<=s'&&s'<=1000*i' extra.rs
+equiv --fn sum --invariant s=t' sum.rs
+equiv --fn sum sum.rs

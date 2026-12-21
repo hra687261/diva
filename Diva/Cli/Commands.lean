@@ -261,13 +261,13 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
     | .error e => { err := [e.msg], code := 1 }
 
 /-- The Lean file of `equiv`, or the error to print. -/
-def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang) :
-    Except Result (Prove.Output × Equiv.Product) := do
+def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang)
+    (inv : Option String := none) : Except Result (Prove.Output × Equiv.Product) := do
   let fail (msg : String) : Result := { err := [msg], code := 1 }
   let isA ← (a.2 a.1.text).mapError (parseError a.1)
   let isB ← (b.2 b.1.text).mapError (parseError b.1)
   let p ← (programOf (isA ++ isB)).mapError (fail ·.msg)
-  let prod ← (Equiv.product fn isA.length p).mapError fail
+  let prod ← (Equiv.product fn isA.length p inv).mapError fail
   return (← (Prove.file prod.items (l := l)).mapError (fail ·.msg), prod)
 
 /-- The lines printed before Lean's `errors` on the file `o` of `equiv`: what each
@@ -278,7 +278,8 @@ def equivNotes (fn : String) (o : Prove.Output) (prod : Equiv.Product) (errors :
   (if failing.contains prod.equiv then
     [s!"`{fn}` may fail or give different results in the two programs"] else []) ++
   (if prod.requires.any failing.contains then
-    ["the `requires` of the two programs differ"] else [])
+    ["the `requires` of the two programs differ"] else []) ++
+  prod.notes.filterMap fun (f, note) => if failing.contains f then some note else none
 
 /-- `diva equiv`: the Lean file that proves that the function `fn` gives the same results
     in the programs `a` and `b`, each read by its reader (`Equiv.product`). `l` is the

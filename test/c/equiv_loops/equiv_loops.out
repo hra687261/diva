@@ -1,0 +1,125 @@
+$ diva c run equiv_loops.c
+6
+[exit 0]
+
+$ diva c analyze equiv_loops.c
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva c opt equiv_loops.c
+(let sum = (fun n -> (let %requires = (assert (if (0 <= n) then (n <= 1000) else false)) in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i <= n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 1) 0))))) in (sum 3))
+[exit 0]
+
+$ diva c hints equiv_loops.c
+n#0 : 3
+i#3 : 4
+s#4 : [0, 2147483647]
+i#7 : [1, 4]
+$%loop#6 : [0, 2147483647]
+s#8 : [0, 2147483647]
+[exit 0]
+
+$ diva c cert --check equiv_loops.c
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean equiv_loops.c
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+
+$ diva c equiv --fn sum --check -o equiv_sum.lean --invariant s=s'&&i=i'&&1<=i&&i<=n+1&&0<=s&&s<=1000*i sum.rs equiv_loops.c
+[diva] running Lean on equiv_sum.lean
+wrote equiv_sum.lean
+checked by Lean: `sum` gives the same results in both programs
+[exit 0]
+
+$ diva c equiv --fn sum --check -o equiv_shifted.lean --invariant s=s'&&i=i'-1&&1<=i'&&i'<=n+1&&0<=s'&&s'<=1000*i' shifted.rs equiv_loops.c
+[diva] running Lean on equiv_shifted.lean
+wrote equiv_shifted.lean
+checked by Lean: `sum` gives the same results in both programs
+[exit 0]
+
+$ diva c equiv --fn sum --check -o equiv_weak.lean --invariant s=s'&&i=i'&&1<=i&&0<=s&&s<=1000*(n+1) sum.rs equiv_loops.c
+[diva] running Lean on equiv_weak.lean
+wrote equiv_weak.lean
+`sum` may fail or give different results in the two programs
+the invariant isn't kept by one iteration of both loops, or an iteration may fail
+equiv_weak.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ c ≤ 1000
+  0 ≤ b ≤ 2147483647
+  b - 1000*c ≤ 1000
+  1 ≤ a ≤ 2147483647
+  a - c ≤ 0
+  a + b - 1000*c ≥ 1001
+where
+ a := t8✝
+ b := t9✝
+ c := t2✝
+equiv_weak.lean:415:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ c ≤ 1000
+  0 ≤ b ≤ 2147483647
+  b - 1000*c ≤ 1000
+  1 ≤ a ≤ 2147483647
+  a - c ≤ 0
+  a + b - 1000*c ≥ 1001
+where
+ a := t8✝
+ b := t9✝
+ c := t2✝
+[exit 1]
+
+$ diva c equiv --fn sum --check -o equiv_extra.lean --invariant s=s'&&i=i'&&1<=i'&&i'<=n+1&&0<=s'&&s'<=1000*i' extra.rs equiv_loops.c
+[diva] running Lean on equiv_extra.lean
+wrote equiv_extra.lean
+`sum` may fail or give different results in the two programs
+the two loops may stop after different numbers of iterations
+equiv_extra.lean:108:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  1 ≤ c ≤ 2147483647
+  0 ≤ b ≤ 2147483647
+  b - 1000*c ≤ 0
+  b - 999*c ≥ 1001
+  0 ≤ a ≤ 1000
+  a - c ≥ -1
+where
+ a := n₀
+ b := t3✝
+ c := t4✝
+equiv_extra.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 1000
+  0 ≤ a ≤ 2147483647
+  a - 1000*b ≤ 1000
+where
+ a := t9✝
+ b := t2✝
+equiv_extra.lean:246:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 1000
+  0 ≤ a ≤ 2147483647
+  a - 1000*b ≤ 1000
+where
+ a := t9✝
+ b := t2✝
+equiv_extra.lean:473:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ b ≤ 1000
+  0 ≤ a ≤ 2147483647
+  a - 1000*b ≤ 1000
+where
+ a := t9✝
+ b := t2✝
+[exit 1]
+
+$ diva c equiv --fn sum --invariant s=t' sum.rs equiv_loops.c
+`t'` in the invariant isn't a parameter of the loop or of the function in the second program
+[exit 1]
+
+$ diva c equiv --fn sum sum.rs equiv_loops.c
+`sum` has a loop in both programs: give the relational invariant of the two loops with `--invariant`
+[exit 1]
+

@@ -310,11 +310,14 @@ def forallParams : List SlotKind → Formula → Formula
   | k :: ks, p => .forall_ k .tt (forallParams ks p)
 
 /-- The postcondition of the contract of the local function `f`, on the arguments `ts`, the
-    store `s` before, the result `v` and the store `s'` at the end. -/
-def stResPost (f : Var) (s : STerm) (ts : List VTerm) (s' : STerm) (v : SVal) : Formula :=
-  match v.asArg with
-  | some t => .postOf f ts s t s'
-  | none => .ff
+    store `s` before, the result `v` and the store `s'` at the end. A boolean result is
+    `true` or `false`. -/
+def stResPost (f : Var) (s : STerm) (ts : List VTerm) (s' : STerm) : SVal → Formula
+  | .bool p => .and (.imp p (.postOf f ts s (.bool (.lit true)) s'))
+      (.imp (.not p) (.postOf f ts s (.bool (.lit false)) s'))
+  | v => match v.asArg with
+    | some t => .postOf f ts s t s'
+    | none => .ff
 
 /-- A function defined by `let rec`, such as a loop, as `vc` sees it. Its contract is the
     contract of its name. -/
