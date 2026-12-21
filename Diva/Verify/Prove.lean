@@ -719,8 +719,6 @@ structure Fn where
   empty : Bool := false
   /-- The analysis inferred `sp`. -/
   inferred : Bool := false
-  /-- `f` has loops. -/
-  loops : Bool := false
   info : ItemInfo := {}
 
 /-- A function that a proof by `vc` can call: its parameters, its contract with types, and
@@ -739,15 +737,11 @@ structure State where
   env : List (Var × Option String) := []
   /-- The functions with a `RecFun` so far, by group (`let rec ... and ...`), innermost first. -/
   groups : List (List Var) := []
-  /-- The Lean defs so far (`f_fn` and `f_val`), for `simp`. -/
-  defs : List String := []
   /-- How many top-level expressions `;; e` there were so far. -/
   exprs : Nat := 0
   /-- The contracts of the loops, as a Lean term of type `Contracts`:
       `loopContracts` (`loopContractsDef`), or `.none` if there is no loop. -/
   contracts : String := ".none"
-  /-- The Lean defs for `simp`, to unfold the contracts of the loops. -/
-  loopSimps : List String := []
   /-- The theorems of the file so far. -/
   thms : Array Thm := #[]
   /-- The theorems of `clauseChecks` so far. -/
@@ -788,16 +782,6 @@ def verified : List (List Var) → String
     let bodies := ", ".intercalate (g.map (fun f => (Thm.body f).text) ++ ["trivial"])
     s!"(.group {gamma g} {gamma gs.flatten} {verified gs} ⟨{bodies}⟩)"
 
-/-- The lemmas of `simp` in the proofs: `defs`, the defs of `wp`, and `loopSimps`.
-    `and_assoc` flattens the equations of nested records (`(a = x ∧ b = y) ∧ ...`), so
-    that `simp` removes the `∃` of their fields. -/
-def simpsOf (defs loopSimps : List String) : String :=
-  ", ".intercalate (defs ++
-    ["wp", "wpList", "Value.isBool", "Value.isList", "Value.length", "Value.lengthNat",
-     "Value.isProperList", "Value.isCtor", "List.lookup", "callEnv", "RecFun.clos", "allocV", "getV", "setV",
-     "lenV", "derefV", "assignV", "Value.elems", "fieldV", "setFieldV", "and_assoc"] ++
-    loopSimps)
-
 /-- The names of the arguments in a proof, `va` or `va0`, `va1`, ..., and of their equations
     `hva` or `hva0`, `hva1`, ..., one for each parameter of `xs`. -/
 def argVars (xs : List Var) : List String × List String :=
@@ -805,36 +789,8 @@ def argVars (xs : List Var) : List String × List String :=
   | [_] => (["va"], ["hva"])
   | _ => ((List.range xs.length).map (s!"va{·}"), (List.range xs.length).map (s!"hva{·}"))
 
-/-- The proof of a proof obligation that `diva prove` writes: `simp` with the defs `simps`,
-    then `omega`. `xs` are the parameters. `loops` says that the function has loops
-    (`split_subst_omega`). `gvars` are the global variables in the contract (`globalCells`):
-    their equations `hg0`, `hg1`, ... go to `simp`. -/
-def defaultProof (xs : List Var) (simps : String) (kinds : Var → Kind := fun _ => .int)
-    (loops : Bool := false) (gvars : List Var := []) :
-    String :=
-  let hgs := (List.range gvars.length).map (s!"hg{·}")
-  let simps := ", ".intercalate (simps :: hgs)
-  let (vs, hs) := argVars xs
-  -- a boolean or a list parameter: one case for each of its values
-  -- (after `subst`, a list has the name of the argument: `va`)
-  -- (a record has a Lean name per field: each boolean or list field gets its cases)
-  let cases := (xs.zip vs).flatMap fun (x, v) => match kinds x with
-    | .int => []
-    | .bool => [s!"\n  cases {leanName x}"]
-    | .list _ => [s!"\n  cases {v}"]
-    | k => (kindNames (leanName x) k).filterMap fun (m, k) =>
-      if k == .int then none else some s!"\n  cases {m}"
-  -- `simp` also simplifies `hpre`, so that `omega` sees the bounds of the types, such as
-  -- `isSInt32 a`. With cases, each case also puts a value in `hpre`.
-  let simp := if cases.isEmpty then s!"simp [{simps}] at hpre ⊢"
-    else s!"all_goals simp [{simps}] at *"
-  -- a list parameter: the goals are about its tail too (`split_lists`)
-  let last := if xs.any fun x => (kinds x).isList then "split_lists"
-    else if loops then "split_subst_omega" else "split_omega"
-  s!"  intro {" ".intercalate vs} μ ⟨{", ".intercalate ((xs.filter (!·.anonymous)).flatMap (fun x => (kindNames (leanName x) (kinds x)).map (·.1)) ++ gvars.map leanName ++ hgs ++ hs)}, hpre⟩
-  subst {" ".intercalate hs}{String.join cases}
-  {simp}
-  all_goals {last}"
+/-- The proof of a proof obligation that `vc` doesn't cover. It fails, with a message. -/
+def unsupported : String := "  vc_unsupported"
 
 /-- The definition `f_fn` of `fn`, defined in `env`. `group`: the Lean name of its group. -/
 def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) :
@@ -1690,16 +1646,12 @@ def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : 
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
     first of which has `fn`. `proofs`: tactics by function, else `vcProof`, else
-    `defaultProof`. Also gives the functions whose `f_link` the proof uses. -/
+    `unsupported`. Also gives the functions whose `f_link` the proof uses. -/
 def bodyTheorem (proofs : List (Var × String)) (st : State) (fn : Fn) (gs : List (List Var)) :
     String × List Var :=
-  let xs := fn.x :: (splitLams fn.body).1
-  let sp := typedSpec fn.sp xs fn.info.params fn.info.result
-  let default := defaultProof xs (simpsOf st.defs st.loopSimps) sp.kindOf fn.loops
-    (st.globals.map (·.var))
   let (defs, proof, callees) : String × String × List Var := match proofs.lookup fn.f with
     | some p => ("", p, [])
-    | none => (vcProof st fn gs.flatten).getD ("", default, [])
+    | none => (vcProof st fn gs.flatten).getD ("", unsupported, [])
   (defs ++ s!"/-- The proof obligation of `{fn.f}`. If the proof fails, write one by hand. -/
 theorem {(Thm.body fn.f).text} : {fn.n}_fn.BodyOk {st.contracts} {gamma gs.flatten} := by
 {proof}
@@ -1738,9 +1690,7 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
     -- the loops of `f` check its `ensures`, so they get contracts with only `sp'.ensures`
     let loops := loopContractsDef [.decl b (some sp') { info with result := none }] (thm.text ++ "_loops")
       [st.globals] [st.fnWrites]
-    let (contracts, loopSimps) := match loops with
-      | some _ => (thm.text ++ "_loops", [thm.text ++ "_loops", "wpFun", "Expr.isLam", "splitLams"])
-      | none => (st.contracts, st.loopSimps)
+    let contracts := if loops.isSome then thm.text ++ "_loops" else st.contracts
     texts := texts ++ loops.toArray
     -- the proof by `vc` of `fn` with the contract `sp'`. The result keeps its kind. The
     -- contracts of its loops go in the namespace `thm`, so each part has its own.
@@ -1753,23 +1703,18 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
       texts := texts.push s!"namespace {thm.text}\n\n{defs}end {thm.text}\n\nopen {thm.text} in\n{stmt}\n{proof}\n"
       callees := callees ++ cs
     | none =>
-      texts := texts.push s!"{stmt}
-{defaultProof xs (simpsOf st.defs loopSimps) kinds loops.isSome (st.globals.map (·.var))}
-"
+      texts := texts.push s!"{stmt}\n{unsupported}\n"
     checks := checks.push { thm, fn := f, clause := c }
   return ("\n".intercalate texts.toList, checks.toList, callees.eraseDups)
 
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
-    contract defined so far. `loops`: `e` has loops. `e` runs from the store `start` if
-    known. Otherwise `e` assumes and keeps `topi_globals μ`: `μ` holds the globals. `proof`:
+    contract defined so far. `e` runs from the store `start` if known. Otherwise `e` assumes and keeps `topi_globals μ`: `μ` holds the globals. `proof`:
     from `vcTop` or `vcTopSt`. -/
-def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
+def topExpr (st : State) (i : Nat) (e : Expr) (env : String)
     (start : Option Store := none) (proof : Option String := none) : String :=
   let wpName := (Thm.topWp i).text
   let safeName := (Thm.topSafe i).text
-  let simps := simpsOf st.defs st.loopSimps
-  let last := if loops then "split_subst_omega" else "split_omega"
   let doc (more : String) := s!"/-- The proof obligation of the top-level expression `{ppExpr e}`. Each call in it must
     get arguments that satisfy `requires`.{more} If the proof fails, write one by hand. -/"
   let verified := s!"(S := {st.contracts}) (Γ := {gamma st.fns}) {verified st.groups}"
@@ -1778,7 +1723,7 @@ def topExpr (st : State) (i : Nat) (e : Expr) (env : String) (loops : Bool)
     s!"{doc ""}
 theorem {wpName} (μ : Store) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} μ := by
-{proof.getD s!"  simp [{simps}]\n  all_goals {last}"}
+{proof.getD unsupported}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
 theorem {safeName} (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ :=
@@ -1789,7 +1734,7 @@ theorem {safeName} (μ : Store) : Holds {Cert.expr e} (fun _ _ => True) {env} μ
     that the global variables make."}
 theorem {wpName} :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ _ => True) {env} {μ₀} := by
-{proof.getD s!"  simp [{simps}]\n  all_goals {last}"}
+{proof.getD unsupported}
 
 /-- The top-level expression `{ppExpr e}` runs without error. -/
 theorem {safeName} : Holds {Cert.expr e} (fun _ _ => True) {env} {μ₀} :=
@@ -1798,7 +1743,6 @@ theorem {safeName} : Holds {Cert.expr e} (fun _ _ => True) {env} {μ₀} :=
   | false, none =>
     let gvars := st.globals.map (·.var)
     let (cells, gtypes) := globalCells st.globals .before
-    let hgs := (List.range gvars.length).map (s!"hg{·}")
     let binders := " ".intercalate (gvars.map (s!"({leanName ·} : Int)"))
     let globals := s!"top{i}_globals"
     s!"/-- The global variables hold integers of their types in the store `μ`. -/
@@ -1808,9 +1752,7 @@ def {globals} (μ : Store) : Prop :=
 {doc ""}
 theorem {wpName} (μ : Store) (hμ : {globals} μ) :
     wp {st.contracts} {gamma st.fns} {Cert.expr e} (fun _ μ' => {globals} μ') {env} μ := by
-  obtain ⟨{", ".intercalate (gvars.map leanName ++ hgs)}, hpre⟩ := hμ
-  simp [{", ".intercalate (simps :: globals :: hgs)}] at hpre ⊢
-  all_goals {last}
+{unsupported}
 
 /-- The top-level expression `{ppExpr e}` runs without error, and keeps the global
     variables. -/
@@ -1903,14 +1845,13 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
       match c.check st.globals with
       | .ok () => (fn.f, c) :: st.stSpecs
       | .error _ => st.stSpecs
-    return ({ st with out := st.out.push text, defs := (n ++ "_fn") :: st.defs, ints, stSpecs },
+    return ({ st with out := st.out.push text, ints, stSpecs },
       some s!"{n}_fn.clos", some fn)
   -- the function: whether it can call itself, its parameter, and its body
   let fnInfo : Option (Bool × Var × Expr) := match b with
     | .recFn _ x body | .recAnd _ x body => some (true, x, body)
     | .val _ (.lam x body) => some (false, x, body)
     | .val _ _ => none
-  let loops (body : Expr) : Bool := !(cLoops info.loops.unzip.1 body).isEmpty
   match fnInfo, sp with
   | none, some _ => throw s!"`{f}` has a contract but isn't a function"
   | none, none => return (st, sc.value.bind valueTerm, none)
@@ -1922,11 +1863,11 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
       throw s!"`{f}` has a contract, but {before}: not supported yet"
     | .error _, none => return (st, none, none)
     | .ok env, some sp =>
-      withFn { n, f, recursive, x, body, sp, inferred := inferred.contains f, loops := loops body, info }
+      withFn { n, f, recursive, x, body, sp, inferred := inferred.contains f, info }
         env
     | .ok env, none =>
       if called.contains f || !info.invariants.isEmpty then
-        withFn { n, f, recursive, x, body, sp := Spec.empty, empty := true, loops := loops body, info } env
+        withFn { n, f, recursive, x, body, sp := Spec.empty, empty := true, info } env
       else
         -- the group of the closure: the group of `let rec ... and ...`, or the function
         -- itself if it is recursive
@@ -1937,7 +1878,7 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
         let text := s!"/-- `{f}`, which has no contract. -/
 def {n}_val : Value := .clos {group} {Cert.var x} {Cert.expr body} {env}
 "
-        return ({ st with out := st.out.push text, defs := (n ++ "_val") :: st.defs },
+        return ({ st with out := st.out.push text },
           some s!"{n}_val", none)
 
 /-- `prove` on one top-level item, outside a group. `called`, `inferred`: see `define`. -/
@@ -1952,7 +1893,6 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     -- an expression in a file of `clauseChecks`.
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
-      let loops := !(cLoops info.loops.unzip.1 e).isEmpty
       let vt := if st.globals.isEmpty then vcTop st st.fns e info
         else sc.store.bind (vcTopSt st st.fns e info)
       let proof := vt.map (·.2.1)
@@ -1961,7 +1901,7 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
         (st.ints.lookup g).map (intSpecDef g)
       -- the contracts of the loops of `e`
       let loopSpecs := (vt.map (·.1)).toList.filter (!·.isEmpty)
-      let text := topExpr st i e env loops sc.store proof
+      let text := topExpr st i e env sc.store proof
       return { st' with out := (st'.out ++ specs.toArray ++ loopSpecs.toArray).push text,
                          thms := st'.thms ++ #[.topWp i, .topSafe i],
                          specsDone := needed ++ st.specsDone }
@@ -1990,7 +1930,7 @@ def {gname} : Group := [
   {",\n  ".intercalate (fs.map fun (f, x, b) => s!"({Cert.var f}, {Cert.var x}, {Cert.expr b})")}]
 "
   let before := st.env
-  let mut st := { st with out := st.out.push text, defs := gname :: st.defs }
+  let mut st := { st with out := st.out.push text }
   -- the values of the functions, and their `Fn`s, in order
   let mut vals : List (Var × Option String) := []
   let mut fns : List Fn := []
@@ -2047,8 +1987,7 @@ def fileWithChecks (items : List Item) (proofs : List (Var × String) := [])
   let loopDef := loopContractsDef items (gss := scans.map (·.globals))
     (fnss := scans.map (·.fnWrites))
   let init : State := match loopDef with
-    | some d => { out := #[d], contracts := "loopContracts",
-                  loopSimps := ["loopContracts", "wpFun", "Expr.isLam", "splitLams"] }
+    | some d => { out := #[d], contracts := "loopContracts" }
     | none => {}
   let called := calledWithoutContract items
   let step (st : State) : Block → Except String State

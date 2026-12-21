@@ -39,8 +39,7 @@ the program may fail, so there is no certificate (see `diva analyze`)
 $ diva ocaml prove --check -o prove.lean mutual.ml
 [diva] running Lean on prove.lean
 wrote prove.lean
-prove.lean:142:12: error: omega could not prove the goal:
-No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:141:2: error: `vc` doesn't support a construct of this code yet
 [exit 1]
 
 $ diva ocaml hints mutual.ml

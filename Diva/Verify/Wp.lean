@@ -18,8 +18,8 @@ one asks for the precondition of `f` and assumes its postcondition. At
 assuming it at the recursive calls. This is sound because `wp_sound` is by induction on
 the run, and a recursive call's run is part of the run of `body`.
 
-To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`). For
-integer programs, `simp [wp]` then `omega` usually does it.
+To prove `HoareTriple P e Q`, prove that `P` implies `wp S [] e Q` (`hoareTriple_of_wp`). `diva prove`
+proves `wp` with `Vc`: a formula, then `split_omega`.
 
 Supported: literals, names, binary operators, `if`, `let`, `assert`, lists, arrays, refs,
 constructors, full calls of the functions of `Γ`, and `let rec` with a contract in `S`.
@@ -1141,8 +1141,7 @@ macro "intro_all" : tactic =>
       | intro_store | intro_value | intro_cell | intro_exists | use_eqs | intro_and | (intro)
       | (apply And.intro)))
 
-/-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
-    leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
+/-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as a `Vc` formula: introduce, split each `∧` (in every goal: `repeat'`), use the guards
     (`use_guards`, and introduce what it frees), substitute the equalities of values (`subst_values`) and the equations
     `x = t` (`subst_vars`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
@@ -1162,26 +1161,6 @@ macro "split_omega" : tactic =>
       List.length_cons, List.length_nil, List.set_cons_succ, List.set_cons_zero, Nat.reduceAdd,
       Nat.reduceLT, Nat.zero_add, ↓reduceIte] at * <;> (try subst_values))) <;> omega_store) |
     (div_facts; omega))
-
-/-- As `split_omega`, but an equation `x = t` that `intro` gives is substituted, and the
-    goal is simplified again. The contract of a loop gives such equations: `wp` names the
-    arguments of the loop, such as `va`, before its `pre` gives `va = .int i`. -/
-macro "split_subst_omega" : tactic =>
-  `(tactic| (repeat' (first | (intro h; subst h; try simp) | intro_store | (intro) |
-    (apply And.intro))) <;>
-    omega_store)
-
-/-- Prove a goal about lists and integers, such as what `simp [wp]` leaves for a function
-    on lists. As `split_omega`, and also: substitute an equation `t = h :: r`, split a
-    `match` into its cases, and prove the parts that aren't arithmetic by `simp_all`,
-    which knows the lengths of lists (`Value.lengthNat`). -/
-macro "split_lists" : tactic =>
-  `(tactic| (repeat' (first
-      | (intro h; subst h; try simp_all [Value.lengthNat, Value.isList, Value.isProperList])
-      | (intro)
-      | (apply And.intro)
-      | (split <;> simp_all [Value.lengthNat, Value.isList, Value.isProperList]))) <;>
-    first | omega | simp_all)
 
 open Lean Meta Elab Tactic in
 /-- `kernel_show P`: the goal becomes `P`, as with `show`, but only the kernel checks that `P`

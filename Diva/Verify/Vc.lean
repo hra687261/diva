@@ -5234,3 +5234,8 @@ theorem vc_top {S : Contracts} {Γ : List RecFun} {e : Expr} {K : CPost} {ρ : D
   vc_top_loops fs specs [] [] f hf hfs hs trivial hK h
 
 end Diva.Vc
+
+open Lean Elab Tactic in
+/-- The proof of a goal that `vc` doesn't cover: it fails with a message, without the goal. -/
+elab "vc_unsupported" : tactic =>
+  throwError "`vc` doesn't support a construct of this code yet"

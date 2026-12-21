@@ -57,12 +57,8 @@ a possible counterexample may satisfy the constraints
   a ≥ 4611686018427387904
 where
  a := t0✝
-prove.lean:187:12: error: omega could not prove the goal:
-a possible counterexample may satisfy the constraints
-  -4611686018427387904 ≤ a ≤ 4611686018427387903
-where
- a := n₁₄
-prove.lean:246:12: error: omega could not prove the goal:
+prove.lean:184:2: error: `vc` doesn't support a construct of this code yet
+prove.lean:243:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -4611686018427387905
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -71,7 +67,7 @@ where
  a := n₂₅
  b := t1✝
  c := n₂₅ * t1✝
-prove.lean:246:12: error: omega could not prove the goal:
+prove.lean:243:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -80,7 +76,7 @@ where
  a := n₂₅
  b := t1✝
  c := n₂₅ * t1✝
-prove.lean:246:12: error: omega could not prove the goal:
+prove.lean:243:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≤ -4611686018427387905
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -89,7 +85,7 @@ where
  a := n₂₅
  b := t1✝
  c := n₂₅ * t1✝
-prove.lean:246:12: error: omega could not prove the goal:
+prove.lean:243:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   c ≥ 4611686018427387904
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -98,7 +94,7 @@ where
  a := n₂₅
  b := t1✝
  c := n₂₅ * t1✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 4611686018427387903
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -107,7 +103,7 @@ where
  a := t1✝
  b := t3✝
  c := t5✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 4611686018427387903
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -116,7 +112,7 @@ where
  a := t1✝
  b := t3✝
  c := t5✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 4611686018427387903
   -4611686018427387904 ≤ b ≤ 4611686018427387903
@@ -125,7 +121,7 @@ where
  a := t1✝
  b := t3✝
  c := t5✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -137,7 +133,7 @@ where
  b := t3✝
  c := t5✝
  d := t7✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -149,7 +145,7 @@ where
  b := t3✝
  c := t5✝
  d := t7✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -161,7 +157,7 @@ where
  b := t3✝
  c := t5✝
  d := t7✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -173,7 +169,7 @@ where
  b := t3✝
  c := t5✝
  d := t7✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
@@ -185,7 +181,7 @@ where
  b := t3✝
  c := t5✝
  d := t7✝
-prove.lean:313:12: error: omega could not prove the goal:
+prove.lean:310:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ d ≤ 4611686018427387903
   -4611686018427387904 ≤ c ≤ 4611686018427387903
