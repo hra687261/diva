@@ -32,12 +32,12 @@ mutual_wrong.ml:12:5-18: `pong` may not meet `ensures r <= n`
       |     ^^^^^^^^^^^^^^
 prove.lean:123:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  b ≥ 2
+  b ≥ 0
   a ≥ 1
-  a - b ≤ -1
-  2*a - b ≥ 0
+  a - b ≤ 1
+  2*a - b ≥ 2
 where
  a := n₄
- b := t1✝
+ b := t0✝
 [exit 1]
 

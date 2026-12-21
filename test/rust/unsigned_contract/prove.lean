@@ -74,11 +74,65 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
 theorem dec₅_correct : dec₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dec₅_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₅_body) (by simp)
 
+/-- The contract of `dec` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def dec₅_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₃] => (isUInt32 x₃) ∧ (x₃ > 0)
+    | _ => False
+  post := fun
+    | [.int x₃, .int «%result₆»] => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))
+    | _ => False
+
+/-- `dec₅_ispec` says what the contract of `dec` says. -/
+theorem dec₅_link : dec₅_ispec.Link dec₅_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [dec₅_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [dec₅_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
+/-- The contract of `digit` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
+def digit₁_ispec : Vc.IntSpec where
+  pre := fun
+    | [.int x₀] => (isUInt32 x₀)
+    | _ => False
+  post := fun
+    | [.int x₀, .int «%result₂»] => (isUInt32 «%result₂») ∧ («%result₂» < 10)
+    | _ => False
+
+/-- `digit₁_ispec` says what the contract of `digit` says. -/
+theorem digit₁_link : digit₁_ispec.Link digit₁_fn.spec := by
+  constructor
+  · intro vs _ h
+    simp only [digit₁_ispec] at h
+    split at h
+    · exact ⟨_, rfl, h⟩
+    · exact h.elim
+  · intro vs _ v _ hp h
+    simp only [digit₁_ispec] at hp
+    split at hp
+    · obtain ⟨_, r, h0, hv, h⟩ := h
+      cases h0
+      exact ⟨r, hv, h⟩
+    · exact hp.elim
+
 /-- The proof obligation of the top-level expression `(if ((digit (dec 0)) = 9) then 9 else ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₅_fn, digit₁_fn] (.ite (.binop .eq (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨5, "dec"⟩) (.int 0))) (.int 9)) (.int 9) .unit) (fun _ _ => True) [(⟨5, "dec"⟩, dec₅_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
-  simp [dec₅_fn, digit₁_fn, wp, wpList, Value.isBool, Value.isList, Value.length, Value.lengthNat, Value.isProperList, Value.isCtor, List.lookup, callEnv, RecFun.clos, allocV, getV, setV, lenV, derefV, assignV, Value.elems, fieldV, setFieldV, and_assoc]
+  apply Vc.vc_top [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [some dec₅_ispec, some digit₁_ispec]
+    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.app 3 [(.int (.tmp 0))])))
+    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₅_link, digit₁_link, trivial⟩) (fun _ _ => trivial)
+  kernel_show (((isUInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t0 : Int, ((isUInt32 t0) ∧ (t0 = ((0 : Int) - 1))) → ((isUInt32 t0))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
   all_goals split_omega
 
 /-- The top-level expression `(if ((digit (dec 0)) = 9) then 9 else ())` runs without error. -/

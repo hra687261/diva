@@ -3,8 +3,8 @@ $ diva c run global_prove.c
 [exit 0]
 
 $ diva c analyze global_prove.c
-global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
-   41 |   tick();
+global_prove.c:48:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
+   48 |   tick();
       |   ^^^^^^
 global_prove.c:11:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
    11 |   count++;
@@ -20,11 +20,12 @@ $ diva c hints global_prove.c
 !1 : 0
 _#2 : ()
 v#7 : ⊥
-_#12 : ()
-_#13 : ()
-_#16 : ()
-$%loop#15 : ()
-_#23 : ⊥
+_#12 : ⊥
+_#19 : ()
+_#20 : ()
+_#23 : ()
+$%loop#22 : ()
+_#30 : ⊥
 [exit 0]
 
 $ diva c cert --check global_prove.c
@@ -35,11 +36,11 @@ $ diva c prove --check -o prove.lean global_prove.c
 [diva] running Lean on prove.lean
 [diva] the proof failed: checking each clause
 wrote prove.lean
-global_prove.c:41:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
-   41 |   tick();
+global_prove.c:48:3-8: `tick()`: may break `requires 0 <= count && count < 100` at global_prove.c:8:5-38 (count: ref !0)
+   48 |   tick();
       |   ^^^^^^
 `twice` may fail, or break a `requires` or a loop invariant
-prove.lean:142:12: error: omega could not prove the goal:
+prove.lean:208:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ d ≤ 2147483647
   100 ≤ c ≤ 2147483647

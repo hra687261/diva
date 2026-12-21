@@ -953,6 +953,7 @@ def formulaExpr : Formula → String
   | .app k ts => s!"(.app {k} [{", ".intercalate (ts.map vtermExpr)}])"
   | .appS k ss ts =>
     s!"(.appS {k} [{", ".intercalate (ss.map stermExpr)}] [{", ".intercalate (ts.map vtermExpr)}])"
+  | .seq a b => s!"(.seq {stermExpr a} {stermExpr b})"
   | .letP k ps body rest =>
     s!"(.letP {k} [{", ".intercalate (ps.map Cert.var)}] {formulaExpr body} {formulaExpr rest})"
   | .forallInt h p => s!"(.forallInt {formulaExpr h} {formulaExpr p})"
@@ -995,6 +996,7 @@ def formulaProp (pred : Nat → List String → Option String)
     | v => formulaVTerm v)
   | .appS j ss ts =>
     spred j ss ts
+  | .seq a b => s!"({formulaSTerm a} = {formulaSTerm b})"
   | .forallStore h p => do
     let h ← formulaProp pred spred (k + 1) h
     return s!"(∀ t{k} : Store, {h} → {← formulaProp pred spred (k + 1) p})"

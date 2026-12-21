@@ -152,6 +152,8 @@ inductive Formula where
   | app (k : Nat) (ts : List Formula.VTerm)
   /-- The predicate `k` of `spreds` on the stores `ss` and the values `ts`. -/
   | appS (k : Nat) (ss : List Formula.STerm) (ts : List Formula.VTerm)
+  /-- The stores `a` and `b` are the same. -/
+  | seq (a b : Formula.STerm)
   | letP (k : Nat) (ps : List Var) (body rest : Formula)
   | forallInt (h p : Formula)
   | forallVal (h p : Formula)
@@ -295,6 +297,7 @@ def denote (ρ : Env) : Formula → Prop
   | exBool x p => ∃ b : Bool, p.denote (ρ.setBool x b)
   | app k ts => ρ.preds k (ts.map (·.denote ρ))
   | appS k ss ts => ρ.spreds k (ss.map (·.denote ρ)) (ts.map (·.denote ρ))
+  | seq a b => a.denote ρ = b.denote ρ
   | letP k ps body rest =>
     rest.denote (ρ.setPred k fun vs => body.denote (ρ.setInts ps (vs.map toInt)))
   | forallInt h p => ∀ n : Int, h.denote (ρ.push n) → p.denote (ρ.push n)
@@ -359,6 +362,7 @@ def Below (k : Nat) : Formula → Prop
   | and p q | or p q | imp p q | iff p q | letP _ _ p q => p.Below k ∧ q.Below k
   | app _ ts => ∀ t ∈ ts, t.Below k
   | appS _ ss ts => (∀ s ∈ ss, s.Below k) ∧ ∀ t ∈ ts, t.Below k
+  | seq a b => a.Below k ∧ b.Below k
   | forallInt _ _ | forallVal _ _ | forallStore _ _ => False
 
 mutual
@@ -415,6 +419,7 @@ theorem Below.mono {k l : Nat} (hkl : k ≤ l) : ∀ {p : Formula}, p.Below k �
   | app _ _, h => fun t ht => (h t ht).mono hkl
   | appS _ _ _, ⟨hs, h⟩ =>
     ⟨fun s hs' => STerm.Below.mono hkl (hs s hs'), fun t ht => (h t ht).mono hkl⟩
+  | seq _ _, ⟨ha, hb⟩ => ⟨STerm.Below.mono hkl ha, STerm.Below.mono hkl hb⟩
 
 /-- A tmp before the new ones keeps its value. -/
 theorem getD_pushAll (ρ : Env) (vs : List Slot) {i : Nat} (h : i < ρ.tmps.length) :
@@ -516,6 +521,8 @@ theorem denote_pushAll (vs : List Slot) :
       List.map_congr_left fun t ht => VTerm.denote_pushAll ρ vs (h t ht)
     simp only [denote, hss, hts]
     rfl
+  | seq _ _, ρ, ⟨ha, hb⟩ => by
+    simp only [denote, STerm.denote_pushAll ρ vs ha, STerm.denote_pushAll ρ vs hb]
   | letP k ps body rest, ρ, ⟨hb, hr⟩ => by
     have hP : (fun (ws : List Value) => body.denote ((ρ.pushAll vs).setInts ps (ws.map toInt))) =
         (fun (ws : List Value) => body.denote (ρ.setInts ps (ws.map toInt))) := by

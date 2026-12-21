@@ -33,24 +33,24 @@ wrote prove.lean
 `twice` may fail, or break a `requires` or a loop invariant
 prove.lean:109:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  2147483646 ≤ c ≤ 2147483647
-  0 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 1000
-  a - b ≥ 1
+  0 ≤ c ≤ 1000
+  2147483646 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 2147483647
+  a - c ≤ -1
 where
- a := t2✝
- b := t3✝
- c := t4✝
+ a := t3✝
+ b := t4✝
+ c := t2✝
 prove.lean:109:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  2147483646 ≤ c ≤ 2147483647
-  0 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 1000
-  a - b ≥ 1
+  0 ≤ c ≤ 1000
+  2147483646 ≤ b ≤ 2147483647
+  0 ≤ a ≤ 2147483647
+  a - c ≤ -1
 where
- a := t2✝
- b := t3✝
- c := t4✝
+ a := t3✝
+ b := t4✝
+ c := t2✝
 prove.lean:109:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -2147483648 ≤ b ≤ 2147483647

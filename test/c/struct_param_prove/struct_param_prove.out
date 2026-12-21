@@ -31,21 +31,13 @@ wrote prove.lean
 `next` may fail, or break a `requires` or a loop invariant
 prove.lean:137:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483647
-  -2147483648 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
 where
- a := p₁₅_0
- b := p₁₅_1
- c := t3✝
+ a := p₁₅_1
 prove.lean:137:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  c ≥ 2147483647
-  -2147483648 ≤ b ≤ 2147483647
-  0 ≤ a ≤ 2147483647
+  -2147483648 ≤ a ≤ 2147483647
 where
- a := p₁₅_0
- b := p₁₅_1
- c := t3✝
+ a := p₁₅_1
 [exit 1]
 

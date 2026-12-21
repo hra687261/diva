@@ -954,6 +954,15 @@ elab "intro_store" : tactic => withMainContext do
   evalTactic (← `(tactic| (intro h; simp only [h]; try simp)))
 
 open Lean Meta Elab Tactic in
+/-- Split a hypothesis `p ∧ q` into `p` and `q`, still to introduce. The value or the store
+    after an `if` gives such a hypothesis: one fact for each branch. -/
+elab "intro_and" : tactic => withMainContext do
+  let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
+  unless (← instantiateMVars ty).isAppOf ``And do
+    throwError "not an ∧"
+  evalTactic (← `(tactic| refine and_imp.mpr ?_))
+
+open Lean Meta Elab Tactic in
 /-- Split a hypothesis `∃ x, p ∧ q` into `x`, `p` and `q`. -/
 elab "intro_exists" : tactic => withMainContext do
   let .forallE _ ty _ _ := ← whnfR (← getMainTarget) | throwError "no hypothesis to introduce"
@@ -1011,17 +1020,33 @@ elab "intro_cell" : tactic => withMainContext do
      try simp only [Value.isInt, Value.int.injEq, true_implies, forall_eq'])))
 
 open Lean in
-/-- What `useGuards` does next with a hypothesis. -/
+/-- What `useGuard` does next with a hypothesis. -/
 inductive GuardStep where
   | apply (h : FVarId) (pf q : Lean.Expr)
   | drop (h : FVarId)
   | byCases (p : Lean.Expr)
 
 open Lean Meta in
-/-- Use the hypotheses `h : p → q` of `g`. `h` becomes `q` if `p` is a hypothesis, and is
-    removed if `¬ p` is. If neither is, the goal is split by cases on `p`. Without this,
-    `omega` splits on each `h` by itself. -/
-partial def useGuards (g : MVarId) : MetaM (List MVarId) := do
+/-- For a comparison `p` of integers, the comparison `p'` that holds when `p` doesn't, and
+    the proof of `p` from a proof of `¬ p'`: `b ≤ a` for `a < b`, and `b < a` for `a ≤ b`.
+    `simp` writes `¬ a < b` as `b ≤ a`, so a guard and a fact can have either form. -/
+def intOpposite (p : Lean.Expr) : MetaM (Option (Lean.Expr × (Lean.Expr → MetaM Lean.Expr))) := do
+  if let some (ty, _, a, b) := p.app4? ``LT.lt then
+    if ty.isConstOf ``Int then
+      return some (← mkAppM ``LE.le #[b, a],
+        fun h => do mkAppM ``Iff.mp #[← mkAppOptM ``Int.not_le #[some b, some a], h])
+  if let some (ty, _, a, b) := p.app4? ``LE.le then
+    if ty.isConstOf ``Int then
+      return some (← mkAppM ``LT.lt #[b, a],
+        fun h => do mkAppM ``Iff.mp #[← mkAppOptM ``Int.not_lt #[some b, some a], h])
+  return none
+
+open Lean Meta in
+/-- One step on the hypotheses `h : p → q` of `g`. `h` becomes `q` if `p` is a hypothesis,
+    back in the goal if `q` is a read of the store, a `∧` or an `∃`. `h` is removed if `¬ p`
+    is. If neither is, the goal is split by cases on `p`. Also gives whether a fact went back in
+    the goal. `none` if there is no such `h`. -/
+def useGuard (g : MVarId) : MetaM (Option (List MVarId × Bool)) := do
   let next : Option GuardStep ← g.withContext do
     let mut facts : Std.HashMap Lean.Expr FVarId := {}
     for d in ← getLCtx do
@@ -1037,23 +1062,46 @@ partial def useGuards (g : MVarId) : MetaM (List MVarId) := do
         return some (.apply d.fvarId (mkApp d.toExpr (.fvar hp)) q)
       if facts.contains (mkNot p) || (p.not?.map facts.contains).getD false then
         return some (.drop d.fvarId)
+      if let some (p', proof) ← intOpposite p then
+        if facts.contains p' then
+          return some (.drop d.fvarId)
+        if let some hn := facts[mkNot p']? then
+          return some (.apply d.fvarId (mkApp d.toExpr (← proof (.fvar hn))) q)
       if undecided.isNone then undecided := some (p.not?.getD p)
     return undecided.map .byCases
   match next with
-  | none => return [g]
+  | none => return none
   | some (.apply h pf q) =>
     let name ← g.withContext do return (← h.getDecl).userName
-    let (_, g) ← g.note name pf (some q)
-    useGuards (← g.tryClear h)
-  | some (.drop h) => useGuards (← g.tryClear h)
+    let (fv, g) ← g.note name pf (some q)
+    let g ← g.tryClear h
+    -- a read of the store, a `∧` or an `∃` goes back in the goal, for `intro_cell`,
+    -- `intro_and` or `intro_exists`
+    let isCell := q.isAppOfArity ``Eq 3 && q.appFn!.appFn!.appArg!.isConstOf ``Outcome
+    if !isCell && !q.isAppOfArity ``And 2 && !q.isAppOf ``Exists then return some ([g], false)
+    let (_, g) ← g.revert #[fv]
+    return some ([g], true)
+  | some (.drop h) => return some ([← g.tryClear h], false)
   | some (.byCases p) =>
     let (pos, neg) ← g.byCases p
-    return (← useGuards pos.mvarId) ++ (← useGuards neg.mvarId)
+    return some ([pos.mvarId, neg.mvarId], false)
+
+open Lean Meta in
+/-- `useGuard` as long as it can, on each goal that it gives. It stops on a goal where a fact
+    went back in the goal. `none` if there is no guard to use. -/
+partial def useGuards (g : MVarId) : MetaM (Option (List MVarId)) := do
+  let some (gs, back) ← useGuard g | return none
+  if back then return some gs
+  let mut out := []
+  for g in gs do
+    out := out ++ (← useGuards g).getD [g]
+  return some out
 
 open Lean Elab Tactic in
-/-- `useGuards` on the main goal. -/
+/-- `useGuards` on the main goal. Fails if there is no guard to use. -/
 elab "use_guards" : tactic => do
-  replaceMainGoal (← useGuards (← getMainGoal))
+  let some gs ← useGuards (← getMainGoal) | throwError "no guard"
+  replaceMainGoal gs
 
 open Lean Meta in
 /-- Substitute each hypothesis `a = b` between two values where `a` or `b` is a name, such
@@ -1087,22 +1135,27 @@ elab "subst_values" : tactic => do
     reduceCtorEq, not_false_eq_true, not_true_eq_false, true_implies, false_implies, and_imp,
     implies_true] at *))
 
+/-- Introduce the hypotheses and split each `∧` of the goal, as `split_omega` does. -/
+macro "intro_all" : tactic =>
+  `(tactic| repeat' (first
+      | intro_store | intro_value | intro_cell | intro_exists | use_eqs | intro_and | (intro)
+      | (apply And.intro)))
+
 /-- Prove a goal of integer arithmetic made of `∧`, `→` and `∀`, such as what `simp [wp]`
     leaves: introduce, split each `∧` (in every goal: `repeat'`), use the guards
-    (`use_guards`), substitute the equalities of values (`subst_values`) and the equations
+    (`use_guards`, and introduce what it frees), substitute the equalities of values (`subst_values`) and the equations
     `x = t` (`subst_vars`), and run `omega`.
     Each division and remainder gets facts from `div_facts`. A fact about the store
     simplifies the goal (`intro_store`). A hypothesis `∃ x, p` gives `x` and `p`
     (`intro_exists`). A goal `∃ x, x = t ∧ p` is `p` with `t` (`use_eqs`).
-    A read of a reference is computed (`intro_cell`).
+    A read of a reference is computed (`intro_cell`). A hypothesis `p ∧ q` is split
+    (`intro_and`).
     If `omega_store` fails, the argument of a constructor and the fields of a record are
     computed, again as long as this changes the goal, and it runs again.
     If all fail, `omega` again, for its error message. -/
 macro "split_omega" : tactic =>
-  `(tactic| (repeat' (first
-      | intro_store | intro_value | intro_cell | intro_exists | use_eqs | (intro)
-      | (apply And.intro))) <;>
-    use_guards <;> (try subst_values) <;> (try subst_vars) <;>
+  `(tactic| intro_all <;>
+    (repeat' (use_guards <;> intro_all)) <;> (try subst_values) <;> (try subst_vars) <;>
     first | omega_store |
     ((repeat (simp only [Value.isCtor, payloadV, fieldV, setFieldV, Value.elems, Outcome.isOk,
       Outcome.ok.injEq, Value.int.injEq, List.getElem?_cons_succ, List.getElem?_cons_zero,

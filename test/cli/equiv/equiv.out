@@ -50,7 +50,7 @@ a possible counterexample may satisfy the constraints
   a - c ≤ -1
 where
  a := t2✝
- b := t1✝
+ b := t4✝
  c := t6✝
 equiv_unchecked.lean:113:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints

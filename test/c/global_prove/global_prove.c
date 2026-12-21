@@ -18,6 +18,13 @@ int add(int v) {
   return total;
 }
 
+/* An `if` whose branches write a global. */
+/*@ requires 0 <= count && count <= 100;
+    ensures count >= 1; */
+void bump(void) {
+  if (count > 0) count = count + 1; else count = 1;
+}
+
 /* A loop that changes a global: its invariant names it. */
 /*@ requires total >= 0;
     ensures total == 0; */
