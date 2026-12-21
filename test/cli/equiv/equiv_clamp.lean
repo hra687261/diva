@@ -40,9 +40,9 @@ theorem clamp₃_body : clamp₃_fn.BodyOk .none [clamp₃_fn] := by
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun («%result₄_v» : Value) (μ' : Store) => ∃ («%result₄» : Int), «%result₄_v» = .int «%result₄» ∧ (isSInt32 «%result₄»))
-    [(⟨3, "clamp"⟩, none)] [.val] [] [] true
+    [(⟨3, "clamp"⟩, none)] [] [] true
     (.forall_ .int (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.post .init [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₄», hres, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro «%result₄» (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (hi₂ < x₀)) → (((x₀ < lo₁) → (t0 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t0 = x₀)))) → (∀ t1 : Int, (((hi₂ < x₀) → (t1 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t1 = t0))) → (∃ («%result₄» : Int), (Value.int t1) = .int «%result₄» ∧ (isSInt32 «%result₄»)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -87,9 +87,9 @@ theorem clamp₈_body : clamp₈_fn.BodyOk .none [clamp₈_fn, clamp₃_fn] := b
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨5, "x"⟩, ⟨6, "lo"⟩, ⟨7, "hi"⟩] [] [] []
     (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((lo₆ ≤ r₉) ∧ (r₉ ≤ hi₇)))
-    [(⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.val, .val] [] [] true
+    [(⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [] [] true
     (.forall_ .int (.imp (.not (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩))) (.and (.imp (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩)) (.eq (.tmp 0) (.var ⟨7, "hi"⟩))) (.imp (.not (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩))) (.eq (.tmp 0) (.var ⟨5, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.eq (.tmp 1) (.var ⟨6, "lo"⟩))) (.imp (.not (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.post .init [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₉, hres, h⟩ => .intro x₅ (.intro lo₆ (.intro hi₇ (.intro r₉ (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (x₅ < lo₆)) → (((hi₇ < x₅) → (t0 = hi₇)) ∧ ((¬ (hi₇ < x₅)) → (t0 = x₅)))) → (∀ t1 : Int, (((x₅ < lo₆) → (t1 = lo₆)) ∧ ((¬ (x₅ < lo₆)) → (t1 = t0))) → (∃ (r₉ : Int), (Value.int t1) = .int r₉ ∧ ((lo₆ ≤ r₉) ∧ (r₉ ≤ hi₇))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -137,9 +137,9 @@ theorem clamp_equiv₁₄_body : clamp_equiv₁₄_fn.BodyOk .none [clamp_equiv�
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun (r₁₃_v : Value) (μ' : Store) => ∃ (r₁₃ : Bool), r₁₃_v = .bool r₁₃ ∧ (r₁₃ = true))
-    [(⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.val, .val, .val] [] [] false
+    [(⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [] [] false
     (.forall_ .int (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.forall_ .int (.eq (.tmp 2) (.var ⟨0, "x"⟩)) (.forall_ .int (.eq (.tmp 3) (.var ⟨1, "lo"⟩)) (.forall_ .int (.eq (.tmp 4) (.var ⟨2, "hi"⟩)) (.forall_ .int (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 5) (.tmp 2))))) (.forall_ .int (.and (.imp (.lt (.tmp 2) (.tmp 3)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.eq (.tmp 6) (.tmp 5)))) (.and (.imp (.eq (.tmp 1) (.tmp 6)) (.post .init [(.bool (.lit true))])) (.imp (.not (.eq (.tmp 1) (.tmp 6))) (.post .init [(.bool (.lit false))]))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₃, hres, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r₁₃ (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (hi₂ < x₀)) → (((x₀ < lo₁) → (t0 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t0 = x₀)))) → (∀ t1 : Int, (((hi₂ < x₀) → (t1 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t1 = t0))) → (∀ t2 : Int, (t2 = x₀) → (∀ t3 : Int, (t3 = lo₁) → (∀ t4 : Int, (t4 = hi₂) → (∀ t5 : Int, ((¬ (t2 < t3)) → (((t4 < t2) → (t5 = t4)) ∧ ((¬ (t4 < t2)) → (t5 = t2)))) → (∀ t6 : Int, (((t2 < t3) → (t6 = t3)) ∧ ((¬ (t2 < t3)) → (t6 = t5))) → (((t1 = t6) → (∃ (r₁₃ : Bool), (Value.bool true) = .bool r₁₃ ∧ (r₁₃ = true))) ∧ ((¬ (t1 = t6)) → (∃ (r₁₃ : Bool), (Value.bool false) = .bool r₁₃ ∧ (r₁₃ = true))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
@@ -175,9 +175,9 @@ theorem clamp_requires_a_b₁₅_body : clamp_requires_a_b₁₅_fn.BodyOk .none
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun μ' : Store => (lo₁ ≤ hi₂))
-    [(⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.val, .val, .val, .val] [] []
+    [(⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [] []
     (.post .init [])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
   kernel_show (((lo₁ ≤ hi₂)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -213,9 +213,9 @@ theorem clamp_requires_b_a₁₆_body : clamp_requires_b_a₁₆_fn.BodyOk .none
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
     (fun μ' : Store => (lo₁ ≤ hi₂))
-    [(⟨16, "clamp_requires_b_a"⟩, none), (⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [.val, .val, .val, .val, .val] [] []
+    [(⟨16, "clamp_requires_b_a"⟩, none), (⟨15, "clamp_requires_a_b"⟩, none), (⟨14, "clamp_equiv"⟩, none), (⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [] []
     (.post .init [])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
   kernel_show (((lo₁ ≤ hi₂)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢

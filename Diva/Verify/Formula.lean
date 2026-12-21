@@ -190,11 +190,12 @@ inductive Formula where
   | exBool (x : Var) (p : Formula)
   /-- The postcondition of the body on the store `s` at the end and the values `ts`. -/
   | post (s : Formula.STerm) (ts : List Formula.VTerm)
-  /-- The precondition of the contract `j` on the arguments `ts` and the store `s`. -/
-  | pre (j : Nat) (ts : List Formula.VTerm) (s : Formula.STerm)
-  /-- The postcondition of the contract `j` on the arguments `ts`, the store `s` before, the
-      result `r` and the store `s'` after. -/
-  | postOf (j : Nat) (ts : List Formula.VTerm) (s : Formula.STerm) (r : Formula.VTerm)
+  /-- The precondition of the contract of the function `f` on the arguments `ts` and the
+      store `s`. -/
+  | pre (f : Var) (ts : List Formula.VTerm) (s : Formula.STerm)
+  /-- The postcondition of the contract of the function `f` on the arguments `ts`, the store
+      `s` before, the result `r` and the store `s'` after. -/
+  | postOf (f : Var) (ts : List Formula.VTerm) (s : Formula.STerm) (r : Formula.VTerm)
       (s' : Formula.STerm)
   /-- The stores `a` and `b` are the same. -/
   | seq (a b : Formula.STerm)
@@ -213,10 +214,10 @@ structure Env where
   vals : Var → Value := fun _ => .unit
   /-- The postcondition of the body, on the store at the end and values (`Formula.post`). -/
   post : Store → List Value → Prop := fun _ _ => False
-  /-- The preconditions of the contracts, by number, as in `FunSpec.pre`. -/
-  pre : Nat → List Value → Store → Prop := fun _ _ _ => False
-  /-- The postconditions of the contracts, by number, as in `FunSpec.post`. -/
-  postOf : Nat → List Value → Store → Value → Store → Prop := fun _ _ _ _ _ => False
+  /-- The preconditions of the contracts, by function name, as in `FunSpec.pre`. -/
+  pre : Var → List Value → Store → Prop := fun _ _ _ => False
+  /-- The postconditions of the contracts, by function name, as in `FunSpec.post`. -/
+  postOf : Var → List Value → Store → Value → Store → Prop := fun _ _ _ _ _ => False
   tmps : List Slot := []
   /-- The store at the start (`STerm.init`). -/
   store : Store := []
@@ -340,8 +341,8 @@ def denote (ρ : Env) : Formula → Prop
   | allBool x p => ∀ b : Bool, p.denote (ρ.setBool x b)
   | exBool x p => ∃ b : Bool, p.denote (ρ.setBool x b)
   | post s ts => ρ.post (s.denote ρ) (ts.map (·.denote ρ))
-  | pre j ts s => ρ.pre j (ts.map (·.denote ρ)) (s.denote ρ)
-  | postOf j ts s r s' => ρ.postOf j (ts.map (·.denote ρ)) (s.denote ρ) (r.denote ρ) (s'.denote ρ)
+  | pre f ts s => ρ.pre f (ts.map (·.denote ρ)) (s.denote ρ)
+  | postOf f ts s r s' => ρ.postOf f (ts.map (·.denote ρ)) (s.denote ρ) (r.denote ρ) (s'.denote ρ)
   | seq a b => a.denote ρ = b.denote ρ
   | forall_ k h p => ∀ x : k.carrier,
     h.denote (ρ.pushAll [k.slot x]) → p.denote (ρ.pushAll [k.slot x])

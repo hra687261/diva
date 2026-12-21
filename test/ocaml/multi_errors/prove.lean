@@ -39,9 +39,9 @@ theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ ≥ 0) ∧ (r₃ < 18))
-    [(⟨2, "Lib.twice"⟩, none)] [.val] [] [] true
+    [(⟨2, "Lib.twice"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ ≥ 0) ∧ (r₃ < 18)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -87,9 +87,9 @@ theorem Lib.ratio₇_body : Lib.ratio₇_fn.BodyOk .none [Lib.ratio₇_fn, Lib.t
   subst hva0 hva1
   apply Vc.vc_body [⟨4, "n"⟩, ⟨5, "d"⟩] [] [] []
     (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨7, "Lib.ratio"⟩, none), (⟨2, "Lib.twice"⟩, none)] [.val, .val] [] [] true
+    [(⟨7, "Lib.ratio"⟩, none), (⟨2, "Lib.twice"⟩, none)] [] [] true
     (.and (.not (.eq (.var ⟨5, "d"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.var ⟨4, "n"⟩) (.var ⟨5, "d"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro n₄ (.intro d₅ (.intro result (⟨rfl, rfl, hres, h⟩))))
   kernel_show (((¬ (d₅ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv n₄ d₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -104,9 +104,9 @@ theorem Lib.ratio₇_correct : Lib.ratio₇_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [Lib.ratio₇_fn, Lib.twice₂_fn] (.letin ⟨8, "a"⟩ (.app (.var ⟨2, "Lib.twice"⟩) (.int 12)) (.letin ⟨10, "_"⟩ (.app (.app (.var ⟨7, "Lib.ratio"⟩) (.var ⟨8, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .sub (.var ⟨8, "a"⟩) (.int 24)) (.letin ⟨9, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩)))) .unit)) (fun _ _ => True) [(⟨7, "Lib.ratio"⟩, Lib.ratio₇_fn.clos), (⟨2, "Lib.twice"⟩, Lib.twice₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨7, "Lib.ratio"⟩, some 2), (⟨2, "Lib.twice"⟩, some 1)] [.int, .int] [] []
-    (.and (.pre 1 [(.int (.lit 12))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.lit 12))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.tmp 0)) (.forall_ .int (.eq (.tmp 3) (.sub (.tmp 2) (.lit 24))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903))) (.and (.pre 0 [(.int (.tmp 2)), (.int (.tmp 3))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.tmp 2)), (.int (.tmp 3))] (.tmp 1) (.int (.tmp 4)) (.tmp 5)) (.forall_ .int (.eq (.tmp 6) (.tmp 4)) (.post (.tmp 5) [])))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨Lib.ratio₇_gives, Lib.twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨7, "Lib.ratio"⟩, some ⟨2, [], .int⟩), (⟨2, "Lib.twice"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨2, "Lib.twice"⟩ [(.int (.lit 12))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "Lib.twice"⟩ [(.int (.lit 12))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.tmp 0)) (.forall_ .int (.eq (.tmp 3) (.sub (.tmp 2) (.lit 24))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903))) (.and (.pre ⟨7, "Lib.ratio"⟩ [(.int (.tmp 2)), (.int (.tmp 3))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨7, "Lib.ratio"⟩ [(.int (.tmp 2)), (.int (.tmp 3))] (.tmp 1) (.int (.tmp 4)) (.tmp 5)) (.forall_ .int (.eq (.tmp 6) (.tmp 4)) (.post (.tmp 5) [])))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, Lib.ratio₇_gives⟩, rfl, ⟨rfl, rfl, rfl, Lib.twice₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((Lib.twice₂_spec.pre [(Value.int (12 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.twice₂_spec.post [(Value.int (12 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → (∀ t3 : Int, (t3 = (t2 - (24 : Int))) → ((((-4611686018427387904 : Int) ≤ t3) ∧ (t3 ≤ (4611686018427387903 : Int))) ∧ ((Lib.ratio₇_spec.pre [(Value.int t2), (Value.int t3)] (t1)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (Lib.ratio₇_spec.post [(Value.int t2), (Value.int t3)] (t1) (Value.int t4) (t5)) → (∀ t6 : Int, (t6 = t4) → True))))))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.ratio₇_spec, Lib.twice₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

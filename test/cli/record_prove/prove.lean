@@ -39,9 +39,9 @@ theorem sum₂_body : sum₂_fn.BodyOk .none [sum₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] [] []
     (fun (result₃_v : Value) (μ' : Store) => ∃ (result₃ : Int), result₃_v = .int result₃ ∧ (result₃ = (a₀ + 2)))
-    [(⟨2, "sum"⟩, none)] [.val] [] [] true
+    [(⟨2, "sum"⟩, none)] [] [] true
     (.forall_ .val (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forall_ .val (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forall_ .val (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 4))) (.post .init [(.int (.add (.tmp 3) (.tmp 4)))]))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₃, hres, h⟩ => .intro a₀ (.intro result₃ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₀) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∃ (result₃ : Int), (Value.int (t3 + t4)) = .int result₃ ∧ (result₃ = (a₀ + 2)))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -85,9 +85,9 @@ theorem bump₇_body : bump₇_fn.BodyOk .none [bump₇_fn, sum₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨4, "a"⟩] [] [] []
     (fun (result₈_v : Value) (μ' : Store) => ∃ (result₈ : Int), result₈_v = .int result₈ ∧ (result₈ = (a₄ + 1)))
-    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.val, .val] [] [] true
+    [(⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [] [] true
     (.forall_ .val (.vgives (.record (.cons (.int (.var ⟨4, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forall_ .val (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.tmp 0))) (.forall_ .val (.vgives (.field 1 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 4))) (.and (.vok (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4))))) (.forall_ .val (.vgives (.setField 0 (.tmp 0) (.int (.add (.tmp 3) (.tmp 4)))) (.tmp 5)) (.and (.vok (.field 0 (.tmp 5))) (.forall_ .val (.vgives (.field 0 (.tmp 5)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forall_ .int (.veq (.tmp 6) (.int (.tmp 7))) (.post .init [(.int (.tmp 7))]))))))))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₈, hres, h⟩ => .intro a₄ (.intro result₈ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₄) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t2 : Value, ((fieldV t0 1) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → ((Outcome.isOk (setFieldV t0 0 (Value.int (t3 + t4))) = true) ∧ (∀ t5 : Value, ((setFieldV t0 0 (Value.int (t3 + t4))) = .ok t5) → ((Outcome.isOk (fieldV t5 0) = true) ∧ (∀ t6 : Value, ((fieldV t5 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∃ (result₈ : Int), (Value.int t7) = .int result₈ ∧ (result₈ = (a₄ + 1)))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -131,9 +131,9 @@ theorem wrong₁₁_body : wrong₁₁_fn.BodyOk .none [wrong₁₁_fn, bump₇_
   subst hva
   apply Vc.vc_body [⟨9, "a"⟩] [] [] []
     (fun (result₁₂_v : Value) (μ' : Store) => ∃ (result₁₂ : Int), result₁₂_v = .int result₁₂ ∧ (result₁₂ = a₉))
-    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [.val, .val, .val] [] [] true
+    [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, none), (⟨2, "sum"⟩, none)] [] [] true
     (.forall_ .val (.vgives (.record (.cons (.int (.var ⟨9, "a"⟩)) (.cons (.int (.var ⟨9, "a"⟩)) .nil))) (.tmp 0)) (.and (.vok (.field 2 (.tmp 0))) (.forall_ .val (.vgives (.field 2 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 2))) (.post .init [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₂, hres, h⟩ => .intro a₉ (.intro result₁₂ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₉) (Value.cons (Value.int a₉) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 2) = true) ∧ (∀ t1 : Value, ((fieldV t0 2) = .ok t1) → ((Value.isInt t1 = true) ∧ (∀ t2 : Int, (t1 = (Value.int t2)) → (∃ (result₁₂ : Int), (Value.int t2) = .int result₁₂ ∧ (result₁₂ = a₉))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -148,9 +148,9 @@ theorem wrong₁₁_correct : wrong₁₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [wrong₁₁_fn, bump₇_fn, sum₂_fn] (.binop .add (.app (.var ⟨2, "sum"⟩) (.int 1)) (.app (.var ⟨7, "bump"⟩) (.int 2))) (fun _ _ => True) [(⟨11, "wrong"⟩, wrong₁₁_fn.clos), (⟨7, "bump"⟩, bump₇_fn.clos), (⟨2, "sum"⟩, sum₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, some 1), (⟨2, "sum"⟩, some 1)] [.val, .int, .int] [] []
-    (.and (.pre 2 [(.int (.lit 1))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 2 [(.int (.lit 1))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [])))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, bump₇_gives, sum₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨11, "wrong"⟩, none), (⟨7, "bump"⟩, some ⟨1, [], .int⟩), (⟨2, "sum"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨2, "sum"⟩ [(.int (.lit 1))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "sum"⟩ [(.int (.lit 1))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨7, "bump"⟩ [(.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨7, "bump"⟩ [(.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, bump₇_gives⟩, rfl, ⟨rfl, rfl, rfl, sum₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((sum₂_spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₂_spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((bump₇_spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₇_spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₇_spec, sum₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

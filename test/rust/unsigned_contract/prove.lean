@@ -39,9 +39,9 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂» : Int), «%result₂_v» = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10))
-    [(⟨1, "digit"⟩, none)] [.val] [] [] true
+    [(⟨1, "digit"⟩, none)] [] [] true
     (.post .init [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₂», hres, h⟩ => .intro x₀ (.intro «%result₂» (⟨rfl, hres, h⟩)))
   kernel_show ((∃ («%result₂» : Int), (Value.int (Int.tmod x₀ (10 : Int))) = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -85,9 +85,9 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
-    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.val, .val] [] [] true
+    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.post .init [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₆», hres, h⟩ => .intro x₃ (.intro «%result₆» (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → ((((0 : Int) ≤ t0) ∧ (t0 ≤ (4294967295 : Int))) ∧ (∃ («%result₆» : Int), (Value.int t0) = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -102,9 +102,9 @@ theorem dec₅_correct : dec₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₅_fn, digit₁_fn] (.ite (.binop .eq (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨5, "dec"⟩) (.int 0))) (.int 9)) (.int 9) .unit) (fun _ _ => True) [(⟨5, "dec"⟩, dec₅_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [.int, .int] [] []
-    (.and (.pre 0 [(.int (.lit 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 0))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 1 [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.forall_ .val (.and (.imp (.eq (.tmp 2) (.lit 9)) (.veq (.tmp 4) (.int (.lit 9)))) (.imp (.not (.eq (.tmp 2) (.lit 9))) (.veq (.tmp 4) .unit))) (.post (.tmp 3) []))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₅_gives, digit₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "dec"⟩, some ⟨1, [], .int⟩), (⟨1, "digit"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨5, "dec"⟩ [(.int (.lit 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨5, "dec"⟩ [(.int (.lit 0))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨1, "digit"⟩ [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨1, "digit"⟩ [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.forall_ .val (.and (.imp (.eq (.tmp 2) (.lit 9)) (.veq (.tmp 4) (.int (.lit 9)))) (.imp (.not (.eq (.tmp 2) (.lit 9))) (.veq (.tmp 4) .unit))) (.post (.tmp 3) []))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, dec₅_gives⟩, rfl, ⟨rfl, rfl, rfl, digit₁_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((dec₅_spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dec₅_spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((digit₁_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (digit₁_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∀ t4 : Value, (((t2 = (9 : Int)) → (t4 = (Value.int (9 : Int)))) ∧ ((¬ (t2 = (9 : Int))) → (t4 = Value.unit))) → True)))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dec₅_spec, digit₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

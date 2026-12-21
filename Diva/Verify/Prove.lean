@@ -980,18 +980,18 @@ def formulaExpr : Formula → String
   | .allBool x p => s!"(.allBool {Cert.var x} {formulaExpr p})"
   | .exBool x p => s!"(.exBool {Cert.var x} {formulaExpr p})"
   | .post s ts => s!"(.post {stermExpr s} {vtermsExpr ts})"
-  | .pre j ts s => s!"(.pre {j} {vtermsExpr ts} {stermExpr s})"
-  | .postOf j ts s r s' =>
-    s!"(.postOf {j} {vtermsExpr ts} {stermExpr s} {vtermExpr r} {stermExpr s'})"
+  | .pre f ts s => s!"(.pre {Cert.var f} {vtermsExpr ts} {stermExpr s})"
+  | .postOf f ts s r s' =>
+    s!"(.postOf {Cert.var f} {vtermsExpr ts} {stermExpr s} {vtermExpr r} {stermExpr s'})"
   | .seq a b => s!"(.seq {stermExpr a} {stermExpr b})"
   | .forall_ k h p => s!"(.forall_ {slotKindExpr k} {formulaExpr h} {formulaExpr p})"
 
 /-- The formula `p` as a Lean `Prop`, as `Vc.vc_body` reads it. `k` numbered integers are
     bound around `p`. `post s ts` is the text of the postcondition on the store `s` and the
-    terms `ts`. `spec j` is the name of the contract `j`. `none` for the formulas that `vc`
-    doesn't give. -/
+    terms `ts`. `spec f` is the name of the contract of the function `f`. `none` for the
+    formulas that `vc` doesn't give. -/
 def formulaProp (post : Formula.STerm → List Formula.VTerm → Option String)
-    (spec : Nat → Option String) (k : Nat) : Formula → Option String
+    (spec : Var → Option String) (k : Nat) : Formula → Option String
   | .tt => "True"
   | .ff => "False"
   | .isTrue b => s!"({formulaBTerm b} = true)"
@@ -1015,8 +1015,8 @@ def formulaProp (post : Formula.STerm → List Formula.VTerm → Option String)
     let h ← formulaProp post spec (k + 1) h
     return s!"(∀ t{k} : {slotKindType kind}, {h} → {← formulaProp post spec (k + 1) p})"
   | .post s ts => post s ts
-  | .pre j ts s => return s!"({← spec j}.pre {formulaVTerms ts} ({formulaSTerm s}))"
-  | .postOf j ts s r s' => return s!"({← spec j}.post {formulaVTerms ts} ({formulaSTerm s}) " ++
+  | .pre f ts s => return s!"({← spec f}.pre {formulaVTerms ts} ({formulaSTerm s}))"
+  | .postOf f ts s r s' => return s!"({← spec f}.post {formulaVTerms ts} ({formulaSTerm s}) " ++
     s!"{formulaVTerm r} ({formulaSTerm s'}))"
   | .seq a b => s!"({formulaSTerm a} = {formulaSTerm b})"
   | _ => none
@@ -1095,18 +1095,18 @@ def kindsTerm (ks : List Formula.SlotKind) : String :=
   "[" ++ ", ".intercalate (ks.map slotKindExpr) ++ "]"
 
 /-- The functions `locals` defined by `let rec`, as a Lean term: for each one, its name, the
-    number of its contract, the outer names that it reads, the kinds of its parameters, and
-    the kind of its result. -/
+    outer names that it reads, the kinds of its parameters, and the kind of its result. -/
 def localsTerm (locals : List (Var × Vc.LocalFn)) : String :=
   "[" ++ ", ".intercalate (locals.map fun (ln, l) =>
-    s!"({Cert.var ln}, ⟨{l.spec}, [{", ".intercalate (l.outer.map Cert.var)}], {kindsTerm l.kinds}, {slotKindExpr l.res}⟩)") ++ "]"
+    s!"({Cert.var ln}, ⟨[{", ".intercalate (l.outer.map Cert.var)}], {kindsTerm l.kinds}, {slotKindExpr l.res}⟩)") ++ "]"
 
 /-- The Lean name of the contract of the loop `l`. -/
 def Loop.name (l : Loop) : String := s!"loop{l.ln.id}"
 
-/-- The contracts of the loops, as the elements of `lspecs`. -/
+/-- The contracts of the loops, as the elements of `lspecs`: the name of each loop with its
+    contract. -/
 def lspecsTerm (loops : List Loop) : String :=
-  ", ".intercalate (loops.map fun l => s!"{l.name}_sspec")
+  ", ".intercalate (loops.map fun l => s!"({Cert.var l.ln}, {l.name}_sspec)")
 
 /-- The definitions to unfold for the contracts on the store of the loops: `loopN_sspec`,
     `contracts`, where they are read, and the lemmas for the arguments, the result and the
@@ -1170,45 +1170,35 @@ theorem {l.name}_link :
 def loopSpecDef (contracts : String) (f : Option Var) (l : Loop) : String :=
   loopStDef contracts (match f with | some f => s!"`{f}`" | none => "a top-level expression") l
 
-/-- The functions `fs` of `Γ` that a formula calls, as a Lean term. -/
-def fsTerm (fs : List (Var × Option Nat)) : String :=
+/-- The functions `fs` of `Γ`, as a Lean term. A function that the formula calls has its
+    number of parameters, no outer names, and the kind of its result. -/
+def fsTerm (fs : List (Var × Option Vc.Callable)) : String :=
   ", ".intercalate (fs.map fun (g, o) =>
-    s!"({Cert.var g}, {match o with | some k => s!"some {k}" | none => "none"})")
+    s!"({Cert.var g}, {match o with
+      | some c => s!"some ⟨{c.arity}, [], {slotKindExpr c.res}⟩"
+      | none => "none"})")
 
 /-- Type predicates and list lengths, unfolded for `omega`. -/
 def typePreds : String :=
   "isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, " ++
     "isUInt32, isUInt64, Value.length, Value.lengthNat"
 
-/-- With global variables: the functions of `fns`, with their number of parameters if
-    `called` has them. -/
-def stFuns (st : State) (fns called : List Var) : List (Var × Option Nat) :=
-  fns.map fun g => (g, if called.contains g then (st.stSpecs.lookup g).map (·.xs.length) else none)
+/-- With global variables: the functions of `fns`, with what a call needs if `called` has
+    them: the number of parameters and the kind of the result. -/
+def stFuns (st : State) (fns called : List Var) : List (Var × Option Vc.Callable) :=
+  fns.map fun g => (g, if called.contains g then
+    (st.stSpecs.lookup g).map fun c => { arity := c.xs.length, res := c.resKind }
+    else none)
 
-/-- With global variables: the proof of `NamesOk` for `fs`. -/
-def stNamesOk (fs : List (Var × Option Nat)) : String :=
-  ", ".intercalate ((fs.map fun (_, o) =>
-    if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
-
-/-- With global variables: the kind of the result of each function of `fs`. A function that
-    the formula doesn't call gives a value. -/
-def stVals (st : State) (fs : List (Var × Option Nat)) : List Formula.SlotKind :=
-  fs.map fun (g, o) => if o.isSome then ((st.stSpecs.lookup g).map (·.resKind)).getD .val
-    else .val
-
-/-- `vals` as a Lean term. -/
-def valsTerm (vals : List Formula.SlotKind) : String :=
-  "[" ++ ", ".intercalate (vals.map slotKindExpr) ++ "]"
-
-/-- The proof of `GivesOk` for the functions `fs` and the kinds `vals`: `f_gives` for an
-    integer or a boolean result. -/
-def givesOk (fs : List (Var × Option Nat)) (vals : List Formula.SlotKind) : String :=
-  if fs.isEmpty then "(by trivial)" else
-  "(by exact ⟨" ++ ", ".intercalate (((fs.zip vals).map fun ((g, _), k) =>
-    if k == .val then "trivial" else s!"{declName g}_gives") ++ ["trivial"]) ++ "⟩)"
+/-- With global variables: the proof of `NamesOk` for `fs`. A function that the formula
+    calls gives results of its kind: `f_gives` for an integer or a boolean. -/
+def stNamesOk (fs : List (Var × Option Vc.Callable)) : String :=
+  ", ".intercalate ((fs.map fun (g, o) => match o with
+    | some c => s!"rfl, ⟨rfl, rfl, rfl, {if c.res == .val then "trivial" else s!"{declName g}_gives"}⟩"
+    | none => "rfl, trivial") ++ ["trivial"])
 
 /-- The contracts `f_spec` of the functions of `fs` that the formula calls, for `simp`. -/
-def calleeSpecs (fs : List (Var × Option Nat)) : String :=
+def calleeSpecs (fs : List (Var × Option Vc.Callable)) : String :=
   String.join (fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_spec")
 
 /-- The lemmas that match a contract with its arguments and its result, for `simp`: the
@@ -1219,16 +1209,12 @@ def contractSimps : String :=
 
 /-- What `vc` reads for the body `e` of a function or of a top-level expression. -/
 structure VcCtx where
-  /-- The loops of `e`. Their contracts come after those of the functions. -/
+  /-- The loops of `e`. -/
   loops : List Loop
   /-- The loops, as `vc` sees them. -/
   locals : List (Var × Vc.LocalFn)
-  /-- The functions with a contract, with their number of parameters if `e` calls them. -/
-  fs : List (Var × Option Nat)
-  /-- The kind of the result of each function of `fs`. -/
-  vals : List Formula.SlotKind
-  /-- The functions of `fs`, as `gen` reads them. -/
-  tfs : List (Var × Option Vc.Callable)
+  /-- The functions with a contract, with what a call needs if `e` calls them. -/
+  fs : List (Var × Option Vc.Callable)
 
 /-- The `VcCtx` of the body `e`, whose parameters are `xs`, in the formula `σ`. `fns`: the
     functions with a contract. `none` if `vc` doesn't cover `e`. -/
@@ -1236,33 +1222,30 @@ def vcCtx (st : State) (fns xs : List Var) (sp : Spec) (info : ItemInfo) (e : Ex
     (σ : List (Var × Vc.SVal)) : Option VcCtx := do
   let loops ← (cLoops (info.loops.map (·.1)) e).mapM fun (ln, x, lb) =>
     loopSt sp info e st.globals ln x lb
-  let locals := loops.zipIdx.map fun (l, k) => (l.ln,
-    { spec := fns.length + k, outer := l.ys, kinds := l.ks, res := l.res : Vc.LocalFn })
+  let locals := loops.map fun l => (l.ln,
+    { outer := l.ys, kinds := l.ks, res := l.res : Vc.LocalFn })
   let fs := stFuns st fns (freeNames xs e)
-  let vals := stVals st fs
-  let tfs := Vc.topFuns 0 fs vals
-  guard (Vc.gen locals tfs σ 0 .init e).isSome
-  return ⟨loops, locals, fs, vals, tfs⟩
+  guard (Vc.gen locals fs σ 0 .init e).isSome
+  return ⟨loops, locals, fs⟩
 
-/-- The name of the contract `j`: `f_spec` for the function `fns[j]`, then `loopN_sspec`
-    for the loops. -/
-def VcCtx.spec (c : VcCtx) (st : State) (fns : List Var) (j : Nat) : Option String :=
-  match fns[j]? with
-  | some g => do
-    let _ ← st.stSpecs.lookup g
-    return s!"{declName g}_spec"
-  | none => (c.loops[j - fns.length]?).map (s!"{·.name}_sspec")
+/-- The name of the contract of the function `f`: `f_spec` for a function of `fns`, else
+    `loopN_sspec` for a loop. -/
+def VcCtx.spec (c : VcCtx) (st : State) (fns : List Var) (f : Var) : Option String :=
+  if fns.contains f then do
+    let _ ← st.stSpecs.lookup f
+    return s!"{declName f}_spec"
+  else (c.loops.find? (·.ln == f)).map (s!"{·.name}_sspec")
 
 /-- The arguments of `Vc.vc_body` and `Vc.vc_body_unit` for the functions and the loops. -/
 def VcCtx.funArgs (c : VcCtx) : String :=
-  s!"[{fsTerm c.fs}] {valsTerm c.vals} [{lspecsTerm c.loops}] {localsTerm c.locals}"
+  s!"[{fsTerm c.fs}] [{lspecsTerm c.loops}] {localsTerm c.locals}"
 
 /-- The arguments of `Vc.vc_body` and `Vc.vc_body_unit` from the formula `f` to the proof of
     `LocalSpecsOk`. Without functions `NamesOk` is `True`. -/
 def VcCtx.proofArgs (c : VcCtx) (f : Formula) : String :=
   let namesOk := if c.fs.isEmpty then "(by trivial)" else s!"(by exact ⟨{stNamesOk c.fs}⟩)"
   s!"{formulaExpr f}
-    (by decide +kernel) rfl rfl rfl rfl {namesOk} {givesOk c.fs c.vals} {localsOk c.loops}"
+    (by decide +kernel) rfl rfl rfl rfl {namesOk} {localsOk c.loops}"
 
 /-- The lemmas for `simp` after `kernel_show`: the types, the contracts of the loops and of
     the functions, and the lemmas on the contracts. -/
@@ -1293,8 +1276,8 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let c ← vcCtx st fns xs sp fn.info inner σ
   let intRes := kinds sp.result == .int
   let f := Formula.simplify <|
-    if void then Vc.vc c.locals c.tfs σ 0 inner fun st _ => .post st []
-    else Vc.vc c.locals c.tfs σ 0 inner Vc.resultPost intRes
+    if void then Vc.vc c.locals c.fs σ 0 inner fun st _ => .post st []
+    else Vc.vc c.locals c.fs σ 0 inner Vc.resultPost intRes
 
   -- the result `r`: its names (`r`, or `r_0`, `r_1`, ... for the fields of a record), and
   -- what its type says
@@ -1393,7 +1376,7 @@ def vcTop (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : Op
   let sp := typedSpec Spec.empty [] info.params info.result
   let σ := Vc.params [] [] [] (gs.map fun g => (g.var, g.loc))
   let c ← vcCtx st fns [] sp info e σ
-  let f := Formula.simplify (Vc.vc c.locals c.tfs σ 0 e fun st _ => .post st [])
+  let f := Formula.simplify (Vc.vc c.locals c.fs σ 0 e fun st _ => .post st [])
   -- the postcondition is `True`
   let goal ← formulaProp (fun _ _ => some "True") (c.spec st fns) 0 f
   let gsArg := ", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")

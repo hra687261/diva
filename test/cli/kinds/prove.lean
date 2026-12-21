@@ -40,9 +40,9 @@ theorem pick₃_body : pick₃_fn.BodyOk .none [pick₃_fn] := by
   subst hva0 hva1 hva2
   apply Vc.vc_body [⟨1, "x"⟩, ⟨2, "y"⟩] [] [⟨0, "b"⟩] []
     (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ (r₄ = x₁))
-    [(⟨3, "pick"⟩, none)] [.val] [] [] true
+    [(⟨3, "pick"⟩, none)] [] [] true
     (.forall_ .int (.and (.imp (.isTrue (.var ⟨0, "b"⟩)) (.eq (.tmp 0) (.var ⟨1, "x"⟩))) (.imp (.not (.isTrue (.var ⟨0, "b"⟩))) (.eq (.tmp 0) (.var ⟨2, "y"⟩)))) (.post .init [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₄, hres, h⟩ => .intro b₀ (.intro x₁ (.intro y₂ (.intro r₄ (⟨rfl, rfl, rfl, hres, h⟩)))))
   kernel_show ((∀ t0 : Int, (((b₀ = true) → (t0 = x₁)) ∧ ((¬ (b₀ = true)) → (t0 = y₂))) → (∃ (r₄ : Int), (Value.int t0) = .int r₄ ∧ (r₄ = x₁))))
   all_goals cases b₀
@@ -87,9 +87,9 @@ theorem negate₆_body : negate₆_fn.BodyOk .none [negate₆_fn, pick₃_fn] :=
   subst hva
   apply Vc.vc_body [] [] [⟨5, "b"⟩] []
     (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Bool), r₇_v = .bool r₇ ∧ ((r₇ = true) ↔ (¬ (b₅ = true))))
-    [(⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [.val, .val] [] [] false
+    [(⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [] [] false
     (.and (.imp (.not (.isTrue (.var ⟨5, "b"⟩))) (.post .init [(.bool (.lit true))])) (.imp (.not (.not (.isTrue (.var ⟨5, "b"⟩)))) (.post .init [(.bool (.lit false))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₇, hres, h⟩ => .intro b₅ (.intro r₇ (⟨rfl, hres, h⟩)))
   kernel_show ((((¬ (b₅ = true)) → (∃ (r₇ : Bool), (Value.bool true) = .bool r₇ ∧ ((r₇ = true) ↔ (¬ (b₅ = true))))) ∧ ((¬ (¬ (b₅ = true))) → (∃ (r₇ : Bool), (Value.bool false) = .bool r₇ ∧ ((r₇ = true) ↔ (¬ (b₅ = true)))))))
   all_goals cases b₅
@@ -134,9 +134,9 @@ theorem is_empty₁₁_body : is_empty₁₁_fn.BodyOk .none [is_empty₁₁_fn,
   subst va
   apply Vc.vc_body [] [⟨8, "l"⟩] [] []
     (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Bool), r₁₂_v = .bool r₁₂ ∧ ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0)))
-    [(⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [.val, .val, .val] [] [] false
+    [(⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [] [] false
     (.and (.isList (.var ⟨8, "l"⟩)) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.veq (.var ⟨8, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.veq (.var ⟨8, "l"⟩) .nil) (.post .init [(.bool (.lit true))])) (.imp (.not (.veq (.var ⟨8, "l"⟩) .nil)) (.post .init [(.bool (.lit false))]))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₂, hres, h⟩ => .intro l₈ (.intro r₁₂ (⟨rfl, hl, hres, h⟩)))
   kernel_show (((Value.isProperList l₈ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₈ = Value.nil)) → (l₈ = (Value.cons t0 t1))) → (((l₈ = Value.nil) → (∃ (r₁₂ : Bool), (Value.bool true) = .bool r₁₂ ∧ ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0)))) ∧ ((¬ (l₈ = Value.nil)) → (∃ (r₁₂ : Bool), (Value.bool false) = .bool r₁₂ ∧ ((r₁₂ = true) ↔ ((Diva.Value.length l₈) = 0)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
@@ -180,9 +180,9 @@ theorem at_least_two₁₈_body : at_least_two₁₈_fn.BodyOk .none [at_least_t
   subst va
   apply Vc.vc_body [] [⟨13, "l"⟩] [] []
     (fun (r₁₉_v : Value) (μ' : Store) => ∃ (r₁₉ : Int), r₁₉_v = .int r₁₉ ∧ (r₁₉ = 2))
-    [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [.val, .val, .val, .val] [] [] true
+    [(⟨18, "at_least_two"⟩, none), (⟨11, "is_empty"⟩, none), (⟨6, "negate"⟩, none), (⟨3, "pick"⟩, none)] [] [] true
     (.and (.isList (.var ⟨13, "l"⟩)) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.veq (.var ⟨13, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.isList (.tmp 1))) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.imp (.not (.veq (.tmp 1) .nil)) (.veq (.tmp 1) (.cons (.tmp 2) (.tmp 3))))) (.forall_ .int (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.and (.imp (.veq (.tmp 1) .nil) (.eq (.tmp 4) (.lit 1))) (.imp (.not (.veq (.tmp 1) .nil)) (.eq (.tmp 4) (.lit 2))))) (.forall_ .int (.and (.imp (.veq (.var ⟨13, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨13, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.post .init [(.int (.tmp 5))])))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₉, hres, h⟩ => .intro l₁₃ (.intro r₁₉ (⟨rfl, hl, hres, h⟩)))
   kernel_show (((Value.isProperList l₁₃ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₁₃ = Value.nil)) → (l₁₃ = (Value.cons t0 t1))) → (((¬ (l₁₃ = Value.nil)) → (Value.isProperList t1 = true)) ∧ (∀ t2 : Value, True → (∀ t3 : Value, ((¬ (l₁₃ = Value.nil)) → ((¬ (t1 = Value.nil)) → (t1 = (Value.cons t2 t3)))) → (∀ t4 : Int, ((¬ (l₁₃ = Value.nil)) → (((t1 = Value.nil) → (t4 = (1 : Int))) ∧ ((¬ (t1 = Value.nil)) → (t4 = (2 : Int))))) → (∀ t5 : Int, (((l₁₃ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₁₃ = Value.nil)) → (t5 = t4))) → (∃ (r₁₉ : Int), (Value.int t5) = .int r₁₉ ∧ (r₁₉ = 2)))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -197,9 +197,9 @@ theorem at_least_two₁₈_correct : at_least_two₁₈_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [at_least_two₁₈_fn, is_empty₁₁_fn, negate₆_fn, pick₃_fn] (.binop .add (.binop .add (.app (.app (.app (.var ⟨3, "pick"⟩) (.app (.var ⟨6, "negate"⟩) (.bool false))) (.int 1)) (.int 2)) (.app (.var ⟨18, "at_least_two"⟩) (.cons (.int 3) (.cons (.int 4) .nil)))) (.ite (.app (.var ⟨11, "is_empty"⟩) .nil) (.int 1) (.int 0))) (fun _ _ => True) [(⟨18, "at_least_two"⟩, at_least_two₁₈_fn.clos), (⟨11, "is_empty"⟩, is_empty₁₁_fn.clos), (⟨6, "negate"⟩, negate₆_fn.clos), (⟨3, "pick"⟩, pick₃_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨18, "at_least_two"⟩, some 1), (⟨11, "is_empty"⟩, some 1), (⟨6, "negate"⟩, some 1), (⟨3, "pick"⟩, some 3)] [.int, .bool, .bool, .int] [] []
-    (.and (.pre 2 [(.bool (.lit false))] .init) (.forall_ .bool .tt (.forall_ .store (.postOf 2 [(.bool (.lit false))] .init (.bool (.tmp 0)) (.tmp 1)) (.and (.pre 3 [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 3 [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.and (.pre 0 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))] (.tmp 3)) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))] (.tmp 3) (.int (.tmp 4)) (.tmp 5)) (.and (.pre 1 [.nil] (.tmp 5)) (.forall_ .bool .tt (.forall_ .store (.postOf 1 [.nil] (.tmp 5) (.bool (.tmp 6)) (.tmp 7)) (.forall_ .int (.and (.imp (.isTrue (.tmp 6)) (.eq (.tmp 8) (.lit 1))) (.imp (.not (.isTrue (.tmp 6))) (.eq (.tmp 8) (.lit 0)))) (.post (.tmp 7) []))))))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨at_least_two₁₈_gives, is_empty₁₁_gives, negate₆_gives, pick₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨18, "at_least_two"⟩, some ⟨1, [], .int⟩), (⟨11, "is_empty"⟩, some ⟨1, [], .bool⟩), (⟨6, "negate"⟩, some ⟨1, [], .bool⟩), (⟨3, "pick"⟩, some ⟨3, [], .int⟩)] [] []
+    (.and (.pre ⟨6, "negate"⟩ [(.bool (.lit false))] .init) (.forall_ .bool .tt (.forall_ .store (.postOf ⟨6, "negate"⟩ [(.bool (.lit false))] .init (.bool (.tmp 0)) (.tmp 1)) (.and (.pre ⟨3, "pick"⟩ [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨3, "pick"⟩ [(.bool (.tmp 0)), (.int (.lit 1)), (.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.and (.pre ⟨18, "at_least_two"⟩ [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))] (.tmp 3)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨18, "at_least_two"⟩ [(.cons (.int (.lit 3)) (.cons (.int (.lit 4)) .nil))] (.tmp 3) (.int (.tmp 4)) (.tmp 5)) (.and (.pre ⟨11, "is_empty"⟩ [.nil] (.tmp 5)) (.forall_ .bool .tt (.forall_ .store (.postOf ⟨11, "is_empty"⟩ [.nil] (.tmp 5) (.bool (.tmp 6)) (.tmp 7)) (.forall_ .int (.and (.imp (.isTrue (.tmp 6)) (.eq (.tmp 8) (.lit 1))) (.imp (.not (.isTrue (.tmp 6))) (.eq (.tmp 8) (.lit 0)))) (.post (.tmp 7) []))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, at_least_two₁₈_gives⟩, rfl, ⟨rfl, rfl, rfl, is_empty₁₁_gives⟩, rfl, ⟨rfl, rfl, rfl, negate₆_gives⟩, rfl, ⟨rfl, rfl, rfl, pick₃_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((negate₆_spec.pre [(Value.bool false)] (μ)) ∧ (∀ t0 : Bool, True → (∀ t1 : Store, (negate₆_spec.post [(Value.bool false)] (μ) (Value.bool t0) (t1)) → ((pick₃_spec.pre [(Value.bool t0), (Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (pick₃_spec.post [(Value.bool t0), (Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → ((at_least_two₁₈_spec.pre [(Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (at_least_two₁₈_spec.post [(Value.cons (Value.int (3 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))] (t3) (Value.int t4) (t5)) → ((is_empty₁₁_spec.pre [Value.nil] (t5)) ∧ (∀ t6 : Bool, True → (∀ t7 : Store, (is_empty₁₁_spec.post [Value.nil] (t5) (Value.bool t6) (t7)) → (∀ t8 : Int, (((t6 = true) → (t8 = (1 : Int))) ∧ ((¬ (t6 = true)) → (t8 = (0 : Int)))) → True)))))))))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, at_least_two₁₈_spec, is_empty₁₁_spec, negate₆_spec, pick₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

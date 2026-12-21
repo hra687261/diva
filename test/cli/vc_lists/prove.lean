@@ -39,9 +39,9 @@ theorem three₁_body : three₁_fn.BodyOk .none [three₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (r₂_v : Value) (μ' : Store) => ∃ (r₂ : Int), r₂_v = .int r₂ ∧ (r₂ = 3))
-    [(⟨1, "three"⟩, none)] [.val] [] [] true
+    [(⟨1, "three"⟩, none)] [] [] true
     (.post .init [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂, hres, h⟩ => .intro x₀ (.intro r₂ (⟨rfl, hres, h⟩)))
   kernel_show ((∃ (r₂ : Int), (Value.int (Value.length (Value.cons (Value.int x₀) (Value.cons (Value.int (x₀ + (1 : Int))) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .int r₂ ∧ (r₂ = 3)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -85,9 +85,9 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
   subst hva
   apply Vc.vc_body [⟨3, "x"⟩] [] [] []
     (fun (r₆_v : Value) (μ' : Store) => ∃ (r₆ : Int), r₆_v = .int r₆ ∧ (r₆ = (x₃ + 3)))
-    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [.val, .val] [] [] true
+    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [] [] true
     (.post .init [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₆, hres, h⟩ => .intro x₃ (.intro r₆ (⟨rfl, hres, h⟩)))
   kernel_show ((∃ (r₆ : Int), (Value.int ((Value.length (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int x₃) (Value.cons (Value.int x₃) Value.nil)))) + x₃)) = .int r₆ ∧ (r₆ = (x₃ + 3))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -102,9 +102,9 @@ theorem more₅_correct : more₅_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [more₅_fn, three₁_fn] (.binop .add (.app (.var ⟨1, "three"⟩) (.int 5)) (.app (.var ⟨5, "more"⟩) (.int 2))) (fun _ _ => True) [(⟨5, "more"⟩, more₅_fn.clos), (⟨1, "three"⟩, three₁_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [.int, .int] [] []
-    (.and (.pre 1 [(.int (.lit 5))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 1 [(.int (.lit 5))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre 0 [(.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [])))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_gives, three₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨5, "more"⟩, some ⟨1, [], .int⟩), (⟨1, "three"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨1, "three"⟩ [(.int (.lit 5))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨1, "three"⟩ [(.int (.lit 5))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨5, "more"⟩ [(.int (.lit 2))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨5, "more"⟩ [(.int (.lit 2))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, more₅_gives⟩, rfl, ⟨rfl, rfl, rfl, three₁_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((three₁_spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (three₁_spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → ((more₅_spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (more₅_spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, more₅_spec, three₁_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

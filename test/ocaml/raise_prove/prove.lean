@@ -39,9 +39,9 @@ theorem next₃_body : next₃_fn.BodyOk .none [next₃_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "x"⟩] [] [] []
     (fun (result₄_v : Value) (μ' : Store) => ∃ (result₄ : Int), result₄_v = .int result₄ ∧ ((-4611686018427387904) ≤ result₄) ∧ (result₄ ≤ 4611686018427387903) ∧ (result₄ = (x₀ + 1)))
-    [(⟨3, "next"⟩, none)] [.val] [] [] true
+    [(⟨3, "next"⟩, none)] [] [] true
     (.and (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.forall_ .int (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1)))) (.and (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.post .init [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₄, hres, h⟩ => .intro x₀ (.intro result₄ (⟨rfl, hres, h⟩)))
   kernel_show (((¬ (x₀ < (0 : Int))) ∧ (∀ t0 : Int, ((¬ (x₀ < (0 : Int))) → (t0 = (x₀ + (1 : Int)))) → (((¬ (x₀ < (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∃ (result₄ : Int), (Value.int t0) = .int result₄ ∧ ((-4611686018427387904) ≤ result₄) ∧ (result₄ ≤ 4611686018427387903) ∧ (result₄ = (x₀ + 1)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -85,9 +85,9 @@ theorem guarded₉_body : guarded₉_fn.BodyOk .none [guarded₉_fn, next₃_fn]
   subst hva
   apply Vc.vc_body [⟨5, "x"⟩] [] [] []
     (fun (result₁₀_v : Value) (μ' : Store) => ∃ (result₁₀ : Int), result₁₀_v = .int result₁₀ ∧ ((-4611686018427387904) ≤ result₁₀) ∧ (result₁₀ ≤ 4611686018427387903) ∧ (result₁₀ = (x₅ + 1)))
-    [(⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [.val, .val] [] [] true
+    [(⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₀, hres, h⟩ => .intro x₅ (.intro result₁₀ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₅ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result₁₀ : Int), (Value.int t0) = .int result₁₀ ∧ ((-4611686018427387904) ≤ result₁₀) ∧ (result₁₀ ≤ 4611686018427387903) ∧ (result₁₀ = (x₅ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -131,9 +131,9 @@ theorem wrong₁₃_body : wrong₁₃_fn.BodyOk .none [wrong₁₃_fn, guarded�
   subst hva
   apply Vc.vc_body [⟨11, "x"⟩] [] [] []
     (fun (result₁₄_v : Value) (μ' : Store) => ∃ (result₁₄ : Int), result₁₄_v = .int result₁₄ ∧ ((-4611686018427387904) ≤ result₁₄) ∧ (result₁₄ ≤ 4611686018427387903) ∧ (result₁₄ = x₁₁))
-    [(⟨13, "wrong"⟩, none), (⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [.val, .val, .val] [] [] true
+    [(⟨13, "wrong"⟩, none), (⟨9, "guarded"⟩, none), (⟨3, "next"⟩, none)] [] [] true
     (.and (.not (.lt (.var ⟨11, "x"⟩) (.lit 0))) (.post .init [(.int (.var ⟨11, "x"⟩))]))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result₁₄, hres, h⟩ => .intro x₁₁ (.intro result₁₄ (⟨rfl, hres, h⟩)))
   kernel_show (((¬ (x₁₁ < (0 : Int))) ∧ (∃ (result₁₄ : Int), (Value.int x₁₁) = .int result₁₄ ∧ ((-4611686018427387904) ≤ result₁₄) ∧ (result₁₄ ≤ 4611686018427387903) ∧ (result₁₄ = x₁₁))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢

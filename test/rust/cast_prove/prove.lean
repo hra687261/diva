@@ -39,9 +39,9 @@ theorem to_i8₂_body : to_i8₂_fn.BodyOk .none [to_i8₂_fn] := by
   subst hva
   apply Vc.vc_body [⟨0, "a"⟩] [] [] []
     (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256)))
-    [(⟨2, "to_i8"⟩, none)] [.val] [] [] true
+    [(⟨2, "to_i8"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.mod (.add (.mod (.var ⟨0, "a"⟩) (.lit 256)) (.lit 256)) (.lit 256))) (.forall_ .int (.and (.imp (.le (.tmp 0) (.lit 127)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.le (.tmp 0) (.lit 127))) (.eq (.tmp 1) (.sub (.tmp 0) (.lit 256))))) (.post .init [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨«%result₃», hres, h⟩ => .intro a₀ (.intro «%result₃» (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (Int.tmod ((Int.tmod a₀ (256 : Int)) + (256 : Int)) (256 : Int))) → (∀ t1 : Int, (((t0 ≤ (127 : Int)) → (t1 = t0)) ∧ ((¬ (t0 ≤ (127 : Int))) → (t1 = (t0 - (256 : Int))))) → (∃ («%result₃» : Int), (Value.int t1) = .int «%result₃» ∧ (isSInt8 «%result₃») ∧ («%result₃» = (a₀ - 256))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
@@ -56,9 +56,9 @@ theorem to_i8₂_correct : to_i8₂_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [to_i8₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .sub (.int 0) (.app (.var ⟨2, "to_i8"⟩) (.int 200))) (.letin ⟨4, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨2, "to_i8"⟩, to_i8₂_fn.clos)] μ := by
-  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "to_i8"⟩, some 1)] [.int] [] []
-    (.and (.pre 0 [(.int (.lit 200))] .init) (.forall_ .int .tt (.forall_ .store (.postOf 0 [(.int (.lit 200))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.sub (.lit 0) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.post (.tmp 1) []))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨to_i8₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  apply Vc.vc_body_unit [] [] [] [] (fun _ => True) [(⟨2, "to_i8"⟩, some ⟨1, [], .int⟩)] [] []
+    (.and (.pre ⟨2, "to_i8"⟩ [(.int (.lit 200))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "to_i8"⟩ [(.int (.lit 200))] .init (.int (.tmp 0)) (.tmp 1)) (.forall_ .int (.eq (.tmp 2) (.sub (.lit 0) (.tmp 0))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.post (.tmp 1) []))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, to_i8₂_gives⟩, trivial⟩) trivial (fun _ _ _ => trivial)
   kernel_show ((to_i8₂_spec.pre [(Value.int (200 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (to_i8₂_spec.post [(Value.int (200 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = ((0 : Int) - t0)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ True)))))
   try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, to_i8₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega

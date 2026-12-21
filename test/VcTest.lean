@@ -57,22 +57,22 @@ example (k : Int) : (vc [] [] σx 0 twoIfs any).denote { ints := fun _ => k } =
       ∀ b : Int, b = a →
         True ∧ ∀ c : Int, ((b < 5 → c = b) ∧ (¬ b < 5 → c = 5)) → True) := rfl
 
--- `f (x + 1)`, where `f` is the function `0` of `Γ`, with one parameter: the precondition
--- `pre 0` of `f` on `x + 1` and the store `μ`. Then the result `r` and the store `μ'` after
--- the call, with the postcondition `postOf 0` of `f`. The postcondition `post` of the body
--- holds on `μ'` and `r`.
+-- `f (x + 1)`, where `f` is a function of `Γ` with one parameter: the precondition `pre f`
+-- of `f` on `x + 1` and the store `μ`. Then the result `r` and the store `μ'` after the call,
+-- with the postcondition `postOf f` of `f`. The postcondition `post` of the body holds on
+-- `μ'` and `r`.
 def callF : Expr := .app (.var vf) (.binop .add (.var vx) (.int 1))
 
 example (k : Int) (μ : Store) (Q : Store → List Value → Prop)
-    (Pre : Nat → List Value → Store → Prop)
-    (Post : Nat → List Value → Store → Value → Store → Prop) :
-    (vc [] [(vf, some { arity := 1, spec := 0 })] σx 0 callF resultPost).denote
+    (Pre : Var → List Value → Store → Prop)
+    (Post : Var → List Value → Store → Value → Store → Prop) :
+    (vc [] [(vf, some { arity := 1 })] σx 0 callF resultPost).denote
       { ints := fun _ => k, post := Q, pre := Pre, postOf := Post, store := μ } =
-    (True ∧ Pre 0 [.int (k + 1)] μ ∧ ∀ r : Int, True → ∀ μ' : Store,
-      Post 0 [.int (k + 1)] μ (.int r) μ' → Q μ' [.int r]) := rfl
+    (True ∧ Pre vf [.int (k + 1)] μ ∧ ∀ r : Int, True → ∀ μ' : Store,
+      Post vf [.int (k + 1)] μ (.int r) μ' → Q μ' [.int r]) := rfl
 
 -- A name defined by `let` as a function isn't covered: the call must name `f`.
-example : vc [] [(vf, some { arity := 1, spec := 0 })] σx 0
+example : vc [] [(vf, some { arity := 1 })] σx 0
     (.letin vy (.var vf) (.app (.var vy) (.var vx))) resultPost = .ff := rfl
 
 -- `length (x :: [])`: the list is a term of the formula, and its length is `len` of that
@@ -120,7 +120,7 @@ example (S : Contracts) (k : Int) (μ : Store) :
     wp S [] letAssert (fun c _ => c.value = .unit) [(vx, .int k)] μ := by
   refine vc_sound (locals := []) (Γ := []) (fs := []) (σ := σx) (n := 0) (Q := isUnit)
     (int := false)
-    (ρF := { ints := fun _ => k, store := μ }) ?_ trivial (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
+    (ρF := { ints := fun _ => k, store := μ }) ?_ ⟨fun _ => rfl, fun h => by simp at h⟩ (fun _ _ h => by simp at h) rfl ?_ ?_ rfl ?_
   · show True ∧ ∀ n : Int, n = k + 1 → True ∧ k < n ∧ True
     refine ⟨trivial, fun n hn => ⟨trivial, ?_, trivial⟩⟩
     omega
