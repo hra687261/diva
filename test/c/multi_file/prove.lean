@@ -83,9 +83,9 @@ theorem top1_wp :
   apply Vc.vc_body_unit_st [] [] [] [(⟨0, "count"⟩, 0)] (fun _ => True) [(⟨8, "tick"⟩, some 1), (⟨3, "next"⟩, some 1)] [] []
     (.and (.appS 1 [.init] [.unit]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [.unit, (.tmp 0)]) (.and (.ok (.tmp 1) (.deref (.ref 0))) (.forallVal (.gives (.tmp 1) (.deref (.ref 0)) (.tmp 2)) (.and (.appS 3 [(.tmp 1)] [(.tmp 2)]) (.forallVal .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 4)] [(.tmp 2), (.tmp 3)]) (.appS 0 [(.tmp 4)] [])))))))))
     (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((∃ (count₀ : Int), μ[0]? = some [.int count₀] ∧ Value.unit = .unit ∧ (isSInt32 count₀) ∧ ((0 ≤ count₀) ∧ (count₀ < 100))) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (∃ (count₀ : Int), t1[0]? = some [.int count₀] ∧ Value.unit = .unit ∧ (isSInt32 count₀) ∧ ((1 ≤ count₀) ∧ (count₀ ≤ 100))) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((∃ (x₁ : Int) (count₀ : Int), t1[0]? = some [.int count₀] ∧ t2 = .int x₁ ∧ (isSInt32 count₀) ∧ (isSInt32 x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 1000))) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (∃ (x₁ : Int) (result₄ : Int) (count₀ : Int), t4[0]? = some [.int count₀] ∧ t4[0]? = t1[0]? ∧ t2 = .int x₁ ∧ t3 = .int result₄ ∧ (isSInt32 count₀) ∧ (isSInt32 result₄) ∧ (result₄ = (x₁ + 1))) → True))))))))
+  kernel_show ((tick₈_fn.spec.pre [Value.unit] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (tick₈_fn.spec.post [Value.unit] (μ) t0 (t1)) → ((Outcome.isOk (derefV t1 (Value.ref 0)) = true) ∧ (∀ t2 : Value, ((derefV t1 (Value.ref 0)) = .ok t2) → ((next₃_fn.spec.pre [t2] (t1)) ∧ (∀ t3 : Value, True → (∀ t4 : Store, (next₃_fn.spec.post [t2] (t1) t3 (t4)) → True))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, tick₈_fn, next₃_fn]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (tick ()) in (next !count))` runs without error. -/

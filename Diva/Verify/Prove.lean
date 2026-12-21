@@ -1389,9 +1389,13 @@ def stNamesOk (fs : List (Var × Option Nat)) : String :=
   ", ".intercalate ((fs.map fun (_, o) =>
     if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
 
+/-- The definitions `f_fn` of the functions of `fs` that the formula calls, for `simp`. -/
+def calleeFns (fs : List (Var × Option Nat)) : String :=
+  String.join (fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_fn")
+
 /-- The predicate `j + 1` of `spreds` on the stores `ss` and the values `vs`: the precondition
     (`j` even) or the postcondition (`j` odd) of the function `fns[j / 2]`, then of the loops
-    `loops`. -/
+    `loops`. The contract of a function is `f_fn.spec` itself. -/
 def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm)
     (vs : List Formula.VTerm) (loops : List LoopInt := []) : Option String := do
   if fns.length ≤ j / 2 then
@@ -1400,14 +1404,16 @@ def calleeSpred (st : State) (fns : List Var) (j : Nat) (ss : List Formula.STerm
     let ss := " ".intercalate (ss.map fun s => s!"({formulaSTerm s})")
     return s!"({l.name}_sspec.{if j % 2 == 0 then "pre" else "post"} {ss} {vs})"
   let g ← fns[j / 2]?
-  let c ← st.stSpecs.lookup g
+  let _ ← st.stSpecs.lookup g
+  let args (vs : List Formula.VTerm) := "[" ++ ", ".intercalate (vs.map formulaVTerm) ++ "]"
+  let spec := s!"{declName g}_fn.spec"
   if j % 2 == 0 then
     let [μ] := ss | none
-    some s!"({c.printPre st.globals (vs.map .term) (.term μ)})"
+    some s!"({spec}.pre {args vs} ({formulaSTerm μ}))"
   else
     let [μ, μ'] := ss | none
-    let res := vs.getLast?.getD .unit
-    some s!"({c.printPost st.globals (vs.dropLast.map .term) (.term μ) (.term res) (.term μ')})"
+    let res := formulaVTerm (vs.getLast?.getD .unit)
+    some s!"({spec}.post {args vs.dropLast} ({formulaSTerm μ}) {res} ({formulaSTerm μ'}))"
 
 /-- The proof of `f_body` by `Vc.vc_body`, for a function on integers. `fns`: the functions
     with a contract. Also gives the definitions that the proof needs before the theorem (the
@@ -1560,7 +1566,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
       if gs.isEmpty then s!" (by exact ⟨{specsOk}⟩)" else ""} {localsOk loops}
     {if void || recordRes then "(fun _ _" else "(fun r _"} {hPost} => {hK})
   kernel_show ({lets}{goal}){cases}
-  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}] at {" ".intercalate ("hpre" :: hrs)} ⊢
+  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}{if gs.isEmpty then "" else calleeFns fs}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
 /-- The proof of `topi_wp` by `Vc.vc_top`, the definitions that it needs before the theorem
@@ -1641,7 +1647,7 @@ def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : 
     (by decide +kernel) rfl rfl rfl rfl {namesOk} {localsOk loops} (fun _ _ _ => trivial)
   kernel_show {goal}
   subst hμ
-  try simp only [{typePreds}{loopStSimps st.contracts loops}]
+  try simp only [{typePreds}{loopStSimps st.contracts loops}{calleeFns fs}]
   all_goals split_omega", [])
 
 /-- The theorem `f_body` of `fn`. Its calls assume the contracts of the groups `gs`, the
@@ -1676,7 +1682,6 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
   let xs := x :: rest
   let typed := typedSpec sp xs info.params info.result
   let b : Binding := if fn.recursive then .recFn f x body else .val f (.lam x body)
-  let kinds := typed.kindOf
   let parts := (none, Thm.safe f) :: typed.ensures.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
   let mut checks : Array Check := #[]
