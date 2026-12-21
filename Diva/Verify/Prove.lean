@@ -1715,9 +1715,10 @@ theorem {(Thm.correct fn.f).text} : {fn.n}_fn.Meets :=
 
 /-- When Lean can't prove `f_body` for the function `fn`: theorems that check its contract
     part by part, with `RecFun.BodyOkPost`. `f_safe` checks the body with no `ensures`,
-    and `f_ensuresi` with only the `i`-th `ensures`. `gs`: as in `bodyTheorem`. -/
+    and `f_ensuresi` with only the `i`-th `ensures`. `gs`: as in `bodyTheorem`. Also gives the
+    functions whose `f_link` the proofs use. -/
 def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
-    Except String (String × List Check) := do
+    Except String (String × List Check × List Var) := do
   let (f, x, body, sp, info) := (fn.f, fn.x, fn.body, fn.sp, fn.info)
   let (rest, inner) := splitLams body
   let xs := x :: rest
@@ -1727,6 +1728,7 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
   let parts := (none, Thm.safe f) :: typed.ensures.zipIdx.map fun (c, i) => (some c, Thm.ensures f (i + 1))
   let mut texts : Array String := #[]
   let mut checks : Array Check := #[]
+  let mut callees : List Var := []
   for (c, thm) in parts do
     let sp' := { sp with ensures := c.toList }
     -- no type terms for the result: `sp'` has only the `ensures` `c`
@@ -1740,11 +1742,22 @@ def clauseChecks (st : State) (fn : Fn) (gs : List (List Var)) :
       | some _ => (thm.text ++ "_loops", [thm.text ++ "_loops", "wpFun", "Expr.isLam", "splitLams"])
       | none => (st.contracts, st.loopSimps)
     texts := texts ++ loops.toArray
-    texts := texts.push s!"theorem {thm.text} : {fn.n}_fn.BodyOkPost {contracts} {gamma gs.flatten} ({spec} : FunSpec).post := by
+    -- the proof by `vc` of `fn` with the contract `sp'`. The result keeps its kind. The
+    -- contracts of its loops go in the namespace `thm`, so each part has its own.
+    let resKinds := typed.kinds.filter (·.1 == sp.result)
+    let fn' := { fn with sp := { sp' with kinds := resKinds ++ sp'.kinds },
+                         info := { info with result := none } }
+    let stmt := s!"theorem {thm.text} : {fn.n}_fn.BodyOkPost {contracts} {gamma gs.flatten} ({spec} : FunSpec).post := by"
+    match vcProof { st with contracts } fn' gs.flatten with
+    | some (defs, proof, cs) =>
+      texts := texts.push s!"namespace {thm.text}\n\n{defs}end {thm.text}\n\nopen {thm.text} in\n{stmt}\n{proof}\n"
+      callees := callees ++ cs
+    | none =>
+      texts := texts.push s!"{stmt}
 {defaultProof xs (simpsOf st.defs loopSimps) kinds loops.isSome (st.globals.map (·.var))}
 "
     checks := checks.push { thm, fn := f, clause := c }
-  return ("\n".intercalate texts.toList, checks.toList)
+  return ("\n".intercalate texts.toList, checks.toList, callees.eraseDups)
 
 /-- The text for the top-level expression `e`, the `i`-th one: `topi_wp` and
     `topi_safe`. `e` runs in the environment `env`, and can call the functions with a
@@ -1848,9 +1861,11 @@ def withTheorems (proofs : List (Var × String)) (diagnose : List Var) (st : Sta
                      thms := st.thms ++ thms.toArray, specsDone := needed ++ st.specsDone }
   for fn in fns do
     if diagnose.contains fn.f then
-      let (text, cs) ← clauseChecks st fn gs
-      st := { st with out := st.out.push text, checks := st.checks ++ cs.toArray,
-                      thms := st.thms ++ (cs.map (·.thm)).toArray }
+      let (text, cs, callees) ← clauseChecks st fn gs
+      let needed := callees.filter (!st.specsDone.contains ·)
+      let specs := needed.filterMap fun g => (st.ints.lookup g).map (intSpecDef g)
+      st := { st with out := (st.out ++ specs.toArray).push text, checks := st.checks ++ cs.toArray,
+                      thms := st.thms ++ (cs.map (·.thm)).toArray, specsDone := needed ++ st.specsDone }
   return st
 
 /-- The Lean definition of `b`, in the environment `before`. Gives its value as a Lean term,
