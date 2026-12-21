@@ -166,21 +166,21 @@ where
  d := t20✝
 prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -9223372036854775808 ≤ c ≤ 9223372036854775807
-  3 ≤ b ≤ 9223372036854775807
-  101 ≤ a ≤ 9223372036854775807
+  3 ≤ c ≤ 9223372036854775807
+  -9223372036854775808 ≤ b ≤ 100
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := t14✝
- b := t15✝
- c := t17✝
+ a := x✝
+ b := t14✝
+ c := t15✝
 prove.lean:144:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -9223372036854775808 ≤ c ≤ 9223372036854775807
-  3 ≤ b ≤ 9223372036854775807
-  -9223372036854775808 ≤ a ≤ 100
+  3 ≤ c ≤ 9223372036854775807
+  101 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := t14✝
- b := t15✝
- c := t17✝
+ a := x✝
+ b := t14✝
+ c := t15✝
 [exit 1]
 

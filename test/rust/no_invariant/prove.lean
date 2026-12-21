@@ -59,7 +59,7 @@ theorem loop3_link :
   refine Vc.ofContract_link rfl (fun E os h => by
     match os, h with
     | [o0], ⟨ho0, _⟩ =>
-      simp only [ho0, List.map, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
+      simp only [ho0, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
       rfl
     | [], h | _ :: _ :: _, h =>
       exact absurd (Vc.Lookups.length h) (by simp)) (fun _ vs _ h => ?_) ?_
@@ -128,7 +128,7 @@ theorem loop12_link :
   refine Vc.ofContract_link rfl (fun E os h => by
     match os, h with
     | [o0], ⟨ho0, _⟩ =>
-      simp only [ho0, List.map, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
+      simp only [ho0, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
       rfl
     | [], h | _ :: _ :: _, h =>
       exact absurd (Vc.Lookups.length h) (by simp)) (fun _ vs _ h => ?_) ?_

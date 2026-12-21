@@ -1124,7 +1124,7 @@ def loopStDef (contracts owner : String) (l : Loop) : String :=
   let env := if l.ys.isEmpty then "fun _ _ _ => rfl" else s!"fun E os h => by
     match os, h with
     | [{", ".intercalate os}], ⟨{", ".intercalate (hos ++ ["_"])}⟩ =>
-      simp only [{", ".intercalate hos}, List.map, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
+      simp only [{", ".intercalate hos}, List.zip, List.zipWith, List.lookup, Var.mk_beq_mk]
       rfl
     | {" | ".intercalate ((otherLengths l.ys.length).splitOn " | " |>.map (· ++ ", h"))} =>
       exact absurd (Vc.Lookups.length h) (by simp)"
