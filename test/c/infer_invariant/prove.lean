@@ -32,6 +32,12 @@ def count₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) (result₉ : Int), arg0 = .int n₀ ∧ res = .int result₉ ∧ (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
       | _, _, _, _ => False }
 
+/-- The result of `count` is an integer. -/
+theorem count₈_gives : count₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [count₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The contract on integers and records of a loop of `count`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
 def loop4_ispec : Vc.IntSpec where
@@ -110,40 +116,15 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
 theorem count₈_correct : count₈_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [count₈_fn]) (.cons .nil count₈_body) (by simp)
 
-/-- The contract of `count` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def count₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int n₀, .int result₉] => (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000))
-    | _ => False
-
-/-- `count₈_ispec` says what the contract of `count` says. -/
-theorem count₈_link : count₈_ispec.Link count₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [count₈_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [count₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(count 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [count₈_fn] (.app (.var ⟨8, "count"⟩) (.int 3)) (fun _ _ => True) [(⟨8, "count"⟩, count₈_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨8, "count"⟩, some 1)] [some count₈_ispec]
-    (.app 1 [(.int (.lit 3))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₈_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "count"⟩, some 1)] [.int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨count₈_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((count₈_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (count₈_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(count 3)` runs without error. -/

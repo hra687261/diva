@@ -31,66 +31,66 @@ $ diva rust prove --check -o prove.lean spec.rs
 wrote prove.lean
 `count` may fail, or break a `requires` or a loop invariant
 `sum2` may fail, or break a `requires` or a loop invariant
-prove.lean:62:12: error: omega could not prove the goal:
+prove.lean:43:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
  a := n₁
-prove.lean:62:12: error: omega could not prove the goal:
+prove.lean:43:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   1 ≤ a ≤ 2147483647
 where
  a := n₁
-prove.lean:96:12: error: omega could not prove the goal:
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 1000
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≤ -2147483649
-  0 ≤ a ≤ 1000
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≤ -2147483649
 where
- a := n₆
- b := t0✝
- c := t1✝
-prove.lean:96:12: error: omega could not prove the goal:
+ a := x✝²
+ b := x✝
+ c := x✝¹
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 1000
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
-  0 ≤ a ≤ 1000
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≥ 2147483648
 where
- a := n₆
- b := t0✝
- c := t1✝
-prove.lean:96:12: error: omega could not prove the goal:
+ a := x✝²
+ b := x✝
+ c := x✝¹
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 1000
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≤ -2147483649
-  0 ≤ a ≤ 1000
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≤ -2147483649
 where
- a := n₆
- b := t0✝
- c := t1✝
-prove.lean:96:12: error: omega could not prove the goal:
+ a := x✝²
+ b := x✝
+ c := x✝¹
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 1000
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≥ 2147483648
-  0 ≤ a ≤ 1000
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≥ 2147483648
 where
- a := n₆
- b := t0✝
- c := t1✝
-prove.lean:96:12: error: omega could not prove the goal:
+ a := x✝²
+ b := x✝
+ c := x✝¹
+prove.lean:83:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  -2147483648 ≤ c ≤ 2147483647
+  0 ≤ c ≤ 1000
   -2147483648 ≤ b ≤ 2147483647
-  b + c ≤ -1
-  0 ≤ a ≤ 1000
+  -2147483648 ≤ a ≤ 2147483647
+  a + b ≤ -1
 where
- a := n₆
- b := t0✝
- c := t1✝
+ a := x✝²
+ b := x✝
+ c := x✝¹
 [exit 1]
 
 $ diva rust spec --oracle ./llm.sh --lean prove.lean -o spec.new spec.rs

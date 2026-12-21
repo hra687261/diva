@@ -32,15 +32,21 @@ def double₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₀ : Int) («%result₆» : Int), arg0 = .int n₀ ∧ res = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀))
       | _, _, _, _ => False }
 
+/-- The result of `double` is an integer. -/
+theorem double₅_gives : double₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [double₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
 theorem double₅_body : double₅_fn.BodyOk loopContracts [double₅_fn] := by
   intro va μ ⟨n₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "n"⟩] [] []
-    (fun «%result₆» : Int => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀)))
-    [(⟨5, "double"⟩, none)] [none] [] []
-    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.app 0 [(.int (.tmp 3))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "n"⟩] [] [] []
+    (fun («%result₆» : Int) (μ' : Store) => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀)))
+    [(⟨5, "double"⟩, none)] [.value] [] []
+    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.var ⟨0, "n"⟩)) (.forallInt (.eq (.tmp 2) (.add (.tmp 1) (.var ⟨0, "n"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.appS 0 [.init] [(.int (.tmp 3))]))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro n₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = n₀) → (∀ t2 : Int, (t2 = (t1 + n₀)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ (∀ t3 : Int, (t3 = t2) → ((isSInt32 t3) ∧ (t3 = (2 * n₀)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -65,6 +71,12 @@ def triple₂₀_fn : RecFun where
     post := fun
       | [arg0], _, res, _ => ∃ (n₇ : Int) («%result₂₁» : Int), arg0 = .int n₇ ∧ res = .int «%result₂₁» ∧ (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇))
       | _, _, _, _ => False }
+
+/-- The result of `triple` is an integer. -/
+theorem triple₂₀_gives : triple₂₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [triple₂₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The contract on integers and records of a loop of `triple`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
@@ -162,15 +174,21 @@ def pick₂₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (b₂₂ : Bool) («%result₂₆» : Int), arg0 = .bool b₂₂ ∧ res = .int «%result₂₆» ∧ (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2))
       | _, _, _, _ => False }
 
+/-- The result of `pick` is an integer. -/
+theorem pick₂₅_gives : pick₂₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [pick₂₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `pick`. If the proof fails, write one by hand. -/
 theorem pick₂₅_body : pick₂₅_fn.BodyOk loopContracts [pick₂₅_fn, triple₂₀_fn, double₅_fn] := by
   intro va μ ⟨b₂₂_b, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [] [] [⟨22, "b"⟩]
-    (fun «%result₂₆» : Int => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2)))
-    [(⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [none, none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 1)) (.forallInt (.and (.imp (.not (.eq (.var ⟨22, "b"⟩) (.lit 0))) (.eq (.tmp 2) (.lit 2))) (.imp (.not (.not (.eq (.var ⟨22, "b"⟩) (.lit 0)))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [] [] [⟨22, "b"⟩] []
+    (fun («%result₂₆» : Int) (μ' : Store) => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2)))
+    [(⟨25, "pick"⟩, none), (⟨20, "triple"⟩, none), (⟨5, "double"⟩, none)] [.value, .value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.lit 0)) (.forallInt (.eq (.tmp 1) (.lit 1)) (.forallInt (.and (.imp (.not (.eq (.var ⟨22, "b"⟩) (.lit 0))) (.eq (.tmp 2) (.lit 2))) (.imp (.not (.not (.eq (.var ⟨22, "b"⟩) (.lit 0)))) (.eq (.tmp 2) (.tmp 1)))) (.appS 0 [.init] [(.int (.tmp 2))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro b₂₂_b (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (let b₂₂ : Int := (if b₂₂_b then 1 else 0); (∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (1 : Int)) → (∀ t2 : Int, (((¬ (b₂₂ = (0 : Int))) → (t2 = (2 : Int))) ∧ ((¬ (¬ (b₂₂ = (0 : Int)))) → (t2 = t1))) → ((isSInt32 t2) ∧ ((t2 = 1) ∨ (t2 = 2)))))))
   all_goals cases b₂₂_b
@@ -197,6 +215,12 @@ def never₂₉_fn : RecFun where
       | [arg0], _, res, _ => ∃ («%result₃₀» : Bool), arg0 = .unit ∧ res = .bool «%result₃₀» ∧ (¬ («%result₃₀» = true))
       | _, _, _, _ => False }
 
+/-- The result of `never` is a boolean. -/
+theorem never₂₉_gives : never₂₉_fn.spec.Gives .bool := by
+  intro vs μ v μ' h
+  simp only [never₂₉_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `never`. If the proof fails, write one by hand. -/
 theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn] := by
   intro va μ ⟨hva, hpre⟩
@@ -216,116 +240,15 @@ theorem never₂₉_body : never₂₉_fn.BodyOk loopContracts [never₂₉_fn, 
 theorem never₂₉_correct : never₂₉_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn]) (.cons (.cons (.cons (.cons .nil double₅_body) triple₂₀_body) pick₂₅_body) never₂₉_body) (by simp)
 
-/-- The contract of `never` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def never₂₉_ispec : Vc.IntSpec where
-  pre := fun
-    | [.unit] => True
-    | _ => False
-  post := fun
-    | [.unit, .bool «%result₃₀»] => (¬ («%result₃₀» = true))
-    | _ => False
-  res := .bool
-
-/-- `never₂₉_ispec` says what the contract of `never` says. -/
-theorem never₂₉_link : never₂₉_ispec.Link never₂₉_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [never₂₉_ispec] at h
-    split at h
-    · exact ⟨rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [never₂₉_ispec] at hp
-    split at hp
-    · obtain ⟨r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `pick` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def pick₂₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [.bool b₂₂] => True
-    | _ => False
-  post := fun
-    | [.bool b₂₂, .int «%result₂₆»] => (isSInt32 «%result₂₆») ∧ ((«%result₂₆» = 1) ∨ («%result₂₆» = 2))
-    | _ => False
-
-/-- `pick₂₅_ispec` says what the contract of `pick` says. -/
-theorem pick₂₅_link : pick₂₅_ispec.Link pick₂₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [pick₂₅_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [pick₂₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `triple` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def triple₂₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₇] => (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 100))
-    | _ => False
-  post := fun
-    | [.int n₇, .int «%result₂₁»] => (isSInt32 «%result₂₁») ∧ («%result₂₁» = (3 * n₇))
-    | _ => False
-
-/-- `triple₂₀_ispec` says what the contract of `triple` says. -/
-theorem triple₂₀_link : triple₂₀_ispec.Link triple₂₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [triple₂₀_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [triple₂₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def double₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₀] => (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int n₀, .int «%result₆»] => (isSInt32 «%result₆») ∧ («%result₆» = (2 * n₀))
-    | _ => False
-
-/-- `double₅_ispec` says what the contract of `double` says. -/
-theorem double₅_link : double₅_ispec.Link double₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [double₅_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [double₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (never ()) then (let s = 0 in (let %call = () in (let s = s in s))) else (let %call = () in (let s = s in s))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn] (.letin ⟨34, "s"⟩ (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨5, "double"⟩) (.int 3)) (.app (.var ⟨20, "triple"⟩) (.int 4))) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨25, "pick"⟩) (.bool true))) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨25, "pick"⟩) (.bool false))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.ite (.app (.var ⟨29, "never"⟩) .unit) (.letin ⟨37, "s"⟩ (.int 0) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨35, "s"⟩ (.var ⟨37, "s"⟩) (.var ⟨35, "s"⟩)))) (.letin ⟨-4, "%call"⟩ .unit (.letin ⟨35, "s"⟩ (.var ⟨34, "s"⟩) (.var ⟨35, "s"⟩))))) (fun _ _ => True) [(⟨29, "never"⟩, never₂₉_fn.clos), (⟨25, "pick"⟩, pick₂₅_fn.clos), (⟨20, "triple"⟩, triple₂₀_fn.clos), (⟨5, "double"⟩, double₅_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨29, "never"⟩, some 1), (⟨25, "pick"⟩, some 1), (⟨20, "triple"⟩, some 1), (⟨5, "double"⟩, some 1)] [some never₂₉_ispec, some pick₂₅_ispec, some triple₂₀_ispec, some double₅_ispec]
-    (.and (.app 7 [(.int (.lit 3))]) (.forallInt (.app 8 [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.app 5 [(.int (.lit 4))]) (.forallInt (.app 6 [(.int (.lit 4)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.app 3 [(.bool (.lit 1))]) (.forallInt (.app 4 [(.bool (.lit 1)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 2) (.tmp 3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.app 3 [(.bool (.lit 0))]) (.forallInt (.app 4 [(.bool (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 6) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.forallInt (.eq (.tmp 7) (.tmp 6)) (.app 1 [.unit]))))))))))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨never₂₉_link, pick₂₅_link, triple₂₀_link, double₅_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (2 * (3 : Int)))) → (((isSInt32 (4 : Int)) ∧ ((0 ≤ (4 : Int)) ∧ ((4 : Int) ≤ 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (3 * (4 : Int)))) → (∀ t2 : Int, (t2 = (t0 + t1)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ ((True) ∧ (∀ t3 : Int, ((isSInt32 t3) ∧ ((t3 = 1) ∨ (t3 = 2))) → (∀ t4 : Int, (t4 = (t2 + t3)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((True) ∧ (∀ t5 : Int, ((isSInt32 t5) ∧ ((t5 = 1) ∨ (t5 = 2))) → (∀ t6 : Int, (t6 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∀ t7 : Int, (t7 = t6) → (True))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, decide_eq_true_eq]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨29, "never"⟩, some 1), (⟨25, "pick"⟩, some 1), (⟨20, "triple"⟩, some 1), (⟨5, "double"⟩, some 1)] [.bool, .int, .int, .int] [] []
+    (.and (.appS 7 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 8 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.appS 5 [(.tmp 1)] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 1), (.tmp 3)] [(.int (.lit 4)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 3 [(.tmp 3)] [(.bool (.lit 1))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 3), (.tmp 6)] [(.bool (.lit 1)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.and (.appS 3 [(.tmp 6)] [(.bool (.lit 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 6), (.tmp 9)] [(.bool (.lit 0)), (.int (.tmp 8))]) (.forallInt (.eq (.tmp 10) (.add (.tmp 7) (.tmp 8))) (.and (.and (.le (.lit (-2147483648)) (.tmp 10)) (.le (.tmp 10) (.lit 2147483647))) (.forallInt (.eq (.tmp 11) (.tmp 10)) (.and (.appS 1 [(.tmp 9)] [.unit]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 9), (.tmp 13)] [.unit, (.bool (.tmp 12))]) (.forallInt (.imp (.not (.eq (.tmp 12) (.lit 0))) (.eq (.tmp 14) (.lit 0))) (.forallInt (.imp (.not (.eq (.tmp 12) (.lit 0))) (.eq (.tmp 15) (.tmp 14))) (.forallInt (.imp (.not (.not (.eq (.tmp 12) (.lit 0)))) (.eq (.tmp 16) (.tmp 11))) (.forallInt (.and (.imp (.not (.eq (.tmp 12) (.lit 0))) (.eq (.tmp 17) (.tmp 15))) (.imp (.not (.not (.eq (.tmp 12) (.lit 0)))) (.eq (.tmp 17) (.tmp 16)))) (.appS 0 [(.tmp 13)] [])))))))))))))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨never₂₉_gives, pick₂₅_gives, triple₂₀_gives, double₅_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((double₅_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (double₅_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((triple₂₀_fn.spec.pre [(Value.int (4 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (triple₂₀_fn.spec.post [(Value.int (4 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((pick₂₅_fn.spec.pre [(Value.bool (decide ((1 : Int) ≠ 0)))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (pick₂₅_fn.spec.post [(Value.bool (decide ((1 : Int) ≠ 0)))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ ((pick₂₅_fn.spec.pre [(Value.bool (decide ((0 : Int) ≠ 0)))] (t6)) ∧ (∀ t8 : Int, True → (∀ t9 : Store, (pick₂₅_fn.spec.post [(Value.bool (decide ((0 : Int) ≠ 0)))] (t6) (Value.int t8) (t9)) → (∀ t10 : Int, (t10 = (t7 + t8)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ (∀ t11 : Int, (t11 = t10) → ((never₂₉_fn.spec.pre [Value.unit] (t9)) ∧ (∀ t12 : Int, True → (∀ t13 : Store, (never₂₉_fn.spec.post [Value.unit] (t9) (Value.bool (decide (t12 ≠ 0))) (t13)) → (∀ t14 : Int, ((¬ (t12 = (0 : Int))) → (t14 = (0 : Int))) → (∀ t15 : Int, ((¬ (t12 = (0 : Int))) → (t15 = t14)) → (∀ t16 : Int, ((¬ (¬ (t12 = (0 : Int)))) → (t16 = t11)) → (∀ t17 : Int, (((¬ (t12 = (0 : Int))) → (t17 = t15)) ∧ ((¬ (¬ (t12 = (0 : Int)))) → (t17 = t16))) → True))))))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, never₂₉_fn, pick₂₅_fn, triple₂₀_fn, double₅_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let s = (let %r = ((let %r = ((let %r = ((double 3) + (triple 4)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick true)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (pick false)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (if (never ()) then (let s = 0 in (let %call = () in (let s = s in s))) else (let %call = () in (let s = s in s))))` runs without error. -/

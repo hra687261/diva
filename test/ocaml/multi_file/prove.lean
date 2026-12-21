@@ -21,15 +21,21 @@ def Lib.next₃_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁ : Int) (r₄ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
       | _, _, _, _ => False }
 
+/-- The result of `Lib.next` is an integer. -/
+theorem Lib.next₃_gives : Lib.next₃_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [Lib.next₃_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `Lib.next`. If the proof fails, write one by hand. -/
 theorem Lib.next₃_body : Lib.next₃_fn.BodyOk .none [Lib.next₃_fn] := by
   intro va μ ⟨x₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨1, "x"⟩] [] [] [(⟨0, "Lib.total"⟩, 0)]
     (fun (r₄ : Int) (μ' : Store) => ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1)))
-    [(⟨3, "Lib.next"⟩, none)] [] []
+    [(⟨3, "Lib.next"⟩, none)] [.value] [] []
     (.forallInt (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ ⟨w0, hc0, hf0, h⟩ => .intro x₁ (.intro r (.intro w0 (⟨hc0, hf0, rfl, rfl, h⟩))))
   kernel_show ((∀ t0 : Int, (t0 = (x₁ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ μ[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₁ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -58,18 +64,24 @@ def twice₁₂_fn : RecFun where
       | [arg0], μ, res, μ' => ∃ (x₁₁ : Int) (r₁₃ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))
       | _, _, _, _ => False }
 
+/-- The result of `twice` is an integer. -/
+theorem twice₁₂_gives : twice₁₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [twice₁₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₁₂_body : twice₁₂_fn.BodyOk .none [twice₁₂_fn, Lib.next₃_fn] := by
   intro va μ ⟨x₁₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
   apply Vc.vc_body_st [⟨11, "x"⟩] [] [] [(⟨0, "Lib.total"⟩, 0)]
     (fun (r₁₃ : Int) (μ' : Store) => ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2)))
-    [(⟨12, "twice"⟩, none), (⟨3, "Lib.next"⟩, some 1)] [] []
-    (.and (.appS 3 [.init] [(.int (.var ⟨11, "x"⟩))]) (.forallVal .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨11, "x"⟩)), (.tmp 0)]) (.and (.appS 3 [(.tmp 1)] [(.tmp 0)]) (.forallVal .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.tmp 0), (.tmp 2)]) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.appS 0 [(.tmp 3)] [(.int (.tmp 4))])))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) trivial
+    [(⟨12, "twice"⟩, none), (⟨3, "Lib.next"⟩, some 1)] [.value, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.var ⟨11, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨11, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, Lib.next₃_gives, trivial⟩) trivial
     (fun r _ ⟨w0, hc0, hf0, h⟩ => .intro x₁₁ (.intro r (.intro w0 (⟨hc0, hf0, rfl, rfl, h⟩))))
-  kernel_show (((Lib.next₃_fn.spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (Lib.next₃_fn.spec.post [(Value.int x₁₁)] (μ) t0 (t1)) → ((Lib.next₃_fn.spec.pre [t0] (t1)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (Lib.next₃_fn.spec.post [t0] (t1) t2 (t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ t4) ∧ (t4 ≤ 4611686018427387903) ∧ (t4 = (x₁₁ + 2))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.next₃_fn] at hpre ⊢
+  kernel_show (((Lib.next₃_fn.spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.next₃_fn.spec.post [(Value.int x₁₁)] (μ) (Value.int t0) (t1)) → ((Lib.next₃_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Lib.next₃_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ (t2 = (x₁₁ + 2))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.next₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy
@@ -83,12 +95,12 @@ theorem twice₁₂_correct : twice₁₂_fn.Meets :=
 theorem top1_wp :
     wp .none [twice₁₂_fn, Lib.next₃_fn] (.letin ⟨17, "_"⟩ (.letin ⟨14, "%t4"⟩ (.deref (.var ⟨0, "Lib.total"⟩)) (.letin ⟨15, "%t3"⟩ (.app (.var ⟨12, "twice"⟩) (.int 4)) (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨15, "%t3"⟩) (.var ⟨14, "%t4"⟩)) (.letin ⟨16, "_"⟩ (.assert (.ite (.binop .le (.int (-4611686018427387904)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 4611686018427387903)) (.bool false))) (.var ⟨-5, "%r"⟩))))) .unit) (fun _ _ => True) [(⟨12, "twice"⟩, twice₁₂_fn.clos), (⟨10, "Lib.add"⟩, Lib.add₁₀_val), (⟨3, "Lib.next"⟩, Lib.next₃_fn.clos), (⟨0, "Lib.total"⟩, (.ref 0))] [[(.int 0)]] := by
   generalize hμ : ([[(.int 0)]] : Store) = μ
-  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "Lib.total"⟩, 0)] (fun _ => True) [(⟨12, "twice"⟩, some 1), (⟨3, "Lib.next"⟩, none)] [] []
-    (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 2)] [(.int (.lit 4)), (.tmp 1)]) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 5)) (.le (.tmp 5) (.lit 4611686018427387903))) (.forallInt (.eq (.tmp 6) (.tmp 5)) (.appS 0 [(.tmp 2)] [])))))))))))))
-    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
-  kernel_show ((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((twice₁₂_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t1 : Value, True → (∀ t2 : Store, (twice₁₂_fn.spec.post [(Value.int (4 : Int))] (μ) t1 (t2)) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t0 = true) ∧ (∀ t4 : Int, (t0 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-4611686018427387904 : Int) ≤ t5) ∧ (t5 ≤ (4611686018427387903 : Int))) ∧ (∀ t6 : Int, (t6 = t5) → True))))))))))))
+  apply Vc.vc_body_unit_st [] [] [] [(⟨0, "Lib.total"⟩, 0)] (fun _ => True) [(⟨12, "twice"⟩, some 1), (⟨3, "Lib.next"⟩, none)] [.int, .value] [] []
+    (.and (.ok .init (.deref (.ref 0))) (.forallVal (.gives .init (.deref (.ref 0)) (.tmp 0)) (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 2)] [(.int (.lit 4)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 3) (.tmp 1)) (.and (.isInt (.tmp 0)) (.forallInt (.veq (.tmp 0) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 5)) (.le (.tmp 5) (.lit 4611686018427387903))) (.forallInt (.eq (.tmp 6) (.tmp 5)) (.appS 0 [(.tmp 2)] []))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨twice₁₂_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((Outcome.isOk (derefV μ (Value.ref 0)) = true) ∧ (∀ t0 : Value, ((derefV μ (Value.ref 0)) = .ok t0) → ((twice₁₂_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (twice₁₂_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t1) (t2)) → (∀ t3 : Int, (t3 = t1) → ((Value.isInt t0 = true) ∧ (∀ t4 : Int, (t0 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-4611686018427387904 : Int) ≤ t5) ∧ (t5 ≤ (4611686018427387903 : Int))) ∧ (∀ t6 : Int, (t6 = t5) → True)))))))))))
   subst hμ
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₂_fn]
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, twice₁₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (let %t4 = !Lib.total in (let %t3 = (twice 4) in (let %r = (%t3 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())` runs without error. -/

@@ -28,6 +28,12 @@ def even₀_fn : RecFun where
       | _, _, _, _ => False }
   group := even₀_group
 
+/-- The result of `even` is a boolean. -/
+theorem even₀_gives : even₀_fn.spec.Gives .bool := by
+  intro vs μ v μ' h
+  simp only [even₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- `let rec odd n = ...`, with its contract. -/
 def odd₁_fn : RecFun where
   name := ⟨1, "odd"⟩
@@ -43,6 +49,12 @@ def odd₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₅ : Int) (result₇ : Bool), arg0 = .int n₅ ∧ res = .bool result₇ ∧ True
       | _, _, _, _ => False }
   group := even₀_group
+
+/-- The result of `odd` is a boolean. -/
+theorem odd₁_gives : odd₁_fn.spec.Gives .bool := by
+  intro vs μ v μ' h
+  simp only [odd₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The contract of `odd` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
 def odd₁_ispec : Vc.IntSpec where

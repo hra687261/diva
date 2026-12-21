@@ -37,11 +37,11 @@ verify.ml:9:5-46: `dist` may not meet `ensures r >= 0 && (r = a - b || r = b - a
     9 |     ensures r >= 0 && (r = a - b || r = b - a) *)
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 `close` may fail, or break a `requires` or a loop invariant
-prove.lean:37:12: error: omega could not prove the goal:
+prove.lean:43:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:37:12: error: omega could not prove the goal:
+prove.lean:43:12: error: omega could not prove the goal:
 No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
-prove.lean:97:12: error: omega could not prove the goal:
+prove.lean:84:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ -1
   -1000 ≤ b ≤ 1000
@@ -49,8 +49,8 @@ a possible counterexample may satisfy the constraints
 where
  a := a₃
  b := b₄
- c := t1✝
-prove.lean:97:12: error: omega could not prove the goal:
+ c := x✝
+prove.lean:84:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -4611686018427387904 ≤ c ≤ 4611686018427387903
   -1000 ≤ b ≤ 1000
@@ -60,8 +60,8 @@ a possible counterexample may satisfy the constraints
 where
  a := a₃
  b := b₄
- c := t1✝
-prove.lean:132:12: error: omega could not prove the goal:
+ c := x✝
+prove.lean:125:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   -1000 ≤ b ≤ 1000
   -1000 ≤ a ≤ 1000

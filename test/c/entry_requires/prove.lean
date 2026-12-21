@@ -21,15 +21,21 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₃ : Int), arg0 = .int x₀ ∧ res = .int result₃ ∧ (isSInt32 result₃)
       | _, _, _, _ => False }
 
+/-- The result of `twice` is an integer. -/
+theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun result₃ : Int => (isSInt32 result₃))
-    [(⟨2, "twice"⟩, none)] [none] [] []
-    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃))
+    [(⟨2, "twice"⟩, none)] [.value] [] []
+    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ * (2 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

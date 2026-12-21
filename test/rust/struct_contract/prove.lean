@@ -65,14 +65,20 @@ def height₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int) («%result₆» : Int), arg0 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ res = .int «%result₆» ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))
       | _, _, _, _ => False }
 
+/-- The result of `height` is an integer. -/
+theorem height₅_gives : height₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [height₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `height`. If the proof fails, write one by hand. -/
 theorem height₅_body : height₅_fn.BodyOk loopContracts [height₅_fn, swap₁_fn] := by
   intro s₃ μ ⟨s₃_0_0, s₃_0_1, s₃_1_0, s₃_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
-  apply Vc.vc_body [] [⟨3, "s"⟩] []
-    (fun «%result₆» : Int => (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1)))
-    [(⟨5, "height"⟩, none), (⟨1, "swap"⟩, none)] [none, none] [] []
-    (.and (.vok (.field 1 (.var ⟨3, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨3, "s"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨3, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨3, "s"⟩)) (.tmp 2)) (.and (.vok (.field 1 (.tmp 2))) (.forallVal (.vgives (.field 1 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.app 0 [(.int (.tmp 6))])))))))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [] [⟨3, "s"⟩] [] []
+    (fun («%result₆» : Int) (μ' : Store) => (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1)))
+    [(⟨5, "height"⟩, none), (⟨1, "swap"⟩, none)] [.value, .value] [] []
+    (.and (.vok (.field 1 (.var ⟨3, "s"⟩))) (.forallVal (.vgives (.field 1 (.var ⟨3, "s"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨3, "s"⟩))) (.forallVal (.vgives (.field 0 (.var ⟨3, "s"⟩)) (.tmp 2)) (.and (.vok (.field 1 (.tmp 2))) (.forallVal (.vgives (.field 1 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 6))])))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro s₃_0_0 (.intro s₃_0_1 (.intro s₃_1_0 (.intro s₃_1_1 (.intro r (⟨hva, rfl, hr0, hr1, hr2, hr3, h⟩))))))
   kernel_show (((Outcome.isOk (fieldV s₃ 1) = true) ∧ (∀ t0 : Value, ((fieldV s₃ 1) = .ok t0) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t1 : Value, ((fieldV t0 1) = .ok t1) → ((Outcome.isOk (fieldV s₃ 0) = true) ∧ (∀ t2 : Value, ((fieldV s₃ 0) = .ok t2) → ((Outcome.isOk (fieldV t2 1) = true) ∧ (∀ t3 : Value, ((fieldV t2 1) = .ok t3) → ((Value.isInt t1 = true) ∧ (∀ t4 : Int, (t1 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ ((isSInt32 t6) ∧ (t6 = (s₃_1_1 - s₃_0_1))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre hr0 hr1 hr2 hr3 ⊢
@@ -97,6 +103,12 @@ def twice₁₇_fn : RecFun where
     post := fun
       | [arg0], _, res, _ => ∃ (n₇ : Int) («%result₁₈» : Int), arg0 = .int n₇ ∧ res = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇))
       | _, _, _, _ => False }
+
+/-- The result of `twice` is an integer. -/
+theorem twice₁₇_gives : twice₁₇_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [twice₁₇_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The contract on integers and records of a loop of `twice`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
@@ -179,66 +191,15 @@ theorem twice₁₇_body : twice₁₇_fn.BodyOk loopContracts [twice₁₇_fn, 
 theorem twice₁₇_correct : twice₁₇_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [twice₁₇_fn, height₅_fn, swap₁_fn]) (.cons (.cons (.cons .nil swap₁_body) height₅_body) twice₁₇_body) (by simp)
 
-/-- The contract of `height` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def height₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [s₃] => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), s₃ = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (((0 ≤ s₃_0_1) ∧ (s₃_0_1 ≤ s₃_1_1)) ∧ (s₃_1_1 ≤ 100))
-    | _ => False
-  post := fun
-    | [s₃, .int «%result₆»] => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), s₃ = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))
-    | _ => False
-
-/-- `height₅_ispec` says what the contract of `height` says. -/
-theorem height₅_link : height₅_ispec.Link height₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [height₅_ispec] at h
-    split at h
-    · obtain ⟨_, _, _, _, hr0, h⟩ := h
-      exact ⟨_, _, _, _, hr0, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [height₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, _, _, r, h0, hv, h⟩ := h
-      exact ⟨r, hv, _, _, _, _, h0, h⟩
-    · exact hp.elim
-
-/-- The contract of `swap` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def swap₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [p₀] => ∃ (p₀_0 : Int) (p₀_1 : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100)) ∧ (0 ≤ p₀_1)) ∧ (p₀_1 ≤ 100))
-    | _ => False
-  post := fun
-    | [p₀, «%result₂»] => ∃ (p₀_0 : Int) (p₀_1 : Int) («%result₂_0» : Int) («%result₂_1» : Int), p₀ = .record [.int p₀_0, .int p₀_1] ∧ «%result₂» = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0))
-    | _ => False
-  res := .value
-
-/-- `swap₁_ispec` says what the contract of `swap` says. -/
-theorem swap₁_link : swap₁_ispec.Link swap₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [swap₁_ispec] at h
-    split at h
-    · obtain ⟨_, _, hr0, h⟩ := h
-      exact ⟨_, _, hr0, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [swap₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, _, _, h0, hv, h⟩ := h
-      exact ⟨_, _, _, _, h0, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let q = (swap {1; 2}) in (let s = {{0; 1}; {0; 4}} in (let %r = ((let %r = ((let %r = (q.0 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (height s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [twice₁₇_fn, height₅_fn, swap₁_fn] (.letin ⟨19, "q"⟩ (.app (.var ⟨1, "swap"⟩) (.record [(.int 1), (.int 2)])) (.letin ⟨20, "s"⟩ (.record [(.record [(.int 0), (.int 1)]), (.record [(.int 0), (.int 4)])]) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .mul (.field (.var ⟨19, "q"⟩) 0) (.int 10)) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.field (.var ⟨19, "q"⟩) 1)) (.letin ⟨22, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨5, "height"⟩) (.var ⟨20, "s"⟩))) (.letin ⟨23, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (fun _ _ => True) [(⟨17, "twice"⟩, twice₁₇_fn.clos), (⟨5, "height"⟩, height₅_fn.clos), (⟨1, "swap"⟩, swap₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨17, "twice"⟩, none), (⟨5, "height"⟩, some 1), (⟨1, "swap"⟩, some 1)] [none, some height₅_ispec, some swap₁_ispec]
-    (.forallVal (.vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.app 5 [(.tmp 0)]) (.forallVal (.app 6 [(.tmp 0), (.tmp 1)]) (.forallVal (.vgives (.record (.cons (.int (.lit 0)) (.cons (.int (.lit 1)) .nil))) (.tmp 2)) (.forallVal (.vgives (.record (.cons (.int (.lit 0)) (.cons (.int (.lit 4)) .nil))) (.tmp 3)) (.forallVal (.vgives (.record (.cons (.tmp 2) (.cons (.tmp 3) .nil))) (.tmp 4)) (.and (.vok (.field 0 (.tmp 1))) (.forallVal (.vgives (.field 0 (.tmp 1)) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.forallInt (.eq (.tmp 7) (.mul (.tmp 6) (.lit 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 1))) (.forallVal (.vgives (.field 1 (.tmp 1)) (.tmp 8)) (.and (.isInt (.tmp 8)) (.forallInt (.veq (.tmp 8) (.int (.tmp 9))) (.forallInt (.eq (.tmp 10) (.add (.tmp 7) (.tmp 9))) (.and (.and (.le (.lit (-2147483648)) (.tmp 10)) (.le (.tmp 10) (.lit 2147483647))) (.and (.app 3 [(.tmp 4)]) (.forallInt (.app 4 [(.tmp 4), (.int (.tmp 11))]) (.forallInt (.eq (.tmp 12) (.add (.tmp 10) (.tmp 11))) (.and (.le (.lit (-2147483648)) (.tmp 12)) (.le (.tmp 12) (.lit 2147483647))))))))))))))))))))))))
-    (by decide +kernel) (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, height₅_link, swap₁_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((∃ (p₀_0 : Int) (p₀_1 : Int), t0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100)) ∧ (0 ≤ p₀_1)) ∧ (p₀_1 ≤ 100))) ∧ (∀ t1 : Value, (∃ (p₀_0 : Int) (p₀_1 : Int) («%result₂_0» : Int) («%result₂_1» : Int), t0 = .record [.int p₀_0, .int p₀_1] ∧ t1 = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0))) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t2) → (∀ t3 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t3) → (∀ t4 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t2 (Value.cons t3 Value.nil))))) = .ok t4) → ((Outcome.isOk (fieldV t1 0) = true) ∧ (∀ t5 : Value, ((fieldV t1 0) = .ok t5) → ((Value.isInt t5 = true) ∧ (∀ t6 : Int, (t5 = (Value.int t6)) → (∀ t7 : Int, (t7 = (t6 * (10 : Int))) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t1 1) = true) ∧ (∀ t8 : Value, ((fieldV t1 1) = .ok t8) → ((Value.isInt t8 = true) ∧ (∀ t9 : Int, (t8 = (Value.int t9)) → (∀ t10 : Int, (t10 = (t7 + t9)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ ((∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), t4 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (((0 ≤ s₃_0_1) ∧ (s₃_0_1 ≤ s₃_1_1)) ∧ (s₃_1_1 ≤ 100))) ∧ (∀ t11 : Int, (∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), t4 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (isSInt32 t11) ∧ (t11 = (s₃_1_1 - s₃_0_1))) → (∀ t12 : Int, (t12 = (t10 + t11)) → (((-2147483648 : Int) ≤ t12) ∧ (t12 ≤ (2147483647 : Int))))))))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨17, "twice"⟩, none), (⟨5, "height"⟩, some 1), (⟨1, "swap"⟩, some 1)] [.value, .int, .value] [] []
+    (.forallVal (.vgives (.record (.cons (.int (.lit 1)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.appS 5 [.init] [(.tmp 0)]) (.forallVal .tt (.forallStore (.appS 6 [.init, (.tmp 2)] [(.tmp 0), (.tmp 1)]) (.forallVal (.vgives (.record (.cons (.int (.lit 0)) (.cons (.int (.lit 1)) .nil))) (.tmp 3)) (.forallVal (.vgives (.record (.cons (.int (.lit 0)) (.cons (.int (.lit 4)) .nil))) (.tmp 4)) (.forallVal (.vgives (.record (.cons (.tmp 3) (.cons (.tmp 4) .nil))) (.tmp 5)) (.and (.vok (.field 0 (.tmp 1))) (.forallVal (.vgives (.field 0 (.tmp 1)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.mul (.tmp 7) (.lit 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 1))) (.forallVal (.vgives (.field 1 (.tmp 1)) (.tmp 9)) (.and (.isInt (.tmp 9)) (.forallInt (.veq (.tmp 9) (.int (.tmp 10))) (.forallInt (.eq (.tmp 11) (.add (.tmp 8) (.tmp 10))) (.and (.and (.le (.lit (-2147483648)) (.tmp 11)) (.le (.tmp 11) (.lit 2147483647))) (.and (.appS 3 [(.tmp 2)] [(.tmp 5)]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 2), (.tmp 13)] [(.tmp 5), (.int (.tmp 12))]) (.forallInt (.eq (.tmp 14) (.add (.tmp 11) (.tmp 12))) (.and (.and (.le (.lit (-2147483648)) (.tmp 14)) (.le (.tmp 14) (.lit 2147483647))) (.appS 0 [(.tmp 13)] [])))))))))))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, height₅_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show (∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (1 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((swap₁_fn.spec.pre [t0] (μ)) ∧ (∀ t1 : Value, True → (∀ t2 : Store, (swap₁_fn.spec.post [t0] (μ) t1 (t2)) → (∀ t3 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t3) → (∀ t4 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (4 : Int)) Value.nil))))) = .ok t4) → (∀ t5 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t3 (Value.cons t4 Value.nil))))) = .ok t5) → ((Outcome.isOk (fieldV t1 0) = true) ∧ (∀ t6 : Value, ((fieldV t1 0) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t7 * (10 : Int))) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t1 1) = true) ∧ (∀ t9 : Value, ((fieldV t1 1) = .ok t9) → ((Value.isInt t9 = true) ∧ (∀ t10 : Int, (t9 = (Value.int t10)) → (∀ t11 : Int, (t11 = (t8 + t10)) → ((((-2147483648 : Int) ≤ t11) ∧ (t11 ≤ (2147483647 : Int))) ∧ ((height₅_fn.spec.pre [t5] (t2)) ∧ (∀ t12 : Int, True → (∀ t13 : Store, (height₅_fn.spec.post [t5] (t2) (Value.int t12) (t13)) → (∀ t14 : Int, (t14 = (t11 + t12)) → ((((-2147483648 : Int) ≤ t14) ∧ (t14 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, height₅_fn, swap₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let q = (swap {1; 2}) in (let s = {{0; 1}; {0; 4}} in (let %r = ((let %r = ((let %r = (q.0 * 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + q.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (height s)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/

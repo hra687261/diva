@@ -22,44 +22,24 @@ def sumsq₀_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (n₁ : Int) (acc₂ : Int) (result : Int), arg0 = .int n₁ ∧ arg1 = .int acc₂ ∧ res = .int result ∧ (result ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `sumsq` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def sumsq₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₁, .int acc₂] => (n₁ ≥ 0) ∧ (n₁ ≤ 10) ∧ (acc₂ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int n₁, .int acc₂, .int result] => (result ≥ 0)
-    | _ => False
-
-/-- `sumsq₀_ispec` says what the contract of `sumsq` says. -/
-theorem sumsq₀_link : sumsq₀_ispec.Link sumsq₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [sumsq₀_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [sumsq₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `sumsq` is an integer. -/
+theorem sumsq₀_gives : sumsq₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [sumsq₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `sumsq`. If the proof fails, write one by hand. -/
 theorem sumsq₀_body : sumsq₀_fn.BodyOk .none [sumsq₀_fn] := by
   intro va0 va1 μ ⟨n₁, acc₂, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨1, "n"⟩, ⟨2, "acc"⟩] [] []
-    (fun result : Int => (result ≥ 0))
-    [(⟨0, "sumsq"⟩, some 2)] [some sumsq₀_ispec] [] []
-    (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨2, "acc"⟩) (.mul (.var ⟨1, "n"⟩) (.var ⟨1, "n"⟩))))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))]))) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0)), (.int (.tmp 1))]))) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.eq (.tmp 2) (.tmp 1))))) (.forallInt (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.var ⟨2, "acc"⟩))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 2)))) (.app 0 [(.int (.tmp 3))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨1, "n"⟩, ⟨2, "acc"⟩] [] [] []
+    (fun (result : Int) (μ' : Store) => (result ≥ 0))
+    [(⟨0, "sumsq"⟩, some 2)] [.int] [] []
+    (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.add (.var ⟨2, "acc"⟩) (.mul (.var ⟨1, "n"⟩) (.var ⟨1, "n"⟩))))) (.and (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0))]))) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.sub (.var ⟨1, "n"⟩) (.lit 1))), (.int (.tmp 0)), (.int (.tmp 1))]))) (.forallInt (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.eq (.tmp 3) (.tmp 1))))) (.forallStore (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.and (.imp (.lt (.tmp 0) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.lt (.tmp 0) (.lit 0))) (.seq (.tmp 4) (.tmp 2))))) (.forallInt (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 5) (.var ⟨2, "acc"⟩))) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 5) (.tmp 3)))) (.forallStore (.and (.imp (.eq (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 6) .init)) (.imp (.not (.eq (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 6) (.tmp 4)))) (.appS 0 [(.tmp 6)] [(.int (.tmp 5))])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_gives, trivial⟩) trivial
     (fun r _ h => .intro n₁ (.intro acc₂ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((∀ t0 : Int, ((¬ (n₁ = (0 : Int))) → (t0 = (acc₂ + (n₁ * n₁)))) → (((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (((n₁ - (1 : Int)) ≥ 0) ∧ ((n₁ - (1 : Int)) ≤ 10) ∧ (t0 ≥ 0)))) ∧ (∀ t1 : Int, ((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → ((t1 ≥ 0)))) → (∀ t2 : Int, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (t0 < (0 : Int))) → (t2 = t1)))) → (∀ t3 : Int, (((n₁ = (0 : Int)) → (t3 = acc₂)) ∧ ((¬ (n₁ = (0 : Int))) → (t3 = t2))) → ((t3 ≥ 0))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₁ = (0 : Int))) → (t0 = (acc₂ + (n₁ * n₁)))) → (((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (sumsq₀_fn.spec.pre [(Value.int (n₁ - (1 : Int))), (Value.int t0)] (μ)))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₁ = (0 : Int))) → ((¬ (t0 < (0 : Int))) → (sumsq₀_fn.spec.post [(Value.int (n₁ - (1 : Int))), (Value.int t0)] (μ) (Value.int t1) (t2)))) → (∀ t3 : Int, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t3 = (0 : Int))) ∧ ((¬ (t0 < (0 : Int))) → (t3 = t1)))) → (∀ t4 : Store, ((¬ (n₁ = (0 : Int))) → (((t0 < (0 : Int)) → (t4 = μ)) ∧ ((¬ (t0 < (0 : Int))) → (t4 = t2)))) → (∀ t5 : Int, (((n₁ = (0 : Int)) → (t5 = acc₂)) ∧ ((¬ (n₁ = (0 : Int))) → (t5 = t3))) → (∀ t6 : Store, (((n₁ = (0 : Int)) → (t6 = μ)) ∧ ((¬ (n₁ = (0 : Int))) → (t6 = t4))) → ((t5 ≥ 0)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sumsq₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sumsq` meets its contract: every call of `sumsq` on arguments that satisfy
@@ -71,11 +51,11 @@ theorem sumsq₀_correct : sumsq₀_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sumsq₀_fn] (.app (.app (.var ⟨0, "sumsq"⟩) (.int 10)) (.int 0)) (fun _ _ => True) [(⟨0, "sumsq"⟩, sumsq₀_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨0, "sumsq"⟩, some 2)] [some sumsq₀_ispec]
-    (.app 1 [(.int (.lit 10)), (.int (.lit 0))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((10 : Int) ≥ 0) ∧ ((10 : Int) ≤ 10) ∧ ((0 : Int) ≥ 0))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨0, "sumsq"⟩, some 2)] [.int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 10)), (.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.lit 0)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨sumsq₀_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((sumsq₀_fn.spec.pre [(Value.int (10 : Int)), (Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sumsq₀_fn.spec.post [(Value.int (10 : Int)), (Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sumsq₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((sumsq 10) 0)` runs without error. -/

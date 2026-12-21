@@ -21,15 +21,21 @@ def digit₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₂ : Int), arg0 = .int x₀ ∧ res = .int result₂ ∧ (isUInt32 result₂) ∧ (result₂ < 10)
       | _, _, _, _ => False }
 
+/-- The result of `digit` is an integer. -/
+theorem digit₁_gives : digit₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [digit₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `digit`. If the proof fails, write one by hand. -/
 theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun result₂ : Int => (isUInt32 result₂) ∧ (result₂ < 10))
-    [(⟨1, "digit"⟩, none)] [none] [] []
-    (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (result₂ : Int) (μ' : Store) => (isUInt32 result₂) ∧ (result₂ < 10))
+    [(⟨1, "digit"⟩, none)] [.value] [] []
+    (.appS 0 [.init] [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def dec₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) (result₅ : Int), arg0 = .int x₃ ∧ res = .int result₅ ∧ (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1)))
       | _, _, _, _ => False }
 
+/-- The result of `dec` is an integer. -/
+theorem dec₄_gives : dec₄_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [dec₄_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
 theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] [] []
-    (fun result₅ : Int => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
-    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] [] []
-    (.app 0 [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+    (fun (result₅ : Int) (μ' : Store) => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1))))
+    [(⟨4, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.value, .value] [] []
+    (.appS 0 [.init] [(.int (.mod (.add (.sub (.var ⟨3, "x"⟩) (.lit 1)) (.lit 4294967296)) (.lit 4294967296)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((isUInt32 (Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int))) ∧ ((¬ (x₃ > 0)) ∨ ((Int.tmod ((x₃ - (1 : Int)) + (4294967296 : Int)) (4294967296 : Int)) = (x₃ - 1)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -74,65 +86,15 @@ theorem dec₄_body : dec₄_fn.BodyOk .none [dec₄_fn, digit₁_fn] := by
 theorem dec₄_correct : dec₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dec₄_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₄_body) (by simp)
 
-/-- The contract of `dec` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def dec₄_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₃] => (isUInt32 x₃)
-    | _ => False
-  post := fun
-    | [.int x₃, .int result₅] => (isUInt32 result₅) ∧ ((¬ (x₃ > 0)) ∨ (result₅ = (x₃ - 1)))
-    | _ => False
-
-/-- `dec₄_ispec` says what the contract of `dec` says. -/
-theorem dec₄_link : dec₄_ispec.Link dec₄_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [dec₄_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [dec₄_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `digit` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def digit₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isUInt32 x₀)
-    | _ => False
-  post := fun
-    | [.int x₀, .int result₂] => (isUInt32 result₂) ∧ (result₂ < 10)
-    | _ => False
-
-/-- `digit₁_ispec` says what the contract of `digit` says. -/
-theorem digit₁_link : digit₁_ispec.Link digit₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [digit₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [digit₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₄_fn, digit₁_fn] (.letin ⟨6, "%c"⟩ (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨4, "dec"⟩) (.int 0))) (.ite (.binop .le (.var ⟨6, "%c"⟩) (.int 2147483647)) (.var ⟨6, "%c"⟩) (.binop .sub (.var ⟨6, "%c"⟩) (.int 4294967296)))) (fun _ _ => True) [(⟨4, "dec"⟩, dec₄_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨4, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [some dec₄_ispec, some digit₁_ispec]
-    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.app 3 [(.int (.tmp 0))])))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₄_link, digit₁_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isUInt32 (0 : Int))) ∧ (∀ t0 : Int, ((isUInt32 t0) ∧ ((¬ ((0 : Int) > 0)) ∨ (t0 = ((0 : Int) - 1)))) → ((isUInt32 t0))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨4, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.tmp 2)) (.forallInt (.and (.imp (.le (.tmp 4) (.lit 2147483647)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.le (.tmp 4) (.lit 2147483647))) (.eq (.tmp 5) (.sub (.tmp 4) (.lit 4294967296))))) (.appS 0 [(.tmp 3)] [])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₄_gives, digit₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((dec₄_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dec₄_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((digit₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (digit₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = t2) → (∀ t5 : Int, (((t4 ≤ (2147483647 : Int)) → (t5 = t4)) ∧ ((¬ (t4 ≤ (2147483647 : Int))) → (t5 = (t4 - (4294967296 : Int))))) → True))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dec₄_fn, digit₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %c = (digit (dec 0)) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))` runs without error. -/

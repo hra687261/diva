@@ -21,15 +21,21 @@ def abs₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₂ : Int), arg0 = .int x₀ ∧ res = .int r₂ ∧ ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀))))
       | _, _, _, _ => False }
 
+/-- The result of `abs` is an integer. -/
+theorem abs₁_gives : abs₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [abs₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `abs`. If the proof fails, write one by hand. -/
 theorem abs₁_body : abs₁_fn.BodyOk .none [abs₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun r₂ : Int => ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀)))))
-    [(⟨1, "abs"⟩, none)] [none] [] []
-    (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.app 0 [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (r₂ : Int) (μ' : Store) => ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀)))))
+    [(⟨1, "abs"⟩, none)] [.value] [] []
+    (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 0) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) ∧ ((¬ (x₀ < (0 : Int))) → (t0 = x₀))) → (((t0 ≥ 0) ∧ ((t0 ≥ x₀) ∧ (t0 ≥ (0 - x₀)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,43 +61,24 @@ def dist₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₃ : Int) (result₅ : Int), arg0 = .int a₃ ∧ res = .int result₅ ∧ (result₅ ≥ 0)
       | _, _, _, _ => False }
 
-/-- The contract of `abs` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def abs₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => True
-    | _ => False
-  post := fun
-    | [.int x₀, .int r₂] => ((r₂ ≥ 0) ∧ ((r₂ ≥ x₀) ∧ (r₂ ≥ (0 - x₀))))
-    | _ => False
-
-/-- `abs₁_ispec` says what the contract of `abs` says. -/
-theorem abs₁_link : abs₁_ispec.Link abs₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [abs₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [abs₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `dist` is an integer. -/
+theorem dist₄_gives : dist₄_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [dist₄_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `dist`. If the proof fails, write one by hand. -/
 theorem dist₄_body : dist₄_fn.BodyOk .none [dist₄_fn, abs₁_fn] := by
   intro va μ ⟨a₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "a"⟩] [] []
-    (fun result₅ : Int => (result₅ ≥ 0))
-    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [none, some abs₁_ispec] [] []
-    (.and (.app 3 [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10)))]) (.forallInt (.app 4 [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10))), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₁_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨3, "a"⟩] [] [] []
+    (fun (result₅ : Int) (μ' : Store) => (result₅ ≥ 0))
+    [(⟨4, "dist"⟩, none), (⟨1, "abs"⟩, some 1)] [.value, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10)))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.sub (.var ⟨3, "a"⟩) (.lit 10))), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] [(.int (.tmp 0))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, abs₁_gives, trivial⟩) trivial
     (fun r _ h => .intro a₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((True) ∧ (∀ t0 : Int, (((t0 ≥ 0) ∧ ((t0 ≥ (a₃ - (10 : Int))) ∧ (t0 ≥ (0 - (a₃ - (10 : Int))))))) → ((t0 ≥ 0)))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((abs₁_fn.spec.pre [(Value.int (a₃ - (10 : Int)))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (abs₁_fn.spec.post [(Value.int (a₃ - (10 : Int)))] (μ) (Value.int t0) (t1)) → ((t0 ≥ 0))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, abs₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `dist` meets its contract: every call of `dist` on arguments that satisfy
@@ -99,40 +86,15 @@ theorem dist₄_body : dist₄_fn.BodyOk .none [dist₄_fn, abs₁_fn] := by
 theorem dist₄_correct : dist₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dist₄_fn, abs₁_fn]) (.cons (.cons .nil abs₁_body) dist₄_body) (by simp)
 
-/-- The contract of `dist` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def dist₄_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₃] => True
-    | _ => False
-  post := fun
-    | [.int a₃, .int result₅] => (result₅ ≥ 0)
-    | _ => False
-
-/-- `dist₄_ispec` says what the contract of `dist` says. -/
-theorem dist₄_link : dist₄_ispec.Link dist₄_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [dist₄_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [dist₄_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(dist 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dist₄_fn, abs₁_fn] (.app (.var ⟨4, "dist"⟩) (.int 3)) (fun _ _ => True) [(⟨4, "dist"⟩, dist₄_fn.clos), (⟨1, "abs"⟩, abs₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨4, "dist"⟩, some 1), (⟨1, "abs"⟩, none)] [some dist₄_ispec, none]
-    (.app 1 [(.int (.lit 3))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨dist₄_link, trivial, trivial⟩) (fun _ _ => trivial)
-  kernel_show (True)
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨4, "dist"⟩, some 1), (⟨1, "abs"⟩, none)] [.int, .value] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨dist₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((dist₄_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dist₄_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dist₄_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(dist 3)` runs without error. -/

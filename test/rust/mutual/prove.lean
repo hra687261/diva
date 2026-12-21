@@ -28,6 +28,12 @@ def ping₀_fn : RecFun where
       | _, _, _, _ => False }
   group := ping₀_group
 
+/-- The result of `ping` is an integer. -/
+theorem ping₀_gives : ping₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [ping₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- `let rec pong n = ...`, with its contract. -/
 def pong₁_fn : RecFun where
   name := ⟨1, "pong"⟩
@@ -44,82 +50,38 @@ def pong₁_fn : RecFun where
       | _, _, _, _ => False }
   group := ping₀_group
 
-/-- The contract of `pong` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def pong₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₅] => (isSInt64 n₅) ∧ (n₅ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int n₅, .int «%result₇»] => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1))
-    | _ => False
-
-/-- `pong₁_ispec` says what the contract of `pong` says. -/
-theorem pong₁_link : pong₁_ispec.Link pong₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [pong₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [pong₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `ping` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def ping₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₂] => (isSInt64 n₂) ∧ (n₂ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int n₂, .int «%result₄»] => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1))
-    | _ => False
-
-/-- `ping₀_ispec` says what the contract of `ping` says. -/
-theorem ping₀_link : ping₀_ispec.Link ping₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [ping₀_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [ping₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `pong` is an integer. -/
+theorem pong₁_gives : pong₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [pong₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `ping`. If the proof fails, write one by hand. -/
 theorem ping₀_body : ping₀_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₂, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨2, "n"⟩] [] []
-    (fun «%result₄» : Int => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1)))
-    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [none, some pong₁_ispec] [] []
-    (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 3 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨2, "n"⟩] [] [] []
+    (fun («%result₄» : Int) (μ' : Store) => (isSInt64 «%result₄») ∧ ((«%result₄» ≥ 0) ∧ («%result₄» ≤ 1)))
+    [(⟨0, "ping"⟩, none), (⟨1, "pong"⟩, some 1)] [.value, .int] [] []
+    (.forallInt (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨2, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 3 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 0))) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 1)))) (.forallStore (.and (.imp (.eq (.var ⟨2, "n"⟩) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.eq (.var ⟨2, "n"⟩) (.lit 0))) (.seq (.tmp 4) (.tmp 2)))) (.appS 0 [(.tmp 4)] [(.int (.tmp 3))]))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, pong₁_gives, trivial⟩) trivial
     (fun r _ h => .intro n₂ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → ((isSInt64 t0) ∧ (t0 ≥ 0))) ∧ (∀ t1 : Int, ((¬ (n₂ = (0 : Int))) → ((isSInt64 t1) ∧ ((t1 ≥ 0) ∧ (t1 ≤ 1)))) → (∀ t2 : Int, (((n₂ = (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (n₂ = (0 : Int))) → (t2 = t1))) → ((isSInt64 t2) ∧ ((t2 ≥ 0) ∧ (t2 ≤ 1)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₂ = (0 : Int))) → (t0 = (n₂ - (1 : Int)))) → (((¬ (n₂ = (0 : Int))) → (((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int)))) ∧ (((¬ (n₂ = (0 : Int))) → (pong₁_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₂ = (0 : Int))) → (pong₁_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, (((n₂ = (0 : Int)) → (t3 = (0 : Int))) ∧ ((¬ (n₂ = (0 : Int))) → (t3 = t1))) → (∀ t4 : Store, (((n₂ = (0 : Int)) → (t4 = μ)) ∧ ((¬ (n₂ = (0 : Int))) → (t4 = t2))) → ((isSInt64 t3) ∧ ((t3 ≥ 0) ∧ (t3 ≤ 1)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, pong₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- The proof obligation of `pong`. If the proof fails, write one by hand. -/
 theorem pong₁_body : pong₁_fn.BodyOk .none [ping₀_fn, pong₁_fn] := by
   intro va μ ⟨n₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "n"⟩] [] []
-    (fun «%result₇» : Int => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1)))
-    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none] [] []
-    (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 1 [(.int (.tmp 0))])) (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.app 2 [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 1))) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.tmp 1)))) (.app 0 [(.int (.tmp 2))]))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨5, "n"⟩] [] [] []
+    (fun («%result₇» : Int) (μ' : Store) => (isSInt64 «%result₇») ∧ ((«%result₇» ≥ 0) ∧ («%result₇» ≤ 1)))
+    [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .value] [] []
+    (.forallInt (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨5, "n"⟩) (.lit 1)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807)))) (.and (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.tmp 0))])) (.forallInt .tt (.forallStore (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))])) (.forallInt (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.eq (.tmp 3) (.lit 1))) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.tmp 1)))) (.forallStore (.and (.imp (.eq (.var ⟨5, "n"⟩) (.lit 0)) (.seq (.tmp 4) .init)) (.imp (.not (.eq (.var ⟨5, "n"⟩) (.lit 0))) (.seq (.tmp 4) (.tmp 2)))) (.appS 0 [(.tmp 4)] [(.int (.tmp 3))]))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_gives, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → ((isSInt64 t0) ∧ (t0 ≥ 0))) ∧ (∀ t1 : Int, ((¬ (n₅ = (0 : Int))) → ((isSInt64 t1) ∧ ((t1 ≥ 0) ∧ (t1 ≤ 1)))) → (∀ t2 : Int, (((n₅ = (0 : Int)) → (t2 = (1 : Int))) ∧ ((¬ (n₅ = (0 : Int))) → (t2 = t1))) → ((isSInt64 t2) ∧ ((t2 ≥ 0) ∧ (t2 ≤ 1)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, ((¬ (n₅ = (0 : Int))) → (t0 = (n₅ - (1 : Int)))) → (((¬ (n₅ = (0 : Int))) → (((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int)))) ∧ (((¬ (n₅ = (0 : Int))) → (ping₀_fn.spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₅ = (0 : Int))) → (ping₀_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, (((n₅ = (0 : Int)) → (t3 = (1 : Int))) ∧ ((¬ (n₅ = (0 : Int))) → (t3 = t1))) → (∀ t4 : Store, (((n₅ = (0 : Int)) → (t4 = μ)) ∧ ((¬ (n₅ = (0 : Int))) → (t4 = t2))) → ((isSInt64 t3) ∧ ((t3 ≥ 0) ∧ (t3 ≤ 1)))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ping₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `ping` meets its contract: every call of `ping` on arguments that satisfy
@@ -136,11 +98,11 @@ theorem pong₁_correct : pong₁_fn.Meets :=
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [ping₀_fn, pong₁_fn] (.letin ⟨8, "_"⟩ (.assert (.binop .le (.app (.var ⟨0, "ping"⟩) (.int 4)) (.int 1))) .unit) (fun _ _ => True) [(⟨0, "ping"⟩, ping₀_fn.clos), (⟨1, "pong"⟩, pong₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [some ping₀_ispec, none]
-    (.and (.app 1 [(.int (.lit 4))]) (.forallInt (.app 2 [(.int (.lit 4)), (.int (.tmp 0))]) (.le (.tmp 0) (.lit 1))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_link, trivial, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt64 (4 : Int)) ∧ ((4 : Int) ≥ 0)) ∧ (∀ t0 : Int, ((isSInt64 t0) ∧ ((t0 ≥ 0) ∧ (t0 ≤ 1))) → (t0 ≤ (1 : Int))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨0, "ping"⟩, some 1), (⟨1, "pong"⟩, none)] [.int, .value] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.le (.tmp 0) (.lit 1)) (.appS 0 [(.tmp 1)] [])))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨ping₀_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((ping₀_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (ping₀_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → ((t0 ≤ (1 : Int)) ∧ True))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, ping₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (assert ((ping 4) <= 1)) in ())` runs without error. -/

@@ -21,15 +21,21 @@ def line_comments₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (y₀ : Int) (result₃ : Int), arg0 = .int y₀ ∧ res = .int result₃ ∧ (isSInt32 result₃) ∧ (result₃ = (10 / y₀))
       | _, _, _, _ => False }
 
+/-- The result of `line_comments` is an integer. -/
+theorem line_comments₂_gives : line_comments₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [line_comments₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `line_comments`. If the proof fails, write one by hand. -/
 theorem line_comments₂_body : line_comments₂_fn.BodyOk .none [line_comments₂_fn] := by
   intro va μ ⟨y₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "y"⟩] [] []
-    (fun result₃ : Int => (isSInt32 result₃) ∧ (result₃ = (10 / y₀)))
-    [(⟨2, "line_comments"⟩, none)] [none] [] []
-    (.and (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "y"⟩] [] [] []
+    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃) ∧ (result₃ = (10 / y₀)))
+    [(⟨2, "line_comments"⟩, none)] [.value] [] []
+    (.and (.not (.eq (.var ⟨0, "y"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨0, "y"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro y₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (y₀ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) y₀)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (10 / y₀)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def comment_after₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (z₄ : Int) (result₇ : Int), arg0 = .int z₄ ∧ res = .int result₇ ∧ (isSInt32 result₇)
       | _, _, _, _ => False }
 
+/-- The result of `comment_after` is an integer. -/
+theorem comment_after₆_gives : comment_after₆_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [comment_after₆_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `comment_after`. If the proof fails, write one by hand. -/
 theorem comment_after₆_body : comment_after₆_fn.BodyOk .none [comment_after₆_fn, line_comments₂_fn] := by
   intro va μ ⟨z₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨4, "z"⟩] [] []
-    (fun result₇ : Int => (isSInt32 result₇))
-    [(⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [none, none] [] []
-    (.and (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨4, "z"⟩] [] [] []
+    (fun (result₇ : Int) (μ' : Store) => (isSInt32 result₇))
+    [(⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.value, .value] [] []
+    (.and (.not (.eq (.var ⟨4, "z"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨4, "z"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro z₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (z₄ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) z₄)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -89,15 +101,21 @@ def on_prototype₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₈ : Int) (result₁₁ : Int), arg0 = .int x₈ ∧ res = .int result₁₁ ∧ (isSInt32 result₁₁)
       | _, _, _, _ => False }
 
+/-- The result of `on_prototype` is an integer. -/
+theorem on_prototype₁₀_gives : on_prototype₁₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [on_prototype₁₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `on_prototype`. If the proof fails, write one by hand. -/
 theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨8, "x"⟩] [] []
-    (fun result₁₁ : Int => (isSInt32 result₁₁))
-    [(⟨10, "on_prototype"⟩, none), (⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [none, none, none] [] []
-    (.and (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨8, "x"⟩] [] [] []
+    (fun (result₁₁ : Int) (μ' : Store) => (isSInt32 result₁₁))
+    [(⟨10, "on_prototype"⟩, none), (⟨6, "comment_after"⟩, none), (⟨2, "line_comments"⟩, none)] [.value, .value, .value] [] []
+    (.and (.not (.eq (.var ⟨8, "x"⟩) (.lit 0))) (.forallInt (.eq (.tmp 0) (.div (.lit 10) (.var ⟨8, "x"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((¬ (x₈ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv (10 : Int) x₈)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -108,90 +126,15 @@ theorem on_prototype₁₀_body : on_prototype₁₀_fn.BodyOk .none [on_prototy
 theorem on_prototype₁₀_correct : on_prototype₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn]) (.cons (.cons (.cons .nil line_comments₂_body) comment_after₆_body) on_prototype₁₀_body) (by simp)
 
-/-- The contract of `on_prototype` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def on_prototype₁₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₈] => (isSInt32 x₈) ∧ (x₈ > 0)
-    | _ => False
-  post := fun
-    | [.int x₈, .int result₁₁] => (isSInt32 result₁₁)
-    | _ => False
-
-/-- `on_prototype₁₀_ispec` says what the contract of `on_prototype` says. -/
-theorem on_prototype₁₀_link : on_prototype₁₀_ispec.Link on_prototype₁₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [on_prototype₁₀_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [on_prototype₁₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `comment_after` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def comment_after₆_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int z₄] => (isSInt32 z₄) ∧ (z₄ > 0)
-    | _ => False
-  post := fun
-    | [.int z₄, .int result₇] => (isSInt32 result₇)
-    | _ => False
-
-/-- `comment_after₆_ispec` says what the contract of `comment_after` says. -/
-theorem comment_after₆_link : comment_after₆_ispec.Link comment_after₆_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [comment_after₆_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [comment_after₆_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `line_comments` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def line_comments₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int y₀] => (isSInt32 y₀) ∧ (y₀ > 0)
-    | _ => False
-  post := fun
-    | [.int y₀, .int result₃] => (isSInt32 result₃) ∧ (result₃ = (10 / y₀))
-    | _ => False
-
-/-- `line_comments₂_ispec` says what the contract of `line_comments` says. -/
-theorem line_comments₂_link : line_comments₂_ispec.Link line_comments₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [line_comments₂_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [line_comments₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨10, "on_prototype"⟩) (.int 0)) (.app (.var ⟨2, "line_comments"⟩) (.int 0))) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨6, "comment_after"⟩) (.int 0))) (.letin ⟨13, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨10, "on_prototype"⟩, on_prototype₁₀_fn.clos), (⟨6, "comment_after"⟩, comment_after₆_fn.clos), (⟨2, "line_comments"⟩, line_comments₂_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨10, "on_prototype"⟩, some 1), (⟨6, "comment_after"⟩, some 1), (⟨2, "line_comments"⟩, some 1)] [some on_prototype₁₀_ispec, some comment_after₆_ispec, some line_comments₂_ispec]
-    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.app 5 [(.int (.lit 0))]) (.forallInt (.app 6 [(.int (.lit 0)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.app 3 [(.int (.lit 0))]) (.forallInt (.app 4 [(.int (.lit 0)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 2) (.tmp 3))) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))))))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨on_prototype₁₀_link, comment_after₆_link, line_comments₂_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t0 : Int, ((isSInt32 t0)) → (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (10 / (0 : Int)))) → (∀ t2 : Int, (t2 = (t0 + t1)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ (((isSInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t3 : Int, ((isSInt32 t3)) → (∀ t4 : Int, (t4 = (t2 + t3)) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨10, "on_prototype"⟩, some 1), (⟨6, "comment_after"⟩, some 1), (⟨2, "line_comments"⟩, some 1)] [.int, .int, .int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 5 [(.tmp 1)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 6 [(.tmp 1), (.tmp 3)] [(.int (.lit 0)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 3 [(.tmp 3)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 3), (.tmp 6)] [(.int (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨on_prototype₁₀_gives, comment_after₆_gives, line_comments₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((on_prototype₁₀_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (on_prototype₁₀_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((line_comments₂_fn.spec.pre [(Value.int (0 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (line_comments₂_fn.spec.post [(Value.int (0 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((comment_after₆_fn.spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (comment_after₆_fn.spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, on_prototype₁₀_fn, comment_after₆_fn, line_comments₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((on_prototype 0) + (line_comments 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (comment_after 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

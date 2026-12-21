@@ -21,15 +21,21 @@ def succ_opt₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₆ : Int), arg0 = .int x₀ ∧ res = .int result₆ ∧ ((-4611686018427387904) ≤ result₆) ∧ (result₆ ≤ 4611686018427387903) ∧ (result₆ = (x₀ + 1))
       | _, _, _, _ => False }
 
+/-- The result of `succ_opt` is an integer. -/
+theorem succ_opt₅_gives : succ_opt₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [succ_opt₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `succ_opt`. If the proof fails, write one by hand. -/
 theorem succ_opt₅_body : succ_opt₅_fn.BodyOk .none [succ_opt₅_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun result₆ : Int => ((-4611686018427387904) ≤ result₆) ∧ (result₆ ≤ 4611686018427387903) ∧ (result₆ = (x₀ + 1)))
-    [(⟨5, "succ_opt"⟩, none)] [none] [] []
-    (.forallVal (.vgives (.ctor ⟨1, "Some"⟩ (.int (.var ⟨0, "x"⟩))) (.tmp 0)) (.and (.isCtor (.tmp 0)) (.forallVal (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.vgives (.payload ⟨1, "Some"⟩ (.tmp 0)) (.tmp 1))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.isInt (.tmp 1))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.veq (.tmp 1) (.int (.tmp 2)))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 4) (.tmp 3))) (.imp (.not (.vok (.payload ⟨1, "Some"⟩ (.tmp 0)))) (.eq (.tmp 4) (.lit 0)))) (.app 0 [(.int (.tmp 4))])))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (result₆ : Int) (μ' : Store) => ((-4611686018427387904) ≤ result₆) ∧ (result₆ ≤ 4611686018427387903) ∧ (result₆ = (x₀ + 1)))
+    [(⟨5, "succ_opt"⟩, none)] [.value] [] []
+    (.forallVal (.vgives (.ctor ⟨1, "Some"⟩ (.int (.var ⟨0, "x"⟩))) (.tmp 0)) (.and (.isCtor (.tmp 0)) (.forallVal (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.vgives (.payload ⟨1, "Some"⟩ (.tmp 0)) (.tmp 1))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.isInt (.tmp 1))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.veq (.tmp 1) (.int (.tmp 2)))) (.forallInt (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 3) (.add (.tmp 2) (.lit 1)))) (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forallInt (.and (.imp (.vok (.payload ⟨1, "Some"⟩ (.tmp 0))) (.eq (.tmp 4) (.tmp 3))) (.imp (.not (.vok (.payload ⟨1, "Some"⟩ (.tmp 0)))) (.eq (.tmp 4) (.lit 0)))) (.appS 0 [.init] [(.int (.tmp 4))])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.ctor ⟨1, "Some"⟩ (Value.int x₀))) = .ok t0) → ((Value.isCtor t0 = true) ∧ (∀ t1 : Value, ((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → ((payloadV ⟨1, "Some"⟩ t0) = .ok t1)) → (((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → (Value.isInt t1 = true)) ∧ (∀ t2 : Int, ((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → (t1 = (Value.int t2))) → (∀ t3 : Int, ((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → (t3 = (t2 + (1 : Int)))) → (((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → (((-4611686018427387904 : Int) ≤ t3) ∧ (t3 ≤ (4611686018427387903 : Int)))) ∧ (∀ t4 : Int, (((Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true) → (t4 = t3)) ∧ ((¬ (Outcome.isOk (payloadV ⟨1, "Some"⟩ t0) = true)) → (t4 = (0 : Int)))) → (((-4611686018427387904) ≤ t4) ∧ (t4 ≤ 4611686018427387903) ∧ (t4 = (x₀ + 1))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

@@ -22,15 +22,21 @@ def util.clamp₃_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) («%result₄» : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .int «%result₄» ∧ (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂))
       | _, _, _, _ => False }
 
+/-- The result of `util::clamp` is an integer. -/
+theorem util.clamp₃_gives : util.clamp₃_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [util.clamp₃_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `util::clamp`. If the proof fails, write one by hand. -/
 theorem util.clamp₃_body : util.clamp₃_fn.BodyOk .none [util.clamp₃_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
-    (fun «%result₄» : Int => (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂)))
-    [(⟨3, "util::clamp"⟩, none)] [none] [] []
-    (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+    (fun («%result₄» : Int) (μ' : Store) => (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂)))
+    [(⟨3, "util::clamp"⟩, none)] [.value] [] []
+    (.forallInt (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 1) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (x₀ < lo₁)) → (((hi₂ < x₀) → (t0 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t0 = x₀)))) → (∀ t1 : Int, (((x₀ < lo₁) → (t1 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t1 = t0))) → ((isSInt32 t1) ∧ ((lo₁ ≤ t1) ∧ (t1 ≤ hi₂))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -56,45 +62,24 @@ def geometry.shapes.side₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₅ : Int) («%result₇» : Int), arg0 = .int x₅ ∧ res = .int «%result₇» ∧ (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000))
       | _, _, _, _ => False }
 
-/-- The contract of `util::clamp` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def util.clamp₃_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀, .int lo₁, .int hi₂] => (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
-    | _ => False
-  post := fun
-    | [.int x₀, .int lo₁, .int hi₂, .int «%result₄»] => (isSInt32 «%result₄») ∧ ((lo₁ ≤ «%result₄») ∧ («%result₄» ≤ hi₂))
-    | _ => False
-
-/-- `util.clamp₃_ispec` says what the contract of `util::clamp` says. -/
-theorem util.clamp₃_link : util.clamp₃_ispec.Link util.clamp₃_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [util.clamp₃_ispec] at h
-    split at h
-    · exact ⟨_, _, _, rfl, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [util.clamp₃_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, _, r, h0, h1, h2, hv, h⟩ := h
-      cases h0
-      cases h1
-      cases h2
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `geometry::shapes::side` is an integer. -/
+theorem geometry.shapes.side₆_gives : geometry.shapes.side₆_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [geometry.shapes.side₆_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `geometry::shapes::side`. If the proof fails, write one by hand. -/
 theorem geometry.shapes.side₆_body : geometry.shapes.side₆_fn.BodyOk .none [geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨5, "x"⟩] [] []
-    (fun «%result₇» : Int => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000)))
-    [(⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, some 3)] [none, some util.clamp₃_ispec] [] []
-    (.and (.app 3 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000))]) (.forallInt (.app 4 [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000)), (.int (.tmp 0))]) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, util.clamp₃_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨5, "x"⟩] [] [] []
+    (fun («%result₇» : Int) (μ' : Store) => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000)))
+    [(⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, some 3)] [.value, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨5, "x"⟩)), (.int (.lit 0)), (.int (.lit 1000)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] [(.int (.tmp 0))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, util.clamp₃_gives, trivial⟩) trivial
     (fun r _ h => .intro x₅ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((isSInt32 x₅) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 (1000 : Int)) ∧ ((0 : Int) ≤ (1000 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (((0 : Int) ≤ t0) ∧ (t0 ≤ (1000 : Int)))) → ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((util.clamp₃_fn.spec.pre [(Value.int x₅), (Value.int (0 : Int)), (Value.int (1000 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (util.clamp₃_fn.spec.post [(Value.int x₅), (Value.int (0 : Int)), (Value.int (1000 : Int))] (μ) (Value.int t0) (t1)) → ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000)))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, util.clamp₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::side` meets its contract: every call of `geometry::shapes::side` on arguments that satisfy
@@ -117,15 +102,21 @@ def geometry.doubled₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₈ : Int) («%result₁₁» : Int), arg0 = .int x₈ ∧ res = .int «%result₁₁» ∧ (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈))
       | _, _, _, _ => False }
 
+/-- The result of `geometry::doubled` is an integer. -/
+theorem geometry.doubled₁₀_gives : geometry.doubled₁₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [geometry.doubled₁₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `geometry::doubled`. If the proof fails, write one by hand. -/
 theorem geometry.doubled₁₀_body : geometry.doubled₁₀_fn.BodyOk .none [geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₈, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨8, "x"⟩] [] []
-    (fun «%result₁₁» : Int => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈)))
-    [(⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨8, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨8, "x"⟩] [] [] []
+    (fun («%result₁₁» : Int) (μ' : Store) => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈)))
+    [(⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [.value, .value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨8, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₈ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₈ * (2 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * x₈))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -152,43 +143,24 @@ def geometry.shapes.perimeter₁₅_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (w₁₂ : Int) (h₁₃ : Int) («%result₁₆» : Int), arg0 = .int w₁₂ ∧ arg1 = .int h₁₃ ∧ res = .int «%result₁₆» ∧ (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃)))
       | _, _, _, _ => False }
 
-/-- The contract of `geometry::doubled` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def geometry.doubled₁₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₈] => (isSInt32 x₈) ∧ ((0 ≤ x₈) ∧ (x₈ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int x₈, .int «%result₁₁»] => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (2 * x₈))
-    | _ => False
-
-/-- `geometry.doubled₁₀_ispec` says what the contract of `geometry::doubled` says. -/
-theorem geometry.doubled₁₀_link : geometry.doubled₁₀_ispec.Link geometry.doubled₁₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [geometry.doubled₁₀_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [geometry.doubled₁₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `geometry::shapes::perimeter` is an integer. -/
+theorem geometry.shapes.perimeter₁₅_gives : geometry.shapes.perimeter₁₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [geometry.shapes.perimeter₁₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `geometry::shapes::perimeter`. If the proof fails, write one by hand. -/
 theorem geometry.shapes.perimeter₁₅_body : geometry.shapes.perimeter₁₅_fn.BodyOk .none [geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va0 va1 μ ⟨w₁₂, h₁₃, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨12, "w"⟩, ⟨13, "h"⟩] [] []
-    (fun «%result₁₆» : Int => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃))))
-    [(⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some geometry.doubled₁₀_ispec, none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.add (.var ⟨12, "w"⟩) (.var ⟨13, "h"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, geometry.doubled₁₀_link, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨12, "w"⟩, ⟨13, "h"⟩] [] [] []
+    (fun («%result₁₆» : Int) (μ' : Store) => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃))))
+    [(⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [.value, .int, .value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨12, "w"⟩) (.var ⟨13, "h"⟩))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.and (.appS 3 [.init] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 2)] [(.int (.tmp 0)), (.int (.tmp 1))]) (.appS 0 [(.tmp 2)] [(.int (.tmp 1))]))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, geometry.doubled₁₀_gives, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro w₁₂ (.intro h₁₃ (.intro r (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((∀ t0 : Int, (t0 = (w₁₂ + h₁₃)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = (2 * t0))) → ((isSInt32 t1) ∧ (t1 = (2 * (w₁₂ + h₁₃)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((∀ t0 : Int, (t0 = (w₁₂ + h₁₃)) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((geometry.doubled₁₀_fn.spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (geometry.doubled₁₀_fn.spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → ((isSInt32 t1) ∧ (t1 = (2 * (w₁₂ + h₁₃))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, geometry.doubled₁₀_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `geometry::shapes::perimeter` meets its contract: every call of `geometry::shapes::perimeter` on arguments that satisfy
@@ -211,15 +183,21 @@ def util.inner.helper₁₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₁₇ : Int) («%result₁₉» : Int), arg0 = .int x₁₇ ∧ res = .int «%result₁₉» ∧ (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇)
       | _, _, _, _ => False }
 
+/-- The result of `util::inner::helper` is an integer. -/
+theorem util.inner.helper₁₈_gives : util.inner.helper₁₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [util.inner.helper₁₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `util::inner::helper`. If the proof fails, write one by hand. -/
 theorem util.inner.helper₁₈_body : util.inner.helper₁₈_fn.BodyOk .none [util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₁₇, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨17, "x"⟩] [] []
-    (fun «%result₁₉» : Int => (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇))
-    [(⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none] [] []
-    (.app 0 [(.int (.var ⟨17, "x"⟩))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨17, "x"⟩] [] [] []
+    (fun («%result₁₉» : Int) (μ' : Store) => (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇))
+    [(⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [.value, .value, .value, .value, .value] [] []
+    (.appS 0 [.init] [(.int (.var ⟨17, "x"⟩))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₇ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((isSInt32 x₁₇) ∧ (x₁₇ = x₁₇)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -245,43 +223,24 @@ def util.inner.twice₂₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₂₀ : Int) («%result₂₃» : Int), arg0 = .int x₂₀ ∧ res = .int «%result₂₃» ∧ (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀))
       | _, _, _, _ => False }
 
-/-- The contract of `util::inner::helper` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def util.inner.helper₁₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₁₇] => (isSInt32 x₁₇)
-    | _ => False
-  post := fun
-    | [.int x₁₇, .int «%result₁₉»] => (isSInt32 «%result₁₉») ∧ («%result₁₉» = x₁₇)
-    | _ => False
-
-/-- `util.inner.helper₁₈_ispec` says what the contract of `util::inner::helper` says. -/
-theorem util.inner.helper₁₈_link : util.inner.helper₁₈_ispec.Link util.inner.helper₁₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [util.inner.helper₁₈_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [util.inner.helper₁₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `util::inner::twice` is an integer. -/
+theorem util.inner.twice₂₂_gives : util.inner.twice₂₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [util.inner.twice₂₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `util::inner::twice`. If the proof fails, write one by hand. -/
 theorem util.inner.twice₂₂_body : util.inner.twice₂₂_fn.BodyOk .none [util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₂₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨20, "x"⟩] [] []
-    (fun «%result₂₃» : Int => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀)))
-    [(⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, some 1), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, some util.inner.helper₁₈_ispec, none, none, none, none] [] []
-    (.and (.app 3 [(.int (.var ⟨20, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨20, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 1) (.mul (.tmp 0) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 1)) (.le (.tmp 1) (.lit 2147483647))) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, util.inner.helper₁₈_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨20, "x"⟩] [] [] []
+    (fun («%result₂₃» : Int) (μ' : Store) => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀)))
+    [(⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, some 1), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [.value, .int, .value, .value, .value, .value] [] []
+    (.and (.appS 3 [.init] [(.int (.var ⟨20, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨20, "x"⟩)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.mul (.tmp 0) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.appS 0 [(.tmp 1)] [(.int (.tmp 2))]))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, util.inner.helper₁₈_gives, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((isSInt32 x₂₀)) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = x₂₀)) → (∀ t1 : Int, (t1 = (t0 * (2 : Int))) → ((((-2147483648 : Int) ≤ t1) ∧ (t1 ≤ (2147483647 : Int))) ∧ ((isSInt32 t1) ∧ (t1 = (2 * x₂₀))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((util.inner.helper₁₈_fn.spec.pre [(Value.int x₂₀)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (util.inner.helper₁₈_fn.spec.post [(Value.int x₂₀)] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = (t0 * (2 : Int))) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ ((isSInt32 t2) ∧ (t2 = (2 * x₂₀)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, util.inner.helper₁₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `util::inner::twice` meets its contract: every call of `util::inner::twice` on arguments that satisfy
@@ -304,15 +263,21 @@ def helper₂₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₂₄ : Int) («%result₂₇» : Int), arg0 = .int x₂₄ ∧ res = .int «%result₂₇» ∧ (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1))
       | _, _, _, _ => False }
 
+/-- The result of `helper` is an integer. -/
+theorem helper₂₆_gives : helper₂₆_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [helper₂₆_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `helper`. If the proof fails, write one by hand. -/
 theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] := by
   intro va μ ⟨x₂₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨24, "x"⟩] [] []
-    (fun «%result₂₇» : Int => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1)))
-    [(⟨26, "helper"⟩, none), (⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [none, none, none, none, none, none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.add (.var ⟨24, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨24, "x"⟩] [] [] []
+    (fun («%result₂₇» : Int) (μ' : Store) => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1)))
+    [(⟨26, "helper"⟩, none), (⟨22, "util::inner::twice"⟩, none), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, none), (⟨10, "geometry::doubled"⟩, none), (⟨6, "geometry::shapes::side"⟩, none), (⟨3, "util::clamp"⟩, none)] [.value, .value, .value, .value, .value, .value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨24, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₂₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₂₄ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (x₂₄ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -323,116 +288,15 @@ theorem helper₂₆_body : helper₂₆_fn.BodyOk .none [helper₂₆_fn, util.
 theorem helper₂₆_correct : helper₂₆_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn]) (.cons (.cons (.cons (.cons (.cons (.cons (.cons .nil util.clamp₃_body) geometry.shapes.side₆_body) geometry.doubled₁₀_body) geometry.shapes.perimeter₁₅_body) util.inner.helper₁₈_body) util.inner.twice₂₂_body) helper₂₆_body) (by simp)
 
-/-- The contract of `helper` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def helper₂₆_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₂₄] => (isSInt32 x₂₄) ∧ (x₂₄ ≤ 100)
-    | _ => False
-  post := fun
-    | [.int x₂₄, .int «%result₂₇»] => (isSInt32 «%result₂₇») ∧ («%result₂₇» = (x₂₄ + 1))
-    | _ => False
-
-/-- `helper₂₆_ispec` says what the contract of `helper` says. -/
-theorem helper₂₆_link : helper₂₆_ispec.Link helper₂₆_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [helper₂₆_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [helper₂₆_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `util::inner::twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def util.inner.twice₂₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₂₀] => (isSInt32 x₂₀) ∧ ((0 ≤ x₂₀) ∧ (x₂₀ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int x₂₀, .int «%result₂₃»] => (isSInt32 «%result₂₃») ∧ («%result₂₃» = (2 * x₂₀))
-    | _ => False
-
-/-- `util.inner.twice₂₂_ispec` says what the contract of `util::inner::twice` says. -/
-theorem util.inner.twice₂₂_link : util.inner.twice₂₂_ispec.Link util.inner.twice₂₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [util.inner.twice₂₂_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [util.inner.twice₂₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `geometry::shapes::perimeter` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def geometry.shapes.perimeter₁₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int w₁₂, .int h₁₃] => (isSInt32 w₁₂) ∧ (isSInt32 h₁₃) ∧ ((((0 ≤ w₁₂) ∧ (w₁₂ ≤ 100)) ∧ (0 ≤ h₁₃)) ∧ (h₁₃ ≤ 100))
-    | _ => False
-  post := fun
-    | [.int w₁₂, .int h₁₃, .int «%result₁₆»] => (isSInt32 «%result₁₆») ∧ («%result₁₆» = (2 * (w₁₂ + h₁₃)))
-    | _ => False
-
-/-- `geometry.shapes.perimeter₁₅_ispec` says what the contract of `geometry::shapes::perimeter` says. -/
-theorem geometry.shapes.perimeter₁₅_link : geometry.shapes.perimeter₁₅_ispec.Link geometry.shapes.perimeter₁₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [geometry.shapes.perimeter₁₅_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [geometry.shapes.perimeter₁₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `geometry::shapes::side` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def geometry.shapes.side₆_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₅] => (isSInt32 x₅)
-    | _ => False
-  post := fun
-    | [.int x₅, .int «%result₇»] => (isSInt32 «%result₇») ∧ ((0 ≤ «%result₇») ∧ («%result₇» ≤ 1000))
-    | _ => False
-
-/-- `geometry.shapes.side₆_ispec` says what the contract of `geometry::shapes::side` says. -/
-theorem geometry.shapes.side₆_link : geometry.shapes.side₆_ispec.Link geometry.shapes.side₆_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [geometry.shapes.side₆_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [geometry.shapes.side₆_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [helper₂₆_fn, util.inner.twice₂₂_fn, util.inner.helper₁₈_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn] (.letin ⟨28, "a"⟩ (.app (.var ⟨6, "geometry::shapes::side"⟩) (.int 12)) (.letin ⟨29, "p"⟩ (.app (.app (.var ⟨15, "geometry::shapes::perimeter"⟩) (.int 3)) (.int 4)) (.letin ⟨30, "s"⟩ (.app (.var ⟨10, "geometry::doubled"⟩) (.var ⟨28, "a"⟩)) (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.app (.app (.var ⟨3, "util::clamp"⟩) (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.var ⟨28, "a"⟩) (.var ⟨29, "p"⟩)) (.letin ⟨31, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.var ⟨30, "s"⟩)) (.letin ⟨32, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.int 0)) (.int 100)) (.app (.var ⟨22, "util::inner::twice"⟩) (.app (.var ⟨26, "helper"⟩) (.int 1)))) (.letin ⟨33, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))))) (fun _ _ => True) [(⟨26, "helper"⟩, helper₂₆_fn.clos), (⟨22, "util::inner::twice"⟩, util.inner.twice₂₂_fn.clos), (⟨18, "util::inner::helper"⟩, util.inner.helper₁₈_fn.clos), (⟨15, "geometry::shapes::perimeter"⟩, geometry.shapes.perimeter₁₅_fn.clos), (⟨10, "geometry::doubled"⟩, geometry.doubled₁₀_fn.clos), (⟨6, "geometry::shapes::side"⟩, geometry.shapes.side₆_fn.clos), (⟨3, "util::clamp"⟩, util.clamp₃_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨26, "helper"⟩, some 1), (⟨22, "util::inner::twice"⟩, some 1), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, some 2), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, some 1), (⟨3, "util::clamp"⟩, some 3)] [some helper₂₆_ispec, some util.inner.twice₂₂_ispec, none, some geometry.shapes.perimeter₁₅_ispec, some geometry.doubled₁₀_ispec, some geometry.shapes.side₆_ispec, some util.clamp₃_ispec]
-    (.and (.app 11 [(.int (.lit 12))]) (.forallInt (.app 12 [(.int (.lit 12)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.and (.app 7 [(.int (.lit 3)), (.int (.lit 4))]) (.forallInt (.app 8 [(.int (.lit 3)), (.int (.lit 4)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 3) (.tmp 2)) (.and (.app 9 [(.int (.tmp 1))]) (.forallInt (.app 10 [(.int (.tmp 1)), (.int (.tmp 4))]) (.forallInt (.eq (.tmp 5) (.tmp 4)) (.forallInt (.eq (.tmp 6) (.add (.tmp 1) (.tmp 3))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.forallInt (.eq (.tmp 7) (.add (.tmp 6) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.and (.app 13 [(.int (.tmp 7)), (.int (.lit 0)), (.int (.lit 100))]) (.forallInt (.app 14 [(.int (.tmp 7)), (.int (.lit 0)), (.int (.lit 100)), (.int (.tmp 8))]) (.and (.app 1 [(.int (.lit 1))]) (.forallInt (.app 2 [(.int (.lit 1)), (.int (.tmp 9))]) (.and (.app 3 [(.int (.tmp 9))]) (.forallInt (.app 4 [(.int (.tmp 9)), (.int (.tmp 10))]) (.forallInt (.eq (.tmp 11) (.add (.tmp 8) (.tmp 10))) (.and (.le (.lit (-2147483648)) (.tmp 11)) (.le (.tmp 11) (.lit 2147483647)))))))))))))))))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨helper₂₆_link, util.inner.twice₂₂_link, trivial, geometry.shapes.perimeter₁₅_link, geometry.doubled₁₀_link, geometry.shapes.side₆_link, util.clamp₃_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (12 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ ((0 ≤ t0) ∧ (t0 ≤ 1000))) → (∀ t1 : Int, (t1 = t0) → (((isSInt32 (3 : Int)) ∧ (isSInt32 (4 : Int)) ∧ ((((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 100)) ∧ (0 ≤ (4 : Int))) ∧ ((4 : Int) ≤ 100))) ∧ (∀ t2 : Int, ((isSInt32 t2) ∧ (t2 = (2 * ((3 : Int) + (4 : Int))))) → (∀ t3 : Int, (t3 = t2) → (((isSInt32 t1) ∧ ((0 ≤ t1) ∧ (t1 ≤ 1000))) ∧ (∀ t4 : Int, ((isSInt32 t4) ∧ (t4 = (2 * t1))) → (∀ t5 : Int, (t5 = t4) → (∀ t6 : Int, (t6 = (t1 + t3)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∀ t7 : Int, (t7 = (t6 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ (((isSInt32 t7) ∧ (isSInt32 (0 : Int)) ∧ (isSInt32 (100 : Int)) ∧ ((0 : Int) ≤ (100 : Int))) ∧ (∀ t8 : Int, ((isSInt32 t8) ∧ (((0 : Int) ≤ t8) ∧ (t8 ≤ (100 : Int)))) → (((isSInt32 (1 : Int)) ∧ ((1 : Int) ≤ 100)) ∧ (∀ t9 : Int, ((isSInt32 t9) ∧ (t9 = ((1 : Int) + 1))) → (((isSInt32 t9) ∧ ((0 ≤ t9) ∧ (t9 ≤ 1000))) ∧ (∀ t10 : Int, ((isSInt32 t10) ∧ (t10 = (2 * t9))) → (∀ t11 : Int, (t11 = (t8 + t10)) → (((-2147483648 : Int) ≤ t11) ∧ (t11 ≤ (2147483647 : Int)))))))))))))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨26, "helper"⟩, some 1), (⟨22, "util::inner::twice"⟩, some 1), (⟨18, "util::inner::helper"⟩, none), (⟨15, "geometry::shapes::perimeter"⟩, some 2), (⟨10, "geometry::doubled"⟩, some 1), (⟨6, "geometry::shapes::side"⟩, some 1), (⟨3, "util::clamp"⟩, some 3)] [.int, .int, .value, .int, .int, .int, .int] [] []
+    (.and (.appS 11 [.init] [(.int (.lit 12))]) (.forallInt .tt (.forallStore (.appS 12 [.init, (.tmp 1)] [(.int (.lit 12)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.and (.appS 7 [(.tmp 1)] [(.int (.lit 3)), (.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 1), (.tmp 4)] [(.int (.lit 3)), (.int (.lit 4)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 5) (.tmp 3)) (.and (.appS 9 [(.tmp 4)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 10 [(.tmp 4), (.tmp 7)] [(.int (.tmp 2)), (.int (.tmp 6))]) (.forallInt (.eq (.tmp 8) (.tmp 6)) (.forallInt (.eq (.tmp 9) (.add (.tmp 2) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 9)) (.le (.tmp 9) (.lit 2147483647))) (.forallInt (.eq (.tmp 10) (.add (.tmp 9) (.tmp 8))) (.and (.and (.le (.lit (-2147483648)) (.tmp 10)) (.le (.tmp 10) (.lit 2147483647))) (.and (.appS 13 [(.tmp 7)] [(.int (.tmp 10)), (.int (.lit 0)), (.int (.lit 100))]) (.forallInt .tt (.forallStore (.appS 14 [(.tmp 7), (.tmp 12)] [(.int (.tmp 10)), (.int (.lit 0)), (.int (.lit 100)), (.int (.tmp 11))]) (.and (.appS 1 [(.tmp 12)] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 12), (.tmp 14)] [(.int (.lit 1)), (.int (.tmp 13))]) (.and (.appS 3 [(.tmp 14)] [(.int (.tmp 13))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 14), (.tmp 16)] [(.int (.tmp 13)), (.int (.tmp 15))]) (.forallInt (.eq (.tmp 17) (.add (.tmp 11) (.tmp 15))) (.and (.and (.le (.lit (-2147483648)) (.tmp 17)) (.le (.tmp 17) (.lit 2147483647))) (.appS 0 [(.tmp 16)] []))))))))))))))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨helper₂₆_gives, util.inner.twice₂₂_gives, trivial, geometry.shapes.perimeter₁₅_gives, geometry.doubled₁₀_gives, geometry.shapes.side₆_gives, util.clamp₃_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((geometry.shapes.side₆_fn.spec.pre [(Value.int (12 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (geometry.shapes.side₆_fn.spec.post [(Value.int (12 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → ((geometry.shapes.perimeter₁₅_fn.spec.pre [(Value.int (3 : Int)), (Value.int (4 : Int))] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (geometry.shapes.perimeter₁₅_fn.spec.post [(Value.int (3 : Int)), (Value.int (4 : Int))] (t1) (Value.int t3) (t4)) → (∀ t5 : Int, (t5 = t3) → ((geometry.doubled₁₀_fn.spec.pre [(Value.int t2)] (t4)) ∧ (∀ t6 : Int, True → (∀ t7 : Store, (geometry.doubled₁₀_fn.spec.post [(Value.int t2)] (t4) (Value.int t6) (t7)) → (∀ t8 : Int, (t8 = t6) → (∀ t9 : Int, (t9 = (t2 + t5)) → ((((-2147483648 : Int) ≤ t9) ∧ (t9 ≤ (2147483647 : Int))) ∧ (∀ t10 : Int, (t10 = (t9 + t8)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ ((util.clamp₃_fn.spec.pre [(Value.int t10), (Value.int (0 : Int)), (Value.int (100 : Int))] (t7)) ∧ (∀ t11 : Int, True → (∀ t12 : Store, (util.clamp₃_fn.spec.post [(Value.int t10), (Value.int (0 : Int)), (Value.int (100 : Int))] (t7) (Value.int t11) (t12)) → ((helper₂₆_fn.spec.pre [(Value.int (1 : Int))] (t12)) ∧ (∀ t13 : Int, True → (∀ t14 : Store, (helper₂₆_fn.spec.post [(Value.int (1 : Int))] (t12) (Value.int t13) (t14)) → ((util.inner.twice₂₂_fn.spec.pre [(Value.int t13)] (t14)) ∧ (∀ t15 : Int, True → (∀ t16 : Store, (util.inner.twice₂₂_fn.spec.post [(Value.int t13)] (t14) (Value.int t15) (t16)) → (∀ t17 : Int, (t17 = (t11 + t15)) → ((((-2147483648 : Int) ≤ t17) ∧ (t17 ≤ (2147483647 : Int))) ∧ True)))))))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, helper₂₆_fn, util.inner.twice₂₂_fn, geometry.shapes.perimeter₁₅_fn, geometry.doubled₁₀_fn, geometry.shapes.side₆_fn, util.clamp₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let a = (geometry::shapes::side 12) in (let p = ((geometry::shapes::perimeter 3) 4) in (let s = (geometry::doubled a) in (let %r = ((((util::clamp (let %r = ((let %r = (a + p) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + s) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) 0) 100) + (util::inner::twice (helper 1))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))` runs without error. -/

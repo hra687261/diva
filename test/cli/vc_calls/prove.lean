@@ -21,15 +21,21 @@ def double₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₂ : Int), arg0 = .int x₀ ∧ res = .int r₂ ∧ (r₂ = (x₀ + x₀))
       | _, _, _, _ => False }
 
+/-- The result of `double` is an integer. -/
+theorem double₁_gives : double₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [double₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
 theorem double₁_body : double₁_fn.BodyOk .none [double₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun r₂ : Int => (r₂ = (x₀ + x₀)))
-    [(⟨1, "double"⟩, none)] [none] [] []
-    (.app 0 [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (r₂ : Int) (μ' : Store) => (r₂ = (x₀ + x₀)))
+    [(⟨1, "double"⟩, none)] [.value] [] []
+    (.appS 0 [.init] [(.int (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((x₀ + x₀) = (x₀ + x₀))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,43 +61,24 @@ def quad₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) (r₅ : Int), arg0 = .int x₃ ∧ res = .int r₅ ∧ (r₅ = (4 * x₃))
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def double₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (x₀ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int x₀, .int r₂] => (r₂ = (x₀ + x₀))
-    | _ => False
-
-/-- `double₁_ispec` says what the contract of `double` says. -/
-theorem double₁_link : double₁_ispec.Link double₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [double₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [double₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `quad` is an integer. -/
+theorem quad₄_gives : quad₄_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [quad₄_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
 theorem quad₄_body : quad₄_fn.BodyOk .none [quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] [] []
-    (fun r₅ : Int => (r₅ = (4 * x₃)))
-    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [none, some double₁_ispec] [] []
-    (.and (.app 3 [(.int (.var ⟨3, "x"⟩))]) (.forallInt (.app 4 [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+    (fun (r₅ : Int) (μ' : Store) => (r₅ = (4 * x₃)))
+    [(⟨4, "quad"⟩, none), (⟨1, "double"⟩, some 1)] [.value, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.var ⟨3, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨3, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₁_gives, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((x₃ ≥ 0)) ∧ (∀ t0 : Int, ((t0 = (x₃ + x₃))) → (((t0 ≥ 0)) ∧ (∀ t1 : Int, ((t1 = (t0 + t0))) → ((t1 = (4 * x₃))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((double₁_fn.spec.pre [(Value.int x₃)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (double₁_fn.spec.post [(Value.int x₃)] (μ) (Value.int t0) (t1)) → ((double₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((t2 = (4 * x₃))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -115,15 +102,21 @@ def add₈_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (x₆ : Int) (y₇ : Int) (r₉ : Int), arg0 = .int x₆ ∧ arg1 = .int y₇ ∧ res = .int r₉ ∧ (r₉ = (x₆ + y₇))
       | _, _, _, _ => False }
 
+/-- The result of `add` is an integer. -/
+theorem add₈_gives : add₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [add₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `add`. If the proof fails, write one by hand. -/
 theorem add₈_body : add₈_fn.BodyOk .none [add₈_fn, quad₄_fn, double₁_fn] := by
   intro va0 va1 μ ⟨x₆, y₇, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨6, "x"⟩, ⟨7, "y"⟩] [] []
-    (fun r₉ : Int => (r₉ = (x₆ + y₇)))
-    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, none, none] [] []
-    (.app 0 [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨6, "x"⟩, ⟨7, "y"⟩] [] [] []
+    (fun (r₉ : Int) (μ' : Store) => (r₉ = (x₆ + y₇)))
+    [(⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .value, .value] [] []
+    (.appS 0 [.init] [(.int (.add (.var ⟨6, "x"⟩) (.var ⟨7, "y"⟩)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₆ (.intro y₇ (.intro r (⟨rfl, rfl, rfl, h⟩))))
   kernel_show ((((x₆ + y₇) = (x₆ + y₇))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -149,44 +142,24 @@ def add3₁₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₁₀ : Int) (r₁₂ : Int), arg0 = .int x₁₀ ∧ res = .int r₁₂ ∧ (r₁₂ = (x₁₀ + 3))
       | _, _, _, _ => False }
 
-/-- The contract of `add` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def add₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₆, .int y₇] => True
-    | _ => False
-  post := fun
-    | [.int x₆, .int y₇, .int r₉] => (r₉ = (x₆ + y₇))
-    | _ => False
-
-/-- `add₈_ispec` says what the contract of `add` says. -/
-theorem add₈_link : add₈_ispec.Link add₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [add₈_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [add₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `add3` is an integer. -/
+theorem add3₁₁_gives : add3₁₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [add3₁₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `add3`. If the proof fails, write one by hand. -/
 theorem add3₁₁_body : add3₁₁_fn.BodyOk .none [add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨x₁₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨10, "x"⟩] [] []
-    (fun r₁₂ : Int => (r₁₂ = (x₁₀ + 3)))
-    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [none, some add₈_ispec, none, none] [] []
-    (.and (.app 3 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt (.app 4 [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 1))]) (.app 0 [(.int (.tmp 1))])))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_link, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨10, "x"⟩] [] [] []
+    (fun (r₁₂ : Int) (μ' : Store) => (r₁₂ = (x₁₀ + 3)))
+    [(⟨11, "add3"⟩, none), (⟨8, "add"⟩, some 2), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.value, .int, .value, .value] [] []
+    (.and (.appS 3 [.init] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.var ⟨10, "x"⟩)), (.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, add₈_gives, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₁₀ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((True) ∧ (∀ t0 : Int, ((t0 = (x₁₀ + (1 : Int)))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + (2 : Int)))) → ((t1 = (x₁₀ + 3))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((add₈_fn.spec.pre [(Value.int x₁₀), (Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (add₈_fn.spec.post [(Value.int x₁₀), (Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((add₈_fn.spec.pre [(Value.int t0), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add₈_fn.spec.post [(Value.int t0), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → ((t2 = (x₁₀ + 3))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, add₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `add3` meets its contract: every call of `add3` on arguments that satisfy
@@ -209,43 +182,24 @@ def sum₁₃_fn : RecFun where
       | [arg0], _, res, _ => ∃ (n₁₄ : Int) (r₁₅ : Int), arg0 = .int n₁₄ ∧ res = .int r₁₅ ∧ (r₁₅ ≥ n₁₄)
       | _, _, _, _ => False }
 
-/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def sum₁₃_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int n₁₄] => (n₁₄ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int n₁₄, .int r₁₅] => (r₁₅ ≥ n₁₄)
-    | _ => False
-
-/-- `sum₁₃_ispec` says what the contract of `sum` says. -/
-theorem sum₁₃_link : sum₁₃_ispec.Link sum₁₃_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [sum₁₃_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [sum₁₃_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `sum` is an integer. -/
+theorem sum₁₃_gives : sum₁₃_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [sum₁₃_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] := by
   intro va μ ⟨n₁₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨14, "n"⟩] [] []
-    (fun r₁₅ : Int => (r₁₅ ≥ n₁₄))
-    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, none, none, none, none] [] []
-    (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 1 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.app 2 [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 1) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 1) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.app 0 [(.int (.tmp 1))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, trivial, trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨14, "n"⟩] [] [] []
+    (fun (r₁₅ : Int) (μ' : Store) => (r₁₅ ≥ n₁₄))
+    [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, none), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, none), (⟨1, "double"⟩, none)] [.int, .value, .value, .value, .value] [] []
+    (.and (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 1 [.init] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1)))])) (.forallInt .tt (.forallStore (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.appS 2 [.init, (.tmp 1)] [(.int (.sub (.var ⟨14, "n"⟩) (.lit 1))), (.int (.tmp 0))])) (.forallInt (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.eq (.tmp 2) (.lit 0))) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.eq (.tmp 2) (.add (.var ⟨14, "n"⟩) (.tmp 0))))) (.forallStore (.and (.imp (.le (.var ⟨14, "n"⟩) (.lit 0)) (.seq (.tmp 3) .init)) (.imp (.not (.le (.var ⟨14, "n"⟩) (.lit 0))) (.seq (.tmp 3) (.tmp 1)))) (.appS 0 [(.tmp 3)] [(.int (.tmp 2))]))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_gives, trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro n₁₄ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (((n₁₄ - (1 : Int)) ≥ 0))) ∧ (∀ t0 : Int, ((¬ (n₁₄ ≤ (0 : Int))) → ((t0 ≥ (n₁₄ - (1 : Int))))) → (∀ t1 : Int, (((n₁₄ ≤ (0 : Int)) → (t1 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t1 = (n₁₄ + t0)))) → ((t1 ≥ n₁₄))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show ((((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.pre [(Value.int (n₁₄ - (1 : Int)))] (μ))) ∧ (∀ t0 : Int, True → (∀ t1 : Store, ((¬ (n₁₄ ≤ (0 : Int))) → (sum₁₃_fn.spec.post [(Value.int (n₁₄ - (1 : Int)))] (μ) (Value.int t0) (t1))) → (∀ t2 : Int, (((n₁₄ ≤ (0 : Int)) → (t2 = (0 : Int))) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t2 = (n₁₄ + t0)))) → (∀ t3 : Store, (((n₁₄ ≤ (0 : Int)) → (t3 = μ)) ∧ ((¬ (n₁₄ ≤ (0 : Int))) → (t3 = t1))) → ((t2 ≥ n₁₄))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `sum` meets its contract: every call of `sum` on arguments that satisfy
@@ -253,65 +207,15 @@ theorem sum₁₃_body : sum₁₃_fn.BodyOk .none [sum₁₃_fn, add3₁₁_fn,
 theorem sum₁₃_correct : sum₁₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn]) (.cons (.cons (.cons (.cons (.cons .nil double₁_body) quad₄_body) add₈_body) add3₁₁_body) sum₁₃_body) (by simp)
 
-/-- The contract of `add3` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def add3₁₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₁₀] => True
-    | _ => False
-  post := fun
-    | [.int x₁₀, .int r₁₂] => (r₁₂ = (x₁₀ + 3))
-    | _ => False
-
-/-- `add3₁₁_ispec` says what the contract of `add3` says. -/
-theorem add3₁₁_link : add3₁₁_ispec.Link add3₁₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [add3₁₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [add3₁₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `quad` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def quad₄_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₃] => (x₃ ≥ 0)
-    | _ => False
-  post := fun
-    | [.int x₃, .int r₅] => (r₅ = (4 * x₃))
-    | _ => False
-
-/-- `quad₄_ispec` says what the contract of `quad` says. -/
-theorem quad₄_link : quad₄_ispec.Link quad₄_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [quad₄_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [quad₄_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(quad (add3 (sum 4)))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [sum₁₃_fn, add3₁₁_fn, add₈_fn, quad₄_fn, double₁_fn] (.app (.var ⟨4, "quad"⟩) (.app (.var ⟨11, "add3"⟩) (.app (.var ⟨13, "sum"⟩) (.int 4)))) (fun _ _ => True) [(⟨13, "sum"⟩, sum₁₃_fn.clos), (⟨11, "add3"⟩, add3₁₁_fn.clos), (⟨8, "add"⟩, add₈_fn.clos), (⟨4, "quad"⟩, quad₄_fn.clos), (⟨1, "double"⟩, double₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, some 1), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [some sum₁₃_ispec, some add3₁₁_ispec, none, some quad₄_ispec, none]
-    (.and (.app 1 [(.int (.lit 4))]) (.forallInt (.app 2 [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.app 7 [(.int (.tmp 1))])))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_link, add3₁₁_link, trivial, quad₄_link, trivial, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((((4 : Int) ≥ 0)) ∧ (∀ t0 : Int, ((t0 ≥ (4 : Int))) → ((True) ∧ (∀ t1 : Int, ((t1 = (t0 + 3))) → ((t1 ≥ 0))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨13, "sum"⟩, some 1), (⟨11, "add3"⟩, some 1), (⟨8, "add"⟩, none), (⟨4, "quad"⟩, some 1), (⟨1, "double"⟩, none)] [.int, .int, .value, .int, .value] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 4)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.and (.appS 7 [(.tmp 3)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 8 [(.tmp 3), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] []))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, trivial, trivial⟩) (by exact ⟨sum₁₃_gives, add3₁₁_gives, trivial, quad₄_gives, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((sum₁₃_fn.spec.pre [(Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₁₃_fn.spec.post [(Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → ((add3₁₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (add3₁₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((quad₄_fn.spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (quad₄_fn.spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → True)))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₁₃_fn, add3₁₁_fn, quad₄_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(quad (add3 (sum 4)))` runs without error. -/

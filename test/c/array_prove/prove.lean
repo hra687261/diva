@@ -21,15 +21,21 @@ def f₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₉ : Int), arg0 = .int x₀ ∧ res = .int result₉ ∧ (isSInt32 result₉) ∧ (result₉ = (1 + x₀))
       | _, _, _, _ => False }
 
+/-- The result of `f` is an integer. -/
+theorem f₈_gives : f₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [f₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `f`. If the proof fails, write one by hand. -/
 theorem f₈_body : f₈_fn.BodyOk .none [f₈_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun result₉ : Int => (isSInt32 result₉) ∧ (result₉ = (1 + x₀)))
-    [(⟨8, "f"⟩, none)] [none] [] []
-    (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.forallInt (.eq (.tmp 1) (.lit 1)) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.and (.ok (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 0)))) (.forallVal (.gives (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 0))) (.tmp 2)) (.and (.ok (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 1)))) (.forallVal (.gives (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 1))) (.tmp 3)) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.app 0 [(.int (.tmp 6))]))))))))))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (result₉ : Int) (μ' : Store) => (isSInt32 result₉) ∧ (result₉ = (1 + x₀)))
+    [(⟨8, "f"⟩, none)] [.value] [] []
+    (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.forallInt (.eq (.tmp 1) (.lit 1)) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.and (.ok (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 0)))) (.forallVal (.gives (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 0))) (.tmp 2)) (.and (.ok (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 1)))) (.forallVal (.gives (.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩)))) (.get (.tmp 0) (.int (.lit 1))) (.tmp 3)) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forallInt (.veq (.tmp 3) (.int (.tmp 5))) (.forallInt (.eq (.tmp 6) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.appS 0 [(.after (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 3)))) (.set (.tmp 0) (.int (.tmp 1)) (.int (.var ⟨0, "x"⟩))))] [(.int (.tmp 6))]))))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((Outcome.isOk (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).1 = true) ∧ (∀ t0 : Value, ((allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).1 = .ok t0) → ((Outcome.isOk (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).1 = true) ∧ ((Outcome.isOk (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).1 = true) ∧ ((Outcome.isOk (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).1 = true) ∧ (∀ t1 : Int, (t1 = (1 : Int)) → ((Outcome.isOk (setV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).2 t0 (Value.int t1) (Value.int x₀)).1 = true) ∧ ((Outcome.isOk (getV (setV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).2 t0 (Value.int t1) (Value.int x₀)).2 t0 (Value.int (0 : Int))) = true) ∧ (∀ t2 : Value, ((getV (setV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).2 t0 (Value.int t1) (Value.int x₀)).2 t0 (Value.int (0 : Int))) = .ok t2) → ((Outcome.isOk (getV (setV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).2 t0 (Value.int t1) (Value.int x₀)).2 t0 (Value.int (1 : Int))) = true) ∧ (∀ t3 : Value, ((getV (setV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (3 : Int))).2 t0 (Value.int t1) (Value.int x₀)).2 t0 (Value.int (1 : Int))) = .ok t3) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ ((isSInt32 t6) ∧ (t6 = (1 + x₀)))))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def g₁₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (i₁₀ : Int) (result₁₈ : Int), arg0 = .int i₁₀ ∧ res = .int result₁₈ ∧ (isSInt32 result₁₈) ∧ (result₁₈ = 7)
       | _, _, _, _ => False }
 
+/-- The result of `g` is an integer. -/
+theorem g₁₇_gives : g₁₇_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [g₁₇_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `g`. If the proof fails, write one by hand. -/
 theorem g₁₇_body : g₁₇_fn.BodyOk .none [g₁₇_fn, f₈_fn] := by
   intro va μ ⟨i₁₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨10, "i"⟩] [] []
-    (fun result₁₈ : Int => (isSInt32 result₁₈) ∧ (result₁₈ = 7))
-    [(⟨17, "g"⟩, none), (⟨8, "f"⟩, none)] [none, none] [] []
-    (.and (.ok .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.bool (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 1)) (.forallInt (.eq (.tmp 2) (.var ⟨10, "i"⟩)) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.forallInt (.eq (.tmp 3) (.var ⟨10, "i"⟩)) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 0) (.int (.tmp 3)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 0) (.int (.tmp 3))) (.tmp 4)) (.and (.veq (.tmp 4) (.bool (.lit 1))) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 1) (.int (.tmp 3)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 1) (.int (.tmp 3))) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.app 0 [(.int (.tmp 6))]))))))))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨10, "i"⟩] [] [] []
+    (fun (result₁₈ : Int) (μ' : Store) => (isSInt32 result₁₈) ∧ (result₁₈ = 7))
+    [(⟨17, "g"⟩, none), (⟨8, "f"⟩, none)] [.value, .value] [] []
+    (.and (.ok .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.bool (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 1)) (.forallInt (.eq (.tmp 2) (.var ⟨10, "i"⟩)) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.forallInt (.eq (.tmp 3) (.var ⟨10, "i"⟩)) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 0) (.int (.tmp 3)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 0) (.int (.tmp 3))) (.tmp 4)) (.and (.veq (.tmp 4) (.bool (.lit 1))) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 1) (.int (.tmp 3)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1)))) (.get (.tmp 1) (.int (.tmp 3))) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.appS 0 [(.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.bool (.lit 0)))) (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 1) (.int (.tmp 2)) (.int (.lit 7)))) (.set (.tmp 0) (.int (.tmp 2)) (.bool (.lit 1))))] [(.int (.tmp 6))]))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro i₁₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((Outcome.isOk (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).1 = true) ∧ (∀ t0 : Value, ((allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).1 = .ok t0) → ((Outcome.isOk (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).1 = true) ∧ (∀ t1 : Value, ((allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).1 = .ok t1) → (∀ t2 : Int, (t2 = i₁₀) → ((Outcome.isOk (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).1 = true) ∧ ((Outcome.isOk (setV (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).2 t0 (Value.int t2) (Value.bool (decide ((1 : Int) ≠ 0)))).1 = true) ∧ (∀ t3 : Int, (t3 = i₁₀) → ((Outcome.isOk (getV (setV (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).2 t0 (Value.int t2) (Value.bool (decide ((1 : Int) ≠ 0)))).2 t0 (Value.int t3)) = true) ∧ (∀ t4 : Value, ((getV (setV (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).2 t0 (Value.int t2) (Value.bool (decide ((1 : Int) ≠ 0)))).2 t0 (Value.int t3)) = .ok t4) → ((t4 = (Value.bool (decide ((1 : Int) ≠ 0)))) ∧ ((Outcome.isOk (getV (setV (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).2 t0 (Value.int t2) (Value.bool (decide ((1 : Int) ≠ 0)))).2 t1 (Value.int t3)) = true) ∧ (∀ t5 : Value, ((getV (setV (setV (allocV (allocV μ (Value.int (3 : Int)) (Value.bool (decide ((0 : Int) ≠ 0)))).2 (Value.int (3 : Int)) (Value.int (0 : Int))).2 t1 (Value.int t2) (Value.int (7 : Int))).2 t0 (Value.int t2) (Value.bool (decide ((1 : Int) ≠ 0)))).2 t1 (Value.int t3)) = .ok t5) → ((Value.isInt t5 = true) ∧ (∀ t6 : Int, (t5 = (Value.int t6)) → ((isSInt32 t6) ∧ (t6 = 7))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -89,15 +101,21 @@ def h₂₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (i₁₉ : Int) (result₂₅ : Int), arg0 = .int i₁₉ ∧ res = .int result₂₅ ∧ (isSInt32 result₂₅) ∧ (result₂₅ = 0)
       | _, _, _, _ => False }
 
+/-- The result of `h` is an integer. -/
+theorem h₂₄_gives : h₂₄_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [h₂₄_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `h`. If the proof fails, write one by hand. -/
 theorem h₂₄_body : h₂₄_fn.BodyOk .none [h₂₄_fn, g₁₇_fn, f₈_fn] := by
   intro va μ ⟨i₁₉, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨19, "i"⟩] [] []
-    (fun result₂₅ : Int => (isSInt32 result₂₅) ∧ (result₂₅ = 0))
-    [(⟨24, "h"⟩, none), (⟨17, "g"⟩, none), (⟨8, "f"⟩, none)] [none, none, none] [] []
-    (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.get (.tmp 0) (.int (.var ⟨19, "i"⟩)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.get (.tmp 0) (.int (.var ⟨19, "i"⟩))) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.app 0 [(.int (.tmp 2))]))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨19, "i"⟩] [] [] []
+    (fun (result₂₅ : Int) (μ' : Store) => (isSInt32 result₂₅) ∧ (result₂₅ = 0))
+    [(⟨24, "h"⟩, none), (⟨17, "g"⟩, none), (⟨8, "f"⟩, none)] [.value, .value, .value] [] []
+    (.and (.ok .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.forallVal (.gives .init (.alloc (.int (.lit 3)) (.int (.lit 0))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.and (.ok (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.and (.ok (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.and (.ok (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.get (.tmp 0) (.int (.var ⟨19, "i"⟩)))) (.forallVal (.gives (.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0)))) (.get (.tmp 0) (.int (.var ⟨19, "i"⟩))) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.appS 0 [(.after (.after (.after (.after .init (.alloc (.int (.lit 3)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 0)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 0)))) (.set (.tmp 0) (.int (.lit 2)) (.int (.lit 0))))] [(.int (.tmp 2))]))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro i₁₉ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((Outcome.isOk (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).1 = true) ∧ (∀ t0 : Value, ((allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).1 = .ok t0) → ((Outcome.isOk (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (0 : Int))).1 = true) ∧ ((Outcome.isOk (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (0 : Int))).1 = true) ∧ ((Outcome.isOk (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (0 : Int))).1 = true) ∧ ((Outcome.isOk (getV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (0 : Int))).2 t0 (Value.int i₁₉)) = true) ∧ (∀ t1 : Value, ((getV (setV (setV (setV (allocV μ (Value.int (3 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (0 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (0 : Int))).2 t0 (Value.int (2 : Int)) (Value.int (0 : Int))).2 t0 (Value.int i₁₉)) = .ok t1) → ((Value.isInt t1 = true) ∧ (∀ t2 : Int, (t1 = (Value.int t2)) → ((isSInt32 t2) ∧ (t2 = 0))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -108,90 +126,15 @@ theorem h₂₄_body : h₂₄_fn.BodyOk .none [h₂₄_fn, g₁₇_fn, f₈_fn]
 theorem h₂₄_correct : h₂₄_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [h₂₄_fn, g₁₇_fn, f₈_fn]) (.cons (.cons (.cons .nil f₈_body) g₁₇_body) h₂₄_body) (by simp)
 
-/-- The contract of `h` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def h₂₄_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int i₁₉] => (isSInt32 i₁₉) ∧ ((0 ≤ i₁₉) ∧ (i₁₉ ≤ 3))
-    | _ => False
-  post := fun
-    | [.int i₁₉, .int result₂₅] => (isSInt32 result₂₅) ∧ (result₂₅ = 0)
-    | _ => False
-
-/-- `h₂₄_ispec` says what the contract of `h` says. -/
-theorem h₂₄_link : h₂₄_ispec.Link h₂₄_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [h₂₄_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [h₂₄_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `g` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def g₁₇_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int i₁₀] => (isSInt32 i₁₀) ∧ ((0 ≤ i₁₀) ∧ (i₁₀ < 3))
-    | _ => False
-  post := fun
-    | [.int i₁₀, .int result₁₈] => (isSInt32 result₁₈) ∧ (result₁₈ = 7)
-    | _ => False
-
-/-- `g₁₇_ispec` says what the contract of `g` says. -/
-theorem g₁₇_link : g₁₇_ispec.Link g₁₇_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [g₁₇_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [g₁₇_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `f` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def f₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 100))
-    | _ => False
-  post := fun
-    | [.int x₀, .int result₉] => (isSInt32 result₉) ∧ (result₉ = (1 + x₀))
-    | _ => False
-
-/-- `f₈_ispec` says what the contract of `f` says. -/
-theorem f₈_link : f₈_ispec.Link f₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [f₈_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [f₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [h₂₄_fn, g₁₇_fn, f₈_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨8, "f"⟩) (.int 1)) (.app (.var ⟨17, "g"⟩) (.int 2))) (.letin ⟨26, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (.app (.var ⟨24, "h"⟩) (.int 0))) (.letin ⟨27, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨24, "h"⟩, h₂₄_fn.clos), (⟨17, "g"⟩, g₁₇_fn.clos), (⟨8, "f"⟩, f₈_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨24, "h"⟩, some 1), (⟨17, "g"⟩, some 1), (⟨8, "f"⟩, some 1)] [some h₂₄_ispec, some g₁₇_ispec, some f₈_ispec]
-    (.and (.app 5 [(.int (.lit 1))]) (.forallInt (.app 6 [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.lit 2))]) (.forallInt (.app 4 [(.int (.lit 2)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))) (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 3))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 2) (.tmp 3))) (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))))))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨h₂₄_link, g₁₇_link, f₈_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (1 : Int)) ∧ ((0 ≤ (1 : Int)) ∧ ((1 : Int) < 100))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (1 + (1 : Int)))) → (((isSInt32 (2 : Int)) ∧ ((0 ≤ (2 : Int)) ∧ ((2 : Int) < 3))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = 7)) → (∀ t2 : Int, (t2 = (t0 + t1)) → ((((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))) ∧ (((isSInt32 (0 : Int)) ∧ ((0 ≤ (0 : Int)) ∧ ((0 : Int) ≤ 3))) ∧ (∀ t3 : Int, ((isSInt32 t3) ∧ (t3 = 0)) → (∀ t4 : Int, (t4 = (t2 + t3)) → (((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))))))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨24, "h"⟩, some 1), (⟨17, "g"⟩, some 1), (⟨8, "f"⟩, some 1)] [.int, .int, .int] [] []
+    (.and (.appS 5 [.init] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.lit 1)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.and (.appS 1 [(.tmp 3)] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 3), (.tmp 6)] [(.int (.lit 0)), (.int (.tmp 5))]) (.forallInt (.eq (.tmp 7) (.add (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.appS 0 [(.tmp 6)] []))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨h₂₄_gives, g₁₇_gives, f₈_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((f₈_fn.spec.pre [(Value.int (1 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (f₈_fn.spec.post [(Value.int (1 : Int))] (μ) (Value.int t0) (t1)) → ((g₁₇_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (g₁₇_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ ((h₂₄_fn.spec.pre [(Value.int (0 : Int))] (t3)) ∧ (∀ t5 : Int, True → (∀ t6 : Store, (h₂₄_fn.spec.post [(Value.int (0 : Int))] (t3) (Value.int t5) (t6)) → (∀ t7 : Int, (t7 = (t4 + t5)) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ True)))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, h₂₄_fn, g₁₇_fn, f₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((let %r = ((f 1) + (g 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (h 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

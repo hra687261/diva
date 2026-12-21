@@ -21,15 +21,21 @@ def inc₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))
       | _, _, _, _ => False }
 
+/-- The result of `inc` is an integer. -/
+theorem inc₂_gives : inc₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [inc₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `inc`. If the proof fails, write one by hand. -/
 theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun r₃ : Int => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
-    [(⟨2, "inc"⟩, none)] [none] [] []
-    (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (r₃ : Int) (μ' : Store) => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
+    [(⟨2, "inc"⟩, none)] [.value] [] []
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₀ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -56,15 +62,21 @@ def double₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₄ : Int) (result : Int), arg0 = .int x₄ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
       | _, _, _, _ => False }
 
+/-- The result of `double` is an integer. -/
+theorem double₆_gives : double₆_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [double₆_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `double`. If the proof fails, write one by hand. -/
 theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := by
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨4, "x"⟩] [] []
-    (fun result : Int => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
-    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨4, "x"⟩] [] [] []
+    (fun (result : Int) (μ' : Store) => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
+    [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₄ + x₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -90,68 +102,24 @@ def quad₈_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4)
       | _, _, _, _ => False }
 
-/-- The contract of `double` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def double₆_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₄] => ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903)
-    | _ => False
-  post := fun
-    | [.int x₄, .int result] => ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
-    | _ => False
-
-/-- `double₆_ispec` says what the contract of `double` says. -/
-theorem double₆_link : double₆_ispec.Link double₆_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [double₆_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [double₆_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `inc` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def inc₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int x₀, .int r₃] => ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))
-    | _ => False
-
-/-- `inc₂_ispec` says what the contract of `inc` says. -/
-theorem inc₂_link : inc₂_ispec.Link inc₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [inc₂_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [inc₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
+/-- The result of `quad` is an integer. -/
+theorem quad₈_gives : quad₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [quad₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `quad`. If the proof fails, write one by hand. -/
 theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂_fn] := by
   intro va μ ⟨x₇, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨7, "x"⟩] [] []
-    (fun r₉ : Int => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
-    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [none, some double₆_ispec, some inc₂_ispec] [] []
-    (.and (.app 5 [(.int (.var ⟨7, "x"⟩))]) (.forallInt (.app 6 [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.app 3 [(.int (.tmp 0))]) (.forallInt (.app 4 [(.int (.tmp 0)), (.int (.tmp 1))]) (.and (.app 3 [(.int (.tmp 1))]) (.forallInt (.app 4 [(.int (.tmp 1)), (.int (.tmp 2))]) (.app 0 [(.int (.tmp 2))])))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₆_link, inc₂_link, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨7, "x"⟩] [] [] []
+    (fun (r₉ : Int) (μ' : Store) => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
+    [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some 1), (⟨2, "inc"⟩, some 1)] [.value, .int, .int] [] []
+    (.and (.appS 5 [.init] [(.int (.var ⟨7, "x"⟩))]) (.forallInt .tt (.forallStore (.appS 6 [.init, (.tmp 1)] [(.int (.var ⟨7, "x"⟩)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.and (.appS 3 [(.tmp 3)] [(.int (.tmp 2))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 3), (.tmp 5)] [(.int (.tmp 2)), (.int (.tmp 4))]) (.appS 0 [(.tmp 5)] [(.int (.tmp 4))]))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, double₆_gives, inc₂_gives, trivial⟩) trivial
     (fun r _ h => .intro x₇ (.intro r (⟨rfl, rfl, h⟩)))
-  kernel_show (((((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))) ∧ (∀ t0 : Int, (((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903) ∧ (t0 = (x₇ + 1))) → ((((-4611686018427387904) ≤ t0) ∧ (t0 ≤ 4611686018427387903)) ∧ (∀ t1 : Int, (((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903)) → ((((-4611686018427387904) ≤ t1) ∧ (t1 ≤ 4611686018427387903)) ∧ (∀ t2 : Int, (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903)) → (((-4611686018427387904) ≤ t2) ∧ (t2 ≤ 4611686018427387903) ∧ (t2 ≥ 4)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
+  kernel_show (((inc₂_fn.spec.pre [(Value.int x₇)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inc₂_fn.spec.post [(Value.int x₇)] (μ) (Value.int t0) (t1)) → ((double₆_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₆_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((double₆_fn.spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (double₆_fn.spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → (((-4611686018427387904) ≤ t4) ∧ (t4 ≤ 4611686018427387903) ∧ (t4 ≥ 4))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₆_fn, inc₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `quad` meets its contract: every call of `quad` on arguments that satisfy
@@ -159,40 +127,15 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
 theorem quad₈_correct : quad₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [quad₈_fn, double₆_fn, inc₂_fn]) (.cons (.cons (.cons .nil inc₂_body) double₆_body) quad₈_body) (by simp)
 
-/-- The contract of `quad` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def quad₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₇] => ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int x₇, .int r₉] => ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4)
-    | _ => False
-
-/-- `quad₈_ispec` says what the contract of `quad` says. -/
-theorem quad₈_link : quad₈_ispec.Link quad₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [quad₈_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [quad₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let _ = (quad 3) in ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [quad₈_fn, double₆_fn, inc₂_fn] (.letin ⟨10, "_"⟩ (.app (.var ⟨8, "quad"⟩) (.int 3)) .unit) (fun _ _ => True) [(⟨8, "quad"⟩, quad₈_fn.clos), (⟨6, "double"⟩, double₆_fn.clos), (⟨2, "inc"⟩, inc₂_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [some quad₈_ispec, none, none]
-    (.app 1 [(.int (.lit 3))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨quad₈_link, trivial, trivial, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((-4611686018427387904) ≤ (3 : Int)) ∧ ((3 : Int) ≤ 4611686018427387903) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "quad"⟩, some 1), (⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [.int, .value, .value] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.appS 0 [(.tmp 1)] [])))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨quad₈_gives, trivial, trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((quad₈_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (quad₈_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → True))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, quad₈_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (quad 3) in ())` runs without error. -/

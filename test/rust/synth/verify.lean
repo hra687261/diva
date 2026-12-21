@@ -22,15 +22,21 @@ def max₂_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₀ : Int) (b₁ : Int) («%result₃» : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁)))
       | _, _, _, _ => False }
 
+/-- The result of `max` is an integer. -/
+theorem max₂_gives : max₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [max₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨0, "a"⟩, ⟨1, "b"⟩] [] []
-    (fun «%result₃» : Int => (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))
-    [(⟨2, "max"⟩, none)] [none] [] []
-    (.forallInt (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.app 0 [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "a"⟩, ⟨1, "b"⟩] [] [] []
+    (fun («%result₃» : Int) (μ' : Store) => (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))
+    [(⟨2, "max"⟩, none)] [.value] [] []
+    (.forallInt (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro b₁ (.intro r (⟨rfl, rfl, rfl, h⟩))))
   kernel_show ((∀ t0 : Int, (((b₁ < a₀) → (t0 = a₀)) ∧ ((¬ (b₁ < a₀)) → (t0 = b₁))) → ((isSInt32 t0) ∧ (((t0 ≥ a₀) ∧ (t0 ≥ b₁)) ∧ ((t0 = a₀) ∨ (t0 = b₁))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -41,41 +47,15 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
 theorem max₂_correct : max₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₂_fn]) (.cons .nil max₂_body) (by simp)
 
-/-- The contract of `max` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def max₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₀, .int b₁] => (isSInt32 a₀) ∧ (isSInt32 b₁)
-    | _ => False
-  post := fun
-    | [.int a₀, .int b₁, .int «%result₃»] => (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁)))
-    | _ => False
-
-/-- `max₂_ispec` says what the contract of `max` says. -/
-theorem max₂_link : max₂_ispec.Link max₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [max₂_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [max₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `((max 3) 4)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₂_fn] (.app (.app (.var ⟨2, "max"⟩) (.int 3)) (.int 4)) (fun _ _ => True) [(⟨2, "max"⟩, max₂_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨2, "max"⟩, some 2)] [some max₂_ispec]
-    (.app 1 [(.int (.lit 3)), (.int (.lit 4))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((isSInt32 (3 : Int)) ∧ (isSInt32 (4 : Int)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "max"⟩, some 2)] [.int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3)), (.int (.lit 4))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.lit 4)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((max₂_fn.spec.pre [(Value.int (3 : Int)), (Value.int (4 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (max₂_fn.spec.post [(Value.int (3 : Int)), (Value.int (4 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((max 3) 4)` runs without error. -/

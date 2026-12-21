@@ -21,6 +21,12 @@ def square₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₂ : Int), arg0 = .int x₀ ∧ res = .int r₂ ∧ (r₂ ≥ 0)
       | _, _, _, _ => False }
 
+/-- The result of `square` is an integer. -/
+theorem square₁_gives : square₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [square₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `square`. If the proof fails, write one by hand. -/
 theorem square₁_body : square₁_fn.BodyOk .none [square₁_fn] := by
   intro va μ ⟨x, hva, hpre⟩
@@ -33,40 +39,15 @@ theorem square₁_body : square₁_fn.BodyOk .none [square₁_fn] := by
 theorem square₁_correct : square₁_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [square₁_fn]) (.cons .nil square₁_body) (by simp)
 
-/-- The contract of `square` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def square₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => True
-    | _ => False
-  post := fun
-    | [.int x₀, .int r₂] => (r₂ ≥ 0)
-    | _ => False
-
-/-- `square₁_ispec` says what the contract of `square` says. -/
-theorem square₁_link : square₁_ispec.Link square₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [square₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [square₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(square 3)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [square₁_fn] (.app (.var ⟨1, "square"⟩) (.int 3)) (fun _ _ => True) [(⟨1, "square"⟩, square₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨1, "square"⟩, some 1)] [some square₁_ispec]
-    (.app 1 [(.int (.lit 3))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨square₁_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (True)
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨1, "square"⟩, some 1)] [.int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨square₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((square₁_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (square₁_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, square₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(square 3)` runs without error. -/

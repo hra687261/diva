@@ -37,6 +37,12 @@ def halve₇_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₈» : Int), arg0 = .int x₀ ∧ res = .int «%result₈» ∧ (isSInt32 «%result₈») ∧ («%result₈» ≤ 0)
       | _, _, _, _ => False }
 
+/-- The result of `halve` is an integer. -/
+theorem halve₇_gives : halve₇_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [halve₇_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The contract on integers and records of a loop of `halve`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
 def loop3_ispec : Vc.IntSpec where
@@ -130,6 +136,12 @@ def grow₁₆_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₉ : Int) («%result₁₇» : Int), arg0 = .int x₉ ∧ res = .int «%result₁₇» ∧ (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000))
       | _, _, _, _ => False }
 
+/-- The result of `grow` is an integer. -/
+theorem grow₁₆_gives : grow₁₆_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [grow₁₆_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The contract on integers and records of a loop of `grow`, for the proof by `vc`:
     the values of the names that it reads, then its parameters. -/
 def loop12_ispec : Vc.IntSpec where
@@ -208,65 +220,15 @@ theorem grow₁₆_body : grow₁₆_fn.BodyOk loopContracts [grow₁₆_fn, hal
 theorem grow₁₆_correct : grow₁₆_fn.Meets :=
   RecFun.meets_of_verified (S := loopContracts) (Γ := [grow₁₆_fn, halve₇_fn]) (.cons (.cons .nil halve₇_body) grow₁₆_body) (by simp)
 
-/-- The contract of `grow` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def grow₁₆_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₉] => (isSInt32 x₉)
-    | _ => False
-  post := fun
-    | [.int x₉, .int «%result₁₇»] => (isSInt32 «%result₁₇») ∧ ((«%result₁₇» ≤ 0) ∨ («%result₁₇» ≥ 1000))
-    | _ => False
-
-/-- `grow₁₆_ispec` says what the contract of `grow` says. -/
-theorem grow₁₆_link : grow₁₆_ispec.Link grow₁₆_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [grow₁₆_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [grow₁₆_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `halve` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def halve₇_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isSInt32 x₀)
-    | _ => False
-  post := fun
-    | [.int x₀, .int «%result₈»] => (isSInt32 «%result₈») ∧ («%result₈» ≤ 0)
-    | _ => False
-
-/-- `halve₇_ispec` says what the contract of `halve` says. -/
-theorem halve₇_link : halve₇_ispec.Link halve₇_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [halve₇_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [halve₇_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let _ = (halve 37) in (grow 3))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp loopContracts [grow₁₆_fn, halve₇_fn] (.letin ⟨18, "_"⟩ (.app (.var ⟨7, "halve"⟩) (.int 37)) (.app (.var ⟨16, "grow"⟩) (.int 3))) (fun _ _ => True) [(⟨16, "grow"⟩, grow₁₆_fn.clos), (⟨7, "halve"⟩, halve₇_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨16, "grow"⟩, some 1), (⟨7, "halve"⟩, some 1)] [some grow₁₆_ispec, some halve₇_ispec]
-    (.and (.app 3 [(.int (.lit 37))]) (.forallInt (.app 4 [(.int (.lit 37)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.app 1 [(.int (.lit 3))]))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨grow₁₆_link, halve₇_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (37 : Int))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 ≤ 0)) → (∀ t1 : Int, (t1 = t0) → ((isSInt32 (3 : Int))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨16, "grow"⟩, some 1), (⟨7, "halve"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.lit 37))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 37)), (.int (.tmp 0))]) (.forallInt (.eq (.tmp 2) (.tmp 0)) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 4)] [(.int (.lit 3)), (.int (.tmp 3))]) (.appS 0 [(.tmp 4)] []))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨grow₁₆_gives, halve₇_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((halve₇_fn.spec.pre [(Value.int (37 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (halve₇_fn.spec.post [(Value.int (37 : Int))] (μ) (Value.int t0) (t1)) → (∀ t2 : Int, (t2 = t0) → ((grow₁₆_fn.spec.pre [(Value.int (3 : Int))] (t1)) ∧ (∀ t3 : Int, True → (∀ t4 : Store, (grow₁₆_fn.spec.post [(Value.int (3 : Int))] (t1) (Value.int t3) (t4)) → True)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, grow₁₆_fn, halve₇_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (halve 37) in (grow 3))` runs without error. -/

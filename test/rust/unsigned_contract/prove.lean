@@ -21,15 +21,21 @@ def digit₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₂» : Int), arg0 = .int x₀ ∧ res = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)
       | _, _, _, _ => False }
 
+/-- The result of `digit` is an integer. -/
+theorem digit₁_gives : digit₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [digit₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `digit`. If the proof fails, write one by hand. -/
 theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun «%result₂» : Int => (isUInt32 «%result₂») ∧ («%result₂» < 10))
-    [(⟨1, "digit"⟩, none)] [none] [] []
-    (.app 0 [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun («%result₂» : Int) (μ' : Store) => (isUInt32 «%result₂») ∧ («%result₂» < 10))
+    [(⟨1, "digit"⟩, none)] [.value] [] []
+    (.appS 0 [.init] [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((isUInt32 (Int.tmod x₀ (10 : Int))) ∧ ((Int.tmod x₀ (10 : Int)) < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def dec₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) («%result₆» : Int), arg0 = .int x₃ ∧ res = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))
       | _, _, _, _ => False }
 
+/-- The result of `dec` is an integer. -/
+theorem dec₅_gives : dec₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [dec₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `dec`. If the proof fails, write one by hand. -/
 theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] [] []
-    (fun «%result₆» : Int => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
-    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [none, none] [] []
-    (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+    (fun («%result₆» : Int) (μ' : Store) => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
+    [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [.value, .value] [] []
+    (.forallInt (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → ((((0 : Int) ≤ t0) ∧ (t0 ≤ (4294967295 : Int))) ∧ ((isUInt32 t0) ∧ (t0 = (x₃ - 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -74,65 +86,15 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
 theorem dec₅_correct : dec₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [dec₅_fn, digit₁_fn]) (.cons (.cons .nil digit₁_body) dec₅_body) (by simp)
 
-/-- The contract of `dec` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def dec₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₃] => (isUInt32 x₃) ∧ (x₃ > 0)
-    | _ => False
-  post := fun
-    | [.int x₃, .int «%result₆»] => (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))
-    | _ => False
-
-/-- `dec₅_ispec` says what the contract of `dec` says. -/
-theorem dec₅_link : dec₅_ispec.Link dec₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [dec₅_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [dec₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `digit` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def digit₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isUInt32 x₀)
-    | _ => False
-  post := fun
-    | [.int x₀, .int «%result₂»] => (isUInt32 «%result₂») ∧ («%result₂» < 10)
-    | _ => False
-
-/-- `digit₁_ispec` says what the contract of `digit` says. -/
-theorem digit₁_link : digit₁_ispec.Link digit₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [digit₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [digit₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(if ((digit (dec 0)) = 9) then 9 else ())`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [dec₅_fn, digit₁_fn] (.ite (.binop .eq (.app (.var ⟨1, "digit"⟩) (.app (.var ⟨5, "dec"⟩) (.int 0))) (.int 9)) (.int 9) .unit) (fun _ _ => True) [(⟨5, "dec"⟩, dec₅_fn.clos), (⟨1, "digit"⟩, digit₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [some dec₅_ispec, some digit₁_ispec]
-    (.and (.app 1 [(.int (.lit 0))]) (.forallInt (.app 2 [(.int (.lit 0)), (.int (.tmp 0))]) (.app 3 [(.int (.tmp 0))])))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₅_link, digit₁_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isUInt32 (0 : Int)) ∧ ((0 : Int) > 0)) ∧ (∀ t0 : Int, ((isUInt32 t0) ∧ (t0 = ((0 : Int) - 1))) → ((isUInt32 t0))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "dec"⟩, some 1), (⟨1, "digit"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 0))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 0)), (.int (.tmp 0))]) (.and (.appS 3 [(.tmp 1)] [(.int (.tmp 0))]) (.forallInt .tt (.forallStore (.appS 4 [(.tmp 1), (.tmp 3)] [(.int (.tmp 0)), (.int (.tmp 2))]) (.forallVal (.and (.imp (.eq (.tmp 2) (.lit 9)) (.veq (.tmp 4) (.int (.lit 9)))) (.imp (.not (.eq (.tmp 2) (.lit 9))) (.veq (.tmp 4) .unit))) (.appS 0 [(.tmp 3)] []))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨dec₅_gives, digit₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((dec₅_fn.spec.pre [(Value.int (0 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (dec₅_fn.spec.post [(Value.int (0 : Int))] (μ) (Value.int t0) (t1)) → ((digit₁_fn.spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (digit₁_fn.spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∀ t4 : Value, (((t2 = (9 : Int)) → (t4 = (Value.int (9 : Int)))) ∧ ((¬ (t2 = (9 : Int))) → (t4 = Value.unit))) → True)))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, dec₅_fn, digit₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(if ((digit (dec 0)) = 9) then 9 else ())` runs without error. -/

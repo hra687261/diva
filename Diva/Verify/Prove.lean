@@ -446,6 +446,29 @@ structure StSpec.Parts where
   facts : List Var → List String
   xs' : List Var
 
+/-- The kind of the result of the function of `c`, for a call in the store mode: an integer
+    or a boolean if its contract says so, else a value. -/
+def StSpec.resKind (c : StSpec) : Vc.ResKind :=
+  let k := c.sp.kindOf [] c.sp.result
+  if c.unitResult then .value else if k == .int then .int else if k == .bool then .bool
+  else .value
+
+/-- The lemma `f_gives`: the result of the function of `c` is an integer or a boolean, as its
+    `post` says. Empty for another result. -/
+def givesLemma (c : StSpec) : String :=
+  let n := declName c.f
+  let (k, what) := match c.resKind with
+    | .int => (".int", "an integer")
+    | .bool => (".bool", "a boolean")
+    | .value => ("", "")
+  if k.isEmpty then "" else s!"
+/-- The result of `{c.f}` is {what}. -/
+theorem {n}_gives : {n}_fn.spec.Gives {k} := by
+  intro vs μ v μ' h
+  simp only [{n}_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+"
+
 /-- The parts of the contract `c`. -/
 def StSpec.parts (c : StSpec) : StSpec.Parts :=
   let kinds := c.sp.kindOf
@@ -1121,8 +1144,10 @@ structure LoopInt where
   outerPre : List Var
   /-- The names outside the loop that the postcondition reads. -/
   outerPost : List Var
-  /-- The global variables. If there are some, the contract of the loop reads the store. -/
+  /-- The global variables. -/
   globals : List Global := []
+  /-- The contract of the loop reads the store. -/
+  store : Bool := false
 
 /-- The loop `(ln, x, lb)` of a function with the global variables `gs` and the contract `sp`
     (with types), if its contract reads no name outside the loop. Its parameters are integers
@@ -1136,7 +1161,7 @@ def loopSt (sp : Spec) (info : ItemInfo) (inner : Expr) (gs : List Global) (ln x
     lps.all fun y => y.anonymous || kinds y == .int)
   let ks := lps.map fun y => if y.anonymous then .val else .int
   return { ln, ys := [], lps, ks, result := lsp.result, kinds, pre := p.requires ++ inv,
-           post := lsp.ensuresTerms, outerPre := [], outerPost := [], globals := gs }
+           post := lsp.ensuresTerms, outerPre := [], outerPost := [], globals := gs, store := true }
 
 /-- The loop `(ln, x, lb)` of a function on integers with the contract `sp` (with types),
     if its contract (`loopSpec`) reads integers and records, and names an integer result.
@@ -1172,12 +1197,12 @@ def LoopInt.name (l : LoopInt) : String := s!"loop{l.ln.id}"
 /-- The contracts of the loops, as the elements of `lspecs`. -/
 def lspecsTerm (loops : List LoopInt) : String :=
   ", ".intercalate (loops.map fun l =>
-    if l.globals.isEmpty then s!".int {l.name}_ispec" else s!".store {l.name}_sspec")
+    if l.store then s!".store {l.name}_sspec" else s!".int {l.name}_ispec")
 
 /-- The definitions to unfold for the contracts on the store of the loops: `loopN_sspec`,
     `contracts`, where they are read, and the lemmas for the arguments and the result. -/
 def loopStSimps (contracts : String) (loops : List LoopInt) : String :=
-  if loops.all (·.globals.isEmpty) then "" else
+  if loops.all (!·.store) then "" else
     String.join (loops.map (s!", {·.name}_sspec")) ++ s!", Vc.StoreSpec.ofContract, {contracts}" ++
       ", List.dropLast_cons₂, List.dropLast_singleton, List.getLast?_cons_cons, " ++
       "List.getLast?_singleton, Option.getD_some"
@@ -1223,7 +1248,7 @@ def loopSpecDef (contracts : String) (f : Option Var) (l : LoopInt) : String :=
   let owner := match f with
     | some f => s!"`{f}`"
     | none => "a top-level expression"
-  if !l.globals.isEmpty then loopStDef contracts owner l else
+  if l.store then loopStDef contracts owner l else
   let pattern (ns : List String) := "[" ++ ", ".intercalate ns ++ "]"
   let names (xs : List Var) := xs.map leanName
   let ints (xs : List Var) := xs.map (s!".int {leanName ·}")
@@ -1389,9 +1414,29 @@ def stNamesOk (fs : List (Var × Option Nat)) : String :=
   ", ".intercalate ((fs.map fun (_, o) =>
     if o.isSome then "rfl, ⟨rfl, rfl⟩" else "rfl, trivial") ++ ["trivial"])
 
-/-- The definitions `f_fn` of the functions of `fs` that the formula calls, for `simp`. -/
+/-- With global variables: the kind of the result of each function of `fs`. A function that
+    the formula doesn't call gives a value. -/
+def stVals (st : State) (fs : List (Var × Option Nat)) : List Vc.ResKind :=
+  fs.map fun (g, o) => if o.isSome then ((st.stSpecs.lookup g).map (·.resKind)).getD .value
+    else .value
+
+/-- `vals` as a Lean term. -/
+def valsTerm (vals : List Vc.ResKind) : String :=
+  "[" ++ ", ".intercalate (vals.map fun | .int => ".int" | .bool => ".bool" | .value => ".value") ++ "]"
+
+/-- The proof of `GivesOk` for the functions `fs` and the kinds `vals`: `f_gives` for an
+    integer or a boolean result. -/
+def givesOk (fs : List (Var × Option Nat)) (vals : List Vc.ResKind) : String :=
+  if fs.isEmpty then "(by trivial)" else
+  "(by exact ⟨" ++ ", ".intercalate (((fs.zip vals).map fun ((g, _), k) =>
+    if k == .value then "trivial" else s!"{declName g}_gives") ++ ["trivial"]) ++ "⟩)"
+
+/-- The definitions `f_fn` of the functions of `fs` that the formula calls, for `simp`, and the
+    lemmas that match their contracts with the arguments and the result. -/
 def calleeFns (fs : List (Var × Option Nat)) : String :=
-  String.join (fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_fn")
+  let fns := fs.filterMap fun (g, o) => o.map fun _ => s!", {declName g}_fn"
+  if fns.isEmpty then "" else String.join fns ++ ", Value.int.injEq, Value.bool.injEq, " ++
+    "exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true"
 
 /-- The predicate `j + 1` of `spreds` on the stores `ss` and the values `vs`: the precondition
     (`j` even) or the postcondition (`j` odd) of the function `fns[j / 2]`, then of the loops
@@ -1438,22 +1483,24 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let lists := xs.filter isList ++ xs.filter isRecord
   let bools := xs.filter (kinds · == .bool)
   -- the loops: their contracts are after those of `fns`
-  let loops ← (cLoops (fn.info.loops.map (·.1)) inner).mapM fun (ln, x, lb) =>
-    if gs.isEmpty then loopInt sp fn.info inner ln x lb else loopSt sp fn.info inner gs ln x lb
+  let cl := cLoops (fn.info.loops.map (·.1)) inner
+  let loopsSt := cl.mapM fun (ln, x, lb) => loopSt sp fn.info inner gs ln x lb
+  -- the store mode: the contracts read the store. Not yet for a boolean or a record result.
+  let store := !gs.isEmpty || !boolRes && !recordRes && loopsSt.isSome
+  let loops ← if store then loopsSt else cl.mapM fun (ln, x, lb) => loopInt sp fn.info inner ln x lb
   let locals := loops.zipIdx.map fun (l, k) => (l.ln,
-    { spec := fns.length + k, outer := l.ys, kinds := l.ks, store := !gs.isEmpty : Vc.LocalFn })
+    { spec := fns.length + k, outer := l.ys, kinds := l.ks, store : Vc.LocalFn })
   -- the functions of `Γ` that the body calls, as `vc` reads them
   let called := freeNames xs inner
   -- with global variables: each function of `fns` that the body calls reads or writes them,
   -- and its contract reads the store
-  let (funs, fs) := if gs.isEmpty then vcFuns st fns called else
+  let (funs, fs) := if !store then vcFuns st fns called else
     (fns.map fun _ => none, stFuns st fns called)
-  -- with global variables: no boolean result
-  guard (gs.isEmpty || !boolRes && !recordRes)
   let σ := Vc.params ints lists bools (gs.map fun g => (g.var, g.loc))
-  let tfs := Vc.topFuns 0 fs (!gs.isEmpty) (funResults funs)
+  let vals := if store then stVals st fs else funResults funs
+  let tfs := Vc.topFuns 0 fs store vals
   guard (Vc.gen locals tfs σ 0 (some .init) inner).isSome
-  let f := Formula.simplify <| if !gs.isEmpty then
+  let f := Formula.simplify <| if store then
       if void then Vc.vcSt locals tfs σ 0 inner fun st _ => Vc.stPost [] st
       else Vc.vcInt locals tfs σ 0 inner fun st t => Vc.stPost [.int t] st
     else if void then
@@ -1480,7 +1527,7 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
   let fr := frame gs ws
   let postSt (s : StoreRef) (t : Formula.Term) : String :=
     let (cells, _) := globalCells gs s
-    s!"∃ {" ".intercalate (gs.map fun g => binder (kinds g.var) g.var)}, " ++
+    (if gs.isEmpty then "" else s!"∃ {" ".intercalate (gs.map fun g => binder (kinds g.var) g.var)}, ") ++
       " ∧ ".intercalate (cells ++ frame gs ws .before s ++
         [conj kinds (gtypes ++ sp.ensuresTerms) (sub (formulaTerm t))])
   -- the predicates of `spreds`: `0` is `postSt`, `2 * i + 1` and `2 * i + 2` are the
@@ -1533,19 +1580,19 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     else if gs.isEmpty then "h" else s!"⟨{", ".intercalate (wNames ++ hcs ++ hfs ++ ["h"])}⟩"
   let (fsTerm, specs, funsOk, specsOk) := callTerms fns funs fs
   -- with global variables: each function that `fs` says can be called has its `NamesOk` part
-  let funsOk := if gs.isEmpty then funsOk else stNamesOk fs
+  let funsOk := if !store then funsOk else stNamesOk fs
   let specsTerm := ", ".intercalate specs
-  let lemma := if !gs.isEmpty then (if void then "vc_body_unit_st" else "vc_body_st")
+  let lemma := if store then (if void then "vc_body_unit_st" else "vc_body_st")
     else if recordRes then "vc_body_val"
     else if void then "vc_body_unit" else if boolRes then "vc_body_bool" else "vc_body"
   let postArg : String := if recordRes then s!"(fun ({r} : Value) => {postV r})"
-    else if !gs.isEmpty then
+    else if store then
       (if void then s!"(fun μ' : Store => {postSt .after (.lit 0)})"
        else s!"(fun ({r} : Int) (μ' : Store) => {postSt .after (.var sp.result)})")
     else if void then s!"({post "0"})"
     else s!"(fun {r} : {if boolRes then "Bool" else "Int"} => {post r})"
   -- the global variables and their addresses, and their equations `hg0`, `hg1`, ... in `pre`
-  let gsArg := if gs.isEmpty then "" else
+  let gsArg := if !store then "" else
     s!" [{", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")}]"
   let hgs := (List.range gs.length).map (s!"hg{·}")
   -- the `Int` of a boolean parameter is `1` or `0`. A top-level integer is its value.
@@ -1560,13 +1607,13 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String �
     if substs.isEmpty then "" else s!"\n  subst {" ".intercalate substs}"}
   apply Vc.{lemma} [{", ".intercalate (ints.map Cert.var)}] [{", ".intercalate (lists.map Cert.var)}] [{", ".intercalate (bools.map Cert.var)}]{gsArg}
     {postArg}
-    [{fsTerm}]{if gs.isEmpty then s!" [{specsTerm}]" else ""} [{lspecsTerm loops}] {localsTerm locals}
+    [{fsTerm}] {if !store then s!"[{specsTerm}]" else valsTerm vals} [{lspecsTerm loops}] {localsTerm locals}
     {formulaExpr f}
-    (by decide +kernel) rfl rfl rfl{if gs.isEmpty then "" else " rfl"} (by exact ⟨{funsOk}⟩){
-      if gs.isEmpty then s!" (by exact ⟨{specsOk}⟩)" else ""} {localsOk loops}
+    (by decide +kernel) rfl rfl rfl{if !store then "" else " rfl"} (by exact ⟨{funsOk}⟩) {
+      if !store then s!"(by exact ⟨{specsOk}⟩)" else givesOk fs vals} {localsOk loops}
     {if void || recordRes then "(fun _ _" else "(fun r _"} {hPost} => {hK})
   kernel_show ({lets}{goal}){cases}
-  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}{if gs.isEmpty then "" else calleeFns fs}] at {" ".intercalate ("hpre" :: hrs)} ⊢
+  all_goals try simp only [{typePreds}{boolSimps}{loopStSimps st.contracts loops}{if store then calleeFns fs else ""}] at {" ".intercalate ("hpre" :: hrs)} ⊢
   all_goals split_omega", callees)
 
 /-- The proof of `topi_wp` by `Vc.vc_top`, the definitions that it needs before the theorem
@@ -1615,10 +1662,11 @@ def storeTerm (μ : Store) : Option String := do
 
 /-- `vcTop` for a top-level expression with global variables, which runs from the store `μ₀`.
     Its loops have contracts on the store. -/
-def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : Store) :
+def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : Option Store) :
     Option (String × String × List Var) := do
   let gs := st.globals
-  let μt ← storeTerm μ₀
+  -- the store at the start, if the theorem is on a given store
+  let start ← μ₀.mapM storeTerm
   let fs := stFuns st fns (freeNames [] e)
   -- the loops: their contracts are after those of `fns`, as in `vcTop`
   let sp := typedSpec Spec.empty [] info.params info.result
@@ -1627,7 +1675,8 @@ def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : 
   let locals := loops.zipIdx.map fun (l, k) => (l.ln,
     { spec := fns.length + k, outer := l.ys, kinds := l.ks, store := true : Vc.LocalFn })
   let σ := Vc.params [] [] [] (gs.map fun g => (g.var, g.loc))
-  let tfs := Vc.topFuns 0 fs true
+  let vals := stVals st fs
+  let tfs := Vc.topFuns 0 fs true vals
   guard (Vc.gen locals tfs σ 0 (some .init) e).isSome
   let f := Formula.simplify (Vc.vcSt locals tfs σ 0 e fun st _ => Vc.stPost [] st)
   -- the predicate `0` of `spreds` is the postcondition, `True`
@@ -1640,13 +1689,14 @@ def vcTopSt (st : State) (fns : List Var) (e : Expr) (info : ItemInfo) (μ₀ : 
   -- Without functions `NamesOk` is `True`. `by` waits until the list of functions is known.
   let namesOk := if fs.isEmpty then "(by trivial)" else s!"(by exact ⟨{stNamesOk fs}⟩)"
   let gsArg := ", ".intercalate (gs.map fun g => s!"({Cert.var g.var}, {g.loc})")
+  let (gen, subst) := match start with
+    | some μt => (s!"  generalize hμ : ({μt} : Store) = μ\n", "\n  subst hμ")
+    | none => ("", "")
   return (String.join (loops.map (loopSpecDef st.contracts none)),
-    s!"  generalize hμ : ({μt} : Store) = μ
-  apply Vc.vc_body_unit_st [] [] [] [{gsArg}] (fun _ => True) [{fsTerm}] [{lspecsTerm loops}] {localsTerm locals}
+    s!"{gen}  apply Vc.vc_body_unit_st [] [] [] [{gsArg}] (fun _ => True) [{fsTerm}] {valsTerm vals} [{lspecsTerm loops}] {localsTerm locals}
     {formulaExpr f}
-    (by decide +kernel) rfl rfl rfl rfl {namesOk} {localsOk loops} (fun _ _ _ => trivial)
-  kernel_show {goal}
-  subst hμ
+    (by decide +kernel) rfl rfl rfl rfl {namesOk} {givesOk fs vals} {localsOk loops} (fun _ _ _ => trivial)
+  kernel_show {goal}{subst}
   try simp only [{typePreds}{loopStSimps st.contracts loops}{calleeFns fs}]
   all_goals split_omega", [])
 
@@ -1846,11 +1896,11 @@ def define (called inferred : List Var) (st : State) (gname : Option String)
     let sp := typedSpec fn.sp xs fn.info.params fn.info.result
     let c : StSpec :=
       { f := fn.f, xs, sp, unitResult := givesUnit inner, writes := writes st.fnWrites fn.body }
-    let stSpecs := if st.globals.isEmpty then st.stSpecs else
+    let (stSpecs, gives) :=
       match c.check st.globals with
-      | .ok () => (fn.f, c) :: st.stSpecs
-      | .error _ => st.stSpecs
-    return ({ st with out := st.out.push text, ints, stSpecs },
+      | .ok () => ((fn.f, c) :: st.stSpecs, givesLemma c)
+      | .error _ => (st.stSpecs, "")
+    return ({ st with out := st.out.push (text ++ gives), ints, stSpecs },
       some s!"{n}_fn.clos", some fn)
   -- the function: whether it can call itself, its parameter, and its body
   let fnInfo : Option (Bool × Var × Expr) := match b with
@@ -1898,8 +1948,10 @@ def item (proofs : List (Var × String)) (called inferred : List Var) (diagnose 
     -- an expression in a file of `clauseChecks`.
     match st.fns.isEmpty && info.invariants.isEmpty || !diagnose.isEmpty, envTerm st.env with
     | false, .ok env =>
-      let vt := if st.globals.isEmpty then vcTop st st.fns e info
-        else sc.store.bind (vcTopSt st st.fns e info)
+      -- without global variables, the theorem is on any store
+      let vt := if st.globals.isEmpty then
+          (vcTopSt st st.fns e info none).orElse fun _ => vcTop st st.fns e info
+        else sc.store.bind (vcTopSt st st.fns e info ∘ some)
       let proof := vt.map (·.2.1)
       let needed := ((vt.map (·.2.2)).getD []).filter (!st.specsDone.contains ·)
       let specs := needed.filterMap fun g =>

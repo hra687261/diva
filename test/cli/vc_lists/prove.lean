@@ -21,15 +21,21 @@ def three₁_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (r₂ : Int), arg0 = .int x₀ ∧ res = .int r₂ ∧ (r₂ = 3)
       | _, _, _, _ => False }
 
+/-- The result of `three` is an integer. -/
+theorem three₁_gives : three₁_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [three₁_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `three`. If the proof fails, write one by hand. -/
 theorem three₁_body : three₁_fn.BodyOk .none [three₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun r₂ : Int => (r₂ = 3))
-    [(⟨1, "three"⟩, none)] [none] [] []
-    (.app 0 [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (r₂ : Int) (μ' : Store) => (r₂ = 3))
+    [(⟨1, "three"⟩, none)] [.value] [] []
+    (.appS 0 [.init] [(.int (.len (.cons (.int (.var ⟨0, "x"⟩)) (.cons (.int (.add (.var ⟨0, "x"⟩) (.lit 1))) (.cons (.int (.lit 0)) .nil)))))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((((Value.length (Value.cons (Value.int x₀) (Value.cons (Value.int (x₀ + (1 : Int))) (Value.cons (Value.int (0 : Int)) Value.nil)))) = 3)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def more₅_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₃ : Int) (r₆ : Int), arg0 = .int x₃ ∧ res = .int r₆ ∧ (r₆ = (x₃ + 3))
       | _, _, _, _ => False }
 
+/-- The result of `more` is an integer. -/
+theorem more₅_gives : more₅_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [more₅_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `more`. If the proof fails, write one by hand. -/
 theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨3, "x"⟩] [] []
-    (fun r₆ : Int => (r₆ = (x₃ + 3)))
-    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [none, none] [] []
-    (.app 0 [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨3, "x"⟩] [] [] []
+    (fun (r₆ : Int) (μ' : Store) => (r₆ = (x₃ + 3)))
+    [(⟨5, "more"⟩, none), (⟨1, "three"⟩, none)] [.value, .value] [] []
+    (.appS 0 [.init] [(.int (.add (.len (.cons (.int (.lit 0)) (.cons (.int (.var ⟨3, "x"⟩)) (.cons (.int (.var ⟨3, "x"⟩)) .nil)))) (.var ⟨3, "x"⟩)))])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro x₃ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show (((((Value.length (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int x₃) (Value.cons (Value.int x₃) Value.nil)))) + x₃) = (x₃ + 3))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -74,65 +86,15 @@ theorem more₅_body : more₅_fn.BodyOk .none [more₅_fn, three₁_fn] := by
 theorem more₅_correct : more₅_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [more₅_fn, three₁_fn]) (.cons (.cons .nil three₁_body) more₅_body) (by simp)
 
-/-- The contract of `more` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def more₅_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₃] => (0 ≤ x₃)
-    | _ => False
-  post := fun
-    | [.int x₃, .int r₆] => (r₆ = (x₃ + 3))
-    | _ => False
-
-/-- `more₅_ispec` says what the contract of `more` says. -/
-theorem more₅_link : more₅_ispec.Link more₅_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [more₅_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [more₅_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `three` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def three₁_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => True
-    | _ => False
-  post := fun
-    | [.int x₀, .int r₂] => (r₂ = 3)
-    | _ => False
-
-/-- `three₁_ispec` says what the contract of `three` says. -/
-theorem three₁_link : three₁_ispec.Link three₁_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [three₁_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [three₁_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `((three 5) + (more 2))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [more₅_fn, three₁_fn] (.binop .add (.app (.var ⟨1, "three"⟩) (.int 5)) (.app (.var ⟨5, "more"⟩) (.int 2))) (fun _ _ => True) [(⟨5, "more"⟩, more₅_fn.clos), (⟨1, "three"⟩, three₁_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [some more₅_ispec, some three₁_ispec]
-    (.and (.app 3 [(.int (.lit 5))]) (.forallInt (.app 4 [(.int (.lit 5)), (.int (.tmp 0))]) (.app 1 [(.int (.lit 2))])))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_link, three₁_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((True) ∧ (∀ t0 : Int, ((t0 = 3)) → ((0 ≤ (2 : Int)))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨5, "more"⟩, some 1), (⟨1, "three"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.lit 5))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 5)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 2)), (.int (.tmp 2))]) (.appS 0 [(.tmp 3)] [])))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨more₅_gives, three₁_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((three₁_fn.spec.pre [(Value.int (5 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (three₁_fn.spec.post [(Value.int (5 : Int))] (μ) (Value.int t0) (t1)) → ((more₅_fn.spec.pre [(Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (more₅_fn.spec.post [(Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → True))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, more₅_fn, three₁_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `((three 5) + (more 2))` runs without error. -/

@@ -25,11 +25,11 @@ def check_range₃_fn : RecFun where
 theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body_unit [⟨0, "a"⟩] [] []
-    (True)
-    [(⟨3, "check_range"⟩, none)] [none] [] []
-    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.app 0 [(.int (.lit 0))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_unit_st [⟨0, "a"⟩] [] [] []
+    (fun μ' : Store => True)
+    [(⟨3, "check_range"⟩, none)] [.value] [] []
+    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forallInt (.eq (.tmp 1) (.tmp 0)) (.appS 0 [.init] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun _ _ h => .intro a₀ (⟨rfl, h⟩))
   kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Int, (t1 = t0) → (True)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -40,41 +40,15 @@ theorem check_range₃_body : check_range₃_fn.BodyOk .none [check_range₃_fn]
 theorem check_range₃_correct : check_range₃_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [check_range₃_fn]) (.cons .nil check_range₃_body) (by simp)
 
-/-- The contract of `check_range` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def check_range₃_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₀] => (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
-    | _ => False
-  post := fun
-    | [.int a₀, _] => True
-    | _ => False
-  res := .value
-
-/-- `check_range₃_ispec` says what the contract of `check_range` says. -/
-theorem check_range₃_link : check_range₃_ispec.Link check_range₃_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [check_range₃_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [check_range₃_ispec] at hp
-    split at hp
-    · obtain ⟨_, h0, h⟩ := h
-      cases h0
-      exact h
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let _ = (check_range 3) in 0)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [check_range₃_fn] (.letin ⟨5, "_"⟩ (.app (.var ⟨3, "check_range"⟩) (.int 3)) (.int 0)) (fun _ _ => True) [(⟨3, "check_range"⟩, check_range₃_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨3, "check_range"⟩, some 1)] [some check_range₃_ispec]
-    (.app 1 [(.int (.lit 3))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨check_range₃_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 100)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨3, "check_range"⟩, some 1)] [.value] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 3))]) (.forallVal .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 3)), (.tmp 0)]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((check_range₃_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Value, True → (∀ t1 : Store, (check_range₃_fn.spec.post [(Value.int (3 : Int))] (μ) t0 (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, check_range₃_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let _ = (check_range 3) in 0)` runs without error. -/

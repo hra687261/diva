@@ -25,15 +25,21 @@ def clamp₇_fn : RecFun where
       | [arg0, arg1, arg2], _, res, _ => ∃ (x₄ : Int) (lo₅ : Int) (hi₆ : Int) (r₈ : Int), arg0 = .int x₄ ∧ arg1 = .int lo₅ ∧ arg2 = .int hi₆ ∧ res = .int r₈ ∧ ((lo₅ ≤ r₈) ∧ (r₈ ≤ hi₆))
       | _, _, _, _ => False }
 
+/-- The result of `clamp` is an integer. -/
+theorem clamp₇_gives : clamp₇_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [clamp₇_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `clamp`. If the proof fails, write one by hand. -/
 theorem clamp₇_body : clamp₇_fn.BodyOk .none [clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₄, lo₅, hi₆, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body [⟨4, "x"⟩, ⟨5, "lo"⟩, ⟨6, "hi"⟩] [] []
-    (fun r₈ : Int => ((lo₅ ≤ r₈) ∧ (r₈ ≤ hi₆)))
-    [(⟨7, "clamp"⟩, none)] [none] [] []
-    (.forallInt (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.and (.imp (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩)) (.eq (.tmp 0) (.var ⟨6, "hi"⟩))) (.imp (.not (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩))) (.eq (.tmp 0) (.var ⟨4, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩)) (.eq (.tmp 1) (.var ⟨5, "lo"⟩))) (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.app 0 [(.int (.tmp 1))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨4, "x"⟩, ⟨5, "lo"⟩, ⟨6, "hi"⟩] [] [] []
+    (fun (r₈ : Int) (μ' : Store) => ((lo₅ ≤ r₈) ∧ (r₈ ≤ hi₆)))
+    [(⟨7, "clamp"⟩, none)] [.value] [] []
+    (.forallInt (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.and (.imp (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩)) (.eq (.tmp 0) (.var ⟨6, "hi"⟩))) (.imp (.not (.lt (.var ⟨6, "hi"⟩) (.var ⟨4, "x"⟩))) (.eq (.tmp 0) (.var ⟨4, "x"⟩))))) (.forallInt (.and (.imp (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩)) (.eq (.tmp 1) (.var ⟨5, "lo"⟩))) (.imp (.not (.lt (.var ⟨4, "x"⟩) (.var ⟨5, "lo"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.appS 0 [.init] [(.int (.tmp 1))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₄ (.intro lo₅ (.intro hi₆ (.intro r (⟨rfl, rfl, rfl, rfl, h⟩)))))
   kernel_show ((∀ t0 : Int, ((¬ (x₄ < lo₅)) → (((hi₆ < x₄) → (t0 = hi₆)) ∧ ((¬ (hi₆ < x₄)) → (t0 = x₄)))) → (∀ t1 : Int, (((x₄ < lo₅) → (t1 = lo₅)) ∧ ((¬ (x₄ < lo₅)) → (t1 = t0))) → (((lo₅ ≤ t1) ∧ (t1 ≤ hi₆))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -62,6 +68,12 @@ def clamp_equiv₁₃_fn : RecFun where
     post := fun
       | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₂ : Bool), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₂ ∧ (r₁₂ = true)
       | _, _, _, _ => False }
+
+/-- The result of `clamp_equiv` is a boolean. -/
+theorem clamp_equiv₁₃_gives : clamp_equiv₁₃_fn.spec.Gives .bool := by
+  intro vs μ v μ' h
+  simp only [clamp_equiv₁₃_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
 
 /-- The proof obligation of `clamp_equiv`. If the proof fails, write one by hand. -/
 theorem clamp_equiv₁₃_body : clamp_equiv₁₃_fn.BodyOk .none [clamp_equiv₁₃_fn, clamp₇_fn] := by
@@ -102,11 +114,11 @@ def clamp_requires_a_b₁₄_fn : RecFun where
 theorem clamp_requires_a_b₁₄_body : clamp_requires_a_b₁₄_fn.BodyOk .none [clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
-    ((lo₁ ≤ hi₂))
-    [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none] [] []
-    (.app 0 [(.int (.lit 0))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_unit_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+    (fun μ' : Store => (lo₁ ≤ hi₂))
+    [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [.value, .value, .value] [] []
+    (.appS 0 [.init] [])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
   kernel_show (((lo₁ ≤ hi₂)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -137,11 +149,11 @@ def clamp_requires_b_a₁₅_fn : RecFun where
 theorem clamp_requires_b_a₁₅_body : clamp_requires_b_a₁₅_fn.BodyOk .none [clamp_requires_b_a₁₅_fn, clamp_requires_a_b₁₄_fn, clamp_equiv₁₃_fn, clamp₇_fn] := by
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
-  apply Vc.vc_body_unit [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] []
-    (True)
-    [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [none, none, none, none] [] []
-    (.app 0 [(.int (.lit 0))])
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_unit_st [⟨0, "x"⟩, ⟨1, "lo"⟩, ⟨2, "hi"⟩] [] [] []
+    (fun μ' : Store => True)
+    [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [.value, .value, .value, .value] [] []
+    (.appS 0 [.init] [])
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial, trivial, trivial⟩) trivial
     (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
   kernel_show ((True))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢

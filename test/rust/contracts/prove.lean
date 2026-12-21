@@ -21,15 +21,21 @@ def twice₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₃» : Int), arg0 = .int x₀ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
       | _, _, _, _ => False }
 
+/-- The result of `twice` is an integer. -/
+theorem twice₂_gives : twice₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [twice₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `twice`. If the proof fails, write one by hand. -/
 theorem twice₂_body : twice₂_fn.BodyOk .none [twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun «%result₃» : Int => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀)))
-    [(⟨2, "twice"⟩, none)] [none] [] []
-    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.app 0 [(.int (.tmp 0))])))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun («%result₃» : Int) (μ' : Store) => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀)))
+    [(⟨2, "twice"⟩, none)] [.value] [] []
+    (.forallInt (.eq (.tmp 0) (.mul (.var ⟨0, "x"⟩) (.lit 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 0))])))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (x₀ * (2 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ ((isSInt32 t0) ∧ (t0 = (2 * x₀))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -56,15 +62,21 @@ def max₈_fn : RecFun where
       | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) («%result₉» : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100)
       | _, _, _, _ => False }
 
+/-- The result of `max` is an integer. -/
+theorem max₈_gives : max₈_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [max₈_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `max`. If the proof fails, write one by hand. -/
 theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn, twice₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
-  apply Vc.vc_body [⟨4, "a"⟩, ⟨5, "b"⟩] [] []
-    (fun «%result₉» : Int => (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100))
-    [(⟨8, "max"⟩, none), (⟨2, "twice"⟩, none)] [none, none] [] []
-    (.forallInt (.and (.imp (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩)) (.eq (.tmp 0) (.var ⟨4, "a"⟩))) (.imp (.not (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩))) (.eq (.tmp 0) (.var ⟨5, "b"⟩)))) (.app 0 [(.int (.tmp 0))]))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨4, "a"⟩, ⟨5, "b"⟩] [] [] []
+    (fun («%result₉» : Int) (μ' : Store) => (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100))
+    [(⟨8, "max"⟩, none), (⟨2, "twice"⟩, none)] [.value, .value] [] []
+    (.forallInt (.and (.imp (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩)) (.eq (.tmp 0) (.var ⟨4, "a"⟩))) (.imp (.not (.lt (.var ⟨5, "b"⟩) (.var ⟨4, "a"⟩))) (.eq (.tmp 0) (.var ⟨5, "b"⟩)))) (.appS 0 [.init] [(.int (.tmp 0))]))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₄ (.intro b₅ (.intro r (⟨rfl, rfl, rfl, h⟩))))
   kernel_show ((∀ t0 : Int, (((b₅ < a₄) → (t0 = a₄)) ∧ ((¬ (b₅ < a₄)) → (t0 = b₅))) → ((isSInt32 t0) ∧ ((t0 ≥ a₄) ∧ (t0 ≥ b₅)) ∧ (t0 ≤ 100))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -75,66 +87,15 @@ theorem max₈_body : max₈_fn.BodyOk .none [max₈_fn, twice₂_fn] := by
 theorem max₈_correct : max₈_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [max₈_fn, twice₂_fn]) (.cons (.cons .nil twice₂_body) max₈_body) (by simp)
 
-/-- The contract of `max` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def max₈_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₄, .int b₅] => (isSInt32 a₄) ∧ (isSInt32 b₅) ∧ ((0 ≤ a₄) ∧ (a₄ ≤ 100)) ∧ ((0 ≤ b₅) ∧ (b₅ ≤ 100))
-    | _ => False
-  post := fun
-    | [.int a₄, .int b₅, .int «%result₉»] => (isSInt32 «%result₉») ∧ ((«%result₉» ≥ a₄) ∧ («%result₉» ≥ b₅)) ∧ («%result₉» ≤ 100)
-    | _ => False
-
-/-- `max₈_ispec` says what the contract of `max` says. -/
-theorem max₈_link : max₈_ispec.Link max₈_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [max₈_ispec] at h
-    split at h
-    · exact ⟨_, _, rfl, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [max₈_ispec] at hp
-    split at hp
-    · obtain ⟨_, _, r, h0, h1, hv, h⟩ := h
-      cases h0
-      cases h1
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `twice` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def twice₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
-    | _ => False
-  post := fun
-    | [.int x₀, .int «%result₃»] => (isSInt32 «%result₃») ∧ («%result₃» = (2 * x₀))
-    | _ => False
-
-/-- `twice₂_ispec` says what the contract of `twice` says. -/
-theorem twice₂_link : twice₂_ispec.Link twice₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [twice₂_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [twice₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [max₈_fn, twice₂_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨2, "twice"⟩) (.int 3)) (.app (.app (.var ⟨8, "max"⟩) (.int 1)) (.int 2))) (.letin ⟨10, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨8, "max"⟩, max₈_fn.clos), (⟨2, "twice"⟩, twice₂_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨8, "max"⟩, some 2), (⟨2, "twice"⟩, some 1)] [some max₈_ispec, some twice₂_ispec]
-    (.and (.app 3 [(.int (.lit 3))]) (.forallInt (.app 4 [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.app 1 [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt (.app 2 [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₈_link, twice₂_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (3 : Int)) ∧ ((0 ≤ (3 : Int)) ∧ ((3 : Int) ≤ 1000))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = (2 * (3 : Int)))) → (((isSInt32 (1 : Int)) ∧ (isSInt32 (2 : Int)) ∧ ((0 ≤ (1 : Int)) ∧ ((1 : Int) ≤ 100)) ∧ ((0 ≤ (2 : Int)) ∧ ((2 : Int) ≤ 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ ((t1 ≥ (1 : Int)) ∧ (t1 ≥ (2 : Int))) ∧ (t1 ≤ 100)) → (∀ t2 : Int, (t2 = (t0 + t1)) → (((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨8, "max"⟩, some 2), (⟨2, "twice"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.lit 3))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 3)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 1)), (.int (.lit 2))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.lit 2)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨max₈_gives, twice₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((twice₂_fn.spec.pre [(Value.int (3 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (twice₂_fn.spec.post [(Value.int (3 : Int))] (μ) (Value.int t0) (t1)) → ((max₈_fn.spec.pre [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (max₈_fn.spec.post [(Value.int (1 : Int)), (Value.int (2 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, max₈_fn, twice₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((twice 3) + ((max 1) 2)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

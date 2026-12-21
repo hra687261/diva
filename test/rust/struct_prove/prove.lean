@@ -21,15 +21,21 @@ def sum₄_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₀ : Int) («%result₅» : Int), arg0 = .int a₀ ∧ res = .int «%result₅» ∧ (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2))
       | _, _, _, _ => False }
 
+/-- The result of `sum` is an integer. -/
+theorem sum₄_gives : sum₄_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [sum₄_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `sum`. If the proof fails, write one by hand. -/
 theorem sum₄_body : sum₄_fn.BodyOk .none [sum₄_fn] := by
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "a"⟩] [] []
-    (fun «%result₅» : Int => (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2)))
-    [(⟨4, "sum"⟩, none)] [none] [] []
-    (.forallVal (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.add (.tmp 5) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.app 0 [(.int (.tmp 8))]))))))))))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "a"⟩] [] [] []
+    (fun («%result₅» : Int) (μ' : Store) => (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2)))
+    [(⟨4, "sum"⟩, none)] [.value] [] []
+    (.forallVal (.vgives (.record (.cons (.int (.var ⟨0, "a"⟩)) (.cons (.int (.lit 2)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 2)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 3))) (.and (.isInt (.tmp 2)) (.forallInt (.veq (.tmp 2) (.int (.tmp 4))) (.forallInt (.eq (.tmp 5) (.add (.tmp 3) (.tmp 4))) (.and (.and (.le (.lit (-2147483648)) (.tmp 5)) (.le (.tmp 5) (.lit 2147483647))) (.and (.vok (.field 1 (.tmp 0))) (.forallVal (.vgives (.field 1 (.tmp 0)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forallInt (.veq (.tmp 6) (.int (.tmp 7))) (.forallInt (.eq (.tmp 8) (.add (.tmp 5) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.appS 0 [.init] [(.int (.tmp 8))]))))))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro a₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₀) (Value.cons (Value.int (2 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t2 : Value, ((fieldV t0 0) = .ok t2) → ((Value.isInt t1 = true) ∧ (∀ t3 : Int, (t1 = (Value.int t3)) → ((Value.isInt t2 = true) ∧ (∀ t4 : Int, (t2 = (Value.int t4)) → (∀ t5 : Int, (t5 = (t3 + t4)) → ((((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t6 : Value, ((fieldV t0 1) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t5 + t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ ((isSInt32 t8) ∧ (t8 = ((2 * a₀) + 2)))))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -55,15 +61,21 @@ def bump₁₀_fn : RecFun where
       | [arg0], _, res, _ => ∃ (a₆ : Int) («%result₁₁» : Int), arg0 = .int a₆ ∧ res = .int «%result₁₁» ∧ (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1))
       | _, _, _, _ => False }
 
+/-- The result of `bump` is an integer. -/
+theorem bump₁₀_gives : bump₁₀_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [bump₁₀_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `bump`. If the proof fails, write one by hand. -/
 theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] := by
   intro va μ ⟨a₆, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨6, "a"⟩] [] []
-    (fun «%result₁₁» : Int => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1)))
-    [(⟨10, "bump"⟩, none), (⟨4, "sum"⟩, none)] [none, none] [] []
-    (.forallVal (.vgives (.record (.cons (.int (.var ⟨6, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.forallInt (.eq (.tmp 3) (.add (.tmp 2) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647))) (.and (.vok (.setField 0 (.tmp 0) (.int (.tmp 3)))) (.forallVal (.vgives (.setField 0 (.tmp 0) (.int (.tmp 3))) (.tmp 4)) (.and (.vok (.field 0 (.tmp 4))) (.forallVal (.vgives (.field 0 (.tmp 4)) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.app 0 [(.int (.tmp 6))]))))))))))))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨6, "a"⟩] [] [] []
+    (fun («%result₁₁» : Int) (μ' : Store) => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1)))
+    [(⟨10, "bump"⟩, none), (⟨4, "sum"⟩, none)] [.value, .value] [] []
+    (.forallVal (.vgives (.record (.cons (.int (.var ⟨6, "a"⟩)) (.cons (.int (.lit 1)) .nil))) (.tmp 0)) (.and (.vok (.field 0 (.tmp 0))) (.forallVal (.vgives (.field 0 (.tmp 0)) (.tmp 1)) (.and (.isInt (.tmp 1)) (.forallInt (.veq (.tmp 1) (.int (.tmp 2))) (.forallInt (.eq (.tmp 3) (.add (.tmp 2) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 3)) (.le (.tmp 3) (.lit 2147483647))) (.and (.vok (.setField 0 (.tmp 0) (.int (.tmp 3)))) (.forallVal (.vgives (.setField 0 (.tmp 0) (.int (.tmp 3))) (.tmp 4)) (.and (.vok (.field 0 (.tmp 4))) (.forallVal (.vgives (.field 0 (.tmp 4)) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forallInt (.veq (.tmp 5) (.int (.tmp 6))) (.appS 0 [.init] [(.int (.tmp 6))]))))))))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial, trivial⟩) trivial
     (fun r _ h => .intro a₆ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int a₆) (Value.cons (Value.int (1 : Int)) Value.nil))))) = .ok t0) → ((Outcome.isOk (fieldV t0 0) = true) ∧ (∀ t1 : Value, ((fieldV t0 0) = .ok t1) → ((Value.isInt t1 = true) ∧ (∀ t2 : Int, (t1 = (Value.int t2)) → (∀ t3 : Int, (t3 = (t2 + (1 : Int))) → ((((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int))) ∧ ((Outcome.isOk (setFieldV t0 0 (Value.int t3)) = true) ∧ (∀ t4 : Value, ((setFieldV t0 0 (Value.int t3)) = .ok t4) → ((Outcome.isOk (fieldV t4 0) = true) ∧ (∀ t5 : Value, ((fieldV t4 0) = .ok t5) → ((Value.isInt t5 = true) ∧ (∀ t6 : Int, (t5 = (Value.int t6)) → ((isSInt32 t6) ∧ (t6 = (a₆ + 1)))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -74,65 +86,15 @@ theorem bump₁₀_body : bump₁₀_fn.BodyOk .none [bump₁₀_fn, sum₄_fn] 
 theorem bump₁₀_correct : bump₁₀_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [bump₁₀_fn, sum₄_fn]) (.cons (.cons .nil sum₄_body) bump₁₀_body) (by simp)
 
-/-- The contract of `bump` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def bump₁₀_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₆] => (isSInt32 a₆) ∧ ((a₆ > 0) ∧ (a₆ < 100))
-    | _ => False
-  post := fun
-    | [.int a₆, .int «%result₁₁»] => (isSInt32 «%result₁₁») ∧ («%result₁₁» = (a₆ + 1))
-    | _ => False
-
-/-- `bump₁₀_ispec` says what the contract of `bump` says. -/
-theorem bump₁₀_link : bump₁₀_ispec.Link bump₁₀_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [bump₁₀_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [bump₁₀_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
-/-- The contract of `sum` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def sum₄_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int a₀] => (isSInt32 a₀) ∧ ((a₀ > 0) ∧ (a₀ < 100))
-    | _ => False
-  post := fun
-    | [.int a₀, .int «%result₅»] => (isSInt32 «%result₅») ∧ («%result₅» = ((2 * a₀) + 2))
-    | _ => False
-
-/-- `sum₄_ispec` says what the contract of `sum` says. -/
-theorem sum₄_link : sum₄_ispec.Link sum₄_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [sum₄_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [sum₄_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [bump₁₀_fn, sum₄_fn] (.letin ⟨-5, "%r"⟩ (.binop .add (.app (.var ⟨4, "sum"⟩) (.int 10)) (.app (.var ⟨10, "bump"⟩) (.int 1))) (.letin ⟨12, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))) (fun _ _ => True) [(⟨10, "bump"⟩, bump₁₀_fn.clos), (⟨4, "sum"⟩, sum₄_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨10, "bump"⟩, some 1), (⟨4, "sum"⟩, some 1)] [some bump₁₀_ispec, some sum₄_ispec]
-    (.and (.app 3 [(.int (.lit 10))]) (.forallInt (.app 4 [(.int (.lit 10)), (.int (.tmp 0))]) (.and (.app 1 [(.int (.lit 1))]) (.forallInt (.app 2 [(.int (.lit 1)), (.int (.tmp 1))]) (.forallInt (.eq (.tmp 2) (.add (.tmp 0) (.tmp 1))) (.and (.le (.lit (-2147483648)) (.tmp 2)) (.le (.tmp 2) (.lit 2147483647))))))))
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨bump₁₀_link, sum₄_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show (((isSInt32 (10 : Int)) ∧ (((10 : Int) > 0) ∧ ((10 : Int) < 100))) ∧ (∀ t0 : Int, ((isSInt32 t0) ∧ (t0 = ((2 * (10 : Int)) + 2))) → (((isSInt32 (1 : Int)) ∧ (((1 : Int) > 0) ∧ ((1 : Int) < 100))) ∧ (∀ t1 : Int, ((isSInt32 t1) ∧ (t1 = ((1 : Int) + 1))) → (∀ t2 : Int, (t2 = (t0 + t1)) → (((-2147483648 : Int) ≤ t2) ∧ (t2 ≤ (2147483647 : Int))))))))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨10, "bump"⟩, some 1), (⟨4, "sum"⟩, some 1)] [.int, .int] [] []
+    (.and (.appS 3 [.init] [(.int (.lit 10))]) (.forallInt .tt (.forallStore (.appS 4 [.init, (.tmp 1)] [(.int (.lit 10)), (.int (.tmp 0))]) (.and (.appS 1 [(.tmp 1)] [(.int (.lit 1))]) (.forallInt .tt (.forallStore (.appS 2 [(.tmp 1), (.tmp 3)] [(.int (.lit 1)), (.int (.tmp 2))]) (.forallInt (.eq (.tmp 4) (.add (.tmp 0) (.tmp 2))) (.and (.and (.le (.lit (-2147483648)) (.tmp 4)) (.le (.tmp 4) (.lit 2147483647))) (.appS 0 [(.tmp 3)] [])))))))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨bump₁₀_gives, sum₄_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((sum₄_fn.spec.pre [(Value.int (10 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (sum₄_fn.spec.post [(Value.int (10 : Int))] (μ) (Value.int t0) (t1)) → ((bump₁₀_fn.spec.pre [(Value.int (1 : Int))] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (bump₁₀_fn.spec.post [(Value.int (1 : Int))] (t1) (Value.int t2) (t3)) → (∀ t4 : Int, (t4 = (t0 + t2)) → ((((-2147483648 : Int) ≤ t4) ∧ (t4 ≤ (2147483647 : Int))) ∧ True))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, bump₁₀_fn, sum₄_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(let %r = ((sum 10) + (bump 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))` runs without error. -/

@@ -21,15 +21,21 @@ def fold₂_fn : RecFun where
       | [arg0], _, res, _ => ∃ (x₀ : Int) (result₃ : Int), arg0 = .int x₀ ∧ res = .int result₃ ∧ (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀))
       | _, _, _, _ => False }
 
+/-- The result of `fold` is an integer. -/
+theorem fold₂_gives : fold₂_fn.spec.Gives .int := by
+  intro vs μ v μ' h
+  simp only [fold₂_fn, Vc.ResKind.Fits] at h ⊢
+  split at h <;> grind
+
 /-- The proof obligation of `fold`. If the proof fails, write one by hand. -/
 theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
-  apply Vc.vc_body [⟨0, "x"⟩] [] []
-    (fun result₃ : Int => (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀)))
-    [(⟨2, "fold"⟩, none)] [none] [] []
-    (.forallInt (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.sub (.var ⟨0, "x"⟩) (.lit 50)))) (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.lit 50) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.app 0 [(.int (.tmp 1))]))))
-    (by decide +kernel) rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
+  apply Vc.vc_body_st [⟨0, "x"⟩] [] [] []
+    (fun (result₃ : Int) (μ' : Store) => (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀)))
+    [(⟨2, "fold"⟩, none)] [.value] [] []
+    (.forallInt (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 0) (.sub (.var ⟨0, "x"⟩) (.lit 50)))) (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647)))) (.forallInt (.and (.imp (.lt (.lit 50) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.lit 50) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.appS 0 [.init] [(.int (.tmp 1))]))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨trivial, trivial⟩) trivial
     (fun r _ h => .intro x₀ (.intro r (⟨rfl, rfl, h⟩)))
   kernel_show ((∀ t0 : Int, (((50 : Int) < x₀) → (t0 = (x₀ - (50 : Int)))) → ((((50 : Int) < x₀) → (((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int)))) ∧ (∀ t1 : Int, ((((50 : Int) < x₀) → (t1 = t0)) ∧ ((¬ ((50 : Int) < x₀)) → (t1 = x₀))) → ((isSInt32 t1) ∧ ((¬ (x₀ > 50)) ∨ (t1 = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (t1 = x₀)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat] at hpre ⊢
@@ -40,40 +46,15 @@ theorem fold₂_body : fold₂_fn.BodyOk .none [fold₂_fn] := by
 theorem fold₂_correct : fold₂_fn.Meets :=
   RecFun.meets_of_verified (S := .none) (Γ := [fold₂_fn]) (.cons .nil fold₂_body) (by simp)
 
-/-- The contract of `fold` on integers, booleans, lists and records, for the calls in the proofs by `vc`. -/
-def fold₂_ispec : Vc.IntSpec where
-  pre := fun
-    | [.int x₀] => (isSInt32 x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 100))
-    | _ => False
-  post := fun
-    | [.int x₀, .int result₃] => (isSInt32 result₃) ∧ ((¬ (x₀ > 50)) ∨ (result₃ = (x₀ - 50))) ∧ ((¬ (x₀ ≤ 50)) ∨ (result₃ = x₀))
-    | _ => False
-
-/-- `fold₂_ispec` says what the contract of `fold` says. -/
-theorem fold₂_link : fold₂_ispec.Link fold₂_fn.spec := by
-  constructor
-  · intro vs _ h
-    simp only [fold₂_ispec] at h
-    split at h
-    · exact ⟨_, rfl, h⟩
-    · exact h.elim
-  · intro vs _ v _ hp h
-    simp only [fold₂_ispec] at hp
-    split at hp
-    · obtain ⟨_, r, h0, hv, h⟩ := h
-      cases h0
-      exact ⟨r, hv, h⟩
-    · exact hp.elim
-
 /-- The proof obligation of the top-level expression `(fold 70)`. Each call in it must
     get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
 theorem top1_wp (μ : Store) :
     wp .none [fold₂_fn] (.app (.var ⟨2, "fold"⟩) (.int 70)) (fun _ _ => True) [(⟨2, "fold"⟩, fold₂_fn.clos)] μ := by
-  apply Vc.vc_top [(⟨2, "fold"⟩, some 1)] [some fold₂_ispec]
-    (.app 1 [(.int (.lit 70))])
-    (by decide +kernel) (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fold₂_link, trivial⟩) (fun _ _ => trivial)
-  kernel_show ((isSInt32 (70 : Int)) ∧ ((0 ≤ (70 : Int)) ∧ ((70 : Int) ≤ 100)))
-  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat]
+  apply Vc.vc_body_unit_st [] [] [] [] (fun _ => True) [(⟨2, "fold"⟩, some 1)] [.int] [] []
+    (.and (.appS 1 [.init] [(.int (.lit 70))]) (.forallInt .tt (.forallStore (.appS 2 [.init, (.tmp 1)] [(.int (.lit 70)), (.int (.tmp 0))]) (.appS 0 [(.tmp 1)] []))))
+    (by decide +kernel) rfl rfl rfl rfl (by exact ⟨rfl, ⟨rfl, rfl⟩, trivial⟩) (by exact ⟨fold₂_gives, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((fold₂_fn.spec.pre [(Value.int (70 : Int))] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (fold₂_fn.spec.post [(Value.int (70 : Int))] (μ) (Value.int t0) (t1)) → True)))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, fold₂_fn, Value.int.injEq, Value.bool.injEq, exists_eq_left', Value.isProperList, Value.allInts, Bool.and_eq_true]
   all_goals split_omega
 
 /-- The top-level expression `(fold 70)` runs without error. -/
