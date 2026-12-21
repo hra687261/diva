@@ -34,7 +34,7 @@ inductive MsgKind where
   | requires
   /-- Another place where the program may fail. -/
   | other
-  deriving BEq
+  deriving BEq, Hashable
 
 /-- A message of `diagnose`: what it is about, the span of the code that it is about, and
     its text, with the position. -/
@@ -44,7 +44,13 @@ structure Msg where
   text : String
   /-- The message already names its call, or is at the call. -/
   named : Bool := false
-  deriving BEq
+  deriving BEq, Hashable
+
+/-- `xs` with each key once: the first element of each `key`, in the order of `xs`. -/
+def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
+  let (out, _) := xs.foldl (init := (#[], (∅ : Std.HashSet β))) fun (out, seen) x =>
+    if seen.contains (key x) then (out, seen) else (out.push x, seen.insert (key x))
+  out.toList
 
 /-- The code that a message is about, in backquotes, cut to 60 characters. It is the
     text of the file at the span of `l`, as the user wrote it (`code` gives it). If the
@@ -459,7 +465,7 @@ partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var) (place co
       out := out ++ (if ms.isEmpty then fallback else ms)
     | .msgs ms => out := out ++ ms
   -- each message once: the bodies of several calls may give the same messages
-  return out.eraseDups
+  return onceBy id out
 
 /-- The messages for the program `e` (see `diagnoseM`). -/
 def diagnose (H : Hints A) (μ : AState A) (joins : List Var) (place code : Span → String)
@@ -530,9 +536,7 @@ def mayFailUnproved (σ : AEnv A) (e : Expr) (fixed : Hints A := [])
     for its span (the source line, with `^` under the code). A copy of a function gives
     its messages again: they are kept once. -/
 def lines (excerpt : Span → List String) (ms : List Msg) : List String :=
-  let once := ms.foldl (init := []) fun acc m =>
-    if acc.any (·.text == m.text) then acc else acc ++ [m]
-  once.flatMap fun m => m.text :: excerpt m.span
+  (onceBy (·.text) ms).flatMap fun m => m.text :: excerpt m.span
 
 /-- What `diva analyze` prints for `e`, and whether `e` may fail. If the checker `mayFail`
     proves that `e` can't fail, it says so. Otherwise it lists the places where the unproved

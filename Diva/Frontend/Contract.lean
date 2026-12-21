@@ -12,7 +12,7 @@ namespace Diva
 structure Span where
   start : Nat
   stop : Nat
-  deriving Inhabited, Repr, BEq
+  deriving Inhabited, Repr, BEq, Hashable
 
 /-- A type of machine integers, of `bits` bits (at least 1). A signed type has the
     integers from `-2^(bits-1)` to `2^(bits-1) - 1`, and an unsigned one those from `0`
