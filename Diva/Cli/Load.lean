@@ -410,9 +410,6 @@ def paths (l : Lang) (p : Parsed) : IO (List String) := do
   | .diva => pure ()
   return argPaths p
 
-/-- `t`, with a newline at its end if it has none and isn't empty. -/
-def withNewline (t : String) : String :=
-  if t.isEmpty || t.endsWith "\n" then t else t ++ "\n"
 
 /-- The files `paths` read as one text (`SourceMap`). Each file ends with a newline, so
     that each file starts a line of the text. -/

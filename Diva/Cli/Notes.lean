@@ -66,8 +66,7 @@ inductive Note where
   | proveError (e : Prove.Error)
   | entries (e : Entries.Error)
   | equiv (e : Equiv.Error)
-  /-- An error of the program given to `equiv`. -/
-  | programError (e : SrcError)
+
   | proveRound (r : ProveOracle.Round)
   /-- A step of `spec`. -/
   | specEvent (e : ContractOracle.Event ContractOracle.Error ContractOracle.Change)
@@ -138,7 +137,7 @@ def Note.lines : Note → List String
   | .proveError e => [e.msg]
   | .entries e => [e.msg]
   | .equiv e => [e.msg]
-  | .programError e => [e.msg]
+
   | .equivRule r => [r.msg]
   | .proveRound r => r.lines
   | .specEvent e => e.lines

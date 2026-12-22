@@ -791,6 +791,13 @@ def parseItemsLoc : Reader := fun s =>
 def Reader.withIntTy (intTy : Option IntType) (r : Reader) : Reader := fun s =>
   (r s).bind (Overflow.items intTy)
 
+/-- The reader `r` for a text that starts at the byte `n` of a longer one
+    (`SourceMap.append`): its positions and those of its errors are moved `n` bytes later. -/
+def Reader.shifted (n : Nat) (r : Reader) : Reader := fun s =>
+  match r s with
+  | .ok is => .ok (is.map fun (i, l) => (i.shift n, l.shift n))
+  | .error e => .error { e with pos := e.pos.map (· + n), stop := e.stop.map (· + n) }
+
 /-- The top-level items read by `r`, with their contracts, and with the names of the
     source. -/
 def Reader.srcItems (r : Reader) (s : String) : Except SrcError (List Src.Item) :=

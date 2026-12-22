@@ -266,9 +266,11 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
 def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang)
     (inv : Option String := none) : Except Result (Prove.Output × Equiv.Product) := do
   let fail (n : Note) : Result := { err := [n], code := 1 }
-  let isA ← (a.2 a.1.text).mapError (parseError a.1)
-  let isB ← (b.2 b.1.text).mapError (parseError b.1)
-  let p ← (programOf (isA ++ isB)).mapError (fail <| .programError ·)
+  -- one text for both programs, so that each position names its file
+  let (sm, n) := a.1.append b.1
+  let isA ← (a.2 a.1.text).mapError (parseError sm)
+  let isB ← (b.2.shifted n b.1.text).mapError (parseError sm)
+  let p ← (programOf (isA ++ isB)).mapError (parseError sm)
   let prod ← (Equiv.product fn isA.length p inv).mapError (fail <| .equiv ·)
   return (← (Prove.file prod.items (l := l)).mapError (fail <| .proveError ·), prod)
 

@@ -35,6 +35,22 @@ def Loc.kid (l : Loc) (i : Nat) : Loc :=
     parser adds. -/
 def Loc.leaf (s : Span) : Loc := .node s []
 
+/-- `s` moved `n` bytes later. -/
+def Span.shift (n : Nat) (s : Span) : Span := ⟨s.start + n, s.stop + n⟩
+
+/-- `l` moved `n` bytes later. -/
+def Loc.shift (n : Nat) : Loc → Loc
+  | .node s ks => .node (s.shift n) (ks.map (shift n))
+
+/-- The item `i` with its positions moved `n` bytes later: those of its contract and of
+    its loops without invariant. -/
+def Src.Item.shift (n : Nat) (i : Src.Item) : Src.Item :=
+  let clauses (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map (·.shift n) }
+  let info := { i.info with bareLoops := i.info.bareLoops.map (· + n) }
+  match i with
+  | .decl b sp _ => .decl b (sp.map fun sp => { sp with requires := clauses sp.requires, ensures := clauses sp.ensures }) info
+  | .expr e _ => .expr e info
+
 /-- An expression with its positions. `α` is the type of the names, as in `Expr`. -/
 structure LExpr (α : Type := Var) where
   expr : Expr α
@@ -198,6 +214,16 @@ instance : BEq SourceMap := ⟨fun a b => a.text == b.text && a.files == b.files
 
 /-- A string is the text of a program without a file (`SourceMap.ofText`). -/
 instance : Coe String SourceMap := ⟨.ofText⟩
+
+/-- `t`, with a newline at its end if it has none and isn't empty. -/
+def withNewline (t : String) : String :=
+  if t.isEmpty || t.endsWith "\n" then t else t ++ "\n"
+
+/-- The files of `a`, then those of `b`, as one text, and the byte where `b` starts. -/
+def SourceMap.append (a b : SourceMap) : SourceMap × Nat :=
+  let text := withNewline a.text
+  let n := text.utf8ByteSize
+  (.make (text ++ b.text) (a.files ++ b.files.map fun (f, o) => (f, o + n)), n)
 
 namespace SourceMap
 

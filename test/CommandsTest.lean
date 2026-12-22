@@ -115,6 +115,16 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
   { err := [.note (.equiv (.noFunction "f" .second))], code := 1 }
 #guard equiv "f" ("let f x = x", parseItemsLoc) ("let f x y = x", parseItemsLoc) ==
   { err := [.note (.equiv (.arity "f" 1 2))], code := 1 }
+-- the two programs are read as one text: an error names its file
+#guard Commands.text (equiv "f" (.ofFile "a.ml" "let f x = x\n(*@ requires y > 0 *)", parseItemsLoc)
+    (.ofFile "b.ml" "let f x = x", parseItemsLoc)).err ==
+  ["a.ml:2:5: `y` isn't a parameter of `f`", "    2 | (*@ requires y > 0 *)", "      |     ^^^^^^^^^^^^^^"]
+#guard Commands.text (equiv "f" (.ofFile "a.ml" "let f x = x", parseItemsLoc)
+    (.ofFile "b.ml" "let f x = x\n(*@ requires y > 0 *)", parseItemsLoc)).err ==
+  ["b.ml:2:5: `y` isn't a parameter of `f`", "    2 | (*@ requires y > 0 *)", "      |     ^^^^^^^^^^^^^^"]
+#guard Commands.text (equiv "f" (.ofFile "a.ml" "let f x = x", parseItemsLoc)
+    (.ofFile "b.ml" "let f x = x\nlet g = (", parseItemsLoc)).err ==
+  ["b.ml:2:1: parse error", "    2 | let g = (", "      | ^"]
 
 -- `equivNotes`: an error of Lean in the body theorem of `thm` gives these lines
 private def equivNotesAt (thm : String) : List String :=
