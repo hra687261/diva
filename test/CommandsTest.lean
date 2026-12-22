@@ -44,7 +44,7 @@ private def n0 : Nat := Diva.Var.firstId
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters.
 -- `f 0` always breaks it, so `100 / x` after it gets no message.
-#guard (analyze (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
+#guard Commands.text (analyze (.ofFile "f.ml" "let f x = 100 / x\n(*@ requires x <> 0 *)\n;; f 0")).out ==
   ["f.ml:3:4-6: `f 0`: may break `requires x <> 0` at f.ml:2:5-19 (x: 0)",
     "    3 | ;; f 0",
     "      |    ^^^"]
@@ -73,7 +73,7 @@ private def n0 : Nat := Diva.Var.firstId
   { out := [s!"n#{n0+1} : [0, 5]", s!"$g#{n0} : 0"] }
 
 -- `cert`: a Lean file stating that the program can't fail, or nothing if it may fail
-#guard ((cert "10 / 2").out.head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"
+#guard ((Commands.text (cert "10 / 2").out).head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"
 #guard cert "10 / 0" == {
   err := ["the program may fail, so there is no certificate (see `diva analyze`)"], code := 1 }
 
@@ -86,9 +86,9 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
 
 -- `prove`: a function with a contract can't come after a value that `prove` can't write in
 -- Lean (here a list), or after an expression
-#guard (prove .diva "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
+#guard Commands.text (prove .diva "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
   ["`f` has a contract, but `y`, defined before it, isn't a function: not supported yet"]
-#guard (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
+#guard Commands.text (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
   ["`f` has a contract, but an expression `;; ...` comes before it: not supported yet"]
 
 -- `prove --infer`: a function without a contract gets the contract of its hints
@@ -123,7 +123,7 @@ private def equivNotesAt (thm : String) : List String :=
   | .ok (o, prod) =>
     let lines := (o.text.splitOn "\n").zipIdx
     match lines.find? fun (l, _) => l.startsWith s!"theorem {thm}" && (l.splitOn "_body :").length > 1 with
-    | some (_, i) => equivNotes "f" o prod s!"equiv.lean:{i + 2}:1: error: e"
+    | some (_, i) => (equivNotes "f" o prod s!"equiv.lean:{i + 2}:1: error: e").flatMap (·.lines)
     | none => []
   | .error _ => []
 #guard equivNotesAt "f_equiv" == ["`f` may fail or give different results in the two programs"]

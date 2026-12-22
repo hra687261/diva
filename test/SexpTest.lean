@@ -71,7 +71,7 @@ private def point := "(record \"point\" (\"x\" int) (\"y\" int))"
   "`p` isn't a record, so it has no field `x`"
 
 -- `(overflow START STOP BITS E)`: the frontend checks that `E` fits in `BITS` bits
-#guard (analyze "" (read := read "(program
+#guard Commands.text (analyze "" (read := read "(program
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 127) (int 4 5 1)))))")).out ==
   ["`(127 + 1)`: may overflow 8-bit integers (result: 128)"]
 #guard run (fuel := 1000) "" (read := read "(program

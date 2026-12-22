@@ -1,7 +1,7 @@
 import Diva.Frontend.Parser
 import Diva.Core.Interp
 import Diva.AbsInt.ItvUnion
-import Diva.Cli.Report
+import Diva.Cli.Notes
 import Diva.Verify.Opt
 import Diva.Verify.Cert
 import Diva.Verify.Prove
@@ -43,14 +43,21 @@ open AbsInt
 /-- What a command prints: lines on the standard output, lines on the standard
     error, and the exit code. -/
 structure Result where
-  out : List String := []
-  err : List String := []
+  out : List Line := []
+  err : List Line := []
   code : UInt32 := 0
-  deriving Inhabited, BEq, Repr
+  deriving Inhabited
+
+/-- The text of the lines `ls`. -/
+def text (ls : List Line) : List String := ls.flatMap (·.lines)
+
+/-- Two results are equal if they print the same text. -/
+instance : BEq Result where
+  beq a b := text a.out == text b.out && text a.err == text b.err && a.code == b.code
 
 /-- The error `e` of a frontend on the program `sm`, with its file, line and column. -/
 def parseError (sm : SourceMap) (e : SrcError) : Result :=
-  { err := sm.errorLines e, code := 1 }
+  { err := [Note.parseError sm e], code := 1 }
 
 /-- The result of `cmd` on the program that `read` reads in `sm`, or the error. -/
 def withParse (sm : SourceMap) (cmd : Expr → Result) (read : Reader := parseItemsLoc) :
@@ -78,12 +85,12 @@ def run (sm : SourceMap) (l : Lang := .diva)
   match read.items sm.text with
   | .error e => parseError sm e
   | .ok items =>
-    if nothingToRun items then { err := [l.nothingToRun], code := 1 }
+    if nothingToRun items then { err := [Note.nothingToRun l], code := 1 }
     else withParse sm (read := read) fun e =>
       match eval fuel [] [] e with
       | .ok v _ => { out := [toString v] }
-      | .err k _ => { err := [s!"runtime error: {ppErr k}"], code := 1 }
-      | .outOfFuel => { err := ["out of fuel"], code := 1 }
+      | .err k _ => { err := [Note.runtimeError k], code := 1 }
+      | .outOfFuel => { err := [Note.outOfFuel], code := 1 }
 
 /-- `diva print`: parse the program `sm`, and print it as DIVA reads it: one expression,
     where the `requires` of the contracts are `assert`s. -/
@@ -105,7 +112,7 @@ def readEntries (read : Reader) (sm : SourceMap)
     let ⟨e, l⟩ := p.lexpr
     match withEntries entries p.types p.next e l with
     | .ok (le, σ) => .ok (le, σ, p.joins)
-    | .error msg => .error { err := [msg], code := 1 }
+    | .error msg => .error { err := [Note.entries msg], code := 1 }
 
 /-- `diva analyze`: print where the program `sm` may fail (`Report.report`). Exit code 0 if
     it can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and the
@@ -117,9 +124,8 @@ def analyze (sm : SourceMap)
   match readEntries read sm types entries with
   | .error r => r
   | .ok (⟨e, l⟩, σ, joins) =>
-    let (msgs, fails) := Report.report σ e (l := l) (place := sm.format) (code := sm.code)
-      (excerpt := sm.excerpt) (fuel := fuel) (joins := joins)
-    { out := msgs, code := if fails then 1 else 0 }
+    let o := Report.report σ e (l := l) (fuel := fuel) (joins := joins)
+    { out := [Note.analysis sm o], code := if o.fails then 1 else 0 }
 
 /-- The item has a loop without an invariant: a function of `info.loops` that
     has no entry in `info.invariants`. -/
@@ -131,18 +137,17 @@ def hasLoop (info : ItemInfo) : Bool :=
     checks the functions with a contract or with loop invariants, and the top-level
     expressions with loop invariants. `diva prove` prints the lines when Lean rejects its
     proofs. -/
-def loopNotes (src : String) (read : Reader := parseItemsLoc) : List String :=
-  let note (what : String) := s!"{what} has a loop without an invariant: `prove` uses the invariant `True`"
+def loopNotes (src : String) (read : Reader := parseItemsLoc) : List Note :=
   match read.items src with
   | .error _ => []
   | .ok items => items.filterMap fun
     | .decl b sp info =>
       if (sp.isSome || !info.invariants.isEmpty) && hasLoop info then
-        some (note s!"`{b.name}`")
+        some (.loopWithoutInvariant (some b.name))
       else none
     | .expr _ info =>
       if !info.invariants.isEmpty && hasLoop info then
-        some (note "the program")
+        some (.loopWithoutInvariant none)
       else none
 
 /-- The messages of `analyze` about the calls of the program `sm` that may break a
@@ -169,16 +174,10 @@ def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : 
   | .error r => return r
   | .ok (⟨e, l⟩, σ, joins) => do
     let (rs, H) ← Oracle.consult oracle σ e rounds (if sm.files.isEmpty then none else some ⟨sm, l⟩) fuel joins
-    let shown := rs.zipIdx.flatMap fun (r, i) =>
-      [s!"round {i + 1}: the oracle proposes"] ++
-        (match r.error with
-         | some msg => [s!"  an answer that isn't in the format: {msg}"]
-         | none =>
-           if r.hints.isEmpty then ["  nothing"] else r.hints.map fun (x, a) => s!"  {x} : {a}") ++
-        [if r.accepted then "accepted" else "rejected"]
+    let shown := rs.zipIdx.map fun (r, i) => Line.note (.oracleRound i r.hints r.error r.accepted)
     let fixed := (rs.getLast?.map (·.hints)).getD []
-    let (msgs, fails) := Report.report σ e fixed l (sm.format) (sm.code) fuel joins sm.excerpt H
-    return { out := shown ++ msgs, code := if fails then 1 else 0 }
+    let o := Report.report σ e fixed l fuel joins H
+    return { out := shown ++ [Line.note (.analysis sm o)], code := if o.fails then 1 else 0 }
 
 /-- `diva opt`: print the program `sm` optimised with what the analysis knows. With
     `infer`, functions without a contract get the inferred one, checked at their start
@@ -218,8 +217,9 @@ def hints (sm : SourceMap)
   | .error r => r
   | .ok (⟨e, _⟩, σ, _) =>
     let (H, E, R) := inferAll σ e (ext := true)
-    { out := H.map (fun (x, a) => s!"{x} : {a}") ++ E.map (fun ((x, s), c) => c.text x s) ++
-        R.flatMap fun (x, fs) => fs.map (Diff.text x) }
+    let hs : List String := H.map (fun (x, a) => s!"{x} : {a}") ++
+      E.map (fun ((x, s), c) => c.text x s) ++ R.flatMap fun (x, fs) => fs.map (Diff.text x)
+    { out := hs.map Line.data }
 
 /-- `diva cert`: parse the program `sm`, and print its certificate
     (`Cert.certificate`): a Lean file stating that the program never fails, with the
@@ -233,9 +233,7 @@ def cert (sm : SourceMap)
     | some c => { out := [c] }
     | none =>
       let fails := Report.mayFailUnproved ([] : AEnv ItvUnion) e (fuel := fuel)
-      let why := if fails then "the program may fail"
-        else Report.unprovedParts
-      { err := [s!"{why}, so there is no certificate (see `diva analyze`)"], code := 1 }
+      { err := [Note.noCertificate fails], code := 1 }
 
 /-- The items of `src` for `prove`, and the functions whose contract the analysis inferred
     (`SpecOfHints`, with `infer`). -/
@@ -258,35 +256,33 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
   | .ok (items, inferred) =>
     match Prove.file items (inferred := inferred) (l := l) with
     | .ok o => { out := [o.text] }
-    | .error e => { err := [e.msg], code := 1 }
+    | .error e => { err := [Note.proveError e], code := 1 }
 
 /-- The Lean file of `equiv`, or the error to print. -/
 def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang)
     (inv : Option String := none) : Except Result (Prove.Output × Equiv.Product) := do
-  let fail (msg : String) : Result := { err := [msg], code := 1 }
+  let fail (n : Note) : Result := { err := [n], code := 1 }
   let isA ← (a.2 a.1.text).mapError (parseError a.1)
   let isB ← (b.2 b.1.text).mapError (parseError b.1)
-  let p ← (programOf (isA ++ isB)).mapError (fail ·.msg)
-  let prod ← (Equiv.product fn isA.length p inv).mapError fail
-  return (← (Prove.file prod.items (l := l)).mapError (fail ·.msg), prod)
+  let p ← (programOf (isA ++ isB)).mapError (fail <| .equiv ·.msg)
+  let prod ← (Equiv.product fn isA.length p inv).mapError (fail <| .equiv ·)
+  return (← (Prove.file prod.items (l := l)).mapError (fail <| .proveError ·), prod)
 
 /-- The lines printed before Lean's `errors` on the file `o` of `equiv`: what each
     function of `prod` with an error means. -/
 def equivNotes (fn : String) (o : Prove.Output) (prod : Equiv.Product) (errors : String) :
-    List String :=
+    List Note :=
   let failing := ProveOracle.failing o errors
-  (if failing.contains prod.equiv then
-    [s!"`{fn}` may fail or give different results in the two programs"] else []) ++
-  (if prod.requires.any failing.contains then
-    ["the `requires` of the two programs differ"] else []) ++
-  prod.notes.filterMap fun (f, note) => if failing.contains f then some note else none
+  (if failing.contains prod.equiv then [.equivMayDiffer fn] else []) ++
+  (if prod.requires.any failing.contains then [.requiresDiffer] else []) ++
+  prod.notes.filterMap fun (f, note) => if failing.contains f then some (.equivNote note) else none
 
 /-- `diva equiv`: the Lean file that proves that the function `fn` gives the same results
     in the programs `a` and `b`, each read by its reader (`Equiv.product`). `l` is the
     language of `a`, for the messages. -/
 def equiv (fn : String) (a b : SourceMap × Reader) (l : Lang := .diva) : Result :=
   match equivFile fn a b l with
-  | .ok (o, _) => { out := [o.text] }
+  | .ok (o, _) => { out := [Line.data o.text] }
   | .error r => r
 
 /-- When Lean rejects the file of `prove` with `errors`: the file of the
@@ -304,16 +300,16 @@ def clauseFile (src errors : String) (infer : Bool := false)
 /-- The parts of the contracts that Lean can't prove, from its `errors` on the file
     `o` of `clauseFile`. -/
 def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
-    List String :=
+    List Note :=
   let checks := o.checks
   let thms := ProveOracle.withErrors o errors
   let failed := checks.filter (thms.contains ·.thm)
   (checks.map (·.fn)).eraseDups.flatMap fun f =>
     let mine := failed.filter (·.fn == f)
-    if mine.any (·.clause.isNone) then [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
-    else mine.flatMap fun c => (c.clause.map fun
-      | { span := some sp, .. } => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`" :: sm.excerpt sp
-      | { term, span := none } => [s!"`{f}` may not meet `ensures {condText (term.toExpr)}`"]).getD []
+    if mine.any (·.clause.isNone) then [.mayFailOrBreak f]
+    else mine.filterMap fun c => c.clause.map fun
+      | { span := some sp, .. } => .mayNotMeet sm f sp
+      | { term, span := none } => .mayNotMeetEnsures f term.toExpr
 
 /-- `diva prove --oracle`: build the Lean file of `sm` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with
@@ -327,9 +323,9 @@ def proveOracle [Monad m] (l : Lang) (oracle : String → m String) (lean : Stri
   | .error e => return parseError sm e
   | .ok items =>
     match ← (ProveOracle.consult l oracle lean check items rounds).run with
-    | .error msg => return { err := [msg], code := 1 }
-    | .ok ⟨log, none⟩ => return { out := log ++ ["checked by Lean: the functions meet their contracts, and the top-level expressions don't fail"] }
-    | .ok ⟨log, some errors⟩ => return { out := log, err := [errors], code := 1 }
+    | .error msg => return { err := [Note.oracle msg], code := 1 }
+    | .ok ⟨log, none⟩ => return { out := log.map Line.data ++ [Line.note .proved] }
+    | .ok ⟨log, some errors⟩ => return { out := log.map Line.data, err := [Line.data errors], code := 1 }
 
 /-- `diva spec --oracle`: ask `oracle` for the missing contracts of `sm`
     (`ContractOracle.consult`), and print each round. `lean` gives Lean's errors on the
@@ -351,20 +347,17 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       | .ok p => pure (p.items.map (·.1))
       | .error e => return parseError sm e
     if (ContractOracle.toSpecify items).isEmpty && (ContractOracle.withLoopsToFill located items).isEmpty then
-      let msg := if ContractOracle.noContract items then "the program has no function"
-        else "no function needs a contract, and no loop needs an invariant: use `diva prove`"
-      return { err := [msg], code := 1 }
+      let n := if ContractOracle.noContract items then Note.noFunction else .nothingToSpec
+      return { err := [n], code := 1 }
     let r ← ContractOracle.consult lang oracle lean reread sm located items rounds
     match r.program with
     | some prog =>
-      let warning := if ContractOracle.noContract items then
-          ["", "warning: the oracle wrote all the contracts. Read them to know what is proved."]
-        else []
-      let out := r.log ++ warning ++ (← save prog)
-      if r.complete then return { out } else return { out, err := [r.errors], code := 1 }
+      let warning := if ContractOracle.noContract items then [Line.note .oracleWroteAll] else []
+      let out := r.log.map Line.data ++ warning ++ (← save prog).map Line.data
+      if r.complete then return { out } else return { out, err := [Line.data r.errors], code := 1 }
     | none =>
-      if r.complete then return { out := r.log }
-      else return { out := r.log, err := [r.errors], code := 1 }
+      if r.complete then return { out := r.log.map Line.data }
+      else return { out := r.log.map Line.data, err := [Line.data r.errors], code := 1 }
 
 /-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `sm`, the
     functions `let f x = assert false` (`SynthOracle.consult`), and print each round.
@@ -383,14 +376,12 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     let items := located.map Prod.fst
     let fs := SynthOracle.stubs items
     if fs.isEmpty then
-      let stub := SynthOracle.stubBody lang
-      return { err := [s!"no function to write: write a function whose body is `{stub}`, with a contract"],
-               code := 1 }
+      return { err := [Note.noStub lang], code := 1 }
     if let some (f, _) := fs.find? (·.2.isNone) then
-      return { err := [s!"the stub `{f}` has no contract"], code := 1 }
+      return { err := [Note.stubNoContract f], code := 1 }
     let r ← SynthOracle.consult lang oracle lean reread sm located rounds
     match r.program with
-    | some prog => return { out := r.log ++ (← save prog) }
-    | none => return { out := r.log, err := [r.errors], code := 1 }
+    | some prog => return { out := r.log.map Line.data ++ (← save prog).map Line.data }
+    | none => return { out := r.log.map Line.data, err := [Line.data r.errors], code := 1 }
 
 end Diva.Commands

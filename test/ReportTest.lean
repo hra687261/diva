@@ -6,7 +6,7 @@ open Diva Diva.AbsInt
 
 /-- The report for the program `s`, with inferred hints. -/
 private def check (s : String) : Option (List String) :=
-  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e).1
+  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e).lines (fun _ => "") (fun _ => "") (fun _ => [])
 
 #guard check "1 + 2" = some ["no runtime error is possible"]
 #guard check "let f y = 10 / y in f 3" = some ["no runtime error is possible"]
@@ -25,7 +25,7 @@ private def check (s : String) : Option (List String) :=
 /-- The report for the program `s`, where the calls on literals are run with the fuel
     1000 (`Inline.expand`). -/
 private def checkRun (s : String) : Option (List String) :=
-  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e (fuel := some 1000)).1
+  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e (fuel := some 1000)).lines (fun _ => "") (fun _ => "") (fun _ => [])
 
 -- `f 3` is run, and gives 3. `f 0` fails, so it is kept, and reported
 #guard checkRun "let rec f y = 10 / y in f 3 + f 0" = some [

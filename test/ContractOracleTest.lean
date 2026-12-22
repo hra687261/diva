@@ -37,25 +37,25 @@ def lean (file : String) : Id (Option String) :=
 def proveAll (_ : String) : Id (Option String) := none
 
 -- one question for all the functions. Each contract goes after its function.
-#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)"),
+#guard Commands.text (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)"),
     ("b", "(*@ ensures result = x *)")] : Id String)) lean 1 src).out ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "  b: (*@ ensures result = x *)",
    "accepted: `a`, `b`", "", "2 of 2 functions have a proved contract: `a`, `b`.",
    "Lean proves the whole program.", "",
    "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\n(*@ ensures result = x *)\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
 -- an answer that isn't only JSON is rejected
-#guard (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
+#guard Commands.text (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
   ["round 1: the answer of the oracle is wrong: the answer is not only JSON", "",
    "No answer was accepted for `a`, `b`."]
 -- a contract for a function that wasn't asked for is rejected
-#guard (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
-    lean 1 src).out.take 1 ==
+#guard (Commands.text (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
+    lean 1 src).out).take 1 ==
   ["round 1: the answer of the oracle is wrong: `c` isn't one of the functions that need a contract"]
 -- the contract of `a` is kept, though `b` gets none. The exit code is 1. The contract of
 -- `a` has no `ensures`: the summary says so.
 /-- The oracle answers only for `a`. -/
 def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
-#guard (Commands.specOracle onlyA lean 1 src).out ==
+#guard Commands.text (Commands.specOracle onlyA lean 1 src).out ==
   ["round 1: the oracle proposes", "  a: (*@ requires x >= 0 *)", "accepted: `a`", "",
    "1 of 2 functions have a proved contract: `a`.",
    "These contracts say nothing about the result (no `ensures`): `a`.",
@@ -64,20 +64,20 @@ def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
 #guard (Commands.specOracle onlyA lean 1 src).code == 1
 -- here Lean proves that no value meets the `requires` of `a`: its contract is rejected.
 -- `b` calls `a`, so the contract of `b` relies on it, and is rejected too.
-#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ requires x >= 0 *)"),
-    ("b", "(*@ ensures result = x *)")] : Id String)) proveAll 1 src).out.take 5 ==
+#guard (Commands.text (Commands.specOracle (fun _ => (answer [("a", "(*@ requires x >= 0 *)"),
+    ("b", "(*@ ensures result = x *)")] : Id String)) proveAll 1 src).out).take 5 ==
   ["round 1: the oracle proposes", "  a: (*@ requires x >= 0 *)", "  b: (*@ ensures result = x *)",
    "rejected `a`: no value meets its `requires`: Lean proves it",
    "rejected `b`: it relies on the contract of `a`, which isn't proved"]
 -- no contract: the oracle writes the contracts of all the functions, with a warning
 #guard (toSpecify (items "let f x = x\nlet g x = f x\n;; g 1")).map (·.name) == ["f", "g"]
-#guard (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
+#guard Commands.text (Commands.specOracle (fun _ => (answer [("f", "(*@ ensures result = x *)")] : Id String))
     lean 1 "let f x = x").out ==
   ["round 1: the oracle proposes", "  f: (*@ ensures result = x *)", "accepted: `f`", "",
    "1 of 1 functions have a proved contract: `f`.", "Lean proves the whole program.", "",
    "warning: the oracle wrote all the contracts. Read them to know what is proved.", "",
    "let f x = x\n(*@ ensures result = x *)"]
-#guard (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err ==
+#guard Commands.text (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err ==
   ["the program has no function"]
 
 -- a local name with the name of a function isn't a call of that function
@@ -87,8 +87,8 @@ def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
   (items "let a x = x\nlet c x = (fun a -> a) x\n(*@ ensures result = x *)")).map (·.name) == []
 
 -- the edited program is read by `reread`: an error of the frontend rejects the answer
-#guard (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
-    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out.take 3 ==
+#guard (Commands.text (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
+    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out).take 3 ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "rejected: DIVA can't read the program"]
 
 /-- `s` contains `part`. -/

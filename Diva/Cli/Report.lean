@@ -525,28 +525,42 @@ def lines (place code : Span → String) (excerpt : Span → List String) (ms : 
   (onceBy (·.1) (ms.map fun m => (m.text place code, m.span))).flatMap fun (t, sp) =>
     t :: excerpt sp
 
-/-- What `diva analyze` prints for `e`, and whether `e` may fail. If the checker `mayFail`
-    proves that `e` can't fail, it says so. Otherwise it lists the places where the unproved
-    `mayFailExt` says `e` may fail or raise an uncaught exception, or gives `unprovedSafe`.
-    `σ`: the values of the free names of `e` (`[]` for a program). `fixed`: hints used as they are, but still
-    checked. `place`, `code` and `excerpt` print a span, its text and the lines under a
-    message. `fuel` is for `unprovedHints`. `joins` are the join
-    points of C (`Program.joins`), for `diagnose`. `H`: the hints inferred with `fixed`. -/
+/-- What `analyze` finds: the checker proves that the program can't fail, or only the
+    analysis that isn't proved shows it (`unprovedSafe`), or it may fail, with the messages. -/
+inductive Outcome (A : Type) where
+  | safe
+  | unprovedSafe
+  | mayFail (ms : List (Msg A))
+
+/-- `o` says that the program may fail. -/
+def Outcome.fails : Outcome A → Bool
+  | .mayFail _ => true
+  | _ => false
+
+/-- The lines of `o`. `place`, `code` and `excerpt` are those of `lines`. -/
+def Outcome.lines (place code : Span → String) (excerpt : Span → List String) :
+    Outcome A → List String
+  | .safe => ["no runtime error is possible"]
+  | .unprovedSafe => [Report.unprovedSafe]
+  | .mayFail ms => match Report.lines place code excerpt ms with
+    | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
+    | ls => ls
+
+/-- What `analyze` finds for `e`. If the checker `mayFail` proves that `e` can't fail, it
+    says so. Otherwise it lists the places where the unproved `mayFailExt` says `e` may fail
+    or raise an uncaught exception, or gives `unprovedSafe`.
+    `σ`: the values of the free names of `e` (`[]` for a program). `fixed`: hints used as
+    they are, but still checked. `fuel` is for `unprovedHints`. `joins` are the join points
+    of C (`Program.joins`), for `diagnose`. `H`: the hints inferred with `fixed`. -/
 def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
-    (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (fuel : Option Nat := none) (joins : List Var := [])
-    (excerpt : Span → List String := fun _ => []) (H : Hints A := inferHints σ e fixed) :
-    List String × Bool :=
+    (fuel : Option Nat := none) (joins : List Var := []) (H : Hints A := inferHints σ e fixed) :
+    Outcome A :=
   -- the hints that the checker can confirm, then those of the analysis that isn't proved
-  if !mayFail H σ e then (["no runtime error is possible"], false)
+  if !mayFail H σ e then .safe
   else
     let (⟨e', l'⟩, HS, μ) := unprovedHints σ e fixed l fuel
-    if mayFailExt HS μ σ e' then
-      let ds := diagnose HS μ joins σ e' l' ++ uncaught HS μ σ e' l'
-      match lines place code excerpt ds with
-      | [] => (["may fail"], true)   -- not expected: `diagnose` follows `mayFailExt`
-      | ds => (ds, true)
-    else ([unprovedSafe], false)
+    if mayFailExt HS μ σ e' then .mayFail (diagnose HS μ joins σ e' l' ++ uncaught HS μ σ e' l')
+    else .unprovedSafe
 
 /-- The messages about the calls of `e` that may break a `requires`, as `report` gives
     them, but without the other messages. The arguments are those of `report`.

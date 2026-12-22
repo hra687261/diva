@@ -86,7 +86,7 @@ unique):
 
 Where it may fail{positions}:
 
-{"\n".intercalate ((Report.report σ e fixed loc place code (fuel := fuel) (joins := joins) (H := H)).1.map ("  " ++ ·))}
+{"\n".intercalate (((Report.report σ e fixed loc (fuel := fuel) (joins := joins) (H := H)).lines place code (fun _ => [])).map ("  " ++ ·))}
 
 What DIVA knows about the values (`x` is the parameter `x`, `$f` is the result of the
 function `f`):
