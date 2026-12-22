@@ -31,6 +31,8 @@ def Term.toExpr (refs : List Var := []) : Term → Expr
     let e := a.toExpr refs
     .ite (.binop .le (.int t.min) e) (.binop .le e (.int t.max)) (.bool false)
   | .field a i => .field (a.toExpr refs) i
+  -- the checks run at the start of the function, where `old t` is `t`
+  | .old a => a.toExpr refs
 
 /-- The condition `e` of a `requires` check, as the contract writes it: `Term.toExpr`
     backwards. `if a then b else false` is `a && b`, and `if a then true else b` is

@@ -954,6 +954,7 @@ impl<'a> Emit<'a> {
             Term::Or(a, b) => list("or", [self.term(a), self.term(b)]),
             Term::Not(a) => list("not", [self.term(a)]),
             Term::Field(a, i) => list("field", [Sexp::atom(i), self.term(a)]),
+            Term::Old(a) => list("old", [self.term(a)]),
         }
     }
 

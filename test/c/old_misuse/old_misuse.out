@@ -1,0 +1,36 @@
+$ diva c run old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva c analyze old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva c opt old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva c hints old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva c cert --check old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva c prove --check -o prove.lean old_misuse.c
+old_misuse.c:8:3: a loop invariant can't use `old`
+    8 |   while (i < n) { total = total + 1; i = i + 1; }
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+

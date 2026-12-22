@@ -90,6 +90,9 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
 #guard match (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err with
   | [.note (.proveError (.valueBefore f y))] => f.name == "f" && y.anonymous
   | _ => false
+-- `old` reads the store before the call, where the result doesn't exist yet
+#guard Commands.text (prove .diva "let f x = x\n(*@ ensures old result = 0 *)").err ==
+  ["2:5: `old` can't read `result`: the function hasn't run yet"]
 
 -- `prove --infer`: a function without a contract gets the contract of its hints
 #guard (SpecOfHints.inferContracts ((parseItems

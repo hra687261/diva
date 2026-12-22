@@ -111,6 +111,10 @@ pub fn term(e: &syn::Expr, names: &Names, structs: &Structs, scope: &str) -> Res
             _ => return unsupported(e.span(), "this literal (only integers and booleans)"),
         },
         syn::Expr::Path(_) | syn::Expr::Field(_) => place(e, names, structs, scope)?.0,
+        // `old(e)`: the value of `e` before the call
+        syn::Expr::Call(c) if c.args.len() == 1 && matches!(&*c.func, syn::Expr::Path(p) if p.path.is_ident("old")) => {
+            Term::Old(sub(&c.args[0])?)
+        }
         syn::Expr::Unary(u) => match u.op {
             UnOp::Neg(_) => Term::Arith(Arith::Sub, Box::new(Term::Int("0".to_string())), sub(&u.expr)?),
             UnOp::Not(_) => Term::Not(sub(&u.expr)?),

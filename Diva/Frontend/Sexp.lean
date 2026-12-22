@@ -175,10 +175,7 @@ def spec (params : List SpecTy) (result : SpecTy) : List Sexp → Except SrcErro
     let start ← noPos (nat start)
     -- the bytes of the contract are in its file, which starts at the byte `start`
     let sp ← (spec params result [.str s]).mapError fun e => { e with pos := e.pos.map (start + ·) }
-    let shift (sp : Span) : Span := ⟨start + sp.start, start + sp.stop⟩
-    let shiftAll (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map shift }
-    return sp.map fun sp =>
-      { sp with requires := shiftAll sp.requires, ensures := shiftAll sp.ensures }
+    return sp.map (·.shift start)
   | xs => .error { kind := .sexp (.notA (.list xs) .contract) }
 
 /-- A type, as the frontend writes it (`Ty`). -/
@@ -252,6 +249,7 @@ partial def term : Sexp → Except Error Src.Term
   | .list [.atom "or", a, b] => return .or (← term a) (← term b)
   | .list [.atom "not", a] => return .not (← term a)
   | .list [.atom "field", i, t] => return .field (← term t) (← nat i)
+  | .list [.atom "old", a] => return .old (← term a)
   | x => .error (.notA x .term)
 
 /-- The contract `(contract "r" CLAUSE ...)`, whose result is named `r`. -/

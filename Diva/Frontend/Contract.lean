@@ -14,6 +14,9 @@ structure Span where
   stop : Nat
   deriving Inhabited, Repr, BEq, Hashable
 
+/-- `s` moved `n` bytes later. -/
+def Span.shift (n : Nat) (s : Span) : Span := ⟨s.start + n, s.stop + n⟩
+
 /-- A type of machine integers, of `bits` bits (at least 1). A signed type has the
     integers from `-2^(bits-1)` to `2^(bits-1) - 1`, and an unsigned one those from `0`
     to `2^bits - 1`. -/
@@ -59,6 +62,8 @@ inductive Term (α : Type := Var) where
   | inRange : IntType → Term α → Term α
   /-- `field t i`: the field `i` of the record `t`, such as `p.x` in C. -/
   | field : Term α → Nat → Term α
+  /-- `old t`: the value of `t` in the store before the call. -/
+  | old : Term α → Term α
   deriving Inhabited, Repr, BEq
 
 /-- The names used in `t`. -/
@@ -66,7 +71,39 @@ def Term.vars : Term α → List α
   | .int _ | .bool _ => []
   | .var x => [x]
   | .binop _ a b | .and a b | .or a b => a.vars ++ b.vars
-  | .not a | .length a | .inRange _ a | .field a _ => a.vars
+  | .not a | .length a | .inRange _ a | .field a _ | .old a => a.vars
+
+/-- The names used in `t` inside an `old`. -/
+def Term.oldVars : Term α → List α
+  | .int _ | .bool _ | .var _ => []
+  | .binop _ a b | .and a b | .or a b => a.oldVars ++ b.oldVars
+  | .not a | .length a | .inRange _ a | .field a _ => a.oldVars
+  | .old a => a.vars
+
+/-- `t` without `old`, where each name `x` inside an `old` is replaced by `f x`. -/
+def Term.unOld (f : α → α) : Term α → Term α
+  | .old a => rename a
+  | .binop op a b => .binop op (a.unOld f) (b.unOld f)
+  | .and a b => .and (a.unOld f) (b.unOld f)
+  | .or a b => .or (a.unOld f) (b.unOld f)
+  | .not a => .not (a.unOld f)
+  | .length a => .length (a.unOld f)
+  | .inRange t a => .inRange t (a.unOld f)
+  | .field a i => .field (a.unOld f) i
+  | t => t
+where
+  /-- `t` with each name `x` replaced by `f x`. An `old` inside does nothing more. -/
+  rename : Term α → Term α
+  | .var x => .var (f x)
+  | .binop op a b => .binop op (rename a) (rename b)
+  | .and a b => .and (rename a) (rename b)
+  | .or a b => .or (rename a) (rename b)
+  | .not a => .not (rename a)
+  | .length a => .length (rename a)
+  | .inRange t a => .inRange t (rename a)
+  | .field a i => .field (rename a) i
+  | .old a => rename a
+  | t => t
 
 /-- `t` with each name `x` replaced by `f x`. -/
 def Term.mapM [Monad m] (f : α → m β) : Term α → m (Term β)
@@ -80,6 +117,7 @@ def Term.mapM [Monad m] (f : α → m β) : Term α → m (Term β)
   | .length a => return .length (← a.mapM f)
   | .inRange t a => return .inRange t (← a.mapM f)
   | .field a i => return .field (← a.mapM f) i
+  | .old a => return .old (← a.mapM f)
 
 /-- A `requires` or `ensures` clause of a contract. -/
 structure Clause (α : Type := Var) where
@@ -127,6 +165,7 @@ def Term.kind? : Term α → Option Kind
   | .binop op _ _ => some (if op.isCmp then .bool else .int)
   -- a field: its kind is in the type of the record
   | .var _ | .field .. => none
+  | .old a => a.kind?
 
 /-- The kinds that `t` gives to its names, if `t` is of the kind `k`: `length x` makes
     `x` a list, `not x` and `x || y` make `x` a boolean, and in `x = t`, `x` has the
@@ -138,6 +177,7 @@ def Term.kindsAt (k : Kind) : Term α → List (α × Kind)
   | .not a => a.kindsAt .bool
   | .length a => a.kindsAt (.list none)
   | .inRange _ a => a.kindsAt .int
+  | .old a => a.kindsAt k
   -- a record: its kind comes from its type (`Spec.kinds`), not from its use
   | .field .. => []
   | .binop op a b =>
@@ -191,6 +231,11 @@ structure Spec extends Diva.Spec String where
   /-- The names of the parameters in the header. -/
   params : List String := []
   deriving Inhabited, Repr, BEq
+
+/-- `sp` with the spans of its clauses moved `n` bytes later. -/
+def Spec.shift (n : Nat) (sp : Spec) : Spec :=
+  let clauses (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map (·.shift n) }
+  { sp with requires := clauses sp.requires, ensures := clauses sp.ensures }
 
 end Src
 

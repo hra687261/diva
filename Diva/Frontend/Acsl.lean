@@ -35,6 +35,7 @@ def rename (a b : String) : Src.Term → Src.Term
   | .length x => .length (rename a b x)
   | .inRange t x => .inRange t (rename a b x)
   | .field x i => .field (rename a b x) i
+  | .old x => .old (rename a b x)
   | t => t
 
 /-- A name of C in a contract. `requires`, `ensures` and `assigns` start a clause, so they
@@ -55,6 +56,8 @@ inductive Term where
   | not (a : Term)
   /-- `t.a`, with the byte of its `.` in the text, for the error if `t` has no field `a`. -/
   | field (t : Term) (a : String) (pos : Nat)
+  /-- `\old(t)`: the value of `t` before the call. -/
+  | old (t : Term)
   deriving BEq, Repr, Inhabited
 
 /-- A clause `requires t;` (`true`) or `ensures t;` (`false`), with its span in the text. -/
@@ -125,12 +128,13 @@ partial def mulRest (a : Term) : P Term :=
   <|> (do symbol "%"; let b ← atomTerm; mulRest (.binop .mod a b))
   <|> pure a
 
-/-- An integer, `\true`, `\false`, `!t`, a name or `\result` with its fields (`p.x.y`),
-    `( t )`, or `-t`. -/
+/-- An integer, `\true`, `\false`, `!t`, `\old(t)`, a name or `\result` with its fields
+    (`p.x.y`), `( t )`, or `-t`. -/
 partial def atomTerm : P Term :=
   (Term.int <$> intTok) <|>
   (symbol "\\true" *> pure (Term.bool true)) <|> (symbol "\\false" *> pure (Term.bool false)) <|>
   (do symbol "!"; return .not (← atomTerm)) <|>
+  (do symbol "\\old"; symbol "("; let t ← term; symbol ")"; return .old t) <|>
   (do let x ← (symbol "\\result" *> pure result) <|> ident
       fieldsOf (.var x)) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
@@ -244,6 +248,7 @@ partial def checkInt : Term → Except (Nat × Error) Src.Term
     else return .binop op (← checkInt a) (← checkInt b)
   | .and .. | .or .. | .not _ | .bool _ => throw (0, .conditionAsNumber)
   | .int n => pure (.int n)
+  | .old a => return .old (← checkInt a)
   | t => return (← checkPath T t).1
 
 /-- The comparison `a op b`. `==` and `!=` may compare two conditions. -/

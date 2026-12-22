@@ -1,0 +1,32 @@
+$ diva rust run old_param.rs
+4
+[exit 0]
+
+$ diva rust print old_param.rs
+(let next = (fun x -> (let %requires = (assert (if (0 <= x) then (x <= 1000) else false)) in (let %r = (x + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in (next 3))
+[exit 0]
+
+$ diva rust analyze old_param.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt old_param.rs
+(let next = (fun x -> (let %r = (x + 1) in %r)) in (next 3))
+[exit 0]
+
+$ diva rust hints old_param.rs
+x#0 : 3
+[exit 0]
+
+$ diva rust cert --check old_param.rs
+[diva] running Lean on old_param.lean
+wrote old_param.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean old_param.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

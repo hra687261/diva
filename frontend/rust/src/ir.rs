@@ -392,6 +392,8 @@ pub enum Term {
     Not(Box<Term>),
     /// `t.a`: the field `i` of the struct `t`.
     Field(Box<Term>, usize),
+    /// `old(t)`: the value of `t` before the call.
+    Old(Box<Term>),
 }
 
 pub struct Clause {

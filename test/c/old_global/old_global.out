@@ -1,0 +1,57 @@
+$ diva c run old_global.c
+2
+[exit 0]
+
+$ diva c analyze old_global.c
+old_global.c:26:3-9: `twice()`: may break `requires 0 <= count && count < 50` at old_global.c:11:5-37 (count: ref !0)
+   26 |   twice();
+      |   ^^^^^^^
+old_global.c:14:3-8: `tick()`: may break `requires 0 <= count && count < 100` at old_global.c:4:5-38 (count: ref !0)
+   14 |   tick();
+      |   ^^^^^^
+old_global.c:7:3-9: `count++`: may overflow 32-bit integers (result: [1, 2147483648]) (in the call `tick()`)
+    7 |   count++;
+      |   ^^^^^^^
+old_global.c:15:3-8: `tick()`: may break `requires 0 <= count && count < 100` at old_global.c:4:5-38 (count: ref !0)
+   15 |   tick();
+      |   ^^^^^^
+[exit 1]
+
+$ diva c opt old_global.c
+(let count = (ref 0) in (let tick = (fun _ -> (let %requires = (assert (if (0 <= !count) then (!count < 100) else false)) in (let _ = (count := (let %r = (!count + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in ()))) in (let twice = (fun _ -> (let %requires = (assert (if (0 <= !count) then (!count < 50) else false)) in (let _ = (tick ()) in (let _ = (tick ()) in ())))) in (let _ = (twice ()) in !count))))
+[exit 0]
+
+$ diva c hints old_global.c
+!0 : [0, 2147483647]
+_#1 : ()
+_#6 : ()
+_#11 : ⊥
+[exit 0]
+
+$ diva c cert --check old_global.c
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva c prove --check -o prove.lean old_global.c
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+old_global.c:26:3-9: `twice()`: may break `requires 0 <= count && count < 50` at old_global.c:11:5-37 (count: ref !0)
+   26 |   twice();
+      |   ^^^^^^^
+old_global.c:14:3-8: `tick()`: may break `requires 0 <= count && count < 100` at old_global.c:4:5-38 (count: ref !0)
+   14 |   tick();
+      |   ^^^^^^
+old_global.c:15:3-8: `tick()`: may break `requires 0 <= count && count < 100` at old_global.c:4:5-38 (count: ref !0)
+   15 |   tick();
+      |   ^^^^^^
+old_global.c:20:5-36: `wrong` may not meet `ensures count == \old(count) + 2`
+   20 |     ensures count == \old(count) + 2; */
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+prove.lean:114:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  0 ≤ a ≤ 99
+where
+ a := count₀
+[exit 1]
+

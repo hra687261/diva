@@ -47,6 +47,8 @@ inductive Error where
   | valueBefore (f y : Var)
   /-- No function has a contract, in a program in the language `l`. -/
   | noContract (l : Lang)
+  /-- The `ensures` of `f` read a global variable with `old`, and `f` has loops. -/
+  | oldWithLoops (f : Var)
   deriving BEq
 
 /-- The message of `e`. -/
@@ -60,6 +62,8 @@ def Error.msg : Error → String
       else s!"`{y}`, defined before it, isn't a function"
     s!"`{f}` has a contract, but {before}: not supported yet"
   | .noContract l => s!"no function has a contract: write one {l.contractPlace}"
+  | .oldWithLoops f =>
+    s!"the `ensures` of `{f}` read a global variable with `old`, and `{f}` has loops: not supported yet"
 
 /-- `op` as a Lean operator on `Int`, or a Lean relation. -/
 def binOp : BinOp → String
@@ -124,15 +128,17 @@ def fieldName (kinds : Var → Kind) : Term → Option (String × Kind)
 def badFields (kinds : Var → Kind) : Term → List Term
   | t@(.field a _) => if (fieldName kinds t).isSome then [] else t :: badFields kinds a
   | .binop _ a b | .and a b | .or a b => badFields kinds a ++ badFields kinds b
-  | .not a | .length a | .inRange _ a => badFields kinds a
+  | .not a | .length a | .inRange _ a | .old a => badFields kinds a
   | .int _ | .bool _ | .var _ => []
 
 mutual
 
 /-- `t` as a Lean `Int`. `kinds` gives the kind of each name. `sub` gives the text of
-    some names instead of their Lean name. -/
+    some names instead of their Lean name. `old t` is `t`: a `post` removes `old` before
+    (`oldGlobals`). -/
 partial def intTerm (kinds : Var → Kind) (sub : Var → Option String) : Term → String
   | .int n => Cert.int n
+  | .old a => intTerm kinds sub a
   | .var x => (sub x).getD (leanName x)
   | .length a => s!"(Diva.Value.length {intTerm kinds sub a})"
   | t@(.field ..) => match fieldName kinds t with
@@ -147,6 +153,7 @@ partial def intTerm (kinds : Var → Kind) (sub : Var → Option String) : Term 
 /-- `t` as a Lean `Prop`: a boolean `b` is `b = true`, and `=` on booleans is `↔`. -/
 partial def propTerm (kinds : Var → Kind) (sub : Var → Option String) : Term → String
   | .bool b => if b then "True" else "False"
+  | .old a => propTerm kinds sub a
   | .var x => s!"({(sub x).getD (leanName x)} = true)"
   | .and a b => s!"({propTerm kinds sub a} ∧ {propTerm kinds sub b})"
   | .or a b => s!"({propTerm kinds sub a} ∨ {propTerm kinds sub b})"
@@ -460,6 +467,22 @@ def globalCells (gs : List Global) (μ : StoreRef) : List String × List Term :=
   let types := gs.flatMap fun g => (g.ty.map (typeTerms g.var)).getD []
   (cells, types)
 
+/-- The globals of `gs` that `old` reads in `ts`, each with the name of its value before the
+    call. -/
+def oldGlobals (gs : List Global) (ts : List Term) : List (Global × Var) :=
+  let read := ts.flatMap Term.oldVars
+  (gs.filter (read.contains ·.var)).map fun g => (g, { g.var with name := g.var.name ++ "_old" })
+
+/-- `ts` without `old`: inside an `old`, each global of `olds` is the name of its value
+    before the call. The parameters keep their values. -/
+def withoutOld (olds : List (Global × Var)) (ts : List Term) : List Term :=
+  ts.map (·.unOld fun y => ((olds.find? (·.1.var == y)).map (·.2)).getD y)
+
+/-- What a contract says about the globals of `olds` in the store `μ` before the call:
+    `μ[l]? = some [.int x]`, where `x` is the name of the value of the global. -/
+def oldCells (olds : List (Global × Var)) (μ : StoreRef) : List String :=
+  olds.map fun (g, x) => s!"{μ.print}[{g.loc}]? = some [.int {leanName x}]"
+
 /-- The globals of `gs` that aren't in `writes` keep their values: `μ'[l]? = μ[l]?` for the
     store `μ` before a call and `μ'` after it. -/
 def frame (gs : List Global) (writes : List Var) (μ : StoreRef := .before)
@@ -527,11 +550,21 @@ def StSpec.printPre (c : StSpec) (gs : List Global) (args : List ValRef) (μ : S
   p.exists_ (p.xs' ++ gs.map (·.var))
     (cells ++ p.isArg args ++ p.facts p.xs' ++ [conj p.kinds (gtypes ++ c.sp.requiresTerms)])
 
+/-- The globals that `old` reads in the `ensures` of `c` (`oldGlobals`). -/
+def StSpec.olds (c : StSpec) (gs : List Global) : List (Global × Var) :=
+  oldGlobals gs c.sp.ensuresTerms
+
+/-- The names of the globals in `post` of `c`: their values after the call, then those
+    that `old` reads. -/
+def StSpec.postGlobals (c : StSpec) (gs : List Global) : List Var :=
+  gs.map (·.var) ++ (c.olds gs).map (·.2)
+
 /-- The facts of `post` of `c` before the one on the result: the global variables in the
-    store `μ'`, those that keep their values from `μ`, and the arguments. -/
+    store `μ'`, those that keep their values from `μ`, those that `old` reads in `μ`, and
+    the arguments. -/
 def StSpec.postBefore (c : StSpec) (gs : List Global) (args : List ValRef) (μ μ' : StoreRef) :
     List String :=
-  (globalCells gs μ').1 ++ frame gs c.writes μ μ' ++ c.parts.isArg args
+  (globalCells gs μ').1 ++ frame gs c.writes μ μ' ++ oldCells (c.olds gs) μ ++ c.parts.isArg args
 
 /-- The result of `c` is named: `c` doesn't give `()`, or its `ensures` name the result. -/
 def StSpec.resNamed (c : StSpec) : Bool :=
@@ -542,13 +575,13 @@ def StSpec.resNamed (c : StSpec) : Bool :=
 def StSpec.printPost (c : StSpec) (gs : List Global) (args : List ValRef) (μ : StoreRef)
     (r : ValRef) (μ' : StoreRef) : String :=
   let p := c.parts
-  let ensures := conj p.kinds ((globalCells gs μ').2 ++ c.sp.ensuresTerms)
+  let ensures := conj p.kinds ((globalCells gs μ').2 ++ withoutOld (c.olds gs) c.sp.ensuresTerms)
   let before := c.postBefore gs args μ μ'
   if c.resNamed then
-    p.exists_ (p.xs' ++ [c.sp.result] ++ gs.map (·.var))
+    p.exists_ (p.xs' ++ [c.sp.result] ++ c.postGlobals gs)
       (before ++ isValue (p.kinds c.sp.result) r.print c.sp.result ++
         p.facts (p.xs' ++ [c.sp.result]) ++ [ensures])
-  else p.exists_ (p.xs' ++ gs.map (·.var)) (before ++ p.facts p.xs' ++ [ensures])
+  else p.exists_ (p.xs' ++ c.postGlobals gs) (before ++ p.facts p.xs' ++ [ensures])
 
 /-- The pattern of `obtain` that gives `r` and `hr : res = .int r` from `post` of `c`, with
     `_` for each name and fact that `printPost` puts before them. -/
@@ -558,7 +591,7 @@ def StSpec.givesPattern (c : StSpec) (gs : List Global) : String :=
   let args := (List.range c.xs.length).map ValRef.arg
   let skip (n : Nat) : List String := List.replicate n "_"
   let before := (c.postBefore gs args .before .after).filter (!·.isEmpty)
-  s!"⟨{", ".intercalate (skip (names p.xs') ++ ["r"] ++ skip (names (gs.map (·.var))) ++
+  s!"⟨{", ".intercalate (skip (names p.xs') ++ ["r"] ++ skip (names (c.postGlobals gs)) ++
     skip before.length ++ ["hr", "_"])}⟩"
 
 /-- The lemma `f_gives`: the result of the function of `c` is an integer or a boolean, as its
@@ -592,7 +625,7 @@ def funSpec (f : Var) (xs : List Var) (sp : Spec) (unitResult : Bool := false)
   let pattern := "[" ++ ", ".intercalate (args.map (·.print)) ++ "]"
   -- the stores and the result are named only if they are read
   let (μ, μ') := if gs.isEmpty then ("_", "_") else ("μ", "μ'")
-  let μpost := if (frame gs writes).isEmpty then "_" else "μ"
+  let μpost := if (frame gs writes).isEmpty && (c.olds gs).isEmpty then "_" else "μ"
   let res := if c.resNamed then "res" else "_"
   return s!"\{
     pre := fun
@@ -881,6 +914,9 @@ def fnDef (st : State) (fn : Fn) (env : String) (group : Option String := none) 
   let xs := fn.x :: rest
   -- the contract, with the types of the parameters and of the result
   let sp := typedSpec fn.sp xs fn.info.params fn.info.result
+  -- the loops get the `ensures` of the function, without the store before the call
+  if !fn.info.loops.isEmpty && !(oldGlobals st.globals sp.ensuresTerms).isEmpty then
+    throw (.oldWithLoops fn.f)
   let spec ← funSpec fn.f xs sp (unitResult := givesUnit inner) (gs := st.globals)
     (writes := writes st.fnWrites fn.body)
   let kw := if fn.recursive then "let rec" else "let"
@@ -1327,10 +1363,13 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let ws := writes st.fnWrites fn.body
   let (cellsPost, gtypes) := globalCells gs .after
   let fr := frame gs ws
+  let olds := oldGlobals gs sp.ensuresTerms
+  let postNames := gs.map (·.var) ++ olds.map (·.2)
   let postSt (s : StoreRef) : String :=
     let (cells, _) := globalCells gs s
-    (if gs.isEmpty then "" else s!"∃ {" ".intercalate (gs.map fun g => binder (kinds g.var) g.var)}, ") ++
-      " ∧ ".intercalate (cells ++ frame gs ws .before s ++ [conj kinds (gtypes ++ sp.ensuresTerms)])
+    (if postNames.isEmpty then "" else s!"∃ {" ".intercalate (postNames.map fun x => binder (kinds x) x)}, ") ++
+      " ∧ ".intercalate (cells ++ frame gs ws .before s ++ oldCells olds .before ++
+        [conj kinds (gtypes ++ withoutOld olds sp.ensuresTerms)])
   -- the postcondition on the result value `t` and the store `s`, as in `funSpec`
   let postV (t : String) (s : StoreRef) : String :=
     s!"∃ {binder (kinds sp.result) sp.result}, " ++ " ∧ ".intercalate
@@ -1368,9 +1407,14 @@ def vcProof (st : State) (fn : Fn) (fns : List Var) : Option (String × String) 
   let wNames := (List.range gs.length).map (s!"w{·}")
   let hcs := (List.range cellsPost.length).map (s!"hc{·}")
   let hfs := (List.range fr.length).map (s!"hf{·}")
-  let hK := (names ++ resFields ++ wNames).foldr (fun n acc => s!".intro {n} ({acc})")
-    s!"⟨{", ".intercalate (hcs ++ hfs ++ [rfls, "h"])}⟩"
-  let hPost := match (if void then [] else resFields ++ ["hres"] ++ hqs) ++ wNames ++ hcs ++ hfs with
+  -- the values `o0`, `o1`, ... before the call of the globals that `old` reads, and the
+  -- facts `ho0`, `ho1`, ... on their cells
+  let oNames := (List.range olds.length).map (s!"o{·}")
+  let hos := (List.range olds.length).map (s!"ho{·}")
+  let hK := (names ++ resFields ++ wNames ++ oNames).foldr (fun n acc => s!".intro {n} ({acc})")
+    s!"⟨{", ".intercalate (hcs ++ hfs ++ hos ++ [rfls, "h"])}⟩"
+  let hPost := match (if void then [] else resFields ++ ["hres"] ++ hqs) ++ wNames ++ oNames ++
+      hcs ++ hfs ++ hos with
     | [] => "h"
     | ns => s!"⟨{", ".intercalate (ns ++ ["h"])}⟩"
   let (lemma, postArg, intArg) := if void then

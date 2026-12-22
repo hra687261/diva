@@ -238,6 +238,7 @@ partial def recBody (ctx : Ctx) (sc : Scope) (f : String) (fv : Var) (x : String
     if let some ts := ctx.invariants.lookup f then
       let unknown (y : String) : Option Span × SrcError.Kind :=
         (some l.span, .invariantName y)
+      if ts.any (!·.oldVars.isEmpty) then throw (some l.span, .oldInInvariant)
       let ts ← ts.mapM (term sc unknown)
       modify fun s => { s with invariants := s.invariants.push (fv, ts) }
   return (xv, b)
@@ -284,6 +285,7 @@ def contract (f : String) (xs : List String) (vs : List Var) (refs : Scope) (l :
     return { term := ← term params (fun y => at_ c <|
       if y == sp.result then .requiresResult y else .notParam y f) c.term, span := c.span }
   let ensures ← sp.ensures.mapM fun c => do
+    if c.term.oldVars.contains sp.result then throw (at_ c (.oldResult sp.result))
     return { term := ← term ((sp.result, result) :: params) (fun y => at_ c (.notParamOrResult y f sp.result)) c.term, span := c.span }
   return { result, requires, ensures }
 

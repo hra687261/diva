@@ -35,8 +35,6 @@ def Loc.kid (l : Loc) (i : Nat) : Loc :=
     parser adds. -/
 def Loc.leaf (s : Span) : Loc := .node s []
 
-/-- `s` moved `n` bytes later. -/
-def Span.shift (n : Nat) (s : Span) : Span := ⟨s.start + n, s.stop + n⟩
 
 /-- `l` moved `n` bytes later. -/
 def Loc.shift (n : Nat) : Loc → Loc
@@ -45,10 +43,9 @@ def Loc.shift (n : Nat) : Loc → Loc
 /-- The item `i` with its positions moved `n` bytes later: those of its contract and of
     its loops without invariant. -/
 def Src.Item.shift (n : Nat) (i : Src.Item) : Src.Item :=
-  let clauses (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map (·.shift n) }
   let info := { i.info with bareLoops := i.info.bareLoops.map (· + n) }
   match i with
-  | .decl b sp _ => .decl b (sp.map fun sp => { sp with requires := clauses sp.requires, ensures := clauses sp.ensures }) info
+  | .decl b sp _ => .decl b (sp.map (·.shift n)) info
   | .expr e _ => .expr e info
 
 /-- An expression with its positions. `α` is the type of the names, as in `Expr`. -/
@@ -145,6 +142,9 @@ inductive SrcError.Kind where
   | contractResult (f r : String)
   /-- A `requires` uses the result `y`. -/
   | requiresResult (y : String)
+  /-- `old` reads the result `y`, which doesn't exist before the call. -/
+  | oldResult (y : String)
+  | oldInInvariant
   /-- `y` isn't a parameter of `f`. -/
   | notParam (y f : String)
   /-- `y` isn't a parameter of `f`, or its result `r`. -/
@@ -169,6 +169,8 @@ def SrcError.Kind.msg : SrcError.Kind → String
   | .contractSameName f => s!"the contract of `{f}` uses the same name for two parameters"
   | .contractResult f r => s!"the contract of `{f}` uses `{r}` for a parameter and for the result"
   | .requiresResult y => s!"`{y}` can't be in a `requires`: the function hasn't run yet"
+  | .oldResult y => s!"`old` can't read `{y}`: the function hasn't run yet"
+  | .oldInInvariant => "a loop invariant can't use `old`"
   | .notParam y f => s!"`{y}` isn't a parameter of `{f}`"
   | .notParamOrResult y f r => s!"`{y}` isn't a parameter of `{f}`, or `{r}`"
   | .intFit n t => s!"the integer {n} doesn't fit in {t.describe}"

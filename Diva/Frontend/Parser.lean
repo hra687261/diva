@@ -559,6 +559,7 @@ inductive SpecTerm where
   | not (a : SpecTerm)
   | length (a : SpecTerm)
   | field (t : SpecTerm) (x : String) (pos : Nat)
+  | old (a : SpecTerm)
   deriving Inhabited, Repr, BEq
 -- TODO: this AST and others should be reworked with a proper generic
 -- application case with arity and types (potentially type variables)
@@ -609,14 +610,15 @@ partial def mulRest (a : SpecTerm) : P SpecTerm :=
   (do notFollowedBy (symbol "*)"); symbol "*"; let b ← atomTerm; mulRest (.binop .mul a b))
   <|> pure a
 
-/-- An integer, `true`, `false`, `not t`, `length t` (also written `List.length t`), a
-    name with its fields (`r.x.y`), `( t )`, or `-t` (`0 - t`). -/
+/-- An integer, `true`, `false`, `not t`, `length t` (also written `List.length t`),
+    `old t`, a name with its fields (`r.x.y`), `( t )`, or `-t` (`0 - t`). -/
 partial def atomTerm : P SpecTerm :=
   (SpecTerm.int <$> intTok) <|>
   (keyword "true" *> pure (SpecTerm.bool true)) <|>
   (keyword "false" *> pure (SpecTerm.bool false)) <|>
   (do keyword "not"; return .not (← atomTerm)) <|>
   (do (symbol "List.length" <|> keyword "length"); return .length (← atomTerm)) <|>
+  (do keyword "old"; return .old (← atomTerm)) <|>
   (do fieldsOf (.var (← specIdent))) <|>
   (do symbol "("; let t ← term; symbol ")"; return t) <|>
   (do symbol "-"; let t ← atomTerm; return .binop .sub (.int 0) t)
@@ -657,6 +659,7 @@ def SpecTerm.resolveTy (types : String → SpecTy) : SpecTerm → Except (Nat ×
   | .or a b => return (.or (← a.resolveTy types).1 (← b.resolveTy types).1, .other)
   | .not a => return (.not (← a.resolveTy types).1, .other)
   | .length a => return (.length (← a.resolveTy types).1, .other)
+  | .old a => return (.old (← a.resolveTy types).1, (← a.resolveTy types).2)
   | .field t x p => do
     let (t', ty) ← t.resolveTy types
     let .record n fs := ty | throw (p, .notRecord t.text x)

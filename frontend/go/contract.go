@@ -263,6 +263,11 @@ func (r *termReader) term(e ast.Expr) string {
 	case *ast.SelectorExpr:
 		term, _ := r.place(e)
 		return term
+	case *ast.CallExpr:
+		// `old(e)`: the value of `e` before the call
+		if f, ok := e.Fun.(*ast.Ident); ok && f.Name == "old" && len(e.Args) == 1 {
+			return list("old", r.term(e.Args[0]))
+		}
 	case *ast.UnaryExpr:
 		switch e.Op {
 		case token.SUB:
