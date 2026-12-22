@@ -3,6 +3,8 @@ import Diva.Core.Interp
 import Diva.AbsInt.ItvUnion
 import Diva.Verify.Prove
 import Diva.Oracle.SynthOracle
+import Diva.Transform.Entries
+import Diva.Transform.Equiv
 
 /-!
 # Notes (untrusted)
@@ -59,16 +61,16 @@ inductive Note where
   /-- No certificate: the program may fail, or only the unproved analysis shows it can't. -/
   | noCertificate (fails : Bool)
   | proveError (e : Prove.Error)
-  /-- An error of `--entry`. -/
-  | entries (msg : String)
-  /-- An error of `equiv`. -/
-  | equiv (msg : String)
+  | entries (e : Entries.Error)
+  | equiv (e : Equiv.Error)
+  /-- An error of the program given to `equiv`. -/
+  | programError (e : SrcError)
   /-- An error of an oracle. -/
   | oracle (msg : String)
   | equivMayDiffer (fn : String)
   | requiresDiffer
-  /-- What a function of the file of `equiv` that Lean rejects means. -/
-  | equivNote (s : String)
+  /-- Lean can't prove the rule `r` of the loops of `equiv`. -/
+  | equivRule (r : Equiv.Rule)
   | mayFailOrBreak (f : Var)
   /-- `f` may not meet the clause at `sp`. -/
   | mayNotMeet (sm : SourceMap) (f : Var) (sp : Span)
@@ -123,7 +125,11 @@ def Note.lines : Note → List String
     let why := if fails then "the program may fail" else Report.unprovedParts
     [s!"{why}, so there is no certificate (see `diva analyze`)"]
   | .proveError e => [e.msg]
-  | .entries msg | .equiv msg | .oracle msg | .equivNote msg => [msg]
+  | .entries e => [e.msg]
+  | .equiv e => [e.msg]
+  | .programError e => [e.msg]
+  | .equivRule r => [r.msg]
+  | .oracle msg => [msg]
   | .equivMayDiffer fn => [s!"`{fn}` may fail or give different results in the two programs"]
   | .requiresDiffer => ["the `requires` of the two programs differ"]
   | .mayFailOrBreak f => [s!"`{f}` may fail, or break a `requires` or a loop invariant"]

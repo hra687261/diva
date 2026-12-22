@@ -272,7 +272,7 @@ def equivFile (fn : String) (a b : SourceMap × Reader) (l : Lang)
   let fail (n : Note) : Result := { err := [n], code := 1 }
   let isA ← (a.2 a.1.text).mapError (parseError a.1)
   let isB ← (b.2 b.1.text).mapError (parseError b.1)
-  let p ← (programOf (isA ++ isB)).mapError (fail <| .equiv ·.msg)
+  let p ← (programOf (isA ++ isB)).mapError (fail <| .programError ·)
   let prod ← (Equiv.product fn isA.length p inv).mapError (fail <| .equiv ·)
   return (← (Prove.file prod.items (l := l)).mapError (fail <| .proveError ·), prod)
 
@@ -283,7 +283,7 @@ def equivNotes (fn : String) (o : Prove.Output) (prod : Equiv.Product) (errors :
   let failing := ProveOracle.failing o errors
   (if failing.contains prod.equiv then [.equivMayDiffer fn] else []) ++
   (if prod.requires.any failing.contains then [.requiresDiffer] else []) ++
-  prod.notes.filterMap fun (f, note) => if failing.contains f then some (.equivNote note) else none
+  prod.notes.filterMap fun (f, note) => if failing.contains f then some (.equivRule note) else none
 
 /-- `diva equiv`: the Lean file that proves that the function `fn` gives the same results
     in the programs `a` and `b`, each read by its reader (`Equiv.product`). `l` is the

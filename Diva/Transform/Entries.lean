@@ -113,13 +113,21 @@ def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (a : Var) :
     (.ref s c, s', v)
   | t, s => (.var a, s, t.flat)
 
+/-- Why `withEntries` fails: the program has no top-level function `name`. -/
+inductive Entries.Error where
+  | noFunction (name : String)
+
+/-- The text of `e`. -/
+def Entries.Error.msg : Entries.Error → String
+  | .noFunction name => s!"no top-level function `{name}`"
+
 /-- `e`, then a call of each function of `fs` on free names. `σ` gives these names the
     values of their parameter types `types` (a ref gets a new ref, `argOf`). The free names
     get ids from `next` on. Each call is made only if its arguments satisfy the `requires`
     (`if c then f a b else ()`), since callers promise them. `l` has the positions of `e`. -/
 def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     (types : List (Var × Ty)) (next : Nat) (e : Expr) (l : Loc) :
-    Except String (LExpr × AbsInt.AEnv A) := do
+    Except Entries.Error (LExpr × AbsInt.AEnv A) := do
   let fns := topFns e l
   let mut out : LExpr := ⟨e, l⟩
   let mut σ : AbsInt.AEnv A := []
@@ -129,7 +137,7 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     -- the last declaration of `name`: the one that the end of the program sees. `name`
     -- comes from the command line, so it is a name of the source.
     let some (f, xs, _, reqs) := (fns.filter (·.1.name == name)).getLast?
-      | throw s!"no top-level function `{name}`"
+      | throw (.noFunction name)
     let mut call := Expr.var f
     -- the parameters whose argument is a name: the `requires` may name them
     let mut names : List (Var × Var) := []

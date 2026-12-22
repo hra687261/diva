@@ -17,6 +17,92 @@ namespace Diva.Load
 
 open Diva Cli
 
+/-- Why a crate can't be read. -/
+inductive CrateIssue where
+  | workspace
+  /-- The crate depends on `name`, other than `diva-contracts`. -/
+  | dependency (name : String)
+  | targetWithoutFile
+  | noTarget
+  | severalBinaries
+
+/-- The text of `i`. -/
+def CrateIssue.msg : CrateIssue → String
+  | .workspace => "a workspace of several crates isn't supported yet"
+  | .dependency name =>
+    s!"the dependency `{name}` isn't supported: DIVA reads only the crate and `diva-contracts`"
+  | .targetWithoutFile => "`cargo metadata` gives a target without a file"
+  | .noTarget => "the crate has no binary and no library"
+  | .severalBinaries => "the crate has several binaries: this isn't supported yet"
+
+/-- Why the program can't be loaded. -/
+inductive Error where
+  /-- The compilation database `db` can't be read. -/
+  | database (db msg : String)
+  /-- The folder `path` has no file `name`. -/
+  | noFile (path name : String)
+  | notInDatabase (file : String)
+  | noDune
+  | noCargo
+  | noClang
+  /-- A tool (dune, cargo) fails, with its error. -/
+  | toolFailed (stderr : String)
+  /-- The output of a tool or a frontend can't be read. -/
+  | badOutput (msg : String)
+  | noDuneRoot
+  | undescribedLibrary (dune : String)
+  | libraryOutside (dune name : String)
+  | libraryMain (dune name : String)
+  | noExecutable (dune : String)
+  /-- The frontend of `lang`, named `name` in the message, isn't built. -/
+  | frontendNotBuilt (lang name : String)
+  | crate (manifest : String) (i : CrateIssue)
+  | rustModules
+  /-- `cmd` can't read the standard input. -/
+  | needsFile (cmd : String)
+  | goNoFiles
+  | severalFilesStdin
+  | severalMains (files : List String)
+  | severalFilesLang
+
+/-- The text of `e`. -/
+def Error.msg : Error → String
+  | .database db msg => s!"{db}: {msg}"
+  | .noFile path name => s!"the folder {path} has no `{name}`"
+  | .notInDatabase file => s!"{file} isn't in the compilation database"
+  | .noDune => "reading a dune project needs dune, which isn't in the PATH"
+  | .noCargo => "reading a Cargo project needs cargo, which isn't in the PATH"
+  | .noClang => "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
+  | .toolFailed stderr => stderr.trimAsciiEnd.toString
+  | .badOutput msg => msg
+  | .noDuneRoot => "`dune describe` gives no root"
+  | .undescribedLibrary dune => s!"{dune}: the executable needs a library that dune doesn't describe"
+  | .libraryOutside dune name =>
+    s!"{dune}: the library `{name}` isn't in the project. DIVA reads only the libraries of the project"
+  | .libraryMain dune name =>
+    s!"{dune}: the library `{name}` has a main module, `{name}.ml`. It isn't supported yet"
+  | .noExecutable dune => s!"{dune} defines no executable"
+  | .frontendNotBuilt lang name => s!"the {name} frontend isn't built: run frontend/{lang}/build.sh"
+  | .crate manifest i => s!"{manifest}: {i.msg}"
+  | .rustModules =>
+    "a Rust program is given by its root file or its `Cargo.toml`: the files of its modules come from its `mod` items"
+  | .needsFile cmd => s!"`{cmd}` needs a file, not `-`"
+  | .goNoFiles => "the Go frontend gives no list of files"
+  | .severalFilesStdin => "a program of several files can't be read from the standard input (`-`)"
+  | .severalMains files =>
+    s!"several files define `main`: {", ".intercalate files}. Give the one to check after the project, as in `diva c analyze build main.c`"
+  | .severalFilesLang => "only `diva c` and `diva ocaml` read a program of several files"
+
+/-- Stop with the error `e`. `main` prints it as `error: ...`. -/
+private def fail (e : Error) : IO α :=
+  throw (IO.userError e.msg)
+
+/-- The value of `x`, or stop with its error: an output that can't be read. -/
+private def ofExcept (x : Except String α) : IO α :=
+  match x with
+  | .ok a => pure a
+  | .error msg => fail (.badOutput msg)
+
 /-- The contents of `path`, or of the standard input if `path` is `-`. -/
 def readSource (path : String) : IO String :=
   if path == "-" then do (← IO.getStdin).readToEnd
@@ -66,7 +152,9 @@ def readCompileCommands (db : String) : IO (List CFile) := do
       let dir := (home / dir).toString
       return { path := (System.FilePath.mk dir / file).toString, dir := some dir,
                flags := compileFlags file (args.drop 1) }
-  let files ← IO.ofExcept (files.mapError fun msg => IO.userError s!"{db}: {msg}")
+  let files ← match files with
+    | .ok fs => pure fs
+    | .error msg => fail (.database db msg)
   files.mapM fun f => return { f with path := ← relativePath f.path }
 
 /-- The file that describes the project given as argument, if one is given: in C, a
@@ -82,7 +170,7 @@ def projectFile (l : Lang) (p : Parsed) : IO (Option System.FilePath) := do
   let path : System.FilePath := p.positionalArg! "file" |>.as! String
   let file := if ← path.isDir then path / name else path
   if file.fileName != some name then return none
-  unless ← file.pathExists do throw (IO.userError s!"the folder {path} has no `{name}`")
+  unless ← file.pathExists do fail (.noFile path.toString name)
   return some file
 
 /-- The C files of the compilation database given as argument, if one is (`projectFile`). -/
@@ -98,7 +186,7 @@ def chosenFiles (p : Parsed) (fs : List CFile) : IO (List Nat) := do
     let path ← relativePath g
     match fs.findIdx? (·.path == path) with
     | some i => return i
-    | none => throw (IO.userError s!"{g} isn't in the compilation database")
+    | none => fail (.notInDatabase g)
 
 /-- The value of the field `(name v)` of the S-expression `x`, a list of fields. -/
 def field (name : String) : Sexp → Option Sexp
@@ -126,10 +214,10 @@ def duneModules (dune : String) : IO (List OCamlFile) := do
   let dir ← IO.FS.realPath ((System.FilePath.mk dune).parent.getD ".")
   let args := #["describe", "workspace", "--lang", "0.1", "--format", "sexp"]
   let out ← try IO.Process.output { cmd := "dune", args, cwd := dir }
-    catch _ => throw (IO.userError "reading a dune project needs dune, which isn't in the PATH")
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
-  let desc ← IO.ofExcept ((Sexp.parse out.stdout).mapError IO.userError)
-  let some root := (field "root" desc).bind Sexp.name? | throw (IO.userError "`dune describe` gives no root")
+    catch _ => fail .noDune
+  if out.exitCode != 0 then fail (.toolFailed out.stderr)
+  let desc ← ofExcept (Sexp.parse out.stdout)
+  let some root := (field "root" desc).bind Sexp.name? | fail .noDuneRoot
   let ctx := ((field "build_context" desc).bind Sexp.name?).getD "_build/default"
   let items := match desc with | .list xs => xs | _ => []
   -- the source of each module of `x`: `_build/default/bin/main.ml` is `bin/main.ml`
@@ -162,17 +250,17 @@ def duneModules (dune : String) : IO (List OCamlFile) := do
       if seen.contains u then continue
       seen := u :: seen
       let some lib := libraries.find? fun l => (field "uid" l).bind Sexp.name? == some u
-        | throw (IO.userError s!"{dune}: the executable needs a library that dune doesn't describe")
+        | fail (.undescribedLibrary dune)
       let name := ((field "name" lib).bind Sexp.name?).getD ""
       if (field "local" lib).bind Sexp.name? != some "true" then
-        throw (IO.userError s!"{dune}: the library `{name}` isn't in the project. DIVA reads only the libraries of the project")
+        fail (.libraryOutside dune name)
       let fs := sources lib
       if fs.any fun f => (System.FilePath.mk f).fileStem == some name then
-        throw (IO.userError s!"{dune}: the library `{name}` has a main module, `{name}.ml`. It isn't supported yet")
+        fail (.libraryMain dune name)
       all := all ++ fs.map fun path => { path, library := some name.capitalize }
       todo := todo ++ requires lib
     return ← all.mapM fun (f : OCamlFile) => return { f with path := ← relativePath f.path }
-  throw (IO.userError s!"{dune} defines no executable")
+  fail (.noExecutable dune)
 
 /-- The `.ml` files of the dune executable given as argument, if one is (`projectFile`). -/
 def duneProject (p : Parsed) : IO (Option (List OCamlFile)) := do
@@ -221,37 +309,37 @@ def frontendPath (lang name : String) : IO String := do
   let app ← IO.appPath
   let p := (app.parent.getD ".") / s!"{lang}-frontend"
   unless ← p.pathExists do
-    throw (IO.userError s!"the {name} frontend isn't built: run frontend/{lang}/build.sh")
+    fail (.frontendNotBuilt lang name)
   return p.toString
 
 /-- The root file of the crate described by the file `Cargo.toml` `manifest`, from
     `cargo metadata`, and whether the crate is a library. The crate is its binary if it has
     one, else its library. Its only dependency may be `diva-contracts`. -/
 def cargoRoot (manifest : String) : IO (String × Bool) := do
-  let fail {α : Type} (msg : String) : IO α := throw (IO.userError s!"{manifest}: {msg}")
+  let issue {α : Type} (i : CrateIssue) : IO α := fail (.crate manifest i)
   let args := #["metadata", "--format-version", "1", "--no-deps", "--offline", "--manifest-path", manifest]
   let out ← try IO.Process.output { cmd := "cargo", args }
-    catch _ => throw (IO.userError "reading a Cargo project needs cargo, which isn't in the PATH")
-  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAsciiEnd.toString)
-  let info ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
+    catch _ => fail .noCargo
+  if out.exitCode != 0 then fail (.toolFailed out.stderr)
+  let info ← ofExcept (Lean.Json.parse out.stdout)
   let .ok [pkg] := info.getObjValAs? (List Lean.Json) "packages"
-    | fail "a workspace of several crates isn't supported yet"
+    | issue .workspace
   for d in (pkg.getObjValAs? (List Lean.Json) "dependencies").toOption.getD [] do
     let name := (d.getObjValAs? String "name").toOption.getD ""
     if name != "diva-contracts" then
-      fail s!"the dependency `{name}` isn't supported: DIVA reads only the crate and `diva-contracts`"
+      issue (.dependency name)
   let targets := (pkg.getObjValAs? (List Lean.Json) "targets").toOption.getD []
   let ofKind (k : String) := targets.filter fun t =>
     ((t.getObjValAs? (List String) "kind").toOption.getD []).contains k
   let root (t : Lean.Json) : IO String :=
     match t.getObjValAs? String "src_path" with
     | .ok path => relativePath path
-    | .error _ => fail "`cargo metadata` gives a target without a file"
+    | .error _ => issue .targetWithoutFile
   match ofKind "bin", ofKind "lib" with
   | [b], _ => return (← root b, false)
   | [], [l] => return (← root l, true)
-  | [], _ => fail "the crate has no binary and no library"
-  | _, _ => fail "the crate has several binaries: this isn't supported yet"
+  | [], _ => issue .noTarget
+  | _, _ => issue .severalBinaries
 
 /-- Stop on the error message `err` of a frontend, or of clang: print it, and exit with 1.
     It has its positions already (`file:line:col: ...`), so it isn't printed as
@@ -276,11 +364,11 @@ def rustCrate (p : Parsed) : IO RustCrate := do
     | some manifest => cargoRoot manifest.toString
     | none => match argPaths p with
       | [path] => pure (path, false)
-      | _ => throw (IO.userError "a Rust program is given by its root file or its `Cargo.toml`: the files of its modules come from its `mod` items")
-  if root == "-" then throw (IO.userError "`diva rust` needs a file, not `-`")
+      | _ => fail .rustModules
+  if root == "-" then fail (.needsFile "diva rust")
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #["--crate", root] }
   if out.exitCode != 0 then frontendExit out.stderr
-  let info ← IO.ofExcept ((Sexp.parse out.stdout).mapError IO.userError)
+  let info ← ofExcept (Sexp.parse out.stdout)
   -- the strings of the field `(kind "a" ...)` of `(crate FIELD ...)`
   let strings (kind : String) : List String := match info with
     | .list xs => (xs.findSome? fun
@@ -297,7 +385,7 @@ def goFiles (mod : System.FilePath) : IO (List String) := do
   if out.exitCode != 0 then frontendExit out.stderr
   match Sexp.parse out.stdout with
   | .ok (.list (_ :: files)) => (files.filterMap Sexp.name?).mapM relativePath
-  | _ => throw (IO.userError "the Go frontend gives no list of files")
+  | _ => fail .goNoFiles
 
 /-- The files of the program: the file given as argument, then the other files given
     after it. The file given may describe a project (`projectFile`), which gives the
@@ -321,7 +409,7 @@ def withNewline (t : String) : String :=
     that each file starts a line of the text. -/
 def readFiles (paths : List String) : IO SourceMap := do
   if paths.contains "-" then
-    throw (IO.userError "a program of several files can't be read from the standard input (`-`)")
+    fail .severalFilesStdin
   let mut text := ""
   let mut parts := #[]
   for path in paths do
@@ -359,9 +447,7 @@ def cChecks (p : Parsed) : C.Checks :=
 def cReader (files : List CFile) (extra : List String := []) (entries : List String := [])
     (chosen : List Nat := []) (checks : C.Checks := {}) :
     IO (Except String (Reader × List TypeHint)) := do
-  if files.any (·.path == "-") then throw (IO.userError "`diva c` needs a file, not `-`")
-  let noClang := IO.userError
-    "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
+  if files.any (·.path == "-") then fail (.needsFile "diva c")
   let sm ← readFiles (files.map (·.path))
   let cwd ← IO.currentDir
   let mut tus := #[]
@@ -372,11 +458,11 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     -- `-x c`: clang reads the file as C, whatever its extension (such as `-o out.new`)
     let args := #["-Xclang", "-ast-dump=json", "-fsyntax-only",
       "-Wno-unused-command-line-argument"] ++ f.flags.toArray ++ extra.toArray ++ #["-x", "c", path]
-    let out ← try IO.Process.output { cmd := "clang", args, cwd := f.dir } catch _ => throw noClang
+    let out ← try IO.Process.output { cmd := "clang", args, cwd := f.dir } catch _ => fail .noClang
     -- without clang, the process that would run it fails with this message
-    if out.stderr.startsWith "could not execute external process" then throw noClang
+    if out.stderr.startsWith "could not execute external process" then fail .noClang
     if out.exitCode != 0 then return .error out.stderr
-    let tu ← IO.ofExcept ((Lean.Json.parse out.stdout).mapError IO.userError)
+    let tu ← ofExcept (Lean.Json.parse out.stdout)
     tus := tus.push (path, base, tu)
   -- only the files that the program needs: from the files `chosen`, or from the files of
   -- `main` and of the functions `entries`
@@ -388,8 +474,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
   let indices := List.range trees.length
   let mains := indices.filter (defines "main")
   if chosen.isEmpty && mains.length > 1 then
-    let names := ", ".intercalate (mains.map fun i => (files.getD i {path := ""}).path)
-    throw (IO.userError s!"several files define `main`: {names}. Give the one to check after the project, as in `diva c analyze build main.c`")
+    fail (.severalMains (mains.map fun i => (files.getD i {path := ""}).path))
   let starts := if !chosen.isEmpty then chosen
     else indices.filter fun i => defines "main" i || entries.any (defines · i)
   let needed := if starts.isEmpty then tus.toList
@@ -404,7 +489,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     `wrap`, an integer that overflows wraps around, as in OCaml (`--wrap`). -/
 def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap := false) :
     IO (Except String (Reader × List TypeHint)) := do
-  if files.any (·.path == "-") then throw (IO.userError "`diva ocaml` needs a file, not `-`")
+  if files.any (·.path == "-") then fail (.needsFile "diva ocaml")
   -- a file of the library `Mylib` is `Mylib:lib/a.ml` for the frontend
   let paths := files.map fun f => match f.library with
     | some l => s!"{l}:{f.path}"
@@ -413,7 +498,7 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap :=
     (if wrap then #["--wrap"] else #[]) ++ paths.toArray
   let out ← IO.Process.output { cmd := ← frontendPath "ocaml" "OCaml", args }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
+  let types ← ofExcept (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Go program of the files `paths` of the package `main`, or of the module given by
@@ -423,7 +508,7 @@ def goReader (paths : List String) (wrap := false) : IO (Except String (Reader �
   let flags := if wrap then #["--wrap"] else #[]
   let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
+  let types ← ofExcept (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
@@ -434,7 +519,7 @@ def rustReader (paths : List String) (conversion := false) :
   let flags := if conversion then #["--conversion-check"] else #[]
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← IO.ofExcept ((Sexp.types out.stdout).mapError IO.userError)
+  let types ← ofExcept (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
@@ -465,7 +550,7 @@ def readerAt (l : Lang) (p : Parsed) (paths : List String) (dirs : List String :
     let chosen ← if (← projectFile .c p).isSome then chosenFiles p fs else pure []
     cReader files (includes ++ (extra.splitOn " ").filter (!·.isEmpty)) (← entries .c p) chosen
       (cChecks p)
-  | _, _ => throw (IO.userError "only `diva c` and `diva ocaml` read a program of several files")
+  | _, _ => fail .severalFilesLang
 
 /-- How the commands read the files `paths` (`readerAt`). An error of the frontend stops
     `diva` (`frontendExit`). -/
