@@ -36,13 +36,13 @@ def lean (_ : String) : Id (Option String) := none
 -- accepted: the body replaces `assert false`
 #guard (Commands.synthOracle (fun _ => (answer [("abs", "if x < 0 then 0 - x else x")] : Id String))
     lean 1 src).out ==
-  [.note (.specEvent (.proposes 1 [("abs", "if x < 0 then 0 - x else x")])), .note (.specEvent .accepted),
+  [.note (.synthEvent (.proposes 1 [("abs", "if x < 0 then 0 - x else x")])), .note (.synthEvent .accepted),
    .data "", .data "let abs x = if x < 0 then 0 - x else x\n(*@ ensures result >= 0 *)\n;; abs 3"]
 -- rejected: not only JSON, or a function that isn't a stub
 #guard (Commands.synthOracle (fun _ => (src : Id String)) lean 1 src).out ==
-  [.note (.specEvent (.wrong 1 (.answer .notJson)))]
+  [.note (.synthEvent (.wrong 1 (.answer .notJson)))]
 #guard (Commands.synthOracle (fun _ => (answer [("f", "0")] : Id String)) lean 1 src).out ==
-  [.note (.specEvent (.wrong 1 (.notStub "f")))]
+  [.note (.synthEvent (.wrong 1 (.notStub "f")))]
 
 -- a stub with several parameters
 #guard (stubs (items "let max a b = assert false\n(*@ ensures result >= a *)")).map (·.1) == ["max"]

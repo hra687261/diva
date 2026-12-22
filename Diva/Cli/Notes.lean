@@ -69,10 +69,14 @@ inductive Note where
   /-- An error of the program given to `equiv`. -/
   | programError (e : SrcError)
   | proveRound (r : ProveOracle.Round)
-  /-- A step of `spec` or `synth`. -/
-  | specEvent (e : ContractOracle.Event)
-  /-- Why `spec` or `synth` doesn't end with a proved program. -/
-  | specFailure (f : ContractOracle.Failure)
+  /-- A step of `spec`. -/
+  | specEvent (e : ContractOracle.Event ContractOracle.Error ContractOracle.Change)
+  /-- Why `spec` doesn't end with a proved program. -/
+  | specFailure (f : ContractOracle.Failure ContractOracle.Error ContractOracle.Change)
+  /-- A step of `synth`. -/
+  | synthEvent (e : ContractOracle.Event SynthOracle.Error SynthOracle.Change)
+  /-- Why `synth` doesn't end with a proved program. -/
+  | synthFailure (f : ContractOracle.Failure SynthOracle.Error SynthOracle.Change)
   | equivMayDiffer (fn : String)
   | requiresDiffer
   /-- Lean can't prove the rule `r` of the loops of `equiv`. -/
@@ -139,6 +143,8 @@ def Note.lines : Note → List String
   | .proveRound r => r.lines
   | .specEvent e => e.lines
   | .specFailure f => [f.msg]
+  | .synthEvent e => e.lines
+  | .synthFailure f => [f.msg]
   | .equivMayDiffer fn => [s!"`{fn}` may fail or give different results in the two programs"]
   | .requiresDiffer => ["the `requires` of the two programs differ"]
   | .mayFailOrBreak f => [s!"`{f}` may fail, or break a `requires` or a loop invariant"]

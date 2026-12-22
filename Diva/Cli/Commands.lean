@@ -387,9 +387,9 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [Note.stubNoContract f], code := 1 }
     let r ← SynthOracle.consult lang oracle lean reread sm located rounds
-    let log := r.log.map (Line.note ∘ .specEvent)
+    let log := r.log.map (Line.note ∘ .synthEvent)
     match r.program with
     | some prog => return { out := log ++ (← save prog) }
-    | none => return { out := log, err := r.errors.toList.map (Line.note ∘ .specFailure), code := 1 }
+    | none => return { out := log, err := r.errors.toList.map (Line.note ∘ .synthFailure), code := 1 }
 
 end Diva.Commands

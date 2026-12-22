@@ -17,6 +17,32 @@ namespace Diva.SynthOracle
 
 open ContractOracle
 
+/-- Why an answer isn't in the format, or doesn't fit the program. -/
+inductive Error where
+  | answer (e : Answer.Error)
+  /-- The answer gives a body for `f`, which isn't a stub. -/
+  | notStub (f : String)
+  deriving BEq
+
+/-- The text of `e`. -/
+def Error.msg : Error → String
+  | .answer e => e.msg
+  | .notStub f => s!"`{f}` isn't a function whose body is `assert false`"
+
+instance : HasMsg Error := ⟨Error.msg⟩
+
+/-- What an answer changes, outside what it may write. -/
+inductive Change where
+  /-- It changes the program outside the stubs, or a contract, or it leaves a stub. -/
+  | outsideStubs
+  deriving BEq
+
+/-- The text of `c`. -/
+def Change.msg : Change → String
+  | .outsideStubs => "it changes the program outside the stubs, or a contract, or it leaves a stub"
+
+instance : HasMsg Change := ⟨Change.msg⟩
+
 /-- `e` is `assert false`, after the parameters of a function. -/
 def isStubBody : Expr α → Bool
   | .lam _ b => isStubBody b
@@ -44,7 +70,7 @@ def bodyLoc : Expr α → Loc → Loc
 /-- `bs` maps function names to new bodies. The edits replace `assert false` by the new
     body in each of these functions. Error if a function of `bs` isn't a stub. -/
 def bodyEdits (src : String) (items : List (Src.Item × Loc)) (bs : List (String × String)) :
-    Except ContractOracle.Error (List Splice.Edit) :=
+    Except Error (List Splice.Edit) :=
   bs.mapM fun (f, text) =>
     match items.find? fun (i, _) => (stubs [i]).map (·.1) == [f] with
     | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l)
@@ -63,7 +89,7 @@ def fits (u l : Src.Item) : Bool :=
 
 /-- Why `ls` is rejected before Lean runs: an item doesn't fit the user's item in `us`
     (`fits`). This can still happen: a body can add code after its function. -/
-def changes (us ls : List Src.Item) : Option ContractOracle.Change :=
+def changes (us ls : List Src.Item) : Option Change :=
   if us.length == ls.length && (us.zip ls).all fun (u, l) => fits u l then none
   else some .outsideStubs
 
@@ -84,7 +110,7 @@ def bodyExample : Lang → String
 /-- The question about `src`, in the language `l`. `fs`: its stubs. `previous`: the
     previous answer, and why it was rejected. -/
 def prompt (l : Lang) (src : SourceMap) (fs : List String)
-    (previous : Option (String × ContractOracle.Reject)) :
+    (previous : Option (String × Reject Error Change)) :
     String :=
   -- in DIVA's language, the grammar says which rules `prove` supports
   let rules := match l with
@@ -110,7 +136,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
     (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (src : SourceMap) (located : List (Src.Item × Loc)) (rounds : Nat) :
-    m ContractOracle.Outcome :=
+    m (ContractOracle.Outcome Error Change) :=
   let plain := located.map (·.1)
   let edit (answer : String) := do
     let bs ← (Answer.texts "bodies" answer).mapError .answer

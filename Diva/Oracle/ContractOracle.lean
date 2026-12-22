@@ -35,6 +35,10 @@ export Prove (calledWithoutContract)
 /-- The names `fs`, as `` `f`, `g` ``. -/
 def names (fs : List String) : String := ", ".intercalate (fs.map (s!"`{·}`"))
 
+/-- A type whose values have a text, for the errors and changes of an oracle. -/
+class HasMsg (α : Type) where
+  msg : α → String
+
 /-- Why an answer isn't in the format, or doesn't fit the program. -/
 inductive Error where
   | answer (e : Answer.Error)
@@ -45,8 +49,6 @@ inductive Error where
   | empty
   | notNeeded (f : String)
   | notLoopy (f : String)
-  /-- The answer gives a body for `f`, which isn't a stub. -/
-  | notStub (f : String)
   deriving BEq
 
 /-- The text of `e`. -/
@@ -59,15 +61,14 @@ def Error.msg : Error → String
   | .empty => "the answer has no contract and no invariant"
   | .notNeeded f => s!"`{f}` isn't one of the functions that need a contract"
   | .notLoopy f => s!"`{f}` isn't one of the functions whose loops need an invariant"
-  | .notStub f => s!"`{f}` isn't a function whose body is `assert false`"
+
+instance : HasMsg Error := ⟨Error.msg⟩
 
 /-- What an answer changes, outside what it may write. -/
 inductive Change where
   | code
   | invariant
   | contract (f : String)
-  /-- It changes the program outside the stubs, or a contract, or it leaves a stub. -/
-  | outsideStubs
   deriving BEq
 
 /-- The text of `c`. -/
@@ -75,7 +76,8 @@ def Change.msg : Change → String
   | .code => "it changes the code"
   | .invariant => "it changes a loop invariant"
   | .contract f => s!"it changes the contract of `{f}`"
-  | .outsideStubs => "it changes the program outside the stubs, or a contract, or it leaves a stub"
+
+instance : HasMsg Change := ⟨Change.msg⟩
 
 /-- The message when Lean can't prove the theorem `t`. -/
 def describeThm : Prove.Thm → String
@@ -97,12 +99,12 @@ def FnReject.msg : FnReject → String
   | .neverHolds => "no value meets its `requires`: Lean proves it"
   | .reliesOn g => s!"it relies on the contract of `{g.name}`, which isn't proved"
 
-/-- Why an answer is rejected. -/
-inductive Reject where
-  | format (e : Error)
+/-- Why an answer is rejected. `E`: why it isn't in the format. `C`: what it changes. -/
+inductive Reject (E C : Type) where
+  | format (e : E)
   /-- The program can't be read, with the error if it is given. -/
   | unreadable (e : Option ReadError)
-  | changes (c : Change)
+  | changes (c : C)
   | prove (e : Prove.Error)
   | noLeanFile
   /-- Lean's `errors`, outside every theorem. -/
@@ -113,12 +115,14 @@ inductive Reject where
   | functions (whys : List (Var × FnReject)) (errors : String)
   deriving BEq
 
+variable {E C : Type} [HasMsg E] [HasMsg C]
+
 /-- The text of `r`, for the question and the last error. -/
-def Reject.msg : Reject → String
-  | .format e => e.msg
+def Reject.msg : Reject E C → String
+  | .format e => HasMsg.msg e
   | .unreadable none => "DIVA can't read the program"
   | .unreadable (some e) => s!"DIVA can't read the program: {e.msg}"
-  | .changes c => c.msg
+  | .changes c => HasMsg.msg c
   | .prove e => e.msg
   | .noLeanFile => "DIVA can't write the Lean file"
   | .leanErrors errors => s!"Lean's errors:\n{errors}"
@@ -128,7 +132,7 @@ def Reject.msg : Reject → String
     "\n".intercalate (whys.map (fun (f, why) => s!"`{f.name}`: {why.msg}") ++ leanErrors)
 
 /-- `r` says nothing: no function is rejected, and Lean gives no error. -/
-def Reject.isEmpty : Reject → Bool
+def Reject.isEmpty : Reject E C → Bool
   | .functions whys errors => whys.isEmpty && errors.isEmpty
   | _ => false
 
@@ -162,15 +166,15 @@ def Summary.lines : Summary → List String
   | .proved => ["Lean proves the whole program."]
   | .notProved thms => "Lean can't prove the whole program:" :: thms.map (s!"  {describeThm ·}")
 
-/-- A step of `consult`, for the log. -/
-inductive Event where
+/-- A step of `consult`, for the log. `E` and `C` are those of `Reject`. -/
+inductive Event (E C : Type) where
   /-- The answer of round `i` is wrong. -/
-  | wrong (i : Nat) (e : Error)
+  | wrong (i : Nat) (e : E)
   /-- In round `i`, the oracle proposes the texts `texts`, by function name. -/
   | proposes (i : Nat) (texts : List (String × String))
   /-- In round `i`, the oracle proposes `ps`. -/
   | proposals (i : Nat) (ps : List (Var × Proposal))
-  | rejected (r : Reject)
+  | rejected (r : Reject E C)
   | accepted
   | rejectedFn (f : Var) (why : FnReject)
   | acceptedFns (fs : List Var)
@@ -182,8 +186,8 @@ inductive Event where
   deriving BEq
 
 /-- The lines of `e`. -/
-def Event.lines : Event → List String
-  | .wrong i e => [s!"round {i}: the answer of the oracle is wrong: {e.msg}"]
+def Event.lines : Event E C → List String
+  | .wrong i e => [s!"round {i}: the answer of the oracle is wrong: {HasMsg.msg e}"]
   | .proposes i texts => s!"round {i}: the oracle proposes" :: texts.map fun (f, t) => s!"  {f}: {t}"
   | .proposals i ps => s!"round {i}: the oracle proposes" :: ps.flatMap fun (f, p) =>
     (p.contract.map fun c => s!"  {f.name}: {c}").toList ++
@@ -199,16 +203,16 @@ def Event.lines : Event → List String
   | .summary s => "" :: s.flatMap (·.lines)
 
 /-- Why `consult` doesn't end with a proved program. -/
-inductive Failure where
+inductive Failure (E C : Type) where
   /-- The last answer is rejected. -/
-  | rejected (r : Reject)
+  | rejected (r : Reject E C)
   | noneAccepted (fs : List String)
   /-- Lean's `errors` on the whole program. -/
   | lean (errors : String)
   deriving BEq
 
 /-- The text of `f`. -/
-def Failure.msg : Failure → String
+def Failure.msg : Failure E C → String
   | .rejected r => r.msg
   | .noneAccepted fs => s!"No answer was accepted for {names fs}."
   | .lean errors => errors
@@ -352,7 +356,7 @@ def invariantPlace : Lang → String
     these loops. `scratch`: the user wrote no contract. `previous`: the previous answer,
     and why it was rejected. -/
 def prompt (l : Lang) (src : SourceMap) (need : List String) (loops : List (String × Nat))
-    (scratch : Bool) (previous : Option (String × Reject)) : String :=
+    (scratch : Bool) (previous : Option (String × Reject Error Change)) : String :=
   let previous := previous.map fun (answer, why) => (answer, why.msg)
   let contracts := if need.isEmpty then "" else if scratch then
       s!"Write a contract for each of these functions: {names need}. Each contract says what
@@ -406,10 +410,10 @@ Why:
 
 /-- What `consult` gives: the rounds, the accepted program if there is one, and why
     the last answer was rejected otherwise. -/
-structure Outcome where
-  log : List Event
+structure Outcome (E C : Type) where
+  log : List (Event E C)
   program : Option SourceMap
-  errors : Option Failure := none
+  errors : Option (Failure E C) := none
   /-- All is done: each function got a contract, and Lean proves the program. -/
   complete : Bool := true
 
@@ -437,13 +441,13 @@ def changes (items items' : List Src.Item) : Option Change :=
       default, it does. An error outside every theorem always rejects it. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
-    (ask : Option (String × Reject) → String)
-    (edit : String → Except Error (List (String × String) × SourceMap))
-    (changes : List Src.Item → Option Change) (rounds : Nat)
-    (blocks : List Item → Prove.Thm → Bool := fun _ _ => true) : m Outcome :=
+    (ask : Option (String × Reject E C) → String)
+    (edit : String → Except E (List (String × String) × SourceMap))
+    (changes : List Src.Item → Option C) (rounds : Nat)
+    (blocks : List Item → Prove.Thm → Bool := fun _ _ => true) : m (Outcome E C) :=
   go rounds 1 none []
 where
-  go : Nat → Nat → Option (String × Reject) → List Event → m Outcome
+  go : Nat → Nat → Option (String × Reject E C) → List (Event E C) → m (Outcome E C)
     | 0, _, previous, log =>
       return { log, program := none, errors := previous.map (.rejected ·.2) }
     | k + 1, i, previous, log => do
@@ -452,7 +456,7 @@ where
       | .error e => go k (i + 1) (some (answer, .format e)) (log ++ [.wrong i e])
       | .ok (texts, prog) =>
         let log := log ++ [.proposes i texts]
-        let reject (why : Reject) := go k (i + 1) (some (answer, why)) (log ++ [.rejected why])
+        let reject (why : Reject E C) := go k (i + 1) (some (answer, why)) (log ++ [.rejected why])
         match ← read prog with
         | .error e => reject (.unreadable (some e))
         | .ok (src', items') =>
@@ -504,7 +508,8 @@ def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 e
 def checkContracts [Monad m] (lean : String → m (Option String))
     (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (changes : List Src.Item → Option Change) (items : List Item) (prog : SourceMap)
-    (proposed withContract : List Var) : m (Except Reject (List (Var × FnReject) × String)) := do
+    (proposed withContract : List Var) :
+    m (Except (Reject Error Change) (List (Var × FnReject) × String)) := do
   let .ok (src', items') ← read prog | return .error (.unreadable none)
   if let some c := changes src' then return .error (.changes c)
   -- the function `f` in the program read again: the place of `f` among the functions is
@@ -571,7 +576,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
     (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (src : SourceMap) (located : List (Src.Item × Loc)) (items : List Item) (rounds : Nat) :
-    m Outcome := do
+    m (Outcome Error Change) := do
   let plain := located.map (·.1)
   let scratch := noContract items
   let need := (functions items).filter (toSpecify items).contains
@@ -597,8 +602,8 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     return Splice.applyTo src edits
   -- the accepted proposals, by function
   let mut accepted : List (Var × Proposal) := []
-  let mut log : List Event := []
-  let mut previous : Option (String × Reject) := none
+  let mut log : List (Event Error Change) := []
+  let mut previous : Option (String × Reject Error Change) := none
   for i in [1:rounds + 1] do
     let pending := all.filter fun f => !(accepted.map (·.1)).contains f
     if pending.isEmpty then break
@@ -619,10 +624,12 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
       return pending.filterMap fun f =>
         let p : Proposal := { contract := cs.lookup f.name, invariants := (is.lookup f.name).getD [] }
         if p.contract.isNone && (need.contains f || p.invariants.isEmpty) then none else some (f, p)
-    let .ok proposed := proposal
-      | let e := match proposal with | .error e => e | .ok _ => .empty
+    let proposed ← match proposal with
+      | .ok ps => pure ps
+      | .error e =>
         log := log ++ [.wrong i e]
         previous := some (answer, .format e)
+        continue
     log := log ++ [.proposals i proposed]
     let prog ← match withProposals (accepted ++ proposed) with
       | .ok prog => pure prog
@@ -654,7 +661,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
   let done := accepted.map (·.1)
   let missing := (need.filter fun f => !done.contains f).map (·.name)
   let missingInv := (needInv.filter fun f => !done.contains f).map (·.name)
-  let errors : Option Failure := previous.map fun (_, why) =>
+  let errors : Option (Failure Error Change) := previous.map fun (_, why) =>
     if why.isEmpty then .noneAccepted (missing ++ missingInv) else .rejected why
   if accepted.isEmpty then
     return { log := log ++ [.noneAccepted (all.map (·.name))],
