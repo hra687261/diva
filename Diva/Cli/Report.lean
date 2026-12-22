@@ -105,9 +105,11 @@ def Msg.text (place code : Span → String) (m : Msg A) : String :=
       let sep := if m.reasons.any (·.verb) then " " else ": "
       s!"{snippet code e sp}{sep}{why}"
   let p := place m.span
-  -- the calls, if one of them is in the file (else as for the top-level code)
+  -- the calls, in the order of the file, if one of them is in the file (else as for the
+  -- top-level code)
   let entries := m.calls.filterMap fun | .entry f => some s!"`--entry {f}`" | _ => none
-  let calls := onceBy id (m.calls.filterMap fun | .call sp => some (code sp) | _ => none)
+  let spans := m.calls.filterMap fun | .call sp => some sp | _ => none
+  let calls := onceBy id ((spans.mergeSort (·.start ≤ ·.start)).map code)
   let inFile := calls.filter (!·.isEmpty)
   let parts :=
     (if entries.isEmpty then [] else [s!"with {", ".intercalate entries}"]) ++

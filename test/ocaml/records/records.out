@@ -68,7 +68,7 @@ records.ml:31:70-77: `(10 * n)`: may overflow 63-bit integers (result: [0, 46116
 records.ml:31:70-81: `(10 * n) + m`: may overflow 63-bit integers (result: [0, 9223372036854775806])
    31 | let counts = match (c, d) with { count = n; _ }, { count = m; _ } -> (10 * n) + m
       |                                                                      ^^^^^^^^^^^^
-prelude: `(0 - x)`: may overflow 63-bit integers (result: [1, 4611686018427387904]) (in the calls `abs y`, `abs x`)
+prelude: `(0 - x)`: may overflow 63-bit integers (result: [1, 4611686018427387904]) (in the calls `abs x`, `abs y`)
 records.ml:16:26-38: `abs x + abs y`: may overflow 63-bit integers (result: [0, 9223372036854775806])
    16 | let manhattan { x; y } = abs x + abs y
       |                          ^^^^^^^^^^^^^
