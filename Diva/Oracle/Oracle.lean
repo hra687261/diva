@@ -23,7 +23,7 @@ namespace Diva.Oracle
 
 open AbsInt Lean
 
-variable {A : Type} [NumDomain A] [ToString A] [BEq A]
+variable {A : Type} [NumDomain A] [ToString A]
 
 /-- One fact `{"about": key, "holds": formula}`, as a hint. `keys` are the hint keys of
     the program. `about` names one of them by its text (`HintKey.text`), such as `x#3`. -/

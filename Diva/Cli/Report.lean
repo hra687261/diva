@@ -27,7 +27,7 @@ namespace Diva.Report
 
 open AbsInt AbsDomain NumDomain
 
-variable {A : Type} [NumDomain A] [ToString A] [BEq A]
+variable {A : Type} [NumDomain A] [ToString A]
 
 /-- What a message of `diagnose` is about. -/
 inductive MsgKind where
@@ -37,7 +37,13 @@ inductive MsgKind where
   | other
   deriving BEq, Hashable
 
-deriving instance BEq for Flat, Summary, AVal
+
+/-- Where the body that a message is in was diagnosed: at a call, or at the call of `f`
+    that `--entry f` adds. -/
+inductive Context where
+  | call (sp : Span)
+  | entry (f : Var)
+  deriving BEq
 
 /-- A message of `diagnose`: what it is about, its span, the code it is about (an expression
     and its span), and why it may fail. -/
@@ -46,11 +52,10 @@ structure Msg (A : Type) where
   span : Span
   code : Option (Expr × Span) := none
   reasons : List (Reason (AVal A) (Flat A))
-  /-- The innermost call whose body it is in, if the message isn't at that call. -/
-  call : Option Span := none
-  /-- The message already has its call (`call`), or is at the call. -/
+  /-- The innermost calls whose bodies it is in, if the message isn't at them. -/
+  calls : List Context := []
+  /-- The message already has its calls (`calls`), or is at the call. -/
   named : Bool := false
-  deriving BEq
 
 /-- `xs` with each key once: the first element of each `key`, in the order of `xs`. -/
 def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
@@ -58,12 +63,26 @@ def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
     if seen.contains (key x) then (out, seen) else (out.push x, seen.insert (key x))
   out.toList
 
-/-- `xs` with each element once (`==`): the first, in the order of `xs`. Only the elements
-    with the same `bucket` are compared. -/
-def once [BEq α] [BEq β] [Hashable β] (bucket : α → β) (xs : List α) : List α :=
-  let (out, _) := xs.foldl (init := (#[], (∅ : Std.HashMap β (List α)))) fun (out, seen) x =>
-    let same := (seen.getD (bucket x) []).contains x
-    if same then (out, seen) else (out.push x, seen.alter (bucket x) fun ys => x :: ys.getD [])
+/-- `m` and `n` are about the same check at the same place: they differ only by their values
+    and their calls. -/
+def Msg.sameSite (m n : Msg A) : Bool :=
+  m.kind == n.kind && m.span == n.span && m.named == n.named && m.code == n.code &&
+    m.reasons.map (·.shape) == n.reasons.map (·.shape)
+
+/-- `m` and `n`, of the same site, as one message: the values joined, the calls of both. -/
+def Msg.join (m n : Msg A) : Msg A :=
+  { m with
+    reasons := m.reasons.zipWith (·.join AVal.join Flat.join ·) n.reasons
+    calls := m.calls ++ n.calls.filter (!m.calls.contains ·) }
+
+/-- `ms` with one message per site (`sameSite`), at the place of its first one. -/
+def merge (ms : List (Msg A)) : List (Msg A) :=
+  let (out, _) := ms.foldl (init := (#[], (∅ : Std.HashMap (Span × Bool) (List Nat))))
+    fun (out, seen) m =>
+      let is := seen.getD (m.span, m.named) []
+      match is.find? fun i => out[i]?.any (·.sameSite m) with
+      | some i => (out.modify i (·.join m), seen)
+      | none => (out.push m, seen.insert (m.span, m.named) (out.size :: is))
   out.toList
 
 /-- The code that a message is about, in backquotes, cut to 60 characters. It is the
@@ -86,9 +105,18 @@ def Msg.text (place code : Span → String) (m : Msg A) : String :=
       let sep := if m.reasons.any (·.verb) then " " else ": "
       s!"{snippet code e sp}{sep}{why}"
   let p := place m.span
-  let suffix := match m.call.map code with
-    | some "" | none => ""
-    | some s => s!" (in the call `{s}`)"
+  -- the calls, if one of them is in the file (else as for the top-level code)
+  let entries := m.calls.filterMap fun | .entry f => some s!"`--entry {f}`" | _ => none
+  let calls := onceBy id (m.calls.filterMap fun | .call sp => some (code sp) | _ => none)
+  let inFile := calls.filter (!·.isEmpty)
+  let parts :=
+    (if entries.isEmpty then [] else [s!"with {", ".intercalate entries}"]) ++
+    (match inFile with
+     | [] => []
+     | [s] => [s!"in the call `{s}`"]
+     | ss => [s!"in the calls {", ".intercalate (ss.map (s!"`{·}`"))}"]) ++
+    (if calls.any (·.isEmpty) then ["in a call of the prelude"] else [])
+  let suffix := if inFile.isEmpty then "" else s!" ({", and ".intercalate parts})"
   (if p.isEmpty then body else s!"{p}: {body}") ++ suffix
 
 /-- `σ`, with each function of the group `fs` bound to its summary in `σ`, changed to say
@@ -120,7 +148,7 @@ inductive Step (A : Type) where
   /-- The body `e` of a function at its call `call`, with its parameters in the context of
       the call (`σ`). `key` names this body in this context. If no message, `fallback`. -/
   | body (key : List Int) (D : List (Var × FnDef A)) (μ : AState A) (σ : AEnv A) (e : Expr) (l : Loc)
-      (call : Span) (fallback : List (Msg A))
+      (call : Span) (ctx : Context) (fallback : List (Msg A))
   /-- Messages about the expression itself. -/
   | msgs (ms : List (Msg A))
 
@@ -254,7 +282,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
         (if S.fails then
           [Step.body (d.key ++ [h.id, i, l.span.start, l.span.stop]) D
             ((d.params.getLast?.map (d.μ.body true · d.body)).getD d.μ) env d.body d.loc l.span
-            [about l e [.callFails]]]
+            (if l.span == Span.entry then .entry h else .call l.span) [about l e [.callFails]]]
          else []) ++ [.msgs entry]
     | none =>
     let vf := aevalExt H μ σ f
@@ -408,7 +436,7 @@ partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var)
     match st with
     | .part D' μ' σ' e' l' call' =>
       out := out ++ (← diagnoseM H μ' joins call' D' key σ' e' l')
-    | .body k D' μ' σ' e' l' sp fallback =>
+    | .body k D' μ' σ' e' l' sp ctx fallback =>
       let ms ← match (← get).get? k with
         | some ms => pure ms
         | none => do
@@ -419,11 +447,11 @@ partial def diagnoseM (H : Hints A) (μ : AState A) (joins : List Var)
       -- message of a body called inside already names that call: the innermost one.
       let ms := ms.map fun m =>
         if m.span == sp || m.named then { m with named := true }
-        else { m with call := some sp, named := true }
+        else { m with calls := [ctx], named := true }
       out := out ++ (if ms.isEmpty then fallback else ms)
     | .msgs ms => out := out ++ ms
-  -- each message once: the bodies of several calls may give the same messages
-  return once (fun m => (m.kind, m.span)) out
+  -- one message per site: the bodies of several calls may give the same sites
+  return merge out
 
 /-- The messages for the program `e` (see `diagnoseM`). -/
 def diagnose (H : Hints A) (μ : AState A) (joins : List Var)

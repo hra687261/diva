@@ -39,16 +39,10 @@ runtime error: assertion failed
 [exit 1]
 
 $ diva rust analyze --conversion-check casts.rs
-casts.rs:9:5-11: `a`: may overflow 8-bit unsigned integers (result: 300) (in the call `to_u8(300)`)
+casts.rs:9:5-11: `a`: may overflow 8-bit unsigned integers (result: -1 ∪ 300) (in the calls `to_u8(300)`, `to_u8(-1)`)
     9 |     a as u8
       |     ^^^^^^^
-casts.rs:9:5-11: `a`: may overflow 8-bit unsigned integers (result: -1) (in the call `to_u8(-1)`)
-    9 |     a as u8
-      |     ^^^^^^^
-casts.rs:13:5-11: `a`: may overflow 8-bit integers (result: 200) (in the call `to_i8(200)`)
-   13 |     a as i8
-      |     ^^^^^^^
-casts.rs:13:5-11: `a`: may overflow 8-bit integers (result: -129) (in the call `to_i8(-129)`)
+casts.rs:13:5-11: `a`: may overflow 8-bit integers (result: -129 ∪ 200) (in the calls `to_i8(200)`, `to_i8(-129)`)
    13 |     a as i8
       |     ^^^^^^^
 casts.rs:17:5-12: `a`: may overflow 32-bit unsigned integers (result: -1) (in the call `sign(-1)`)

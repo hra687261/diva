@@ -147,7 +147,7 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     let guarded := match conds with
       | [] => call
       | c :: cs => .ite (cs.foldl (fun g c => .ite g c (.bool false)) c) call .unit
-    out := atEnd guarded (.leaf Span.prelude) out.expr out.loc
+    out := atEnd guarded (.leaf Span.entry) out.expr out.loc
   return (out, σ)
 
 end Diva

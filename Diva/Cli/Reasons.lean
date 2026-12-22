@@ -57,6 +57,70 @@ inductive Reason (V F : Type) where
   | uncaught (raises : F)
   deriving BEq
 
+/-- `r` with its values changed by `f` and `g`. -/
+def Reason.mapM [Monad m] (f : V → m V') (g : F → m F') : Reason V F → m (Reason V' F')
+  | .unbound x => pure (.unbound x)
+  | .notIntsOrBools a b => return .notIntsOrBools (← f a) (← f b)
+  | .notInts a b => return .notInts (← f a) (← f b)
+  | .divZero v => return .divZero (← f v)
+  | .negShift v => return .negShift (← f v)
+  | .tailNotList v => return .tailNotList (← f v)
+  | .requiresNotBool sp c v => return .requiresNotBool sp c (← f v)
+  | .requiresBroken call sp c vs =>
+    return .requiresBroken call sp c (← vs.mapM fun (x, v) => return (x, ← f v))
+  | .remOverflow => pure .remOverflow
+  | .uninit => pure .uninit
+  | .noReturn => pure .noReturn
+  | .overflow t v => return .overflow t (← f v)
+  | .entryElems => pure .entryElems
+  | .entryRels => pure .entryRels
+  | .callFails => pure .callFails
+  | .callUnknown => pure .callUnknown
+  | .notFn v => return .notFn (← f v)
+  | .argNotPre v p => return .argNotPre (← f v) (← g p)
+  | .argNoPre v ps => return .argNoPre (← f v) (← ps.mapM g)
+  | .groupRejected fs => pure (.groupRejected fs)
+  | .letrecRejected x r => return .letrecRejected x (← g r)
+  | .notBool v => return .notBool (← f v)
+  | .condNotBool v => return .condNotBool (← f v)
+  | .assertFails => pure .assertFails
+  | .notMatchList v => return .notMatchList (← f v)
+  | .notRef v => return .notRef (← f v)
+  | .lenNotInt v => return .lenNotInt (← f v)
+  | .lenNegative v => return .lenNegative (← f v)
+  | .lenNotInHint s v h => return .lenNotInHint s (← f v) (← g h)
+  | .writeNotInHint s v h => return .writeNotInHint s (← f v) (← g h)
+  | .notArray v => return .notArray (← f v)
+  | .outOfBounds v n => return .outOfBounds (← f v) (← g n)
+  | .notList v => return .notList (← f v)
+  | .notExn v => return .notExn (← f v)
+  | .notCtor v => return .notCtor (← f v)
+  | .notRecord i v => return .notRecord i (← f v)
+  | .uncaught r => return .uncaught (← g r)
+
+/-- The check of `r`, without its values. -/
+def Reason.shape (r : Reason V F) : Reason Unit Unit :=
+  Id.run (r.mapM (fun _ => pure ()) (fun _ => pure ()))
+
+/-- The values of `r`, in order. -/
+def Reason.vals (r : Reason V F) : List V × List F :=
+  ((r.mapM (m := StateM (List V × List F))
+    (fun v => modify fun (vs, fs) => (vs ++ [v], fs))
+    (fun x => modify fun (vs, fs) => (vs, fs ++ [x]))).run ([], [])).2
+
+/-- `r` with each value joined (`f`, `g`) with the value at the same place in `s`, which has
+    the same check (`shape`). -/
+def Reason.join (f : V → V → V) (g : F → F → F) (r s : Reason V F) : Reason V F :=
+  let joinV (v : V) : StateM (List V × List F) V := do
+    match (← get) with
+    | (w :: ws, fs) => set (ws, fs); pure (f v w)
+    | _ => pure v
+  let joinF (x : F) : StateM (List V × List F) F := do
+    match (← get) with
+    | (vs, y :: ys) => set (vs, ys); pure (g x y)
+    | _ => pure x
+  (r.mapM joinV joinF).run' s.vals
+
 /-- The text of `r`. `place` and `code` print a span and its text. -/
 def Reason.text (place code : Span → String) : Reason (AVal A) (Flat A) → String
   | .unbound x => s!"`{x}` may be unbound"

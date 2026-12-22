@@ -25,10 +25,7 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 [exit 1]
 
 $ diva c analyze --entry f assert_unreachable.c
-assert_unreachable.c:5:3-8: `assert` may fail
-    5 |   assert(x > 0);
-      |   ^^^^^^
-assert_unreachable.c:5:3-8: `assert` may fail (in the call `f(0)`)
+assert_unreachable.c:5:3-8: `assert` may fail (with `--entry f`, and in the call `f(0)`)
     5 |   assert(x > 0);
       |   ^^^^^^
 [exit 1]

@@ -88,7 +88,10 @@ def trimEnd (src : String) (start stop : Nat) : Nat := Id.run do
     can't be confused with a span of the file. -/
 def Span.prelude : Span := ⟨1, 0⟩
 
-/-- `s` is the span of code that isn't in the file (`Span.prelude`). -/
+/-- The span of the calls that `--entry` adds (`withEntries`): not in the file either. -/
+def Span.entry : Span := ⟨2, 0⟩
+
+/-- `s` is the span of code that isn't in the file (`Span.prelude`, `Span.entry`). -/
 def Span.inPrelude (s : Span) : Bool := s.stop < s.start
 
 /-- The text of `src` in the span `s`, on one line: each run of spaces and newlines

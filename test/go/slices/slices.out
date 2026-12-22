@@ -16,22 +16,16 @@ slices.go:11:7-18: `append(s, i)`: the function called may fail (in the call `pu
 slices.go:10:2-12:2: `for i := 1; i <= n; i++ { s = append(s, i) }`: the function called may fail (in the call `push(e, 4)`)
    10 | 	for i := 1; i <= n; i++ {
       | 	^^^^^^^^^^^^^^^^^^^^^^^^^
-slices.go:19:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775827]) (in the call `sum(u)`)
+slices.go:19:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775827]) (in the calls `sum(u)`, `sum(e)`)
    19 | 		t += v
       | 		^^^^^^
-slices.go:18:2-20:2: `for _, v := range s { t += v }`: the function called may fail (in the call `sum(u)`)
+slices.go:18:2-20:2: `for _, v := range s { t += v }`: the function called may fail (in the calls `sum(u)`, `sum(e)`)
    18 | 	for _, v := range s {
       | 	^^^^^^^^^^^^^^^^^^^^^
 slices.go:37:10-38: `a[1] + a[3] + len(t) + sum(u)`: may overflow 64-bit integers (result: [3, 9223372036854775850])
    37 | 	os.Exit(a[1] + a[3] + len(t) + sum(u) + sum(e) + cap(s) + x[0] + x[2] + y[0] + len(y) + cap(y) + w[:3][2])
       | 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 slices.go:18:2-20:2: `for _, v := range s { t += v }`: the index ([0, +∞]) may be out of bounds (length: [0, +∞]) (in the call `sum(e)`)
-   18 | 	for _, v := range s {
-      | 	^^^^^^^^^^^^^^^^^^^^^
-slices.go:19:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775811]) (in the call `sum(e)`)
-   19 | 		t += v
-      | 		^^^^^^
-slices.go:18:2-20:2: `for _, v := range s { t += v }`: the function called may fail (in the call `sum(e)`)
    18 | 	for _, v := range s {
       | 	^^^^^^^^^^^^^^^^^^^^^
 slices.go:37:10-47: `a[1] + a[3] + len(t) + sum(u) + sum(e)`: may overflow 64-bit integers (result: [3, 18446744073709551614])

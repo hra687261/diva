@@ -7,16 +7,10 @@ $ diva go print arrays.go
 [exit 0]
 
 $ diva go analyze arrays.go
-arrays.go:10:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775810]) (in the call `sum(s)`)
+arrays.go:10:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775814]) (in the calls `sum(s)`, `sum(m)`)
    10 | 		t += v
       | 		^^^^^^
-arrays.go:9:2-11:2: `for _, v := range s { t += v }`: the function called may fail (in the call `sum(s)`)
-    9 | 	for _, v := range s {
-      | 	^^^^^^^^^^^^^^^^^^^^^
-arrays.go:10:3-8: `t += v`: may overflow 64-bit integers (result: [0, 9223372036854775814]) (in the call `sum(m)`)
-   10 | 		t += v
-      | 		^^^^^^
-arrays.go:9:2-11:2: `for _, v := range s { t += v }`: the function called may fail (in the call `sum(m)`)
+arrays.go:9:2-11:2: `for _, v := range s { t += v }`: the function called may fail (in the calls `sum(s)`, `sum(m)`)
     9 | 	for _, v := range s {
       | 	^^^^^^^^^^^^^^^^^^^^^
 arrays.go:34:10-24: `sum(s) + sum(m)`: may overflow 64-bit integers (result: [0, 18446744073709551614])
