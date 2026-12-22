@@ -15,10 +15,38 @@ namespace Diva
 
 open AbsInt
 
+/-- A step of `diva verify`, for its summary. -/
+inductive Step where
+  /-- The oracle wrote the code of the stubs `fs`. -/
+  | stubsWritten (fs : List String)
+  /-- The oracle wrote the contracts of `fs`. -/
+  | contractsWritten (fs : List String)
+  | invariantsWritten
+  /-- What `analyze` finds, or `none` if it can't analyze the program. -/
+  | analyzed (o : Option (Report.Outcome ItvUnion))
+  | contractsProved
+  | contractsNotProved
+
+/-- The names `fs`, as `` `f`, `g` ``. -/
+private def names (fs : List String) : String := ", ".intercalate (fs.map fun f => s!"`{f}`")
+
+/-- The line of `s` in the summary. -/
+def Step.text : Step → String
+  | .stubsWritten fs => s!"the oracle wrote the code of {names fs}, and Lean proved it"
+  | .contractsWritten fs => s!"the oracle wrote the contracts of {names fs}, and Lean proved them"
+  | .invariantsWritten => "the oracle wrote the loop invariants that Lean needed, and Lean proved them"
+  | .analyzed (some .safe) => "no runtime error is possible"
+  | .analyzed (some .unprovedSafe) => "no runtime error found, but not proved: see the message of `analyze` above"
+  | .analyzed _ => "the program may fail: see the messages of `analyze` above"
+  | .contractsProved => "Lean proved that the functions meet their contracts"
+  | .contractsNotProved => "Lean can't prove some contracts: see Lean's errors above"
+
 /-- A message of a command. -/
 inductive Note where
   /-- What `analyze` finds (`Report.report`). -/
   | analysis (sm : SourceMap) (o : Report.Outcome ItvUnion)
+  /-- The messages of `analyze` about calls that may break a `requires`. -/
+  | brokenRequires (sm : SourceMap) (ms : List (Report.Msg ItvUnion))
   | parseError (sm : SourceMap) (e : SrcError)
   | runtimeError (k : Err)
   | outOfFuel
@@ -51,10 +79,31 @@ inductive Note where
   | oracleWroteAll
   | noStub (l : Lang)
   | stubNoContract (f : String)
+  /-- The file `path` is written. -/
+  | wrote (path : String)
+  | certChecked
+  | optChecked
+  | equivChecked (fn : String)
+  | equivNeedsFn
+  | portNeedsFn
+  | needsOracle (cmd : String)
+  | oracleTimeout (cmd : String) (seconds : Nat)
+  | oracleExit (cmd : String) (code : UInt32)
+  /-- A log line: the oracle `cmd` gets its question `n`. -/
+  | askingOracle (cmd : String) (n : Nat)
+  /-- A log line: Lean checks the file `path`. -/
+  | runningLean (path : String)
+  /-- A log line: Lean rejects the proof, and each clause is checked. -/
+  | checkingClauses
+  | cantReadRust (msg : String)
+  | severalFiles
+  | verifyNeedsFile
+  | summary (steps : List Step)
 
 /-- The lines of `n`. This is the only place where a note becomes text. -/
 def Note.lines : Note → List String
   | .analysis sm o => o.lines sm.format sm.code sm.excerpt
+  | .brokenRequires sm ms => Report.lines sm.format sm.code sm.excerpt ms
   | .parseError sm e => sm.errorLines e
   | .runtimeError k => [s!"runtime error: {ppErr k}"]
   | .outOfFuel => ["out of fuel"]
@@ -88,6 +137,25 @@ def Note.lines : Note → List String
   | .noStub l =>
     [s!"no function to write: write a function whose body is `{SynthOracle.stubBody l}`, with a contract"]
   | .stubNoContract f => [s!"the stub `{f}` has no contract"]
+  | .wrote path => [s!"wrote {path}"]
+  | .certChecked => ["certificate checked by Lean: the program never fails"]
+  | .optChecked => ["certificate checked by Lean: the optimised program is equivalent to the program"]
+  | .equivChecked fn => [s!"checked by Lean: `{fn}` gives the same results in both programs"]
+  | .equivNeedsFn => ["`equiv` needs the function to compare: `--fn f`"]
+  | .portNeedsFn => ["`port` needs the function to port: `--fn f`"]
+  | .needsOracle cmd => [s!"`{cmd}` needs `--oracle CMD`"]
+  | .oracleTimeout cmd seconds => [s!"the oracle `{cmd}` didn't answer within {seconds} seconds"]
+  | .oracleExit cmd code => [s!"the oracle `{cmd}` exited with code {code}"]
+  | .askingOracle cmd n => [s!"asking the oracle `{cmd}` (question {n})"]
+  | .runningLean path => [s!"running Lean on {path}"]
+  | .checkingClauses => ["the proof failed: checking each clause"]
+  | .cantReadRust msg => [s!"DIVA can't read the Rust file: {msg}"]
+  | .severalFiles => ["a program of several files is written over its files: `-o` only takes `-`"]
+  | .verifyNeedsFile => ["`diva verify --oracle` writes the program: give a file, or `-o FILE`"]
+  | .summary steps => ["", "summary:"] ++ steps.map fun s => s!"  {s.text}"
+
+/-- The text of `n`, on one string. -/
+def Note.text (n : Note) : String := "\n".intercalate n.lines
 
 /-- A line of what a command prints: a note, or data (a program, a Lean file, a hint, a
     value), which is already text. -/

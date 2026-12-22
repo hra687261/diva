@@ -114,18 +114,28 @@ def readEntries (read : Reader) (sm : SourceMap)
     | .ok (le, σ) => .ok (le, σ, p.joins)
     | .error msg => .error { err := [Note.entries msg], code := 1 }
 
-/-- `diva analyze`: print where the program `sm` may fail (`Report.report`). Exit code 0 if
-    it can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and the
-    message then says so. The functions of `entries` are analyzed for all arguments of
-    their types (`readEntries`). With a fuel, calls on literals are run (`Inline.expand`). -/
+/-- What the analysis finds in the program `sm` (`Report.report`), or the error that stops
+    it. The functions of `entries` are analyzed for all arguments of their types
+    (`readEntries`). With a fuel, calls on literals are run (`Inline.expand`). -/
+def outcome (sm : SourceMap)
+    (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
+    (fuel : Option Nat := none) : Except Result (Report.Outcome ItvUnion) :=
+  match readEntries read sm types entries with
+  | .error r => .error r
+  | .ok (⟨e, l⟩, σ, joins) => .ok (Report.report σ e (l := l) (fuel := fuel) (joins := joins))
+
+/-- The result of `analyze` for the outcome `o`. Exit code 0 if the program can't fail, 1
+    otherwise. Code 0 may come from the unproved `mayFailExt`, and the message then says so. -/
+def analyzed (sm : SourceMap) (o : Report.Outcome ItvUnion) : Result :=
+  { out := [Note.analysis sm o], code := if o.fails then 1 else 0 }
+
+/-- `diva analyze`: print where the program `sm` may fail (`outcome`). -/
 def analyze (sm : SourceMap)
     (read : Reader := parseItemsLoc) (types : List TypeHint := []) (entries : List String := [])
     (fuel : Option Nat := none) : Result :=
-  match readEntries read sm types entries with
+  match outcome sm read types entries fuel with
   | .error r => r
-  | .ok (⟨e, l⟩, σ, joins) =>
-    let o := Report.report σ e (l := l) (fuel := fuel) (joins := joins)
-    { out := [Note.analysis sm o], code := if o.fails then 1 else 0 }
+  | .ok o => analyzed sm o
 
 /-- The item has a loop without an invariant: a function of `info.loops` that
     has no entry in `info.invariants`. -/
@@ -156,12 +166,10 @@ def loopNotes (src : String) (read : Reader := parseItemsLoc) : List Note :=
     of the top-level expressions fail. -/
 def brokenRequires (sm : SourceMap)
     (read : Reader := parseItemsLoc) (types : List TypeHint := [])
-    (fuel : Option Nat := none) : List String :=
+    (fuel : Option Nat := none) : List Note :=
   match readEntries read sm types [] with
   | .error _ => []
-  | .ok (⟨e, l⟩, σ, joins) =>
-    Report.brokenRequires σ e (l := l) (place := sm.format) (code := sm.code)
-      (excerpt := sm.excerpt) (fuel := fuel) (joins := joins)
+  | .ok (⟨e, l⟩, σ, joins) => [.brokenRequires sm (Report.brokenRequires σ e (l := l) (fuel := fuel) (joins := joins))]
 
 /-- `diva analyze --oracle`: parse the program `sm`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
@@ -339,7 +347,7 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     (lang : Lang := .diva)
     (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
       fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
-    (save : SourceMap → m (List String) := fun sm => pure ["", sm.text]) : m Result := do
+    (save : SourceMap → m (List Line) := fun sm => pure [.data "", .data sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e
   | .ok located =>
@@ -353,7 +361,7 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then [Line.note .oracleWroteAll] else []
-      let out := r.log.map Line.data ++ warning ++ (← save prog).map Line.data
+      let out := r.log.map Line.data ++ warning ++ (← save prog)
       if r.complete then return { out } else return { out, err := [Line.data r.errors], code := 1 }
     | none =>
       if r.complete then return { out := r.log.map Line.data }
@@ -369,7 +377,7 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     (lang : Lang := .diva)
     (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
       fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
-    (save : SourceMap → m (List String) := fun sm => pure ["", sm.text]) : m Result := do
+    (save : SourceMap → m (List Line) := fun sm => pure [.data "", .data sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e
   | .ok located =>
@@ -381,7 +389,7 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
       return { err := [Note.stubNoContract f], code := 1 }
     let r ← SynthOracle.consult lang oracle lean reread sm located rounds
     match r.program with
-    | some prog => return { out := r.log.map Line.data ++ (← save prog).map Line.data }
+    | some prog => return { out := r.log.map Line.data ++ (← save prog) }
     | none => return { out := r.log.map Line.data, err := [Line.data r.errors], code := 1 }
 
 end Diva.Commands

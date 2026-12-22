@@ -567,11 +567,8 @@ def report (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (l : Loc := default)
     `diva prove` prints them when Lean rejects its proofs: such a call makes the proof
     of the top-level expressions fail. -/
 def brokenRequires (σ : AEnv A) (e : Expr) (l : Loc := default)
-    (place : Span → String := fun _ => "") (code : Span → String := fun _ => "")
-    (fuel : Option Nat := none) (joins : List Var := [])
-    (excerpt : Span → List String := fun _ => []) : List String :=
+    (fuel : Option Nat := none) (joins : List Var := []) : List (Msg A) :=
   let (⟨e', l'⟩, HS, μ) := unprovedHints σ e [] l fuel
-  let ds := (diagnose HS μ joins σ e' l').filter (·.kind == .requires)
-  lines place code excerpt ds
+  (diagnose HS μ joins σ e' l').filter (·.kind == .requires)
 
 end Diva.Report

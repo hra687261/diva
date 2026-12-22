@@ -14,16 +14,28 @@ open Diva Diva.Load Cli
 /-- Print `msg` on the standard error as `[diva] msg`, unless the flag `--quiet` is given.
     These lines say what `diva` is doing, so that the standard output stays the
     result alone. -/
-def log (p : Parsed) (msg : String) : IO Unit :=
-  unless p.hasFlag "quiet" do IO.eprintln s!"[diva] {msg}"
+def log (p : Parsed) (n : Note) : IO Unit :=
+  unless p.hasFlag "quiet" do IO.eprintln s!"[diva] {n.text}"
+
+/-- Print the lines of `n`. -/
+def say (n : Note) : IO Unit := do
+  for l in n.lines do IO.println l
+
+/-- Stop with the error `n`. `main` prints it as `error: ...`. -/
+def fail (n : Note) : IO α :=
+  throw (IO.userError n.text)
+
+/-- Print the result `r` of a command. -/
+def printResult (r : Commands.Result) : IO Unit := do
+  for l in Commands.text r.out do IO.println l
+  (← IO.getStdout).flush
+  for l in Commands.text r.err do IO.eprintln l
 
 /-- Runs `cmd`, which may do IO, on the file given as argument, and prints its
     result. -/
 def runWith' (l : Lang) (cmd : SourceMap → IO Commands.Result) (p : Parsed) : IO UInt32 := do
   let r ← cmd (← readProgram l p)
-  for l in Commands.text r.out do IO.println l
-  (← IO.getStdout).flush
-  for l in Commands.text r.err do IO.eprintln l
+  printResult r
   return r.code
 
 /-- The value of the flag `--fuel`: how deep a run may go, for `run`, and for the calls on
@@ -39,7 +51,7 @@ def runWith (l : Lang) (cmd : SourceMap → Commands.Result) : Parsed → IO UIn
 def runRun (l : Lang) (p : Parsed) : IO UInt32 := do
   if let .rust := l then
     if (← rustCrate p).library then
-      IO.eprintln Lang.rust.nothingToRun
+      printResult { err := [Note.nothingToRun .rust] }
       return 1
   runWith l (Commands.run (l := l) (fuel := fuel p) (read := ← reader l p)) p
 
@@ -65,10 +77,10 @@ def askCommand (cmd : String) (timeout : Option Nat) (question : String) : IO St
   let some answer ← waitFor reader timeout | do
     -- `child.kill` stops only `sh`, so the whole group is stopped with `kill`
     discard <| IO.Process.output { cmd := "kill", args := #["-KILL", "--", s!"-{child.pid}"] }
-    throw (IO.userError s!"the oracle `{cmd}` didn't answer within {timeout.getD 0} seconds")
+    fail (.oracleTimeout cmd (timeout.getD 0))
   let answer ← IO.ofExcept answer
   let code ← child.wait
-  if code != 0 then throw (IO.userError s!"the oracle `{cmd}` exited with code {code}")
+  if code != 0 then fail (.oracleExit cmd code)
   return answer
 
 /-- The value of the flag `--rounds`: how many times to ask the oracle (3 by default). -/
@@ -82,7 +94,7 @@ def oracleOf (p : Parsed) (cmd : String) : IO (String → IO String) := do
   let asked ← IO.mkRef 0
   return fun question => do
     asked.modify (· + 1)
-    log p s!"asking the oracle `{cmd}` (question {← asked.get})"
+    log p (.askingOracle cmd (← asked.get))
     askCommand cmd ((p.flag? "timeout").map (·.as! Nat)) question
 
 /-- `diva analyze`. With `--oracle CMD`, the shell command `CMD` (an LLM, for example)
@@ -138,7 +150,7 @@ def initSearchPath : IO Unit := do
     the file, and its theorems use only the standard axioms, the result is `none`.
     Otherwise it is `some errors`, where `errors` is what is wrong, in Lean's format. -/
 def runLean (p : Parsed) (output : String) : IO (Option String) := do
-  log p s!"running Lean on {output}"
+  log p (.runningLean output)
   initSearchPath
   CheckFile.run output (← IO.FS.readFile output)
 
@@ -153,23 +165,24 @@ def proofEnv : IO Lean.Environment := do
 /-- The parts of the contracts that Lean can't prove, when it rejects the file of `prove`
     with `errors` (`Commands.clauseFile`, checked without writing it). -/
 def clauseNotes (p : Parsed) (read : Reader) (sm : SourceMap) (errors : String) :
-    IO (List String) := do
+    IO (List Note) := do
   let some o := Commands.clauseFile sm.text errors
     (infer := p.hasFlag "infer") (read := read) | return []
-  log p "the proof failed: checking each clause"
+  log p .checkingClauses
   initSearchPath
   match ← CheckFile.run "checks.lean" o.text with
   | none => return []
-  | some errs => return (Commands.clauseMessages sm o errs).flatMap (·.lines)
+  | some errs => return Commands.clauseMessages sm o errs
 
 /-- Write the Lean file that `cmd` gives for the program to `outFile`. With `--check`,
     also run Lean on that file, so Lean's errors give positions in it, and print the
-    message `ok` if Lean accepts it (`runLean`). If Lean rejects it, `explain` gives
-    lines printed before Lean's errors, from the source of the program, and so does
+    note `ok` if Lean accepts it (`runLean`). If Lean rejects it, `explain` gives
+    notes printed before Lean's errors, from the source of the program, and so does
     `diagnose`, from the source and Lean's errors. -/
-def writeAndCheck (l : Lang) (cmd : SourceMap → Commands.Result) (stdin ok : String) (p : Parsed)
-    (explain : SourceMap → List String := fun _ => [])
-    (diagnose : SourceMap → String → IO (List String) := fun _ _ => pure []) :
+def writeAndCheck (l : Lang) (cmd : SourceMap → Commands.Result) (stdin : String) (ok : Note)
+    (p : Parsed)
+    (explain : SourceMap → List Note := fun _ => [])
+    (diagnose : SourceMap → String → IO (List Note) := fun _ _ => pure []) :
     IO UInt32 := do
   let output ← outFile l p stdin
   let sm ← readProgram l p
@@ -177,15 +190,15 @@ def writeAndCheck (l : Lang) (cmd : SourceMap → Commands.Result) (stdin ok : S
   for l in Commands.text r.err do IO.eprintln l
   if r.code != 0 then return r.code
   IO.FS.writeFile output ("\n".intercalate (Commands.text r.out))
-  IO.println s!"wrote {output}"
+  say (.wrote output)
   if !p.hasFlag "check" then return 0
   match ← runLean p output with
   | none =>
-    IO.println ok
+    say ok
     return 0
   | some errors =>
-    for l in explain sm do IO.println l
-    for l in ← diagnose sm errors do IO.println l
+    for n in explain sm do say n
+    for n in ← diagnose sm errors do say n
     IO.print errors
     return 1
 
@@ -193,7 +206,7 @@ def writeAndCheck (l : Lang) (cmd : SourceMap → Commands.Result) (stdin ok : S
     fails. -/
 def runCert (l : Lang) (p : Parsed) : IO UInt32 := do
   writeAndCheck l (Commands.cert (fuel := some (fuel p)) (read := ← reader l p)) "cert.lean"
-    "certificate checked by Lean: the program never fails" p
+    .certChecked p
 
 /-- `diva opt`: print the optimised program. With `--cert`, write the certificate of the
     optimisation instead, a Lean file stating that the two programs are equivalent. -/
@@ -201,7 +214,7 @@ def runOpt (l : Lang) (p : Parsed) : IO UInt32 := do
   let infer := p.hasFlag "infer"
   if p.hasFlag "cert" then
     writeAndCheck l (Commands.optCert (infer := infer) (read := ← reader l p)) "opt.lean"
-      "certificate checked by Lean: the optimised program is equivalent to the program" p
+      .optChecked p
   else runWith l (Commands.opt (infer := infer) (read := ← reader l p)) p
 
 /-- `diva prove`: write a Lean file stating that the functions meet their contracts.
@@ -213,12 +226,11 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
   | none => do
     let (read, types) ← fileReader l p
     writeAndCheck l (Commands.prove l (infer := p.hasFlag "infer") (read := read))
-      "prove.lean"
-      "checked by Lean: the functions meet their contracts, and the top-level expressions don't fail" p
+      "prove.lean" .proved p
       (explain := fun sm =>
         Commands.brokenRequires sm (fuel := some (fuel p)) (read := read)
           (types := types) ++
-        (Commands.loopNotes sm.text (read := read)).flatMap (·.lines))
+        Commands.loopNotes sm.text (read := read))
       (diagnose := clauseNotes p read)
   | some cmd => do
     let output ← outFile l p "prove.lean"
@@ -234,7 +246,7 @@ def runProve (l : Lang) (p : Parsed) : IO UInt32 :=
     results in the two programs. With `--check`, also run Lean on it. -/
 def runEquiv (p : Parsed) : IO UInt32 := do
   let some fn := (p.flag? "fn").map (·.as! String)
-    | do IO.eprintln "error: `equiv` needs the function to compare: `--fn f`"; return 1
+    | fail .equivNeedsFn
   let (l, smA, readA) ← fileProgram p (p.positionalArg! "first" |>.as! String)
   let (_, smB, readB) ← fileProgram p (p.positionalArg! "second" |>.as! String)
   let inv := (p.flag? "invariant").map (·.as! String)
@@ -245,14 +257,14 @@ def runEquiv (p : Parsed) : IO UInt32 := do
       return r.code
   let output := ((p.flag? "output").map (·.as! String)).getD "equiv.lean"
   IO.FS.writeFile output o.text
-  IO.println s!"wrote {output}"
+  say (.wrote output)
   if !p.hasFlag "check" then return 0
   match ← runLean p output with
   | none =>
-    IO.println s!"checked by Lean: `{fn}` gives the same results in both programs"
+    say (.equivChecked fn)
     return 0
   | some errors =>
-    for line in (Commands.equivNotes fn o prod errors).flatMap (·.lines) do IO.println line
+    for n in Commands.equivNotes fn o prod errors do say n
     IO.print errors
     return 1
 
@@ -271,9 +283,9 @@ def leanChecker (p : Parsed) : IO (String → IO (Option String)) := do
     program first. Only an answer that Lean accepts is written, to `-o`. -/
 def runPort (p : Parsed) : IO UInt32 := do
   let some fn := (p.flag? "fn").map (·.as! String)
-    | do IO.eprintln "error: `port` needs the function to port: `--fn f`"; return 1
+    | fail .portNeedsFn
   let some cmd := (p.flag? "oracle").map (·.as! String)
-    | do IO.eprintln "error: `port` needs `--oracle CMD`"; return 1
+    | fail (.needsOracle "port")
   let (l, smA, readA) ← fileProgram p (p.positionalArg! "file" |>.as! String)
   let output := ((p.flag? "output").map (·.as! String)).getD s!"{fn}.rs"
   -- each answer goes to a temporary folder, with the Lean file of `equiv`
@@ -283,7 +295,7 @@ def runPort (p : Parsed) : IO UInt32 := do
   let check (text : String) : IO (Option (List String × String)) := do
     IO.FS.writeFile rsPath text
     match ← rustReader [rsPath] (p.hasFlag "conversion-check") with
-    | .error msg => return some ([s!"DIVA can't read the Rust file: {msg.trimAscii}"], "")
+    | .error msg => return some ((Note.cantReadRust msg.trimAscii.toString).lines, "")
     | .ok (readB, _) =>
       match Commands.equivFile fn (smA, readA) (.ofFile rsPath text, readB) l with
       | .error r => return some (Commands.text r.err, "")
@@ -298,8 +310,8 @@ def runPort (p : Parsed) : IO UInt32 := do
   match r.rust with
   | some text =>
     IO.FS.writeFile output text
-    IO.println s!"wrote {output}"
-    IO.println s!"checked by Lean: `{fn}` gives the same results in both programs"
+    say (.wrote output)
+    say (.equivChecked fn)
     return 0
   | none =>
     IO.eprintln r.errors
@@ -316,34 +328,34 @@ def writeFile (target text : String) : IO Unit := do
     can't say which file to write. `-o -` prints the files. -/
 def checkOutput (l : Lang) (p : Parsed) : IO Unit := do
   if (← paths l p).length > 1 && ((p.flag? "output").map (·.as! String)).any (· != "-") then
-    throw (IO.userError "a program of several files is written over its files: `-o` only takes `-`")
+    fail .severalFiles
   else pure ()
 
 /-- For `spec` and `synth`: write the accepted program to `-o`, or over the input file.
     Print it if the target is `-`. A program of several files is written over its files,
     but only the files that changed. With `-o -`, each file is printed after its name. -/
-def saveProgram (l : Lang) (p : Parsed) (prog : SourceMap) : IO (List String) := do
+def saveProgram (l : Lang) (p : Parsed) (prog : SourceMap) : IO (List Line) := do
   match ← paths l p with
   | [path] =>
     let target := match p.flag? "output" with
       | some f => f.as! String
       | none => path
-    if target == "-" then return ["", prog.text]
+    if target == "-" then return [.data "", .data prog.text]
     writeFile target prog.text
-    return ["", s!"wrote {target}"]
+    return [.data "", .note (.wrote target)]
   | ps =>
-    if ((p.flag? "output").map (·.as! String)) == some "-" then return ["", prog.markdown]
-    let mut out := #[""]
+    if ((p.flag? "output").map (·.as! String)) == some "-" then return [.data "", .data prog.markdown]
+    let mut out := #[Line.data ""]
     for (path, (_, text)) in ps.zip prog.split do
       if withNewline (← IO.FS.readFile path) != text then
         writeFile path text
-        out := out.push s!"wrote {path}"
+        out := out.push (.note (.wrote path))
     return out.toList
 
 /-- `diva spec --oracle CMD`: `CMD` writes the missing contracts. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
-  let some cmd := p.flag? "oracle" | throw (IO.userError "`diva spec` needs `--oracle CMD`")
+  let some cmd := p.flag? "oracle" | fail (.needsOracle "diva spec")
   checkOutput l p
   runWith' l (Commands.specOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
     (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram l p)) p
@@ -351,16 +363,10 @@ def runSpec (l : Lang) (p : Parsed) : IO UInt32 := do
 /-- `diva synth --oracle CMD`: `CMD` writes the bodies of the stubs. Lean checks them
     (`leanChecker`), and the program is saved (`saveProgram`). -/
 def runSynth (l : Lang) (p : Parsed) : IO UInt32 := do
-  let some cmd := p.flag? "oracle" | throw (IO.userError "`diva synth` needs `--oracle CMD`")
+  let some cmd := p.flag? "oracle" | fail (.needsOracle "diva synth")
   checkOutput l p
   runWith' l (Commands.synthOracle (← oracleOf p (cmd.as! String)) (← leanChecker p) (rounds p)
     (read := ← reader l p) (lang := l) (reread := readText l p) (save := saveProgram l p)) p
-
-/-- Print the result `r` of a command. -/
-def printResult (r : Commands.Result) : IO Unit := do
-  for l in Commands.text r.out do IO.println l
-  (← IO.getStdout).flush
-  for l in Commands.text r.err do IO.eprintln l
 
 /-- `diva verify`: run the commands that apply to the file, then print a summary.
     1. With `--oracle CMD`: `synth` writes the code of the stubs, then `spec` writes the
@@ -371,12 +377,12 @@ def printResult (r : Commands.Result) : IO Unit := do
 def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
   let path := (← paths l p).headD "-"
   let mut file := path
-  let mut summary : Array String := #[]
+  let mut summary : Array Step := #[]
   if let some cmd := p.flag? "oracle" then
     checkOutput l p
     let target := ((p.flag? "output").map (·.as! String)).getD path
     if target == "-" then
-      throw (IO.userError "`diva verify --oracle` writes the program: give a file, or `-o FILE`")
+      fail .verifyNeedsFile
     let oracle ← oracleOf p (cmd.as! String)
     let lean ← leanChecker p
     -- 1. `synth`, if there are stubs
@@ -387,7 +393,7 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
         (lang := l) (reread := readText l p) (save := saveProgram l p)
       printResult r
       if r.code != 0 then return r.code
-      summary := summary.push s!"the oracle wrote the code of {names stubs}, and Lean proved it"
+      summary := summary.push (.stubsWritten stubs)
       file := target
     -- 1. `spec`, if a function with a contract calls a function without one, or if a
     -- loop may need an invariant
@@ -401,22 +407,22 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       printResult r
       if r.code != 0 then return r.code
       if !need.isEmpty then
-        summary := summary.push s!"the oracle wrote the contracts of {names need}, and Lean proved them"
+        summary := summary.push (.contractsWritten need)
       -- `spec` gives no file if Lean needs no loop invariant
-      if (Commands.text r.out).any (·.startsWith "wrote ") then
+      if r.out.any (fun | .note (.wrote _) => true | _ => false) then
         if need.isEmpty then
-          summary := summary.push "the oracle wrote the loop invariants that Lean needed, and Lean proved them"
+          summary := summary.push .invariantsWritten
         file := target
   -- 2. `analyze`
   let (sm, read, types) ← program l p file
-  let r := Commands.analyze sm (read := read) (types := types)
+  let o := Commands.outcome sm (read := read) (types := types)
     (entries := ← entries l p) (fuel := some (fuel p))
+  let r := match o with
+    | .ok o => Commands.analyzed sm o
+    | .error r => r
   printResult r
   let mut ok := r.code == 0
-  -- `analyze` says whether the absence of runtime errors is proved
-  summary := summary.push (if !ok then "the program may fail: see the messages of `analyze` above"
-    else if Commands.text r.out == ["no runtime error is possible"] then "no runtime error is possible"
-    else "no runtime error found, but not proved: see the message of `analyze` above")
+  summary := summary.push (.analyzed o.toOption)
   -- 3. `prove`, if a function has a contract
   if !ContractOracle.noContract ((read.items sm.text).toOption.getD []) then
     let r := Commands.prove l sm (read := read)
@@ -425,22 +431,18 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
       printResult r
       return r.code
     match ← (← leanChecker p) ("\n".intercalate (Commands.text r.out)) with
-    | none => summary := summary.push "Lean proved that the functions meet their contracts"
+    | none => summary := summary.push .contractsProved
     | some errors =>
-      for l in Commands.brokenRequires sm (read := read) (types := types)
-          (fuel := some (fuel p)) ++ (Commands.loopNotes sm.text (read := read)).flatMap (·.lines) do
-        IO.println l
-      for l in ← clauseNotes p read sm errors do IO.println l
+      for n in Commands.brokenRequires sm (read := read) (types := types)
+          (fuel := some (fuel p)) ++ Commands.loopNotes sm.text (read := read) do
+        say n
+      for n in ← clauseNotes p read sm errors do say n
       IO.print errors
       ok := false
-      summary := summary.push "Lean can't prove some contracts: see Lean's errors above"
-  IO.println ""
-  IO.println "summary:"
-  for l in summary do IO.println s!"  {l}"
+      summary := summary.push .contractsNotProved
+  say (.summary summary.toList)
   return if ok then 0 else 1
 where
-  /-- The names `fs`, as `` `f`, `g` ``. -/
-  names (fs : List String) : String := ", ".intercalate (fs.map fun f => s!"`{f}`")
   /-- The program, its reader and the types of its parameters. The program is the files
       given as arguments, or the file `file` that the oracle wrote (`-o`). -/
   program (l : Lang) (p : Parsed) (file : String) : IO (SourceMap × Reader × List TypeHint) := do
