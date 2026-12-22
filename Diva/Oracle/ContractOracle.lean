@@ -39,28 +39,39 @@ def names (fs : List String) : String := ", ".intercalate (fs.map (s!"`{·}`"))
 class HasMsg (α : Type) where
   msg : α → String
 
+/-- The functions that a question asks about. -/
+inductive Asked where
+  /-- The functions that need a contract. -/
+  | contract
+  /-- The functions whose loops need an invariant. -/
+  | invariants
+  /-- The stubs: the functions whose body is `assert false`. -/
+  | stub
+  deriving BEq
+
+/-- The text of `a`. -/
+def Asked.text : Asked → String
+  | .contract => "the functions that need a contract"
+  | .invariants => "the functions whose loops need an invariant"
+  | .stub => "the functions whose body is `assert false`"
+
 /-- Why an answer isn't in the format, or doesn't fit the program. -/
 inductive Error where
   | answer (e : Answer.Error)
-  | notWithoutContract (f : String)
-  | notFunction (f : String)
   /-- `f` has `loops` loops without an invariant, but the answer gives `texts` invariants. -/
   | invariantCount (f : String) (loops texts : Nat)
   | empty
-  | notNeeded (f : String)
-  | notLoopy (f : String)
+  /-- The answer is about `f`, which isn't one of the functions `what`. -/
+  | notAsked (f : String) (what : Asked)
   deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String
   | .answer e => e.msg
-  | .notWithoutContract f => s!"`{f}` isn't a function without a contract"
-  | .notFunction f => s!"`{f}` isn't a function"
   | .invariantCount f loops texts =>
     s!"`{f}` has {loops} loops without an invariant, but the answer gives {texts} invariants"
   | .empty => "the answer has no contract and no invariant"
-  | .notNeeded f => s!"`{f}` isn't one of the functions that need a contract"
-  | .notLoopy f => s!"`{f}` isn't one of the functions whose loops need an invariant"
+  | .notAsked f what => s!"`{f}` isn't one of {what.text}"
 
 instance : HasMsg Error := ⟨Error.msg⟩
 
@@ -252,16 +263,15 @@ def toSpecify (items : List Item) : List Var :=
   if noContract items then functions items else calledWithoutContract items
 
 /-- `cs` maps function names to new contracts. The edits insert each contract before
-    its function in C, Rust and Go, after it otherwise. Error if a name of `cs` isn't a function
-    without a contract. -/
+    its function in C, Rust and Go, after it otherwise. A name that isn't a function
+    without a contract gets no edit: `consult` rejects it before (`Error.notAsked`). -/
 def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
-    (cs : List (String × String)) : Except Error (List Splice.Edit) :=
-  cs.mapM fun (f, text) =>
-    match items.find? fun (i, _) => !hasContract i && functions [i] == [f] with
-    | some (_, loc) => match l with
-      | .c | .rust | .go => pure (Splice.before loc.span.start text)
-      | _ => pure (Splice.after src loc.span.stop text)
-    | none => throw (.notWithoutContract f)
+    (cs : List (String × String)) : List Splice.Edit :=
+  cs.filterMap fun (f, text) =>
+    (items.find? fun (i, _) => !hasContract i && functions [i] == [f]).map fun (_, loc) =>
+      match l with
+      | .c | .rust | .go => Splice.before loc.span.start text
+      | _ => Splice.after src loc.span.stop text
 
 /-- The loops without invariant of the item `i`: the byte where each one starts, in the
     order of the file (`ItemInfo.bareLoops`). -/
@@ -270,12 +280,11 @@ def loopsWithoutInvariant (i : Src.Item) : List Nat :=
 
 /-- `invs` maps function names to the invariants of their loops without invariant, one per
     loop, in the order of the file. The edits insert each one at its place: the byte of
-    `ItemInfo.bareLoops`. -/
+    `ItemInfo.bareLoops`. A name that isn't a function gets no edit, as in `contractEdits`. -/
 def invariantEdits (src : String) (items : List (Src.Item × Loc))
     (invs : List (String × List String)) : Except Error (List Splice.Edit) := do
   let edits ← invs.mapM fun (f, texts) => do
-    let some (i, _) := items.find? fun (i, _) => functions [i] == [f]
-      | throw (.notFunction f)
+    let some (i, _) := items.find? fun (i, _) => functions [i] == [f] | pure []
     let starts := loopsWithoutInvariant i
     if texts.length != starts.length then
       throw (.invariantCount f starts.length texts.length)
@@ -598,7 +607,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     let cs := ps.filterMap fun (f, p) => p.contract.map (f.name, ·)
     let is := ps.filterMap fun (f, p) =>
       if p.invariants.isEmpty then none else some (f.name, p.invariants)
-    let edits := (← contractEdits l src.text located cs) ++ (← invariantEdits src.text located is)
+    let edits := contractEdits l src.text located cs ++ (← invariantEdits src.text located is)
     return Splice.applyTo src edits
   -- the accepted proposals, by function
   let mut accepted : List (Var × Proposal) := []
@@ -617,9 +626,9 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
       let is ← (Answer.lists "invariants" answer).mapError .answer
       if cs.isEmpty && is.isEmpty then throw .empty
       for (g, _) in cs do
-        unless pendingNeed.contains g do throw (.notNeeded g)
+        unless pendingNeed.contains g do throw (.notAsked g .contract)
       for (g, _) in is do
-        unless pendingLoops.any (·.1 == g) do throw (.notLoopy g)
+        unless pendingLoops.any (·.1 == g) do throw (.notAsked g .invariants)
       -- a function that needs a contract is proposed only with one
       return pending.filterMap fun f =>
         let p : Proposal := { contract := cs.lookup f.name, invariants := (is.lookup f.name).getD [] }

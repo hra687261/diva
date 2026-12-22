@@ -42,7 +42,7 @@ def lean (_ : String) : Id (Option String) := none
 #guard (Commands.synthOracle (fun _ => (src : Id String)) lean 1 src).out ==
   [.note (.synthEvent (.wrong 1 (.answer .notJson)))]
 #guard (Commands.synthOracle (fun _ => (answer [("f", "0")] : Id String)) lean 1 src).out ==
-  [.note (.synthEvent (.wrong 1 (.notStub "f")))]
+  [.note (.synthEvent (.wrong 1 (.notAsked "f" .stub)))]
 
 -- a stub with several parameters
 #guard (stubs (items "let max a b = assert false\n(*@ ensures result >= a *)")).map (·.1) == ["max"]

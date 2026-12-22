@@ -20,14 +20,14 @@ open ContractOracle
 /-- Why an answer isn't in the format, or doesn't fit the program. -/
 inductive Error where
   | answer (e : Answer.Error)
-  /-- The answer gives a body for `f`, which isn't a stub. -/
-  | notStub (f : String)
+  /-- The answer gives a body for `f`, which isn't one of the functions `what`. -/
+  | notAsked (f : String) (what : Asked)
   deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String
   | .answer e => e.msg
-  | .notStub f => s!"`{f}` isn't a function whose body is `assert false`"
+  | .notAsked f what => s!"`{f}` isn't one of {what.text}"
 
 instance : HasMsg Error := ⟨Error.msg⟩
 
@@ -76,7 +76,7 @@ def bodyEdits (src : String) (items : List (Src.Item × Loc)) (bs : List (String
     | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l)
     | some (.decl (.recAnd _ _ e) _ _, l) =>
       pure (Splice.replace src (bodyLoc e l).span text)
-    | _ => throw (.notStub f)
+    | _ => throw (.notAsked f .stub)
 
 /-- The answer `l` is right for the item `u` of the user: `l` is `u`, or, if `u` is a
     stub, `l` is a function of the same name and contract that isn't a stub. The positions

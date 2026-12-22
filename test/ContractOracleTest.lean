@@ -49,7 +49,7 @@ def proveAll (_ : String) : Id (Option String) := none
 -- a contract for a function that wasn't asked for is rejected
 #guard ((Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
     lean 1 src).out).take 1 ==
-  [.note (.specEvent (.wrong 1 (.notNeeded "c")))]
+  [.note (.specEvent (.wrong 1 (.notAsked "c" .contract)))]
 -- the contract of `a` is kept, though `b` gets none. The exit code is 1. The contract of
 -- `a` has no `ensures`: the summary says so.
 /-- The oracle answers only for `a`. -/
