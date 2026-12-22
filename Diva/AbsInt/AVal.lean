@@ -53,7 +53,7 @@ structure Flat (A : Type) where
   fields : Option (List (Flat A)) := none
   /-- The lengths of the lists it may be (`bot` if it may be none). -/
   len : A
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 /-- The fields of the records a `Flat` may be (`Flat.fields`): `some ws`, the field `i` is
     described by `ws[i]`. `none`: any fields. -/
@@ -605,7 +605,7 @@ structure Summary (A : Type) where
       With this analysis, `fails` says only whether the call may stop with an error that
       isn't an exception. The proofs don't use `raises`. -/
   raises : Flat A
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 /-- The closure `clos fs x b ρ` satisfies the summary `S`, when `S.rest` is empty. -/
 def Sat [NumDomain A] (S : Summary A) (s : Group) (x : Var) (b : Expr)
@@ -623,7 +623,7 @@ structure AVal (A : Type) extends Flat A where
   more : List (Summary A) := []
   elems : Option (Flat A) := none
   mayNil : Bool := true
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 namespace AVal
 

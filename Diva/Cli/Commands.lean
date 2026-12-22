@@ -46,14 +46,10 @@ structure Result where
   out : List Line := []
   err : List Line := []
   code : UInt32 := 0
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 /-- The text of the lines `ls`. -/
 def text (ls : List Line) : List String := ls.flatMap (·.lines)
-
-/-- Two results are equal if they print the same text. -/
-instance : BEq Result where
-  beq a b := text a.out == text b.out && text a.err == text b.err && a.code == b.code
 
 /-- The error `e` of a frontend on the program `sm`, with its file, line and column. -/
 def parseError (sm : SourceMap) (e : SrcError) : Result :=
@@ -88,7 +84,7 @@ def run (sm : SourceMap) (l : Lang := .diva)
     if nothingToRun items then { err := [Note.nothingToRun l], code := 1 }
     else withParse sm (read := read) fun e =>
       match eval fuel [] [] e with
-      | .ok v _ => { out := [toString v] }
+      | .ok v _ => { out := [.data (toString v)] }
       | .err k _ => { err := [Note.runtimeError k], code := 1 }
       | .outOfFuel => { err := [Note.outOfFuel], code := 1 }
 
@@ -97,7 +93,7 @@ def run (sm : SourceMap) (l : Lang := .diva)
 def print (sm : SourceMap)
     (read : Reader := parseItemsLoc) : Result :=
   withParse sm (read := read) fun e =>
-    { out := [toString e] }
+    { out := [.data (toString e)] }
 
 /-- The program that `read` reads in `sm`, with a call of each entry point of `entries`,
     and the values of the arguments of these calls (`withEntries`). The values come from
@@ -199,7 +195,7 @@ def opt (sm : SourceMap) (infer : Bool := false)
     let items := if infer then (SpecOfHints.inferContracts items).1 else items
     let e := Item.toExpr items
     let H := inferHints ([] : AEnv ItvUnion) e
-    { out := [toString (Opt.opt H (!mayFail H [] e) [] e)] }
+    { out := [.data (toString (Opt.opt H (!mayFail H [] e) [] e))] }
 
 /-- `diva opt --cert`: like `opt`, but print the certificate of the optimisation
     (`Cert.optCertificate`): a Lean file stating that the program and its optimised
@@ -211,7 +207,7 @@ def optCert (sm : SourceMap) (infer : Bool := false)
   | .ok items =>
     let items := if infer then (SpecOfHints.inferContracts items).1 else items
     let e := Item.toExpr items
-    { out := [Cert.optCertificate (inferHints ([] : AEnv ItvUnion) e) e] }
+    { out := [.data (Cert.optCertificate (inferHints ([] : AEnv ItvUnion) e) e)] }
 
 /-- `diva hints`: parse the program `sm`, infer its hints, and print them, one per
     line, as `name : values`. A hint gives the values that a function parameter can
@@ -238,7 +234,7 @@ def cert (sm : SourceMap)
   withParse sm (read := read) fun e =>
     let H := inferHints ([] : AEnv ItvUnion) e
     match Cert.certificate H e with
-    | some c => { out := [c] }
+    | some c => { out := [.data c] }
     | none =>
       let fails := Report.mayFailUnproved ([] : AEnv ItvUnion) e (fuel := fuel)
       { err := [Note.noCertificate fails], code := 1 }
@@ -263,7 +259,7 @@ def prove (l : Lang) (sm : SourceMap) (infer : Bool := false)
   | .error e => parseError sm e
   | .ok (items, inferred) =>
     match Prove.file items (inferred := inferred) (l := l) with
-    | .ok o => { out := [o.text] }
+    | .ok o => { out := [.data o.text] }
     | .error e => { err := [Note.proveError e], code := 1 }
 
 /-- The Lean file of `equiv`, or the error to print. -/

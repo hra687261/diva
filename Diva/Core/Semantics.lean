@@ -25,7 +25,7 @@ inductive Value where
   | ref  : Nat → Value  -- the address of a ref in the store
   | ctor : Var → Value → Value  -- `C v`: the constructor `C` applied to `v`
   | record : List Value → Value  -- the record of these fields
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, BEq
 
 /-- Variable environment. -/
 abbrev Env := List (Var × Value)
@@ -40,7 +40,7 @@ inductive Err where
   /-- A shift by a negative amount. -/
   | badShift
   | exn : Value → Err
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, BEq
 
 /-- The result of an evaluation: a value or a runtime error. -/
 inductive Outcome where

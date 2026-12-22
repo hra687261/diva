@@ -30,6 +30,7 @@ inductive Step where
   | analyzed (o : Option (Report.Outcome ItvUnion))
   | contractsProved
   | contractsNotProved
+  deriving BEq
 
 /-- The names `fs`, as `` `f`, `g` ``. -/
 private def names (fs : List String) : String := ", ".intercalate (fs.map fun f => s!"`{f}`")
@@ -106,6 +107,7 @@ inductive Note where
   | severalFiles
   | verifyNeedsFile
   | summary (steps : List Step)
+  deriving BEq
 
 /-- The lines of `n`. This is the only place where a note becomes text. -/
 def Note.lines : Note → List String
@@ -175,16 +177,13 @@ def Note.text (n : Note) : String := "\n".intercalate n.lines
 inductive Line where
   | note (n : Note)
   | data (s : String)
+  deriving BEq
 
 /-- The text of `l`. -/
 def Line.lines : Line → List String
   | .note n => n.lines
   | .data s => [s]
 
-instance : Coe String Line := ⟨.data⟩
 instance : Coe Note Line := ⟨.note⟩
-
-/-- Two lines are the same if they print the same. -/
-instance : BEq Line := ⟨fun a b => a.lines == b.lines⟩
 
 end Diva

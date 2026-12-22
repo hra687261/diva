@@ -116,6 +116,7 @@ def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (a : Var) :
 /-- Why `withEntries` fails: the program has no top-level function `name`. -/
 inductive Entries.Error where
   | noFunction (name : String)
+  deriving BEq
 
 /-- The text of `e`. -/
 def Entries.Error.msg : Entries.Error → String

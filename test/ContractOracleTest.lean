@@ -44,13 +44,12 @@ def proveAll (_ : String) : Id (Option String) := none
    "Lean proves the whole program.", "",
    "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\n(*@ ensures result = x *)\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x"]
 -- an answer that isn't only JSON is rejected
-#guard Commands.text (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
-  ["round 1: the answer of the oracle is wrong: the answer is not only JSON", "",
-   "No answer was accepted for `a`, `b`."]
+#guard (Commands.specOracle (fun _ => (src : Id String)) lean 1 src).out ==
+  [.note (.specEvent (.wrong 1 (.answer .notJson))), .note (.specEvent (.noneAccepted ["a", "b"]))]
 -- a contract for a function that wasn't asked for is rejected
-#guard (Commands.text (Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
+#guard ((Commands.specOracle (fun _ => (answer [("c", "(*@ ensures result = 0 *)")] : Id String))
     lean 1 src).out).take 1 ==
-  ["round 1: the answer of the oracle is wrong: `c` isn't one of the functions that need a contract"]
+  [.note (.specEvent (.wrong 1 (.notNeeded "c")))]
 -- the contract of `a` is kept, though `b` gets none. The exit code is 1. The contract of
 -- `a` has no `ensures`: the summary says so.
 /-- The oracle answers only for `a`. -/
@@ -77,8 +76,7 @@ def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
    "1 of 1 functions have a proved contract: `f`.", "Lean proves the whole program.", "",
    "warning: the oracle wrote all the contracts. Read them to know what is proved.", "",
    "let f x = x\n(*@ ensures result = x *)"]
-#guard Commands.text (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err ==
-  ["the program has no function"]
+#guard (Commands.specOracle (fun _ => ("" : Id String)) lean 1 "1 + 2").err == [.note .noFunction]
 
 -- a local name with the name of a function isn't a call of that function
 #guard (calledWithoutContract

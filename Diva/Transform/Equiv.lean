@@ -23,6 +23,7 @@ namespace Diva.Equiv
 inductive Side where
   | first
   | second
+  deriving BEq
 
 instance : ToString Side where
   toString
@@ -43,6 +44,7 @@ inductive Error where
   /-- The invariant `text` can't be read. -/
   | invariantSyntax (text : String) (e : SrcError)
   | unknownName (s : String) (side : Side)
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String
@@ -69,6 +71,7 @@ inductive Rule where
   | kept
   | stopTogether
   | results
+  deriving BEq
 
 /-- What it means when `r` can't be proved. -/
 def Rule.msg : Rule → String

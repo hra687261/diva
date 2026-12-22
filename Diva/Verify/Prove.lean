@@ -47,6 +47,7 @@ inductive Error where
   | valueBefore (f y : Var)
   /-- No function has a contract, in a program in the language `l`. -/
   | noContract (l : Lang)
+  deriving BEq
 
 /-- The message of `e`. -/
 def Error.msg : Error → String

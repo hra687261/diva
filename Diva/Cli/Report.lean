@@ -56,6 +56,7 @@ structure Msg (A : Type) where
   calls : List Context := []
   /-- The message already has its calls (`calls`), or is at the call. -/
   named : Bool := false
+  deriving BEq
 
 /-- `xs` with each key once: the first element of each `key`, in the order of `xs`. -/
 def onceBy [BEq β] [Hashable β] (key : α → β) (xs : List α) : List α :=
@@ -531,6 +532,7 @@ inductive Outcome (A : Type) where
   | safe
   | unprovedSafe
   | mayFail (ms : List (Msg A))
+  deriving BEq
 
 /-- `o` says that the program may fail. -/
 def Outcome.fails : Outcome A → Bool

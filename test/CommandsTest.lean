@@ -7,40 +7,40 @@ open Diva Commands
 private def n0 : Nat := Diva.Var.firstId
 
 -- `run`: the value, or a runtime error with exit code 1
-#guard run (fuel := 1000) "let f x = x * 2 in f 21" == { out := ["42"] }
-#guard run (fuel := 1000) "1 / 0" == { err := ["runtime error: division by zero"], code := 1 }
-#guard run (fuel := 1000) "let rec f x = f x in f 0" == { err := ["out of fuel"], code := 1 }
-#guard run (fuel := 1000) "1 +" == { err := ["1:3: parse error"], code := 1 }
-#guard run (fuel := 1000) "let x = 1\n  in x +" == { err := ["2:8: parse error"], code := 1 }
+#guard run (fuel := 1000) "let f x = x * 2 in f 21" == { out := [.data "42"] }
+#guard run (fuel := 1000) "1 / 0" == { err := [.note (.runtimeError .divZero)], code := 1 }
+#guard run (fuel := 1000) "let rec f x = f x in f 0" == { err := [.note .outOfFuel], code := 1 }
+-- a parse error, at its byte. Its text gives the line and the column.
+#guard run (fuel := 1000) "1 +" ==
+  { err := [.note (.parseError "1 +" { pos := some 2, kind := .parse })], code := 1 }
+#guard Commands.text (run (fuel := 1000) "1 +").err == ["1:3: parse error"]
+#guard Commands.text (run (fuel := 1000) "let x = 1\n  in x +").err == ["2:8: parse error"]
 -- only functions: nothing to run. A value, even a function, is printed.
-#guard run (fuel := 1000) "let f x = x * 2" ==
-  { err := ["nothing to run: the program has no top-level expression (`;; e`)"], code := 1 }
-#guard run (fuel := 1000) "let f x = x * 2\n;; fun x -> x" == { out := ["<fun>"] }
-#guard run (fuel := 1000) "let x = 3 + 4" == { out := ["7"] }
+#guard run (fuel := 1000) "let f x = x * 2" == { err := [.note (.nothingToRun .diva)], code := 1 }
+#guard run (fuel := 1000) "let f x = x * 2\n;; fun x -> x" == { out := [.data "<fun>"] }
+#guard run (fuel := 1000) "let x = 3 + 4" == { out := [.data "7"] }
 
 -- `analyze`: exit code 1 if the program may fail
-#guard analyze "let f y = 10 / y in f 3" == { out := ["no runtime error is possible"] }
--- a message about the copy of a function at a call names the call
-#guard analyze "let f y = 10 / y in f 0" == {
-  out := ["`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"],
-  code := 1 }
+#guard analyze "let f y = 10 / y in f 3" == { out := [.note (.analysis "let f y = 10 / y in f 3" .safe)] }
+-- the text of the messages. A message about the copy of a function at a call names the call.
+#guard (analyze "let f y = 10 / y in f 0").code == 1
+#guard Commands.text (analyze "let f y = 10 / y in f 0").out ==
+  ["`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"]
 -- with a file name, each message starts with its position: `file:line:col-col`, with
 -- lines and columns from 1, as in clang. Under it, as in clang: the line of the code,
 -- with `^` under the code.
-#guard analyze (.ofFile "f.ml" "let f y =\n  10 / y\n;; f 0") == {
-  out := ["f.ml:2:3-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
+#guard Commands.text (analyze (.ofFile "f.ml" "let f y =\n  10 / y\n;; f 0")).out ==
+  ["f.ml:2:3-8: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    2 |   10 / y",
-    "      |   ^^^^^^"],
-  code := 1 }
+    "      |   ^^^^^^"]
 -- code over several lines: its first line, with `^` up to the end of that line
-#guard analyze (.ofFile "f.ml" "let f y = (10\n  / y) in f 0") == {
-  out := ["f.ml:1:12-2:5: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
+#guard Commands.text (analyze (.ofFile "f.ml" "let f y = (10\n  / y) in f 0")).out ==
+  ["f.ml:1:12-2:5: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    1 | let f y = (10",
-    "      |            ^^"],
-  code := 1 }
+    "      |            ^^"]
 
 -- a message shows the source text, on one line
-#guard (analyze "let f y = (10\n  / y) in f 0").out.head? ==
+#guard (Commands.text (analyze "let f y = (10\n  / y) in f 0").out).head? ==
   some "`10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)"
 -- a call that breaks a `requires` is reported at the call, with the values of the parameters.
 -- `f 0` always breaks it, so `100 / x` after it gets no message.
@@ -49,33 +49,31 @@ private def n0 : Nat := Diva.Var.firstId
     "    3 | ;; f 0",
     "      |    ^^^"]
 -- a comment after an expression isn't in its span
-#guard analyze (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0") == {
-  out := ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
+#guard Commands.text (analyze (.ofFile "f.ml" "let f y = 10 / y (* y = 0 *)\n;; f 0")).out ==
+  ["f.ml:1:11-16: `10 / y`: possible division by zero (divisor: 0) (in the call `f 0`)",
     "    1 | let f y = 10 / y (* y = 0 *)",
-    "      |           ^^^^^^"],
-  code := 1 }
+    "      |           ^^^^^^"]
 
 -- `opt`: the optimised program, without the `#n` suffixes of names
-#guard opt "let x = 2 in if x < 3 then x * 1 else 0" == { out := ["2"] }
+#guard opt "let x = 2 in if x < 3 then x * 1 else 0" == { out := [.data "2"] }
 #guard opt "fun y -> let x = 2 in if x < 3 then y + 1 else y" ==
-  { out := ["(fun y -> (y + 1))"] }
+  { out := [.data "(fun y -> (y + 1))"] }
 -- the program never fails, so the check of `requires` is erased
 #guard opt "let f x = x + 1\n(*@ r = f x\n    requires x >= 0 *)\n;; f 3" ==
-  { out := ["(let f = (fun x -> (x + 1)) in (f 3))"] }
+  { out := [.data "(let f = (fun x -> (x + 1)) in (f 3))"] }
 -- `f (0 - 1)` fails the check, so the check is kept
 #guard opt "let f x = x + 1\n(*@ r = f x\n    requires x >= 0 *)\n;; f (0 - 1)" ==
-  { out := ["(let f = (fun x -> (let %requires = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
+  { out := [.data "(let f = (fun x -> (let %requires = (assert (x >= 0)) in (x + 1))) in (f -1))"] }
 
 -- `hints`: one line per hint, each name with its id after `#`, `$f` for results. A function
 -- that isn't recursive has one hint per context.
-#guard hints "let f y = 10 / y in f 3 + f 7" == { out := [s!"y#{n0} : 3", s!"y#{n0} : 7"] }
+#guard hints "let f y = 10 / y in f 3 + f 7" == { out := [.data s!"y#{n0} : 3", .data s!"y#{n0} : 7"] }
 #guard hints "let rec g n = if n <= 0 then 0 else g (n - 1) in g 5" ==
-  { out := [s!"n#{n0+1} : [0, 5]", s!"$g#{n0} : 0"] }
+  { out := [.data s!"n#{n0+1} : [0, 5]", .data s!"$g#{n0} : 0"] }
 
 -- `cert`: a Lean file stating that the program can't fail, or nothing if it may fail
 #guard ((Commands.text (cert "10 / 2").out).head!.splitOn "\n").contains "  (.binop .div (.int 10) (.int 2))"
-#guard cert "10 / 0" == {
-  err := ["the program may fail, so there is no certificate (see `diva analyze`)"], code := 1 }
+#guard cert "10 / 0" == { err := [.note (.noCertificate true)], code := 1 }
 
 -- programs and hints as Lean terms
 #guard Cert.expr (.letin ⟨6, "x"⟩ (.int (-5)) (.var ⟨6, "x"⟩)) =
@@ -86,10 +84,12 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
 
 -- `prove`: a function with a contract can't come after a value that `prove` can't write in
 -- Lean (here a list), or after an expression
-#guard Commands.text (prove .diva "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
-  ["`f` has a contract, but `y`, defined before it, isn't a function: not supported yet"]
-#guard Commands.text (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err ==
-  ["`f` has a contract, but an expression `;; ...` comes before it: not supported yet"]
+#guard match (prove .diva "let y = [3]\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err with
+  | [.note (.proveError (.valueBefore f y))] => f.name == "f" && y.name == "y"
+  | _ => false
+#guard match (prove .diva ";; 1\nlet f x = x + 1\n(*@ r = f x ensures r > x *)").err with
+  | [.note (.proveError (.valueBefore f y))] => f.name == "f" && y.anonymous
+  | _ => false
 
 -- `prove --infer`: a function without a contract gets the contract of its hints
 #guard (SpecOfHints.inferContracts ((parseItems
@@ -100,22 +100,21 @@ list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })
 -- `requires` is checked when the function is called: a call that breaks it fails. The
 -- header `r = f y` names the parameter `y`, which is `x` in the code.
 #guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f (0 - 1)" ==
-  { err := ["runtime error: assertion failed"], code := 1 }
+  { err := [.note (.runtimeError .assertFail)], code := 1 }
 #guard run (fuel := 1000) "let f x = x\n(*@ r = f y\n    requires y >= 0 *)\n;; f (0 - 1)" ==
-  { err := ["runtime error: assertion failed"], code := 1 }
-#guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f 2" == { out := ["2"] }
+  { err := [.note (.runtimeError .assertFail)], code := 1 }
+#guard run (fuel := 1000) "let f x = x\n(*@ requires x >= 0 *)\n;; f 2" == { out := [.data "2"] }
 
 -- `equiv`: the product `f_equiv` compares the two bodies, with the `requires` of the
 -- first program. Lean checks it (`test/cli/equiv`).
 #guard (equiv "f" ("let f x = x + x\n(*@ requires x >= 0 *)", parseItemsLoc)
   ("let f y = 2 * y", parseItemsLoc)).code == 0
 #guard equiv "g" ("let f x = x", parseItemsLoc) ("let f y = y", parseItemsLoc) ==
-  { err := ["the first program has no function `g` that isn't recursive"], code := 1 }
+  { err := [.note (.equiv (.noFunction "g" .first))], code := 1 }
 #guard equiv "f" ("let f x = x", parseItemsLoc) ("let rec f y = f y", parseItemsLoc) ==
-  { err := ["the second program has no function `f` that isn't recursive"], code := 1 }
-#guard equiv "f" ("let f x = x", parseItemsLoc) ("let f x y = x", parseItemsLoc) == {
-  err := ["`f` doesn't have the same number of parameters in the two programs: 1 in the first, 2 in the second"],
-  code := 1 }
+  { err := [.note (.equiv (.noFunction "f" .second))], code := 1 }
+#guard equiv "f" ("let f x = x", parseItemsLoc) ("let f x y = x", parseItemsLoc) ==
+  { err := [.note (.equiv (.arity "f" 1 2))], code := 1 }
 
 -- `equivNotes`: an error of Lean in the body theorem of `thm` gives these lines
 private def equivNotesAt (thm : String) : List String :=

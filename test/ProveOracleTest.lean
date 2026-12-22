@@ -85,12 +85,12 @@ def check (proof : String) : Option ParseProof.Reject :=
 -- the oracle's proof is accepted
 #guard (Commands.proveOracle .diva (fun _ => (proof ["exact good"] : Id String)) lean check 3 src).code == 0
 -- a forbidden proof is rejected, and the oracle is asked again
-#guard Commands.text (Commands.proveOracle .diva (fun _ => (proof ["sorry"] : Id String)) lean check 2 src).out ==
-  [s!"round 1: the oracle proposes a proof of `{squareBody}`", "  sorry", "rejected: it uses `sorry`",
-   s!"round 2: the oracle proposes a proof of `{squareBody}`", "  sorry", "rejected: it uses `sorry`"]
+#guard (Commands.proveOracle .diva (fun _ => (proof ["sorry"] : Id String)) lean check 2 src).out ==
+  [.note (.proveRound (.proposes 1 squareBody "sorry" (some (.uses "sorry")))),
+   .note (.proveRound (.proposes 2 squareBody "sorry" (some (.uses "sorry"))))]
 -- an answer that isn't in the format is rejected, and the oracle is asked again
-#guard Commands.text (Commands.proveOracle .diva (fun _ => ("omega" : Id String)) lean check 1 src).out ==
-  ["round 1: the answer of the oracle isn't in the format: the answer is not only JSON"]
+#guard (Commands.proveOracle .diva (fun _ => ("omega" : Id String)) lean check 1 src).out ==
+  [.note (.proveRound (.badFormat 1 (.answer .notJson)))]
 
 /-- The axioms that the theorem `n` uses, other than the standard ones. -/
 def axiomsOf (n : Name) : Elab.Command.CommandElabM Unit := do

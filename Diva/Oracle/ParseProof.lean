@@ -47,6 +47,7 @@ inductive Reject where
   | notTactics (msg : String)
   /-- It uses the forbidden word `w`. -/
   | uses (w : String)
+  deriving BEq
 
 /-- The text of `r`. -/
 def Reject.msg : Reject → String

@@ -139,7 +139,7 @@ inductive SrcError.Kind where
   | sexp (e : Sexp.Error)
   /-- The C frontend stops. -/
   | c (e : C.Error)
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 /-- The text of `k`. -/
 def SrcError.Kind.msg : SrcError.Kind → String
@@ -166,7 +166,7 @@ structure SrcError where
       `pos` to `stop` (`SourceMap.errorLines`). -/
   stop : Option Nat := none
   kind : SrcError.Kind
-  deriving Inhabited
+  deriving Inhabited, BEq
 
 /-- The text of `e`, without its position. -/
 def SrcError.msg (e : SrcError) : String := e.kind.msg
@@ -192,6 +192,9 @@ def SourceMap.ofText (text : String) : SourceMap := .make text []
 def SourceMap.ofFile (name text : String) : SourceMap := .make text [(name, 0)]
 
 instance : Inhabited SourceMap := ⟨.ofText ""⟩
+
+/-- `lines` comes from `text`, so it isn't compared. -/
+instance : BEq SourceMap := ⟨fun a b => a.text == b.text && a.files == b.files⟩
 
 /-- A string is the text of a program without a file (`SourceMap.ofText`). -/
 instance : Coe String SourceMap := ⟨.ofText⟩
@@ -286,6 +289,7 @@ end SourceMap
 inductive ReadError where
   | src (sm : SourceMap) (e : SrcError)
   | tool (msg : String)
+  deriving BEq
 
 /-- The text of `e`. -/
 def ReadError.msg : ReadError → String

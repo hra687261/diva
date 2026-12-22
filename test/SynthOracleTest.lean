@@ -30,19 +30,19 @@ def lean (_ : String) : Id (Option String) := none
 
 -- a program without a stub, or a stub without a contract
 #guard (Commands.synthOracle (fun _ => ("" : Id String)) lean 1 "let f x = x").code == 1
-#guard Commands.text (Commands.synthOracle (fun _ => ("" : Id String)) lean 1 "let f x = assert false").err ==
-  ["the stub `f` has no contract"]
+#guard (Commands.synthOracle (fun _ => ("" : Id String)) lean 1 "let f x = assert false").err ==
+  [.note (.stubNoContract "f")]
 
 -- accepted: the body replaces `assert false`
-#guard Commands.text (Commands.synthOracle (fun _ => (answer [("abs", "if x < 0 then 0 - x else x")] : Id String))
+#guard (Commands.synthOracle (fun _ => (answer [("abs", "if x < 0 then 0 - x else x")] : Id String))
     lean 1 src).out ==
-  ["round 1: the oracle proposes", "  abs: if x < 0 then 0 - x else x", "accepted", "",
-   "let abs x = if x < 0 then 0 - x else x\n(*@ ensures result >= 0 *)\n;; abs 3"]
+  [.note (.specEvent (.proposes 1 [("abs", "if x < 0 then 0 - x else x")])), .note (.specEvent .accepted),
+   .data "", .data "let abs x = if x < 0 then 0 - x else x\n(*@ ensures result >= 0 *)\n;; abs 3"]
 -- rejected: not only JSON, or a function that isn't a stub
-#guard Commands.text (Commands.synthOracle (fun _ => (src : Id String)) lean 1 src).out ==
-  ["round 1: the answer of the oracle is wrong: the answer is not only JSON"]
-#guard Commands.text (Commands.synthOracle (fun _ => (answer [("f", "0")] : Id String)) lean 1 src).out ==
-  ["round 1: the answer of the oracle is wrong: `f` isn't a function whose body is `assert false`"]
+#guard (Commands.synthOracle (fun _ => (src : Id String)) lean 1 src).out ==
+  [.note (.specEvent (.wrong 1 (.answer .notJson)))]
+#guard (Commands.synthOracle (fun _ => (answer [("f", "0")] : Id String)) lean 1 src).out ==
+  [.note (.specEvent (.wrong 1 (.notStub "f")))]
 
 -- a stub with several parameters
 #guard (stubs (items "let max a b = assert false\n(*@ ensures result >= a *)")).map (·.1) == ["max"]

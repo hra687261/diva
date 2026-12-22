@@ -53,6 +53,7 @@ inductive Fact.Error where
   | lengthBound
   | bound
   | shape
+  deriving BEq
 
 /-- The text of `e`. -/
 def Fact.Error.msg : Fact.Error → String

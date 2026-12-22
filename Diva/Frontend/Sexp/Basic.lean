@@ -26,6 +26,7 @@ partial def text : Sexp → String
 inductive Shape where
   | nat | int | name | operator | expr | contract | type | field | ctor | paramType | program
   | term | clause | loop | invariants | infoField | info | item
+  deriving BEq
 
 /-- The text of `s`, after "is not". -/
 def Shape.text : Shape → String
@@ -57,6 +58,7 @@ inductive Error where
   | trailing
   /-- `x` isn't of the shape `s`. -/
   | notA (x : Sexp) (s : Shape)
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String

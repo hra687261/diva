@@ -21,6 +21,7 @@ inductive Error where
   | notString (f : String)
   | notList (f : String)
   | notStringInList (f : String)
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String

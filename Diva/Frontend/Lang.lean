@@ -19,6 +19,7 @@ inductive Lang where
   | rust
   /-- Go: `diva go CMD`. -/
   | go
+  deriving BEq
 
 /-- Where a contract goes in the language `l`. -/
 def Lang.contractPlace : Lang → String

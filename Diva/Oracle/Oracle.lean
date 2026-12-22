@@ -35,6 +35,7 @@ inductive Error where
   | notFormula (h : String)
   | fact (h : String) (e : Fact.Error)
   | sameName
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String

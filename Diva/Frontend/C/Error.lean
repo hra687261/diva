@@ -19,6 +19,7 @@ inductive Acsl.Error where
   | fieldOfNonName
   | comparisonAsNumber
   | conditionAsNumber
+  deriving BEq
 
 /-- The text of `e`. -/
 def Acsl.Error.msg : Acsl.Error → String
@@ -76,6 +77,7 @@ inductive C.Unsupported where
   | beforeCase
   | breakOutside
   | continueOutside
+  deriving BEq
 
 /-- The text of `u`, after "DIVA doesn't support". -/
 def C.Unsupported.text : C.Unsupported → String
@@ -133,6 +135,7 @@ inductive C.Error where
   | definedTwice (f : String)
   /-- `x` is `extern`, but no file defines it. -/
   | externUndefined (x : String)
+  deriving BEq
 
 /-- The text of `e`. -/
 def C.Error.msg : C.Error → String

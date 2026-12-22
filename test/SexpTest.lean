@@ -19,19 +19,19 @@ private def read (s : String) : Reader := fun _ => Sexp.items s
 
 -- the commands work on the program read, with the positions in `src`
 #guard run (fuel := 1000) src (read := read sexp) ==
-  { err := ["runtime error: division by zero"], code := 1 }
-#guard analyze (.ofFile "f.ml" src) (read := read sexp) ==
-  { out := ["f.ml:1:11-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)",
+  { err := [.note (.runtimeError .divZero)], code := 1 }
+#guard (analyze (.ofFile "f.ml" src) (read := read sexp)).code == 1
+#guard Commands.text (analyze (.ofFile "f.ml" src) (read := read sexp)).out ==
+  ["f.ml:1:11-16: `10 / x`: possible division by zero (divisor: 0) (in the call `f 0`)",
       "    1 | let f x = 10 / x",
-      "      |           ^^^^^^"],
-    code := 1 }
+      "      |           ^^^^^^"]
 
 -- a contract is the text of its comment: `requires` is checked, and erased by `opt`
 -- because the program never fails
 #guard opt "" (read := read "(program
   (let \"f\" (lam 0 1 \"x\" (var 0 1 \"x\")) \"(*@ requires x >= 0 *)\")
   (expr (app 0 1 (var 0 1 \"f\") (int 0 1 0))))") ==
-  { out := ["(let f = (fun x -> x) in (f 0))"] }
+  { out := [.data "(let f = (fun x -> x) in (f 0))"] }
 
 /-- The error of `Sexp.items` on `s`, or `ok`. -/
 private def err (s : String) : String :=
@@ -75,13 +75,13 @@ private def point := "(record \"point\" (\"x\" int) (\"y\" int))"
   (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 127) (int 4 5 1)))))")).out ==
   ["`(127 + 1)`: may overflow 8-bit integers (result: 128)"]
 #guard run (fuel := 1000) "" (read := read "(program
-  (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 126) (int 4 5 1)))))") == { out := ["127"] }
+  (expr (overflow 0 5 8 (binop 0 5 add (int 0 3 126) (int 4 5 1)))))") == { out := [.data "127"] }
 -- `unsigned`: the integer is in `0 ..= 255`
 #guard run (fuel := 1000) "" (read := read "(program
-  (expr (overflow 0 5 8 unsigned (binop 0 5 add (int 0 3 200) (int 4 5 55)))))") == { out := ["255"] }
+  (expr (overflow 0 5 8 unsigned (binop 0 5 add (int 0 3 200) (int 4 5 55)))))") == { out := [.data "255"] }
 #guard run (fuel := 1000) "" (read := read "(program
   (expr (overflow 0 5 8 unsigned (binop 0 5 sub (int 0 1 0) (int 4 5 1)))))") ==
-  { err := ["runtime error: assertion failed"], code := 1 }
+  { err := [.note (.runtimeError .assertFail)], code := 1 }
 
 -- the types of the parameters (`TypeHints.lean`): the item `(types ...)` isn't a
 -- top-level item, and each type becomes the hint of its parameter
@@ -111,9 +111,9 @@ private def withContract := "(program
 #guard run (fuel := 1000) "" (read := read "(program
   (expr (letand 0 1 \"f\" \"x\" (app 0 1 (var 0 1 \"g\") (var 0 1 \"x\"))
     (letrec 0 1 \"g\" \"y\" (var 0 1 \"y\") (app 0 1 (var 0 1 \"f\") (int 0 1 7))))))") ==
-  { out := ["7"] }
+  { out := [.data "7"] }
 #guard run (fuel := 1000) "" (read := read "(program
   (letand \"f\" \"x\" (app 0 1 (var 0 1 \"g\") (var 0 1 \"x\")))
   (letrec \"g\" \"y\" (var 0 1 \"y\"))
   (expr (app 0 1 (var 0 1 \"f\") (int 0 1 7))))") ==
-  { out := ["7"] }
+  { out := [.data "7"] }

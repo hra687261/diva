@@ -47,6 +47,7 @@ inductive Error where
   | notLoopy (f : String)
   /-- The answer gives a body for `f`, which isn't a stub. -/
   | notStub (f : String)
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String
@@ -88,6 +89,7 @@ inductive FnReject where
   | neverHolds
   /-- It relies on the contract of `g`, which isn't proved. -/
   | reliesOn (g : Var)
+  deriving BEq
 
 /-- The text of `r`. -/
 def FnReject.msg : FnReject → String
@@ -109,6 +111,7 @@ inductive Reject where
   | lean (thms : List Prove.Thm) (errors : String)
   /-- The proposals of some functions are rejected, with Lean's `errors`. -/
   | functions (whys : List (Var × FnReject)) (errors : String)
+  deriving BEq
 
 /-- The text of `r`, for the question and the last error. -/
 def Reject.msg : Reject → String
@@ -134,6 +137,7 @@ def Reject.isEmpty : Reject → Bool
 structure Proposal where
   contract : Option String := none
   invariants : List String := []
+  deriving BEq
 
 /-- A line of the summary of `consult`. -/
 inductive Summary where
@@ -146,6 +150,7 @@ inductive Summary where
   | noInvariants (fs : List String)
   | proved
   | notProved (thms : List Prove.Thm)
+  deriving BEq
 
 /-- The lines of `s`. -/
 def Summary.lines : Summary → List String
@@ -174,6 +179,7 @@ inductive Event where
   /-- No answer is accepted for `fs`. -/
   | noneAccepted (fs : List String)
   | summary (s : List Summary)
+  deriving BEq
 
 /-- The lines of `e`. -/
 def Event.lines : Event → List String
@@ -199,6 +205,7 @@ inductive Failure where
   | noneAccepted (fs : List String)
   /-- Lean's `errors` on the whole program. -/
   | lean (errors : String)
+  deriving BEq
 
 /-- The text of `f`. -/
 def Failure.msg : Failure → String

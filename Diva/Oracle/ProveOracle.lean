@@ -70,6 +70,7 @@ inductive Error where
   | answer (e : Answer.Error)
   | noProof
   | emptyProof
+  deriving BEq
 
 /-- The text of `e`. -/
 def Error.msg : Error → String
@@ -133,6 +134,7 @@ inductive Round where
   /-- In round `i`, the oracle proposes `proof` for the theorem `name`. `rejected` says
       why it is rejected before Lean checks it, if it is. -/
   | proposes (i : Nat) (name proof : String) (rejected : Option ParseProof.Reject)
+  deriving BEq
 
 /-- The lines of `r`. -/
 def Round.lines : Round → List String
