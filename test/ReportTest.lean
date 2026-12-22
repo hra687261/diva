@@ -4,9 +4,14 @@ import Diva.Cli.Report
 
 open Diva Diva.AbsInt
 
-/-- The report for the program `s`, with inferred hints. -/
-private def check (s : String) : Option (List String) :=
-  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e).lines (fun _ => "") (fun _ => "") (fun _ => [])
+/-- The outcome for the program `s`, with inferred hints. `fuel` runs the calls on
+    literals (`Inline.expand`). -/
+private def outcome (s : String) (fuel : Option Nat := none) : Option (Report.Outcome Itv) :=
+  (Diva.parse s).toOption.map (Report.report [] · (fuel := fuel))
+
+/-- The report for the program `s`. -/
+private def check (s : String) (fuel : Option Nat := none) : Option (List String) :=
+  (outcome s fuel).map (·.lines (fun _ => "") (fun _ => "") (fun _ => []))
 
 #guard check "1 + 2" = some ["no runtime error is possible"]
 #guard check "let f y = 10 / y in f 3" = some ["no runtime error is possible"]
@@ -23,9 +28,8 @@ private def check (s : String) : Option (List String) :=
   "`(f 0)`: the function called may fail"]
 
 /-- The report for the program `s`, where the calls on literals are run with the fuel
-    1000 (`Inline.expand`). -/
-private def checkRun (s : String) : Option (List String) :=
-  (Diva.parse s).toOption.map fun e => (Report.report ([] : AEnv Itv) e (fuel := some 1000)).lines (fun _ => "") (fun _ => "") (fun _ => [])
+    1000. -/
+private def checkRun (s : String) : Option (List String) := check s (some 1000)
 
 -- `f 3` is run, and gives 3. `f 0` fails, so it is kept, and reported
 #guard checkRun "let rec f y = 10 / y in f 3 + f 0" = some [
@@ -35,14 +39,14 @@ private def checkRun (s : String) : Option (List String) :=
 #guard check "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
   6 / count [1; 2; 3]" = some [
   "`(6 / (count (1 :: (2 :: (3 :: [])))))`: possible division by zero (divisor: [0, +∞])"]
-#guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
-  6 / count [1; 2; 3]" = some [Report.unprovedSafe]
+#guard outcome "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  6 / count [1; 2; 3]" (some 1000) == some .unprovedSafe
 -- `count []` is run, and gives 0: the division by zero is reported
 #guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
   6 / count []" = some ["`(6 / 0)`: possible division by zero (divisor: 0)"]
 -- an argument may be the name of a literal
-#guard checkRun "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
-  let l = [1; 2; 3] in 6 / count l" = some [Report.unprovedSafe]
+#guard outcome "let rec count l = match l with [] -> 0 | _ :: t -> 1 + count t in
+  let l = [1; 2; 3] in 6 / count l" (some 1000) == some .unprovedSafe
 -- a run that doesn't end runs out of fuel: the call is kept
 #guard checkRun "let rec f x = f x in 10 / f 1" = some ["no runtime error is possible"]
 -- the run sees only the functions and the literals around the call: `g` uses `n`, which
@@ -69,7 +73,7 @@ private def checkRun (s : String) : Option (List String) :=
 
 -- a function given as an argument: a context can't describe it, so the call of `g` is
 -- replaced by a copy of `g`, where `f` is that function (`Inline.Copies.fnArgs`)
-#guard check "let g f = f 1 in g (fun x -> x + 1)" = some [Report.unprovedSafe]
+#guard outcome "let g f = f 1 in g (fun x -> x + 1)" == some .unprovedSafe
 -- the copy of `h` gives `f` to `g`: the call of `g` is copied too, and the body of
 -- `fun x -> ...` is diagnosed at its call `f 1`, for `x = 1`
 #guard check "let g f = f 1 in let h f = g f in h (fun x -> 10 / (x - 1))" = some [
@@ -92,19 +96,19 @@ private def checkRun (s : String) : Option (List String) :=
 -- exceptions (not proved yet): an exception that isn't caught is reported at its
 -- top-level item
 #guard check "raise E" = some ["`(raise E)`: may raise an exception that isn't caught (E)"]
-#guard check "try raise (E 1) with E x -> x + 1" = some [Report.unprovedSafe]
-#guard check "let f x = if x < 0 then raise Neg else x in try f 1 with Neg -> 0" =
-  some [Report.unprovedSafe]
+#guard outcome "try raise (E 1) with E x -> x + 1" == some .unprovedSafe
+#guard outcome "let f x = if x < 0 then raise Neg else x in try f 1 with Neg -> 0" ==
+  some .unprovedSafe
 -- each call has its copy: `f 1` doesn't raise `Neg`
-#guard check "let f x = if x < 0 then raise Neg else x in f 1; try f (0 - 1) with Neg -> 0" =
-  some [Report.unprovedSafe]
+#guard outcome "let f x = if x < 0 then raise Neg else x in f 1; try f (0 - 1) with Neg -> 0" ==
+  some .unprovedSafe
 -- the handler gets the argument of the exception
 #guard check "try raise (E 0) with E x -> 10 / x" =
   some ["`(10 / x)`: possible division by zero (divisor: 0)"]
 
 -- the elements of lists (not proved yet): the hint of `l` is `list of [1, 3]`
-#guard check "let rec sum l = match l with [] -> 0 | x :: xs -> x + sum xs in sum [1; 2; 3]" =
-  some [Report.unprovedSafe]
+#guard outcome "let rec sum l = match l with [] -> 0 | x :: xs -> x + sum xs in sum [1; 2; 3]" ==
+  some .unprovedSafe
 #guard check "let rec sum l = match l with [] -> 0 | x :: xs -> 10 / x + sum xs in sum [1; 0]" =
   some ["`(10 / x)`: possible division by zero (divisor: [0, 1])",
     "`(sum (1 :: (0 :: [])))`: the function called may fail"]

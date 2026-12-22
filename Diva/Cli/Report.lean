@@ -494,15 +494,13 @@ def uncaughtAfter (H : Hints A) (μ : AState A) (σ : AEnv A) :
 
 end
 
-/-- What the analysis uses that isn't proved yet. -/
+/-- What the analysis uses that isn't proved yet, for the printers of `Outcome` and
+    `Note`. -/
 def unprovedParts : String :=
   "the inlining of the calls that get a function as an argument, the calls on literals \
     that are run, and the analysis of arrays, refs, exceptions and the elements of \
     lists, aren't proved yet"
 
-/-- What `diva analyze` says when the program can't fail, but only the parts of the
-    analysis that aren't proved yet (`unprovedParts`) show it. -/
-def unprovedSafe : String := s!"no runtime error found, but not proved: {unprovedParts}"
 
 /-- The program that the unproved analysis reads (`Inline.expand`), with its hints and the
     state with the entries of its functions (`AState.entries`). -/
@@ -543,7 +541,7 @@ def Outcome.fails : Outcome A → Bool
 def Outcome.lines (place code : Span → String) (excerpt : Span → List String) :
     Outcome A → List String
   | .safe => ["no runtime error is possible"]
-  | .unprovedSafe => [Report.unprovedSafe]
+  | .unprovedSafe => [s!"no runtime error found, but not proved: {unprovedParts}"]
   | .mayFail ms => match Report.lines place code excerpt ms with
     | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
     | ls => ls
