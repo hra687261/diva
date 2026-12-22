@@ -3,6 +3,8 @@ import Diva.Core.Interp
 import Diva.AbsInt.ItvUnion
 import Diva.Verify.Prove
 import Diva.Oracle.SynthOracle
+import Diva.Oracle.ProveOracle
+import Diva.Oracle.Oracle
 import Diva.Transform.Entries
 import Diva.Transform.Equiv
 
@@ -57,7 +59,7 @@ inductive Note where
   | loopWithoutInvariant (f : Option Var)
   /-- The round `i` of `analyze --oracle`, with the hints proposed, or why the answer can't
       be read, and whether the hints are accepted. -/
-  | oracleRound (i : Nat) (hints : Hints ItvUnion) (error : Option String) (accepted : Bool)
+  | oracleRound (i : Nat) (hints : Hints ItvUnion) (error : Option Oracle.Error) (accepted : Bool)
   /-- No certificate: the program may fail, or only the unproved analysis shows it can't. -/
   | noCertificate (fails : Bool)
   | proveError (e : Prove.Error)
@@ -65,8 +67,11 @@ inductive Note where
   | equiv (e : Equiv.Error)
   /-- An error of the program given to `equiv`. -/
   | programError (e : SrcError)
-  /-- An error of an oracle. -/
-  | oracle (msg : String)
+  | proveRound (r : ProveOracle.Round)
+  /-- A step of `spec` or `synth`. -/
+  | specEvent (e : ContractOracle.Event)
+  /-- Why `spec` or `synth` doesn't end with a proved program. -/
+  | specFailure (f : ContractOracle.Failure)
   | equivMayDiffer (fn : String)
   | requiresDiffer
   /-- Lean can't prove the rule `r` of the loops of `equiv`. -/
@@ -118,7 +123,7 @@ def Note.lines : Note → List String
   | .oracleRound i hints error accepted =>
     [s!"round {i + 1}: the oracle proposes"] ++
       (match error with
-       | some msg => [s!"  an answer that isn't in the format: {msg}"]
+       | some e => [s!"  an answer that isn't in the format: {e.msg}"]
        | none => if hints.isEmpty then ["  nothing"] else hints.map fun (x, a) => s!"  {x} : {a}") ++
       [if accepted then "accepted" else "rejected"]
   | .noCertificate fails =>
@@ -129,7 +134,9 @@ def Note.lines : Note → List String
   | .equiv e => [e.msg]
   | .programError e => [e.msg]
   | .equivRule r => [r.msg]
-  | .oracle msg => [msg]
+  | .proveRound r => r.lines
+  | .specEvent e => e.lines
+  | .specFailure f => [f.msg]
   | .equivMayDiffer fn => [s!"`{fn}` may fail or give different results in the two programs"]
   | .requiresDiffer => ["the `requires` of the two programs differ"]
   | .mayFailOrBreak f => [s!"`{f}` may fail, or break a `requires` or a loop invariant"]

@@ -11,7 +11,7 @@ def proof (lines : List String) : String :=
 def proofIn (answer : String) : String :=
   match parseProof answer with
   | .ok p => p
-  | .error msg => s!"error: {msg}"
+  | .error e => s!"error: {e.msg}"
 
 -- the proof in an answer `{"proof": [...]}`, one tactic per line
 #guard proofIn (proof ["simp", "· omega", "  rfl"]) == "simp\n· omega\n  rfl"
@@ -26,7 +26,7 @@ open Elab Command in
 /-- Print why `ParseProof.check` rejects `proof`, or `ok`. The tactics are those of
     this file. -/
 def showCheck (proof : String) : CommandElabM Unit := do
-  logInfo ((ParseProof.check (← getEnv) proof).getD "ok")
+  logInfo (((ParseProof.check (← getEnv) proof).map (·.msg)).getD "ok")
 
 -- the proof is parsed with Lean's parser: it must be tactics only
 /-- info: ok -/
@@ -79,8 +79,8 @@ def lean (file : String) : Id (Option String) :=
     some s!"prove.lean:{n.getD 0}:2: error: omega could not prove the goal"
 
 /-- A stand-in for `ParseProof.check`: it rejects the proof `sorry`. -/
-def check (proof : String) : Option String :=
-  if proof == "sorry" then some "it uses `sorry`" else none
+def check (proof : String) : Option ParseProof.Reject :=
+  if proof == "sorry" then some (.uses "sorry") else none
 
 -- the oracle's proof is accepted
 #guard (Commands.proveOracle .diva (fun _ => (proof ["exact good"] : Id String)) lean check 3 src).code == 0

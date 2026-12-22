@@ -48,11 +48,24 @@ def flip : BinOp → BinOp
   | .gt => .lt
   | op => op
 
+/-- Why a formula isn't a fact. -/
+inductive Fact.Error where
+  | lengthBound
+  | bound
+  | shape
+
+/-- The text of `e`. -/
+def Fact.Error.msg : Fact.Error → String
+  | .lengthBound => "a fact compares `length v` with an integer"
+  | .bound => "a fact compares `v` with an integer"
+  | .shape => "a fact compares `v` or `length v` with an integer, or is `v` or `not v`, \
+    and joins them with `&&`"
+
 /-- The values `v` such that the fact `t` holds. `t` is comparisons of `v` with an
     integer, a boolean (`v`, `not v`, `v = true`), or a comparison of `length v` with an
     integer, joined by `&&`. Any other formula is an error. For a list, the fact gives
     the lengths. -/
-def ofFact : Src.Term → Except String (Flat A)
+def ofFact : Src.Term → Except Fact.Error (Flat A)
   | .and a b => return Flat.meet (← ofFact a) (← ofFact b)
   | .var "v" => .ok (Flat.bools true false)
   | .not (.var "v") => .ok (Flat.bools false true)
@@ -60,16 +73,15 @@ def ofFact : Src.Term → Except String (Flat A)
   | .binop op (.length (.var "v")) b =>
     match Term.const? b with
     | some n => .ok { Flat.listV with len := meet Flat.anyLen ((bound op n).getD top) }
-    | none => .error "a fact compares `length v` with an integer"
+    | none => .error .lengthBound
   | .binop op (.var "v") b =>
     match (Term.const? b).bind (bound op) with
     | some a => .ok (Flat.ofInt a)
-    | none => .error "a fact compares `v` with an integer"
+    | none => .error .bound
   | .binop op a (.var "v") =>
     match (Term.const? a).bind (bound (flip op)) with
     | some a => .ok (Flat.ofInt a)
-    | none => .error "a fact compares `v` with an integer"
-  | _ => .error "a fact compares `v` or `length v` with an integer, or is `v` or `not v`, \
-    and joins them with `&&`"
+    | none => .error .bound
+  | _ => .error .shape
 
 end Diva.AbsInt

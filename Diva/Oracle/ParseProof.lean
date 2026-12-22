@@ -41,13 +41,25 @@ partial def words : Syntax → List String
   | .node _ _ args => args.toList.flatMap words
   | .missing => []
 
+/-- Why a proof can't be used. -/
+inductive Reject where
+  /-- It isn't only tactics, with the error of Lean's parser. -/
+  | notTactics (msg : String)
+  /-- It uses the forbidden word `w`. -/
+  | uses (w : String)
+
+/-- The text of `r`. -/
+def Reject.msg : Reject → String
+  | .notTactics msg => s!"it isn't only tactics: {msg}"
+  | .uses w => s!"it uses `{w}`"
+
 /-- Why the proof `proof` (tactics, one per line) can't be used, or `none` if it can.
     It is parsed as it is written in the file: after `by`, with each line indented
     by 2 spaces. `env` gives the tactics that the parser knows. -/
-def check (env : Environment) (proof : String) : Option String :=
+def check (env : Environment) (proof : String) : Option Reject :=
   let text := "by\n" ++ "\n".intercalate ((proof.splitOn "\n").map ("  " ++ ·))
   match Parser.runParserCategory env `term text "<proof>" with
-  | .error msg => some s!"it isn't only tactics: {msg}"
-  | .ok stx => ((words stx).find? forbidden.contains).map (s!"it uses `{·}`")
+  | .error msg => some (.notTactics msg)
+  | .ok stx => ((words stx).find? forbidden.contains).map .uses
 
 end Diva.ParseProof

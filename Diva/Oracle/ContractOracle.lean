@@ -32,6 +32,180 @@ namespace Diva.ContractOracle
 
 export Prove (calledWithoutContract)
 
+/-- The names `fs`, as `` `f`, `g` ``. -/
+def names (fs : List String) : String := ", ".intercalate (fs.map (s!"`{·}`"))
+
+/-- Why an answer isn't in the format, or doesn't fit the program. -/
+inductive Error where
+  | answer (e : Answer.Error)
+  | notWithoutContract (f : String)
+  | notFunction (f : String)
+  /-- `f` has `loops` loops without an invariant, but the answer gives `texts` invariants. -/
+  | invariantCount (f : String) (loops texts : Nat)
+  | empty
+  | notNeeded (f : String)
+  | notLoopy (f : String)
+  /-- The answer gives a body for `f`, which isn't a stub. -/
+  | notStub (f : String)
+
+/-- The text of `e`. -/
+def Error.msg : Error → String
+  | .answer e => e.msg
+  | .notWithoutContract f => s!"`{f}` isn't a function without a contract"
+  | .notFunction f => s!"`{f}` isn't a function"
+  | .invariantCount f loops texts =>
+    s!"`{f}` has {loops} loops without an invariant, but the answer gives {texts} invariants"
+  | .empty => "the answer has no contract and no invariant"
+  | .notNeeded f => s!"`{f}` isn't one of the functions that need a contract"
+  | .notLoopy f => s!"`{f}` isn't one of the functions whose loops need an invariant"
+  | .notStub f => s!"`{f}` isn't a function whose body is `assert false`"
+
+/-- What an answer changes, outside what it may write. -/
+inductive Change where
+  | code
+  | invariant
+  | contract (f : String)
+  /-- It changes the program outside the stubs, or a contract, or it leaves a stub. -/
+  | outsideStubs
+  deriving BEq
+
+/-- The text of `c`. -/
+def Change.msg : Change → String
+  | .code => "it changes the code"
+  | .invariant => "it changes a loop invariant"
+  | .contract f => s!"it changes the contract of `{f}`"
+  | .outsideStubs => "it changes the program outside the stubs, or a contract, or it leaves a stub"
+
+/-- The message when Lean can't prove the theorem `t`. -/
+def describeThm : Prove.Thm → String
+  | .body f => s!"`{f}` may not meet its contract"
+  | .topWp _ | .topSafe _ => "a top-level expression: a call may break a `requires`"
+  | t => s!"`{t.text}`"
+
+/-- Why a proposal for one function is rejected. -/
+inductive FnReject where
+  | unproved
+  | neverHolds
+  /-- It relies on the contract of `g`, which isn't proved. -/
+  | reliesOn (g : Var)
+
+/-- The text of `r`. -/
+def FnReject.msg : FnReject → String
+  | .unproved => "Lean can't prove that the function meets its contract"
+  | .neverHolds => "no value meets its `requires`: Lean proves it"
+  | .reliesOn g => s!"it relies on the contract of `{g.name}`, which isn't proved"
+
+/-- Why an answer is rejected. -/
+inductive Reject where
+  | format (e : Error)
+  /-- The program can't be read, with the error of the frontend if it is given. -/
+  | unreadable (msg : Option String)
+  | changes (c : Change)
+  | prove (e : Prove.Error)
+  | noLeanFile
+  /-- Lean's `errors`, outside every theorem. -/
+  | leanErrors (errors : String)
+  /-- Lean can't prove the theorems `thms`, with its `errors`. -/
+  | lean (thms : List Prove.Thm) (errors : String)
+  /-- The proposals of some functions are rejected, with Lean's `errors`. -/
+  | functions (whys : List (Var × FnReject)) (errors : String)
+
+/-- The text of `r`, for the question and the last error. -/
+def Reject.msg : Reject → String
+  | .format e => e.msg
+  | .unreadable none => "DIVA can't read the program"
+  | .unreadable (some msg) => s!"DIVA can't read the program: {msg}"
+  | .changes c => c.msg
+  | .prove e => e.msg
+  | .noLeanFile => "DIVA can't write the Lean file"
+  | .leanErrors errors => s!"Lean's errors:\n{errors}"
+  | .lean thms errors => "\n".intercalate (thms.map describeThm ++ ["Lean's errors:", errors])
+  | .functions whys errors =>
+    let leanErrors := if errors.isEmpty then [] else ["Lean's errors:", errors]
+    "\n".intercalate (whys.map (fun (f, why) => s!"`{f.name}`: {why.msg}") ++ leanErrors)
+
+/-- `r` says nothing: no function is rejected, and Lean gives no error. -/
+def Reject.isEmpty : Reject → Bool
+  | .functions whys errors => whys.isEmpty && errors.isEmpty
+  | _ => false
+
+/-- What the oracle proposes for a function: its contract, and the invariants of its loops
+    without invariant, in the order of the file. -/
+structure Proposal where
+  contract : Option String := none
+  invariants : List String := []
+
+/-- A line of the summary of `consult`. -/
+inductive Summary where
+  /-- `fs` of the `n` functions that need a contract have a proved one. -/
+  | contracts (n : Nat) (fs : List String)
+  | invariants (n : Nat) (fs : List String)
+  /-- The contracts of `fs` have no `ensures`. -/
+  | saysNothing (fs : List String)
+  | noContract (fs : List String)
+  | noInvariants (fs : List String)
+  | proved
+  | notProved (thms : List Prove.Thm)
+
+/-- The lines of `s`. -/
+def Summary.lines : Summary → List String
+  | .contracts n fs => [s!"{fs.length} of {n} functions have a proved contract: {names fs}."]
+  | .invariants n fs => [s!"{fs.length} of {n} functions have proved loop invariants: {names fs}."]
+  | .saysNothing fs => [s!"These contracts say nothing about the result (no `ensures`): {names fs}."]
+  | .noContract fs => [s!"No contract was accepted for {names fs}."]
+  | .noInvariants fs => [s!"No loop invariants were accepted for {names fs}."]
+  | .proved => ["Lean proves the whole program."]
+  | .notProved thms => "Lean can't prove the whole program:" :: thms.map (s!"  {describeThm ·}")
+
+/-- A step of `consult`, for the log. -/
+inductive Event where
+  /-- The answer of round `i` is wrong. -/
+  | wrong (i : Nat) (e : Error)
+  /-- In round `i`, the oracle proposes the texts `texts`, by function name. -/
+  | proposes (i : Nat) (texts : List (String × String))
+  /-- In round `i`, the oracle proposes `ps`. -/
+  | proposals (i : Nat) (ps : List (Var × Proposal))
+  | rejected (r : Reject)
+  | accepted
+  | rejectedFn (f : Var) (why : FnReject)
+  | acceptedFns (fs : List Var)
+  /-- Lean proves the program without a new contract or loop invariant. -/
+  | noneNeeded
+  /-- No answer is accepted for `fs`. -/
+  | noneAccepted (fs : List String)
+  | summary (s : List Summary)
+
+/-- The lines of `e`. -/
+def Event.lines : Event → List String
+  | .wrong i e => [s!"round {i}: the answer of the oracle is wrong: {e.msg}"]
+  | .proposes i texts => s!"round {i}: the oracle proposes" :: texts.map fun (f, t) => s!"  {f}: {t}"
+  | .proposals i ps => s!"round {i}: the oracle proposes" :: ps.flatMap fun (f, p) =>
+    (p.contract.map fun c => s!"  {f.name}: {c}").toList ++
+    p.invariants.zipIdx.map fun (t, i) => s!"  {f.name}, loop {i + 1}: {t}"
+  | .rejected (.unreadable _) => ["rejected: DIVA can't read the program"]
+  | .rejected (.lean thms _) => ["\n".intercalate ("rejected by Lean" :: thms.map (s!"  {describeThm ·}"))]
+  | .rejected r => [s!"rejected: {r.msg}"]
+  | .accepted => ["accepted"]
+  | .rejectedFn f why => [s!"rejected `{f.name}`: {why.msg}"]
+  | .acceptedFns fs => [s!"accepted: {names (fs.map (·.name))}"]
+  | .noneNeeded => ["Lean proves the program: it needs no new contract or loop invariant."]
+  | .noneAccepted fs => ["", s!"No answer was accepted for {names fs}."]
+  | .summary s => "" :: s.flatMap (·.lines)
+
+/-- Why `consult` doesn't end with a proved program. -/
+inductive Failure where
+  /-- The last answer is rejected. -/
+  | rejected (r : Reject)
+  | noneAccepted (fs : List String)
+  /-- Lean's `errors` on the whole program. -/
+  | lean (errors : String)
+
+/-- The text of `f`. -/
+def Failure.msg : Failure → String
+  | .rejected r => r.msg
+  | .noneAccepted fs => s!"No answer was accepted for {names fs}."
+  | .lean errors => errors
+
 /-- The item `i` without the positions of its loops without invariant
     (`ItemInfo.bareLoops`): an edit of the file before them moves them. -/
 def unplaced : Src.Item → Src.Item
@@ -70,13 +244,13 @@ def toSpecify (items : List Item) : List Var :=
     its function in C, Rust and Go, after it otherwise. Error if a name of `cs` isn't a function
     without a contract. -/
 def contractEdits (l : Lang) (src : String) (items : List (Src.Item × Loc))
-    (cs : List (String × String)) : Except String (List Splice.Edit) :=
+    (cs : List (String × String)) : Except Error (List Splice.Edit) :=
   cs.mapM fun (f, text) =>
     match items.find? fun (i, _) => !hasContract i && functions [i] == [f] with
     | some (_, loc) => match l with
       | .c | .rust | .go => pure (Splice.before loc.span.start text)
       | _ => pure (Splice.after src loc.span.stop text)
-    | none => throw s!"`{f}` isn't a function without a contract"
+    | none => throw (.notWithoutContract f)
 
 /-- The loops without invariant of the item `i`: the byte where each one starts, in the
     order of the file (`ItemInfo.bareLoops`). -/
@@ -87,13 +261,13 @@ def loopsWithoutInvariant (i : Src.Item) : List Nat :=
     loop, in the order of the file. The edits insert each one at its place: the byte of
     `ItemInfo.bareLoops`. -/
 def invariantEdits (src : String) (items : List (Src.Item × Loc))
-    (invs : List (String × List String)) : Except String (List Splice.Edit) := do
+    (invs : List (String × List String)) : Except Error (List Splice.Edit) := do
   let edits ← invs.mapM fun (f, texts) => do
     let some (i, _) := items.find? fun (i, _) => functions [i] == [f]
-      | throw s!"`{f}` isn't a function"
+      | throw (.notFunction f)
     let starts := loopsWithoutInvariant i
     if texts.length != starts.length then
-      throw s!"`{f}` has {starts.length} loops without an invariant, but the answer gives {texts.length} invariants"
+      throw (.invariantCount f starts.length texts.length)
     pure ((starts.zip texts).map fun (s, t) => Splice.beforeIndented src s t)
   return edits.flatten
 
@@ -171,8 +345,8 @@ def invariantPlace : Lang → String
     these loops. `scratch`: the user wrote no contract. `previous`: the previous answer,
     and why it was rejected. -/
 def prompt (l : Lang) (src : SourceMap) (need : List String) (loops : List (String × Nat))
-    (scratch : Bool) (previous : Option (String × String)) : String :=
-  let names (fs : List String) := ", ".intercalate (fs.map (s!"`{·}`"))
+    (scratch : Bool) (previous : Option (String × Reject)) : String :=
+  let previous := previous.map fun (answer, why) => (answer, why.msg)
   let contracts := if need.isEmpty then "" else if scratch then
       s!"Write a contract for each of these functions: {names need}. Each contract says what
 its function computes, as precisely as you can. DIVA puts each contract {place l} its
@@ -226,41 +400,25 @@ Why:
 /-- What `consult` gives: the rounds, the accepted program if there is one, and why
     the last answer was rejected otherwise. -/
 structure Outcome where
-  log : List String
+  log : List Event
   program : Option SourceMap
-  errors : String := ""
+  errors : Option Failure := none
   /-- All is done: each function got a contract, and Lean proves the program. -/
   complete : Bool := true
 
 /-- Why `items'` is rejected before Lean runs: it changes the code, a contract or a loop
     invariant of `items`. This can still happen: a contract can close its comment and add
     code. -/
-def changes (items items' : List Src.Item) : Option String :=
-  if items.map code != items'.map code then some "it changes the code"
+def changes (items items' : List Src.Item) : Option Change :=
+  if items.map code != items'.map code then some .code
   else (items.zip items').findSome? fun (i, i') =>
     let invs' := i'.info.invariants
     if i.info.invariants.any fun (f, ts) => invs'.lookup f != some ts then
-      some "it changes a loop invariant"
+      some .invariant
     else match i, i' with
       | .decl b (some sp) _, .decl _ sp' _ =>
-        if sp' != some sp then some s!"it changes the contract of `{b.name}`" else none
+        if sp' != some sp then some (.contract b.name) else none
       | _, _ => none
-
-/-- The texts of an answer, one per line, for the log. -/
-def describe (texts : List (String × String)) : List String :=
-  texts.map fun (f, t) => s!"  {f}: {t}"
-
-/-- What Lean can't prove in the file of `diva prove`, one line per theorem with an error
-    (`ProveOracle.withErrors`). `f_body` is the proof that `f` meets its contract, and
-    `topi_wp` the proof that a top-level expression doesn't fail. `o` is the file. -/
-def unproved (o : Prove.Output) (errors : String) : List String :=
-  (ProveOracle.withErrors o errors).map describeThm
-where
-  /-- The message when Lean can't prove the theorem `t`. -/
-  describeThm : Prove.Thm → String
-    | .body f => s!"`{f}` may not meet its contract"
-    | .topWp _ | .topSafe _ => "a top-level expression: a call may break a `requires`"
-    | t => s!"`{t.text}`"
 
 /-- Ask `oracle` until Lean accepts the program, at most `rounds` times. Each round:
     - `ask`: gives the question. It takes the previous answer and why it was rejected.
@@ -272,41 +430,38 @@ where
       default, it does. An error outside every theorem always rejects it. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
-    (ask : Option (String × String) → String)
-    (edit : String → Except String (List (String × String) × SourceMap))
-    (changes : List Src.Item → Option String) (rounds : Nat)
+    (ask : Option (String × Reject) → String)
+    (edit : String → Except Error (List (String × String) × SourceMap))
+    (changes : List Src.Item → Option Change) (rounds : Nat)
     (blocks : List Item → Prove.Thm → Bool := fun _ _ => true) : m Outcome :=
   go rounds 1 none []
 where
-  go : Nat → Nat → Option (String × String) → List String → m Outcome
-    | 0, _, previous, log => return { log, program := none, errors := (previous.map (·.2)).getD "" }
+  go : Nat → Nat → Option (String × Reject) → List Event → m Outcome
+    | 0, _, previous, log =>
+      return { log, program := none, errors := previous.map (.rejected ·.2) }
     | k + 1, i, previous, log => do
       let answer ← oracle (ask previous)
       match edit answer with
-      | .error msg =>
-        let log := log ++ [s!"round {i}: the answer of the oracle is wrong: {msg}"]
-        go k (i + 1) (some (answer, msg)) log
+      | .error e => go k (i + 1) (some (answer, .format e)) (log ++ [.wrong i e])
       | .ok (texts, prog) =>
-        let log := log ++ [s!"round {i}: the oracle proposes"] ++ describe texts
-        let reject (why line : String) := go k (i + 1) (some (answer, why)) (log ++ [line])
+        let log := log ++ [.proposes i texts]
+        let reject (why : Reject) := go k (i + 1) (some (answer, why)) (log ++ [.rejected why])
         match ← read prog with
-        | .error msg => reject s!"DIVA can't read the program: {msg}" "rejected: DIVA can't read the program"
+        | .error msg => reject (.unreadable (some msg))
         | .ok (src', items') =>
-          if let some why := changes src' then reject why s!"rejected: {why}"
+          if let some c := changes src' then reject (.changes c)
           else match Prove.file items' with
-            | .error e => reject e.msg s!"rejected: {e.msg}"
+            | .error e => reject (.prove e)
             | .ok out =>
               match ← lean out.text with
-              | none => return { log := log ++ ["accepted"], program := some prog }
+              | none => return { log := log ++ [.accepted], program := some prog }
               | some errors =>
                 let thms := ProveOracle.withErrors out errors
                 if !thms.isEmpty && !thms.any (blocks items') then
-                  return { log := log ++ ["accepted"], program := some prog }
+                  return { log := log ++ [.accepted], program := some prog }
                 -- what Lean can't prove in the theorems that reject the answer, then Lean's errors
-                let what := (thms.filter (blocks items')).map unproved.describeThm
-                let what := if what.isEmpty then unproved out errors else what
-                let why := "\n".intercalate (what ++ ["Lean's errors:", errors])
-                reject why ("\n".intercalate ("rejected by Lean" :: what.map ("  " ++ ·)))
+                let what := thms.filter (blocks items')
+                reject (.lean (if what.isEmpty then thms else what) errors)
 
 /-- The functions that the function `f` of `items` calls, other than `f`. -/
 def callees (items : List Item) (f : Var) : List Var :=
@@ -331,17 +486,6 @@ def saysNothing : Src.Item → Bool
   | _ => false
 
 
-/-- What the oracle proposes for a function: its contract, and the invariants of its loops
-    without invariant, in the order of the file. -/
-structure Proposal where
-  contract : Option String := none
-  invariants : List String := []
-
-/-- The proposals `ps`, one line per contract or invariant, for the log. -/
-def describeProposals (ps : List (Var × Proposal)) : List String :=
-  ps.flatMap fun (f, p) =>
-    (p.contract.map fun c => s!"  {f.name}: {c}").toList ++
-    p.invariants.zipIdx.map fun (t, i) => s!"  {f.name}, loop {i + 1}: {t}"
 
 /-- The number of line ends in `s`. -/
 def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 else n) 0
@@ -352,14 +496,14 @@ def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 e
     or proves that no value meets its new `requires` (`Prove.neverHolds`). -/
 def checkContracts [Monad m] (lean : String → m (Option String))
     (read : SourceMap → m (Except String (List Src.Item × List Item)))
-    (changes : List Src.Item → Option String) (items : List Item) (prog : SourceMap)
-    (proposed withContract : List Var) : m (Except String (List (Var × String) × String)) := do
-  let .ok (src', items') ← read prog | return .error "DIVA can't read the program"
-  if let some why := changes src' then return .error why
+    (changes : List Src.Item → Option Change) (items : List Item) (prog : SourceMap)
+    (proposed withContract : List Var) : m (Except Reject (List (Var × FnReject) × String)) := do
+  let .ok (src', items') ← read prog | return .error (.unreadable none)
+  if let some c := changes src' then return .error (.changes c)
   -- the function `f` in the program read again: the place of `f` among the functions is
   -- the same, but its `Var` is new
   let again (f : Var) : Var := (functions items')[(functions items).idxOf f]?.getD f
-  let .ok out := Prove.file items' | return .error "DIVA can't write the Lean file"
+  let .ok out := Prove.file items' | return .error .noLeanFile
   -- the theorems that no value meets a `requires` (`never0`, `never1`, ...), after the
   -- file of `diva prove`. Each one comes with its function, and its first and last lines,
   -- counted from 1.
@@ -379,20 +523,20 @@ def checkContracts [Monad m] (lean : String → m (Option String))
   let allErrors := (← lean text).getD ""
   -- the errors in the file of `diva prove`
   let errors := ProveOracle.errorsUpTo allErrors lastProofLine
-  let mut rejected : List (Var × String) := []
+  let mut rejected : List (Var × FnReject) := []
   if !errors.isEmpty then
     let thms := ProveOracle.withErrors out errors
     -- an error outside every theorem
-    if thms.isEmpty then return .error s!"Lean's errors:\n{errors}"
+    if thms.isEmpty then return .error (.leanErrors errors)
     for f in proposed do
       if thms.contains (.body (again f)) then
-        rejected := rejected ++ [(f, "Lean can't prove that the function meets its contract")]
+        rejected := rejected ++ [(f, .unproved)]
   -- Lean proves the theorem `never...` of `f` if no error is in its lines
   let errorLines := ProveOracle.errorLines allErrors
   for (f, first, last) in nevers do
     let proved := !errorLines.any fun n => first ≤ n && n ≤ last
     if proved && !(rejected.map (·.1)).contains f then
-      rejected := rejected ++ [(f, "no value meets its `requires`: Lean proves it")]
+      rejected := rejected ++ [(f, .neverHolds)]
   return .ok (rejected, errors)
 
 /-- The functions of `items` whose proof Lean can't do now: those whose proof obligation
@@ -430,17 +574,15 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
   let failing ← if loopy.all need.contains then pure [] else unprovedNow lean items
   let needInv := loopy.filter fun f => need.contains f || failing.contains f
   let all := (functions items).filter fun f => need.contains f || needInv.contains f
-  let names (fs : List String) := ", ".intercalate (fs.map (s!"`{·}`"))
   if all.isEmpty then
-    return { log := ["Lean proves the program: it needs no new contract or loop invariant."],
-             program := none }
+    return { log := [.noneNeeded], program := none }
   -- the number of loops without invariant of each function
   let fnLocated := located.filter fun (i, _) => !(functions [i]).isEmpty
   let loopCount (f : Var) : Nat := match fnLocated[(functions items).idxOf f]? with
     | some (i, _) => (loopsWithoutInvariant i).length
     | none => 0
   -- `src` with the proposals `ps`
-  let withProposals (ps : List (Var × Proposal)) : Except String SourceMap := do
+  let withProposals (ps : List (Var × Proposal)) : Except Error SourceMap := do
     let cs := ps.filterMap fun (f, p) => p.contract.map (f.name, ·)
     let is := ps.filterMap fun (f, p) =>
       if p.invariants.isEmpty then none else some (f.name, p.invariants)
@@ -448,8 +590,8 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     return Splice.applyTo src edits
   -- the accepted proposals, by function
   let mut accepted : List (Var × Proposal) := []
-  let mut log : List String := []
-  let mut previous : Option (String × String) := none
+  let mut log : List Event := []
+  let mut previous : Option (String × Reject) := none
   for i in [1:rounds + 1] do
     let pending := all.filter fun f => !(accepted.map (·.1)).contains f
     if pending.isEmpty then break
@@ -458,33 +600,33 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     let pendingLoops := (pending.filter needInv.contains).map fun f => (f.name, loopCount f)
     let answer ← oracle (prompt l current pendingNeed pendingLoops scratch previous)
     -- what the answer proposes, by function
-    let proposal : Except String (List (Var × Proposal)) := do
-      let cs ← Answer.textsIfAny "contracts" answer
-      let is ← Answer.lists "invariants" answer
-      if cs.isEmpty && is.isEmpty then throw "the answer has no contract and no invariant"
+    let proposal : Except Error (List (Var × Proposal)) := do
+      let cs ← (Answer.textsIfAny "contracts" answer).mapError .answer
+      let is ← (Answer.lists "invariants" answer).mapError .answer
+      if cs.isEmpty && is.isEmpty then throw .empty
       for (g, _) in cs do
-        unless pendingNeed.contains g do throw s!"`{g}` isn't one of the functions that need a contract"
+        unless pendingNeed.contains g do throw (.notNeeded g)
       for (g, _) in is do
-        unless pendingLoops.any (·.1 == g) do throw s!"`{g}` isn't one of the functions whose loops need an invariant"
+        unless pendingLoops.any (·.1 == g) do throw (.notLoopy g)
       -- a function that needs a contract is proposed only with one
       return pending.filterMap fun f =>
         let p : Proposal := { contract := cs.lookup f.name, invariants := (is.lookup f.name).getD [] }
         if p.contract.isNone && (need.contains f || p.invariants.isEmpty) then none else some (f, p)
     let .ok proposed := proposal
-      | let msg := match proposal with | .error msg => msg | .ok _ => ""
-        log := log ++ [s!"round {i}: the answer of the oracle is wrong: {msg}"]
-        previous := some (answer, msg)
-    log := log ++ [s!"round {i}: the oracle proposes"] ++ describeProposals proposed
+      | let e := match proposal with | .error e => e | .ok _ => .empty
+        log := log ++ [.wrong i e]
+        previous := some (answer, .format e)
+    log := log ++ [.proposals i proposed]
     let prog ← match withProposals (accepted ++ proposed) with
       | .ok prog => pure prog
-      | .error msg =>
-        log := log ++ [s!"rejected: {msg}"]
-        previous := some (answer, msg)
+      | .error e =>
+        log := log ++ [.rejected (.format e)]
+        previous := some (answer, .format e)
         continue
     let withContract := proposed.filterMap fun (f, p) => p.contract.map fun _ => f
     match ← checkContracts lean read (changes plain) items prog (proposed.map (·.1)) withContract with
     | .error why =>
-      log := log ++ [s!"rejected: {why}"]
+      log := log ++ [.rejected why]
       previous := some (answer, why)
     | .ok (rejected, errors) =>
       -- the functions that Lean proves, then only those whose callees' contracts are kept
@@ -495,57 +637,49 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
         let drop := kept.filterMap fun f =>
           (callees items f |>.find? fun g => pending.contains g && need.contains g && !has g).map (f, ·)
         kept := kept.filter fun f => !(drop.map (·.1)).contains f
-        whys := whys ++ drop.map fun (f, g) =>
-          (f, s!"it relies on the contract of `{g.name}`, which isn't proved")
+        whys := whys ++ drop.map fun (f, g) => (f, .reliesOn g)
       for (f, why) in whys do
-        log := log ++ [s!"rejected `{f.name}`: {why}"]
+        log := log ++ [.rejectedFn f why]
       if !kept.isEmpty then
-        log := log ++ [s!"accepted: {names (kept.map (·.name))}"]
+        log := log ++ [.acceptedFns kept]
       accepted := accepted ++ proposed.filter fun (f, _) => kept.contains f
-      let reasons := whys.map fun (f, why) => s!"`{f.name}`: {why}"
-      let leanErrors := if errors.isEmpty then [] else ["Lean's errors:", errors]
-      previous := some (answer, "\n".intercalate (reasons ++ leanErrors))
+      previous := some (answer, .functions whys errors)
   let done := accepted.map (·.1)
   let missing := (need.filter fun f => !done.contains f).map (·.name)
   let missingInv := (needInv.filter fun f => !done.contains f).map (·.name)
-  let errors := match previous with
-    | some (_, why) =>
-      if why.isEmpty then s!"No answer was accepted for {names (missing ++ missingInv)}." else why
-    | none => ""
+  let errors : Option Failure := previous.map fun (_, why) =>
+    if why.isEmpty then .noneAccepted (missing ++ missingInv) else .rejected why
   if accepted.isEmpty then
-    return { log := log ++ ["", s!"No answer was accepted for {names (all.map (·.name))}."],
+    return { log := log ++ [.noneAccepted (all.map (·.name))],
              program := none, errors, complete := false }
   let prog := (withProposals accepted).toOption.getD src
   -- the summary
   let proved := (need.filter done.contains).map (·.name)
   let provedInv := (needInv.filter done.contains).map (·.name)
   let some (src', items') := (← read prog).toOption
-    | return { log, program := some prog, errors := "DIVA can't read the program",
+    | return { log, program := some prog, errors := some (.rejected (.unreadable none)),
                complete := false }
   let empty := ((functions src').zip (functionItems src')).filterMap fun (g, it) =>
     if proved.contains g && saysNothing it then some g else none
-  log := log ++ [""]
-  if !need.isEmpty then
-    log := log ++ [s!"{proved.length} of {need.length} functions have a proved contract: {names proved}."]
-  if !needInv.isEmpty then
-    log := log ++ [s!"{provedInv.length} of {needInv.length} functions have proved loop invariants: {names provedInv}."]
-  if !empty.isEmpty then
-    log := log ++ [s!"These contracts say nothing about the result (no `ensures`): {names empty}."]
-  if !missing.isEmpty then
-    log := log ++ [s!"No contract was accepted for {names missing}."]
-  if !missingInv.isEmpty then
-    log := log ++ [s!"No loop invariants were accepted for {names missingInv}."]
+  let summary : List Summary :=
+    (if need.isEmpty then [] else [.contracts need.length proved]) ++
+    (if needInv.isEmpty then [] else [.invariants needInv.length provedInv]) ++
+    (if empty.isEmpty then [] else [.saysNothing empty]) ++
+    (if missing.isEmpty then [] else [.noContract missing]) ++
+    (if missingInv.isEmpty then [] else [.noInvariants missingInv])
   -- Lean checks the whole program
   match Prove.file items' with
-  | .error e => return { log, program := some prog, errors := e.msg, complete := false }
+  | .error e =>
+    return { log := log ++ [.summary summary], program := some prog,
+             errors := some (.rejected (.prove e)), complete := false }
   | .ok out =>
     match ← lean out.text with
     | none =>
-      return { log := log ++ ["Lean proves the whole program."], program := some prog,
+      return { log := log ++ [.summary (summary ++ [.proved])], program := some prog,
                errors, complete := missing.isEmpty && missingInv.isEmpty }
     | some errs =>
-      let what := unproved out errs
-      return { log := log ++ ["Lean can't prove the whole program:"] ++ what.map ("  " ++ ·),
-               program := some prog, errors := errs, complete := false }
+      let thms := ProveOracle.withErrors out errs
+      return { log := log ++ [.summary (summary ++ [.notProved thms])],
+               program := some prog, errors := some (.lean errs), complete := false }
 
 end Diva.ContractOracle

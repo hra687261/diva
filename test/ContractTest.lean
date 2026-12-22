@@ -30,7 +30,7 @@ private def kind (s : String) (x : String) : Option Kind :=
 private def fact (s : String) : String :=
   match (parseTerm s).toOption.map (ofFact (A := Itv)) with
   | some (.ok a) => toString a
-  | some (.error e) => e
+  | some (.error e) => e.msg
   | none => "not a term"
 
 -- facts about booleans and lists, for the hints of an LLM

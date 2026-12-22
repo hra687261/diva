@@ -20,9 +20,9 @@ def src := "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)
 
 -- an answer that changes the code, or a contract of the user, is rejected
 #guard changes (source src) (source "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = 0") ==
-  some "it changes the code"
+  some .code
 #guard changes (source src) (source "let a x = x\nlet b x = a x\nlet c x = b x\n(*@ ensures result >= x *)\nlet d x = x") ==
-  some "it changes the contract of `c`"
+  some (.contract "c")
 #guard changes (source src) (source "let a x = x\n(*@ ensures result = x *)\nlet b x = a x\nlet c x = b x\n(*@ ensures result = x *)\nlet d x = x") ==
   none
 
@@ -103,16 +103,16 @@ function."
   "{\"contracts\":{\"f\":\"/*@ ensures \\\\result > x; */\"}}"
 #guard has (prompt .ocaml (.ofFile "f.ml" "let f x = x") ["f"] [] true none) "A contract is a Gospel comment"
 
--- `unproved` names the theorem that contains Lean's error: here `double₇_body`, the proof
+-- `withErrors` names the theorem that contains Lean's error: here `double₇_body`, the proof
 -- obligation of `double`, then `top0_wp`
 def doubleFile : Prove.Output :=
   { text := "theorem double₇_body : True := by\n  omega\ntheorem top0_wp : True := by\n  omega"
     thms := [.body ⟨7, "double"⟩, .topWp 0], checks := [] }
-#guard unproved doubleFile
-    "prove.lean:2:2: error: omega could not prove the goal" ==
+#guard (ProveOracle.withErrors doubleFile
+    "prove.lean:2:2: error: omega could not prove the goal").map describeThm ==
   ["`double` may not meet its contract"]
-#guard unproved doubleFile
-    "prove.lean:4:2: error: omega could not prove the goal" ==
+#guard (ProveOracle.withErrors doubleFile
+    "prove.lean:4:2: error: omega could not prove the goal").map describeThm ==
   ["a top-level expression: a call may break a `requires`"]
 
 /-- A program of two files: `a.c`, then `b.c`, which starts at the byte 12. -/

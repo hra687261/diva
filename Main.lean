@@ -292,21 +292,22 @@ def runPort (p : Parsed) : IO UInt32 := do
   let dir ← IO.FS.createTempDir
   let rsPath := (dir / s!"{fn}.rs").toString
   let lean ← leanChecker p
-  let check (text : String) : IO (Option (List String × String)) := do
+  let check (text : String) : IO (Option (List Line × String)) := do
     IO.FS.writeFile rsPath text
     match ← rustReader [rsPath] (p.hasFlag "conversion-check") with
-    | .error msg => return some ((Note.cantReadRust msg.trimAscii.toString).lines, "")
+    | .error msg => return some ([.note (.cantReadRust msg.trimAscii.toString)], "")
     | .ok (readB, _) =>
       match Commands.equivFile fn (smA, readA) (.ofFile rsPath text, readB) l with
-      | .error r => return some (Commands.text r.err, "")
+      | .error r => return some (r.err, "")
       | .ok (o, prod) =>
         match ← lean o.text with
         | none => return none
-        | some errors => return some ((Commands.equivNotes fn o prod errors).flatMap (·.lines), errors)
-  let r ← PortOracle.consult (← oracleOf p cmd) check
+        | some errors => return some ((Commands.equivNotes fn o prod errors).map .note, errors)
+  let r ← PortOracle.consult Line.lines (← oracleOf p cmd) check
     (PortOracle.prompt l smA fn) (rounds p)
   IO.FS.removeDirAll dir
-  for line in r.log do IO.println line
+  for round in r.log do
+    for line in round.lines Line.lines do IO.println line
   match r.rust with
   | some text =>
     IO.FS.writeFile output text
@@ -314,7 +315,7 @@ def runPort (p : Parsed) : IO UInt32 := do
     say (.equivChecked fn)
     return 0
   | none =>
-    IO.eprintln r.errors
+    for e in r.errors do IO.eprintln (e.msg Line.lines)
     return 1
 
 /-- Write `text` to `target`: first to a temporary file, then renamed, so that a crash

@@ -325,15 +325,16 @@ def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
     from `oracle` can't be used (see `ParseProof.check`).
     Exit with code 1 if Lean doesn't accept the last file. -/
 def proveOracle [Monad m] (l : Lang) (oracle : String → m String) (lean : String → m (Option String))
-    (check : String → Option String) (rounds : Nat) (sm : SourceMap)
+    (check : String → Option ParseProof.Reject) (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc) : m Result := do
   match read.items sm.text with
   | .error e => return parseError sm e
   | .ok items =>
     match ← (ProveOracle.consult l oracle lean check items rounds).run with
-    | .error msg => return { err := [Note.oracle msg], code := 1 }
-    | .ok ⟨log, none⟩ => return { out := log.map Line.data ++ [Line.note .proved] }
-    | .ok ⟨log, some errors⟩ => return { out := log.map Line.data, err := [Line.data errors], code := 1 }
+    | .error e => return { err := [Note.proveError e], code := 1 }
+    | .ok ⟨log, none⟩ => return { out := log.map (Line.note ∘ .proveRound) ++ [Line.note .proved] }
+    | .ok ⟨log, some errors⟩ =>
+      return { out := log.map (Line.note ∘ .proveRound), err := [Line.data errors], code := 1 }
 
 /-- `diva spec --oracle`: ask `oracle` for the missing contracts of `sm`
     (`ContractOracle.consult`), and print each round. `lean` gives Lean's errors on the
@@ -358,14 +359,16 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
       let n := if ContractOracle.noContract items then Note.noFunction else .nothingToSpec
       return { err := [n], code := 1 }
     let r ← ContractOracle.consult lang oracle lean reread sm located items rounds
+    let log := r.log.map (Line.note ∘ .specEvent)
+    let err := r.errors.toList.map (Line.note ∘ .specFailure)
     match r.program with
     | some prog =>
       let warning := if ContractOracle.noContract items then [Line.note .oracleWroteAll] else []
-      let out := r.log.map Line.data ++ warning ++ (← save prog)
-      if r.complete then return { out } else return { out, err := [Line.data r.errors], code := 1 }
+      let out := log ++ warning ++ (← save prog)
+      if r.complete then return { out } else return { out, err, code := 1 }
     | none =>
-      if r.complete then return { out := r.log.map Line.data }
-      else return { out := r.log.map Line.data, err := [Line.data r.errors], code := 1 }
+      if r.complete then return { out := log }
+      else return { out := log, err, code := 1 }
 
 /-- `diva synth --oracle`: ask `oracle` for the bodies of the stubs of `sm`, the
     functions `let f x = assert false` (`SynthOracle.consult`), and print each round.
@@ -388,8 +391,9 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     if let some (f, _) := fs.find? (·.2.isNone) then
       return { err := [Note.stubNoContract f], code := 1 }
     let r ← SynthOracle.consult lang oracle lean reread sm located rounds
+    let log := r.log.map (Line.note ∘ .specEvent)
     match r.program with
-    | some prog => return { out := r.log.map Line.data ++ (← save prog) }
-    | none => return { out := r.log.map Line.data, err := [Line.data r.errors], code := 1 }
+    | some prog => return { out := log ++ (← save prog) }
+    | none => return { out := log, err := r.errors.toList.map (Line.note ∘ .specFailure), code := 1 }
 
 end Diva.Commands

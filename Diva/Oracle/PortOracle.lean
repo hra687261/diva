@@ -32,42 +32,75 @@ Answer with JSON only, in this format, with the whole Rust file:
 
   {(Lean.Json.mkObj [("rust", Lean.Json.str "fn f(x: i32) -> i32 { x }\n\nfn main() {}\n")]).compress}"
 
+/-- Why an answer isn't in the format. -/
+inductive Error where
+  | answer (e : Answer.Error)
+  | noRust
+
+/-- The text of `e`. -/
+def Error.msg : Error → String
+  | .answer e => e.msg
+  | .noRust => "the answer has no string `rust`"
+
 /-- The Rust file of an answer `{"rust": "..."}`. Any other answer is an error. -/
-def rust (answer : String) : Except String String := do
-  match (← Answer.json answer).getObjValAs? String "rust" with
+def rust (answer : String) : Except Error String := do
+  match (← (Answer.json answer).mapError .answer).getObjValAs? String "rust" with
   | .ok text => return text
-  | .error _ => throw "the answer has no string `rust`"
+  | .error _ => throw .noRust
+
+/-- Why an answer is rejected: it isn't in the format, or Lean doesn't prove the port,
+    with the notes `notes` and Lean's `errors`. -/
+inductive Reject (N : Type) where
+  | format (e : Error)
+  | check (notes : List N) (errors : String)
+
+/-- The text of `r`. `lines` gives the lines of a note. -/
+def Reject.msg (lines : N → List String) : Reject N → String
+  | .format e => e.msg
+  | .check notes errors =>
+    let lean := if errors.isEmpty then [] else ["Lean's errors:", errors]
+    "\n".intercalate (notes.flatMap lines ++ lean)
+
+/-- A round of `consult`. -/
+inductive Round (N : Type) where
+  /-- The answer of round `i` isn't in the format. -/
+  | wrong (i : Nat) (e : Error)
+  | accepted (i : Nat)
+  /-- The answer of round `i` is rejected, with the notes `notes`. -/
+  | rejected (i : Nat) (notes : List N)
+
+/-- The lines of `r`. `lines` gives the lines of a note. -/
+def Round.lines (lines : N → List String) : Round N → List String
+  | .wrong i e => [s!"round {i}: the answer of the oracle is wrong: {e.msg}"]
+  | .accepted i => [s!"round {i}: accepted"]
+  | .rejected i notes => s!"round {i}: rejected" :: (notes.flatMap lines).map ("  " ++ ·)
 
 /-- What `consult` gives: the rounds, the accepted Rust file if there is one, and why the
     last answer was rejected otherwise. -/
-structure Outcome where
-  log : List String
+structure Outcome (N : Type) where
+  log : List (Round N)
   rust : Option String
-  errors : String := ""
+  errors : Option (Reject N) := none
 
 /-- Ask `oracle` (with the question `ask previous`) for a Rust file until `check` accepts
     it, at most `rounds` times. `check text` gives `none` if Lean proves the port right.
-    Otherwise it gives why: short lines for the log, then Lean's errors. -/
-def consult [Monad m] (oracle : String → m String)
-    (check : String → m (Option (List String × String)))
-    (ask : Option (String × String) → String) (rounds : Nat) : m Outcome :=
+    Otherwise it gives why: notes for the log, then Lean's errors. `lines` gives the lines
+    of a note, for the question. -/
+def consult [Monad m] (lines : N → List String) (oracle : String → m String)
+    (check : String → m (Option (List N × String)))
+    (ask : Option (String × String) → String) (rounds : Nat) : m (Outcome N) :=
   go rounds 1 none []
 where
-  go : Nat → Nat → Option (String × String) → List String → m Outcome
-    | 0, _, previous, log => return { log, rust := none, errors := (previous.map (·.2)).getD "" }
+  go : Nat → Nat → Option (String × Reject N) → List (Round N) → m (Outcome N)
+    | 0, _, previous, log => return { log, rust := none, errors := previous.map (·.2) }
     | k + 1, i, previous, log => do
-      let answer ← oracle (ask previous)
+      let answer ← oracle (ask (previous.map fun (answer, why) => (answer, why.msg lines)))
       match rust answer with
-      | .error msg =>
-        go k (i + 1) (some (answer, msg))
-          (log ++ [s!"round {i}: the answer of the oracle is wrong: {msg}"])
+      | .error e => go k (i + 1) (some (answer, .format e)) (log ++ [.wrong i e])
       | .ok text =>
         match ← check text with
-        | none => return { log := log ++ [s!"round {i}: accepted"], rust := some text }
+        | none => return { log := log ++ [.accepted i], rust := some text }
         | some (notes, errors) =>
-          let lean := if errors.isEmpty then [] else ["Lean's errors:", errors]
-          let why := "\n".intercalate (notes ++ lean)
-          go k (i + 1) (some (answer, why))
-            (log ++ [s!"round {i}: rejected"] ++ notes.map ("  " ++ ·))
+          go k (i + 1) (some (answer, .check notes errors)) (log ++ [.rejected i notes])
 
 end Diva.PortOracle

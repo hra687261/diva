@@ -7,7 +7,7 @@ open Diva Oracle AbsInt Lean
 def hintsIn (answer : String) : List String :=
   match parseFacts (A := Itv) [.param ⟨1, "n"⟩, .result ⟨0, "f"⟩] answer with
   | .ok H => H.map fun (x, a) => s!"{x} : {a}"
-  | .error msg => [s!"error: {msg}"]
+  | .error e => [s!"error: {e.msg}"]
 
 /-- An answer with the facts `fs`: each fact is the name it is about, and the formula. -/
 def facts (fs : List (String × String)) : String :=

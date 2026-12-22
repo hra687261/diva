@@ -25,30 +25,62 @@ open AbsInt Lean
 
 variable {A : Type} [NumDomain A] [ToString A]
 
+/-- Why an answer isn't in the format. -/
+inductive Error where
+  | answer (e : Answer.Error)
+  | noFacts
+  /-- A fact has no string `field`. -/
+  | noField (field : String)
+  | notKey (k : String)
+  | notFormula (h : String)
+  | fact (h : String) (e : Fact.Error)
+  | sameName
+
+/-- The text of `e`. -/
+def Error.msg : Error → String
+  | .answer e => e.msg
+  | .noFacts => "the answer has no list `facts`"
+  | .noField field => s!"a fact has no string `{field}`"
+  | .notKey k => s!"`{k}` is not a parameter or a function result (`$f`) of the program"
+  | .notFormula h => s!"`{h}` is not a formula"
+  | .fact h e => s!"`{h}`: {e.msg}"
+  | .sameName => "two facts are about the same name"
+
 /-- One fact `{"about": key, "holds": formula}`, as a hint. `keys` are the hint keys of
     the program. `about` names one of them by its text (`HintKey.text`), such as `x#3`. -/
-def parseFact (keys : List HintKey) (j : Json) : Except String (HintKey × Flat A) := do
-  let k ← (j.getObjValAs? String "about").mapError fun _ => "a fact has no string `about`"
-  let h ← (j.getObjValAs? String "holds").mapError fun _ => "a fact has no string `holds`"
+def parseFact (keys : List HintKey) (j : Json) : Except Error (HintKey × Flat A) := do
+  let k ← (j.getObjValAs? String "about").mapError fun _ => .noField "about"
+  let h ← (j.getObjValAs? String "holds").mapError fun _ => .noField "holds"
   let some key := keys.find? (·.text == k)
-    | throw s!"`{k}` is not a parameter or a function result (`$f`) of the program"
-  let t ← (parseTerm h).mapError fun _ => s!"`{h}` is not a formula"
-  let a ← (ofFact t).mapError fun msg => s!"`{h}`: {msg}"
+    | throw (.notKey k)
+  let t ← (parseTerm h).mapError fun _ => .notFormula h
+  let a ← (ofFact t).mapError (.fact h)
   return (key, a)
 
 /-- The hints in an answer `{"facts": [...]}`. Any other answer is an error. `keys`
     are the hint keys of the program. -/
-def parseFacts (keys : List HintKey) (answer : String) : Except String (Hints A) := do
-  let j ← Answer.json answer
-  let fs ← (j.getObjValAs? (Array Json) "facts").mapError fun _ => "the answer has no list `facts`"
+def parseFacts (keys : List HintKey) (answer : String) : Except Error (Hints A) := do
+  let j ← (Answer.json answer).mapError .answer
+  let fs ← (j.getObjValAs? (Array Json) "facts").mapError fun _ => .noFacts
   let H ← fs.toList.mapM (parseFact keys)
   if (H.map (·.1)).eraseDups.length != H.length then
-    throw "two facts are about the same name"
+    throw .sameName
   return H
 
 /-- The hints `H`, one per line, as `diva hints` prints them. -/
 def render (H : Hints A) : String :=
   "\n".intercalate (H.map fun (x, a) => s!"  {x} : {a}")
+
+/-- Why an answer is rejected. -/
+inductive Reject (A : Type) where
+  | format (e : Error)
+  /-- The checker rejects the facts `hints`. -/
+  | checker (hints : Hints A)
+
+/-- The text of `r`. -/
+def Reject.msg : Reject A → String
+  | .format e => s!"it isn't in the format: {e.msg}"
+  | .checker hints => s!"the checker rejected these facts:\n{render hints}"
 
 /-- `s` with two spaces at the start of each line. -/
 private def indent (s : String) : String :=
@@ -59,12 +91,12 @@ private def indent (s : String) : String :=
     round). With `src`, the question also shows the source, and the places where the
     program may fail have their positions in it. `fuel` and `joins` are those of
     `Report.report`. `H`: the hints inferred with `fixed`. -/
-def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option String)
+def prompt (σ : AEnv A) (e : Expr) (fixed : Hints A) (rejected : Option (Reject A))
     (src : Option Source := none) (fuel : Option Nat := none)
     (joins : List Var := []) (H : Hints A := inferHints σ e fixed) : String :=
   let rejected := match rejected with
     | none => ""
-    | some why => s!"\nYour previous answer was rejected: {why}\n"
+    | some why => s!"\nYour previous answer was rejected: {why.msg}\n"
   let source := match src with
     | none => ""
     | some s => s!"The source, in `{s.sm.names}`:\n\n{indent s.sm.text}\n\n"
@@ -107,7 +139,7 @@ comparisons of `v` with an integer (`=`, `<>`, `<`, `<=`, `>`, `>=`), joined by 
     can't), and whether the program is safe with the hints. -/
 structure Round (A : Type) where
   hints : Hints A
-  error : Option String := none
+  error : Option Error := none
   accepted : Bool
 
 /-- Ask `oracle` for hints, at most `rounds` times, until the program `e` is safe with
@@ -122,19 +154,19 @@ def consult [Monad m] (oracle : String → m String) (σ : AEnv A) (e : Expr)
   if !mayFail H₀ σ e then return ([], H₀) else go H₀ rounds [] H₀ none
 where
   /-- `H₀` and `H`: the hints inferred without facts, and with `fixed`. -/
-  go (H₀ : Hints A) : Nat → (fixed H : Hints A) → Option String → m (List (Round A) × Hints A)
+  go (H₀ : Hints A) : Nat → (fixed H : Hints A) → Option (Reject A) → m (List (Round A) × Hints A)
     | 0, _, H, _ => return ([], H)
     | k + 1, fixed, H, rejected => do
       let answer ← oracle (prompt σ e fixed rejected src fuel joins H)
       match parseFacts (hintKeys e).eraseDups answer with
-      | .error msg =>
-        let (rs, H') ← go H₀ k [] H₀ (some s!"it isn't in the format: {msg}")
-        return ({ hints := [], error := some msg, accepted := false } :: rs, H')
+      | .error err =>
+        let (rs, H') ← go H₀ k [] H₀ (some (.format err))
+        return ({ hints := [], error := some err, accepted := false } :: rs, H')
       | .ok hints =>
         let H' := inferHints σ e hints
         if !mayFail H' σ e then return ([{ hints, accepted := true }], H')
         if hints.isEmpty then return ([{ hints, accepted := false }], H')
-        let (rs, H'') ← go H₀ k hints H' (some s!"the checker rejected these facts:\n{render hints}")
+        let (rs, H'') ← go H₀ k hints H' (some (.checker hints))
         return ({ hints, accepted := false } :: rs, H'')
 
 end Diva.Oracle

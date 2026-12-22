@@ -44,13 +44,13 @@ def bodyLoc : Expr α → Loc → Loc
 /-- `bs` maps function names to new bodies. The edits replace `assert false` by the new
     body in each of these functions. Error if a function of `bs` isn't a stub. -/
 def bodyEdits (src : String) (items : List (Src.Item × Loc)) (bs : List (String × String)) :
-    Except String (List Splice.Edit) :=
+    Except ContractOracle.Error (List Splice.Edit) :=
   bs.mapM fun (f, text) =>
     match items.find? fun (i, _) => (stubs [i]).map (·.1) == [f] with
     | some (.decl (.val _ e) _ _, l) | some (.decl (.recFn _ _ e) _ _, l)
     | some (.decl (.recAnd _ _ e) _ _, l) =>
       pure (Splice.replace src (bodyLoc e l).span text)
-    | _ => throw s!"`{f}` isn't a function whose body is `assert false`"
+    | _ => throw (.notStub f)
 
 /-- The answer `l` is right for the item `u` of the user: `l` is `u`, or, if `u` is a
     stub, `l` is a function of the same name and contract that isn't a stub. The positions
@@ -63,9 +63,9 @@ def fits (u l : Src.Item) : Bool :=
 
 /-- Why `ls` is rejected before Lean runs: an item doesn't fit the user's item in `us`
     (`fits`). This can still happen: a body can add code after its function. -/
-def changes (us ls : List Src.Item) : Option String :=
+def changes (us ls : List Src.Item) : Option ContractOracle.Change :=
   if us.length == ls.length && (us.zip ls).all fun (u, l) => fits u l then none
-  else some "it changes the program outside the stubs, or a contract, or it leaves a stub"
+  else some .outsideStubs
 
 /-- The body of a stub in the language `l`. -/
 def stubBody : Lang → String
@@ -83,7 +83,8 @@ def bodyExample : Lang → String
 
 /-- The question about `src`, in the language `l`. `fs`: its stubs. `previous`: the
     previous answer, and why it was rejected. -/
-def prompt (l : Lang) (src : SourceMap) (fs : List String) (previous : Option (String × String)) :
+def prompt (l : Lang) (src : SourceMap) (fs : List String)
+    (previous : Option (String × ContractOracle.Reject)) :
     String :=
   -- in DIVA's language, the grammar says which rules `prove` supports
   let rules := match l with
@@ -95,7 +96,7 @@ In this program, these functions have no code yet: their body is `{stubBody l}`.
 {", ".intercalate (fs.map (s!"`{·}`"))}. Write their code, so that each one meets its contract.
 
 {src.markdown}
-{ContractOracle.prompt.rejected previous}
+{ContractOracle.prompt.rejected (previous.map fun (answer, why) => (answer, why.msg))}
 {rules}DIVA puts the body of each function in place of `{stubBody l}`.
 
 Answer with JSON only, in this format, with the new body of each function:
@@ -112,7 +113,7 @@ def consult [Monad m] (l : Lang) (oracle : String → m String)
     m ContractOracle.Outcome :=
   let plain := located.map (·.1)
   let edit (answer : String) := do
-    let bs ← Answer.texts "bodies" answer
+    let bs ← (Answer.texts "bodies" answer).mapError .answer
     return (bs, Splice.applyTo src (← bodyEdits src.text located bs))
   -- only the proofs of the functions written by the oracle matter: the functions that are
   -- stubs in `src`, at the same place in the program that the oracle answers
