@@ -96,7 +96,7 @@ structure State where
   invariants : Array (Var × List Term) := #[]
 
 /-- The resolution, which may stop on an error: at a span if known, with a message. -/
-abbrev M := StateT State (Except (Option Span × String))
+abbrev M := StateT State (Except (Option Span × SrcError.Kind))
 
 /-- A new `Var` for the name `x` of the source. -/
 def fresh (x : String) : M Var :=
@@ -139,7 +139,7 @@ def site : M Nat := modifyGet fun s => (s.site, { s with site := s.site + 1 })
 
 /-- The term `t`, whose names are in the scope `sc`. `unknown` gives the error for a name
     that isn't in `sc`. -/
-def term (sc : Scope) (unknown : String → Option Span × String) (t : Src.Term) : M Term :=
+def term (sc : Scope) (unknown : String → Option Span × SrcError.Kind) (t : Src.Term) : M Term :=
   t.mapM fun x => match sc.lookup x with
     | some v => pure v
     | none => throw (unknown x)
@@ -217,11 +217,11 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
     the `Var`s of the functions of the chain, in order. `l` has the positions of `e`. -/
 partial def group (ctx : Ctx) (sc : Scope) (vs : List Var) : Src.Expr → Loc → M Expr
   | .letand f x b r, l => do
-    let fv :: vs := vs | throw (some l.span, s!"internal error: no name for `{f}`")
+    let fv :: vs := vs | throw (some l.span, .noName f)
     let b ← recBody ctx sc f fv x b (l.kid 0)
     return .letand fv b.1 b.2 (← group ctx sc vs r (l.kid 1))
   | .letrec f x b e, l => do
-    let fv :: _ := vs | throw (some l.span, s!"internal error: no name for `{f}`")
+    let fv :: _ := vs | throw (some l.span, .noName f)
     let b ← recBody ctx sc f fv x b (l.kid 0)
     return .letrec fv b.1 b.2 (← expr ctx sc e (l.kid 1))
   | e, l => expr ctx sc e l
@@ -236,8 +236,8 @@ partial def recBody (ctx : Ctx) (sc : Scope) (f : String) (fv : Var) (x : String
   hint ctx l.span x xv
   let b ← lamsThen ctx ((x, xv) :: sc) b l fun sc => do
     if let some ts := ctx.invariants.lookup f then
-      let unknown (y : String) : Option Span × String :=
-        (some l.span, s!"the loop invariant uses `{y}`, which isn't a local here")
+      let unknown (y : String) : Option Span × SrcError.Kind :=
+        (some l.span, .invariantName y)
       let ts ← ts.mapM (term sc unknown)
       modify fun s => { s with invariants := s.invariants.push (fv, ts) }
   return (xv, b)
@@ -263,30 +263,28 @@ end
     declaration: an error without a clause is there. -/
 def contract (f : String) (xs : List String) (vs : List Var) (refs : Scope) (l : Loc)
     (sp : Src.Spec) : M Spec := do
-  let here (msg : String) : Option Span × String := (some l.span, msg)
+  let here (msg : SrcError.Kind) : Option Span × SrcError.Kind := (some l.span, msg)
   -- the function `g` of the file `a.ml` of an OCaml program is `A.g`
   if let some g := sp.name then
-    if g != f && !f.endsWith ("." ++ g) then throw (here s!"the contract after `{f}` is about `{g}`")
+    if g != f && !f.endsWith ("." ++ g) then throw (here (.contractOf f g))
   -- the names of the parameters in the contract: those of its header, if it has one
   let hs := if sp.params.isEmpty then xs else sp.params
   if hs.length != vs.length then
-    throw (here s!"the contract of `{f}` has {hs.length} parameters, but `{f}` has {vs.length}")
+    throw (here (.contractArity f hs.length vs.length))
   if hs.eraseDups.length != hs.length then
-    throw (here s!"the contract of `{f}` uses the same name for two parameters")
+    throw (here (.contractSameName f))
   if hs.contains sp.result then
-    throw (here s!"the contract of `{f}` uses `{sp.result}` for a parameter and for the result")
+    throw (here (.contractResult f sp.result))
   let result ← fresh sp.result
   -- the parameters hide the global variables of the same name
   let params := hs.zip vs ++ refs
-  let at_ (c : Clause String) (msg : String) : Option Span × String :=
+  let at_ (c : Clause String) (msg : SrcError.Kind) : Option Span × SrcError.Kind :=
     (c.span.getD l.span, msg)
   let requires ← sp.requires.mapM fun c => do
     return { term := ← term params (fun y => at_ c <|
-      if y == sp.result then s!"`{y}` can't be in a `requires`: the function hasn't run yet"
-      else s!"`{y}` isn't a parameter of `{f}`") c.term, span := c.span }
+      if y == sp.result then .requiresResult y else .notParam y f) c.term, span := c.span }
   let ensures ← sp.ensures.mapM fun c => do
-    return { term := ← term ((sp.result, result) :: params) (fun y => at_ c <|
-      s!"`{y}` isn't a parameter of `{f}`, or `{sp.result}`") c.term, span := c.span }
+    return { term := ← term ((sp.result, result) :: params) (fun y => at_ c (.notParamOrResult y f sp.result)) c.term, span := c.span }
   return { result, requires, ensures }
 
 /-- What the frontend knows about an item, with the `Var`s of the item: its loops and
@@ -358,7 +356,7 @@ where
 
 /-- The program of the items `is`, with the types `types` that the frontend gives. -/
 def program (types : List TypeHint) (is : List (Src.Item × Loc)) :
-    Except (Option Span × String) Program := do
+    Except (Option Span × SrcError.Kind) Program := do
   let go : M (List (Item × Loc)) := do
     let mut out := #[]
     let mut sc : Scope := []
@@ -385,8 +383,8 @@ end Resolve
     `types` are the types of the parameters that the frontend gives. -/
 def programOf (is : List (Src.Item × Loc)) (types : List TypeHint := []) :
     Except SrcError Program :=
-  (Resolve.program types is).mapError fun (sp, msg) =>
-    { pos := sp.map (·.start), stop := sp.map (·.stop), msg }
+  (Resolve.program types is).mapError fun (sp, kind) =>
+    { pos := sp.map (·.start), stop := sp.map (·.stop), kind }
 
 /-- The program that `r` reads in `s`, after the frontend (`programOf`). -/
 def Reader.program (r : Reader) (s : String) (types : List TypeHint := []) :

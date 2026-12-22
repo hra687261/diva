@@ -88,7 +88,7 @@ def onlyA (_ : String) : Id String := answer [("a", "(*@ requires x >= 0 *)")]
 
 -- the edited program is read by `reread`: an error of the frontend rejects the answer
 #guard (Commands.text (Commands.specOracle (fun _ => (answer [("a", "(*@ ensures result = x *)")] : Id String))
-    lean 1 src (reread := fun _ => pure (.error "1:1: syntax error"))).out).take 3 ==
+    lean 1 src (reread := fun _ => pure (.error (.tool "1:1: syntax error")))).out).take 3 ==
   ["round 1: the oracle proposes", "  a: (*@ ensures result = x *)", "rejected: DIVA can't read the program"]
 
 /-- `s` contains `part`. -/

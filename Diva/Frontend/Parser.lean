@@ -648,7 +648,7 @@ def SpecTerm.text : SpecTerm → String
 /-- `t`, with each field name replaced by its index in its record, and the type of `t`.
     `types x` is the type of the name `x`. `r.z` is an error if `r` has no field `z`: the
     error gives the byte of the `.`. -/
-def SpecTerm.resolveTy (types : String → SpecTy) : SpecTerm → Except (Nat × String) (Src.Term × SpecTy)
+def SpecTerm.resolveTy (types : String → SpecTy) : SpecTerm → Except (Nat × SrcError.Kind) (Src.Term × SpecTy)
   | .int n => pure (.int n, .other)
   | .bool b => pure (.bool b, .other)
   | .var x => pure (.var x, types x)
@@ -659,12 +659,12 @@ def SpecTerm.resolveTy (types : String → SpecTy) : SpecTerm → Except (Nat ×
   | .length a => return (.length (← a.resolveTy types).1, .other)
   | .field t x p => do
     let (t', ty) ← t.resolveTy types
-    let .record n fs := ty | throw (p, s!"`{t.text}` isn't a record, so it has no field `{x}`")
-    let some i := fs.findIdx? (·.1 == x) | throw (p, s!"`{n}` has no field `{x}`")
+    let .record n fs := ty | throw (p, .notRecord t.text x)
+    let some i := fs.findIdx? (·.1 == x) | throw (p, .noField n x)
     return (.field t' i, ((fs[i]?).map (·.2)).getD .other)
 
 /-- `t`, with each field name replaced by its index in its record (`resolveTy`). -/
-def SpecTerm.resolve (types : String → SpecTy) (t : SpecTerm) : Except (Nat × String) Src.Term :=
+def SpecTerm.resolve (types : String → SpecTy) (t : SpecTerm) : Except (Nat × SrcError.Kind) Src.Term :=
   (·.1) <$> t.resolveTy types
 
 /-- The header `r = f x` of a contract: the names of the result, the function and the
@@ -714,11 +714,11 @@ def specComment : P RawSpec := do
     types of the parameters, in order, and `result` the type of the result. Without types,
     a field is an error. -/
 def RawSpec.resolve (sp : RawSpec) (params : List SpecTy := []) (result : SpecTy := .other) :
-    Except (Nat × String) Src.Spec := do
+    Except (Nat × SrcError.Kind) Src.Spec := do
   let types (x : String) : SpecTy :=
     if x == sp.result then result
     else ((sp.params.zip params).lookup x).getD .other
-  let clause (c : RawClause) : Except (Nat × String) (Clause String) := do
+  let clause (c : RawClause) : Except (Nat × SrcError.Kind) (Clause String) := do
     return { term := ← c.term.resolve types, span := c.span }
   return { result := sp.result, name := sp.name, params := sp.params,
            requires := ← (sp.clauses.filter (·.requires)).mapM clause,
@@ -773,11 +773,6 @@ def itemsLoc : P (List (Src.Item × Loc)) := do
 def items : P (List Src.Item) := (·.map (·.1)) <$> itemsLoc
 
 
-/-- Where the parser stopped in `s`, as `line:col: parse error`. -/
-def errorAt (s : String) (off : Nat) : String :=
-  let (l, c) := lineCol s off
-  s!"{l}:{c}: parse error"
-
 /-- How a command gets the program from its text: its top-level items with their
     positions, or an error, at a byte of the text if it is known. The names are those of the source: `Resolve` then gives
     each symbol its `Var` (`Reader.program`). DIVA's parser is one reader
@@ -788,7 +783,7 @@ abbrev Reader := String → Except SrcError (List (Src.Item × Loc))
 def parseItemsLoc : Reader := fun s =>
   match (whitespace *> itemsLoc <* endOfInput).parseString s with
   | .ok is => .ok is
-  | .error err => .error { pos := some err.pos.byteIdx, msg := "parse error" }
+  | .error err => .error { pos := some err.pos.byteIdx, kind := .parse }
 
 /-- The reader `r`, where each operation that may overflow the integer type `intTy` is
     checked (`Overflow.items`). Without `intTy`, `r` itself. An integer literal that
@@ -803,10 +798,10 @@ def Reader.srcItems (r : Reader) (s : String) : Except SrcError (List Src.Item) 
 
 /-- Parse a formula of the contract language, such as `0 <= v && v < 10`. Its names have no
     types, so it can't read fields. -/
-def parseTerm (s : String) : Except String Src.Term :=
+def parseTerm (s : String) : Except SrcError Src.Term :=
   match (whitespace *> term <* endOfInput).parseString s with
-  | .ok t => (t.resolve fun _ => .other).mapError (·.2)
-  | .error err => .error (errorAt s err.pos.byteIdx)
+  | .ok t => (t.resolve fun _ => .other).mapError fun (p, kind) => { pos := some p, kind }
+  | .error err => .error { pos := some err.pos.byteIdx, kind := .parse }
 
 /-- Parse a contract `(*@ ... *)`, and resolve its fields with the types `params` of the
     parameters and `result` of the result (`RawSpec.resolve`). An error is at a byte of
@@ -814,7 +809,7 @@ def parseTerm (s : String) : Except String Src.Term :=
 def parseSpec (s : String) (params : List SpecTy := []) (result : SpecTy := .other) :
     Except SrcError Src.Spec :=
   match (whitespace *> specComment <* endOfInput).parseString s with
-  | .ok sp => (sp.resolve params result).mapError fun (p, msg) => { pos := some p, msg }
-  | .error err => .error { pos := some err.pos.byteIdx, msg := "parse error" }
+  | .ok sp => (sp.resolve params result).mapError fun (p, kind) => { pos := some p, kind }
+  | .error err => .error { pos := some err.pos.byteIdx, kind := .parse }
 
 end Diva

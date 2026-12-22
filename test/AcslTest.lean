@@ -26,7 +26,7 @@ private def types : Acsl.Types CType where
 private def err (s : String) : String :=
   match Acsl.parse types "f" ["x", "y"] s with
   | .ok _ => ""
-  | .error (_, msg) => msg
+  | .error (_, e) => e.msg
 
 #guard err "/*@ requires x > 0; ensures \\result >= y; */" == ""
 -- the names are checked by the frontend (`Resolve`), not here

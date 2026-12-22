@@ -10,91 +10,35 @@ their positions, as DIVA's parser does (`Reader`). The format is in `doc/sexp.md
 
 namespace Diva
 
-/-- An S-expression: a word, a string in quotes, or a list in parentheses. -/
-inductive Sexp where
-  | atom : String → Sexp
-  | str : String → Sexp
-  | list : List Sexp → Sexp
-  deriving Inhabited, Repr, BEq
-
 namespace Sexp
 
-/-- The text of an S-expression, for error messages. -/
-partial def text : Sexp → String
-  | .atom a => a
-  | .str s => s!"\"{s}\""
-  | .list xs => "(" ++ " ".intercalate (xs.map text) ++ ")"
-
-/-- The characters of a word: anything but spaces, parentheses and quotes. -/
-def isWordChar (c : Char) : Bool :=
-  !c.isWhitespace && c != '(' && c != ')' && c != '"'
-
-/-- The S-expression at the start of `cs`, and the characters after it. -/
-partial def parseOne : List Char → Except String (Sexp × List Char)
-  | [] => .error "an S-expression ends too early"
-  | c :: cs =>
-    if c.isWhitespace then parseOne cs
-    else if c == '(' then do
-      let (xs, rest) ← parseList cs []
-      return (.list xs, rest)
-    else if c == ')' then .error "unexpected `)`"
-    else if c == '"' then do
-      let (s, rest) ← parseStr cs ""
-      return (.str s, rest)
-    else
-      let word := (c :: cs).takeWhile isWordChar
-      return (.atom (String.ofList word), (c :: cs).dropWhile isWordChar)
-where
-  /-- The elements of a list until its `)`, after `acc`. -/
-  parseList (cs : List Char) (acc : List Sexp) : Except String (List Sexp × List Char) :=
-    match cs.dropWhile Char.isWhitespace with
-    | ')' :: rest => .ok (acc.reverse, rest)
-    | [] => .error "a list has no `)`"
-    | cs => do
-      let (x, rest) ← parseOne cs
-      parseList rest (x :: acc)
-  /-- The rest of a string after `acc`, until its closing quote. `\"` and `\\` are a
-      quote and a backslash. -/
-  parseStr (cs : List Char) (acc : String) : Except String (String × List Char) :=
-    match cs with
-    | '"' :: rest => .ok (acc, rest)
-    | '\\' :: c :: rest => parseStr rest (acc.push c)
-    | c :: rest => parseStr rest (acc.push c)
-    | [] => .error "a string has no closing quote"
-
-/-- The S-expression of the whole text `s`. -/
-def parse (s : String) : Except String Sexp := do
-  let (x, rest) ← parseOne s.toList
-  if rest.all Char.isWhitespace then return x
-  else .error "text after the S-expression"
-
 /-- A natural number. -/
-def nat : Sexp → Except String Nat
+def nat : Sexp → Except Error Nat
   | .atom a => match a.toNat? with
     | some n => .ok n
-    | none => .error s!"`{a}` is not a natural number"
-  | x => .error s!"`{x.text}` is not a natural number"
+    | none => .error (.notA (.atom a) .nat)
+  | x => .error (.notA x .nat)
 
 /-- An integer, maybe negative. -/
-def int : Sexp → Except String Int
+def int : Sexp → Except Error Int
   | .atom a => match a.toInt? with
     | some n => .ok n
-    | none => .error s!"`{a}` is not an integer"
-  | x => .error s!"`{x.text}` is not an integer"
+    | none => .error (.notA (.atom a) .int)
+  | x => .error (.notA x .int)
 
 /-- A name, in quotes. -/
-def name : Sexp → Except String String
+def name : Sexp → Except Error String
   | .str s => .ok s
-  | x => .error s!"`{x.text}` is not a name in quotes"
+  | x => .error (.notA x .name)
 
-def binOp : Sexp → Except String BinOp
+def binOp : Sexp → Except Error BinOp
   | .atom "add" => .ok .add | .atom "sub" => .ok .sub | .atom "mul" => .ok .mul
   | .atom "div" => .ok .div | .atom "mod" => .ok .mod | .atom "eq" => .ok .eq
   | .atom "ne" => .ok .ne | .atom "lt" => .ok .lt | .atom "le" => .ok .le
   | .atom "gt" => .ok .gt | .atom "ge" => .ok .ge
   | .atom "band" => .ok .band | .atom "bor" => .ok .bor | .atom "bxor" => .ok .bxor
   | .atom "shl" => .ok .shl | .atom "shr" => .ok .shr
-  | x => .error s!"`{x.text}` is not an operator"
+  | x => .error (.notA x .operator)
 
 /-- `e`, followed by the check that its value fits in `t`. An operation whose result always
     fits, such as `mod` or a comparison, isn't checked. -/
@@ -104,9 +48,9 @@ def overflow (span : Span) (t : IntType) (e : Src.LExpr) : Src.LExpr :=
   | _ => Overflow.wrap t e span
 
 /-- The expression of `x`, with its positions. -/
-partial def expr (x : Sexp) : Except String Src.LExpr := do
+partial def expr (x : Sexp) : Except Error Src.LExpr := do
   let .list (.atom k :: start :: stop :: args) := x
-    | .error s!"`{x.text}` is not an expression"
+    | .error (.notA x .expr)
   let span : Span := ⟨← nat start, ← nat stop⟩
   -- the expression `e`, whose sub-expressions have the positions `ls`
   let node (e : Src.Expr) (ls : List Src.LExpr) : Src.LExpr := ⟨e, .node span (ls.map (·.loc))⟩
@@ -215,10 +159,10 @@ partial def expr (x : Sexp) : Except String Src.LExpr := do
   | "overflow", [bits, e] => return overflow span { bits := ← nat bits } (← expr e)
   | "overflow", [bits, .atom "unsigned", e] =>
     return overflow span { bits := ← nat bits, signed := false } (← expr e)
-  | _, _ => .error s!"`{x.text}` is not an expression"
+  | _, _ => .error (.notA x .expr)
 
 /-- The error of `x`, without a position. -/
-def noPos (x : Except String α) : Except SrcError α := x.mapError fun msg => { msg }
+def noPos (x : Except Error α) : Except SrcError α := x.mapError fun e => { kind := .sexp e }
 
 /-- The contract of a declaration, if it has one. Its bytes are those of its file, which
     starts at the given byte in a program of several files. `params` and `result` are the
@@ -235,10 +179,10 @@ def spec (params : List SpecTy) (result : SpecTy) : List Sexp → Except SrcErro
     let shiftAll (cs : List (Clause String)) := cs.map fun c => { c with span := c.span.map shift }
     return sp.map fun sp =>
       { sp with requires := shiftAll sp.requires, ensures := shiftAll sp.ensures }
-  | xs => .error { msg := s!"`{(Sexp.list xs).text}` is not a contract" }
+  | xs => .error { kind := .sexp (.notA (.list xs) .contract) }
 
 /-- A type, as the frontend writes it (`Ty`). -/
-partial def ty : Sexp → Except String Src.Ty
+partial def ty : Sexp → Except Error Src.Ty
   | .atom "int" => .ok .int
   | .atom "bool" => .ok .bool
   | .atom "unit" => .ok .unit
@@ -256,15 +200,15 @@ partial def ty : Sexp → Except String Src.Ty
   | .list (.atom "record" :: .str _ :: fs) => return .record (← fs.mapM fieldTy)
   | .list (.atom "record" :: ts) => return .record (← ts.mapM ty)
   | .list (.atom "variant" :: cs) => return .variant (← cs.mapM ctor)
-  | x => .error s!"`{x.text}` is not a type"
+  | x => .error (.notA x .type)
 where
-  fieldTy : Sexp → Except String Src.Ty
+  fieldTy : Sexp → Except Error Src.Ty
     | .list [.str _, t] => ty t
-    | x => .error s!"`{x.text}` is not a field with its type"
-  ctor : Sexp → Except String (String × Option Src.Ty)
+    | x => .error (.notA x .field)
+  ctor : Sexp → Except Error (String × Option Src.Ty)
     | .list [c] => return (← name c, none)
     | .list [c, t] => return (← name c, some (← ty t))
-    | x => .error s!"`{x.text}` is not a constructor with its type"
+    | x => .error (.notA x .ctor)
 
 /-- The type `x` (`TYPE`), as a contract needs it to read fields (`SpecTy`): a record type
     with its name and its named fields, or another type. -/
@@ -285,20 +229,20 @@ def specTypes : Option Sexp → List SpecTy × SpecTy
   | _ => ([], .other)
 
 /-- The item `(types (START STOP "x" TYPE) ...)`: the types of the parameters. -/
-def typeItem : Sexp → Except String (List TypeHint)
+def typeItem : Sexp → Except Error (List TypeHint)
   | .list (.atom "types" :: ts) => ts.mapM fun
     | .list [a, b, x, t] => return ⟨← nat a, ← nat b, ← name x, ← ty t⟩
-    | x => .error s!"`{x.text}` is not the type of a parameter"
+    | x => .error (.notA x .paramType)
   | _ => .ok []
 
 /-- The types of the parameters in the program `s`, from its item `(types ...)`. -/
-def types (s : String) : Except String (List TypeHint) := do
+def types (s : String) : Except Error (List TypeHint) := do
   match ← parse s with
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten
-  | x => .error s!"`{x.text}` is not a program"
+  | x => .error (.notA x .program)
 
 /-- A term of a contract, as the Rust and Go frontends write it (`TERM`). -/
-partial def term : Sexp → Except String Src.Term
+partial def term : Sexp → Except Error Src.Term
   | .list [.atom "int", n] => return .int (← int n)
   | .list [.atom "bool", .atom "true"] => return .bool true
   | .list [.atom "bool", .atom "false"] => return .bool false
@@ -308,29 +252,29 @@ partial def term : Sexp → Except String Src.Term
   | .list [.atom "or", a, b] => return .or (← term a) (← term b)
   | .list [.atom "not", a] => return .not (← term a)
   | .list [.atom "field", i, t] => return .field (← term t) (← nat i)
-  | x => .error s!"`{x.text}` is not a term"
+  | x => .error (.notA x .term)
 
 /-- The contract `(contract "r" CLAUSE ...)`, whose result is named `r`. -/
-def contract (r : Sexp) (clauses : List Sexp) : Except String Src.Spec := do
+def contract (r : Sexp) (clauses : List Sexp) : Except Error Src.Spec := do
   clauses.foldlM (init := { result := ← name r }) fun sp c => match c with
     | .list [.atom "requires", a, b, t] => return { sp with
         requires := sp.requires ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
     | .list [.atom "ensures", a, b, t] => return { sp with
         ensures := sp.ensures ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
-    | x => .error s!"`{x.text}` is not a clause of a contract"
+    | x => .error (.notA x .clause)
 
 /-- `("l" TYPE ...)`: the function `l` of a loop, with the types of its parameters. -/
-def loop : Sexp → Except String (String × List Src.Ty)
+def loop : Sexp → Except Error (String × List Src.Ty)
   | .list (l :: ts) => return (← name l, ← ts.mapM ty)
-  | x => .error s!"`{x.text}` is not a loop"
+  | x => .error (.notA x .loop)
 
 /-- `("l" TERM ...)`: the invariants of the loop `l`. -/
-def invariants : Sexp → Except String (String × List Src.Term)
+def invariants : Sexp → Except Error (String × List Src.Term)
   | .list (l :: ts) => return (← name l, ← ts.mapM term)
-  | x => .error s!"`{x.text}` is not the invariants of a loop"
+  | x => .error (.notA x .invariants)
 
 /-- `(info FIELD ...)`: what the frontend knows about an item (`INFO`). -/
-def info : Sexp → Except String Src.ItemInfo
+def info : Sexp → Except Error Src.ItemInfo
   | .list (.atom "info" :: fields) => fields.foldlM (init := {}) fun i f => match f with
     | .list (.atom "params" :: ts) => return { i with params := ← ts.mapM ty }
     | .list [.atom "result", r] => return { i with result := some (← ty r) }
@@ -338,8 +282,8 @@ def info : Sexp → Except String Src.ItemInfo
     | .list (.atom "loops" :: ls) => return { i with loops := ← ls.mapM loop }
     | .list (.atom "invariants" :: ls) => return { i with invariants := ← ls.mapM invariants }
     | .list (.atom "bareLoops" :: ns) => return { i with bareLoops := ← ns.mapM nat }
-    | x => .error s!"`{x.text}` is not a field of `info`"
-  | x => .error s!"`{x.text}` is not the information about an item"
+    | x => .error (.notA x .infoField)
+  | x => .error (.notA x .info)
 
 /-- The contract and the information that follow the expression of a declaration. The
     information (`INFO`) is last, if there is one. -/
@@ -376,9 +320,9 @@ def item (x : Sexp) : Except SrcError (Src.Item × Loc) := do
     let i ← match more with
       | [] => pure {}
       | [i] => noPos (info i)
-      | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
+      | _ => .error { kind := .sexp (.notA x .item) }
     return (.expr e.expr i, e.loc)
-  | _ => .error { msg := s!"`{x.text}` is not a top-level item" }
+  | _ => .error { kind := .sexp (.notA x .item) }
 
 /-- The top-level items of the program `s`. The item `(types ...)` isn't one. Only a parse
     error in a contract has a position (`spec`). -/
@@ -386,7 +330,7 @@ def items (s : String) : Except SrcError (List (Src.Item × Loc)) := do
   match ← noPos (parse s) with
   | .list (.atom "program" :: xs) =>
     (xs.filter fun | .list (.atom "types" :: _) => false | _ => true).mapM item
-  | x => .error { msg := s!"`{x.text}` is not a program" }
+  | x => .error { kind := .sexp (.notA x .program) }
 
 end Sexp
 

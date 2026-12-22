@@ -47,8 +47,10 @@ inductive Error where
   | noClang
   /-- A tool (dune, cargo) fails, with its error. -/
   | toolFailed (stderr : String)
-  /-- The output of a tool or a frontend can't be read. -/
-  | badOutput (msg : String)
+  /-- The JSON output of a tool can't be read, with Lean's error. -/
+  | badJson (msg : String)
+  /-- The output of a frontend isn't an S-expression of the format. -/
+  | badSexp (e : Sexp.Error)
   | noDuneRoot
   | undescribedLibrary (dune : String)
   | libraryOutside (dune name : String)
@@ -74,7 +76,8 @@ def Error.msg : Error → String
   | .noCargo => "reading a Cargo project needs cargo, which isn't in the PATH"
   | .noClang => "`diva c` reads C files with clang, which isn't in the PATH (`nix develop` has it)"
   | .toolFailed stderr => stderr.trimAsciiEnd.toString
-  | .badOutput msg => msg
+  | .badJson msg => msg
+  | .badSexp e => e.msg
   | .noDuneRoot => "`dune describe` gives no root"
   | .undescribedLibrary dune => s!"{dune}: the executable needs a library that dune doesn't describe"
   | .libraryOutside dune name =>
@@ -97,11 +100,17 @@ def Error.msg : Error → String
 private def fail (e : Error) : IO α :=
   throw (IO.userError e.msg)
 
-/-- The value of `x`, or stop with its error: an output that can't be read. -/
-private def ofExcept (x : Except String α) : IO α :=
+/-- The JSON value of `x`, or stop with its error. -/
+private def ofJson (x : Except String α) : IO α :=
   match x with
   | .ok a => pure a
-  | .error msg => fail (.badOutput msg)
+  | .error msg => fail (.badJson msg)
+
+/-- The S-expression value of `x`, or stop with its error. -/
+private def ofSexp (x : Except Sexp.Error α) : IO α :=
+  match x with
+  | .ok a => pure a
+  | .error e => fail (.badSexp e)
 
 /-- The contents of `path`, or of the standard input if `path` is `-`. -/
 def readSource (path : String) : IO String :=
@@ -216,7 +225,7 @@ def duneModules (dune : String) : IO (List OCamlFile) := do
   let out ← try IO.Process.output { cmd := "dune", args, cwd := dir }
     catch _ => fail .noDune
   if out.exitCode != 0 then fail (.toolFailed out.stderr)
-  let desc ← ofExcept (Sexp.parse out.stdout)
+  let desc ← ofSexp (Sexp.parse out.stdout)
   let some root := (field "root" desc).bind Sexp.name? | fail .noDuneRoot
   let ctx := ((field "build_context" desc).bind Sexp.name?).getD "_build/default"
   let items := match desc with | .list xs => xs | _ => []
@@ -321,7 +330,7 @@ def cargoRoot (manifest : String) : IO (String × Bool) := do
   let out ← try IO.Process.output { cmd := "cargo", args }
     catch _ => fail .noCargo
   if out.exitCode != 0 then fail (.toolFailed out.stderr)
-  let info ← ofExcept (Lean.Json.parse out.stdout)
+  let info ← ofJson (Lean.Json.parse out.stdout)
   let .ok [pkg] := info.getObjValAs? (List Lean.Json) "packages"
     | issue .workspace
   for d in (pkg.getObjValAs? (List Lean.Json) "dependencies").toOption.getD [] do
@@ -368,7 +377,7 @@ def rustCrate (p : Parsed) : IO RustCrate := do
   if root == "-" then fail (.needsFile "diva rust")
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := #["--crate", root] }
   if out.exitCode != 0 then frontendExit out.stderr
-  let info ← ofExcept (Sexp.parse out.stdout)
+  let info ← ofSexp (Sexp.parse out.stdout)
   -- the strings of the field `(kind "a" ...)` of `(crate FIELD ...)`
   let strings (kind : String) : List String := match info with
     | .list xs => (xs.findSome? fun
@@ -462,7 +471,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     -- without clang, the process that would run it fails with this message
     if out.stderr.startsWith "could not execute external process" then fail .noClang
     if out.exitCode != 0 then return .error out.stderr
-    let tu ← ofExcept (Lean.Json.parse out.stdout)
+    let tu ← ofJson (Lean.Json.parse out.stdout)
     tus := tus.push (path, base, tu)
   -- only the files that the program needs: from the files `chosen`, or from the files of
   -- `main` and of the functions `entries`
@@ -481,7 +490,7 @@ def cReader (files : List CFile) (extra : List String := []) (entries : List Str
     else (C.neededFiles trees starts).filterMap (tus[·]?)
   match C.translate needed sm.text checks with
   | .ok (items, types) => return .ok (fun _ => .ok items, types)
-  | .error (sp, msg) => return .ok (fun _ => .error { pos := some sp.start, msg }, [])
+  | .error (sp, e) => return .ok (fun _ => .error { pos := some sp.start, kind := .c e }, [])
 
 /-- The OCaml program of the files `files`, translated by the OCaml frontend. With the file
     `main`, only the files that it needs are kept. The commands read the S-expressions of
@@ -498,7 +507,7 @@ def ocamlReader (files : List OCamlFile) (main : Option String := none) (wrap :=
     (if wrap then #["--wrap"] else #[]) ++ paths.toArray
   let out ← IO.Process.output { cmd := ← frontendPath "ocaml" "OCaml", args }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← ofExcept (Sexp.types out.stdout)
+  let types ← ofSexp (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Go program of the files `paths` of the package `main`, or of the module given by
@@ -508,7 +517,7 @@ def goReader (paths : List String) (wrap := false) : IO (Except String (Reader �
   let flags := if wrap then #["--wrap"] else #[]
   let out ← IO.Process.output { cmd := ← frontendPath "go" "Go", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← ofExcept (Sexp.types out.stdout)
+  let types ← ofSexp (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The Rust program of the files `paths` of a crate, in the order of `rustCrate`,
@@ -519,7 +528,7 @@ def rustReader (paths : List String) (conversion := false) :
   let flags := if conversion then #["--conversion-check"] else #[]
   let out ← IO.Process.output { cmd := ← frontendPath "rust" "Rust", args := flags ++ paths.toArray }
   if out.exitCode != 0 then return .error out.stderr
-  let types ← ofExcept (Sexp.types out.stdout)
+  let types ← ofSexp (Sexp.types out.stdout)
   return .ok (fun _ => Sexp.items out.stdout, types)
 
 /-- The reader of the files `paths` in the language `l`, and the types of its parameters.
@@ -574,8 +583,8 @@ def folder (path : String) : String :=
     is written to a temporary folder, with the name of the file given as argument. clang
     also looks for headers in the folders of the files given as arguments. -/
 def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
-    IO (Except String (List Src.Item × List Item)) := do
-  if let .diva := l then return (parseItemsLoc.both prog.text).mapError prog.error
+    IO (Except ReadError (List Src.Item × List Item)) := do
+  if let .diva := l then return (parseItemsLoc.both prog.text).mapError (.src prog)
   let paths ← paths l p
   let tmp ← IO.FS.createTempDir
   let mut files := #[]
@@ -588,13 +597,13 @@ def readText (l : Lang) (p : Parsed) (prog : SourceMap) :
     files := files.push file.toString
   try
     match ← readerAt l p files.toList (paths.map folder) with
-    | .ok (read, _) => return (read.both prog.text).mapError prog.error
+    | .ok (read, _) => return (read.both prog.text).mapError (.src prog)
     | .error msg =>
       -- the frontend names the temporary files: the message names the files given
       -- as arguments instead
-      return .error ((files.toList.zip paths).foldl
-        (fun m (file, path) => m.replace file path) msg.trimAsciiEnd.toString)
-  catch e => return .error e.toString
+      return .error (.tool ((files.toList.zip paths).foldl
+        (fun m (file, path) => m.replace file path) msg.trimAsciiEnd.toString))
+  catch e => return .error (.tool e.toString)
 
 /-- How the commands read the program (`fileReader`, without the types). In DIVA's syntax,
     integers have no bound. -/

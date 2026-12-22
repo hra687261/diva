@@ -174,7 +174,7 @@ def items (intTy : Option IntType) (is : List (Src.Item × Loc)) :
     | .ok is => .ok is
     | .error (n, sp) =>
       .error { pos := some sp.start, stop := some sp.stop,
-               msg := s!"the integer {n} doesn't fit in {t.describe}" }
+               kind := .intFit n t }
 
 /-- The name of the `let` of the check that the C frontend adds to `a % b`:
     `let %rem = assert (if a = INT_MIN then b <> -1 else true) in a mod b`. In C, `a % b` is

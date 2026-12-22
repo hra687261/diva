@@ -40,8 +40,8 @@ inductive Error where
   | goesOn (side : Side)
   | needsInvariant (fn : String)
   | oneLoop (fn : String)
-  /-- The invariant doesn't parse. -/
-  | invariantSyntax (msg : String)
+  /-- The invariant `text` can't be read. -/
+  | invariantSyntax (text : String) (e : SrcError)
   | unknownName (s : String) (side : Side)
 
 /-- The text of `e`. -/
@@ -58,7 +58,7 @@ def Error.msg : Error → String
     s!"`{fn}` has a loop in both programs: give the relational invariant of the two \
       loops with `--invariant`"
   | .oneLoop fn => s!"`{fn}` has a loop at its end in only one of the two programs"
-  | .invariantSyntax msg => msg
+  | .invariantSyntax text e => (SourceMap.ofText text).error e
   | .unknownName s side =>
     s!"`{s}` in the invariant isn't a parameter of the loop or of the function \
       in the {side} program"
@@ -198,7 +198,7 @@ def loopChecks (a b : Loop) (chk : Var) (qa qb : List Var) (inv : Term) :
 /-- The invariant `text`, with its names resolved: in `a` or `xs`, or in `b` or `ys` if
     primed. -/
 def invariant (text : String) (a b : Loop) (xs ys : List Var) : Except Error Term := do
-  let t ← (parseTerm text).mapError .invariantSyntax
+  let t ← (parseTerm text).mapError (.invariantSyntax text)
   t.mapM fun s =>
     let (name, names, side) := if s.endsWith "'" then (s.dropEnd 1 |>.toString, b.ps ++ ys, Side.second)
       else (s, a.ps ++ xs, .first)

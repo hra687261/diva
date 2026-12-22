@@ -106,11 +106,11 @@ partial def relocate (n base : Nat) : Json → Json
 
 /-- The translation, which may stop on C that isn't supported: at the span of the code,
     with a message. -/
-abbrev M := Except (Span × String)
+abbrev M := Except (Span × Error)
 
 /-- Stop on the node `t`, which DIVA doesn't support: `what` says what it is. -/
-def unsupported (t : Json) (what : String) : M α :=
-  throw (span t, s!"DIVA doesn't support {what}")
+def unsupported (t : Json) (what : Unsupported) : M α :=
+  throw (span t, .unsupported what)
 
 /-- `e` with the positions of `t`, and `kids` as its sub-expressions. -/
 def node (t : Json) (e : Src.Expr) (kids : List Src.LExpr) : Src.LExpr :=
@@ -434,10 +434,10 @@ def Env.field? (env : Env) (id : DeclId) : Option (Nat × Nat) :=
 /-- The index of the field read by `t` (`e.a`), and the number of fields of its struct. -/
 def member? (env : Env) (t : Json) : M (Nat × Nat) := do
   if (field t "isArrow").bind (·.getBool?.toOption) == some true then
-    unsupported t "`->` (no pointers yet)"
+    unsupported t .arrow
   match ((str t "referencedMemberDecl").bind hexNat?).bind env.field? with
   | some f => return f
-  | none => unsupported t "this field"
+  | none => unsupported t .field
 
 /-- The type of a value of the C type `ty`: a machine integer, or the record of the types
     of the fields of a struct. -/
@@ -478,9 +478,9 @@ partial def zeroOf (env : Env) (t : Json) : CType → M Src.LExpr
   | .struct id => match env.structs.lookup id with
     | some s => return struct t (← s.fields.mapM fun f => match f.ty with
       | some ty => zeroOf env t ty
-      | none => unsupported t s!"the type of the field `{f.name}`")
-    | none => unsupported t "this struct"
-  | _ => unsupported t s!"a value of this type (only integers and structs)"
+      | none => unsupported t (.fieldType f.name))
+    | none => unsupported t .struct
+  | _ => unsupported t .valueType
 
 /-- For `x.a.b`: `x`, and the fields `b` then `a` (as in `member?`). For `x`: `x` and `[]`. -/
 partial def memberPath (env : Env) (l : Json) : M (Json × List (Nat × Nat)) := do
@@ -510,9 +510,9 @@ partial def flagsOf (env : Env) (t : Json) (b : Bool) : CType → M Src.LExpr
   | .struct id => match env.structs.lookup id with
     | some s => return struct t (← s.fields.mapM fun f => match f.ty with
       | some ty => flagsOf env t b ty
-      | none => unsupported t s!"the type of the field `{f.name}`")
-    | none => unsupported t "this struct"
-  | _ => unsupported t "a value of this type (only integers and structs)"
+      | none => unsupported t (.fieldType f.name))
+    | none => unsupported t .struct
+  | _ => unsupported t .valueType
 
 /-- The condition that all the flags `f` of a value of type `ty` hold: the value is set.
     For a struct, it is `f.0 && f.1 && ...`. -/
@@ -522,12 +522,12 @@ partial def allSet (env : Env) (t : Json) (f : Src.LExpr) : CType → M Src.LExp
     | some s => do
       let cs ← s.fields.zipIdx.mapM fun (fd, i) => match fd.ty with
         | some ty => allSet env t (fieldOf t f i) ty
-        | none => unsupported t s!"the type of the field `{fd.name}`"
+        | none => unsupported t (.fieldType fd.name)
       return match cs.reverse with
         | [] => bool t true
         | c :: rest => rest.foldl (fun r a => ite t a r (bool t false)) c
-    | none => unsupported t "this struct"
-  | _ => unsupported t "a value of this type (only integers and structs)"
+    | none => unsupported t .struct
+  | _ => unsupported t .valueType
 
 /-- The type of the flags of a value of type `ty`: a boolean, or a record of flags. -/
 partial def flagTy (env : Env) : CType → Src.Ty
@@ -551,19 +551,19 @@ mutual
 
 /-- The expression `t`, of type `int` or `unsigned int`. `env` gives the names in scope. -/
 partial def expr (env : Env) (t : Json) : M Src.LExpr := do
-  let some (.int ty) := env.typeOf? t | unsupported t s!"the type `{qualType t}`"
+  let some (.int ty) := env.typeOf? t | unsupported t (.type (qualType t))
   -- a condition used as a value: `1` if it holds, else `0`
   if isCond t then return ite t (← cond env t) (int t 1) (int t 0)
   match kind t, inner t with
   | "IntegerLiteral", [] =>
     match (str t "value").bind String.toInt? with
     | some v => return int t v
-    | none => unsupported t "this constant"
+    | none => unsupported t .constant
   -- `'a'`, an `int` in C
   | "CharacterLiteral", [] =>
     match (field t "value").bind (·.getInt?.toOption) with
     | some v => return int t v
-    | none => unsupported t "this character"
+    | none => unsupported t .character
   | "ParenExpr", [a] => expr env a
   | "ExprWithCleanups", [a] => expr env a
   -- the value of a `case`
@@ -579,7 +579,7 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     | none =>
       match globalRef? env t with
       | some x => return deref t x
-      | none => unsupported t "this name"
+      | none => unsupported t .name
   -- a conversion, implicit or written
   | "ImplicitCastExpr", [a] | "CStyleCastExpr", [a] =>
     let src := match env.typeOf? a with
@@ -588,7 +588,7 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
     match str t "castKind", src with
     | some "LValueToRValue", _ | some "NoOp", _ => expr env a
     | some "IntegralCast", some src => return convert env.checks t src ty (← expr env a)
-    | _, _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
+    | _, _ => unsupported t (.conversion (qualType a) (qualType t))
   | "BinaryOperator", [a, b] =>
     let opcode := (str t "opcode").getD ""
     match arith opcode with
@@ -596,7 +596,7 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
       -- the amount of a shift has its own type: its value is the same
       if op == .shl || op == .shr then return shift env.checks t ty op (← expr env a) (← expr env b)
       return arithOp env.checks t ty op (← expr env a) (← expr env b)
-    | none => unsupported t s!"the operator `{opcode}`"
+    | none => unsupported t (.operator (opcode))
   | "UnaryOperator", [a] =>
     match str t "opcode" with
     | some "+" => expr env a
@@ -606,13 +606,13 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
       let a ← expr env a
       let all := int t (if ty.signed then -1 else ty.max)
       return node t (.binop .sub all.expr a.expr) [all, a]
-    | op => unsupported t s!"the operator `{op.getD ""}`"
+    | op => unsupported t (.operator (op.getD ""))
   -- `c ? a : b`
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← expr env a) (← expr env b)
   -- `a[i]`, which reads `a.(i)`: out of bounds, it is a runtime error. With flags
   -- (`Local.flag`), it is `let %i = i in let %uninit = assert %set_a.(%i) in a.(%i)`.
   | "ArraySubscriptExpr", [a, i] =>
-    let some x := arrayLocal? env a | unsupported a "this array (only a local or global array)"
+    let some x := arrayLocal? env a | unsupported a .array
     let arr : Src.LExpr := ⟨.var x.name, .leaf (span a)⟩
     let i ← expr env i
     match x.flag with
@@ -624,14 +624,14 @@ partial def expr (env : Env) (t : Json) : M Src.LExpr := do
         (node t (.get arr.expr idx.expr) [arr, idx])
       return node t (.letin "%i" i.expr read.expr) [i, read]
   | "CallExpr", _ => call env t
-  | k, _ => unsupported t s!"this expression ({k})"
+  | k, _ => unsupported t (.expression (k))
 
 /-- The call `t` of a function defined before it: `f(a, b)` is `f a b`, and `f()` is
     `f ()`. The arguments are computed from the first to the last (C doesn't say in which
     order). -/
 partial def call (env : Env) (t : Json) : M Src.LExpr := do
-  let callee :: args := inner t | unsupported t "this call"
-  let some f := calleeName callee | unsupported callee "a call of this (only of a function)"
+  let callee :: args := inner t | unsupported t .call
+  let some f := calleeName callee | unsupported callee .callOfNonFunction
   -- `abs`, `labs` and `llabs` of `<stdlib.h>`, if the program doesn't define them:
   -- `let %abs = a in %abs < 0 ? 0 - %abs : %abs`. `0 - %abs` has the overflow check of
   -- its type, because `abs(INT_MIN)` is undefined.
@@ -643,7 +643,7 @@ partial def call (env : Env) (t : Json) : M Src.LExpr := do
     let body := ite t isNeg (arithOp env.checks t ty .sub zero x) x
     return node t (.letin "%abs" v.expr body.expr) [v, body]
   unless env.fns.contains f do
-    unsupported callee s!"a call of `{f}`, which isn't defined in the file"
+    unsupported callee (.undefinedCall f)
   -- an array is given by reference: the function sees its writes. Its flags come after it
   -- (`Local.flag`): all `true` for an array without flags.
   let arg (a : Json) : M (List Src.LExpr) := match arrayLocal? env a with
@@ -667,12 +667,12 @@ partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
   | "ImplicitCastExpr", [a] =>
     match str t "castKind" with
     | some "LValueToRValue" | some "NoOp" => sexpr env a
-    | _ => unsupported t s!"the conversion from `{qualType a}` to `{qualType t}`"
+    | _ => unsupported t (.conversion (qualType a) (qualType t))
   | "DeclRefExpr", [] =>
     if let some r ← flaggedMember? env t then return r
     match ((refId? t).bind (List.lookup · env.locals)).map (·.name) with
     | some x => return ⟨.var x, .leaf (span t)⟩
-    | none => unsupported t "this struct (only a local or a parameter)"
+    | none => unsupported t .structNotLocal
   | "MemberExpr", [a] =>
     if let some r ← flaggedMember? env t then return r
     let (i, _) ← member? env t
@@ -683,9 +683,9 @@ partial def sexpr (env : Env) (t : Json) : M Src.LExpr := do
   | "ImplicitValueInitExpr", [] =>
     match env.typeOf? t with
     | some ty => zeroOf env t ty
-    | none => unsupported t s!"the type `{qualType t}`"
+    | none => unsupported t (.type (qualType t))
   | "ConditionalOperator", [c, a, b] => return ite t (← cond env c) (← sexpr env a) (← sexpr env b)
-  | k, _ => unsupported t s!"this expression ({k})"
+  | k, _ => unsupported t (.expression (k))
 
 /-- The expression `t`: a struct (`sexpr`) or an integer (`expr`). -/
 partial def value (env : Env) (t : Json) : M Src.LExpr :=
@@ -779,7 +779,7 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
     fields? := env.fields?, text := env.typeText }
   let mut ts ← a.invariants.mapM fun t => match Acsl.check T off t with
     | .ok t => pure t
-    | .error (p, msg) => throw (⟨p, p⟩, s!"the loop invariant can't be read: {msg}")
+    | .error (p, e) => throw (⟨p, p⟩, .invariant e)
   -- each name of C, as the innermost local of that name
   for x in (ts.flatMap Term.vars).eraseDups do
     match env.locals.find? (cName ·.2.name == x) with
@@ -787,7 +787,7 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
     | none =>
       -- a global variable keeps its name
       if env.refs.any (·.2 == x) then continue
-      throw (⟨off, off⟩, s!"the loop invariant uses `{x}`, which isn't a local here")
+      throw (⟨off, off⟩, .invariantName x)
   modify fun st => { st with invariants := st.invariants ++ [(ln, ts)],
                              annotsUsed := off :: st.annotsUsed }
 
@@ -808,7 +808,7 @@ partial def local? (env : Env) (t : Json) : Option (DeclId × Local) :=
     `a[i]` of an array. -/
 def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := do
   let typeOf (ty : String) : S IntType := do
-    let some (.int it) := env.cType? ty | unsupported t s!"the type `{ty}`"
+    let some (.int it) := env.cType? ty | unsupported t (.type (ty))
     return it
   -- `l = f v`, where `v` is the value of `l` before. For a local `x`, it is
   -- `let x = f x in ...`. For a global variable `x`, it is `x := f !x; ...`. For `a[i]`, it
@@ -843,7 +843,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
       return letin t "_" (node t (.assign r.expr v.expr) [r, v]) (← k env)
     match kind l, inner l with
     | "ArraySubscriptExpr", [a, i] =>
-      let some y := arrayLocal? env a | unsupported a "this array (only a local or global array)"
+      let some y := arrayLocal? env a | unsupported a .array
       let arr : Src.LExpr := ⟨.var y.name, .leaf (span a)⟩
       let idx : Src.LExpr := ⟨.var "%i", .leaf (span i)⟩
       let old := node l (.get arr.expr idx.expr) [arr, idx]
@@ -859,7 +859,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
         let yes := bool t true
         let setFlag := node t (.set fv.expr idx.expr yes.expr) [fv, idx, yes]
         return letin t "%i" (← expr env i) (letin t "_" write (letin t "_" setFlag rest))
-    | _, _ => unsupported l "an assignment to this"
+    | _, _ => unsupported l .assignment
   if let some c := assertCond? t then
     let c ← cond env c
     return letin t "_" (node t (.assert c.expr) [c]) (← k env)
@@ -871,7 +871,7 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
   | "CompoundAssignOperator", some op, [l, r] =>
     let lt ← typeOf (qualType l)
     let ct ← typeOf (((field t "computeResultType").bind (str · "qualType")).getD "")
-    let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t s!"the operator `{op}`"
+    let some o := arith (String.ofList (op.toList.dropLast)) | unsupported t (.operator (op))
     let r ← expr env r
     let apply := if o == .shl || o == .shr then shift else arithOp
     assign l fun v =>
@@ -894,7 +894,7 @@ def initList (env : Env) (l : Json) : M (List Src.LExpr) :=
     match a.toList with
     | f :: es =>
       if kind f == "ImplicitValueInitExpr" then es.mapM (expr env)
-      else unsupported f "this value of the other elements"
+      else unsupported f .otherElements
     | [] => pure []
   | _ => (inner l).mapM (expr env)
 
@@ -903,7 +903,7 @@ def initList (env : Env) (l : Json) : M (List Src.LExpr) :=
 def array (env : Env) (d : Json) (y : String) (n : Nat) (rest : Src.LExpr) : M Src.LExpr := do
   let elems ← match inner d with
     | [l] => if kind l == "InitListExpr" then initList env l
-             else unsupported l "this value of an array"
+             else unsupported l .arrayValue
     | _ => pure []
   -- `y.(j) <- e`, for the `j`-th element `e` of the list
   let arr : Src.LExpr := ⟨.var y, .leaf (span d)⟩
@@ -922,9 +922,9 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
   match ds with
   | [] => k env
   | d :: ds =>
-    unless kind d == "VarDecl" do unsupported d "this declaration"
-    let some id := declId? d | unsupported d "a declaration without an id"
-    let some x := str d "name" | unsupported d "a declaration without a name"
+    unless kind d == "VarDecl" do unsupported d .declaration
+    let some id := declId? d | unsupported d .declNoId
+    let some x := str d "name" | unsupported d .declNoName
     let y ← fresh x
     match env.typeOf? d with
     | some (.array (some n)) =>
@@ -958,7 +958,7 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
         let flag ← fresh ("%set_" ++ y)
         let rest ← decls { env with locals := (id, ⟨y, .int ty, some flag⟩) :: env.locals } ds k
         return letin d flag (bool d false) (letin d y (int d 0) rest)
-    | _ => unsupported d s!"the type `{qualType d}`"
+    | _ => unsupported d (.type (qualType d))
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
 partial def assigned (t : Json) : List DeclId :=
@@ -1120,14 +1120,14 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S Sr
   | "BreakStmt", _ =>
     match jumps with
     | some j => do let _ ← k env; return j.brk
-    | none => unsupported s "`break` outside a loop"
+    | none => unsupported s .breakOutside
   | "ContinueStmt", _ =>
     match jumps with
     | some j => do let _ ← k env; return j.cont
-    | none => unsupported s "`continue` outside a loop"
+    | none => unsupported s .continueOutside
   | "NullStmt", _ => k env
   | k', _ =>
-    if k'.endsWith "Stmt" then unsupported s s!"this statement ({k'})"
+    if k'.endsWith "Stmt" then unsupported s (.statement (k'))
     else exprStmt env s k
 
 /-- The `if` `s` without jumps, then `k`, without join point. Each local `x` of `xs` gets
@@ -1192,7 +1192,7 @@ partial def switchStmt (jumps : Option Jumps) (env : Env) (s c b : Json)
     (k : Env → S Src.LExpr) : S Src.LExpr := do
   let parts := (if kind b == "CompoundStmt" then inner b else [b]).flatMap switchParts
   if let some (.stmt t) := parts.head? then
-    unsupported t "a statement before the first `case` of a `switch`"
+    unsupported t .beforeCase
   let cases := (switchCases parts).foldr (init := []) fun (ls, ss) after =>
     match after, ss.getLast? with
     | (_, next) :: _, some last => if alwaysJumps last then (ls, ss) :: after else (ls, ss ++ next) :: after
@@ -1308,9 +1308,9 @@ def contractBefore (src : String) (lo hi : Nat) : M (Option (Nat × String)) := 
   | [] => return none
   | [.annot s e line] =>
     if let some (.code c) := parts.find? fun | .code c => c > s | _ => false then
-      throw (⟨c, c⟩, "a contract must come just before its function")
+      throw (⟨c, c⟩, .contractNotBefore)
     return some (s, annotText src s e line)
-  | _ :: .annot s _ _ :: _ => throw (⟨s, s⟩, "a function has only one contract")
+  | _ :: .annot s _ _ :: _ => throw (⟨s, s⟩, .twoContracts)
   | _ => return none
 
 /-- The annotations in the body `t` of a function, read as `loop invariant`s. `//@` lines
@@ -1326,10 +1326,10 @@ def loopAnnots (src : String) (t : Json) : M (List Annot) := do
   let rec go : List BeforeDecl → M (List Annot)
     | .annot s e line :: rest => do
       let some (.code c) := rest.find? (fun | .code _ => true | _ => false)
-        | throw (⟨s, s⟩, "an annotation in a function must be a `loop invariant`, just before its loop")
+        | throw (⟨s, s⟩, .annotNotInvariant)
       match Acsl.parseInvariants (annotText src s e line) s with
       | .ok ts => return { next := c, start := s, invariants := ts } :: (← go rest)
-      | .error (p, msg) => throw (⟨p, p⟩, s!"the loop invariant can't be read: {msg}")
+      | .error (p, e) => throw (⟨p, p⟩, .invariant e)
     | _ :: rest => go rest
     | [] => return []
   go parts
@@ -1362,20 +1362,20 @@ def paramType (env : Env) (ty : CType) : Option (CType × Src.Ty) :=
 def function (src : String) (contract : Option (Nat × String)) (fns : List String)
     (globals : Env) (loops : List String) (t : Json) :
     M (String × Src.Item × Loc × List TypeHint × Src.LExpr × List String) := do
-  let some f := str t "name" | unsupported t "a function without a name"
+  let some f := str t "name" | unsupported t .fnNoName
   -- the type of a function is `int (int, int)`: its result type comes first
   let resultType := globals.cType? (((qualType t).splitOn " (").headD "")
   let result : Src.Ty ← match resultType with
     | some .void => pure .unit
     | some ty => match valueTy globals ty with
       | some ty => pure ty
-      | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
-    | none => unsupported t s!"the type `{qualType t}` (only functions that return `void`, an integer or a struct)"
+      | none => unsupported t (.resultType (qualType t))
+    | none => unsupported t (.resultType (qualType t))
   let params := (inner t).filter (kind · == "ParmVarDecl")
   let params ← params.mapM fun p => do
-    let some ty := (globals.typeOf? p).bind (paramType globals) | unsupported p s!"the type `{qualType p}`"
-    let some id := declId? p | unsupported p "a parameter without an id"
-    let some x := str p "name" | unsupported p "a parameter without a name"
+    let some ty := (globals.typeOf? p).bind (paramType globals) | unsupported p (.type (qualType p))
+    let some id := declId? p | unsupported p .paramNoId
+    let some x := str p "name" | unsupported p .paramNoName
     return (id, x, ty)
   -- an array parameter has flags (`Local.flag`): a hidden parameter `%set_a` after it
   let flagOf (x : String) (ty : CType) : Option String :=
@@ -1383,11 +1383,11 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   let locals := params.map fun (id, x, (ty, _)) => (id, ({ name := x, ty, flag := flagOf x ty } : Local))
   let types := params.flatMap fun (_, x, (cty, ty)) =>
     (x, ty) :: ((flagOf x cty).map fun f => (f, (.any : Src.Ty))).toList
-  let some b := (inner t).getLast? | unsupported t "a function without a body"
+  let some b := (inner t).getLast? | unsupported t .fnNoBody
   let names := types.map (·.1)
   -- `main` is the program, not a function: nothing gives it arguments
   if f == "main" && !names.isEmpty then
-    unsupported t "`main` with parameters (the program is the body of `main`, which nothing calls)"
+    unsupported t .mainParams
   -- `main` can't call itself: it is the program, not a function (see `translate`)
   let fns := if f == "main" then fns else f :: fns
   let annots ← loopAnnots src b
@@ -1399,13 +1399,13 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
   -- an annotation in the body that isn't just before a loop would be ignored
   if let some a := annots.find? fun a => !rec_.annotsUsed.contains a.start then
     let s := a.start
-    throw (⟨s, s⟩, "an annotation in a function must be a `loop invariant`, just before its loop")
+    throw (⟨s, s⟩, .annotNotInvariant)
   let loops := loops ++ rec_.used.filter (·.startsWith "%loop")
   -- the contract of the function, if it has one
   let spec ← match contract with
     | none => pure none
     | some (off, text) =>
-      if f == "main" then throw (⟨off, off⟩, "DIVA doesn't support a contract of `main`") else
+      if f == "main" then throw (⟨off, off⟩, .unsupported .mainContract) else
       -- the C types of the names, to read the fields of structs (`p.x`)
       let nameTypes : List (String × CType) :=
         (resultType.map ((Acsl.result, ·))).toList ++ params.map fun (_, x, (ty, _)) => (x, ty)
@@ -1415,9 +1415,9 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
       | .ok sp =>
         -- a `void` function gives no result
         if resultType == some .void && (sp.ensures.flatMap (·.term.vars)).contains sp.result then
-          throw (⟨off, off⟩, s!"`{f}` is `void`: its contract can't use `\\result`")
+          throw (⟨off, off⟩, .voidResult f)
         pure (some sp)
-      | .error (p, msg) => throw (⟨p, p⟩, s!"the contract can't be read: {msg}")
+      | .error (p, e) => throw (⟨p, p⟩, .contract e)
   -- what `prove` needs to know: the invariants and the types
   let info : Src.ItemInfo := {
     invariants := rec_.invariants, loops := rec_.loopTypes, joins := rec_.joins,
@@ -1559,7 +1559,7 @@ where
         -- back. Their other callees all come before.
         let isGroup (f : String) := (reach rest f).all fun g => (reach rest g).contains f
         let some (f, _, _) := rest.find? (isGroup ·.1)
-          | throw (default, "internal error: no group of functions to order")
+          | throw (default, .noGroup)
         let names := reach rest f
         let grp := rest.filter (names.contains ·.1)
         let items := grp.zipIdx.map fun ((_, i, l), n) =>
@@ -1661,17 +1661,17 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       if !(inner d).any (kind · == "CompoundStmt") then
         if let some c := contract then
           if (protos.lookup name).isSome then
-            throw (⟨c.1, c.1⟩, "a function has only one contract")
+            throw (⟨c.1, c.1⟩, .twoContracts)
           protos := (name, c) :: protos
         continue
       let contract ← match contract, protos.lookup name with
-        | some c, some _ => throw (⟨c.1, c.1⟩, "a function has only one contract")
+        | some c, some _ => throw (⟨c.1, c.1⟩, .twoContracts)
         | some c, none | none, some c => pure (some c)
         | none, none => pure none
       let (f, i, l, ts, b, loops') ← function src contract fns globals loops d
       loops := loops'
       if items.any (·.1 == f) || (f == "main" && main.isSome) then
-        throw (span d, s!"`{f}` is defined twice")
+        throw (span d, .definedTwice f)
       -- the body of `main` is the program, after the functions
       if f == "main" then main := some (b, { i.info with params := [] })
       else
@@ -1680,14 +1680,14 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
     -- a global variable. Without a value, it is `0`, as in C.
     | "VarDecl" =>
       prevEnd := (span d).stop
-      let some id := declId? d | unsupported d "a declaration without an id"
-      let some x := str d "name" | unsupported d "a declaration without a name"
+      let some id := declId? d | unsupported d .declNoId
+      let some x := str d "name" | unsupported d .declNoName
       -- declared here, defined in a file (the names of an `extern` are set above)
       if str d "storageClass" == some "extern" then
         unless defined.contains x do
-          throw (span d, s!"`{x}` is declared `extern`, but no file of the program defines it")
+          throw (span d, .externUndefined x)
         continue
-      if vars.any (·.1 == x) then throw (span d, s!"`{x}` is defined twice")
+      if vars.any (·.1 == x) then throw (span d, .definedTwice x)
       -- an array: zeros, then the values of its list
       match globals.typeOf? d with
       | some (.array (some n)) =>
@@ -1702,14 +1702,14 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
         let e := node d (.ref 0 v.expr) [v]
         vars := vars.push (x, Item.decl (.val x e.expr) none { result := some (.ref (.machine ty)) }, e.loc)
         globals := { globals with refs := (id, x) :: globals.refs }
-      | _ => unsupported d s!"the type `{qualType d}` (only integers and arrays of `int`s)"
+      | _ => unsupported d (.globalType (qualType d))
     -- a struct: recorded above
     | "RecordDecl" =>
-      if str d "tagUsed" != some "struct" then unsupported d "unions"
+      if str d "tagUsed" != some "struct" then unsupported d .unions
       prevEnd := (span d).stop
     -- a typedef: recorded above
     | "TypedefDecl" => prevEnd := (span d).stop
-    | _ => unsupported d "this declaration (only functions, global variables, structs and typedefs)"
+    | _ => unsupported d .topDeclaration
   let program := match main with
     | some (b, info) => [(Item.expr b.expr info, b.loc)]
     | none => []

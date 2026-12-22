@@ -346,8 +346,8 @@ def specOracle [Monad m] (oracle : String → m String) (lean : String → m (Op
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
-      fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
+    (reread : SourceMap → m (Except ReadError (List Src.Item × List Item)) :=
+      fun sm => pure ((parseItemsLoc.both sm.text).mapError (.src sm)))
     (save : SourceMap → m (List Line) := fun sm => pure [.data "", .data sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e
@@ -378,8 +378,8 @@ def synthOracle [Monad m] (oracle : String → m String) (lean : String → m (O
     (rounds : Nat) (sm : SourceMap)
     (read : Reader := parseItemsLoc)
     (lang : Lang := .diva)
-    (reread : SourceMap → m (Except String (List Src.Item × List Item)) :=
-      fun sm => pure ((parseItemsLoc.both sm.text).mapError sm.error))
+    (reread : SourceMap → m (Except ReadError (List Src.Item × List Item)) :=
+      fun sm => pure ((parseItemsLoc.both sm.text).mapError (.src sm)))
     (save : SourceMap → m (List Line) := fun sm => pure [.data "", .data sm.text]) : m Result := do
   match read sm.text with
   | .error e => return parseError sm e

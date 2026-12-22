@@ -1,5 +1,7 @@
 import Diva.Frontend.Item
 import Lean.Data.Position
+import Diva.Frontend.Sexp.Basic
+import Diva.Frontend.C.Error
 
 /-!
 # Source locations (untrusted)
@@ -107,14 +109,67 @@ def Span.text (src : String) (s : Span) : String :=
   out
 
 
-/-- An error of a frontend: its message, and its byte in the program's text, if known. -/
+/-- What is wrong in a program. -/
+inductive SrcError.Kind where
+  | parse
+  /-- `t` isn't a record, so it has no field `x`. -/
+  | notRecord (t x : String)
+  /-- The record type `n` has no field `x`. -/
+  | noField (n x : String)
+  /-- The function `f` got no name: a bug of DIVA. -/
+  | noName (f : String)
+  /-- A loop invariant uses `y`, which isn't a local. -/
+  | invariantName (y : String)
+  /-- The contract after `f` is about `g`. -/
+  | contractOf (f g : String)
+  /-- The contract of `f` has `n` parameters, but `f` has `m`. -/
+  | contractArity (f : String) (n m : Nat)
+  | contractSameName (f : String)
+  /-- The contract of `f` uses `r` for a parameter and for the result. -/
+  | contractResult (f r : String)
+  /-- A `requires` uses the result `y`. -/
+  | requiresResult (y : String)
+  /-- `y` isn't a parameter of `f`. -/
+  | notParam (y f : String)
+  /-- `y` isn't a parameter of `f`, or its result `r`. -/
+  | notParamOrResult (y f r : String)
+  /-- The integer `n` doesn't fit in `t`. -/
+  | intFit (n : Int) (t : IntType)
+  /-- The output of a frontend isn't an S-expression of the format. -/
+  | sexp (e : Sexp.Error)
+  /-- The C frontend stops. -/
+  | c (e : C.Error)
+  deriving Inhabited
+
+/-- The text of `k`. -/
+def SrcError.Kind.msg : SrcError.Kind → String
+  | .parse => "parse error"
+  | .notRecord t x => s!"`{t}` isn't a record, so it has no field `{x}`"
+  | .noField n x => s!"`{n}` has no field `{x}`"
+  | .noName f => s!"internal error: no name for `{f}`"
+  | .invariantName y => s!"the loop invariant uses `{y}`, which isn't a local here"
+  | .contractOf f g => s!"the contract after `{f}` is about `{g}`"
+  | .contractArity f n m => s!"the contract of `{f}` has {n} parameters, but `{f}` has {m}"
+  | .contractSameName f => s!"the contract of `{f}` uses the same name for two parameters"
+  | .contractResult f r => s!"the contract of `{f}` uses `{r}` for a parameter and for the result"
+  | .requiresResult y => s!"`{y}` can't be in a `requires`: the function hasn't run yet"
+  | .notParam y f => s!"`{y}` isn't a parameter of `{f}`"
+  | .notParamOrResult y f r => s!"`{y}` isn't a parameter of `{f}`, or `{r}`"
+  | .intFit n t => s!"the integer {n} doesn't fit in {t.describe}"
+  | .sexp e => e.msg
+  | .c e => e.msg
+
+/-- An error of a frontend: what is wrong, and its byte in the program's text, if known. -/
 structure SrcError where
   pos : Option Nat := none
   /-- The end of the code that the error is about, if known: `^` is under the code from
       `pos` to `stop` (`SourceMap.errorLines`). -/
   stop : Option Nat := none
-  msg : String
-  deriving Inhabited, Repr
+  kind : SrcError.Kind
+  deriving Inhabited
+
+/-- The text of `e`, without its position. -/
+def SrcError.msg (e : SrcError) : String := e.kind.msg
 
 /-- The files of a program, read as one text. It gives the file, the line and the column
     of each byte, as rustc's `SourceMap` does. Build it with `SourceMap.make`. -/
@@ -225,6 +280,17 @@ def markdown (sm : SourceMap) : String :=
   | _ => "\n\n".intercalate (sm.split.map fun (f, t) => s!"`{f}`:\n\n```\n{t}```")
 
 end SourceMap
+
+/-- Why a program can't be read: an error of DIVA's reader in `sm`, or the message of a
+    frontend that runs outside DIVA, such as clang. -/
+inductive ReadError where
+  | src (sm : SourceMap) (e : SrcError)
+  | tool (msg : String)
+
+/-- The text of `e`. -/
+def ReadError.msg : ReadError → String
+  | .src sm e => sm.error e
+  | .tool msg => msg
 
 /-- A user-provided program, and the positions of its expression. -/
 structure Source where

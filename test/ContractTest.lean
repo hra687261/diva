@@ -48,7 +48,7 @@ private def lean (s : String) : String :=
   match parseTerm s with
   -- each name gets the id 0: the names here are only printed
   | .ok t => Prove.propTerm kinds (fun _ => none) (t.mapM (m := Id) fun x => ⟨0, x⟩)
-  | .error e => e
+  | .error e => e.msg
 
 #guard lean "b || x = y" == "((b₀ = true) ∨ (x₀ = y₀))"
 #guard lean "r = not b" == "((r₀ = true) ↔ (¬ (b₀ = true)))"

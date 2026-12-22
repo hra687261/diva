@@ -108,7 +108,7 @@ Answer with JSON only, in this format, with the new body of each function:
     positions. `read` is as in `ContractOracle.consultWith`. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
-    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (src : SourceMap) (located : List (Src.Item × Loc)) (rounds : Nat) :
     m ContractOracle.Outcome :=
   let plain := located.map (·.1)

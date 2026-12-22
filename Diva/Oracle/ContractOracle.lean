@@ -98,8 +98,8 @@ def FnReject.msg : FnReject → String
 /-- Why an answer is rejected. -/
 inductive Reject where
   | format (e : Error)
-  /-- The program can't be read, with the error of the frontend if it is given. -/
-  | unreadable (msg : Option String)
+  /-- The program can't be read, with the error if it is given. -/
+  | unreadable (e : Option ReadError)
   | changes (c : Change)
   | prove (e : Prove.Error)
   | noLeanFile
@@ -114,7 +114,7 @@ inductive Reject where
 def Reject.msg : Reject → String
   | .format e => e.msg
   | .unreadable none => "DIVA can't read the program"
-  | .unreadable (some msg) => s!"DIVA can't read the program: {msg}"
+  | .unreadable (some e) => s!"DIVA can't read the program: {e.msg}"
   | .changes c => c.msg
   | .prove e => e.msg
   | .noLeanFile => "DIVA can't write the Lean file"
@@ -429,7 +429,7 @@ def changes (items items' : List Src.Item) : Option Change :=
     - `blocks`: says whether a theorem that Lean rejects also rejects the answer. By
       default, it does. An error outside every theorem always rejects it. -/
 def consultWith [Monad m] (oracle : String → m String) (lean : String → m (Option String))
-    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (ask : Option (String × Reject) → String)
     (edit : String → Except Error (List (String × String) × SourceMap))
     (changes : List Src.Item → Option Change) (rounds : Nat)
@@ -447,7 +447,7 @@ where
         let log := log ++ [.proposes i texts]
         let reject (why : Reject) := go k (i + 1) (some (answer, why)) (log ++ [.rejected why])
         match ← read prog with
-        | .error msg => reject (.unreadable (some msg))
+        | .error e => reject (.unreadable (some e))
         | .ok (src', items') =>
           if let some c := changes src' then reject (.changes c)
           else match Prove.file items' with
@@ -495,7 +495,7 @@ def lineEnds (s : String) : Nat := s.foldl (fun n c => if c == '\n' then n + 1 e
     functions with why, and Lean's errors. A function is rejected if Lean can't prove it,
     or proves that no value meets its new `requires` (`Prove.neverHolds`). -/
 def checkContracts [Monad m] (lean : String → m (Option String))
-    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (changes : List Src.Item → Option Change) (items : List Item) (prog : SourceMap)
     (proposed withContract : List Var) : m (Except Reject (List (Var × FnReject) × String)) := do
   let .ok (src', items') ← read prog | return .error (.unreadable none)
@@ -562,7 +562,7 @@ def withLoopsToFill (located : List (Src.Item × Loc)) (items : List Item) : Lis
     of its callees are kept. Then Lean checks the whole program. -/
 def consult [Monad m] (l : Lang) (oracle : String → m String)
     (lean : String → m (Option String))
-    (read : SourceMap → m (Except String (List Src.Item × List Item)))
+    (read : SourceMap → m (Except ReadError (List Src.Item × List Item)))
     (src : SourceMap) (located : List (Src.Item × Loc)) (items : List Item) (rounds : Nat) :
     m Outcome := do
   let plain := located.map (·.1)

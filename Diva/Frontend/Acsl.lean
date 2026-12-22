@@ -211,23 +211,23 @@ variable {τ : Type} (T : Types τ)
 /-- The name or the field `t` (`p.x.y`), and its type if it is known. Each field name
     becomes its position in its struct. An error gives the byte of the `.` of the field
     that is wrong. -/
-def checkPath : Term → Except (Nat × String) (Src.Term × Option τ)
+def checkPath : Term → Except (Nat × Error) (Src.Term × Option τ)
   | .var x => pure (.var x, T.name? x)
   | .field t a p => do
     let (t', ty) ← checkPath t
-    let some ty := ty | throw (p, s!"the type of `{t.text}` isn't known")
+    let some ty := ty | throw (p, .unknownType t.text)
     let some fs := T.fields? ty
-      | throw (p, s!"`{t.text}` isn't a struct: its type is `{T.text ty}`")
+      | throw (p, .notStruct t.text (T.text ty))
     let some i := fs.findIdx? (·.1 == a)
-      | throw (p, s!"`{T.text ty}` has no field `{a}`")
+      | throw (p, .noField (T.text ty) a)
     return (.field t' i, (fs[i]?).bind (·.2))
-  | _ => throw (0, "only a name has fields")
+  | _ => throw (0, .fieldOfNonName)
 
 mutual
 
 /-- The term `t`, used as a condition, as DIVA reads conditions: an integer `t` is `t != 0`,
     as in C. So `!x` on an integer `x` is `x == 0`. -/
-partial def checkCond : Term → Except (Nat × String) Src.Term
+partial def checkCond : Term → Except (Nat × Error) Src.Term
   | .and a b => return .and (← checkCond a) (← checkCond b)
   | .or a b => return .or (← checkCond a) (← checkCond b)
   | .not a => return .not (← checkCond a)
@@ -238,16 +238,16 @@ partial def checkCond : Term → Except (Nat × String) Src.Term
 
 /-- The term `t`, used as a number. A condition can't be one, as in ACSL. An error about
     the kind of a term gives the byte 0: the start of the contract. -/
-partial def checkInt : Term → Except (Nat × String) Src.Term
+partial def checkInt : Term → Except (Nat × Error) Src.Term
   | .binop op a b =>
-    if isCmp op then throw (0, "a comparison can't be used as a number")
+    if isCmp op then throw (0, .comparisonAsNumber)
     else return .binop op (← checkInt a) (← checkInt b)
-  | .and .. | .or .. | .not _ | .bool _ => throw (0, "a condition can't be used as a number")
+  | .and .. | .or .. | .not _ | .bool _ => throw (0, .conditionAsNumber)
   | .int n => pure (.int n)
   | t => return (← checkPath T t).1
 
 /-- The comparison `a op b`. `==` and `!=` may compare two conditions. -/
-partial def compare (op : BinOp) (a b : Term) : Except (Nat × String) Src.Term :=
+partial def compare (op : BinOp) (a b : Term) : Except (Nat × Error) Src.Term :=
   if (op == .eq || op == .ne) && a.isCond && b.isCond then
     return .binop op (← checkCond a) (← checkCond b)
   else return .binop op (← checkInt a) (← checkInt b)
@@ -256,8 +256,8 @@ end
 
 /-- The clause `t`, as a condition (`checkCond`). The bytes of its errors are moved by
     `start`, the byte of the text in the file. -/
-def check (start : Nat) (t : Term) : Except (Nat × String) Src.Term :=
-  (checkCond T t).mapError fun (p, msg) => (start + p, msg)
+def check (start : Nat) (t : Term) : Except (Nat × Error) Src.Term :=
+  (checkCond T t).mapError fun (p, e) => (start + p, e)
 
 end
 
@@ -267,16 +267,16 @@ end
     gives its byte in the file, and why. The names are checked after the frontend
     (`Resolve`). -/
 def parse {τ : Type} (T : Types τ) (f : String) (params : List String) (s : String)
-    (start : Nat := 0) : Except (Nat × String) Src.Spec :=
+    (start : Nat := 0) : Except (Nat × Error) Src.Spec :=
   match (whitespace *> contract <* endOfInput).parseString s with
   | .ok cs => do
-    let clause (c : RawClause) : Except (Nat × String) (Clause String) := do
+    let clause (c : RawClause) : Except (Nat × Error) (Clause String) := do
       let term ← check T start c.term
       return { term, span := some ⟨c.span.start + start, c.span.stop + start⟩ }
     let requires ← (cs.filter (·.requires)).mapM clause
     let ensures ← (cs.filter (!·.requires)).mapM clause
     .ok { result, name := some f, params, requires, ensures }
-  | .error err => .error (start + err.pos.byteIdx, "parse error")
+  | .error err => .error (start + err.pos.byteIdx, .parse)
 
 /-- The clauses `loop invariant t;` of an annotation before a loop, up to its `*/`. -/
 partial def invariantClauses : P (List Term) :=
@@ -287,9 +287,9 @@ partial def invariantClauses : P (List Term) :=
 /-- Parse the annotation `s` before a loop: `/*@ loop invariant t; ... */`. `s` starts at
     the byte `start` of the file. The invariants aren't checked here (`check`): the C
     frontend checks them at their loop, with the types of the locals there. -/
-def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × String) (List Term) :=
+def parseInvariants (s : String) (start : Nat := 0) : Except (Nat × Error) (List Term) :=
   match (whitespace *> symbol "/*@" *> invariantClauses <* endOfInput).parseString s with
   | .ok ts => .ok ts
-  | .error err => .error (start + err.pos.byteIdx, "parse error")
+  | .error err => .error (start + err.pos.byteIdx, .parse)
 
 end Diva.Acsl
