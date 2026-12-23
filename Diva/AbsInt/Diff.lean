@@ -6,16 +6,18 @@ import Diva.Core.Ast
 # Octagons: differences between signed integers (a `Relation`)
 
 A fact `a - b ∈ d` says that the difference of two terms is in `d` (any `NumDomain`). A term
-can be negated, so `x - (-y) ∈ d` says `x + y ∈ d`.
-With intervals, these are octagons, in the encoding
-of Miné (2006).
-The analysis gets facts from `let`s and
-`if` conditions. Two facts chain: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`.
+can be negated, so `x - (-y) ∈ d` says `x + y ∈ d`. With intervals, these are octagons, in
+the encoding of Miné (2006). The analysis gets facts from `let`s and `if` conditions. Two
+facts chain: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`.
 -/
 
 namespace Diva.AbsInt
 
 open AbsDomain NumDomain
+
+/-- Terms with a zero, of value `0`: its own negation (`Signed.neg`). -/
+class HasZero (T : Type) where
+  isZero : T → Bool
 
 /-- The term `t` with a sign: `t` if `pos`, else `-t`. -/
 structure Signed (T : Type) where
@@ -24,24 +26,31 @@ structure Signed (T : Type) where
   deriving DecidableEq
 
 namespace Signed
-variable {T : Type}
+variable {T : Type} [HasZero T]
 
-/-- `-n`. -/
-def neg (n : Signed T) : Signed T := ⟨n.t, !n.pos⟩
+/-- `-n`. The zero has no sign. -/
+def neg (n : Signed T) : Signed T := if HasZero.isZero n.t then n else ⟨n.t, !n.pos⟩
 
 /-- The value of `n`, from the values `v` of the terms. -/
-def val (v : T → Int) (n : Signed T) : Int := if n.pos then v n.t else -v n.t
+def val (v : T → Int) (n : Signed T) : Int :=
+  if HasZero.isZero n.t then 0 else if n.pos then v n.t else -v n.t
 
 /-- `v` on the signed terms, without their signs: `Relation.holds` puts the signs back. -/
 def lift (v : T → Int) (n : Signed T) : Int := v n.t
 
 theorem val_neg (v : T → Int) (n : Signed T) : val v n.neg = -val v n := by
-  cases n with
-  | mk t pos => cases pos <;> simp [val, neg]
+  obtain ⟨t, pos⟩ := n
+  unfold val neg
+  cases hz : HasZero.isZero t <;> cases pos <;> simp [hz]
+
+@[simp] theorem neg_t (n : Signed T) : n.neg.t = n.t := by
+  unfold neg
+  split <;> rfl
 
 theorem neg_neg (n : Signed T) : n.neg.neg = n := by
-  cases n
-  simp [neg]
+  obtain ⟨t, pos⟩ := n
+  unfold neg
+  cases hz : HasZero.isZero t <;> simp [hz]
 
 end Signed
 
@@ -52,7 +61,39 @@ structure Diff (T D : Type) where
   d : D
 
 namespace Diff
-variable {T D : Type} [DecidableEq T] [NumDomain D]
+variable {T D : Type} [DecidableEq T] [HasZero T] [NumDomain D]
+
+/-- The form of `f` that goes from `s`, if `s` is one of its terms or their negations. The
+    flip `b - a ∈ 0 - d` and the change of signs `(-b) - (-a) ∈ d` say the same as `f`
+    (coherence, Miné 2006): a fact is kept in one form. -/
+def orient (f : Diff (Signed T) D) (s : Signed T) : Option (Diff (Signed T) D) :=
+  if f.a = s then some f
+  else if f.b = s then some ⟨f.b, f.a, sub (const 0) f.d⟩
+  else if f.b.neg = s then some ⟨f.b.neg, f.a.neg, f.d⟩
+  else if f.a.neg = s then some ⟨f.a.neg, f.b.neg, sub (const 0) f.d⟩
+  else none
+
+theorem orient_sound {w : T → Int} {f g : Diff (Signed T) D} {s : Signed T}
+    (h : orient f s = some g) (hf : γ f.d (Signed.val w f.a - Signed.val w f.b)) :
+    γ g.d (Signed.val w g.a - Signed.val w g.b) := by
+  unfold orient at h
+  split at h
+  · cases h
+    exact hf
+  split at h
+  · cases h
+    have hs := sub_sound (const_sound 0) hf
+    rwa [Int.zero_sub, Int.neg_sub] at hs
+  split at h
+  · cases h
+    rw [Signed.val_neg, Signed.val_neg, show ∀ x y : Int, -x - -y = y - x by omega]
+    exact hf
+  split at h
+  · cases h
+    have hs := sub_sound (const_sound 0) hf
+    rw [Signed.val_neg, Signed.val_neg, show ∀ x y : Int, -x - -y = 0 - (x - y) by omega]
+    exact hs
+  · cases h
 
 instance : Relation (Diff (Signed T) D) (Signed T) Int where
   holds v f := γ f.d (Signed.val (fun t => v ⟨t, true⟩) f.a - Signed.val (fun t => v ⟨t, true⟩) f.b)
@@ -63,6 +104,7 @@ instance : Relation (Diff (Signed T) D) (Signed T) Int where
   join f g := if f.a = g.a && f.b = g.b then some ⟨f.a, f.b, AbsDomain.join f.d g.d⟩ else none
   -- transitivity: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`
   compose f g := if f.b = g.a then some ⟨f.a, g.b, add f.d g.d⟩ else none
+  orient := orient
   trivial f := f.a = f.b && leq (const 0) f.d
   empty f := leq f.d bot || (f.a = f.b && !(cmpEq (const 0) f.d).1)
   implies_sound {v f g} h hf := by
@@ -101,6 +143,7 @@ instance : Relation (Diff (Signed T) D) (Signed T) Int where
       have e : x - y + (y - z) = x - z := by omega
       rwa [e] at hs
     · cases h
+  orient_sound h hf := orient_sound h hf
   trivial_sound {v f} h := by
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨hab, hd⟩ := h
@@ -116,38 +159,6 @@ instance : Relation (Diff (Signed T) D) (Signed T) Int where
       have := (cmpEq_sound (const_sound 0) hf).1 rfl
       rw [hne] at this
       cases this
-
-/-- The flip: `a - b ∈ d` gives `b - a ∈ 0 - d`. -/
-def flip : Propagator (Diff (Signed T) D) (Signed T) Int where
-  run fs := fs.map fun f => ⟨f.b, f.a, sub (const 0) f.d⟩
-  sound v fs h f hf := by
-    simp only [List.mem_map] at hf
-    obtain ⟨g, hg, rfl⟩ := hf
-    have h1 := h g hg
-    change γ g.d _ at h1
-    show γ (sub (const 0) g.d) _
-    have hs := sub_sound (const_sound 0) h1
-    rwa [Int.zero_sub, Int.neg_sub] at hs
-
-/-- The change of signs: `a - b ∈ d` gives `(-b) - (-a) ∈ d`. Also run on the flipped facts,
-    so that saturating gives the four forms of a fact. -/
-def negate : Propagator (Diff (Signed T) D) (Signed T) Int where
-  run fs := (fs ++ flip.run fs).map fun f => ⟨f.b.neg, f.a.neg, f.d⟩
-  sound v fs h f hf := by
-    simp only [List.mem_map] at hf
-    obtain ⟨g, hg, rfl⟩ := hf
-    have h1 : Relation.holds v g := by
-      rcases List.mem_append.mp hg with hg | hg
-      · exact h g hg
-      · exact flip.sound v fs h g hg
-    change γ g.d _ at h1
-    show γ g.d _
-    rw [Signed.val_neg, Signed.val_neg]
-    have e : ∀ x y : Int, -y - -x = x - y := by intros; omega
-    rwa [e]
-
-/-- The propagators of octagons. -/
-def propagators : List (Propagator (Diff (Signed T) D) (Signed T) Int) := [flip, negate]
 
 /-- `a - b ≤ k`. -/
 def le (a b : T) (k : Int) : Diff T D := ⟨a, b, (assumeLe (top : D) (const k)).1⟩
@@ -184,6 +195,12 @@ def Term.noLen : Term → Bool
   | .len _ => false
   | _ => true
 
+instance : HasZero Term := ⟨fun t => !t.links⟩
+
+@[simp] theorem Term.isZero_var (x : Var) : HasZero.isZero (Term.var x) = false := rfl
+@[simp] theorem Term.isZero_len (x : Var) : HasZero.isZero (Term.len x) = false := rfl
+@[simp] theorem Term.isZero_zero : HasZero.isZero Term.zero = true := rfl
+
 /-- A term with a sign: what the facts relate. -/
 abbrev Node := Signed Term
 
@@ -201,7 +218,7 @@ def zero : Node := ⟨.zero, true⟩
 /-- `n` is about the name `x`. -/
 def mentions (x : Var) (n : Node) : Bool := n.t.mentions x
 
-/-- `n` connects facts: it isn't `zero` or `-zero` (`Term.links`). -/
+/-- `n` connects facts: it isn't `zero` (`Term.links`). -/
 def links (n : Node) : Bool := n.t.links
 
 /-- `n` isn't a length (`Term.noLen`). -/

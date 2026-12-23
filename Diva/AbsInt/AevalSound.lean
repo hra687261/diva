@@ -1376,33 +1376,18 @@ theorem termFact_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {n :
         obtain ⟨n, rfl⟩ := int_of_within hw hm
         change γ (σ.get x).int (Signed.val (Term.val ρ) (Signed.var x) -
           Signed.val (Term.val ρ) Signed.zero)
-        simp only [Signed.val, Signed.var, Signed.zero, ↓reduceIte, Term.val, intOf, hv,
-          Option.map_some, Option.getD_some, Value.num, Int.sub_zero]
+        simp only [Signed.val, Term.isZero_var, Term.isZero_zero, Signed.var, Signed.zero, ↓reduceIte, Term.val, intOf, hv,
+          Option.map_some, Option.getD_some, Value.num, Int.sub_zero, Bool.false_eq_true]
         exact AVal.mem_int hm
     · cases h
   | len x => cases ht
   | zero => simp [AState.termFact] at h
 
-/-- The facts that the propagators give have no length if those they come from have none. -/
-theorem saturate_noLen [NumDomain A] {fs : List (Diff Node A)} (h : ∀ f ∈ fs, f.noLen = true) :
-    ∀ f ∈ Relation.saturate Diff.propagators fs, f.noLen = true := by
-  intro f hf
-  simp only [Relation.saturate, Diff.propagators, Diff.flip, Diff.negate, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil, List.mem_append, List.mem_map] at hf
-  rcases hf with hf | ⟨g, hg, rfl⟩ | ⟨g, hg | ⟨g, hg, rfl⟩, rfl⟩
-  · exact h f hf
-  all_goals
-    have := h g hg
-    simp_all [Diff.noLen, Signed.noLen, Signed.neg]
-
 /-- The facts of `μ` connected to the terms `ts` (`AState.linked`) hold and have no length. -/
 theorem linked_sound [NumDomain A] {μ : AState A} {ρ : Env} {ts : List Node}
     (hμ : μ.RelsHold ρ) :
-    ∀ f ∈ μ.linked ts, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f := by
-  intro f hf
-  have hf := Relation.connected_sub f hf
-  exact ⟨saturate_noLen (fun g hg => (hμ g hg).1) f hf,
-    Relation.saturate_sound (fun g hg => (hμ g hg).2) f hf⟩
+    ∀ f ∈ μ.linked ts, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f :=
+  fun f hf => hμ f (Relation.connected_sub f hf)
 
 /-- The facts of `μ` connected to the terms `ts` (`AState.facts`) hold. -/
 theorem facts_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
@@ -1417,23 +1402,18 @@ theorem facts_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {�
     intro f hf
     rcases List.mem_append.mp hf with hf | hf
     · exact (linked_sound hμ f hf).2
-    refine Relation.saturate_sound (fun f hf => ?_) f hf
-    rcases List.mem_cons.mp hf with rfl | hf
-    · show γ (const 0) (Signed.val (Term.val ρ) Signed.zero - Signed.val (Term.val ρ) Signed.zero.neg)
-      simp only [Signed.val, Signed.zero, ↓reduceIte, Term.val]
-      exact const_sound 0
-    · obtain ⟨t, ht, htf⟩ := List.mem_filterMap.mp hf
-      refine termFact_sound hσ hB ?_ htf
-      rcases List.mem_append.mp (List.mem_eraseDups.mp ht) with ht | ht
-      · exact hts t ht
-      · obtain ⟨g, hg, ht⟩ := List.mem_flatMap.mp ht
-        have hn := (linked_sound hμ g hg).1
-        simp only [Relation.terms, Relation.src, Relation.dst, List.mem_cons, List.not_mem_nil,
-          or_false] at ht
-        simp only [Diff.noLen, Bool.and_eq_true] at hn
-        rcases ht with rfl | rfl
-        · exact hn.1
-        · exact hn.2
+    obtain ⟨t, ht, htf⟩ := List.mem_filterMap.mp hf
+    refine termFact_sound hσ hB ?_ htf
+    rcases List.mem_append.mp (List.mem_eraseDups.mp ht) with ht | ht
+    · exact hts t ht
+    · obtain ⟨g, hg, ht⟩ := List.mem_flatMap.mp ht
+      have hn := (linked_sound hμ g hg).1
+      simp only [Relation.terms, Relation.src, Relation.dst, List.mem_cons, List.not_mem_nil,
+        or_false] at ht
+      simp only [Diff.noLen, Bool.and_eq_true] at hn
+      rcases ht with rfl | rfl
+      · exact hn.1
+      · exact hn.2
 
 /-- If the facts give `c` (`proves`), a run of `c` gives `true`. -/
 theorem proves_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
@@ -1540,36 +1520,40 @@ theorem bound_sound [NumDomain A] {x : Var} {f : Diff Node A} {d : A} {ρ : Env}
   change γ f.d (Signed.val (Term.val ρ) f.a - Signed.val (Term.val ρ) f.b) at hf
   simp only [Term.val] at hx
   subst hx
+  obtain ⟨a, ⟨t, pos⟩, e⟩ := f
   unfold AState.bound at hb
   split at hb
-  · rename_i h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    cases hb
-    rw [h.1, h.2] at hf
-    simp only [Signed.val, Signed.var, Signed.zero, ↓reduceIte, Term.val] at hf
-    have hs := sub_sound (const_sound 0) hf
-    rwa [show ∀ m : Int, 0 - (0 - m) = m by omega] at hs
-  split at hb
-  · rename_i h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    cases hb
-    rw [h.1, h.2, Signed.val_neg] at hf
-    simp only [Signed.val, Signed.var, Signed.zero, ↓reduceIte, Term.val] at hf
-    rwa [show ∀ m : Int, 0 - -m = m by omega] at hf
-  split at hb
-  · rename_i h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    cases hb
-    rw [h.1, h.2, Signed.val_neg] at hf
-    simp only [Signed.val, Signed.var, ↓reduceIte, Term.val] at hf
-    rw [show ∀ m : Int, m - -m = 2 * m by omega] at hf
-    have hlo := shr_sound (sub_sound (const_sound 0) hf) (const_sound 1) (by decide)
-    rw [show (0 : Int) - 2 * intOf ρ x = 2 * -intOf ρ x by omega, shr_half] at hlo
-    have hhi := shr_sound hf (const_sound 1) (by decide)
-    rw [shr_half] at hhi
-    refine meet_sound hhi ?_
-    have hs := sub_sound (const_sound 0) hlo
-    rwa [show ∀ m : Int, 0 - -m = m by omega] at hs
+  · rename_i ht
+    simp only at ht
+    subst ht
+    split at hb
+    · rename_i ha
+      simp only at ha
+      subst ha
+      simp only [Option.some.injEq] at hb
+      subst hb
+      cases pos
+      · simp only [Signed.val, Term.isZero_var, Term.isZero_zero, Signed.zero, Bool.false_eq_true, ↓reduceIte, Term.val] at hf ⊢
+        rwa [show ∀ m : Int, 0 - -m = m by omega] at hf
+      · simp only [Signed.val, Term.isZero_var, Term.isZero_zero, Signed.zero, ↓reduceIte, Term.val] at hf ⊢
+        have hs := sub_sound (const_sound 0) hf
+        rwa [show ∀ m : Int, 0 - (0 - m) = m by omega] at hs
+    split at hb
+    · rename_i ha
+      simp only at ha
+      obtain ⟨rfl, rfl⟩ := ha
+      simp only [Option.some.injEq] at hb
+      subst hb
+      simp only [Signed.val, Term.isZero_var, Signed.var, Bool.false_eq_true, ↓reduceIte, Term.val] at hf
+      rw [show ∀ m : Int, m - -m = 2 * m by omega] at hf
+      have hlo := shr_sound (sub_sound (const_sound 0) hf) (const_sound 1) (by decide)
+      rw [show (0 : Int) - 2 * intOf ρ x = 2 * -intOf ρ x by omega, shr_half] at hlo
+      have hhi := shr_sound hf (const_sound 1) (by decide)
+      rw [shr_half] at hhi
+      refine meet_sound hhi ?_
+      have hs := sub_sound (const_sound 0) hlo
+      rwa [show ∀ m : Int, 0 - -m = m by omega] at hs
+    · cases hb
   · cases hb
 
 /-- Narrowing by facts that hold keeps the value `n` of `x` (`narrow`). -/
@@ -1610,7 +1594,7 @@ theorem branch_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
   split
   · exact ⟨σ1, rfl, hd1, hb1⟩
   · split
-    · exact (Relation.contradict_sound hfs ‹_›).elim
+    · exact (Relation.contradict_sound hfs (Relation.chains_sound hfs) ‹_›).elim
     · refine ⟨_, rfl, ?_, ?_⟩
       · intro y v hv
         have hm := hd1 y v hv
@@ -1630,8 +1614,7 @@ theorem branch_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
               (fun f hf => ?_) (AVal.mem_int hm))
             rcases List.mem_append.mp hf with hf | hf
             · exact Relation.reach_sound hfs f hf
-            · obtain ⟨t, _, hf⟩ := List.mem_flatMap.mp hf
-              exact Relation.reach_sound hfs f (List.mem_filter.mp hf).1
+            · exact Relation.chains_sound hfs f (List.mem_filter.mp hf).1
           · exact hm
       · intro y hy
         apply hb1 y

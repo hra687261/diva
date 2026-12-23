@@ -53,12 +53,12 @@ theorem sumVal_neg {w : Term → Int} {ns : List Node} :
     omega
 
 /-- A term that links no fact is `zero`, of value `0`. -/
-theorem val_of_links {w : Term → Int} (hz : w .zero = 0) {n : Node} (h : n.links = false) :
+theorem val_of_links {w : Term → Int} {n : Node} (h : n.links = false) :
     Signed.val w n = 0 := by
   obtain ⟨t, pos⟩ := n
   cases t <;> simp_all [Signed.links, Term.links, Signed.val]
 
-theorem sumVal_filter {w : Term → Int} (hz : w .zero = 0) {ns : List Node} :
+theorem sumVal_filter {w : Term → Int} {ns : List Node} :
     sumVal w (ns.filter (·.links)) = sumVal w ns := by
   induction ns with
   | nil => rfl
@@ -66,7 +66,7 @@ theorem sumVal_filter {w : Term → Int} (hz : w .zero = 0) {ns : List Node} :
     by_cases hn : n.links = true
     · simp only [List.filter_cons, hn, ↓reduceIte, sumVal, List.map_cons, List.sum_cons] at ih ⊢
       omega
-    · have h0 := val_of_links hz (Bool.eq_false_iff.mpr hn)
+    · have h0 := val_of_links (w := w) (Bool.eq_false_iff.mpr hn)
       simp only [List.filter_cons, hn, Bool.false_eq_true, ↓reduceIte, sumVal, List.map_cons,
         List.sum_cons] at ih ⊢
       omega
@@ -100,7 +100,7 @@ theorem num_sub {va vb v : Value} (h : Outcome.ok v = BinOp.sub.denote va vb) :
 
 theorem noLen_of_neg {ns : List Node} (h : ∀ n ∈ ns.map Signed.neg, n.noLen = true) :
     ∀ n ∈ ns, n.noLen = true := fun n hn => by
-  simpa [Signed.noLen, Signed.neg] using h n.neg (List.mem_map_of_mem hn)
+  simpa [Signed.noLen] using h n.neg (List.mem_map_of_mem hn)
 
 /-- If `e` is a sum of signed terms plus `d` (`sumOf`), without length, its value as an
     integer is the sum of their values plus `d`. -/
@@ -226,7 +226,7 @@ theorem termOf_val {e : Expr} {ρ : Env} {μ μ' : Store} {v : Value} {t : Node}
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [sumOf_val hs (by simp) he]
-      simp [sumVal, Signed.val, Signed.zero, Term.val]
+      simp [sumVal, Signed.val, Signed.zero]
     | [t'], hs =>
       intro h
       simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -251,24 +251,24 @@ theorem val_cons {t : Node} {x : Var} {v : Value} {ρ : Env} (h : t.mentions x =
     simp [Signed.val, Term.val, intOf, List.lookup, h]
   | _ => rfl
 
-theorem pairOf_val {w : Term → Int} (hz : w .zero = 0) {ns : List Node} {x y : Node}
+theorem pairOf_val {w : Term → Int} {ns : List Node} {x y : Node}
     (h : pairOf ns = some (x, y)) : Signed.val w x - Signed.val w y = sumVal w ns := by
-  rw [← sumVal_filter hz]
+  rw [← sumVal_filter]
   unfold pairOf at h
   generalize ns.filter (·.links) = fs at h ⊢
   match fs, h with
   | [], h =>
     cases h
-    simp [sumVal, Signed.val, Signed.zero, hz]
+    simp [sumVal, Signed.val, Signed.zero]
   | [a], h =>
     by_cases hp : a.pos = true
     · simp only [hp, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      simp [sumVal, Signed.val, Signed.zero, hz]
+      simp [sumVal, Signed.val, Signed.zero]
     · simp only [hp, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [Signed.val_neg]
-      simp [sumVal, Signed.val, Signed.zero, hz]
+      simp [sumVal, Signed.val, Signed.zero]
   | [a, b], h =>
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
@@ -294,14 +294,14 @@ theorem pairOf_noLen {ns : List Node} {x y : Node} (h : pairOf ns = some (x, y))
         exact hx
       · simp only [hp, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        simpa [Signed.noLen, Signed.neg] using hy
+        simpa [Signed.noLen] using hy
     | [a, b], h, hm =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with rfl | rfl
       · exact hx
-      · simpa [Signed.noLen, Signed.neg] using hy
+      · simpa [Signed.noLen] using hy
   · obtain ⟨t, pos⟩ := n
     cases t <;> simp_all [Signed.links, Term.links, Signed.noLen, Term.noLen]
 
@@ -320,8 +320,8 @@ theorem sides_val {l r : Expr} {x y : Node} {d e : Int} {ρ : Env} {μ₁ μ₂ 
   have hvl := sumOf_val hsl (fun n hn => hall n (List.mem_append_left _ hn)) hl
   have hvr := sumOf_val hsr (fun n hn => by
     have := hall n.neg (List.mem_append_right _ (List.mem_map_of_mem hn))
-    simpa [Signed.noLen, Signed.neg] using this) hr
-  have hpv := pairOf_val (w := Term.val ρ) rfl hp
+    simpa [Signed.noLen] using this) hr
+  have hpv := pairOf_val (w := Term.val ρ) hp
   rw [sumVal_append, sumVal_neg] at hpv
   omega
 

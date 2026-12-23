@@ -713,7 +713,7 @@ def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
   { μ with rels := (condFacts c b).filter (keeps ext μ) ++ μ.rels }
 
 /-- The fact `t - zero ∈ d` for a positive term `t`, where `d` describes the values of `t` in
-    `σ`, if they are integers. The propagators give those of `-t`.
+    `σ`, if they are integers. Its forms (`orient`) give those of `-t`.
 
     Note: kind of like adding a edge to the artificial vertex in difference logic graphs. -/
 def termFact (H : Hints A) (σ : AEnv A) (n : Node) : Option (Diff Node A) :=
@@ -727,10 +727,9 @@ def termFact (H : Hints A) (σ : AEnv A) (n : Node) : Option (Diff Node A) :=
     if a.arrsOnly then some ⟨n, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
   | .zero => none
 
-/-- The facts of `μ` connected to the terms `ts`, in their four forms (`Diff.propagators`): a
-    fact on `-x` connects through `x`. -/
+/-- The facts of `μ` connected to the terms `ts`. A fact on `-x` is about `x` (`orient`). -/
 def linked (μ : AState A) (ts : List Node) : List (Diff Node A) :=
-  Relation.connected Signed.links (Relation.saturate Diff.propagators μ.rels) ts
+  Relation.connected Signed.links μ.rels ts
 
 /-- The facts of `μ` connected to the terms `ts` (`linked`), with the values in `σ` of their
     terms (`termFact`). None if no relation is connected to `ts`. -/
@@ -740,18 +739,17 @@ def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (D
   | [] => []
   | fs =>
     let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
-    -- `zero - (-zero) = 0` links the facts on `zero` and on `-zero`
-    fs ++ Relation.saturate Diff.propagators
-      (⟨.zero, Signed.zero.neg, const 0⟩ :: ts.filterMap (termFact H σ))
+    fs ++ ts.filterMap (termFact H σ)
 
 /-- What the fact `f` says of `x`: `zero - x ∈ d` gives `x ∈ 0 - d`, `zero - (-x) ∈ d` gives
     `x ∈ d`, and `x - (-x) ∈ d` gives `x ∈ d / 2` rounded inward: the floor of `d / 2`
     (`d >> 1`) meets its ceiling. -/
 def bound (x : Var) (f : Diff Node A) : Option A :=
-  if f.a = .zero && f.b = .var x then some (sub (const 0) f.d)
-  else if f.a = .zero && f.b = (Signed.var x).neg then some f.d
-  else if f.a = .var x && f.b = (Signed.var x).neg then
-    some (meet (shr f.d (const 1)) (sub (const 0) (shr (sub (const 0) f.d) (const 1))))
+  if f.b.t = .var x then
+    if f.a = .zero then some (if f.b.pos then sub (const 0) f.d else f.d)
+    else if f.a = .var x ∧ f.b.pos = false then
+      some (meet (shr f.d (const 1)) (sub (const 0) (shr (sub (const 0) f.d) (const 1))))
+    else none
   else none
 
 /-- `a`, the value of `x`, narrowed by the facts of `fs` (`bound`). -/
@@ -771,12 +769,13 @@ def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) 
       let ts := ((condFacts c b : List (Diff Node A)).filter (ext || ·.noLen)).flatMap Relation.terms
       let fs := (μ.assumeRel ext c b).facts H σ ts
       if fs.isEmpty then some σ
-      else if Relation.contradict fs ts then none
       else
-        -- the bounds from `zero`, and `x - (-x) ∈ d` for a term `x` of `c`
-        let near := Relation.reach fs .zero ++
-          ts.flatMap fun t => (Relation.reach fs t).filter (·.b == t.neg)
-        some <| σ.map fun p => (p.1, narrow near p.1 p.2)
+        let rs := Relation.chains fs ts
+        if Relation.contradict fs rs then none
+        else
+          -- the bounds from `zero`, and `x - (-x) ∈ d` for a term `x` of `c`
+          let near := Relation.reach fs .zero ++ rs.filter fun f => f.b == f.a.neg
+          some <| σ.map fun p => (p.1, narrow near p.1 p.2)
 
 /-- `σ` for the code after `e1`. After `assert c`, `c` holds, as in the branch of an `if`
     (`branch`). `none` if `c` can't hold: the code after `e1` never runs. -/
