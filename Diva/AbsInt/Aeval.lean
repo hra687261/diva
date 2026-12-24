@@ -571,7 +571,7 @@ abbrev Entries (A : Type) := List ((Var × Nat) × Contents A)
 
 /-- For each `x`: the facts at the start of the function whose last parameter is `x`
     (`AState.entryRels`). -/
-abbrev EntryRels (A : Type) := List (Var × List (Diff Term A))
+abbrev EntryRels (A : Type) := List (Var × List (Diff Node A))
 
 /-- The state of the analysis: the store, only with `ext`, and the facts (`rels`). Without
     `ext`, the facts are the only part used, and a body starts with nothing known. -/
@@ -596,7 +596,7 @@ structure AState (A : Type) where
   entryRels : EntryRels A := []
   /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
       the `if`s around. -/
-  rels : List (Diff Term A) := []
+  rels : List (Diff Node A) := []
   /-- The checks use the facts (`branch`, `proves`). Without them the check is cheaper. A
       certificate turns them off if the program is proved without them. -/
   relational : Bool := true
@@ -610,6 +610,7 @@ def empty : AState A := {}
 /-- Nothing known, using the facts if `r` (`relational`). -/
 def start (r : Bool) : AState A := { relational := r }
 
+omit [NumDomain A] in
 @[simp] theorem start_relational (r : Bool) : (start r : AState A).relational = r := rfl
 
 /-- `μ` without the current elements: a read gives the hint `!s`. -/
@@ -669,7 +670,7 @@ def forgetNames (μ : AState A) (xs : List Var) : AState A :=
 
 /-- The facts that the state `μ` keeps: none without `relational`, else those between two terms
     (`Diff.between`), without a length unless `ext` (`Diff.noLen`). -/
-def keeps (ext : Bool) (μ : AState A) (f : Diff Term A) : Bool :=
+def keeps (ext : Bool) (μ : AState A) (f : Diff Node A) : Bool :=
   μ.relational && f.between && (ext || f.noLen)
 
 /-- The facts for `e2` in `let x = e1 in e2`: `x = e1` (`letFacts`), or the condition `c` if
@@ -678,7 +679,7 @@ def bindFacts (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let facts := match e1 with
     -- after `assert c`, the facts of `c` hold. Those about `x` are about the older `x`.
     | .assert c =>
-      (condFacts c true).filter fun (f : Diff Term A) => !(Relation.terms f).any (·.mentions x)
+      (condFacts c true).filter fun (f : Diff Node A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
   let μ := μ.forgetFacts x
   { μ with rels := facts.filter (keeps ext μ) ++ μ.rels }
@@ -711,33 +712,53 @@ theorem bindLet_rels (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) :
 def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
   { μ with rels := (condFacts c b).filter (keeps ext μ) ++ μ.rels }
 
-/-- The fact `t - zero ∈ d`, where `d` describes the values of `t` in `σ`, if they are integers.
+/-- The fact `t - zero ∈ d` for a positive term `t`, where `d` describes the values of `t` in
+    `σ`, if they are integers. The propagators give those of `-t`.
 
     Note: kind of like adding a edge to the artificial vertex in difference logic graphs. -/
-def termFact (H : Hints A) (σ : AEnv A) : Term → Option (Diff Term A)
+def termFact (H : Hints A) (σ : AEnv A) (n : Node) : Option (Diff Node A) :=
+  if !n.pos then none else
+  match n.t with
   | .var x =>
     let a := σ.get x
-    if a.within Flat.ints then some ⟨.var x, .zero, a.int⟩ else none
+    if a.within Flat.ints then some ⟨n, .zero, a.int⟩ else none
   | .len x =>
     let a := σ.get x
-    if a.arrsOnly then some ⟨.len x, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
+    if a.arrsOnly then some ⟨n, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
   | .zero => none
 
-/-- The facts of `μ` connected to the terms `ts`, with the values in `σ` of their terms
-    (`termFact`), and those the propagators give. None if no relation is connected to `ts`. -/
-def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Term) : List (Diff Term A) :=
-  match Relation.connected Term.links μ.rels ts with
+/-- The facts of `μ` connected to the terms `ts`, in their four forms (`Diff.propagators`): a
+    fact on `-x` connects through `x`. -/
+def linked (μ : AState A) (ts : List Node) : List (Diff Node A) :=
+  Relation.connected Signed.links (Relation.saturate Diff.propagators μ.rels) ts
+
+/-- The facts of `μ` connected to the terms `ts` (`linked`), with the values in `σ` of their
+    terms (`termFact`). None if no relation is connected to `ts`. -/
+def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (Diff Node A) :=
+  match μ.linked ts with
   -- no relation: the values of `σ` say it all
   | [] => []
   | fs =>
     let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
-    Relation.saturate Diff.propagators (fs ++ ts.filterMap (termFact H σ))
+    -- `zero - (-zero) = 0` links the facts on `zero` and on `-zero`
+    fs ++ Relation.saturate Diff.propagators
+      (⟨.zero, Signed.zero.neg, const 0⟩ :: ts.filterMap (termFact H σ))
 
-/-- `a`, the value of `x`, narrowed by a fact `zero - x ∈ d` of `fs`: `x` is in `0 - d`. -/
-def narrow (fs : List (Diff Term A)) (x : Var) (a : AVal A) : AVal A :=
-  match fs.find? fun f => f.a = .zero && f.b = .var x with
-  | some f => if a.within Flat.ints then AVal.ofInt (meet a.int (sub (const 0) f.d)) else a
-  | none => a
+/-- What the fact `f` says of `x`: `zero - x ∈ d` gives `x ∈ 0 - d`, `zero - (-x) ∈ d` gives
+    `x ∈ d`, and `x - (-x) ∈ d` gives `x ∈ d / 2` rounded inward: the floor of `d / 2`
+    (`d >> 1`) meets its ceiling. -/
+def bound (x : Var) (f : Diff Node A) : Option A :=
+  if f.a = .zero && f.b = .var x then some (sub (const 0) f.d)
+  else if f.a = .zero && f.b = (Signed.var x).neg then some f.d
+  else if f.a = .var x && f.b = (Signed.var x).neg then
+    some (meet (shr f.d (const 1)) (sub (const 0) (shr (sub (const 0) f.d) (const 1))))
+  else none
+
+/-- `a`, the value of `x`, narrowed by the facts of `fs` (`bound`). -/
+def narrow (fs : List (Diff Node A)) (x : Var) (a : AVal A) : AVal A :=
+  if a.within Flat.ints then
+    AVal.ofInt (fs.foldl (fun d f => ((bound x f).map (meet d)).getD d) a.int)
+  else a
 
 /-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt` or
     without `relational`). `none` if the facts contradict. If the values of `σ` already give
@@ -747,12 +768,15 @@ def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) 
   (σ0.assume c b).bind fun σ =>
     if opt || !μ.relational || (σ0.assume c !b).isNone then some σ
     else
-      let ts := ((condFacts c b : List (Diff Term A)).filter (ext || ·.noLen)).flatMap Relation.terms
+      let ts := ((condFacts c b : List (Diff Node A)).filter (ext || ·.noLen)).flatMap Relation.terms
       let fs := (μ.assumeRel ext c b).facts H σ ts
       if fs.isEmpty then some σ
       else if Relation.contradict fs ts then none
       else
-        some <| σ.map fun p => (p.1, narrow (Relation.reach fs .zero) p.1 p.2)
+        -- the bounds from `zero`, and `x - (-x) ∈ d` for a term `x` of `c`
+        let near := Relation.reach fs .zero ++
+          ts.flatMap fun t => (Relation.reach fs t).filter (·.b == t.neg)
+        some <| σ.map fun p => (p.1, narrow near p.1 p.2)
 
 /-- `σ` for the code after `e1`. After `assert c`, `c` holds, as in the branch of an `if`
     (`branch`). `none` if `c` can't hold: the code after `e1` never runs. -/
@@ -777,11 +801,10 @@ def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) :
 def inBoundsAt (μ : AState A) (H : Hints A) (ea ei : Expr) (a i : AVal A) : Bool :=
   inBounds H a i ||
     i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
-      match ea, termOf [] ei with
+      match ea, termOf ei with
       | .var t, some (x, d) =>
         let q := Diff.le x (.len t) (-1 - d)
-        Relation.gives (Relation.saturate Diff.propagators
-          (Relation.connected Term.links μ.rels (Relation.terms q))) q
+        Relation.gives (μ.linked (Relation.terms q)) q
       | _, _ => false
 
 /-- The current elements of the site `s`, if known. -/
@@ -962,20 +985,19 @@ def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : L
 
 /-- The parameters of the function `fn` that the call `e` calls, each with its argument as a
     term plus a constant, if it is one. -/
-def paramTerms (fn : FnInfo) (e : Expr) : List (Var × Term × Int) :=
-  (fn.params.zip e.spine.2).filterMap fun (p, a) => (termOf [] a).map fun (t, d) => (p, t, d)
+def paramTerms (fn : FnInfo) (e : Expr) : List (Var × Node × Int) :=
+  (fn.params.zip e.spine.2).filterMap fun (p, a) => (termOf a).map fun (t, d) => (p, t, d)
 
 /-- For a call `e` to a loop: the relations here between its parameters and free names
     (`FnInfo.free`), as facts at its start. -/
-def relClaim (μ : AState A) (σ : AEnv A) (e : Expr) : Option (Var × List (Diff Term A)) :=
+def relClaim (μ : AState A) (σ : AEnv A) (e : Expr) : Option (Var × List (Diff Node A)) :=
   ((μ.callee? e).filter (·.recursive)).map fun fn =>
     -- each integer parameter `p` is `t + d`, with `t` a term here
-    let ps := (paramTerms fn e).filter fun (_, t, _) => match t with
+    let ps := (paramTerms fn e).filter fun (_, t, _) => match t.t with
       | .var y => (σ.get y).within Flat.ints
       | _ => true
-    let fs := Relation.saturate Diff.propagators
-      (Relation.connected Term.links μ.rels (ps.map (·.2.1)))
-    let free : Term → Bool
+    let fs := μ.linked (ps.map (·.2.1))
+    let free (n : Node) : Bool := match n.t with
       | .var y | .len y => fn.free.contains y
       | .zero => false
     (fn.last, ps.flatMap fun (p, t, d) =>
@@ -997,13 +1019,16 @@ def relFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr)
   | some fn =>
     let ps := paramTerms fn e
     -- a term of the function as a term here plus a constant
-    let here : Term → Option (Term × Int)
-      | .var p => if fn.params.contains p then (ps.lookup p) else some (.var p, 0)
-      | t => some (t, 0)
+    let here (n : Node) : Option (Node × Int) := match n.t with
+      | .var p =>
+        if fn.params.contains p then
+          (ps.lookup p).map fun (t, d) => if n.pos then (t, d) else (t.neg, -d)
+        else some (n, 0)
+      | _ => some (n, 0)
     -- each fact `a - b ∈ d`, with `a = ta + da` and `b = tb + db`: `ta - tb ∈ d - (da - db)`
     let qs := ((μ.entryRels.lookup fn.last).getD []).map fun f =>
       match here f.a, here f.b with
-      | some (a, da), some (b, db) => some (⟨a, b, sub f.d (const (da - db))⟩ : Diff Term A)
+      | some (a, da), some (b, db) => some (⟨a, b, sub f.d (const (da - db))⟩ : Diff Node A)
       | _, _ => none
     let fs := μ.facts H σ (qs.filterMap id |>.flatMap Relation.terms)
     qs.any fun | some q => !Relation.gives fs q | none => true

@@ -65,8 +65,5 @@ relation_corners.ml:38:5-22: `assert (k = x + 1)` may fail
 relation_corners.ml:30:5-18: `assert (z < y)` may fail
    30 |     assert (z < y)
       |     ^^^^^^^^^^^^^^
-relation_corners.ml:20:91-105: `assert (x <= 5)` may fail
-   20 |   if (-1000 <= x && x <= 1000) && (-1000 <= y && y <= 1000) && x + y <= 10 && y >= 5 then assert (x <= 5)
-      |                                                                                           ^^^^^^^^^^^^^^^
 [exit 1]
 

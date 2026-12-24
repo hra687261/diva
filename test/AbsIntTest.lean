@@ -53,8 +53,10 @@ private def analyze (s : String) : Option String :=
 #guard analyze "if x - 1 <= 5 then x else 0"     = some "[0, 6]"
 #guard analyze "if 8 < x + 2 then x else 7"     = some "[7, 10]"
 #guard analyze "if x < 0 - 5 + 9 then x else 0"  = some "[0, 3]"  -- `0 - 5 + 9` is `4`
-#guard analyze "if x + x < 5 then x else 0"      = some "[0, 10]" -- `x` isn't a constant
+#guard analyze "if x + x < 5 then x else 0"      = some "[0, 2]"  -- `2x <= 4` gives `x <= 2`
+#guard analyze "if 3 <= x + x && x + x <= 9 then x else 3" = some "[2, 4]"  -- `x >= 2`
 #guard analyze "let y = x in if y < x then y else 0" = some "0"  -- `y = x`: then is dead
+#guard analyze "let y = 10 - x in if y < 3 then x else 8" = some "[8, 10]"  -- `x > 7`
 
 -- other kinds of values
 #guard analyze "true"                            = some "true"

@@ -1,7 +1,7 @@
 (* Corner cases of relations between integers, after Miné's zones and octagons. With
    `--entry` (in `commands`), `analyze` checks each function for all its arguments. The
-   asserts that zones can't prove are reported: a sum (`x + y`), a disequality, a fact of
-   one branch after the `if`, and a name bound again. *)
+   asserts that the relations can't prove are reported: a fact of one branch after the
+   `if`, and a name bound again. *)
 
 (* closure over a chain: a < b < c < d < e gives a <= e - 4 *)
 let chain a b c d e =
@@ -15,7 +15,7 @@ let cycle x y =
 let tight x y =
   if (-1000 <= x && x <= 1000) && x < y && y < x + 2 then assert (y = x + 1)
 
-(* x + y <= 10 isn't a difference: zones can't use it (it should be reported) *)
+(* a sum: x + y <= 10 and y >= 5 give x <= 5 (octagons) *)
 let sum x y =
   if (-1000 <= x && x <= 1000) && (-1000 <= y && y <= 1000) && x + y <= 10 && y >= 5 then assert (x <= 5)
 
@@ -30,7 +30,7 @@ let join x y =
     assert (z < y)
   end
 
-(* a name (-1000 <= a && a <= 1000)gain: the facts of the first `k` are gone (it should be reported) *)
+(* a name bound again: the facts of the first `k` are gone (it should be reported) *)
 let shadow x =
   if (-1000 <= x && x <= 1000) then begin
     let k = x + 1 in

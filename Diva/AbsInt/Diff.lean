@@ -3,16 +3,47 @@ import Diva.AbsInt.Domain
 import Diva.Core.Ast
 
 /-!
-# Differences between integers (a `Relation`)
+# Octagons: differences between signed integers (a `Relation`)
 
-The fact `a - b ∈ d`, for `d` in any `NumDomain` `D`: with intervals, these are zones. Two
-facts compose by transitivity, and the propagator is the flip `b - a ∈ -d`. The analysis gets such facts from
-`let`s and from the conditions of `if`s, about names and lengths of arrays (`Term`).
+A fact `a - b ∈ d` says that the difference of two terms is in `d` (any `NumDomain`). A term
+can be negated, so `x - (-y) ∈ d` says `x + y ∈ d`.
+With intervals, these are octagons, in the encoding
+of Miné (2006).
+The analysis gets facts from `let`s and
+`if` conditions. Two facts chain: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`.
 -/
 
 namespace Diva.AbsInt
 
 open AbsDomain NumDomain
+
+/-- The term `t` with a sign: `t` if `pos`, else `-t`. -/
+structure Signed (T : Type) where
+  t : T
+  pos : Bool := true
+  deriving DecidableEq
+
+namespace Signed
+variable {T : Type}
+
+/-- `-n`. -/
+def neg (n : Signed T) : Signed T := ⟨n.t, !n.pos⟩
+
+/-- The value of `n`, from the values `v` of the terms. -/
+def val (v : T → Int) (n : Signed T) : Int := if n.pos then v n.t else -v n.t
+
+/-- `v` on the signed terms, without their signs: `Relation.holds` puts the signs back. -/
+def lift (v : T → Int) (n : Signed T) : Int := v n.t
+
+theorem val_neg (v : T → Int) (n : Signed T) : val v n.neg = -val v n := by
+  cases n with
+  | mk t pos => cases pos <;> simp [val, neg]
+
+theorem neg_neg (n : Signed T) : n.neg.neg = n := by
+  cases n
+  simp [neg]
+
+end Signed
 
 /-- The fact `a - b ∈ d`. -/
 structure Diff (T D : Type) where
@@ -23,8 +54,8 @@ structure Diff (T D : Type) where
 namespace Diff
 variable {T D : Type} [DecidableEq T] [NumDomain D]
 
-instance : Relation (Diff T D) T Int where
-  holds v f := γ f.d (v f.a - v f.b)
+instance : Relation (Diff (Signed T) D) (Signed T) Int where
+  holds v f := γ f.d (Signed.val (fun t => v ⟨t, true⟩) f.a - Signed.val (fun t => v ⟨t, true⟩) f.b)
   src f := f.a
   dst f := f.b
   implies f g := f.a = g.a && f.b = g.b && leq f.d g.d
@@ -44,7 +75,7 @@ instance : Relation (Diff T D) T Int where
     · rename_i hab
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hab
       cases h
-      show γ (meet f.d g.d) (v f.a - v f.b)
+      show γ (meet f.d g.d) _
       rw [← hab.1, ← hab.2] at hg
       exact meet_sound hf hg
     · cases h
@@ -53,7 +84,7 @@ instance : Relation (Diff T D) T Int where
     · rename_i hab
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hab
       cases h
-      show γ (AbsDomain.join f.d g.d) (v f.a - v f.b)
+      show γ (AbsDomain.join f.d g.d) _
       rcases hfg with hf | hg
       · exact join_sound_l hf
       · rw [← hab.1, ← hab.2] at hg
@@ -63,21 +94,22 @@ instance : Relation (Diff T D) T Int where
     split at h
     · rename_i hb
       cases h
-      show γ (add f.d g.d) (v f.a - v g.b)
+      show γ (add f.d g.d) _
       have hs := add_sound hf hg
       rw [← hb] at hs
-      have e : v f.a - v f.b + (v f.b - v g.b) = v f.a - v g.b := by omega
+      generalize Signed.val _ f.a = x, Signed.val _ f.b = y, Signed.val _ g.b = z at hs ⊢
+      have e : x - y + (y - z) = x - z := by omega
       rwa [e] at hs
     · cases h
   trivial_sound {v f} h := by
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨hab, hd⟩ := h
-    show γ f.d (v f.a - v f.b)
+    show γ f.d _
     rw [hab, Int.sub_self]
     exact leq_sound (const_sound 0) hd
   empty_sound {v f} h hf := by
     simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
-    change γ f.d (v f.a - v f.b) at hf
+    change γ f.d _ at hf
     rcases h with hb | ⟨hab, hne⟩
     · exact bot_sound _ (leq_sound hf hb)
     · rw [hab, Int.sub_self] at hf
@@ -86,18 +118,36 @@ instance : Relation (Diff T D) T Int where
       cases this
 
 /-- The flip: `a - b ∈ d` gives `b - a ∈ 0 - d`. -/
-def flip : Propagator (Diff T D) T Int where
+def flip : Propagator (Diff (Signed T) D) (Signed T) Int where
   run fs := fs.map fun f => ⟨f.b, f.a, sub (const 0) f.d⟩
   sound v fs h f hf := by
     simp only [List.mem_map] at hf
     obtain ⟨g, hg, rfl⟩ := hf
-    have h1 : γ g.d (v g.a - v g.b) := h g hg
-    show γ (sub (const 0) g.d) (v g.b - v g.a)
+    have h1 := h g hg
+    change γ g.d _ at h1
+    show γ (sub (const 0) g.d) _
     have hs := sub_sound (const_sound 0) h1
     rwa [Int.zero_sub, Int.neg_sub] at hs
 
-/-- The propagators of differences. -/
-def propagators : List (Propagator (Diff T D) T Int) := [flip]
+/-- The change of signs: `a - b ∈ d` gives `(-b) - (-a) ∈ d`. Also run on the flipped facts,
+    so that saturating gives the four forms of a fact. -/
+def negate : Propagator (Diff (Signed T) D) (Signed T) Int where
+  run fs := (fs ++ flip.run fs).map fun f => ⟨f.b.neg, f.a.neg, f.d⟩
+  sound v fs h f hf := by
+    simp only [List.mem_map] at hf
+    obtain ⟨g, hg, rfl⟩ := hf
+    have h1 : Relation.holds v g := by
+      rcases List.mem_append.mp hg with hg | hg
+      · exact h g hg
+      · exact flip.sound v fs h g hg
+    change γ g.d _ at h1
+    show γ g.d _
+    rw [Signed.val_neg, Signed.val_neg]
+    have e : ∀ x y : Int, -y - -x = x - y := by intros; omega
+    rwa [e]
+
+/-- The propagators of octagons. -/
+def propagators : List (Propagator (Diff (Signed T) D) (Signed T) Int) := [flip, negate]
 
 /-- `a - b ≤ k`. -/
 def le (a b : T) (k : Int) : Diff T D := ⟨a, b, (assumeLe (top : D) (const k)).1⟩
@@ -123,18 +173,6 @@ def Term.mentions (x : Var) : Term → Bool
   | .var y | .len y => y == x
   | .zero => false
 
-/-- `e` as a term plus a constant (a constant is `zero` plus itself), through `+` and `-` of
-    constants and `let`s. `env` gives the names bound by these `let`s: `none` if the value of the
-    name is not a term. Such a name is not the name outside the `let`, so it gives no term. -/
-def termOf (env : List (Var × Option (Term × Int))) : Expr → Option (Term × Int)
-  | .int k => some (.zero, k)
-  | .var y => (env.lookup y).getD (some (.var y, 0))
-  | .len (.var y) => if (env.lookup y).isSome then none else some (.len y, 0)
-  | .binop .add a (.int n) | .binop .add (.int n) a => (termOf env a).map fun (t, d) => (t, d + n)
-  | .binop .sub a (.int n) => (termOf env a).map fun (t, d) => (t, d - n)
-  | .letin y e1 e2 => termOf ((y, termOf env e1) :: env) e2
-  | _ => none
-
 /-- Terms that connect facts (`Relation.connected`): all but `zero`. -/
 def Term.links : Term → Bool
   | .zero => false
@@ -146,19 +184,65 @@ def Term.noLen : Term → Bool
   | .len _ => false
   | _ => true
 
+/-- A term with a sign: what the facts relate. -/
+abbrev Node := Signed Term
+
+namespace Signed
+
+/-- The name `x`. -/
+def var (x : Var) : Node := ⟨.var x, true⟩
+
+/-- The length of the array named `x`. -/
+def len (x : Var) : Node := ⟨.len x, true⟩
+
+/-- `0`. -/
+def zero : Node := ⟨.zero, true⟩
+
+/-- `n` is about the name `x`. -/
+def mentions (x : Var) (n : Node) : Bool := n.t.mentions x
+
+/-- `n` connects facts: it isn't `zero` or `-zero` (`Term.links`). -/
+def links (n : Node) : Bool := n.t.links
+
+/-- `n` isn't a length (`Term.noLen`). -/
+def noLen (n : Node) : Bool := n.t.noLen
+
+end Signed
+
+/-- `e` as a sum of signed terms plus a constant, through `+`, `-` and `let`s. `env` gives the
+    names bound by these `let`s: `none` if the value of the name is not a sum. Such a name is
+    not the name outside the `let`, so it gives no sum. -/
+def sumOf (env : List (Var × Option (List Node × Int))) : Expr → Option (List Node × Int)
+  | .int k => some ([], k)
+  | .var y => (env.lookup y).getD (some ([.var y], 0))
+  | .len (.var y) => if (env.lookup y).isSome then none else some ([.len y], 0)
+  | .binop .add a b => (sumOf env a).bind fun (xs, d) =>
+    (sumOf env b).map fun (ys, k) => (xs ++ ys, d + k)
+  | .binop .sub a b => (sumOf env a).bind fun (xs, d) =>
+    (sumOf env b).map fun (ys, k) => (xs ++ ys.map Signed.neg, d - k)
+  | .letin y e1 e2 => sumOf ((y, sumOf env e1) :: env) e2
+  | _ => none
+
+/-- `e` as a signed term plus a constant (`sumOf`). A constant is `zero` plus itself. -/
+def termOf (e : Expr) : Option (Node × Int) :=
+  match sumOf [] e with
+  | some ([], d) => some (.zero, d)
+  | some ([t], d) => some (t, d)
+  | _ => none
+
 variable {D : Type} [NumDomain D]
 
 /-- `f` relates two terms, neither of them `zero`. The others are intervals, which the
     environment of the analysis already has (`termFact` gives them back). -/
-def Diff.between (f : Diff Term D) : Bool := f.a.links && f.b.links
+def Diff.between (f : Diff Node D) : Bool := f.a.links && f.b.links
 
 /-- `f` has no length (`Term.noLen`). -/
-def Diff.noLen (f : Diff Term D) : Bool := f.a.noLen && f.b.noLen
+def Diff.noLen (f : Diff Node D) : Bool := f.a.noLen && f.b.noLen
 
 /-- The fact that `x = e` gives, if `e` is a term plus a constant, not about `x`: in
     `let x = x + 1`, the two `x` are not the same. -/
-def letFacts (x : Var) (e : Expr) : List (Diff Term D) :=
-  match termOf [] e with
+def letFacts (x : Var) (e : Expr) : List (Diff Node D) :=
+  match termOf e with
   | some (t, d) => if t.mentions x then [] else [Diff.eq (.var x) t d]
   | none => []
 
@@ -170,12 +254,12 @@ inductive Goal.Bound where
 
 /-- What a condition says: `a - b` is within `bound`. -/
 structure Goal where
-  a : Term
-  b : Term
+  a : Node
+  b : Node
   bound : Goal.Bound
 
 /-- The fact that `g` holds. -/
-def Goal.fact (g : Goal) : Diff Term D :=
+def Goal.fact (g : Goal) : Diff Node D :=
   match g.bound with
   | .le k => Diff.le g.a g.b k
   | .eq k => Diff.eq g.a g.b k
@@ -191,19 +275,30 @@ def Goal.trivial (g : Goal) : Bool :=
 
 /-- The fact `f` gives `g`: it is about the same terms, and none of its values is out of the
     bound. -/
-def Goal.decides (g : Goal) (f : Diff Term D) : Bool :=
+def Goal.decides (g : Goal) (f : Diff Node D) : Bool :=
   f.a = g.a && f.b = g.b && match g.bound with
     | .le k => !(cmpLe f.d (const k)).2
     | .eq k => !(cmpEq f.d (const k)).2
     | .ne k => !(cmpEq f.d (const k)).1
 
-/-- What `c` says when it is `b`: a comparison of two terms plus constants, or `c₁ && c₂`
-    (`if c₁ then c₂ else false`) when it is true. -/
+
+/-- `x - y`, equal to the sum of `ns` without the `zero`s, if they are at most two. -/
+def pairOf (ns : List Node) : Option (Node × Node) :=
+  match ns.filter (·.links) with
+  | [] => some (.zero, .zero)
+  | [x] => some (if x.pos then (x, .zero) else (.zero, x.neg))
+  | [x, y] => some (x, y.neg)
+  | _ => none
+
+/-- What `c` says when it is `b`: a comparison of sums of at most two signed terms plus
+    constants (`sumOf`, `pairOf`), or `c₁ && c₂` (`if c₁ then c₂ else false`) when it is
+    true. -/
 def condGoals : Expr → Bool → List Goal
   | .binop op l r, b =>
-    match termOf [] l, termOf [] r with
-    | some (x, d), some (y, e) =>
-      -- `x + d op y + e`, as `x - y ≤ k`, `y - x ≤ k`, `x - y = k` or `x - y ≠ k`
+    match (sumOf [] l).bind fun (xs, d) => (sumOf [] r).bind fun (ys, e) =>
+        (pairOf (xs ++ ys.map Signed.neg)).map fun (x, y) => (x, y, d, e) with
+    | some (x, y, d, e) =>
+      -- `x - y + d op e`, as `x - y ≤ k`, `y - x ≤ k`, `x - y = k` or `x - y ≠ k`
       match op, b with
       | .le, true | .gt, false => [⟨x, y, .le (e - d)⟩]
       | .lt, true | .ge, false => [⟨x, y, .le (e - d - 1)⟩]
@@ -212,12 +307,12 @@ def condGoals : Expr → Bool → List Goal
       | .eq, true | .ne, false => [⟨x, y, .eq (e - d)⟩]
       | .eq, false | .ne, true => [⟨x, y, .ne (e - d)⟩]
       | _, _ => []
-    | _, _ => []
+    | none => []
   | .ite c₁ c₂ (.bool false), true => condGoals c₁ true ++ condGoals c₂ true
   | _, _ => []
 
 /-- The facts that `c` gives when it is `b` (`condGoals`). -/
-def condFacts (c : Expr) (b : Bool) : List (Diff Term D) := (condGoals c b).map Goal.fact
+def condFacts (c : Expr) (b : Bool) : List (Diff Node D) := (condGoals c b).map Goal.fact
 
 /-- The goals that say exactly that `c` is true, if `c` is a comparison of two terms plus
     constants, or `c₁ && c₂` of such (`condGoals`). -/

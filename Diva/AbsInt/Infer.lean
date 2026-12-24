@@ -65,7 +65,7 @@ inductive Claim (A : Type) where
   | entry (k : Var × Nat) (c : Contents A)
   /-- The facts at a call, at the start of the function whose last parameter is `x`
       (`AState.entryRels`). -/
-  | rels (x : Var) (fs : List (Diff Term A))
+  | rels (x : Var) (fs : List (Diff Node A))
 
 /-- The claims on hints of `cs`. -/
 def Claim.hints (cs : List (Claim A)) : List (HintKey × Flat A) :=
@@ -76,7 +76,7 @@ def Claim.entries (cs : List (Claim A)) : List ((Var × Nat) × Contents A) :=
   cs.filterMap fun | .entry k c => some (k, c) | _ => none
 
 /-- The claims on the facts at the start of functions of `cs`. -/
-def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Term A)) :=
+def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Node A)) :=
   cs.filterMap fun | .rels x fs => some (x, fs) | _ => none
 
 mutual
@@ -375,7 +375,7 @@ def EntryRels.within (R R' : EntryRels A) : Bool :=
 
 /-- The facts of `old` that are also in `new`, each with its values changed by `f` from those
     of `old` and `new`. -/
-def EntryRels.step (f : A → A → A) (old new : List (Diff Term A)) : List (Diff Term A) :=
+def EntryRels.step (f : A → A → A) (old new : List (Diff Node A)) : List (Diff Node A) :=
   old.filterMap fun g => (new.find? fun k => k.a == g.a && k.b == g.b).map fun k =>
     ⟨g.a, g.b, f g.d k.d⟩
 
@@ -525,11 +525,13 @@ def inferAll (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := fal
 
 /-- The fact `f` at the start of the function whose last parameter is `x`, as `diva hints`
     prints it: `i#4 - j#5 at j#5 : 0`. -/
-def Diff.text [ToString A] (x : Var) (f : Diff Term A) : String :=
-  let term : Term → String
-    | .var y => y.text
-    | .len y => s!"len {y.text}"
-    | .zero => "0"
+def Diff.text [ToString A] (x : Var) (f : Diff Node A) : String :=
+  let term (n : Node) : String :=
+    let s := match n.t with
+      | .var y => y.text
+      | .len y => s!"len {y.text}"
+      | .zero => "0"
+    if n.pos then s else s!"-{s}"
   s!"{term f.a} - {term f.b} at {x.text} : {f.d}"
 
 /-- The entry `c` of the site `s` at the start of the function whose last parameter is `x`,
