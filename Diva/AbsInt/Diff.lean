@@ -95,13 +95,21 @@ theorem orient_sound {w : T → Int} {f g : Diff (Signed T) D} {s : Signed T}
     exact hs
   · cases h
 
+theorem orient_a {f g : Diff (Signed T) D} {s : Signed T} (h : orient f s = some g) : g.a = s := by
+  unfold orient at h
+  repeat (split at h; · cases h; assumption)
+  cases h
+
 instance : Relation (Diff (Signed T) D) (Signed T) Int where
   holds v f := γ f.d (Signed.val (fun t => v ⟨t, true⟩) f.a - Signed.val (fun t => v ⟨t, true⟩) f.b)
   src f := f.a
   dst f := f.b
   implies f g := f.a = g.a && f.b = g.b && leq f.d g.d
-  merge f g := if f.a = g.a && f.b = g.b then some ⟨f.a, f.b, meet f.d g.d⟩ else none
-  join f g := if f.a = g.a && f.b = g.b then some ⟨f.a, f.b, AbsDomain.join f.d g.d⟩ else none
+  -- `g` in the form of `f` (`orient`), if it is about the same pair
+  merge f g := (orient g f.a).bind fun g =>
+    if g.b = f.b then some ⟨f.a, f.b, meet f.d g.d⟩ else none
+  join f g := (orient g f.a).bind fun g =>
+    if g.b = f.b then some ⟨f.a, f.b, AbsDomain.join f.d g.d⟩ else none
   -- transitivity: `a - b ∈ d` and `b - c ∈ e` give `a - c ∈ d + e`
   compose f g := if f.b = g.a then some ⟨f.a, g.b, add f.d g.d⟩ else none
   orient := orient
@@ -113,24 +121,24 @@ instance : Relation (Diff (Signed T) D) (Signed T) Int where
     rw [← ha, ← hb]
     exact leq_sound hf hd
   merge_sound {v f g k} h hf hg := by
+    obtain ⟨g', ho, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
-    · rename_i hab
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hab
+    · rename_i hb
       cases h
-      show γ (meet f.d g.d) _
-      rw [← hab.1, ← hab.2] at hg
-      exact meet_sound hf hg
+      have hg' := orient_sound ho hg
+      rw [orient_a ho, hb] at hg'
+      exact meet_sound hf hg'
     · cases h
   join_sound {v f g k} h hfg := by
+    obtain ⟨g', ho, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
-    · rename_i hab
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hab
+    · rename_i hb
       cases h
-      show γ (AbsDomain.join f.d g.d) _
       rcases hfg with hf | hg
       · exact join_sound_l hf
-      · rw [← hab.1, ← hab.2] at hg
-        exact join_sound_r hg
+      · have hg' := orient_sound ho hg
+        rw [orient_a ho, hb] at hg'
+        exact join_sound_r hg'
     · cases h
   compose_sound {v f g k} h hf hg := by
     split at h

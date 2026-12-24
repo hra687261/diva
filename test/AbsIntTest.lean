@@ -303,6 +303,13 @@ private def analyzeE (e : Expr) : String := toString (aeval ([] : Hints Itv) (σ
 /-- Whether `e` may fail, with `x ∈ [0, 10]` and the hints inferred for it. -/
 private def mayFailE (e : Expr) : Bool := mayFail (inferHints (σx e) e) (σx e) e
 
+-- the same pair in another form joins (`orient`): `x - y ∈ [-5, -1]` or `y - x ∈ [2, 3]` is
+-- `x - y ∈ [-5, -1]`, and with `(-y) - (-x) ∈ [0, 4]` it is `x - y ∈ [-5, 4]`
+private def joinD (g : Diff Node Itv) : Option String :=
+  (Relation.join (⟨.var xV, .var yV, itv (-5) (-1)⟩ : Diff Node Itv) g).map (toString ·.d)
+#guard joinD ⟨.var yV, .var xV, itv 2 3⟩ == some "[-5, -1]"
+#guard joinD ⟨(Signed.var yV).neg, (Signed.var xV).neg, itv 0 4⟩ == some "[-5, 4]"
+
 -- each field has its own value
 #guard analyzeE (.record [.var xV, .int 1])                      == "{[0, 10]; 1}"
 #guard analyzeE (.field (.record [.var xV, .int 1]) 0)           == "[0, 10]"
