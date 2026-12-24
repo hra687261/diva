@@ -192,12 +192,6 @@ def assume (σ : AEnv A) : Expr → Bool → Option (AEnv A)
   | .bool c, b => if c == b then some σ else none
   | _, _ => some σ
 
-/-- `σ` for the code after `e1`: after `assert c`, `c` holds, so `σ` is narrowed by it, as
-    in the branch of an `if`. `none` if `c` can't hold: the code after `e1` never runs. -/
-def afterAssert (σ : AEnv A) : Expr → Option (AEnv A)
-  | .assert c => σ.assume c true
-  | _ => some σ
-
 end AEnv
 
 /-- A comparison's result, from `(may be true, may be false)`. -/
@@ -747,6 +741,13 @@ def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) 
       else
         some <| σ.map fun p => (p.1, narrow (Relation.reach fs .zero) p.1 p.2)
 
+/-- `σ` for the code after `e1`. After `assert c`, `c` holds, as in the branch of an `if`
+    (`branch`). `none` if `c` can't hold: the code after `e1` never runs. -/
+def afterAssert (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
+    Expr → Option (AEnv A)
+  | .assert c => μ.branch opt ext H c true σ
+  | _ => some σ
+
 /-- The facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms, or `&&` of
     them (`exactGoals`), and a fact that the chains from its first term reach gives each goal. -/
 def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
@@ -1184,10 +1185,10 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     else (aevalM opt ext H μ σ a).cons (aevalM opt ext H μ σ b)
   | .var x => σ.get x
   | .binop op a b => abinopE op a b (aevalM opt ext H μ σ a) (aevalM opt ext H μ σ b)
-  -- after `assert c`, `c` holds (`afterAssert`). If `c` can't hold, `e2` never runs.
+  -- after `assert c`, `c` holds (`AState.afterAssert`). If `c` can't hold, `e2` never runs.
   | .letin x e1 e2 =>
     let μ₁ := μ.first ext x e1 e2 σ
-    match σ.afterAssert e1 with
+    match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
       aevalM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
@@ -1330,7 +1331,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     -- the state as in `aevalM`
     let μ₁ := μ.first ext x e1 e2 σ
     mayFailM opt ext H μ₁ σ e1 ||
-      match σ.afterAssert e1 with
+      match μ.afterAssert opt ext H σ e1 with
       | some σ' =>
         mayFailM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
@@ -1472,7 +1473,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     -- the state as in `aevalM`
     let μ₁ := μ.first ext x e1 e2 σ
     (raisesM opt ext H μ₁ σ e1).join
-      (match σ.afterAssert e1 with
+      (match μ.afterAssert opt ext H σ e1 with
        | some σ' =>
          raisesM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
            ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
@@ -1551,7 +1552,7 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   | .letin x e1 e2 =>
     -- the state as in `aevalM`
     let μ₁ := μ.first ext x e1 e2 σ
-    match σ.afterAssert e1 with
+    match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
       storeM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
@@ -1743,7 +1744,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
   | .letin x e1 e2 =>
     let μ₁ := μ.first ext x e1 e2 σ
     let r1 := runM opt ext H μ₁ σ e1
-    match σ.afterAssert e1 with
+    match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
       let r2 := runM opt ext H ((if ext then r1.store.guard ext e2 else μ).bindLet ext x e1)
         ((x, r1.val) :: σ') e2
@@ -2029,7 +2030,7 @@ theorem runM_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
     simp [runM, aevalM, mayFailM, raisesM, storeM, AState.stay, runM_eq μ σ a, runM_eq μ σ b]
   | μ, σ, .letin x e1 e2 => by
     simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ e1]
-    rcases h : σ.afterAssert e1 with _ | σ' <;> simp [runM_eq _ _ e2]
+    rcases h : μ.afterAssert opt ext H σ e1 with _ | σ' <;> simp [runM_eq _ _ e2]
   | μ, σ, .lam x b => by
     simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ b, exitR_eq _ _ b]
   | μ, σ, .app f a => by

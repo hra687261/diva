@@ -53,7 +53,7 @@ let back n =
     if m >= 0 then assert (n >= -2)
   end
 
-(* a disequality isn't a difference: x <> y and x <= y don't give x < y (reported) *)
+(* a disequality excludes one value: x <> y and x <= y give x < y *)
 let diseq x y =
   if -1000 <= x && x <= 1000 && x <> y && x <= y then assert (x < y)
 

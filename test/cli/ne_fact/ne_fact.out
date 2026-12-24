@@ -1,0 +1,29 @@
+$ diva run ne_fact.ml
+()
+[exit 0]
+
+$ diva analyze ne_fact.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt ne_fact.ml
+(let g = (fun x -> (fun y -> (if (x <= y) then (if (x <> y) then () else ()) else ()))) in (let rec loop i = (if (i <= 10) then (let _ = ((g i) (10 - i)) in (loop (i + 1))) else ()) in (loop 0)))
+[exit 0]
+
+$ diva hints ne_fact.ml
+x#0 : [0, 10]
+y#1 : [0, 10]
+i#4 : [0, 11]
+$loop#3 : ()
+[exit 0]
+
+$ diva cert --check ne_fact.ml
+[diva] running Lean on ne_fact.lean
+wrote ne_fact.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean ne_fact.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

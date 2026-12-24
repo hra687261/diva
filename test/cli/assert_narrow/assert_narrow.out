@@ -1,0 +1,32 @@
+$ diva run assert_narrow.ml
+25
+[exit 0]
+
+$ diva analyze assert_narrow.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva opt assert_narrow.ml
+(let rec count n = (if (n <= 0) then 0 else (1 + (count (n - 1)))) in (let f = (fun n -> (let x = (count n) in (let y = (x + 3) in (let _ = (assert (y <= 10)) in (100 / (8 - x)))))) in (f 4)))
+[exit 0]
+
+$ diva hints assert_narrow.ml
+n#1 : [0, 4]
+$count#0 : [0, +∞]
+n#2 : 4
+[exit 0]
+
+$ diva cert --check assert_narrow.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva prove --check -o prove.lean assert_narrow.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva analyze --fuel 0 assert_narrow.ml
+assert_narrow.ml:7:3-18: `assert (y <= 10)` may fail (in the call `f 4`)
+    7 |   assert (y <= 10);
+      |   ^^^^^^^^^^^^^^^^
+[exit 1]
+

@@ -246,7 +246,7 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
   | letin h1 _ _ ih2 =>
     intro H σ ν k hσ hB hν hr
     simp only [mayFailM, AState.first_false, Bool.false_eq_true, ↓reduceIte, Bool.or_eq_true]
-    obtain ⟨σ', ha, hd, hb⟩ := σ.afterAssert_sound hσ hB h1
+    obtain ⟨σ', ha, hd, hb⟩ := AState.afterAssert_sound (H := H) hσ hB hν h1
     have hf := ih2 (H := H) (hd.cons (aevalM_sound (H := H) hσ hB hν h1)) hb.cons
       (bindLet_sound hν h1) hr
     simp only [ha]

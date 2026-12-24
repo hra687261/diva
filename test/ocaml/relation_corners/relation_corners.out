@@ -59,9 +59,6 @@ relation_corners.ml:70:19-32: `assert (x < y)` may fail
 relation_corners.ml:71:3-16: `assert (x < y)` may fail
    71 |   assert (x < y)
       |   ^^^^^^^^^^^^^^
-relation_corners.ml:58:55-68: `assert (x < y)` may fail
-   58 |   if -1000 <= x && x <= 1000 && x <> y && x <= y then assert (x < y)
-      |                                                       ^^^^^^^^^^^^^^
 relation_corners.ml:38:5-22: `assert (k = x + 1)` may fail
    38 |     assert (k = x + 1)
       |     ^^^^^^^^^^^^^^^^^^

@@ -225,6 +225,7 @@ def Goal.holds (v : Term → Int) (g : Goal) : Prop :=
   match g.bound with
   | .le k => v g.a - v g.b ≤ k
   | .eq k => v g.a - v g.b = k
+  | .ne k => v g.a - v g.b ≠ k
 
 /-- `g` has no length. -/
 def Goal.noLen (g : Goal) : Bool := g.a.noLen && g.b.noLen
@@ -240,6 +241,9 @@ theorem Goal.fact_holds {v : Term → Int} {g : Goal} (h : g.holds v) :
   · rename_i hb
     rw [hb]
     exact Diff.eq_holds h
+  · rename_i k hb
+    rw [hb]
+    exact (assumeNe_sound (top_sound _) (const_sound k) h).1
 
 theorem Goal.trivial_holds {v : Term → Int} {g : Goal} (h : g.trivial = true) : g.holds v := by
   simp only [Goal.trivial, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -265,6 +269,11 @@ theorem Goal.decides_holds {v : Term → Int} {g : Goal} {f : Diff Term D} (h : 
     rw [hg] at hk
     refine Classical.byContradiction fun hn => ?_
     have := (cmpEq_sound hf (const_sound k)).2 hn
+    simp_all
+  · rename_i k hg
+    rw [hg] at hk
+    intro hn
+    have := (cmpEq_sound hf (const_sound k)).1 hn
     simp_all
 
 /-- The goals of `c` when it is `b` hold when `c` gives `b`. -/
@@ -360,7 +369,7 @@ theorem exactGoals_sound {c : Expr} :
               simp only [Goal.holds] at hg
               simp [BinOp.denote] at hc
               subst hc
-              simp only [Value.bool.injEq, decide_eq_true_eq, beq_iff_eq, hl', hr']
+              simp only [Value.bool.injEq, decide_eq_true_eq, beq_iff_eq, bne_iff_ne, ne_eq, hl', hr']
               omega
         · intro hne
           exact absurd rfl hne

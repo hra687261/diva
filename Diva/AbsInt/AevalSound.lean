@@ -741,19 +741,6 @@ theorem AEnv.assume_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store
   -- any other condition doesn't narrow
   all_goals exact ⟨σ, by cases b <;> rfl, hσ⟩
 
-/-- After `e1` gives a value, `σ.afterAssert e1` is some `σ'` that still describes the run,
-    and has no other variables: after `assert c`, `c` gave `true`. -/
-theorem AEnv.afterAssert_sound [NumDomain A] {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e1 : Expr}
-    {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e1 (.ok v) μ') :
-    ∃ σ', σ.afterAssert e1 = some σ' ∧ σ'.Describes ρ ∧ σ'.Bound ρ := by
-  cases e1
-  case assert c =>
-    cases h with
-    | assert hc =>
-      obtain ⟨σ', hs, hd⟩ := σ.assume_sound hσ hc
-      exact ⟨σ', hs, hd, AEnv.assume_bound hB hs⟩
-  all_goals exact ⟨σ, rfl, hσ, hB⟩
-
 theorem joinOpt_sound_l [NumDomain A] {a : AVal A} {o : Option (AVal A)} {v : Value}
     (h : a.mem v) : (joinOpt (some a) o).mem v := by
   cases o
@@ -1550,6 +1537,17 @@ theorem branch_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
         rw [lookup_map_snd] at hy
         simpa using hy
 
+/-- After `e1` gives a value, `μ.afterAssert` is some `σ'` that still describes the run. -/
+theorem AState.afterAssert_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A}
+    {ρ : Env} {μs μs' : Store} {e1 : Expr} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hμ : μ.RelsHold ρ) (h : Eval ρ μs e1 (.ok v) μs') :
+    ∃ σ', μ.afterAssert false false H σ e1 = some σ' ∧ σ'.Describes ρ ∧ σ'.Bound ρ := by
+  cases e1
+  case assert c =>
+    cases h with
+    | assert hc => exact branch_sound hσ hB hμ hc
+  all_goals exact ⟨σ, rfl, hσ, hB⟩
+
 /-- Soundness, for any outcome `r`: by induction on the evaluation, so that a call's
     body, whose evaluation is part of the call's, can use the induction hypothesis.
     `fieldsM e` describes the elements of the list that `e` gives (`FieldsMem`). -/
@@ -1617,7 +1615,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     exact ⟨abinopE_sound hea heb (iha hσ hB hν rfl).1 (ihb hσ hB hν rfl).1 hr, trivial⟩
   | letin h1 _ ih1 ih2 =>
     intro H σ ν v hσ hB hν hr
-    obtain ⟨σ', ha, hd, hb⟩ := σ.afterAssert_sound hσ hB h1
+    obtain ⟨σ', ha, hd, hb⟩ := AState.afterAssert_sound (H := H) hσ hB hν h1
     have hv := (ih2 (H := H) (hd.cons (ih1 (H := H) hσ hB hν rfl).1) hb.cons
       (bindLet_sound hν h1) hr).1
     simp only [aevalM, AState.first_false, ha, Bool.false_eq_true, ↓reduceIte]

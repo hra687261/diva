@@ -162,10 +162,11 @@ def letFacts (x : Var) (e : Expr) : List (Diff Term D) :=
   | some (t, d) => if t.mentions x then [] else [Diff.eq (.var x) t d]
   | none => []
 
-/-- A bound on a difference: `≤ k` or `= k`. -/
+/-- A bound on a difference: `≤ k`, `= k` or `≠ k`. -/
 inductive Goal.Bound where
   | le (k : Int)
   | eq (k : Int)
+  | ne (k : Int)
 
 /-- What a condition says: `a - b` is within `bound`. -/
 structure Goal where
@@ -178,12 +179,15 @@ def Goal.fact (g : Goal) : Diff Term D :=
   match g.bound with
   | .le k => Diff.le g.a g.b k
   | .eq k => Diff.eq g.a g.b k
+  -- every value but `k`
+  | .ne k => ⟨g.a, g.b, (assumeNe top (const k)).1⟩
 
 /-- `g` holds whatever the values: `a` and `b` are the same term, and `0` is within the bound. -/
 def Goal.trivial (g : Goal) : Bool :=
   g.a = g.b && match g.bound with
     | .le k => decide (0 ≤ k)
     | .eq k => k == 0
+    | .ne k => k != 0
 
 /-- The fact `f` gives `g`: it is about the same terms, and none of its values is out of the
     bound. -/
@@ -191,6 +195,7 @@ def Goal.decides (g : Goal) (f : Diff Term D) : Bool :=
   f.a = g.a && f.b = g.b && match g.bound with
     | .le k => !(cmpLe f.d (const k)).2
     | .eq k => !(cmpEq f.d (const k)).2
+    | .ne k => !(cmpEq f.d (const k)).1
 
 /-- What `c` says when it is `b`: a comparison of two terms plus constants, or `c₁ && c₂`
     (`if c₁ then c₂ else false`) when it is true. -/
@@ -198,13 +203,14 @@ def condGoals : Expr → Bool → List Goal
   | .binop op l r, b =>
     match termOf [] l, termOf [] r with
     | some (x, d), some (y, e) =>
-      -- `x + d op y + e`, as `x - y ≤ k`, `y - x ≤ k` or `x - y = k`
+      -- `x + d op y + e`, as `x - y ≤ k`, `y - x ≤ k`, `x - y = k` or `x - y ≠ k`
       match op, b with
       | .le, true | .gt, false => [⟨x, y, .le (e - d)⟩]
       | .lt, true | .ge, false => [⟨x, y, .le (e - d - 1)⟩]
       | .le, false | .gt, true => [⟨y, x, .le (d - e - 1)⟩]
       | .lt, false | .ge, true => [⟨y, x, .le (d - e)⟩]
-      | .eq, true => [⟨x, y, .eq (e - d)⟩]
+      | .eq, true | .ne, false => [⟨x, y, .eq (e - d)⟩]
+      | .eq, false | .ne, true => [⟨x, y, .ne (e - d)⟩]
       | _, _ => []
     | _, _ => []
   | .ite c₁ c₂ (.bool false), true => condGoals c₁ true ++ condGoals c₂ true

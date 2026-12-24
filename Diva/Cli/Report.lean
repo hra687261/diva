@@ -204,7 +204,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
     -- the code after `e1`. After an `assert` whose condition can't hold, `afterAssert` is
     -- `none`: the code after it never runs, and gets no messages.
     let after (call : Option Span) : List (Step A) :=
-      ((σ.afterAssert e1).map fun σ' => [.part D μ₂ ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
+      ((μ.afterAssert false true H σ e1).map fun σ' => [.part D μ₂ ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
     match e1 with
     -- a `requires` check (`Binding.withRequires`): reported at the call that breaks it
     | .assert c =>
@@ -247,16 +247,16 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
         | .var y => D.lookup y
         | _ => none
       if let some d := alias then
-        ((σ.afterAssert e1).map fun σ' =>
+        ((μ.afterAssert false true H σ e1).map fun σ' =>
           [.part ((x, d) :: D) μ₂ ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
       else if !xs.isEmpty && !joins.contains x then
         let D' := (x, ⟨xs, body, lb, μ₁, σ, key⟩) :: D
-        ((σ.afterAssert e1).map fun σ' => [.part D' μ₂ ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
+        ((μ.afterAssert false true H σ e1).map fun σ' => [.part D' μ₂ ((x, v1) :: σ') e2 (l.kid 1) call]).getD []
       else match Overflow.intType? e with
       -- a check that `Overflow.check` adds: its message is about the operation `e1`
       | some t =>
         [.part D μ₁ σ e1 (l.kid 0) call,
-         .msgs (if ((σ.afterAssert e1).map fun σ' => mayFailExt H μ₂ ((x, v1) :: σ') e2).getD false
+         .msgs (if ((μ.afterAssert false true H σ e1).map fun σ' => mayFailExt H μ₂ ((x, v1) :: σ') e2).getD false
            then [{ span := l.span, code := some (e1, (l.kid 0).span), reasons := [.overflow t v1] }]
            else [])]
       | none => .part D μ₁ σ e1 (l.kid 0) call :: after call

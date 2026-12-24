@@ -108,7 +108,7 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
         let (v, μ') := aevalStore true ext H μ₁ σ e1
         (v, (μ'.guard ext e2).bindLet ext x e1)
       else (aevalM true ext H μ₁ σ e1, μ)
-    let after := ((σ.afterAssert e1).map fun σ' =>
+    let after := ((μ.afterAssert true ext H σ e1).map fun σ' =>
       claims ext H μ₂ ov ((x, callee C e1) :: C) ((x, v1) :: σ') e2).getD []
     let found := (lamParams e1).filterMap fun p =>
       match (Claim.hints after).filterMap fun (k, a) => if k == .param p then some a else none with
