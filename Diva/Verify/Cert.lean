@@ -117,9 +117,11 @@ def hints (H : Hints ItvUnion) : String :=
   | _ => "[\n" ++ ",\n".intercalate (H.map fun (k, a) => s!"  ({hintKey k}, {flat a})") ++ "]"
 
 /-- The certificate of `e`, with the hints `H`: a Lean file stating that `e` never
-    fails. `none` if `mayFail` says `e` may fail with `H`. -/
+    fails. `none` if `mayFail` says `e` may fail with `H`. It uses the facts (`rels`) only if
+    the check without them fails, as it costs more. -/
 def certificate (H : Hints ItvUnion) (e : Expr) : Option String :=
-  if mayFail H [] e then none
+  let rels := mayFail H [] e false
+  if rels && mayFail H [] e then none
   else some s!"import Diva.AbsInt.ItvUnion
 import Diva.AbsInt.MayFail
 
@@ -136,7 +138,7 @@ def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := {hints H}
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe \{μ μ' : Diva.Store} \{k : Diva.Err} :
     ¬ Diva.Eval [] μ program (.err k) μ' :=
-  Diva.AbsInt.safe (H := hints) (by decide +kernel)
+  Diva.AbsInt.safe (H := hints) (rels := {rels}) (by decide +kernel)
 "
 
 /-- The certificate of the optimisation of `e`, with the hints `H`: a Lean file stating

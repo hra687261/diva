@@ -34,10 +34,12 @@ theorem bodyEnv_self [NumDomain A] (f x : Var) (b : Expr) (S : Summary A) (σ : 
 
     `b` must start with one `fun` per precondition in `Ps`. Each parameter is
     analyzed in its precondition. The last body's result must be in `R`, and if
-    `F` is `false`, the last body must not fail. -/
+    `F` is `false`, the last body must not fail, by the checks with or without the facts
+    (`AState.start`). -/
 def Checked [NumDomain A] (H : Hints A) :
     AEnv A → Expr → List (Flat A) → Flat A → Bool → Prop
-  | σ, b, [], R, F => (aeval H σ b).flat.sub R ∧ (F = false → mayFail H σ b = false)
+  | σ, b, [], R, F => ∃ r, (aevalM false false H (.start r) σ b).flat.sub R ∧
+      (F = false → mayFailM false false H (.start r) σ b = false)
   | σ, .lam y b, P :: Ps, R, F => Checked H ((y, AVal.ofFlat P) :: σ) b Ps R F
   | _, _, _ :: _, _, _ => False
 

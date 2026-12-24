@@ -24,4 +24,4 @@ def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
 /-- The program never fails, whatever the starting store. -/
 theorem program_safe {μ μ' : Diva.Store} {k : Diva.Err} :
     ¬ Diva.Eval [] μ program (.err k) μ' :=
-  Diva.AbsInt.safe (H := hints) (by decide +kernel)
+  Diva.AbsInt.safe (H := hints) (rels := false) (by decide +kernel)

@@ -122,7 +122,7 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
     {ρ' : Env} {va : Value} {μ μ' : Store} {k : Err} (hf : af.mem (.clos s x b ρ'))
     (ha : aa.mem va) (hev : Eval (callEnv s x ρ' va) μ b (.err k) μ')
     (hb : ∀ (H : Hints A) (σ : AEnv A), σ.Describes (callEnv s x ρ' va) →
-      σ.Bound (callEnv s x ρ' va) → mayFail H σ b = true) :
+      σ.Bound (callEnv s x ρ' va) → ∀ r, mayFail H σ b r = true) :
     callMayFail af aa = true := by
   unfold callMayFail
   cases hc : (af.toFlat.leq Flat.bot && af.elems.isNone &&
@@ -166,10 +166,11 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
           | cons _ _ => rw [h] at hPs; exact hPs.elim
         rw [h0] at hchk
         simp only [Checked] at hchk
-        have hok := hchk.2 (hF' hF)
+        obtain ⟨r, _, hok⟩ := hchk
+        have hok := hok (hF' hF)
         -- but it fails
         have hfail := hb H _ (AEnv.Describes.body (x := x) hd hB hgrp hv)
-          (AEnv.Bound.body hB)
+          (AEnv.Bound.body hB) r
         simp [hok] at hfail
     next => cases hcall   -- no summary contains the argument: the checks don't pass
 
@@ -226,8 +227,8 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
     refine Or.inr (callMayFail_sound (aevalM_sound hσ hB hν hf) (aevalM_sound hσ hB hν ha) hbody ?_)
-    intro H' σ' hd hb
-    exact ihb (H := H') hd hb AState.RelsHold.empty rfl
+    intro H' σ' hd hb _
+    exact ihb (H := H') hd hb AState.RelsHold.start rfl
   | appNotFn hf hv =>
     intro H σ ν k hσ hB hν hr
     simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
@@ -409,12 +410,12 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     intro H σ ν k hσ hB hν hr
     rfl
 
-/-- **Soundness**: if `e` ends in an error, `mayFail` says it may. So `false` means
-    that `e` certainly doesn't fail. -/
+/-- **Soundness**: if `e` ends in an error, `mayFail` says it may, with or without the facts
+    (`rels`). So `false` means that `e` certainly doesn't fail. -/
 theorem mayFail_sound {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e : Expr}
-    {k : Err} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e (.err k) μ') :
-    mayFail H σ e = true :=
-  mayFail_sound_aux h hσ hB AState.RelsHold.empty rfl
+    {k : Err} {rels : Bool} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e (.err k) μ') :
+    mayFail H σ e rels = true :=
+  mayFail_sound_aux h hσ hB AState.RelsHold.start rfl
 
 /-- The empty abstract environment describes the empty environment. -/
 theorem AEnv.Describes.nil : AEnv.Describes ([] : AEnv A) [] := by
@@ -429,11 +430,11 @@ theorem AEnv.Bound.nil : AEnv.Bound ([] : AEnv A) [] := by
 
 /-- **Safety**: a program without free variables that `mayFail` accepts never ends
     in an error, whatever the hints and the starting store. -/
-theorem safe {H : Hints A} {e : Expr} {μ μ' : Store} {k : Err}
-    (hok : mayFail H [] e = false) : ¬ Eval [] μ e (.err k) μ' := by
+theorem safe {H : Hints A} {e : Expr} {μ μ' : Store} {k : Err} {rels : Bool}
+    (hok : mayFail H [] e rels = false) : ¬ Eval [] μ e (.err k) μ' := by
   intro h
   -- if it did, `mayFail` would say `true`
-  have hfail := mayFail_sound (H := H) AEnv.Describes.nil AEnv.Bound.nil h
+  have hfail := mayFail_sound (H := H) (rels := rels) AEnv.Describes.nil AEnv.Bound.nil h
   rw [hok] at hfail
   cases hfail
 

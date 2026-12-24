@@ -1359,7 +1359,7 @@ theorem fold_fwd {H : Hints A} {σ : AEnv A} {e c : Expr} {ρ ρ' : Env} {μ μ�
   cases r with
   | err k =>
     -- `mayFail` said that `e` can't fail
-    have hm := mayFail_sound (H := H) hσ hB h
+    have hm := mayFail_sound (H := H) (rels := true) hσ hB h
     rw [hf] at hm
     cases hm
   | ok v =>
@@ -1379,7 +1379,7 @@ theorem fold_bwd {H : Hints A} {σ : AEnv A} {e c : Expr} {ρ ρ' : Env} {μ μ'
   subst hμ₁
   cases r with
   | err k =>
-    have hm := mayFail_sound (H := H) hσ hB h
+    have hm := mayFail_sound (H := H) (rels := true) hσ hB h
     rw [hf] at hm
     cases hm
   | ok v =>
@@ -1398,7 +1398,7 @@ theorem constOf_bool {H : Hints A} {σ : AEnv A} {c : Expr} {b : Bool} {ρ : Env
   obtain ⟨hi, hf, hl⟩ := constOf_some hc
   cases r with
   | err k =>
-    have hm := mayFail_sound (H := H) hσ hB h
+    have hm := mayFail_sound (H := H) (rels := true) hσ hB h
     rw [hf] at hm
     cases hm
   | ok v =>
@@ -1417,7 +1417,7 @@ theorem constOf_int {H : Hints A} {σ : AEnv A} {c : Expr} {n : Int} {ρ : Env}
   obtain ⟨hi, hf, hl⟩ := constOf_some hc
   cases r with
   | err k =>
-    have hm := mayFail_sound (H := H) hσ hB h
+    have hm := mayFail_sound (H := H) (rels := true) hσ hB h
     rw [hf] at hm
     cases hm
   | ok v =>
@@ -1699,7 +1699,7 @@ theorem lift_fwd {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Out
     | ok hv => exact ⟨_, _, eval_identR hu h', .ok hv, hμ₁⟩
     | err _ =>
       -- `a op b` can't fail
-      have hm := mayFail_sound (H := H) hσ hB h
+      have hm := mayFail_sound (H := H) (rels := true) hσ hB h
       rw [hf] at hm
       cases hm
   | identL hu ha hf hob =>
@@ -1707,7 +1707,7 @@ theorem lift_fwd {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r : Out
     cases hr with
     | ok hv => exact ⟨_, _, eval_identL hu h', .ok hv, hμ₁⟩
     | err _ =>
-      have hm := mayFail_sound (H := H) hσ hB h
+      have hm := mayFail_sound (H := H) (rels := true) hσ hB h
       rw [hf] at hm
       cases hm
   | step hs => exact ih hσ hB (.step hs) hρ hμ
@@ -1842,7 +1842,7 @@ theorem sim_fwd_step {H : Hints A} {ρ : Env} {μ μ₁ : Store} {e : Expr} {r :
       -- `e1` can't fail, or its error is fatal
       cases hf with
       | inl hf =>
-        have hm := mayFail_sound (H := H) hσ hB h1
+        have hm := mayFail_sound (H := H) (rels := true) hσ hB h1
         rw [hf] at hm
         cases hm
       | inr hf =>
@@ -2502,7 +2502,7 @@ theorem lift_bwd {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} {r' 
       | err k =>
         -- `a op b` can't fail
         rw [hd] at hs
-        have hm := mayFail_sound (H := H) hσ hB hs
+        have hm := mayFail_sound (H := H) (rels := true) hσ hB hs
         rw [hf] at hm
         cases hm
       | ok w =>
@@ -2522,7 +2522,7 @@ theorem lift_bwd {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} {r' 
       cases hd : op.denote (.int n) v with
       | err k =>
         rw [hd] at hs
-        have hm := mayFail_sound (H := H) hσ hB hs
+        have hm := mayFail_sound (H := H) (rels := true) hσ hB hs
         rw [hf] at hm
         cases hm
       | ok w =>
@@ -2539,7 +2539,7 @@ theorem lift_bwd {H : Hints A} {ρ' : Env} {μ' μ₁' : Store} {e' : Expr} {r' 
       -- `e1` can't fail, or its error is fatal
       cases hf with
       | inl hf =>
-        have hm := mayFail_sound (H := H) hσ hB h1
+        have hm := mayFail_sound (H := H) (rels := true) hσ hB h1
         rw [hf] at hm
         cases hm
       | inr hf =>
@@ -3207,7 +3207,7 @@ theorem opt_erase_correct_of_mayFail (H : Hints A) (e : Expr)
   cases r with
   | ok _ => exact hf
   | err k =>
-    have hm := mayFail_sound (H := H) AEnv.Describes.nil AEnv.Bound.nil h
+    have hm := mayFail_sound (H := H) (rels := true) AEnv.Describes.nil AEnv.Bound.nil h
     rw [hsafe] at hm
     cases hm
 

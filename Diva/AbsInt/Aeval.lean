@@ -597,12 +597,20 @@ structure AState (A : Type) where
   /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
       the `if`s around. -/
   rels : List (Diff Term A) := []
+  /-- The checks use the facts (`branch`, `proves`). Without them the check is cheaper. A
+      certificate turns them off if the program is proved without them. -/
+  relational : Bool := true
 
 namespace AState
 variable [NumDomain A]
 
 /-- Nothing known. -/
 def empty : AState A := {}
+
+/-- Nothing known, using the facts if `r` (`relational`). -/
+def start (r : Bool) : AState A := { relational := r }
+
+@[simp] theorem start_relational (r : Bool) : (start r : AState A).relational = r := rfl
 
 /-- `μ` without the current elements: a read gives the hint `!s`. -/
 def forget (μ : AState A) : AState A := { μ with store := [] }
@@ -659,10 +667,10 @@ def forgetName (μ : AState A) (x : Var) : AState A :=
 def forgetNames (μ : AState A) (xs : List Var) : AState A :=
   xs.foldl forgetName μ
 
-/-- The facts that the state keeps: between two terms (`Diff.between`), and without a length
-    unless `ext` (`Diff.noLen`). -/
-def keeps (ext : Bool) (f : Diff Term A) : Bool :=
-  f.between && (ext || f.noLen)
+/-- The facts that the state `μ` keeps: none without `relational`, else those between two terms
+    (`Diff.between`), without a length unless `ext` (`Diff.noLen`). -/
+def keeps (ext : Bool) (μ : AState A) (f : Diff Term A) : Bool :=
+  μ.relational && f.between && (ext || f.noLen)
 
 /-- The facts for `e2` in `let x = e1 in e2`: `x = e1` (`letFacts`), or the condition `c` if
     `e1` is `assert c`, and those of `μ` not about the older `x`. -/
@@ -673,12 +681,14 @@ def bindFacts (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
       (condFacts c true).filter fun (f : Diff Term A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
   let μ := μ.forgetFacts x
-  { μ with rels := facts.filter (keeps ext) ++ μ.rels }
+  { μ with rels := facts.filter (keeps ext μ) ++ μ.rels }
 
-/-- The state for `e2` in `let x = e1 in e2`: its facts (`bindFacts`), and `x` is in `defs` if
-    `e1` is `y + d`. -/
+/-- The state for `e2` in `let x = e1 in e2`: its facts (`bindFacts`), and with `ext`, `x` is in
+    `defs` if `e1` is `y + d`. -/
 def bindLet (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let μ := μ.bindFacts ext x e1
+  -- `defs` and the store are only used with `ext`
+  if !ext then μ else
   match μ.rootOf e1 with
   | some (y, d) =>
     -- `let x = x + d`: the new `x` has no root
@@ -692,12 +702,14 @@ theorem bindLet_rels (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) :
     (μ.bindLet ext x e1).rels = (μ.bindFacts ext x e1).rels := by
   simp only [bindLet]
   split
-  · split <;> rfl
   · rfl
+  · split
+    · split <;> rfl
+    · rfl
 
 /-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives. -/
 def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
-  { μ with rels := (condFacts c b).filter (keeps ext) ++ μ.rels }
+  { μ with rels := (condFacts c b).filter (keeps ext μ) ++ μ.rels }
 
 /-- The fact `t - zero ∈ d`, where `d` describes the values of `t` in `σ`, if they are integers.
 
@@ -727,12 +739,13 @@ def narrow (fs : List (Diff Term A)) (x : Var) (a : AVal A) : AVal A :=
   | some f => if a.within Flat.ints then AVal.ofInt (meet a.int (sub (const 0) f.d)) else a
   | none => a
 
-/-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt`).
-    `none` if the facts contradict. If the values of `σ` already give `c`, it adds no fact. -/
+/-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt` or
+    without `relational`). `none` if the facts contradict. If the values of `σ` already give
+    `c`, it adds no fact. -/
 def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) (σ0 : AEnv A) :
     Option (AEnv A) :=
   (σ0.assume c b).bind fun σ =>
-    if opt || (σ0.assume c !b).isNone then some σ
+    if opt || !μ.relational || (σ0.assume c !b).isNone then some σ
     else
       let ts := ((condFacts c b : List (Diff Term A)).filter (ext || ·.noLen)).flatMap Relation.terms
       let fs := (μ.assumeRel ext c b).facts H σ ts
@@ -751,7 +764,7 @@ def afterAssert (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
 /-- The facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms, or `&&` of
     them (`exactGoals`), and a fact that the chains from its first term reach gives each goal. -/
 def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
-  match exactGoals c with
+  μ.relational && match exactGoals c with
   | some gs =>
     let fs := μ.facts H σ (gs.flatMap fun g => [g.a, g.b])
     -- without `ext`, no length (`keeps`)
@@ -877,7 +890,7 @@ def body (ext : Bool) (x : Var) (b : Expr) (μ : AState A) : AState A :=
   if ext then
     let μ := if μ.mentions x then μ.forgetName x else μ
     if !b.isLam then (μ.enter x).guard true b else μ
-  else empty
+  else start μ.relational
 
 /-- `μ`, with the function `f`, defined as `fn` in `σ`, in `fns` if every use of `f` in
     `scopes` is a call with all its arguments. -/
@@ -1009,7 +1022,7 @@ end AState
 /-! Without `ext`, only the facts of the state change. -/
 
 @[simp] theorem AState.body_false [NumDomain A] {x : Var} {b : Expr}
-    {μ : AState A} : μ.body false x b = .empty := by simp [AState.body]
+    {μ : AState A} : μ.body false x b = .start μ.relational := by simp [AState.body]
 
 @[simp] theorem AState.direct_false [NumDomain A] {f : Var} {fn : Expr} {σ : AEnv A}
     {es : List Expr} {μ : AState A} : μ.direct false f fn σ es = μ := by simp [AState.direct]
@@ -2248,9 +2261,9 @@ theorem mayFailM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {μ : AStat
 abbrev aeval [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : AVal A :=
   aevalM false false H .empty σ e
 
-/-- The checker for errors. -/
-abbrev mayFail [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
-  mayFailM false false H .empty σ e
+/-- The checker for errors. Without `rels`, it doesn't use the facts (`AState.relational`). -/
+abbrev mayFail [NumDomain A] (H : Hints A) (σ : AEnv A) (e : Expr) (rels : Bool := true) : Bool :=
+  mayFailM false false H (.start rels) σ e
 
 /-- `aeval` with arrays, refs, exceptions and the elements of lists (unproved).
     `diva analyze` and the inference use it. -/
@@ -2268,23 +2281,26 @@ abbrev raisesExt [NumDomain A] (H : Hints A) (μ : AState A) (σ : AEnv A) (e : 
 def mayFailExt [NumDomain A] (H : Hints A) (μ : AState A) (σ : AEnv A) (e : Expr) : Bool :=
   mayFailM false true H μ σ e || !(raisesExt H μ σ e).leq Flat.bot
 
-/-- The result of the last body of `b`, after the `fun`s it starts with. -/
-def lastRes [NumDomain A] (H : Hints A) (σ : AEnv A) (b : Expr) : Flat A :=
-  lastResOf b (aeval H σ b)
+/-- The result of the last body of `b`, after the `fun`s it starts with, with the facts if
+    `r`. -/
+def lastRes [NumDomain A] (H : Hints A) (σ : AEnv A) (b : Expr) (r : Bool := true) : Flat A :=
+  lastResOf b (aevalM false false H (.start r) σ b)
 
-/-- Whether the last body of `b`, after the `fun`s it starts with, may fail. -/
-def lastFails [NumDomain A] (H : Hints A) (σ : AEnv A) (b : Expr) : Bool :=
-  lastFailsOf b (aeval H σ b) (mayFail H σ b)
+/-- Whether the last body of `b`, after the `fun`s it starts with, may fail, with the facts if
+    `r`. -/
+def lastFails [NumDomain A] (H : Hints A) (σ : AEnv A) (b : Expr) (r : Bool := true) : Bool :=
+  lastFailsOf b (aevalM false false H (.start r) σ b) (mayFailM false false H (.start r) σ b)
 
-/-- The value `aeval` gives `f` in `let rec f x = b in ...` (see `aevalM`). -/
-def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : Var) (b : Expr) :
-    AVal A :=
+/-- The value `aeval` gives `f` in `let rec f x = b in ...` (see `aevalM`), with the facts if
+    `r`. -/
+def letrecVal [NumDomain A] (H : Hints A) (σ : AEnv A) (f x : Var) (b : Expr)
+    (r : Bool := true) : AVal A :=
   let P := H.param x
   let Ps := restPres H b
   let R := H.result f
   let env (F : Bool) := (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, Flat.bot⟩) :: σ
-  let fails := lastFails H (env false) b
+  let fails := lastFails H (env false) b r
   let S : Summary A := ⟨P, Ps, R, fails, Flat.bot⟩
-  if false || (lastRes H (env fails) b).leq R then AVal.summary S else AVal.fnV
+  if false || (lastRes H (env fails) b r).leq R then AVal.summary S else AVal.fnV
 
 end Diva.AbsInt

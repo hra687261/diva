@@ -280,7 +280,7 @@ private def countAcc := "let rec f n acc = if n <= 0 then acc else f (n - 1) (ac
 -- `safe` turns the checker's answer into a theorem about every run of the program
 example {μ μ' : Store} {k : Err} :
     ¬ Eval [] μ (.binop .div (.int 10) (.binop .add (.int 1) (.int 1))) (.err k) μ' :=
-  safe (H := ([] : Hints Itv)) (by decide)
+  safe (H := ([] : Hints Itv)) (rels := true) (by decide)
 
 -- mutually recursive functions share one flag "may fail": only `g` divides, by `z`, which
 -- may be `0`, but the call of `f` may fail too
