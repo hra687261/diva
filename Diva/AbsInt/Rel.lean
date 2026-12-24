@@ -118,6 +118,110 @@ def gives (fs : List F) (q : F) : Bool :=
 def contradict (fs : List F) (ts : List T) : Bool :=
   fs.any empty || ts.any fun t => (reach fs t).any empty
 
+/-! ## Soundness
+
+When the facts `fs` hold, so do the facts that the operations above give from them. -/
+
+section Sound
+variable {v : T → V}
+
+/-- The facts of `fs` all hold. -/
+def AllHold (v : T → V) (fs : List F) : Prop := ∀ f ∈ fs, holds v f
+
+omit [DecidableEq T] in
+theorem insert_sound {fs : List F} {f : F} (hfs : AllHold v fs) (hf : holds v f) :
+    AllHold v (insert fs f) := by
+  unfold insert
+  split
+  · exact hfs
+  · split
+    · rename_i g h hgh
+      obtain ⟨a, ha, hm⟩ := List.exists_of_findSome?_eq_some hgh
+      obtain ⟨b, hb, hab⟩ := Option.map_eq_some_iff.mp hm
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hab
+      intro k hk
+      rcases List.mem_cons.mp hk with rfl | hk
+      · exact merge_sound hb (hfs a ha) hf
+      · exact hfs k (List.mem_filter.mp hk).1
+    · intro k hk
+      rcases List.mem_cons.mp hk with rfl | hk
+      · exact hf
+      · exact hfs k hk
+
+omit [DecidableEq T] in
+theorem foldl_insert_sound {acc fs : List F} (hacc : AllHold v acc) (hfs : AllHold v fs) :
+    AllHold v (fs.foldl insert acc) := by
+  induction fs generalizing acc with
+  | nil => exact hacc
+  | cons f fs ih =>
+    exact ih (insert_sound hacc (hfs f (List.mem_cons_self ..)))
+      fun g hg => hfs g (List.mem_cons_of_mem _ hg)
+
+theorem connected_sub {link : T → Bool} {fs : List F} {ts : List T} :
+    ∀ f ∈ connected link fs ts, f ∈ fs := by
+  intro f hf
+  unfold connected at hf
+  exact (List.mem_filter.mp hf).1
+
+theorem connected_sound {link : T → Bool} {fs : List F} {ts : List T} (hfs : AllHold v fs) :
+    AllHold v (connected link fs ts) :=
+  fun f hf => hfs f (connected_sub f hf)
+
+omit [DecidableEq T] in
+theorem saturate_sound {ps : List (Propagator F T V)} {fs : List F} (hfs : AllHold v fs) :
+    AllHold v (saturate ps fs) := by
+  intro f hf
+  rcases List.mem_append.mp hf with hf | hf
+  · exact hfs f hf
+  · obtain ⟨p, _, hp⟩ := List.mem_flatMap.mp hf
+    exact p.sound v fs hfs f hp
+
+omit [DecidableEq T] in
+theorem reach_go_sound {fs : List F} (hfs : AllHold v fs) :
+    ∀ (k : Nat) (known fresh : List F), AllHold v known → AllHold v fresh →
+      AllHold v (reach.go fs k known fresh) := by
+  intro k
+  induction k with
+  | zero => intro known _ hk _; exact hk
+  | succ k ih =>
+    intro known fresh hk hf
+    -- the compositions of a fact of `fresh` with a fact of `fs`
+    have hc : AllHold v (fresh.flatMap fun f => fs.filterMap (compose f ·)) := by
+      intro h hh
+      obtain ⟨f, hf', hh⟩ := List.mem_flatMap.mp hh
+      obtain ⟨g, hg, hfg⟩ := List.mem_filterMap.mp hh
+      exact compose_sound hfg (hf f hf') (hfs g hg)
+    have hn := foldl_insert_sound hk hc
+    simp only [reach.go]
+    split
+    · exact hn
+    · exact ih _ _ hn fun g hg => hn g (List.mem_filter.mp hg).1
+
+theorem reach_sound {fs : List F} {s : T} (hfs : AllHold v fs) : AllHold v (reach fs s) := by
+  have hs : AllHold v ((fs.filter (src · = s)).foldl insert []) :=
+    foldl_insert_sound (fun _ h => nomatch h) fun f hf => hfs f (List.mem_filter.mp hf).1
+  exact reach_go_sound hfs _ _ _ hs hs
+
+theorem gives_sound {fs : List F} {q : F} (hfs : AllHold v fs) (h : gives fs q = true) :
+    holds v q := by
+  unfold gives at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact trivial_sound h
+  · obtain ⟨f, hf, hfq⟩ := List.any_eq_true.mp h
+    exact implies_sound hfq (reach_sound hfs f hf)
+
+theorem contradict_sound {fs : List F} {ts : List T} (hfs : AllHold v fs)
+    (h : contradict fs ts = true) : False := by
+  unfold contradict at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · obtain ⟨f, hf, he⟩ := List.any_eq_true.mp h
+    exact empty_sound he (hfs f hf)
+  · obtain ⟨t, _, ht⟩ := List.any_eq_true.mp h
+    obtain ⟨f, hf, he⟩ := List.any_eq_true.mp ht
+    exact empty_sound he (reach_sound hfs f hf)
+
+end Sound
+
 end Relation
 
 end Diva.AbsInt
