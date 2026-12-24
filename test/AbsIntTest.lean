@@ -54,7 +54,7 @@ private def analyze (s : String) : Option String :=
 #guard analyze "if 8 < x + 2 then x else 7"     = some "[7, 10]"
 #guard analyze "if x < 0 - 5 + 9 then x else 0"  = some "[0, 3]"  -- `0 - 5 + 9` is `4`
 #guard analyze "if x + x < 5 then x else 0"      = some "[0, 10]" -- `x` isn't a constant
-#guard analyze "let y = x in if y < x then y else 0" = some "[0, 9]"
+#guard analyze "let y = x in if y < x then y else 0" = some "0"  -- `y = x`: then is dead
 
 -- other kinds of values
 #guard analyze "true"                            = some "true"
@@ -311,3 +311,12 @@ private def mayFailE (e : Expr) : Bool := mayFail (inferHints (σx e) e) (σx e)
 -- a call in a field gives the hint of the parameter `y`: `f (x + 1)` doesn't fail
 #guard mayFailE (.letin fV (.lam yV (.binop .div (.int 10) (.var yV)))
   (.record [.app (.var fV) (.binop .add (.var xV) (.int 1))]))   == false
+
+/-! ## Facts of the state -/
+
+-- `let y = x + 1 in match [x] with [] -> () | y :: f -> assert (y = x + 1)`, with the
+-- same `y` bound twice, as a name that DIVA reserves may be: the fact `y = x + 1` is about
+-- the older `y`, so it doesn't prove the `assert`
+#guard mayFailE (.letin yV (.binop .add (.var xV) (.int 1))
+  (.matchList (.cons (.var xV) .nil) .unit yV fV
+    (.assert (.binop .eq (.var yV) (.binop .add (.var xV) (.int 1)))))) == true

@@ -218,49 +218,171 @@ theorem letFacts_sound {x : Var} {e : Expr} {ρ : Env} {μ μ' : Store} {v : Val
       omega
   · cases hf
 
-/-- The facts of `c` when it is `b` hold when `c` gives `b`. -/
-theorem condFacts_sound {c : Expr} :
+/-! ## Goals -/
+
+/-- `g` holds when the terms have the values `v`. -/
+def Goal.holds (v : Term → Int) (g : Goal) : Prop :=
+  match g.bound with
+  | .le k => v g.a - v g.b ≤ k
+  | .eq k => v g.a - v g.b = k
+
+/-- `g` has no length. -/
+def Goal.noLen (g : Goal) : Bool := g.a.noLen && g.b.noLen
+
+theorem Goal.fact_holds {v : Term → Int} {g : Goal} (h : g.holds v) :
+    Relation.holds v (g.fact : Diff Term D) := by
+  unfold Goal.holds at h
+  unfold Goal.fact
+  split at h
+  · rename_i hb
+    rw [hb]
+    exact Diff.le_holds h
+  · rename_i hb
+    rw [hb]
+    exact Diff.eq_holds h
+
+theorem Goal.trivial_holds {v : Term → Int} {g : Goal} (h : g.trivial = true) : g.holds v := by
+  simp only [Goal.trivial, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hab, hk⟩ := h
+  unfold Goal.holds
+  rw [hab]
+  split <;> simp_all <;> omega
+
+theorem Goal.decides_holds {v : Term → Int} {g : Goal} {f : Diff Term D} (h : g.decides f = true)
+    (hf : Relation.holds v f) : g.holds v := by
+  simp only [Goal.decides, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨ha, hb⟩, hk⟩ := h
+  change γ f.d (v f.a - v f.b) at hf
+  rw [ha, hb] at hf
+  unfold Goal.holds
+  split
+  · rename_i k hg
+    rw [hg] at hk
+    refine Classical.byContradiction fun hn => ?_
+    have := (cmpLe_sound hf (const_sound k)).2 hn
+    simp_all
+  · rename_i k hg
+    rw [hg] at hk
+    refine Classical.byContradiction fun hn => ?_
+    have := (cmpEq_sound hf (const_sound k)).2 hn
+    simp_all
+
+/-- The goals of `c` when it is `b` hold when `c` gives `b`. -/
+theorem condGoals_sound {c : Expr} :
     ∀ {b : Bool} {ρ : Env} {μ μ' : Store}, Eval ρ μ c (.ok (.bool b)) μ' →
-      ∀ f ∈ (condFacts c b : List (Diff Term D)), f.noLen = true →
-        Relation.holds (Term.val ρ) f := by
+      ∀ g ∈ condGoals c b, g.noLen = true → g.holds (Term.val ρ) := by
   induction c with
   | binop op l r =>
-    intro b ρ μ μ' he f hf hn
+    intro b ρ μ μ' he g hg hn
     generalize hres : Outcome.ok (Value.bool b) = res at he
     cases he with
     | binopErrL _ => cases hres
     | binopErrR _ _ => cases hres
     | binop hl hr =>
-      unfold condFacts at hf
-      split at hf
+      unfold condGoals at hg
+      split at hg
       · rename_i x d y e hx hy
-        split at hf <;> simp only [List.mem_singleton, List.not_mem_nil] at hf
+        split at hg <;> simp only [List.mem_singleton, List.not_mem_nil] at hg
         all_goals
-          subst hf
-          simp only [Diff.noLen, Diff.le, Diff.eq, Bool.and_eq_true] at hn
+          subst hg
+          simp only [Goal.noLen, Bool.and_eq_true] at hn
           have hl' := termOf_val hx (by obtain ⟨_, _⟩ := hn; assumption) hl
           have hr' := termOf_val hy (by obtain ⟨_, _⟩ := hn; assumption) hr
           have hc := cmp_num (by rfl) hres
           simp [BinOp.denote] at hc
-          first | (apply Diff.le_holds; omega) | (apply Diff.eq_holds; omega)
-      · cases hf
+          simp only [Goal.holds]
+          omega
+      · cases hg
   | ite c₁ c₂ c₃ ih₁ ih₂ _ =>
-    intro b ρ μ μ' he f hf hn
-    unfold condFacts at hf
-    split at hf
+    intro b ρ μ μ' he g hg hn
+    unfold condGoals at hg
+    split at hg
     · rename_i heq
       cases heq
     · rename_i heq
       cases heq
-      rcases List.mem_append.mp hf with hf | hf
+      rcases List.mem_append.mp hg with hg | hg
       · cases he with
-        | ifT h1 _ => exact ih₁ h1 f hf hn
+        | ifT h1 _ => exact ih₁ h1 g hg hn
         | ifF _ h2 => cases h2
       · cases he with
-        | ifT _ h2 => exact ih₂ h2 f hf hn
+        | ifT _ h2 => exact ih₂ h2 g hg hn
         | ifF _ h2 => cases h2
-    · simp at hf
-  | _ => intro b ρ μ μ' he f hf; simp [condFacts] at hf
+    · simp at hg
+  | _ => intro b ρ μ μ' he g hg; simp [condGoals] at hg
+
+/-- The facts of `c` when it is `b` hold when `c` gives `b`. -/
+theorem condFacts_sound {c : Expr} {b : Bool} {ρ : Env} {μ μ' : Store}
+    (he : Eval ρ μ c (.ok (.bool b)) μ') {f : Diff Term D}
+    (hf : f ∈ (condFacts c b : List (Diff Term D))) (hn : f.noLen = true) :
+    Relation.holds (Term.val ρ) f := by
+  obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hf
+  have hgn : g.noLen = true := by
+    unfold Goal.fact at hn
+    split at hn <;> simpa [Diff.noLen, Diff.le, Diff.eq, Goal.noLen] using hn
+  exact Goal.fact_holds (condGoals_sound he g hg hgn)
+
+/-- If the goals of `c` (`exactGoals`) hold, `c` is true. -/
+theorem exactGoals_sound {c : Expr} :
+    ∀ {gs : List Goal} {ρ : Env} {μ μ' : Store} {v : Value}, exactGoals c = some gs →
+      (∀ g ∈ gs, g.noLen = true) → (∀ g ∈ gs, g.holds (Term.val ρ)) →
+      Eval ρ μ c (.ok v) μ' → v = .bool true := by
+  induction c with
+  | binop op l r =>
+    intro gs ρ μ μ' v h hn hh he
+    generalize hres : Outcome.ok v = res at he
+    cases he with
+    | binopErrL _ => cases hres
+    | binopErrR _ _ => cases hres
+    | binop hl hr =>
+      simp only [exactGoals] at h
+      split at h
+      · cases h
+      · rename_i hne
+        injection h with h
+        subst h
+        revert hne hn hh
+        unfold condGoals
+        split
+        · rename_i x d y e hx hy
+          split
+          all_goals
+            intro hne hn hh
+            first
+            | exact absurd rfl hne
+            | contradiction
+            | have hg := hh _ (List.mem_singleton_self _)
+              have hgn := hn _ (List.mem_singleton_self _)
+              simp only [Goal.noLen, Bool.and_eq_true] at hgn
+              have hl' := termOf_val hx (by obtain ⟨_, _⟩ := hgn; assumption) hl
+              have hr' := termOf_val hy (by obtain ⟨_, _⟩ := hgn; assumption) hr
+              have hc := cmp_num (by rfl) hres
+              simp only [Goal.holds] at hg
+              simp [BinOp.denote] at hc
+              subst hc
+              simp only [Value.bool.injEq, decide_eq_true_eq, beq_iff_eq, hl', hr']
+              omega
+        · intro hne
+          exact absurd rfl hne
+  | ite c₁ c₂ c₃ ih₁ ih₂ _ =>
+    intro gs ρ μ μ' v h hn hh he
+    unfold exactGoals at h
+    split at h
+    · rename_i heq
+      cases heq
+      cases h1 : exactGoals c₁ <;> cases h2 : exactGoals c₂ <;> simp [h1, h2] at h
+      subst h
+      have hn1 := fun g hg => hn g (List.mem_append_left _ hg)
+      have hh1 := fun g hg => hh g (List.mem_append_left _ hg)
+      cases he with
+      | ifT hc ht =>
+        exact ih₂ h2 (fun g hg => hn g (List.mem_append_right _ hg))
+          (fun g hg => hh g (List.mem_append_right _ hg)) ht
+      | ifF hc _ => cases ih₁ h1 hn1 hh1 hc
+    · rename_i heq
+      cases heq
+    · cases h
+  | _ => intro gs ρ μ μ' v h; simp [exactGoals] at h
 
 end AbsInt
 

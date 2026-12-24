@@ -162,35 +162,68 @@ def letFacts (x : Var) (e : Expr) : List (Diff Term D) :=
   | some (t, d) => if t.mentions x then [] else [Diff.eq (.var x) t d]
   | none => []
 
-/-- The facts that `c` gives when it is `b`: a comparison of two terms plus constants, or
-    `c₁ && c₂` (`if c₁ then c₂ else false`) when it is true. -/
-def condFacts : Expr → Bool → List (Diff Term D)
+/-- A bound on a difference: `≤ k` or `= k`. -/
+inductive Goal.Bound where
+  | le (k : Int)
+  | eq (k : Int)
+
+/-- What a condition says: `a - b` is within `bound`. -/
+structure Goal where
+  a : Term
+  b : Term
+  bound : Goal.Bound
+
+/-- The fact that `g` holds. -/
+def Goal.fact (g : Goal) : Diff Term D :=
+  match g.bound with
+  | .le k => Diff.le g.a g.b k
+  | .eq k => Diff.eq g.a g.b k
+
+/-- `g` holds whatever the values: `a` and `b` are the same term, and `0` is within the bound. -/
+def Goal.trivial (g : Goal) : Bool :=
+  g.a = g.b && match g.bound with
+    | .le k => decide (0 ≤ k)
+    | .eq k => k == 0
+
+/-- The fact `f` gives `g`: it is about the same terms, and none of its values is out of the
+    bound. -/
+def Goal.decides (g : Goal) (f : Diff Term D) : Bool :=
+  f.a = g.a && f.b = g.b && match g.bound with
+    | .le k => !(cmpLe f.d (const k)).2
+    | .eq k => !(cmpEq f.d (const k)).2
+
+/-- What `c` says when it is `b`: a comparison of two terms plus constants, or `c₁ && c₂`
+    (`if c₁ then c₂ else false`) when it is true. -/
+def condGoals : Expr → Bool → List Goal
   | .binop op l r, b =>
     match termOf [] l, termOf [] r with
     | some (x, d), some (y, e) =>
       -- `x + d op y + e`, as `x - y ≤ k`, `y - x ≤ k` or `x - y = k`
       match op, b with
-      | .le, true | .gt, false => [Diff.le x y (e - d)]
-      | .lt, true | .ge, false => [Diff.le x y (e - d - 1)]
-      | .le, false | .gt, true => [Diff.le y x (d - e - 1)]
-      | .lt, false | .ge, true => [Diff.le y x (d - e)]
-      | .eq, true => [Diff.eq x y (e - d)]
+      | .le, true | .gt, false => [⟨x, y, .le (e - d)⟩]
+      | .lt, true | .ge, false => [⟨x, y, .le (e - d - 1)⟩]
+      | .le, false | .gt, true => [⟨y, x, .le (d - e - 1)⟩]
+      | .lt, false | .ge, true => [⟨y, x, .le (d - e)⟩]
+      | .eq, true => [⟨x, y, .eq (e - d)⟩]
       | _, _ => []
     | _, _ => []
-  | .ite c₁ c₂ (.bool false), true => condFacts c₁ true ++ condFacts c₂ true
+  | .ite c₁ c₂ (.bool false), true => condGoals c₁ true ++ condGoals c₂ true
   | _, _ => []
 
-/-- The facts that say exactly that `c` is true, if `c` is a comparison of two terms plus
-    constants, or `c₁ && c₂` of such (`condFacts`). -/
-def exactFacts : Expr → Option (List (Diff Term D))
+/-- The facts that `c` gives when it is `b` (`condGoals`). -/
+def condFacts (c : Expr) (b : Bool) : List (Diff Term D) := (condGoals c b).map Goal.fact
+
+/-- The goals that say exactly that `c` is true, if `c` is a comparison of two terms plus
+    constants, or `c₁ && c₂` of such (`condGoals`). -/
+def exactGoals : Expr → Option (List Goal)
   | .ite c₁ c₂ (.bool false) => do
-    let a ← exactFacts c₁
-    let b ← exactFacts c₂
+    let a ← exactGoals c₁
+    let b ← exactGoals c₂
     pure (a ++ b)
   | c@(.binop ..) =>
-    match (condFacts c true : List (Diff Term D)) with
+    match condGoals c true with
     | [] => none
-    | fs => some fs
+    | gs => some gs
   | _ => none
 
 end Diva.AbsInt

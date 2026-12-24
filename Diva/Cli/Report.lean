@@ -200,7 +200,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
     -- the state for `e1` and for `e2`, as in `aevalM`
     let μ₁ := μ.first true x e1 e2 σ
     let (v1, μ₂) := aevalStore false true H μ₁ σ e1
-    let μ₂ := (μ₂.guard true e2).bindLet x e1
+    let μ₂ := (μ₂.guard true e2).bindLet true x e1
     -- the code after `e1`. After an `assert` whose condition can't hold, `afterAssert` is
     -- `none`: the code after it never runs, and gets no messages.
     let after (call : Option Span) : List (Step A) :=

@@ -8,7 +8,8 @@ import Diva.AbsInt.Diff
 Integers and booleans are tracked by value, other kinds only by kind.
 
 An `if` narrows the variables that its condition compares (`AEnv.assume`), and skips
-a branch that can't be taken.
+a branch that can't be taken. The differences between names that the `let`s and the
+conditions around give (`AState.rels`) narrow them more, and prove `assert`s.
 
 Functions are not iterated. The hints `H` claim the range of each parameter and the
 result of each recursive function. `aeval` checks these claims (`apply`, `groupVals`),
@@ -578,8 +579,8 @@ abbrev Entries (A : Type) := List ((Var × Nat) × Contents A)
     (`AState.entryRels`). -/
 abbrev EntryRels (A : Type) := List (Var × List (Diff Term A))
 
-/-- The state of the analysis of the store, only with `ext`. Without it, the analysis
-    leaves it `empty`. -/
+/-- The state of the analysis: the store, only with `ext`, and the facts (`rels`). Without
+    `ext`, the facts are the only part used, and a body starts with nothing known. -/
 structure AState (A : Type) where
   /-- The sites whose current elements the analysis knows. A read of another site gives
       its hint `!s`. -/
@@ -651,21 +652,39 @@ def mentions (μ : AState A) (x : Var) : Bool :=
     μ.store.any (fun (_, c) => c.below.any (·.1 == x)) ||
     μ.rels.any fun f => (Relation.terms f).any (·.mentions x)
 
-/-- `μ` without anything about `x`, for a new `x`: the roots and ends of `below` (`rebind`), and
-    the facts. -/
-def forgetName (μ : AState A) (x : Var) : AState A :=
-  { μ.rebind x none with rels := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x) }
+/-- `μ` without the facts about `x`. -/
+def forgetFacts (μ : AState A) (x : Var) : AState A :=
+  { μ with rels := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x) }
 
-/-- The state for `e2` in `let x = e1 in e2`: `x` is in `defs` if `e1` is `y + d`, and the
-    facts get `x = e1` (`letFacts`), or the condition `c` if `e1` is `assert c`. -/
-def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
-  -- after `assert c`, the facts of `c` hold
+/-- `μ` without anything about `x`, for a new `x`: the roots and ends of `below` (`rebind`), and
+    the facts. A name that DIVA reserves, such as `%r`, is bound many times. -/
+def forgetName (μ : AState A) (x : Var) : AState A :=
+  (μ.rebind x none).forgetFacts x
+
+/-- `μ` without anything about the names `xs`. -/
+def forgetNames (μ : AState A) (xs : List Var) : AState A :=
+  xs.foldl forgetName μ
+
+/-- The facts that the state keeps: between two terms (`Diff.between`), and without a length
+    unless `ext` (`Diff.noLen`). -/
+def keeps (ext : Bool) (f : Diff Term A) : Bool :=
+  f.between && (ext || f.noLen)
+
+/-- The facts for `e2` in `let x = e1 in e2`: `x = e1` (`letFacts`), or the condition `c` if
+    `e1` is `assert c`, and those of `μ` not about the older `x`. -/
+def bindFacts (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let facts := match e1 with
-    | .assert c => condFacts c true
+    -- after `assert c`, the facts of `c` hold. Those about `x` are about the older `x`.
+    | .assert c =>
+      (condFacts c true).filter fun (f : Diff Term A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
-  -- the facts about an older `x` (a name that DIVA reserves, such as `%r`, is bound many times)
-  let old := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x)
-  let μ := { μ with rels := facts.filter Diff.between ++ old }
+  let μ := μ.forgetFacts x
+  { μ with rels := facts.filter (keeps ext) ++ μ.rels }
+
+/-- The state for `e2` in `let x = e1 in e2`: its facts (`bindFacts`), and `x` is in `defs` if
+    `e1` is `y + d`. -/
+def bindLet (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
+  let μ := μ.bindFacts ext x e1
   match μ.rootOf e1 with
   | some (y, d) =>
     -- `let x = x + d`: the new `x` has no root
@@ -675,10 +694,16 @@ def bindLet (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
       { μ with defs := (x, (y, d)) :: μ.defs }
   | none => μ.rebind x none
 
-/-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives (only
-    with `ext`). -/
+theorem bindLet_rels (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) :
+    (μ.bindLet ext x e1).rels = (μ.bindFacts ext x e1).rels := by
+  simp only [bindLet]
+  split
+  · split <;> rfl
+  · rfl
+
+/-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives. -/
 def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
-  if ext then { μ with rels := (condFacts c b).filter Diff.between ++ μ.rels } else μ
+  { μ with rels := (condFacts c b).filter (keeps ext) ++ μ.rels }
 
 /-- The fact `t - zero ∈ d`, where `d` describes the values of `t` in `σ`, if they are integers.
 
@@ -702,34 +727,36 @@ def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Term) : List (D
     let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
     Relation.saturate Diff.propagators (fs ++ ts.filterMap (termFact H σ))
 
-/-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (with `ext`, not `opt`).
+/-- `a`, the value of `x`, narrowed by a fact `zero - x ∈ d` of `fs`: `x` is in `0 - d`. -/
+def narrow (fs : List (Diff Term A)) (x : Var) (a : AVal A) : AVal A :=
+  match fs.find? fun f => f.a = .zero && f.b = .var x with
+  | some f => if a.within Flat.ints then AVal.ofInt (meet a.int (sub (const 0) f.d)) else a
+  | none => a
+
+/-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt`).
     `none` if the facts contradict. -/
 def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) (σ : AEnv A) :
     Option (AEnv A) :=
   (σ.assume c b).bind fun σ =>
-    if opt || !ext then some σ
+    if opt then some σ
     else
-      let ts := (condFacts c b : List (Diff Term A)).flatMap Relation.terms
+      let ts := ((condFacts c b : List (Diff Term A)).filter (ext || ·.noLen)).flatMap Relation.terms
       let fs := (μ.assumeRel ext c b).facts H σ ts
       if fs.isEmpty then some σ
       else if Relation.contradict fs ts then none
       else
-        -- `zero - x ∈ d` for each `x` that chains reach from `zero`: `x` is in `0 - d`
-        let fromZero := Relation.reach fs .zero
-        some <| σ.map fun (x, a) =>
-          match fromZero.find? fun f => f.b = .var x with
-          | some f =>
-            if a.within Flat.ints then (x, AVal.ofInt (meet a.int (sub (const 0) f.d))) else (x, a)
-          | none => (x, a)
+        some <| σ.map fun p => (p.1, narrow (Relation.reach fs .zero) p.1 p.2)
 
-/-- With `ext`, the facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms,
-    or `&&` of them (`exactFacts`), and each of its facts follows. -/
+/-- The facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms, or `&&` of
+    them (`exactGoals`), and a fact that the chains from its first term reach gives each goal. -/
 def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
-  ext && match (exactFacts c : Option (List (Diff Term A))) with
-    | some qs =>
-      let fs := μ.facts H σ (qs.flatMap Relation.terms)
-      qs.all (Relation.gives fs)
-    | none => false
+  match exactGoals c with
+  | some gs =>
+    let fs := μ.facts H σ (gs.flatMap fun g => [g.a, g.b])
+    -- without `ext`, no length (`keeps`)
+    (ext || gs.all fun g => g.a.noLen && g.b.noLen) &&
+      gs.all fun g => g.trivial || (Relation.reach fs g.a).any g.decides
+  | none => false
 
 /-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts give `i < len a`. `ea` and
     `ei` are the expressions of `a` and `i`. -/
@@ -843,12 +870,13 @@ def enter (μ : AState A) (x : Var) : AState A :=
   else μ.forget
 
 /-- The state for `b` in `fun x -> b`: without the facts and roots about another `x`, and that
-    at the start of the body if `b` is the last body (`enter`). -/
+    at the start of the body if `b` is the last body (`enter`). Without `ext`, nothing
+    known. -/
 def body (ext : Bool) (x : Var) (b : Expr) (μ : AState A) : AState A :=
   if ext then
     let μ := if μ.mentions x then μ.forgetName x else μ
     if !b.isLam then (μ.enter x).guard true b else μ
-  else μ
+  else empty
 
 /-- `μ`, with the function `f`, defined as `fn` in `σ`, in `fns` if every use of `f` in
     `scopes` is a call with all its arguments. -/
@@ -977,20 +1005,10 @@ def entryFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Exp
 
 end AState
 
-/-! Without `ext`, the state stays the same. -/
-
-@[simp] theorem AState.assumeRel_false [NumDomain A] {c : Expr} {b : Bool} {μ : AState A} :
-    μ.assumeRel false c b = μ := by simp [AState.assumeRel]
-
-@[simp] theorem AState.branch_false [NumDomain A] {opt : Bool} {H : Hints A} {c : Expr}
-    {b : Bool} {μ : AState A} {σ : AEnv A} : μ.branch opt false H c b σ = σ.assume c b := by
-  simp [AState.branch]
-
-@[simp] theorem AState.proves_false [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A}
-    {c : Expr} : μ.proves false H σ c = false := by simp [AState.proves]
+/-! Without `ext`, only the facts of the state change. -/
 
 @[simp] theorem AState.body_false [NumDomain A] {x : Var} {b : Expr}
-    {μ : AState A} : μ.body false x b = μ := by simp [AState.body]
+    {μ : AState A} : μ.body false x b = .empty := by simp [AState.body]
 
 @[simp] theorem AState.direct_false [NumDomain A] {f : Var} {fn : Expr} {σ : AEnv A}
     {es : List Expr} {μ : AState A} : μ.direct false f fn σ es = μ := by simp [AState.direct]
@@ -1171,7 +1189,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      aevalM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+      aevalM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
@@ -1182,7 +1200,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       | .lam _ _ =>
         -- a curried function: `x`, then the parameters of the inner function, for each
         -- summary of the inner function
-        (aevalM opt ext H μ σb b).sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
+        (aevalM opt ext H (μ.body ext x b) σb b).sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
       | _ =>
         [⟨P, [], (aevalM opt ext H (μ.body ext x b) σb b).flat, mayFailM opt ext H (μ.body ext x b) σb b,
           if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot⟩]
@@ -1197,7 +1215,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let Ps := restPres H b
     let R := H.result f
     -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
-    let μ' := μ.direct ext f (.lam x b) σ [b, e2]
+    let μ' := (μ.forgetName f).direct ext f (.lam x b) σ [b, e2]
     let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
@@ -1225,7 +1243,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
         (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
-    aevalAfterM opt ext H μ σg r
+    aevalAfterM opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1))) σg r
   | .ite c t e =>
     -- a branch is taken only if the condition may have that value
     joinOpt
@@ -1244,12 +1262,12 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       joinOpt
         (if vs.mayBeNilI then some (aevalM opt ext H μ σ n) else none)
         (if vs.headsI.leq Flat.bot then none
-         else some (aevalM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c))
+         else some (aevalM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c))
     else
     joinOpt
       (if vs.mayBeNil then some (aevalM opt ext H μ σ n) else none)
       (if vs.heads.leq Flat.bot then none
-       else some (aevalM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c))
+       else some (aevalM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c))
   -- the store, only with `ext`: a ref or an array is described by its allocation
   -- sites, and what it contains by the hints of these sites (`Hints.cell`), or for an
   -- array by its current elements (`AState.read`)
@@ -1274,13 +1292,13 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     if ext then
       let ea := raisesM opt ext H μ σ a
       (aevalM opt ext H μ σ a).join
-        (if ea.leq Flat.bot then AVal.bot else aevalM opt ext H μ ((k, AVal.ofFlat ea) :: σ) h)
+        (if ea.leq Flat.bot then AVal.bot else aevalM opt ext H (μ.forgetName k) ((k, AVal.ofFlat ea) :: σ) h)
     else AVal.top
   | .ctorCase s c x h m =>
     if ext then
       let vs := aevalM opt ext H μ σ s
       joinOpt
-        (if vs.mayBeCtor c then some (aevalM opt ext H μ (hitEnv σ s vs c x) h) else none)
+        (if vs.mayBeCtor c then some (aevalM opt ext H (μ.forgetName x) (hitEnv σ s vs c x) h) else none)
         (if vs.mayBeOtherCtor c then some (aevalM opt ext H μ (σ.bind s (vs.withoutCtor c)) m)
          else none)
     else AVal.top
@@ -1314,7 +1332,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     mayFailM opt ext H μ₁ σ e1 ||
       match σ.afterAssert e1 with
       | some σ' =>
-        mayFailM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+        mayFailM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
       | none => false
   | .app f a =>
@@ -1329,7 +1347,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     let Ps := restPres H b
     let R := H.result f
     -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
-    let μ' := μ.direct ext f (.lam x b) σ [b, e2]
+    let μ' := (μ.forgetName f).direct ext f (.lam x b) σ [b, e2]
     let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
@@ -1356,7 +1374,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
         (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
-    mayFailAfterM opt ext H μ σg r
+    mayFailAfterM opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1))) σg r
   | .ite c t e =>
     -- a branch counts only if it can be taken
     let ac := aevalM opt ext H μ σ c
@@ -1373,12 +1391,12 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
       mayFailM opt ext H μ σ s || !vs.within Flat.listV ||
         (vs.mayBeNilI && mayFailM opt ext H μ σ n) ||
         (!vs.headsI.leq Flat.bot &&
-          mayFailM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+          mayFailM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
     else
     mayFailM opt ext H μ σ s || !vs.within Flat.listV ||
       (vs.mayBeNil && mayFailM opt ext H μ σ n) ||
       (!vs.heads.leq Flat.bot &&
-        mayFailM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
+        mayFailM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
   | .ctor _ e => mayFailM opt ext H μ σ e
   -- the store, only with `ext` (as in `aevalM`). Each write checks that the value is
   -- in the contents of the sites written to. An array has a length of its site's
@@ -1427,13 +1445,13 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     if ext then
       let ea := raisesM opt ext H μ σ a
       mayFailM opt ext H μ σ a ||
-        (!ea.leq Flat.bot && mayFailM opt ext H μ ((k, AVal.ofFlat ea) :: σ) h)
+        (!ea.leq Flat.bot && mayFailM opt ext H (μ.forgetName k) ((k, AVal.ofFlat ea) :: σ) h)
     else true
   | .ctorCase s c x h m =>
     if ext then
       let vs := aevalM opt ext H μ σ s
       mayFailM opt ext H μ σ s || !vs.ctorsOnly ||
-        (vs.mayBeCtor c && mayFailM opt ext H μ (hitEnv σ s vs c x) h) ||
+        (vs.mayBeCtor c && mayFailM opt ext H (μ.forgetName x) (hitEnv σ s vs c x) h) ||
         (vs.mayBeOtherCtor c && mayFailM opt ext H μ (σ.bind s (vs.withoutCtor c)) m)
     else true
   -- records: `record fs` fails if a field fails. `e.i` and `{e with i = v}` fail if `e`
@@ -1456,7 +1474,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     (raisesM opt ext H μ₁ σ e1).join
       (match σ.afterAssert e1 with
        | some σ' =>
-         raisesM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+         raisesM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
            ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
        | none => Flat.bot)
   | .letrec f x b e2 =>
@@ -1465,7 +1483,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     let Ps := restPres H b
     let R := H.result f
     -- with `ext`: `f` may be in `AState.fns`, and its last body starts with its `entries`
-    let μ' := μ.direct ext f (.lam x b) σ [b, e2]
+    let μ' := (μ.forgetName f).direct ext f (.lam x b) σ [b, e2]
     let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
@@ -1487,7 +1505,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
       let σb := (x, AVal.ofFlat (H.param x)) :: σ'
       bodyInfo ext b (aevalM opt ext H (μ.body ext x b) σb b) (mayFailM opt ext H (μ.body ext x b) σb b)
         (if ext then raisesM opt ext H (μ.body ext x b) σb b else Flat.bot) :: chainInfoM opt ext H μ σ' r) ++ σ
-    raisesAfterM opt ext H μ σg r
+    raisesAfterM opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1))) σg r
   | .ite c t e =>
     let ac := aevalM opt ext H μ σ c
     ((raisesM opt ext H μ σ c).join
@@ -1502,20 +1520,20 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
       ((raisesM opt ext H μ σ s).join
         (if vs.mayBeNilI then raisesM opt ext H μ σ n else Flat.bot)).join
         (if vs.headsI.leq Flat.bot then Flat.bot
-         else raisesM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+         else raisesM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
     else
     ((raisesM opt ext H μ σ s).join
       (if vs.mayBeNil then raisesM opt ext H μ σ n else Flat.bot)).join
       (if vs.heads.leq Flat.bot then Flat.bot
-       else raisesM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
+       else raisesM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
   | .tryw a k h =>
     -- the exceptions of `h`, called on those of `a`
     let ea := raisesM opt ext H μ σ a
-    if ea.leq Flat.bot then Flat.bot else raisesM opt ext H μ ((k, AVal.ofFlat ea) :: σ) h
+    if ea.leq Flat.bot then Flat.bot else raisesM opt ext H (μ.forgetName k) ((k, AVal.ofFlat ea) :: σ) h
   | .ctorCase s c x h m =>
     let vs := aevalM opt ext H μ σ s
     ((raisesM opt ext H μ σ s).join
-      (if vs.mayBeCtor c then raisesM opt ext H μ (hitEnv σ s vs c x) h else Flat.bot)).join
+      (if vs.mayBeCtor c then raisesM opt ext H (μ.forgetName x) (hitEnv σ s vs c x) h else Flat.bot)).join
       (if vs.mayBeOtherCtor c then raisesM opt ext H μ (σ.bind s (vs.withoutCtor c)) m
        else Flat.bot)
   | .binop _ a b | .cons a b | .get a b | .assign a b | .alloc _ a b | .setField a _ b =>
@@ -1535,7 +1553,7 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match σ.afterAssert e1 with
     | some σ' =>
-      storeM opt ext H (if ext then ((storeM opt ext H μ₁ σ e1).guard ext e2).bindLet x e1 else μ)
+      storeM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     -- `e1` fails, so the code after it never runs: any state will do
     | none => μ
@@ -1727,7 +1745,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     let r1 := runM opt ext H μ₁ σ e1
     match σ.afterAssert e1 with
     | some σ' =>
-      let r2 := runM opt ext H (if ext then (r1.store.guard ext e2).bindLet x e1 else μ)
+      let r2 := runM opt ext H ((if ext then r1.store.guard ext e2 else μ).bindLet ext x e1)
         ((x, r1.val) :: σ') e2
       ⟨r2.val, r1.fails || r2.fails, r1.raises.join r2.raises, r2.store⟩
     | none => ⟨AVal.bot, r1.fails || false, r1.raises.join Flat.bot, μ⟩
@@ -1737,7 +1755,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
       let σb := (x, AVal.ofFlat P) :: σ
       match b with
       | .lam _ _ =>
-        (runM opt ext H μ σb b).val.sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
+        (runM opt ext H (μ.body ext x b) σb b).val.sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
       | _ =>
         let r := runM opt ext H (μ.body ext x b) σb b
         [⟨P, [], r.val.flat, r.fails, if ext then r.raises else Flat.bot⟩]
@@ -1771,7 +1789,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     let P := H.param x
     let Ps := restPres H b
     let R := H.result f
-    let μ' := μ.direct ext f (.lam x b) σ [b, e2]
+    let μ' := (μ.forgetName f).direct ext f (.lam x b) σ [b, e2]
     let μb := μ'.body ext x b
     let env (F : Bool) (E : Flat A) :=
       (x, AVal.ofFlat P) :: (f, AVal.summary ⟨P, Ps, R, F, E⟩) :: σ
@@ -1797,7 +1815,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
       let rb := runM opt ext H (μ.body ext x b) σb b
       bodyInfo ext b rb.val rb.fails (if ext then rb.raises else Flat.bot) ::
         chainR opt ext H μ σ' r) ++ σ
-    let ra := afterR opt ext H μ σg r
+    let ra := afterR opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1))) σg r
     ⟨ra.1, ra.2.1, ra.2.2, μ.stay (.letand f x b r)⟩
   | .ite c t e =>
     let rc := runM opt ext H μ σ c
@@ -1837,7 +1855,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     if ext then
       let rn := if vs.mayBeNilI then some (runM opt ext H μ σ n) else none
       let rc := if vs.headsI.leq Flat.bot then none
-        else some (runM opt ext H μ ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
+        else some (runM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tailsI) :: (x, AVal.ofFlat vs.headsI) :: σ) c)
       ⟨joinOpt (rn.map (·.val)) (rc.map (·.val)),
        rs.fails || !vs.within Flat.listV || (vs.mayBeNilI && (rn.map (·.fails)).getD false) ||
          (!vs.headsI.leq Flat.bot && (rc.map (·.fails)).getD false),
@@ -1846,7 +1864,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     else
       let rn := if vs.mayBeNil then some (runM opt ext H μ σ n) else none
       let rc := if vs.heads.leq Flat.bot then none
-        else some (runM opt ext H μ ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
+        else some (runM opt ext H (μ.forgetNames [x, xs]) ((xs, vs.tails) :: (x, AVal.ofFlat vs.heads) :: σ) c)
       ⟨joinOpt (rn.map (·.val)) (rc.map (·.val)),
        rs.fails || !vs.within Flat.listV || (vs.mayBeNil && (rn.map (·.fails)).getD false) ||
          (!vs.heads.leq Flat.bot && (rc.map (·.fails)).getD false),
@@ -1907,14 +1925,14 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
   | .tryw a k h =>
     let ra := runM opt ext H μ σ a
     let ea := ra.raises
-    let rh := if ea.leq Flat.bot then none else some (runM opt ext H μ ((k, AVal.ofFlat ea) :: σ) h)
+    let rh := if ea.leq Flat.bot then none else some (runM opt ext H (μ.forgetName k) ((k, AVal.ofFlat ea) :: σ) h)
     ⟨if ext then ra.val.join ((rh.map (·.val)).getD AVal.bot) else AVal.top,
      if ext then ra.fails || (!ea.leq Flat.bot && (rh.map (·.fails)).getD false) else true,
      (rh.map (·.raises)).getD Flat.bot, μ.stay (.tryw a k h)⟩
   | .ctorCase s c x h m =>
     let rs := runM opt ext H μ σ s
     let vs := rs.val
-    let rh := if vs.mayBeCtor c then some (runM opt ext H μ (hitEnv σ s vs c x) h) else none
+    let rh := if vs.mayBeCtor c then some (runM opt ext H (μ.forgetName x) (hitEnv σ s vs c x) h) else none
     let rm := if vs.mayBeOtherCtor c then some (runM opt ext H μ (σ.bind s (vs.withoutCtor c)) m)
       else none
     ⟨if ext then joinOpt (rh.map (·.val)) (rm.map (·.val)) else AVal.top,
@@ -2211,14 +2229,17 @@ def letandEnv [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ :
 
 theorem aevalM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {μ : AState A} {σ : AEnv A} {f x : Var}
     {b r : Expr} :
-    aevalM opt ext H μ σ (.letand f x b r) = aevalAfterM opt ext H μ (letandEnv opt ext H μ σ f x b r) r := by
+    aevalM opt ext H μ σ (.letand f x b r) =
+      aevalAfterM opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1)))
+        (letandEnv opt ext H μ σ f x b r) r := by
   rw [aevalM]
   rfl
 
 theorem mayFailM_letand [NumDomain A] {opt ext : Bool} {H : Hints A} {μ : AState A} {σ : AEnv A} {f x : Var}
     {b r : Expr} :
     mayFailM opt ext H μ σ (.letand f x b r) =
-      mayFailAfterM opt ext H μ (letandEnv opt ext H μ σ f x b r) r := by
+      mayFailAfterM opt ext H (μ.forgetNames ((Expr.letand f x b r).group.1.map (·.1)))
+        (letandEnv opt ext H μ σ f x b r) r := by
   rw [mayFailM]
   rfl
 

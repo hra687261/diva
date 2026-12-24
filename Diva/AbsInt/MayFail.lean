@@ -175,8 +175,8 @@ theorem callMayFail_sound {af aa : AVal A} {s : Group} {x : Var} {b : Expr}
 
 /-- The code after a group: if it fails, `mayFailAfterM` says it may. A chain that doesn't
     end with a `letrec` may fail. -/
-theorem mayFailAfter_true {H : Hints A} {σ : AEnv A} (r : Expr)
-    (h : mayFail H σ r.group.2 = true) : mayFailAfterM false false H .empty σ r = true := by
+theorem mayFailAfter_true {H : Hints A} {μ : AState A} {σ : AEnv A} (r : Expr)
+    (h : mayFailM false false H μ σ r.group.2 = true) : mayFailAfterM false false H μ σ r = true := by
   induction r
   case letand _ _ _ r _ ih =>
     rw [mayFailAfterM]
@@ -210,188 +210,203 @@ theorem hasField_mem {a : AVal A} {v : Value} {i : Nat} (hf : a.hasField i = tru
 
 theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
-    ∀ {H : Hints A} {σ : AEnv A} {k : Err}, σ.Describes ρ → σ.Bound ρ → r = .err k →
-      mayFail H σ e = true := by
+    ∀ {H : Hints A} {σ : AEnv A} {ν : AState A} {k : Err}, σ.Describes ρ → σ.Bound ρ →
+      ν.RelsHold ρ → r = .err k → mayFailM false false H ν σ e = true := by
   induction h with
   -- the rules giving a value: no error
   | int | bool | unit | nil | var | lam | cons | assert | ctor | listLen =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     cases hr
   | varErr hx =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     exact hB.none hx
   | app hf ha hbody _ _ ihb =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     cases hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
+    simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
-    refine Or.inr (callMayFail_sound (aeval_sound hσ hB hf) (aeval_sound hσ hB ha) hbody ?_)
+    refine Or.inr (callMayFail_sound (aevalM_sound hσ hB hν hf) (aevalM_sound hσ hB hν ha) hbody ?_)
     intro H' σ' hd hb
-    exact ihb (H := H') hd hb rfl
+    exact ihb (H := H') hd hb AState.RelsHold.empty rfl
   | appNotFn hf hv =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
-    exact Or.inr (callMayFail_notFn (aeval_sound hσ hB hf) hv)
+    exact Or.inr (callMayFail_notFn (aevalM_sound hσ hB hν hf) hv)
   | appErrF _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
-    exact Or.inl (Or.inl (ih hσ hB hr))
+    exact Or.inl (Or.inl (ih hσ hB hν hr))
   | appErrA _ _ _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, AState.entryFails_false, Bool.false_and, AState.relFails_false, Bool.false_eq_true, or_false,
       Bool.or_eq_true]
-    exact Or.inl (Or.inr (ih hσ hB hr))
+    exact Or.inl (Or.inr (ih hσ hB hν hr))
   | letin h1 _ _ ih2 =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, AState.first_false, Bool.false_eq_true, ↓reduceIte, Bool.or_eq_true]
     obtain ⟨σ', ha, hd, hb⟩ := σ.afterAssert_sound hσ hB h1
-    have hf := ih2 (H := H) (hd.cons (aeval_sound (H := H) hσ hB h1)) hb.cons hr
+    have hf := ih2 (H := H) (hd.cons (aevalM_sound (H := H) hσ hB hν h1)) hb.cons
+      (bindLet_sound hν h1) hr
     simp only [ha]
     exact Or.inr hf
   | letinErr _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (ih hσ hB hr)
-  | letrec _ ih =>
-    intro H σ k hσ hB hr
-    -- `f` has the same value as in `aeval`
-    exact ih (hσ.cons (letrecVal_mem hσ hB)) hB.cons hr
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (ih hσ hB hν hr)
+  | @letrec f _ _ _ _ _ _ _ _ ih =>
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, AState.direct_false, AState.body_false]
+    -- `f` has the same value as in `aeval`, and the facts about `f` are dropped
+    exact ih (hσ.cons (letrecVal_mem hσ hB)) hB.cons
+      (hν.forget (xs := [f]) fun _ hy => lookup_cons_ne hy) hr
   | binop ha hb =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inr (opMayFail_sound (aeval_sound hσ hB ha) (aeval_sound hσ hB hb) hr)
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inr (opMayFail_sound (aevalM_sound hσ hB hν ha) (aevalM_sound hσ hB hν hb) hr)
   | binopErrL _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inl (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inl (ih hσ hB hν hr))
   | binopErrR _ _ _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inr (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inr (ih hσ hB hν hr))
   | consNotList _ hb hv =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, not_within_list (aeval_sound hσ hB hb) hv]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, not_within_list (aevalM_sound hσ hB hν hb) hv]
   | consErrL _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inl (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inl (ih hσ hB hν hr))
   | consErrR _ _ _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inr (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inr (ih hσ hB hν hr))
   | listLenNotList ha hv =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, not_within_list (aeval_sound hσ hB ha) hv]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, not_within_list (aevalM_sound hσ hB hν ha) hv]
   | listLenErr _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (ih hσ hB hr)
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (ih hσ hB hν hr)
   | ifT hc _ _ iht =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     -- the `then` branch can be taken, and it fails
-    have htt : (aevalM false false H .empty σ _).tt = true := AVal.mem_tt (aeval_sound hσ hB hc)
-    obtain ⟨σt, hst, hdt⟩ := σ.assume_sound hσ hc
-    have hft := iht (H := H) hdt (AEnv.assume_bound hB hst) hr
-    simp [mayFail, mayFailM, htt, hst, hft]
+    have htt : (aevalM false false H ν σ _).tt = true := AVal.mem_tt (aevalM_sound hσ hB hν hc)
+    obtain ⟨σt, hst, hdt, hbt⟩ := branch_sound (H := H) hσ hB hν hc
+    have hft := iht (H := H) hdt hbt (assumeRel_sound hν hc) hr
+    simp [mayFailM, htt, hst, hft]
   | ifF hc _ _ ihe =>
-    intro H σ k hσ hB hr
-    have hff : (aevalM false false H .empty σ _).ff = true := AVal.mem_ff (aeval_sound hσ hB hc)
-    obtain ⟨σe, hse, hde⟩ := σ.assume_sound hσ hc
-    have hfe := ihe (H := H) hde (AEnv.assume_bound hB hse) hr
-    simp [mayFail, mayFailM, hff, hse, hfe]
+    intro H σ ν k hσ hB hν hr
+    have hff : (aevalM false false H ν σ _).ff = true := AVal.mem_ff (aevalM_sound hσ hB hν hc)
+    obtain ⟨σe, hse, hde, hbe⟩ := branch_sound (H := H) hσ hB hν hc
+    have hfe := ihe (H := H) hde hbe (assumeRel_sound hν hc) hr
+    simp [mayFailM, hff, hse, hfe]
   | ifNotBool hc hv =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, not_within_bool (aeval_sound hσ hB hc) hv]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, not_within_bool (aevalM_sound hσ hB hν hc) hv]
   | ifErr _ ih =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, ih hσ hB hr]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, ih hσ hB hν hr]
   | matchNil hs _ _ ihn =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     -- the list is `[]`, so the `[]` branch can be taken, and it fails
-    have hnil : (aevalM false false H .empty σ _).mayBeNil = true :=
-      AVal.mayBeNil_of_mem (aeval_sound hσ hB hs)
-    have hfn := ihn (H := H) hσ hB hr
-    simp [mayFail, mayFailM, hnil, hfn]
+    have hnil : (aevalM false false H ν σ _).mayBeNil = true :=
+      AVal.mayBeNil_of_mem (aevalM_sound hσ hB hν hs)
+    have hfn := ihn (H := H) hσ hB hν hr
+    simp [mayFailM, hnil, hfn]
   | @matchCons _ _ _ _ _ _ xs x _ _ _ _ hs _ _ ihc =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     -- the list has a first element, so the `::` branch can be taken, and it fails
-    have hv := aeval_sound (H := H) hσ hB hs
-    have hcons : (aevalM false false H .empty σ _).heads.leq Flat.bot = false := AVal.heads_not_bot hv
+    have hv := aevalM_sound (H := H) hσ hB hν hs
+    have hcons : (aevalM false false H ν σ _).heads.leq Flat.bot = false := AVal.heads_not_bot hv
     -- `x` is in the heads of the list, and `xs` in its tails
     have hd := (hσ.cons (x := x) (AVal.mem_ofFlat (AVal.mem_heads hv))).cons (x := xs)
       (AVal.mem_tails hv)
-    have hfc := ihc (H := H) hd hB.cons.cons hr
-    simp [mayFail, mayFailM, hcons, hfc]
+    -- the facts about `x` and `xs` are dropped
+    have hfc := ihc (H := H) hd hB.cons.cons (hν.forget (xs := [x, xs]) fun y hy => by
+      have h1 : (y == xs) = false := by simp at hy; simpa using hy.2
+      have h2 : (y == x) = false := by simp at hy; simpa using hy.1
+      simp [List.lookup, h1, h2]) hr
+    simp [mayFailM, hcons, hfc]
   | matchNotList hs hv =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, not_within_list (aeval_sound hσ hB hs) hv]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, not_within_list (aevalM_sound hσ hB hν hs) hv]
   | matchErr _ ih =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, ih hσ hB hr]
-  | assertF hc =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, AVal.mem_ff (aeval_sound hσ hB hc)]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, ih hσ hB hν hr]
+  | @assertF _ _ c _ hc =>
+    intro H σ ν k hσ hB hν hr
+    -- the facts can't give `c`: it is `false`
+    have hp : ν.proves false H σ c = false := by
+      cases hp : ν.proves false H σ c with
+      | false => rfl
+      | true => cases proves_sound hσ hB hν hp hc
+    simp [mayFailM, AVal.mem_ff (aevalM_sound hσ hB hν hc), hp]
   | assertNotBool hc hv =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, not_within_bool (aeval_sound hσ hB hc) hv]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, not_within_bool (aevalM_sound hσ hB hν hc) hv]
   | assertErr _ ih =>
-    intro H σ k hσ hB hr
-    simp [mayFail, mayFailM, ih hσ hB hr]
+    intro H σ ν k hσ hB hν hr
+    simp [mayFailM, ih hσ hB hν hr]
   | ctorErr _ ih =>
-    intro H σ k hσ hB hr
-    exact ih hσ hB hr
-  | @letand f x b rest _ _ _ _ _ ih2 =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
+    exact ih hσ hB hν hr
+  | @letand f x b rest ρ _ _ _ _ ih2 =>
+    intro H σ ν k hσ hB hν hr
     obtain ⟨hd, hb⟩ := letandEnv_describes (H := H) (f := f) (x := x) (b := b) (r := rest) hσ hB
-    rw [mayFail, mayFailM_letand]
-    exact mayFailAfter_true rest (by simpa [Expr.group] using ih2 hd hb hr)
+    -- the facts about the functions of the group are dropped
+    have hν' := hν.forget (xs := (Expr.letand f x b rest).group.1.map (·.1))
+      (ρ' := groupEnv (Expr.letand f x b rest).group.1 ρ) fun y hy => lookup_group_ne hy
+    rw [mayFailM_letand, letandEnv_any]
+    exact mayFailAfter_true rest (by simpa [Expr.group] using ih2 hd hb hν' hr)
   | record _ =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     -- `record fs` gives a value when its fields do
     cases hr
   | recordErr _ ih =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     -- a field fails: `mayFailM` of the list `Expr.ofList fs` says so
-    have h := ih (H := H) hσ hB hr
-    simp only [mayFail, mayFailM_ofList] at h
+    have h := ih (H := H) hσ hB hν hr
+    simp only [mayFailM_ofList] at h
     simpa only [mayFail, mayFailM] using h
   | field he =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true, Bool.not_eq_true']
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true, Bool.not_eq_true']
     refine Or.inr ?_
     -- if `e` has the field, reading it doesn't fail
-    cases hf : (aevalM false false H .empty σ _).hasField _ with
+    cases hf : (aevalM false false H ν σ _).hasField _ with
     | false => rfl
     | true =>
-      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aeval_sound hσ hB he)
+      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aevalM_sound hσ hB hν he)
       simp [fieldV, hi] at hr
   | fieldErr _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (ih hσ hB hr)
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (ih hσ hB hν hr)
   | setField he _ =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true, Bool.not_eq_true']
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true, Bool.not_eq_true']
     refine Or.inr ?_
     -- if `e` has the field, setting it doesn't fail
-    cases hf : (aevalM false false H .empty σ _).hasField _ with
+    cases hf : (aevalM false false H ν σ _).hasField _ with
     | false => rfl
     | true =>
-      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aeval_sound hσ hB he)
+      obtain ⟨vs, rfl, hi⟩ := hasField_mem hf (aevalM_sound hσ hB hν he)
       simp [setFieldV, hi] at hr
   | setFieldErrR _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inl (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inl (ih hσ hB hν hr))
   | setFieldErrV _ _ _ ih =>
-    intro H σ k hσ hB hr
-    simp only [mayFail, mayFailM, Bool.or_eq_true]
-    exact Or.inl (Or.inr (ih hσ hB hr))
+    intro H σ ν k hσ hB hν hr
+    simp only [mayFailM, Bool.or_eq_true]
+    exact Or.inl (Or.inr (ih hσ hB hν hr))
   -- the expressions not analyzed yet: `mayFail` says `true`
   | _ =>
-    intro H σ k hσ hB hr
+    intro H σ ν k hσ hB hν hr
     rfl
 
 /-- **Soundness**: if `e` ends in an error, `mayFail` says it may. So `false` means
@@ -399,7 +414,7 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
 theorem mayFail_sound {H : Hints A} {σ : AEnv A} {ρ : Env} {μ μ' : Store} {e : Expr}
     {k : Err} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (h : Eval ρ μ e (.err k) μ') :
     mayFail H σ e = true :=
-  mayFail_sound_aux h hσ hB rfl
+  mayFail_sound_aux h hσ hB AState.RelsHold.empty rfl
 
 /-- The empty abstract environment describes the empty environment. -/
 theorem AEnv.Describes.nil : AEnv.Describes ([] : AEnv A) [] := by
