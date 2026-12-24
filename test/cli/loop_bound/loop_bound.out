@@ -1,0 +1,29 @@
+$ diva run loop_bound.ml
+()
+[exit 0]
+
+$ diva analyze loop_bound.ml
+no runtime error is possible
+[exit 0]
+
+$ diva opt loop_bound.ml
+(let rec loop i = (fun n -> (if (i < n) then ((loop (i + 1)) n) else ())) in (let _ = ((loop 0) 5) in ((loop 0) 10)))
+[exit 0]
+
+$ diva hints loop_bound.ml
+i#1 : [0, 10]
+$loop#0 : ()
+n#2 : 5 ∪ 10
+i#1 - n#2 at n#2 : [-10, 0]
+[exit 0]
+
+$ diva cert --check loop_bound.ml
+[diva] running Lean on loop_bound.lean
+wrote loop_bound.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva prove --check -o prove.lean loop_bound.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
