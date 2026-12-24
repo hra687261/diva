@@ -15,11 +15,11 @@ $ diva rust opt struct_prove.rs
 [exit 0]
 
 $ diva rust hints struct_prove.rs
-type of a#0 : [-2147483648, 2147483647]
-type of p#1 : {[-2147483648, 2147483647]; [-2147483648, 2147483647]}
-type of a#6 : [-2147483648, 2147483647]
-type of q#7 : {[-2147483648, 2147483647]; [-2147483648, 2147483647]}
-type of q#9 : {[-2147483648, 2147483647]; [-2147483648, 2147483647]}
+type of a#0 : int32
+type of p#1 : {int32; int32}
+type of a#6 : int32
+type of q#7 : {int32; int32}
+type of q#9 : {int32; int32}
 a#0 : 10
 a#6 : 1
 [exit 0]

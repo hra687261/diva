@@ -17,9 +17,9 @@ type of both#2 : function
 type of l#5 : any list
 type of l#10 : any list
 type of has_two#15 : function
-type of l#17 : [-4611686018427387904, 4611686018427387903] list
+type of l#17 : int63 list
 type of size#18 : function
-type of l#21 : [-4611686018427387904, 4611686018427387903] list
+type of l#21 : int63 list
 a#0 : true
 b#1 : true
 l#5 : list of [1, 2] (length [0, 2])

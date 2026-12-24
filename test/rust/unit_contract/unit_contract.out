@@ -15,8 +15,8 @@ $ diva rust opt unit_contract.rs
 [exit 0]
 
 $ diva rust hints unit_contract.rs
-type of a#0 : [-2147483648, 2147483647]
-type of b#2 : [-2147483648, 2147483647]
+type of a#0 : int32
+type of b#2 : int32
 a#0 : 3
 [exit 0]
 

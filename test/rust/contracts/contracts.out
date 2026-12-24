@@ -15,9 +15,9 @@ $ diva rust opt contracts.rs
 [exit 0]
 
 $ diva rust hints contracts.rs
-type of x#0 : [-2147483648, 2147483647]
-type of a#4 : [-2147483648, 2147483647]
-type of b#5 : [-2147483648, 2147483647]
+type of x#0 : int32
+type of a#4 : int32
+type of b#5 : int32
 x#0 : 3
 a#4 : 1
 b#5 : 2

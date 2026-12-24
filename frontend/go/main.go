@@ -241,32 +241,7 @@ func fieldTypes(s *types.Struct, each func(types.Type) string) string {
 	return list(tys...)
 }
 
-// typeSexp is the type `ty` of a local, for its hint: the range of an integer type.
-func typeSexp(n ast.Node, ty types.Type) string {
-	if isBool(ty) {
-		return "bool"
-	}
-	if _, _, ok := seqType(ty); ok {
-		return "any"
-	}
-	if s, ok := structType(ty); ok {
-		return fieldTypes(s, func(t types.Type) string { return typeSexp(n, t) })
-	}
-	bits, signed, ok := intType(ty)
-	if !ok {
-		unsupported(n, "this type (only integers, `bool`, structs, arrays and slices, for now)")
-	}
-	one := big.NewInt(1)
-	if signed {
-		// from `-2^(bits-1)` to `2^(bits-1) - 1`
-		half := new(big.Int).Lsh(one, uint(bits-1))
-		return list("range", new(big.Int).Neg(half).String(), new(big.Int).Sub(half, one).String())
-	}
-	// from `0` to `2^bits - 1`
-	return list("range", "0", new(big.Int).Sub(new(big.Int).Lsh(one, uint(bits)), one).String())
-}
-
-// machineType is the type `ty`, for `prove`.
+// machineType is the type `ty`, for type hints and `prove`.
 func machineType(n ast.Node, ty types.Type) string {
 	if ty == nil {
 		return "unit"
@@ -341,7 +316,7 @@ func (f *function) local(id *ast.Ident) string {
 func (f *function) letin(n ast.Node, x, a, b string) string {
 	for obj, y := range f.names {
 		if y == x && x != "_" {
-			f.hints = append(f.hints, list(f.at(n), str(x), typeSexp(n, obj.Type())))
+			f.hints = append(f.hints, list(f.at(n), str(x), machineType(n, obj.Type())))
 		}
 	}
 	return f.translator.letin(n, x, a, b)
@@ -1592,7 +1567,7 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	}
 	for i, p := range params {
 		ty := t.info.Defs[p].Type()
-		hints = append(hints, list(t.at(d), str(names[i]), typeSexp(p, ty)))
+		hints = append(hints, list(t.at(d), str(names[i]), machineType(p, ty)))
 		paramTypes = append(paramTypes, machineType(p, ty))
 	}
 	first := "_"

@@ -11,15 +11,15 @@ $ diva ocaml opt relations.ml
 [exit 0]
 
 $ diva ocaml hints relations.ml
-type of n#0 : [-4611686018427387904, 4611686018427387903]
+type of n#0 : int63
 type of make#1 : function
 type of t#2 : any
 type of fill#9 : function
 type of t#10 : any
-type of n#11 : [-4611686018427387904, 4611686018427387903]
+type of n#11 : int63
 type of fill2#19 : function
-type of n#20 : [-4611686018427387904, 4611686018427387903]
-type of m#22 : [-4611686018427387904, 4611686018427387903]
+type of n#20 : int63
+type of m#22 : int63
 type of safe#25 : function
 type of a#26 : any
 type of b#27 : any
@@ -45,6 +45,6 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 [exit 1]
 
 $ diva ocaml analyze --entry safe relations.ml
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, for all arguments of `safe` that the types and the `requires` allow, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 

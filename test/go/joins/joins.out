@@ -20,9 +20,9 @@ $ diva go opt joins.go
 [exit 0]
 
 $ diva go hints joins.go
-type of x#0 : [-2147483648, 2147483647]
-type of x#8 : [-2147483648, 2147483647]
-type of x#11 : [-2147483648, 2147483647]
+type of x#0 : int32
+type of x#8 : int32
+type of x#11 : int32
 x#0 : 3000
 x#1 : 2999
 x#2 : 2999

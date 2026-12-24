@@ -15,10 +15,10 @@ $ diva go opt contracts.go
 [exit 0]
 
 $ diva go hints contracts.go
-type of x#0 : [-2147483648, 2147483647]
-type of a#4 : [-2147483648, 2147483647]
-type of b#5 : [-2147483648, 2147483647]
-type of n#9 : [-2147483648, 2147483647]
+type of x#0 : int32
+type of a#4 : int32
+type of b#5 : int32
+type of n#9 : int32
 x#0 : 3
 a#4 : 1
 b#5 : 2

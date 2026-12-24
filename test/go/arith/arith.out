@@ -15,13 +15,13 @@ $ diva go opt arith.go
 [exit 0]
 
 $ diva go hints arith.go
-type of x#0 : [-9223372036854775808, 9223372036854775807]
-type of x#3 : [-128, 127]
-type of a#6 : [-9223372036854775808, 9223372036854775807]
-type of b#9 : [-9223372036854775808, 9223372036854775807]
+type of x#0 : int64
+type of x#3 : int8
+type of a#6 : int64
+type of b#9 : int64
 type of ok#10 : bool
-type of r#12 : [-9223372036854775808, 9223372036854775807]
-type of r#16 : [-9223372036854775808, 9223372036854775807]
+type of r#12 : int64
+type of r#16 : int64
 x#0 : -7
 x#3 : -5
 r#13 : 4

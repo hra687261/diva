@@ -120,10 +120,12 @@ def outcome (sm : SourceMap)
   | .error r => .error r
   | .ok (⟨e, l⟩, σ, joins, _) => .ok (Report.report σ e (l := l) (fuel := fuel) (joins := joins))
 
-/-- The result of `analyze` for the outcome `o`. Exit code 0 if the program can't fail, 1
-    otherwise. Code 0 may come from the unproved `mayFailExt`, and the message then says so. -/
-def analyzed (sm : SourceMap) (o : Report.Outcome ItvUnion) : Result :=
-  { out := [Note.analysis sm o], code := if o.fails then 1 else 0 }
+/-- The result of `analyze` for the outcome `o`, with the entry points `entries`. Exit code 0
+    if the program can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and
+    the message then says so. -/
+def analyzed (sm : SourceMap) (o : Report.Outcome ItvUnion) (entries : List String := []) :
+    Result :=
+  { out := [Note.analysis sm o entries], code := if o.fails then 1 else 0 }
 
 /-- `diva analyze`: print where the program `sm` may fail (`outcome`). -/
 def analyze (sm : SourceMap)
@@ -131,7 +133,7 @@ def analyze (sm : SourceMap)
     (fuel : Option Nat := none) : Result :=
   match outcome sm read types entries fuel with
   | .error r => r
-  | .ok o => analyzed sm o
+  | .ok o => analyzed sm o entries
 
 /-- The item has a loop without an invariant: a function of `info.loops` that
     has no entry in `info.invariants`. -/
@@ -181,7 +183,7 @@ def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : 
     let shown := rs.zipIdx.map fun (r, i) => Line.note (.oracleRound i r.hints r.error r.accepted)
     let fixed := (rs.getLast?.map (·.hints)).getD []
     let o := Report.report σ e fixed l fuel joins H
-    return { out := shown ++ [Line.note (.analysis sm o)], code := if o.fails then 1 else 0 }
+    return { out := shown ++ [Line.note (.analysis sm o entries)], code := if o.fails then 1 else 0 }
 
 /-- `diva opt`: print the program `sm` optimised with what the analysis knows. With
     `infer`, functions without a contract get the inferred one, checked at their start

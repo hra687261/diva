@@ -15,12 +15,12 @@ $ diva rust opt returns.rs
 [exit 0]
 
 $ diva rust hints returns.rs
-type of n#1 : [0, 18446744073709551615]
-type of n#7 : [-2147483648, 2147483647]
-type of d#8 : [-2147483648, 2147483647]
-type of next#11 : [-2147483648, 2147483647]
-type of x#18 : [-2147483648, 2147483647]
-type of x#24 : [-2147483648, 2147483647]
+type of n#1 : uint64
+type of n#7 : int32
+type of d#8 : int32
+type of next#11 : int32
+type of x#18 : int32
+type of x#24 : int32
 n#1 : [0, 5]
 $fact#0 : [0, 18446744073709551615]
 _#2 : ()

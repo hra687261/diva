@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `abs`. -/
 def abs₂_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ (x₀ > (0 - 10000))
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((isSInt 63) x₀) ∧ (x₀ > (0 - 10000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀))))
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((isSInt 63) r₃) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀))))
       | _, _, _, _ => False }
 
 /-- `let abs x = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
+    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((isSInt 63) r₃) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))
     [(⟨2, "abs"⟩, none)] [] [] true
     (.forall_ .int (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.post .init [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (∃ (r₃ : Int), (Value.int t1) = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))))))
+  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (∃ (r₃ : Int), (Value.int t1) = .int r₃ ∧ ((isSInt 63) r₃) ∧ ((r₃ ≥ 0) ∧ ((r₃ = x₀) ∨ (r₃ = (0 - x₀)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -56,10 +56,10 @@ theorem abs₂_correct : abs₂_fn.Meets :=
 /-- The contract of `dist`. -/
 def dist₇_spec : FunSpec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ ((-4611686018427387904) ≤ a₄) ∧ (a₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₅) ∧ (b₅ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))
+      | [arg0, arg1], _ => ∃ (a₄ : Int) (b₅ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ ((isSInt 63) a₄) ∧ ((isSInt 63) b₅) ∧ (((0 - 1000) ≤ a₄) ∧ ((a₄ ≤ 1000) ∧ (((0 - 1000) ≤ b₅) ∧ (b₅ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) (r₈ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
+      | [arg0, arg1], _, res, _ => ∃ (a₄ : Int) (b₅ : Int) (r₈ : Int), arg0 = .int a₄ ∧ arg1 = .int b₅ ∧ res = .int r₈ ∧ ((isSInt 63) r₈) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄))))
       | _, _, _, _ => False }
 
 /-- `let dist a b = ...`, with its contract. -/
@@ -86,12 +86,12 @@ theorem dist₇_body : dist₇_fn.BodyOk .none [dist₇_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₄, b₅, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [(⟨4, "a"⟩, .int), (⟨5, "b"⟩, .int)] []
-    (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
+    (fun (r₈_v : Value) (μ' : Store) => ∃ (r₈ : Int), r₈_v = .int r₈ ∧ ((isSInt 63) r₈) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))
     [(⟨7, "dist"⟩, none), (⟨2, "abs"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.sub (.var ⟨4, "a"⟩) (.var ⟨5, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.pre ⟨2, "abs"⟩ [(.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "abs"⟩ [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, abs₂_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₈, hres, h⟩ => .intro a₄ (.intro b₅ (.intro r₈ (⟨rfl, rfl, hres, h⟩))))
-  kernel_show ((∀ t0 : Int, (t0 = (a₄ - b₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (r₈ : Int), (Value.int t1) = .int r₈ ∧ ((-4611686018427387904) ≤ r₈) ∧ (r₈ ≤ 4611686018427387903) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))))))))
+  kernel_show ((∀ t0 : Int, (t0 = (a₄ - b₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (r₈ : Int), (Value.int t1) = .int r₈ ∧ ((isSInt 63) r₈) ∧ ((r₈ ≥ 0) ∧ ((r₈ = (a₄ - b₅)) ∨ (r₈ = (b₅ - a₄)))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, abs₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -103,7 +103,7 @@ theorem dist₇_correct : dist₇_fn.Meets :=
 /-- The contract of `close`. -/
 def close₁₂_spec : FunSpec := {
     pre := fun
-      | [arg0, arg1, arg2], _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ ((-4611686018427387904) ≤ a₉) ∧ (a₉ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₁₀) ∧ (b₁₀ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ d₁₁) ∧ (d₁₁ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))
+      | [arg0, arg1, arg2], _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ ((isSInt 63) a₉) ∧ ((isSInt 63) b₁₀) ∧ ((isSInt 63) d₁₁) ∧ (((0 - 1000) ≤ a₉) ∧ ((a₉ ≤ 1000) ∧ (((0 - 1000) ≤ b₁₀) ∧ (b₁₀ ≤ 1000))))
       | _, _ => False
     post := fun
       | [arg0, arg1, arg2], _, res, _ => ∃ (a₉ : Int) (b₁₀ : Int) (d₁₁ : Int) (r₁₃ : Bool), arg0 = .int a₉ ∧ arg1 = .int b₁₀ ∧ arg2 = .int d₁₁ ∧ res = .bool r₁₃ ∧ ((r₁₃ = true) ↔ (((a₉ - b₁₀) ≤ d₁₁) ∧ ((b₁₀ - a₉) ≤ d₁₁)))

@@ -15,8 +15,8 @@ $ diva go opt global_loop.go
 [exit 0]
 
 $ diva go hints global_loop.go
-type of i#1 : [-2147483648, 2147483647]
-type of i#8 : [-2147483648, 2147483647]
+type of i#1 : int32
+type of i#8 : int32
 !0 : 0 ∪ 7
 i#2 : 3
 i#5 : [0, 3]

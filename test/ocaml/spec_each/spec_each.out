@@ -11,11 +11,11 @@ $ diva ocaml opt spec_each.ml
 [exit 0]
 
 $ diva ocaml hints spec_each.ml
-type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of x#0 : int63
 type of inc#2 : function
-type of x#3 : [-4611686018427387904, 4611686018427387903]
+type of x#3 : int63
 type of double#5 : function
-type of x#6 : [-4611686018427387904, 4611686018427387903]
+type of x#6 : int63
 type of quad#7 : function
 x#0 : 3
 x#3 : 4

@@ -15,15 +15,15 @@ $ diva rust opt shifts.rs
 [exit 0]
 
 $ diva rust hints shifts.rs
-type of a#0 : [-2147483648, 2147483647]
-type of u#4 : [0, 4294967295]
-type of x#7 : [-2147483648, 2147483647]
-type of x#8 : [-2147483648, 2147483647]
-type of u#9 : [0, 4294967295]
-type of u#10 : [0, 4294967295]
-type of n#17 : [-2147483648, 2147483647]
+type of a#0 : int32
+type of u#4 : uint32
+type of x#7 : int32
+type of x#8 : int32
+type of u#9 : uint32
+type of u#10 : uint32
+type of n#17 : int32
 type of w#20 : bool
-type of b#21 : [0, 255]
+type of b#21 : uint8
 a#0 : 5
 u#4 : 0
 [exit 0]

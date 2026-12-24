@@ -11,15 +11,15 @@ $ diva ocaml opt exceptions.ml
 [exit 0]
 
 $ diva ocaml hints exceptions.ml
-type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of x#0 : int63
 type of check#3 : function
-type of x#4 : [-4611686018427387904, 4611686018427387903]
+type of x#4 : int63
 type of clamp#8 : function
-type of x#9 : [-4611686018427387904, 4611686018427387903]
+type of x#9 : int63
 type of fix#14 : function
-type of x#15 : [-4611686018427387904, 4611686018427387903]
+type of x#15 : int63
 type of half#18 : function
-type of x#19 : [-4611686018427387904, 4611686018427387903]
+type of x#19 : int63
 type of half_or_zero#22 : function
 x#0 : 500
 x#0 : 50

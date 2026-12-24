@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `swap`. -/
 def swap₃_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ ((0 ≤ p₀_0) ∧ ((p₀_0 ≤ 100) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 100))))
+      | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ (isSInt 63) p₀_0 ∧ (isSInt 63) p₀_1 ∧ ((0 ≤ p₀_0) ∧ ((p₀_0 ≤ 100) ∧ ((0 ≤ p₀_1) ∧ (p₀_1 ≤ 100))))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (r₄_0 : Int) (r₄_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int r₄_0, .int r₄_1] ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0))
+      | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) (r₄_0 : Int) (r₄_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int r₄_0, .int r₄_1] ∧ (isSInt 63) p₀_0 ∧ (isSInt 63) p₀_1 ∧ (isSInt 63) r₄_0 ∧ (isSInt 63) r₄_1 ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0))
       | _, _, _, _ => False }
 
 /-- `let swap p = ...`, with its contract. -/
@@ -27,15 +27,15 @@ def swap₃_fn : RecFun where
 
 /-- The proof obligation of `swap`. If the proof fails, write one by hand. -/
 theorem swap₃_body : swap₃_fn.BodyOk .none [swap₃_fn] := by
-  intro p₀ μ ⟨p₀_0, p₀_1, hva, hpre⟩
+  intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [(⟨0, "p"⟩, .val)] []
-    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄_0 : Int) (r₄_1 : Int), r₄_v = .record [.int r₄_0, .int r₄_1] ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0)))
+    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄_0 : Int) (r₄_1 : Int), r₄_v = .record [.int r₄_0, .int r₄_1] ∧ (isSInt 63) r₄_0 ∧ (isSInt 63) r₄_1 ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0)))
     [(⟨3, "swap"⟩, none)] [] [] false
     (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forall_ .val (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.var ⟨0, "p"⟩))) (.forall_ .val (.vgives (.field 1 (.var ⟨0, "p"⟩)) (.tmp 1)) (.forall_ .val (.vgives (.record (.cons (.tmp 1) (.cons (.tmp 0) .nil))) (.tmp 2)) (.post .init [(.tmp 2)]))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨r₄_0, r₄_1, hres, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro r₄_0 (.intro r₄_1 (⟨hva, hres, h⟩)))))
-  kernel_show (((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 0) = .ok t0) → ((Outcome.isOk (fieldV p₀ 1) = true) ∧ (∀ t1 : Value, ((fieldV p₀ 1) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t1 (Value.cons t0 Value.nil))))) = .ok t2) → (∃ (r₄_0 : Int) (r₄_1 : Int), t2 = .record [.int r₄_0, .int r₄_1] ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₄_0, r₄_1, hres, hq0, hq1, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro r₄_0 (.intro r₄_1 (⟨hva, hres, hr0, hr1, hq0, hq1, h⟩)))))
+  kernel_show (((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 0) = .ok t0) → ((Outcome.isOk (fieldV p₀ 1) = true) ∧ (∀ t1 : Value, ((fieldV p₀ 1) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t1 (Value.cons t0 Value.nil))))) = .ok t2) → (∃ (r₄_0 : Int) (r₄_1 : Int), t2 = .record [.int r₄_0, .int r₄_1] ∧ (isSInt 63) r₄_0 ∧ (isSInt 63) r₄_1 ∧ ((r₄_0 = p₀_1) ∧ (r₄_1 = p₀_0)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
 /-- `swap` meets its contract: every call of `swap` on arguments that satisfy
@@ -46,10 +46,10 @@ theorem swap₃_correct : swap₃_fn.Meets :=
 /-- The contract of `height`. -/
 def height₉_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (s₅_0_0 : Int) (s₅_0_1 : Int) (s₅_1_0 : Int) (s₅_1_1 : Int), arg0 = .record [.record [.int s₅_0_0, .int s₅_0_1], .record [.int s₅_1_0, .int s₅_1_1]] ∧ ((0 ≤ s₅_0_1) ∧ ((s₅_0_1 ≤ s₅_1_1) ∧ (s₅_1_1 ≤ 100)))
+      | [arg0], _ => ∃ (s₅_0_0 : Int) (s₅_0_1 : Int) (s₅_1_0 : Int) (s₅_1_1 : Int), arg0 = .record [.record [.int s₅_0_0, .int s₅_0_1], .record [.int s₅_1_0, .int s₅_1_1]] ∧ (isSInt 63) s₅_0_0 ∧ (isSInt 63) s₅_0_1 ∧ (isSInt 63) s₅_1_0 ∧ (isSInt 63) s₅_1_1 ∧ ((0 ≤ s₅_0_1) ∧ ((s₅_0_1 ≤ s₅_1_1) ∧ (s₅_1_1 ≤ 100)))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (s₅_0_0 : Int) (s₅_0_1 : Int) (s₅_1_0 : Int) (s₅_1_1 : Int) (r₁₀ : Int), arg0 = .record [.record [.int s₅_0_0, .int s₅_0_1], .record [.int s₅_1_0, .int s₅_1_1]] ∧ res = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1))
+      | [arg0], _, res, _ => ∃ (s₅_0_0 : Int) (s₅_0_1 : Int) (s₅_1_0 : Int) (s₅_1_1 : Int) (r₁₀ : Int), arg0 = .record [.record [.int s₅_0_0, .int s₅_0_1], .record [.int s₅_1_0, .int s₅_1_1]] ∧ res = .int r₁₀ ∧ (isSInt 63) s₅_0_0 ∧ (isSInt 63) s₅_0_1 ∧ (isSInt 63) s₅_1_0 ∧ (isSInt 63) s₅_1_1 ∧ ((isSInt 63) r₁₀) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1))
       | _, _, _, _ => False }
 
 /-- `let height s = ...`, with its contract. -/
@@ -72,15 +72,15 @@ theorem height₉_gives : height₉_spec.Gives .int := by
 
 /-- The proof obligation of `height`. If the proof fails, write one by hand. -/
 theorem height₉_body : height₉_fn.BodyOk .none [height₉_fn, swap₃_fn] := by
-  intro s₅ μ ⟨s₅_0_0, s₅_0_1, s₅_1_0, s₅_1_1, hva, hpre⟩
+  intro s₅ μ ⟨s₅_0_0, s₅_0_1, s₅_1_0, s₅_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
   apply Vc.vc_body [(⟨5, "s"⟩, .val)] []
-    (fun (r₁₀_v : Value) (μ' : Store) => ∃ (r₁₀ : Int), r₁₀_v = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1)))
+    (fun (r₁₀_v : Value) (μ' : Store) => ∃ (r₁₀ : Int), r₁₀_v = .int r₁₀ ∧ ((isSInt 63) r₁₀) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1)))
     [(⟨9, "height"⟩, none), (⟨3, "swap"⟩, none)] [] [] true
     (.and (.vok (.field 0 (.var ⟨5, "s"⟩))) (.forall_ .val (.vgives (.field 0 (.var ⟨5, "s"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.tmp 0))) (.forall_ .val (.vgives (.field 1 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 1 (.var ⟨5, "s"⟩))) (.forall_ .val (.vgives (.field 1 (.var ⟨5, "s"⟩)) (.tmp 2)) (.and (.vok (.field 1 (.tmp 2))) (.forall_ .val (.vgives (.field 1 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forall_ .int (.veq (.tmp 3) (.int (.tmp 4))) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 5))) (.forall_ .int (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 6)) (.le (.tmp 6) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 6))])))))))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨r₁₀, hres, h⟩ => .intro s₅_0_0 (.intro s₅_0_1 (.intro s₅_1_0 (.intro s₅_1_1 (.intro r₁₀ (⟨hva, hres, h⟩))))))
-  kernel_show (((Outcome.isOk (fieldV s₅ 0) = true) ∧ (∀ t0 : Value, ((fieldV s₅ 0) = .ok t0) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t1 : Value, ((fieldV t0 1) = .ok t1) → ((Outcome.isOk (fieldV s₅ 1) = true) ∧ (∀ t2 : Value, ((fieldV s₅ 1) = .ok t2) → ((Outcome.isOk (fieldV t2 1) = true) ∧ (∀ t3 : Value, ((fieldV t2 1) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → ((Value.isInt t1 = true) ∧ (∀ t5 : Int, (t1 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-4611686018427387904 : Int) ≤ t6) ∧ (t6 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₁₀ : Int), (Value.int t6) = .int r₁₀ ∧ ((-4611686018427387904) ≤ r₁₀) ∧ (r₁₀ ≤ 4611686018427387903) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1))))))))))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨r₁₀, hres, h⟩ => .intro s₅_0_0 (.intro s₅_0_1 (.intro s₅_1_0 (.intro s₅_1_1 (.intro r₁₀ (⟨hva, hres, hr0, hr1, hr2, hr3, h⟩))))))
+  kernel_show (((Outcome.isOk (fieldV s₅ 0) = true) ∧ (∀ t0 : Value, ((fieldV s₅ 0) = .ok t0) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t1 : Value, ((fieldV t0 1) = .ok t1) → ((Outcome.isOk (fieldV s₅ 1) = true) ∧ (∀ t2 : Value, ((fieldV s₅ 1) = .ok t2) → ((Outcome.isOk (fieldV t2 1) = true) ∧ (∀ t3 : Value, ((fieldV t2 1) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → ((Value.isInt t1 = true) ∧ (∀ t5 : Int, (t1 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-4611686018427387904 : Int) ≤ t6) ∧ (t6 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₁₀ : Int), (Value.int t6) = .int r₁₀ ∧ ((isSInt 63) r₁₀) ∧ (r₁₀ = (s₅_1_1 - s₅_0_1))))))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 hr2 hr3 ⊢
   all_goals split_omega
 
 /-- `height` meets its contract: every call of `height` on arguments that satisfy

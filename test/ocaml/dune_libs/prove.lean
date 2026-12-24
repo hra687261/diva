@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `Mylib.Util.next`. -/
 def Mylib.Util.next₃_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₁ : Int), arg0 = .int x₁ ∧ ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
+      | [arg0], _ => ∃ (x₁ : Int), arg0 = .int x₁ ∧ ((isSInt 63) x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₁ : Int) (r₄ : Int), arg0 = .int x₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
+      | [arg0], _, res, _ => ∃ (x₁ : Int) (r₄ : Int), arg0 = .int x₁ ∧ res = .int r₄ ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1))
       | _, _, _, _ => False }
 
 /-- `let Mylib.Util.next x = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem Mylib.Util.next₃_body : Mylib.Util.next₃_fn.BodyOk .none [Mylib.Util
   intro va μ ⟨x₁, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨1, "x"⟩, .int), (⟨0, "Base.Consts.one"⟩, .int)] []
-    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1)))
+    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1)))
     [(⟨3, "Mylib.Util.next"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.var ⟨0, "Base.Consts.one"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₄, hres, h⟩ => .intro x₁ (.intro r₄ (⟨rfl, hres, h⟩)))
-  kernel_show (let «Base.Consts.one₀» : Int := (1); (∀ t0 : Int, (t0 = (x₁ + «Base.Consts.one₀»)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₄ : Int), (Value.int t0) = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))))))
+  kernel_show (let «Base.Consts.one₀» : Int := (1); (∀ t0 : Int, (t0 = (x₁ + «Base.Consts.one₀»)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₄ : Int), (Value.int t0) = .int r₄ ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -56,10 +56,10 @@ theorem Mylib.Util.next₃_correct : Mylib.Util.next₃_fn.Meets :=
 /-- The contract of `Mylib.Calc.twice`. -/
 def Mylib.Calc.twice₆_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ ((-4611686018427387904) ≤ x₅) ∧ (x₅ ≤ 4611686018427387903) ∧ ((0 ≤ x₅) ∧ (x₅ < 50))
+      | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ ((isSInt 63) x₅) ∧ ((0 ≤ x₅) ∧ (x₅ < 50))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₅ : Int) (r₇ : Int), arg0 = .int x₅ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2))
+      | [arg0], _, res, _ => ∃ (x₅ : Int) (r₇ : Int), arg0 = .int x₅ ∧ res = .int r₇ ∧ ((isSInt 63) r₇) ∧ (r₇ = (x₅ + 2))
       | _, _, _, _ => False }
 
 /-- `let Mylib.Calc.twice x = ...`, with its contract. -/
@@ -85,12 +85,12 @@ theorem Mylib.Calc.twice₆_body : Mylib.Calc.twice₆_fn.BodyOk .none [Mylib.Ca
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨5, "x"⟩, .int)] []
-    (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2)))
+    (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((isSInt 63) r₇) ∧ (r₇ = (x₅ + 2)))
     [(⟨6, "Mylib.Calc.twice"⟩, none), (⟨3, "Mylib.Util.next"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.and (.pre ⟨3, "Mylib.Util.next"⟩ [(.int (.var ⟨5, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨3, "Mylib.Util.next"⟩ [(.int (.var ⟨5, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨3, "Mylib.Util.next"⟩ [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨3, "Mylib.Util.next"⟩ [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, Mylib.Util.next₃_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₇, hres, h⟩ => .intro x₅ (.intro r₇ (⟨rfl, hres, h⟩)))
-  kernel_show (((Mylib.Util.next₃_spec.pre [(Value.int x₅)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Mylib.Util.next₃_spec.post [(Value.int x₅)] (μ) (Value.int t0) (t1)) → ((Mylib.Util.next₃_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Mylib.Util.next₃_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₇ : Int), (Value.int t2) = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ (r₇ = (x₅ + 2))))))))))
+  kernel_show (((Mylib.Util.next₃_spec.pre [(Value.int x₅)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Mylib.Util.next₃_spec.post [(Value.int x₅)] (μ) (Value.int t0) (t1)) → ((Mylib.Util.next₃_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Mylib.Util.next₃_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₇ : Int), (Value.int t2) = .int r₇ ∧ ((isSInt 63) r₇) ∧ (r₇ = (x₅ + 2))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Mylib.Util.next₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

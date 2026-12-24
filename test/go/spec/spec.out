@@ -15,8 +15,8 @@ $ diva go opt spec.go
 [exit 0]
 
 $ diva go hints spec.go
-type of n#1 : [-2147483648, 2147483647]
-type of n#4 : [-2147483648, 2147483647]
+type of n#1 : int32
+type of n#4 : int32
 n#1 : [0, 3]
 $count#0 : [0, 2147483647]
 n#4 : 3

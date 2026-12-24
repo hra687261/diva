@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `Lib.twice`. -/
 def Lib.twice₂_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ < 10))
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((isSInt 63) x₀) ∧ ((0 ≤ x₀) ∧ (x₀ < 10))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ ≥ 0) ∧ (r₃ < 18)
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ ≥ 0) ∧ (r₃ < 18)
       | _, _, _, _ => False }
 
 /-- `let Lib.twice x = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem Lib.twice₂_body : Lib.twice₂_fn.BodyOk .none [Lib.twice₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ ≥ 0) ∧ (r₃ < 18))
+    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ ≥ 0) ∧ (r₃ < 18))
     [(⟨2, "Lib.twice"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ ≥ 0) ∧ (r₃ < 18)))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ ≥ 0) ∧ (r₃ < 18)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -56,10 +56,10 @@ theorem Lib.twice₂_correct : Lib.twice₂_fn.Meets :=
 /-- The contract of `Lib.ratio`. -/
 def Lib.ratio₇_spec : FunSpec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (n₄ : Int) (d₅ : Int), arg0 = .int n₄ ∧ arg1 = .int d₅ ∧ ((-4611686018427387904) ≤ n₄) ∧ (n₄ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ d₅) ∧ (d₅ ≤ 4611686018427387903)
+      | [arg0, arg1], _ => ∃ (n₄ : Int) (d₅ : Int), arg0 = .int n₄ ∧ arg1 = .int d₅ ∧ ((isSInt 63) n₄) ∧ ((isSInt 63) d₅)
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (n₄ : Int) (d₅ : Int) (result : Int), arg0 = .int n₄ ∧ arg1 = .int d₅ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
+      | [arg0, arg1], _, res, _ => ∃ (n₄ : Int) (d₅ : Int) (result : Int), arg0 = .int n₄ ∧ arg1 = .int d₅ ∧ res = .int result ∧ ((isSInt 63) result)
       | _, _, _, _ => False }
 
 /-- `let Lib.ratio n d = ...`, without a contract: it gets the empty contract. Its proof
@@ -87,12 +87,12 @@ theorem Lib.ratio₇_body : Lib.ratio₇_fn.BodyOk .none [Lib.ratio₇_fn, Lib.t
   intro va0 va1 μ ⟨n₄, d₅, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [(⟨4, "n"⟩, .int), (⟨5, "d"⟩, .int)] []
-    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((isSInt 63) result))
     [(⟨7, "Lib.ratio"⟩, none), (⟨2, "Lib.twice"⟩, none)] [] [] true
     (.and (.not (.eq (.var ⟨5, "d"⟩) (.lit 0))) (.forall_ .int (.eq (.tmp 0) (.div (.var ⟨4, "n"⟩) (.var ⟨5, "d"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro n₄ (.intro d₅ (.intro result (⟨rfl, rfl, hres, h⟩))))
-  kernel_show (((¬ (d₅ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv n₄ d₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))))))
+  kernel_show (((¬ (d₅ = (0 : Int))) ∧ (∀ t0 : Int, (t0 = (Int.tdiv n₄ d₅)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((isSInt 63) result))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

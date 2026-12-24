@@ -15,21 +15,21 @@ $ diva go opt named_result.go
 [exit 0]
 
 $ diva go hints named_result.go
-type of n#0 : [-2147483648, 2147483647]
-type of r#1 : [-2147483648, 2147483647]
-type of r#2 : [-2147483648, 2147483647]
-type of r#4 : [-2147483648, 2147483647]
-type of n#7 : [-2147483648, 2147483647]
-type of r#8 : [-2147483648, 2147483647]
-type of i#9 : [-2147483648, 2147483647]
-type of r#17 : [-2147483648, 2147483647]
-type of i#19 : [-2147483648, 2147483647]
+type of n#0 : int32
+type of r#1 : int32
+type of r#2 : int32
+type of r#4 : int32
+type of n#7 : int32
+type of r#8 : int32
+type of i#9 : int32
+type of r#17 : int32
+type of i#19 : int32
 type of b#22 : bool
-type of r#23 : [-2147483648, 2147483647]
-type of r#24 : [-2147483648, 2147483647]
+type of r#23 : int32
+type of r#24 : int32
 type of ok#28 : bool
-type of s#34 : [-2147483648, 2147483647]
-type of s#37 : [-2147483648, 2147483647]
+type of s#34 : int32
+type of s#37 : int32
 n#0 : 3
 n#7 : 4
 r#10 : 0 ∪ [3, 2147483647]

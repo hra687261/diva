@@ -48,8 +48,8 @@ def Step.text : Step → String
 
 /-- A message of a command. -/
 inductive Note where
-  /-- What `analyze` finds (`Report.report`). -/
-  | analysis (sm : SourceMap) (o : Report.Outcome ItvUnion)
+  /-- What `analyze` finds (`Report.report`), with the entry points `entries`. -/
+  | analysis (sm : SourceMap) (o : Report.Outcome ItvUnion) (entries : List String := [])
   /-- The messages of `analyze` about calls that may break a `requires`. -/
   | brokenRequires (sm : SourceMap) (ms : List (Report.Msg ItvUnion))
   | parseError (sm : SourceMap) (e : SrcError)
@@ -114,7 +114,7 @@ inductive Note where
 
 /-- The lines of `n`. This is the only place where a note becomes text. -/
 def Note.lines : Note → List String
-  | .analysis sm o => o.lines sm.format sm.code sm.excerpt
+  | .analysis sm o es => o.lines sm.format sm.code sm.excerpt es
   | .brokenRequires sm ms => Report.lines sm.format sm.code sm.excerpt ms
   | .parseError sm e => sm.errorLines e
   | .runtimeError k => [s!"runtime error: {ppErr k}"]

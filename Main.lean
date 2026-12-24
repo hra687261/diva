@@ -416,10 +416,11 @@ def runVerify (l : Lang) (p : Parsed) : IO UInt32 := do
         file := target
   -- 2. `analyze`
   let (sm, read, types) ← program l p file
-  let o := Commands.outcome sm (read := read) (types := types)
-    (entries := ← entries l p) (fuel := some (fuel p))
+  let es ← entries l p
+  let o := Commands.outcome sm (read := read) (types := types) (entries := es)
+    (fuel := some (fuel p))
   let r := match o with
-    | .ok o => Commands.analyzed sm o
+    | .ok o => Commands.analyzed sm o es
     | .error r => r
   printResult r
   let mut ok := r.code == 0

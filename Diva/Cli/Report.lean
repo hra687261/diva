@@ -537,11 +537,18 @@ def Outcome.fails : Outcome A → Bool
   | .mayFail _ => true
   | _ => false
 
-/-- The lines of `o`. `place`, `code` and `excerpt` are those of `lines`. -/
-def Outcome.lines (place code : Span → String) (excerpt : Span → List String) :
-    Outcome A → List String
-  | .safe => ["no runtime error is possible"]
-  | .unprovedSafe => [s!"no runtime error found, but not proved: {unprovedParts}"]
+/-- What a safe outcome covers with the entry points `fs` (`--entry`): the arguments that
+    the types of the parameters (from the frontend) and the `requires` allow. -/
+def forAll : List String → String
+  | [] => ""
+  | fs => s!", for all arguments of {", ".intercalate (fs.map (s!"`{·}`"))} that the types and the `requires` allow"
+
+/-- The lines of `o`, with the entry points `entries`. `place`, `code` and `excerpt` are
+    those of `lines`. -/
+def Outcome.lines (place code : Span → String) (excerpt : Span → List String)
+    (entries : List String := []) : Outcome A → List String
+  | .safe => [s!"no runtime error is possible{forAll entries}"]
+  | .unprovedSafe => [s!"no runtime error found{forAll entries}, but not proved: {unprovedParts}"]
   | .mayFail ms => match Report.lines place code excerpt ms with
     | [] => ["may fail"]   -- not expected: `diagnose` follows `mayFailExt`
     | ls => ls

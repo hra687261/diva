@@ -11,7 +11,7 @@ $ diva ocaml opt no_main.ml
 [exit 0]
 
 $ diva ocaml hints no_main.ml
-type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of x#0 : int63
 type of twice#2 : function
 x#0 : ⊥
 [exit 0]

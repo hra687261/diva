@@ -11,14 +11,14 @@ $ diva ocaml opt equality.ml
 [exit 0]
 
 $ diva ocaml hints equality.ml
-type of k#0 : [-4611686018427387904, 4611686018427387903]
+type of k#0 : int63
 type of leaf#3 : function
 type of b#4 : bool
 type of count#5 : function
 type of t1#8 : Leaf | Node
 type of t2#11 : Leaf | Node
 type of t3#12 : Leaf | Node
-type of result#175 : [-4611686018427387904, 4611686018427387903]
+type of result#175 : int63
 k#0 : 3
 k#0 : 1
 k#0 : 0

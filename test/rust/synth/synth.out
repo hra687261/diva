@@ -17,8 +17,8 @@ $ diva rust opt synth.rs
 [exit 0]
 
 $ diva rust hints synth.rs
-type of a#0 : [-2147483648, 2147483647]
-type of b#1 : [-2147483648, 2147483647]
+type of a#0 : int32
+type of b#1 : int32
 a#0 : 3
 b#1 : 4
 [exit 0]

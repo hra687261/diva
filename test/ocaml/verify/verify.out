@@ -16,10 +16,10 @@ $ diva ocaml opt verify.ml
 [exit 0]
 
 $ diva ocaml hints verify.ml
-type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of x#0 : int63
 type of abs#2 : function
-type of a#3 : [-4611686018427387904, 4611686018427387903]
-type of b#4 : [-4611686018427387904, 4611686018427387903]
+type of a#3 : int63
+type of b#4 : int63
 type of dist#6 : function
 type of a#8 : any
 type of b#9 : any

@@ -15,22 +15,22 @@ $ diva rust opt invariants.rs
 [exit 0]
 
 $ diva rust hints invariants.rs
-type of n#0 : [-2147483648, 2147483647]
-type of i#1 : [-2147483648, 2147483647]
-type of i#7 : [-2147483648, 2147483647]
-type of n#10 : [-2147483648, 2147483647]
-type of s#11 : [-2147483648, 2147483647]
-type of s#20 : [-2147483648, 2147483647]
-type of n#23 : [-2147483648, 2147483647]
-type of n#29 : [-2147483648, 2147483647]
-type of n#32 : [-2147483648, 2147483647]
-type of s#33 : [-2147483648, 2147483647]
-type of s#47 : [-2147483648, 2147483647]
-type of n#50 : [-2147483648, 2147483647]
-type of i#51 : [-2147483648, 2147483647]
-type of i#57 : [-2147483648, 2147483647]
-type of s#60 : [-2147483648, 2147483647]
-type of s#73 : [-2147483648, 2147483647]
+type of n#0 : int32
+type of i#1 : int32
+type of i#7 : int32
+type of n#10 : int32
+type of s#11 : int32
+type of s#20 : int32
+type of n#23 : int32
+type of n#29 : int32
+type of n#32 : int32
+type of s#33 : int32
+type of s#47 : int32
+type of n#50 : int32
+type of i#51 : int32
+type of i#57 : int32
+type of s#60 : int32
+type of s#73 : int32
 n#0 : 3
 i#2 : 3
 i#5 : [0, 3]

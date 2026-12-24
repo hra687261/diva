@@ -11,7 +11,7 @@ $ diva ocaml opt ctor_prove.ml
 [exit 0]
 
 $ diva ocaml hints ctor_prove.ml
-type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of x#0 : int63
 type of o#2 : None | Some
 type of succ_opt#6 : function
 x#0 : ⊥

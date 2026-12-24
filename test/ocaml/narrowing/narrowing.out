@@ -12,12 +12,12 @@ $ diva ocaml opt narrowing.ml
 
 $ diva ocaml hints narrowing.ml
 type of a#0 : any
-type of x#1 : [-4611686018427387904, 4611686018427387903]
+type of x#1 : int63
 type of shifted#3 : function
-type of y#4 : [-4611686018427387904, 4611686018427387903]
-type of z#5 : [-4611686018427387904, 4611686018427387903]
+type of y#4 : int63
+type of z#5 : int63
 type of outside#7 : function
-type of x#8 : [-4611686018427387904, 4611686018427387903]
+type of x#8 : int63
 type of neither#10 : function
 !0 : 0
 !0.length : 11
@@ -35,6 +35,6 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 [exit 1]
 
 $ diva ocaml analyze --entry shifted,outside,neither narrowing.ml
-no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+no runtime error found, for all arguments of `shifted`, `outside`, `neither` that the types and the `requires` allow, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 

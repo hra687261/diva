@@ -15,8 +15,8 @@ $ diva rust opt mutual.rs
 [exit 0]
 
 $ diva rust hints mutual.rs
-type of n#2 : [-9223372036854775808, 9223372036854775807]
-type of n#5 : [-9223372036854775808, 9223372036854775807]
+type of n#2 : int64
+type of n#5 : int64
 n#2 : [0, 2] ∪ 4
 $ping#0 : [0, 1]
 n#5 : [0, 3]

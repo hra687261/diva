@@ -15,13 +15,13 @@ $ diva rust opt arith.rs
 [exit 0]
 
 $ diva rust hints arith.rs
-type of x#0 : [-2147483648, 2147483647]
-type of lo#3 : [-9223372036854775808, 9223372036854775807]
-type of x#4 : [-9223372036854775808, 9223372036854775807]
-type of hi#5 : [-9223372036854775808, 9223372036854775807]
-type of a#16 : [-2147483648, 2147483647]
-type of b#18 : [0, 255]
-type of c#19 : [-2147483648, 2147483647]
+type of x#0 : int32
+type of lo#3 : int64
+type of x#4 : int64
+type of hi#5 : int64
+type of a#16 : int32
+type of b#18 : uint8
+type of c#19 : int32
 x#0 : -13
 lo#3 : 1
 x#4 : 5

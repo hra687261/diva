@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `abs`. -/
 def abs₂_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903)
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((isSInt 63) x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) (result : Int), arg0 = .int x₀ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (result : Int), arg0 = .int x₀ ∧ res = .int result ∧ ((isSInt 63) result)
       | _, _, _, _ => False }
 
 /-- `let abs x = ...`, without a contract: it gets the empty contract. Its proof
@@ -40,12 +40,12 @@ theorem abs₂_body : abs₂_fn.BodyOk .none [abs₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((isSInt 63) result))
     [(⟨2, "abs"⟩, none)] [] [] true
     (.forall_ .int (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 0) (.sub (.lit 0) (.var ⟨0, "x"⟩)))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.lt (.var ⟨0, "x"⟩) (.lit 0)) (.eq (.tmp 1) (.tmp 0))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.lit 0))) (.eq (.tmp 1) (.var ⟨0, "x"⟩)))) (.post .init [(.int (.tmp 1))]))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₀ (.intro result (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (∃ (result : Int), (Value.int t1) = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))))))
+  kernel_show ((∀ t0 : Int, ((x₀ < (0 : Int)) → (t0 = ((0 : Int) - x₀))) → (((x₀ < (0 : Int)) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (∀ t1 : Int, (((x₀ < (0 : Int)) → (t1 = t0)) ∧ ((¬ (x₀ < (0 : Int))) → (t1 = x₀))) → (∃ (result : Int), (Value.int t1) = .int result ∧ ((isSInt 63) result))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -57,10 +57,10 @@ theorem abs₂_correct : abs₂_fn.Meets :=
 /-- The contract of `dist`. -/
 def dist₆_spec : FunSpec := {
     pre := fun
-      | [arg0, arg1], _ => ∃ (a₃ : Int) (b₄ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ ((-4611686018427387904) ≤ a₃) ∧ (a₃ ≤ 4611686018427387903) ∧ ((-4611686018427387904) ≤ b₄) ∧ (b₄ ≤ 4611686018427387903) ∧ (((0 - 1000) ≤ a₃) ∧ ((a₃ ≤ 1000) ∧ (((0 - 1000) ≤ b₄) ∧ (b₄ ≤ 1000))))
+      | [arg0, arg1], _ => ∃ (a₃ : Int) (b₄ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ ((isSInt 63) a₃) ∧ ((isSInt 63) b₄) ∧ (((0 - 1000) ≤ a₃) ∧ ((a₃ ≤ 1000) ∧ (((0 - 1000) ≤ b₄) ∧ (b₄ ≤ 1000))))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₃ : Int) (b₄ : Int) (r₇ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ res = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃))))
+      | [arg0, arg1], _, res, _ => ∃ (a₃ : Int) (b₄ : Int) (r₇ : Int), arg0 = .int a₃ ∧ arg1 = .int b₄ ∧ res = .int r₇ ∧ ((isSInt 63) r₇) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃))))
       | _, _, _, _ => False }
 
 /-- `let dist a b = ...`, with its contract. -/
@@ -87,12 +87,12 @@ theorem dist₆_body : dist₆_fn.BodyOk .none [dist₆_fn, abs₂_fn] := by
   intro va0 va1 μ ⟨a₃, b₄, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [(⟨3, "a"⟩, .int), (⟨4, "b"⟩, .int)] []
-    (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))
+    (fun (r₇_v : Value) (μ' : Store) => ∃ (r₇ : Int), r₇_v = .int r₇ ∧ ((isSInt 63) r₇) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))
     [(⟨6, "dist"⟩, none), (⟨2, "abs"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.sub (.var ⟨3, "a"⟩) (.var ⟨4, "b"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.and (.pre ⟨2, "abs"⟩ [(.int (.tmp 0))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "abs"⟩ [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, abs₂_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₇, hres, h⟩ => .intro a₃ (.intro b₄ (.intro r₇ (⟨rfl, rfl, hres, h⟩))))
-  kernel_show ((∀ t0 : Int, (t0 = (a₃ - b₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (r₇ : Int), (Value.int t1) = .int r₇ ∧ ((-4611686018427387904) ≤ r₇) ∧ (r₇ ≤ 4611686018427387903) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))))))))
+  kernel_show ((∀ t0 : Int, (t0 = (a₃ - b₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ ((abs₂_spec.pre [(Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (abs₂_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (r₇ : Int), (Value.int t1) = .int r₇ ∧ ((isSInt 63) r₇) ∧ ((r₇ ≥ 0) ∧ ((r₇ = (a₃ - b₄)) ∨ (r₇ = (b₄ - a₃)))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, abs₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `inc`. -/
 def inc₂_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((-4611686018427387904) ≤ x₀) ∧ (x₀ ≤ 4611686018427387903) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
+      | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ ((isSInt 63) x₀) ∧ ((0 ≤ x₀) ∧ (x₀ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))
+      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₃ : Int), arg0 = .int x₀ ∧ res = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ = (x₀ + 1))
       | _, _, _, _ => False }
 
 /-- `let inc x = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem inc₂_body : inc₂_fn.BodyOk .none [inc₂_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1)))
+    (fun (r₃_v : Value) (μ' : Store) => ∃ (r₃ : Int), r₃_v = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ = (x₀ + 1)))
     [(⟨2, "inc"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₃, hres, h⟩ => .intro x₀ (.intro r₃ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((-4611686018427387904) ≤ r₃) ∧ (r₃ ≤ 4611686018427387903) ∧ (r₃ = (x₀ + 1))))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₃ : Int), (Value.int t0) = .int r₃ ∧ ((isSInt 63) r₃) ∧ (r₃ = (x₀ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -56,10 +56,10 @@ theorem inc₂_correct : inc₂_fn.Meets :=
 /-- The contract of `double`. -/
 def double₆_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₄ : Int), arg0 = .int x₄ ∧ ((-4611686018427387904) ≤ x₄) ∧ (x₄ ≤ 4611686018427387903)
+      | [arg0], _ => ∃ (x₄ : Int), arg0 = .int x₄ ∧ ((isSInt 63) x₄)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₄ : Int) (result : Int), arg0 = .int x₄ ∧ res = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)
+      | [arg0], _, res, _ => ∃ (x₄ : Int) (result : Int), arg0 = .int x₄ ∧ res = .int result ∧ ((isSInt 63) result)
       | _, _, _, _ => False }
 
 /-- `let double x = ...`, without a contract: it gets the empty contract. Its proof
@@ -86,12 +86,12 @@ theorem double₆_body : double₆_fn.BodyOk .none [double₆_fn, inc₂_fn] := 
   intro va μ ⟨x₄, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨4, "x"⟩, .int)] []
-    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903))
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((isSInt 63) result))
     [(⟨6, "double"⟩, none), (⟨2, "inc"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨4, "x"⟩) (.var ⟨4, "x"⟩))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₄ (.intro result (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₄ + x₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((-4611686018427387904) ≤ result) ∧ (result ≤ 4611686018427387903)))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₄ + x₄)) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((isSInt 63) result)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -103,10 +103,10 @@ theorem double₆_correct : double₆_fn.Meets :=
 /-- The contract of `quad`. -/
 def quad₈_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ ((-4611686018427387904) ≤ x₇) ∧ (x₇ ≤ 4611686018427387903) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))
+      | [arg0], _ => ∃ (x₇ : Int), arg0 = .int x₇ ∧ ((isSInt 63) x₇) ∧ ((0 ≤ x₇) ∧ (x₇ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4)
+      | [arg0], _, res, _ => ∃ (x₇ : Int) (r₉ : Int), arg0 = .int x₇ ∧ res = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ ≥ 4)
       | _, _, _, _ => False }
 
 /-- `let quad x = ...`, with its contract. -/
@@ -132,12 +132,12 @@ theorem quad₈_body : quad₈_fn.BodyOk .none [quad₈_fn, double₆_fn, inc₂
   intro va μ ⟨x₇, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨7, "x"⟩, .int)] []
-    (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))
+    (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ ≥ 4))
     [(⟨8, "quad"⟩, none), (⟨6, "double"⟩, some ⟨1, [], .int⟩), (⟨2, "inc"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.and (.pre ⟨2, "inc"⟩ [(.int (.var ⟨7, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨2, "inc"⟩ [(.int (.var ⟨7, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨6, "double"⟩ [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨6, "double"⟩ [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.and (.pre ⟨6, "double"⟩ [(.int (.tmp 2))] (.tmp 3)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨6, "double"⟩ [(.int (.tmp 2))] (.tmp 3) (.int (.tmp 4)) (.tmp 5)) (.post (.tmp 5) [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, double₆_gives⟩, rfl, ⟨rfl, rfl, rfl, inc₂_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₉, hres, h⟩ => .intro x₇ (.intro r₉ (⟨rfl, hres, h⟩)))
-  kernel_show (((inc₂_spec.pre [(Value.int x₇)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inc₂_spec.post [(Value.int x₇)] (μ) (Value.int t0) (t1)) → ((double₆_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₆_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((double₆_spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (double₆_spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → (∃ (r₉ : Int), (Value.int t4) = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ ≥ 4))))))))))))
+  kernel_show (((inc₂_spec.pre [(Value.int x₇)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (inc₂_spec.post [(Value.int x₇)] (μ) (Value.int t0) (t1)) → ((double₆_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (double₆_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → ((double₆_spec.pre [(Value.int t2)] (t3)) ∧ (∀ t4 : Int, True → (∀ t5 : Store, (double₆_spec.post [(Value.int t2)] (t3) (Value.int t4) (t5)) → (∃ (r₉ : Int), (Value.int t4) = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ ≥ 4))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, double₆_spec, inc₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

@@ -15,11 +15,11 @@ $ diva go opt recursion.go
 [exit 0]
 
 $ diva go hints recursion.go
-type of n#1 : [-9223372036854775808, 9223372036854775807]
-type of n#6 : [0, 18446744073709551615]
-type of n#8 : [0, 18446744073709551615]
-type of r#10 : [-9223372036854775808, 9223372036854775807]
-type of r#14 : [-9223372036854775808, 9223372036854775807]
+type of n#1 : int64
+type of n#6 : uint64
+type of n#8 : uint64
+type of r#10 : int64
+type of r#14 : int64
 n#1 : [1, 5]
 $fact#0 : [1, 9223372036854775807]
 n#6 : [0, 8] ∪ 10

@@ -15,8 +15,8 @@ type of _#0 : unit
 type of f#2 : function
 type of _#3 : unit
 type of g#5 : function
-type of a#6 : [-4611686018427387904, 4611686018427387903]
-type of b#7 : [-4611686018427387904, 4611686018427387903]
+type of a#6 : int63
+type of b#7 : int63
 type of sub#9 : function
 _#0 : ()
 _#3 : ()

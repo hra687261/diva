@@ -15,7 +15,7 @@ $ diva go opt old_param.go
 [exit 0]
 
 $ diva go hints old_param.go
-type of x#0 : [-2147483648, 2147483647]
+type of x#0 : int32
 x#0 : 3
 [exit 0]
 

@@ -15,20 +15,20 @@ $ diva go opt bits.go
 [exit 0]
 
 $ diva go hints bits.go
-type of x#0 : [-2147483648, 2147483647]
-type of k#1 : [-2147483648, 2147483647]
-type of a#2 : [-2147483648, 2147483647]
-type of b#3 : [-2147483648, 2147483647]
-type of c#5 : [-2147483648, 2147483647]
-type of d#6 : [-2147483648, 2147483647]
-type of e#7 : [-2147483648, 2147483647]
-type of g#10 : [-2147483648, 2147483647]
-type of k#20 : [0, 18446744073709551615]
-type of big#21 : [-2147483648, 2147483647]
-type of u#22 : [0, 65535]
-type of u#23 : [0, 65535]
-type of u#24 : [0, 65535]
-type of u#25 : [0, 65535]
+type of x#0 : int32
+type of k#1 : int32
+type of a#2 : int32
+type of b#3 : int32
+type of c#5 : int32
+type of d#6 : int32
+type of e#7 : int32
+type of g#10 : int32
+type of k#20 : uint64
+type of big#21 : int32
+type of u#22 : uint16
+type of u#23 : uint16
+type of u#24 : uint16
+type of u#25 : uint16
 x#0 : 1000
 k#1 : 3
 [exit 0]
@@ -49,6 +49,6 @@ prove.lean:51:2: error: `vc` doesn't support a construct of this code yet
 [exit 1]
 
 $ diva go analyze --entry f bits.go
-no runtime error is possible
+no runtime error is possible, for all arguments of `f` that the types and the `requires` allow
 [exit 0]
 

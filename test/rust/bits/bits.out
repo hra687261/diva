@@ -15,20 +15,20 @@ $ diva rust opt bits.rs
 [exit 0]
 
 $ diva rust hints bits.rs
-type of x#0 : [-2147483648, 2147483647]
-type of k#1 : [0, 4294967295]
-type of a#2 : [-2147483648, 2147483647]
-type of b#5 : [-2147483648, 2147483647]
-type of c#9 : [-2147483648, 2147483647]
-type of d#10 : [-2147483648, 2147483647]
-type of e#12 : [-2147483648, 2147483647]
-type of g#16 : [-2147483648, 2147483647]
-type of k#31 : [0, 4294967295]
-type of u#36 : [0, 4294967295]
-type of k#37 : [0, 4294967295]
-type of r#44 : [0, 4294967295]
-type of r#45 : [0, 4294967295]
-type of r#46 : [0, 4294967295]
+type of x#0 : int32
+type of k#1 : uint32
+type of a#2 : int32
+type of b#5 : int32
+type of c#9 : int32
+type of d#10 : int32
+type of e#12 : int32
+type of g#16 : int32
+type of k#31 : uint32
+type of u#36 : uint32
+type of k#37 : uint32
+type of r#44 : uint32
+type of r#45 : uint32
+type of r#46 : uint32
 x#0 : 1000
 k#1 : 3
 k#31 : 4

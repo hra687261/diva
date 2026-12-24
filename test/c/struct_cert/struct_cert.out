@@ -33,7 +33,7 @@ no function has a contract: write one in a `/*@ ... */` comment before the funct
 [exit 1]
 
 $ diva c analyze --entry getX struct_cert.c
-no runtime error is possible
+no runtime error is possible, for all arguments of `getX` that the types and the `requires` allow
 [exit 0]
 
 $ diva c analyze --entry nextX struct_cert.c

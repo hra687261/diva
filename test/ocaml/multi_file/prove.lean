@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `Lib.next`. -/
 def Lib.next₃_spec : FunSpec := {
     pre := fun
-      | [arg0], μ => ∃ (x₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁ ∧ ((-4611686018427387904) ≤ x₁) ∧ (x₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
+      | [arg0], μ => ∃ (x₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁ ∧ ((isSInt 63) x₁) ∧ ((0 ≤ x₁) ∧ (x₁ < 100))
       | _, _ => False
     post := fun
-      | [arg0], μ, res, μ' => ∃ (x₁ : Int) (r₄ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))
+      | [arg0], μ, res, μ' => ∃ (x₁ : Int) (r₄ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁ ∧ res = .int r₄ ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1))
       | _, _, _, _ => False }
 
 /-- `let Lib.next x = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem Lib.next₃_body : Lib.next₃_fn.BodyOk .none [Lib.next₃_fn] := by
   intro va μ ⟨x₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨1, "x"⟩, .int)] [(⟨0, "Lib.total"⟩, 0)]
-    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1)))
+    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1)))
     [(⟨3, "Lib.next"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨1, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₄, hres, w0, hc0, hf0, h⟩ => .intro x₁ (.intro r₄ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
-  kernel_show ((∀ t0 : Int, (t0 = (x₁ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₄ : Int), (Value.int t0) = .int r₄ ∧ ∃ («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ μ[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ (r₄ = (x₁ + 1))))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₁ + (1 : Int))) → ((((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int))) ∧ (∃ (r₄ : Int), (Value.int t0) = .int r₄ ∧ ∃ («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ μ[0]? = μ[0]? ∧ ((isSInt 63) r₄) ∧ (r₄ = (x₁ + 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -59,10 +59,10 @@ def Lib.add₁₀_val : Value := .clos [] ⟨5, "x"⟩ (.letin ⟨9, "_"⟩ (.as
 /-- The contract of `twice`. -/
 def twice₁₂_spec : FunSpec := {
     pre := fun
-      | [arg0], μ => ∃ (x₁₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁₁ ∧ ((-4611686018427387904) ≤ x₁₁) ∧ (x₁₁ ≤ 4611686018427387903) ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 50))
+      | [arg0], μ => ∃ (x₁₁ : Int) («Lib.total₀» : Int), μ[0]? = some [.int «Lib.total₀»] ∧ arg0 = .int x₁₁ ∧ ((isSInt 63) x₁₁) ∧ ((0 ≤ x₁₁) ∧ (x₁₁ < 50))
       | _, _ => False
     post := fun
-      | [arg0], μ, res, μ' => ∃ (x₁₁ : Int) (r₁₃ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))
+      | [arg0], μ, res, μ' => ∃ (x₁₁ : Int) (r₁₃ : Int) («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ arg0 = .int x₁₁ ∧ res = .int r₁₃ ∧ ((isSInt 63) r₁₃) ∧ (r₁₃ = (x₁₁ + 2))
       | _, _, _, _ => False }
 
 /-- `let twice x = ...`, with its contract. -/
@@ -88,12 +88,12 @@ theorem twice₁₂_body : twice₁₂_fn.BodyOk .none [twice₁₂_fn, Lib.next
   intro va μ ⟨x₁₁, «Lib.total₀», hg0, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨11, "x"⟩, .int)] [(⟨0, "Lib.total"⟩, 0)]
-    (fun (r₁₃_v : Value) (μ' : Store) => ∃ (r₁₃ : Int), r₁₃_v = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2)))
+    (fun (r₁₃_v : Value) (μ' : Store) => ∃ (r₁₃ : Int), r₁₃_v = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), μ'[0]? = some [.int «Lib.total₀»] ∧ μ'[0]? = μ[0]? ∧ ((isSInt 63) r₁₃) ∧ (r₁₃ = (x₁₁ + 2)))
     [(⟨12, "twice"⟩, none), (⟨3, "Lib.next"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.and (.pre ⟨3, "Lib.next"⟩ [(.int (.var ⟨11, "x"⟩))] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨3, "Lib.next"⟩ [(.int (.var ⟨11, "x"⟩))] .init (.int (.tmp 0)) (.tmp 1)) (.and (.pre ⟨3, "Lib.next"⟩ [(.int (.tmp 0))] (.tmp 1)) (.forall_ .int .tt (.forall_ .store (.postOf ⟨3, "Lib.next"⟩ [(.int (.tmp 0))] (.tmp 1) (.int (.tmp 2)) (.tmp 3)) (.post (.tmp 3) [(.int (.tmp 2))])))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, ⟨rfl, rfl, rfl, Lib.next₃_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₁₃, hres, w0, hc0, hf0, h⟩ => .intro x₁₁ (.intro r₁₃ (.intro w0 (⟨hc0, hf0, rfl, hres, h⟩))))
-  kernel_show (((Lib.next₃_spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.next₃_spec.post [(Value.int x₁₁)] (μ) (Value.int t0) (t1)) → ((Lib.next₃_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Lib.next₃_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₁₃ : Int), (Value.int t2) = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((-4611686018427387904) ≤ r₁₃) ∧ (r₁₃ ≤ 4611686018427387903) ∧ (r₁₃ = (x₁₁ + 2))))))))))
+  kernel_show (((Lib.next₃_spec.pre [(Value.int x₁₁)] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (Lib.next₃_spec.post [(Value.int x₁₁)] (μ) (Value.int t0) (t1)) → ((Lib.next₃_spec.pre [(Value.int t0)] (t1)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (Lib.next₃_spec.post [(Value.int t0)] (t1) (Value.int t2) (t3)) → (∃ (r₁₃ : Int), (Value.int t2) = .int r₁₃ ∧ ∃ («Lib.total₀» : Int), t3[0]? = some [.int «Lib.total₀»] ∧ t3[0]? = μ[0]? ∧ ((isSInt 63) r₁₃) ∧ (r₁₃ = (x₁₁ + 2))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Lib.next₃_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

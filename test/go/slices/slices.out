@@ -60,14 +60,14 @@ $ diva go opt slices.go
 
 $ diva go hints slices.go
 type of s#0 : any
-type of n#1 : [-9223372036854775808, 9223372036854775807]
-type of i#2 : [-9223372036854775808, 9223372036854775807]
+type of n#1 : int64
+type of i#2 : int64
 type of s#21 : any
-type of i#23 : [-9223372036854775808, 9223372036854775807]
+type of i#23 : int64
 type of s#25 : any
-type of t#26 : [-9223372036854775808, 9223372036854775807]
-type of v#35 : [-9223372036854775808, 9223372036854775807]
-type of t#37 : [-9223372036854775808, 9223372036854775807]
+type of t#26 : int64
+type of v#35 : int64
+type of t#37 : int64
 type of a#45 : any
 type of s#50 : any
 type of t#68 : any

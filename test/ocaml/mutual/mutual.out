@@ -22,10 +22,10 @@ $ diva ocaml opt mutual.ml
 [exit 0]
 
 $ diva ocaml hints mutual.ml
-type of n#2 : [-4611686018427387904, 4611686018427387903]
-type of n#5 : [-4611686018427387904, 4611686018427387903]
-type of n#10 : [-4611686018427387904, 4611686018427387903]
-type of n#13 : [-4611686018427387904, 4611686018427387903]
+type of n#2 : int63
+type of n#5 : int63
+type of n#10 : int63
+type of n#13 : int63
 n#2 : [0, 8] ∪ 10
 $even#0 : bool
 n#5 : [0, 9]
@@ -47,10 +47,10 @@ prove.lean:114:2: error: `vc` doesn't support a construct of this code yet
 [exit 1]
 
 $ diva ocaml hints mutual.ml
-type of n#2 : [-4611686018427387904, 4611686018427387903]
-type of n#5 : [-4611686018427387904, 4611686018427387903]
-type of n#10 : [-4611686018427387904, 4611686018427387903]
-type of n#13 : [-4611686018427387904, 4611686018427387903]
+type of n#2 : int63
+type of n#5 : int63
+type of n#10 : int63
+type of n#13 : int63
 n#2 : [0, 8] ∪ 10
 $even#0 : bool
 n#5 : [0, 9]

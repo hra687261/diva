@@ -23,16 +23,16 @@ $ diva ocaml opt arrays.ml
 
 $ diva ocaml hints arrays.ml
 type of a#3 : any
-type of b#9 : [-4611686018427387904, 4611686018427387903]
+type of b#9 : int63
 type of t#10 : any
-type of s#11 : [-4611686018427387904, 4611686018427387903] ref
+type of s#11 : int63 ref
 type of sum#22 : function
 type of t#23 : any
 type of fill#25 : function
 type of t#26 : any
-type of d#33 : [-4611686018427387904, 4611686018427387903]
+type of d#33 : int63
 type of empty#34 : any
-type of c#35 : [-4611686018427387904, 4611686018427387903]
+type of c#35 : int63
 !0 : 2 ∪ 4 ∪ 8
 !0.length : 3
 t#10 : array !0

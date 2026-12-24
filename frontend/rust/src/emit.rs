@@ -148,26 +148,13 @@ fn char_range() -> Sexp {
     list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
 }
 
-/// The type `t`, for `prove`: an integer type is a machine type, a struct or a tuple is the
-/// record of the types of its parts, and an enum is the variant type of its variants.
-fn machine_type(file: &File, t: &Ty) -> Sexp {
+/// The type `t`, for type hints and `prove`: an integer type is a machine type, a struct or
+/// a tuple is the record of the types of its parts, and an enum is the variant type of its
+/// variants.
+fn type_sexp(file: &File, t: &Ty) -> Sexp {
     match t {
         Ty::Int(t) if t.signed => list("machine", [Sexp::atom(t.bits)]),
         Ty::Int(t) => list("machine", [Sexp::atom(t.bits), Sexp::atom("unsigned")]),
-        Ty::Bool => Sexp::atom("bool"),
-        Ty::Char => char_range(),
-        Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| machine_type(file, t))),
-        Ty::Tuple(ts) => list("record", ts.iter().map(|t| machine_type(file, t))),
-        Ty::Enum(e, args) => variant_type(file, *e, args, machine_type),
-        Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
-    }
-}
-
-/// The type `t` of a local, for its type hint (a struct or a tuple is the record of its
-/// parts).
-fn type_sexp(file: &File, t: &Ty) -> Sexp {
-    match t {
-        Ty::Int(t) => list("range", [Sexp::atom(t.min()), Sexp::atom(t.max())]),
         Ty::Bool => Sexp::atom("bool"),
         Ty::Char => char_range(),
         Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| type_sexp(file, &t))),
@@ -1004,14 +991,14 @@ impl<'a> Emit<'a> {
             let params: Vec<Sexp> = if f.params == 0 {
                 vec![Sexp::atom("unit")]
             } else {
-                f.locals[..f.params].iter().map(|p| machine_type(self.file, &p.ty)).collect()
+                f.locals[..f.params].iter().map(|p| type_sexp(self.file, &p.ty)).collect()
             };
             fields.push(list("params", params));
-            fields.push(list("result", [machine_type(self.file, &f.result)]));
+            fields.push(list("result", [type_sexp(self.file, &f.result)]));
         }
         fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));
         let loops = self.loops.iter().map(|(ln, tys)| {
-            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| machine_type(self.file, &*t))).collect())
+            Sexp::List(std::iter::once(Sexp::str(ln)).chain(tys.iter().map(|t| type_sexp(self.file, &*t))).collect())
         });
         fields.push(list("loops", loops));
         let invariants = self.invariants.iter().map(|(ln, ts)| {

@@ -10,10 +10,10 @@ open Diva
 /-- The contract of `sum`. -/
 def sum₀_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (n₁ : Int), arg0 = .int n₁ ∧ ((-4611686018427387904) ≤ n₁) ∧ (n₁ ≤ 4611686018427387903) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 1000))
+      | [arg0], _ => ∃ (n₁ : Int), arg0 = .int n₁ ∧ ((isSInt 63) n₁) ∧ ((0 ≤ n₁) ∧ (n₁ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₁ : Int) (r₄ : Int), arg0 = .int n₁ ∧ res = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁)))
+      | [arg0], _, res, _ => ∃ (n₁ : Int) (r₄ : Int), arg0 = .int n₁ ∧ res = .int r₄ ∧ ((isSInt 63) r₄) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁)))
       | _, _, _, _ => False }
 
 /-- `let rec sum n = ...`, with its contract. -/
@@ -39,12 +39,12 @@ theorem sum₀_body : sum₀_fn.BodyOk .none [sum₀_fn] := by
   intro va μ ⟨n₁, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨1, "n"⟩, .int)] []
-    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁))))
+    (fun (r₄_v : Value) (μ' : Store) => ∃ (r₄ : Int), r₄_v = .int r₄ ∧ ((isSInt 63) r₄) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁))))
     [(⟨0, "sum"⟩, some ⟨1, [], .int⟩)] [] [] true
     (.forall_ .int (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 0) (.sub (.var ⟨1, "n"⟩) (.lit 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 0)) (.le (.tmp 0) (.lit 4611686018427387903)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.pre ⟨0, "sum"⟩ [(.int (.tmp 0))] .init)) (.forall_ .int .tt (.forall_ .store (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.postOf ⟨0, "sum"⟩ [(.int (.tmp 0))] .init (.int (.tmp 1)) (.tmp 2))) (.forall_ .int (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 3) (.add (.var ⟨1, "n"⟩) (.tmp 1)))) (.and (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.and (.le (.lit (-4611686018427387904)) (.tmp 3)) (.le (.tmp 3) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.eq (.tmp 4) (.lit 0))) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.eq (.tmp 4) (.tmp 3)))) (.forall_ .store (.and (.imp (.le (.var ⟨1, "n"⟩) (.lit 0)) (.seq (.tmp 5) .init)) (.imp (.not (.le (.var ⟨1, "n"⟩) (.lit 0))) (.seq (.tmp 5) (.tmp 2)))) (.post (.tmp 5) [(.int (.tmp 4))]))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, sum₀_gives⟩, trivial⟩) trivial
     (fun _ _ ⟨r₄, hres, h⟩ => .intro n₁ (.intro r₄ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t0 = (n₁ - (1 : Int)))) → (((¬ (n₁ ≤ (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₁ ≤ (0 : Int))) → (sum₀_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₁ ≤ (0 : Int))) → (sum₀_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t3 = (n₁ + t1))) → (((¬ (n₁ ≤ (0 : Int))) → (((-4611686018427387904 : Int) ≤ t3) ∧ (t3 ≤ (4611686018427387903 : Int)))) ∧ (∀ t4 : Int, (((n₁ ≤ (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₁ ≤ (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t5 = t2))) → (∃ (r₄ : Int), (Value.int t4) = .int r₄ ∧ ((-4611686018427387904) ≤ r₄) ∧ (r₄ ≤ 4611686018427387903) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁))))))))))))))
+  kernel_show ((∀ t0 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t0 = (n₁ - (1 : Int)))) → (((¬ (n₁ ≤ (0 : Int))) → (((-4611686018427387904 : Int) ≤ t0) ∧ (t0 ≤ (4611686018427387903 : Int)))) ∧ (((¬ (n₁ ≤ (0 : Int))) → (sum₀_spec.pre [(Value.int t0)] (μ))) ∧ (∀ t1 : Int, True → (∀ t2 : Store, ((¬ (n₁ ≤ (0 : Int))) → (sum₀_spec.post [(Value.int t0)] (μ) (Value.int t1) (t2))) → (∀ t3 : Int, ((¬ (n₁ ≤ (0 : Int))) → (t3 = (n₁ + t1))) → (((¬ (n₁ ≤ (0 : Int))) → (((-4611686018427387904 : Int) ≤ t3) ∧ (t3 ≤ (4611686018427387903 : Int)))) ∧ (∀ t4 : Int, (((n₁ ≤ (0 : Int)) → (t4 = (0 : Int))) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t4 = t3))) → (∀ t5 : Store, (((n₁ ≤ (0 : Int)) → (t5 = μ)) ∧ ((¬ (n₁ ≤ (0 : Int))) → (t5 = t2))) → (∃ (r₄ : Int), (Value.int t4) = .int r₄ ∧ ((isSInt 63) r₄) ∧ ((0 ≤ r₄) ∧ (r₄ ≤ (1000 * n₁))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, sum₀_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -56,10 +56,10 @@ theorem sum₀_correct : sum₀_fn.Meets :=
 /-- The contract of `next32`. -/
 def next32₇_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ ((-2147483648) ≤ x₅) ∧ (x₅ ≤ 2147483647)
+      | [arg0], _ => ∃ (x₅ : Int), arg0 = .int x₅ ∧ (isSInt32 x₅)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₅ : Int) (result : Int), arg0 = .int x₅ ∧ res = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)
+      | [arg0], _, res, _ => ∃ (x₅ : Int) (result : Int), arg0 = .int x₅ ∧ res = .int result ∧ (isSInt32 result)
       | _, _, _, _ => False }
 
 /-- `let next32 x = ...`, without a contract: it gets the empty contract. Its proof
@@ -86,12 +86,12 @@ theorem next32₇_body : next32₇_fn.BodyOk .none [next32₇_fn, sum₀_fn] := 
   intro va μ ⟨x₅, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨5, "x"⟩, .int)] []
-    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647))
+    (fun (result_v : Value) (μ' : Store) => ∃ (result : Int), result_v = .int result ∧ (isSInt32 result))
     [(⟨7, "next32"⟩, none), (⟨0, "sum"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨5, "x"⟩) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨result, hres, h⟩ => .intro x₅ (.intro result (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₅ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ ((-2147483648) ≤ result) ∧ (result ≤ 2147483647)))))
+  kernel_show ((∀ t0 : Int, (t0 = (x₅ + (1 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∃ (result : Int), (Value.int t0) = .int result ∧ (isSInt32 result)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

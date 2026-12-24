@@ -62,7 +62,7 @@ def length₄_spec : FunSpec := {
       | [arg0], _ => ∃ (l₅ : Diva.Value), arg0 = l₅ ∧ l₅.isProperList = true ∧ ((Diva.Value.length l₅) ≤ 100)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (l₅ : Diva.Value) (r₉ : Int), arg0 = l₅ ∧ l₅.isProperList = true ∧ res = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅))
+      | [arg0], _, res, _ => ∃ (l₅ : Diva.Value) (r₉ : Int), arg0 = l₅ ∧ l₅.isProperList = true ∧ res = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ = (Diva.Value.length l₅))
       | _, _, _, _ => False }
 
 /-- `let rec length l = ...`, with its contract. -/
@@ -88,12 +88,12 @@ theorem length₄_body : length₄_fn.BodyOk .none [length₄_fn, both₂_fn] :=
   intro va μ ⟨l₅, hva, hl, hpre⟩
   subst va
   apply Vc.vc_body [(⟨5, "l"⟩, .val)] []
-    (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅)))
+    (fun (r₉_v : Value) (μ' : Store) => ∃ (r₉ : Int), r₉_v = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ = (Diva.Value.length l₅)))
     [(⟨4, "length"⟩, some ⟨1, [], .int⟩), (⟨2, "both"⟩, none)] [] [] true
     (.and (.isList (.var ⟨5, "l"⟩)) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.veq (.var ⟨5, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.pre ⟨4, "length"⟩ [(.tmp 1)] .init)) (.forall_ .int .tt (.forall_ .store (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.postOf ⟨4, "length"⟩ [(.tmp 1)] .init (.int (.tmp 2)) (.tmp 3))) (.forall_ .int (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 4) (.add (.lit 1) (.tmp 2)))) (.and (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 4)) (.le (.tmp 4) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.eq (.tmp 5) (.lit 0))) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.eq (.tmp 5) (.tmp 4)))) (.forall_ .store (.and (.imp (.veq (.var ⟨5, "l"⟩) .nil) (.seq (.tmp 6) .init)) (.imp (.not (.veq (.var ⟨5, "l"⟩) .nil)) (.seq (.tmp 6) (.tmp 3)))) (.post (.tmp 6) [(.int (.tmp 5))])))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, length₄_gives⟩, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₉, hres, h⟩ => .intro l₅ (.intro r₉ (⟨rfl, hl, hres, h⟩)))
-  kernel_show (((Value.isProperList l₅ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₅ = Value.nil)) → (l₅ = (Value.cons t0 t1))) → (((¬ (l₅ = Value.nil)) → (length₄_spec.pre [t1] (μ))) ∧ (∀ t2 : Int, True → (∀ t3 : Store, ((¬ (l₅ = Value.nil)) → (length₄_spec.post [t1] (μ) (Value.int t2) (t3))) → (∀ t4 : Int, ((¬ (l₅ = Value.nil)) → (t4 = ((1 : Int) + t2))) → (((¬ (l₅ = Value.nil)) → (((-4611686018427387904 : Int) ≤ t4) ∧ (t4 ≤ (4611686018427387903 : Int)))) ∧ (∀ t5 : Int, (((l₅ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₅ = Value.nil)) → (t5 = t4))) → (∀ t6 : Store, (((l₅ = Value.nil) → (t6 = μ)) ∧ ((¬ (l₅ = Value.nil)) → (t6 = t3))) → (∃ (r₉ : Int), (Value.int t5) = .int r₉ ∧ ((-4611686018427387904) ≤ r₉) ∧ (r₉ ≤ 4611686018427387903) ∧ (r₉ = (Diva.Value.length l₅))))))))))))))
+  kernel_show (((Value.isProperList l₅ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₅ = Value.nil)) → (l₅ = (Value.cons t0 t1))) → (((¬ (l₅ = Value.nil)) → (length₄_spec.pre [t1] (μ))) ∧ (∀ t2 : Int, True → (∀ t3 : Store, ((¬ (l₅ = Value.nil)) → (length₄_spec.post [t1] (μ) (Value.int t2) (t3))) → (∀ t4 : Int, ((¬ (l₅ = Value.nil)) → (t4 = ((1 : Int) + t2))) → (((¬ (l₅ = Value.nil)) → (((-4611686018427387904 : Int) ≤ t4) ∧ (t4 ≤ (4611686018427387903 : Int)))) ∧ (∀ t5 : Int, (((l₅ = Value.nil) → (t5 = (0 : Int))) ∧ ((¬ (l₅ = Value.nil)) → (t5 = t4))) → (∀ t6 : Store, (((l₅ = Value.nil) → (t6 = μ)) ∧ ((¬ (l₅ = Value.nil)) → (t6 = t3))) → (∃ (r₉ : Int), (Value.int t5) = .int r₉ ∧ ((isSInt 63) r₉) ∧ (r₉ = (Diva.Value.length l₅))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, length₄_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -154,7 +154,7 @@ def size₁₈_spec : FunSpec := {
       | [arg0], _ => ∃ (l₁₇ : Diva.Value), arg0 = l₁₇ ∧ (l₁₇.isProperList = true ∧ l₁₇.allInts = true) ∧ ((Diva.Value.length l₁₇) ≤ 100)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (l₁₇ : Diva.Value) (r₁₉ : Int), arg0 = l₁₇ ∧ (l₁₇.isProperList = true ∧ l₁₇.allInts = true) ∧ res = .int r₁₉ ∧ ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇))
+      | [arg0], _, res, _ => ∃ (l₁₇ : Diva.Value) (r₁₉ : Int), arg0 = l₁₇ ∧ (l₁₇.isProperList = true ∧ l₁₇.allInts = true) ∧ res = .int r₁₉ ∧ ((isSInt 63) r₁₉) ∧ (r₁₉ = (Diva.Value.length l₁₇))
       | _, _, _, _ => False }
 
 /-- `let size l = ...`, with its contract. -/
@@ -180,12 +180,12 @@ theorem size₁₈_body : size₁₈_fn.BodyOk .none [size₁₈_fn, has_two₁�
   intro va μ ⟨l₁₇, hva, hl, hpre⟩
   subst va
   apply Vc.vc_body [(⟨17, "l"⟩, .val)] []
-    (fun (r₁₉_v : Value) (μ' : Store) => ∃ (r₁₉ : Int), r₁₉_v = .int r₁₉ ∧ ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇)))
+    (fun (r₁₉_v : Value) (μ' : Store) => ∃ (r₁₉ : Int), r₁₉_v = .int r₁₉ ∧ ((isSInt 63) r₁₉) ∧ (r₁₉ = (Diva.Value.length l₁₇)))
     [(⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, some ⟨1, [], .int⟩), (⟨2, "both"⟩, none)] [] [] true
     (.and (.pre ⟨4, "length"⟩ [(.var ⟨17, "l"⟩)] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨4, "length"⟩ [(.var ⟨17, "l"⟩)] .init (.int (.tmp 0)) (.tmp 1)) (.post (.tmp 1) [(.int (.tmp 0))]))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, ⟨rfl, rfl, rfl, length₄_gives⟩, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₁₉, hres, h⟩ => .intro l₁₇ (.intro r₁₉ (⟨rfl, hl, hres, h⟩)))
-  kernel_show (((length₄_spec.pre [l₁₇] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (length₄_spec.post [l₁₇] (μ) (Value.int t0) (t1)) → (∃ (r₁₉ : Int), (Value.int t0) = .int r₁₉ ∧ ((-4611686018427387904) ≤ r₁₉) ∧ (r₁₉ ≤ 4611686018427387903) ∧ (r₁₉ = (Diva.Value.length l₁₇)))))))
+  kernel_show (((length₄_spec.pre [l₁₇] (μ)) ∧ (∀ t0 : Int, True → (∀ t1 : Store, (length₄_spec.post [l₁₇] (μ) (Value.int t0) (t1)) → (∃ (r₁₉ : Int), (Value.int t0) = .int r₁₉ ∧ ((isSInt 63) r₁₉) ∧ (r₁₉ = (Diva.Value.length l₁₇)))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, length₄_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -200,7 +200,7 @@ def count_pos₂₀_spec : FunSpec := {
       | [arg0], _ => ∃ (l₂₁ : Diva.Value), arg0 = l₂₁ ∧ (l₂₁.isProperList = true ∧ l₂₁.allInts = true) ∧ ((Diva.Value.length l₂₁) ≤ 100)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (l₂₁ : Diva.Value) (r₂₇ : Int), arg0 = l₂₁ ∧ (l₂₁.isProperList = true ∧ l₂₁.allInts = true) ∧ res = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁)))
+      | [arg0], _, res, _ => ∃ (l₂₁ : Diva.Value) (r₂₇ : Int), arg0 = l₂₁ ∧ (l₂₁.isProperList = true ∧ l₂₁.allInts = true) ∧ res = .int r₂₇ ∧ ((isSInt 63) r₂₇) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁)))
       | _, _, _, _ => False }
 
 /-- `let rec count_pos l = ...`, with its contract. -/
@@ -226,12 +226,12 @@ theorem count_pos₂₀_body : count_pos₂₀_fn.BodyOk .none [count_pos₂₀_
   intro va μ ⟨l₂₁, hva, hl, hpre⟩
   subst va
   apply Vc.vc_body [(⟨21, "l"⟩, .val)] []
-    (fun (r₂₇_v : Value) (μ' : Store) => ∃ (r₂₇ : Int), r₂₇_v = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))
+    (fun (r₂₇_v : Value) (μ' : Store) => ∃ (r₂₇ : Int), r₂₇_v = .int r₂₇ ∧ ((isSInt 63) r₂₇) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))
     [(⟨20, "count_pos"⟩, some ⟨1, [], .int⟩), (⟨18, "size"⟩, none), (⟨15, "has_two"⟩, none), (⟨4, "length"⟩, none), (⟨2, "both"⟩, none)] [] [] true
     (.and (.isList (.var ⟨21, "l"⟩)) (.forall_ .val .tt (.forall_ .val (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.var ⟨21, "l"⟩) (.cons (.tmp 0) (.tmp 1)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.pre ⟨20, "count_pos"⟩ [(.tmp 1)] .init)) (.forall_ .int .tt (.forall_ .store (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.postOf ⟨20, "count_pos"⟩ [(.tmp 1)] .init (.int (.tmp 2)) (.tmp 3))) (.forall_ .int (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 4) (.tmp 2))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.isInt (.tmp 0))) (.forall_ .int (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.veq (.tmp 0) (.int (.tmp 5)))) (.forall_ .int (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.imp (.lt (.lit 0) (.tmp 5)) (.eq (.tmp 6) (.lit 1))) (.imp (.not (.lt (.lit 0) (.tmp 5))) (.eq (.tmp 6) (.lit 0))))) (.forall_ .int (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 7) (.tmp 6))) (.forall_ .int (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 8) (.add (.tmp 7) (.tmp 4)))) (.and (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.and (.le (.lit (-4611686018427387904)) (.tmp 8)) (.le (.tmp 8) (.lit 4611686018427387903)))) (.forall_ .int (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.eq (.tmp 9) (.lit 0))) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.eq (.tmp 9) (.tmp 8)))) (.forall_ .store (.and (.imp (.veq (.var ⟨21, "l"⟩) .nil) (.seq (.tmp 10) .init)) (.imp (.not (.veq (.var ⟨21, "l"⟩) .nil)) (.seq (.tmp 10) (.tmp 3)))) (.post (.tmp 10) [(.int (.tmp 9))]))))))))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, count_pos₂₀_gives⟩, rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
     (fun _ _ ⟨r₂₇, hres, h⟩ => .intro l₂₁ (.intro r₂₇ (⟨rfl, hl, hres, h⟩)))
-  kernel_show (((Value.isProperList l₂₁ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₂₁ = Value.nil)) → (l₂₁ = (Value.cons t0 t1))) → (((¬ (l₂₁ = Value.nil)) → (count_pos₂₀_spec.pre [t1] (μ))) ∧ (∀ t2 : Int, True → (∀ t3 : Store, ((¬ (l₂₁ = Value.nil)) → (count_pos₂₀_spec.post [t1] (μ) (Value.int t2) (t3))) → (∀ t4 : Int, ((¬ (l₂₁ = Value.nil)) → (t4 = t2)) → (((¬ (l₂₁ = Value.nil)) → (Value.isInt t0 = true)) ∧ (∀ t5 : Int, ((¬ (l₂₁ = Value.nil)) → (t0 = (Value.int t5))) → (∀ t6 : Int, ((¬ (l₂₁ = Value.nil)) → ((((0 : Int) < t5) → (t6 = (1 : Int))) ∧ ((¬ ((0 : Int) < t5)) → (t6 = (0 : Int))))) → (∀ t7 : Int, ((¬ (l₂₁ = Value.nil)) → (t7 = t6)) → (∀ t8 : Int, ((¬ (l₂₁ = Value.nil)) → (t8 = (t7 + t4))) → (((¬ (l₂₁ = Value.nil)) → (((-4611686018427387904 : Int) ≤ t8) ∧ (t8 ≤ (4611686018427387903 : Int)))) ∧ (∀ t9 : Int, (((l₂₁ = Value.nil) → (t9 = (0 : Int))) ∧ ((¬ (l₂₁ = Value.nil)) → (t9 = t8))) → (∀ t10 : Store, (((l₂₁ = Value.nil) → (t10 = μ)) ∧ ((¬ (l₂₁ = Value.nil)) → (t10 = t3))) → (∃ (r₂₇ : Int), (Value.int t9) = .int r₂₇ ∧ ((-4611686018427387904) ≤ r₂₇) ∧ (r₂₇ ≤ 4611686018427387903) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))))))))))))))))))
+  kernel_show (((Value.isProperList l₂₁ = true) ∧ (∀ t0 : Value, True → (∀ t1 : Value, ((¬ (l₂₁ = Value.nil)) → (l₂₁ = (Value.cons t0 t1))) → (((¬ (l₂₁ = Value.nil)) → (count_pos₂₀_spec.pre [t1] (μ))) ∧ (∀ t2 : Int, True → (∀ t3 : Store, ((¬ (l₂₁ = Value.nil)) → (count_pos₂₀_spec.post [t1] (μ) (Value.int t2) (t3))) → (∀ t4 : Int, ((¬ (l₂₁ = Value.nil)) → (t4 = t2)) → (((¬ (l₂₁ = Value.nil)) → (Value.isInt t0 = true)) ∧ (∀ t5 : Int, ((¬ (l₂₁ = Value.nil)) → (t0 = (Value.int t5))) → (∀ t6 : Int, ((¬ (l₂₁ = Value.nil)) → ((((0 : Int) < t5) → (t6 = (1 : Int))) ∧ ((¬ ((0 : Int) < t5)) → (t6 = (0 : Int))))) → (∀ t7 : Int, ((¬ (l₂₁ = Value.nil)) → (t7 = t6)) → (∀ t8 : Int, ((¬ (l₂₁ = Value.nil)) → (t8 = (t7 + t4))) → (((¬ (l₂₁ = Value.nil)) → (((-4611686018427387904 : Int) ≤ t8) ∧ (t8 ≤ (4611686018427387903 : Int)))) ∧ (∀ t9 : Int, (((l₂₁ = Value.nil) → (t9 = (0 : Int))) ∧ ((¬ (l₂₁ = Value.nil)) → (t9 = t8))) → (∀ t10 : Store, (((l₂₁ = Value.nil) → (t10 = μ)) ∧ ((¬ (l₂₁ = Value.nil)) → (t10 = t3))) → (∃ (r₂₇ : Int), (Value.int t9) = .int r₂₇ ∧ ((isSInt 63) r₂₇) ∧ ((0 ≤ r₂₇) ∧ (r₂₇ ≤ (Diva.Value.length l₂₁))))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, count_pos₂₀_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

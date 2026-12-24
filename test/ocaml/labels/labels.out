@@ -46,23 +46,23 @@ $ diva ocaml opt labels.ml
 [exit 0]
 
 $ diva ocaml hints labels.ml
-type of width#0 : [-4611686018427387904, 4611686018427387903]
-type of height#1 : [-4611686018427387904, 4611686018427387903]
+type of width#0 : int63
+type of height#1 : int63
 type of area#3 : function
 type of %t1#5 : None | Some
-type of from#8 : [-4611686018427387904, 4611686018427387903]
-type of n#9 : [-4611686018427387904, 4611686018427387903]
+type of from#8 : int63
+type of n#9 : int63
 type of scale#14 : None | Some
-type of x#15 : [-4611686018427387904, 4611686018427387903]
+type of x#15 : int63
 type of scaled#18 : function
-type of a#19 : [-4611686018427387904, 4611686018427387903]
-type of b#20 : [-4611686018427387904, 4611686018427387903]
-type of x#21 : [-4611686018427387904, 4611686018427387903]
-type of y#22 : [-4611686018427387904, 4611686018427387903]
-type of x#25 : [-4611686018427387904, 4611686018427387903]
-type of y#26 : [-4611686018427387904, 4611686018427387903]
+type of a#19 : int63
+type of b#20 : int63
+type of x#21 : int63
+type of y#22 : int63
+type of x#25 : int63
+type of y#26 : int63
 type of swap#28 : function
-type of r#35 : [-4611686018427387904, 4611686018427387903]
+type of r#35 : int63
 type of tall#39 : function
 width#0 : ⊥
 width#0 : 2

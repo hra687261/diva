@@ -17,9 +17,9 @@ $ diva rust opt overflow.rs
 [exit 0]
 
 $ diva rust hints overflow.rs
-type of a#0 : [0, 255]
-type of b#1 : [0, 255]
-type of x#4 : [0, 255]
+type of a#0 : uint8
+type of b#1 : uint8
+type of x#4 : uint8
 a#0 : 200
 b#1 : 100
 [exit 0]

@@ -11,10 +11,10 @@ $ diva ocaml opt dune
 [exit 0]
 
 $ diva ocaml hints dune
-type of Base.Consts.one#0 : [-4611686018427387904, 4611686018427387903]
-type of x#1 : [-4611686018427387904, 4611686018427387903]
+type of Base.Consts.one#0 : int63
+type of x#1 : int63
 type of Mylib.Util.next#3 : function
-type of x#5 : [-4611686018427387904, 4611686018427387903]
+type of x#5 : int63
 type of Mylib.Calc.twice#6 : function
 x#1 : 3
 x#1 : 4

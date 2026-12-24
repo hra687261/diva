@@ -12,15 +12,15 @@ $ diva ocaml opt entry_relations.ml
 
 $ diva ocaml hints entry_relations.ml
 type of a#0 : any
-type of n#1 : [-4611686018427387904, 4611686018427387903]
+type of n#1 : int63
 type of b#2 : any
-type of i#4 : [-4611686018427387904, 4611686018427387903]
-type of j#5 : [-4611686018427387904, 4611686018427387903]
+type of i#4 : int63
+type of j#5 : int63
 type of copy#10 : function
-type of n#11 : [-4611686018427387904, 4611686018427387903]
+type of n#11 : int63
 type of b#12 : any
-type of i#14 : [-4611686018427387904, 4611686018427387903]
-type of j#15 : [-4611686018427387904, 4611686018427387903]
+type of i#14 : int63
+type of j#15 : int63
 type of shift#21 : function
 a#0 : array !2
 !0 : [0, 3]

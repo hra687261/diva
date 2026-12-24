@@ -84,7 +84,8 @@ type contract = string * int option
 
 (* A type of the program, as DIVA reads it ([Ty] in [Diva/Frontend/Item.lean]). *)
 type ty =
-  | Ty_range of int64 * int64  (** the integers from [lo] to [hi] *)
+  | Ty_machine of int  (** the signed integers of [bits] bits *)
+  | Ty_range of int64 * int64  (** the integers from [lo] to [hi], such as a [char] *)
   | Ty_bool
   | Ty_unit
   | Ty_exn
@@ -333,10 +334,11 @@ let spec_sexp = function
   | Some (s, None) -> [ Str s ]
   | None -> []
 
-(* [t] as [int], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)], [(ref T)],
-   [(record T ...)] for a tuple, [(record "point" ("x" T) ...)] for a record,
+(* [t] as [(machine BITS)], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)],
+   [(ref T)], [(record T ...)] for a tuple, [(record "point" ("x" T) ...)] for a record,
    [(variant ("C") ("D" T))] or [any]. *)
 let rec ty_to_sexp = function
+  | Ty_machine bits -> List [ Atom "machine"; Atom (string_of_int bits) ]
   | Ty_range (lo, hi) ->
       List
         [ Atom "range"; Atom (Int64.to_string lo); Atom (Int64.to_string hi) ]
@@ -517,12 +519,10 @@ let rec type_of env depth (t : Types.type_expr) =
   else
     match Types.get_desc (Ctype.expand_head env t) with
     | Tconstr (p, [], _) when Path.same p Predef.path_int ->
-        Ty_range (Int64.of_int min_int, Int64.of_int max_int)
+        Ty_machine Sys.int_size
     | Tconstr (p, [], _) when Path.same p Predef.path_char -> Ty_range (0L, 255L)
-    | Tconstr (p, [], _) when Path.same p Predef.path_int32 ->
-        Ty_range (Int64.of_int32 Int32.min_int, Int64.of_int32 Int32.max_int)
-    | Tconstr (p, [], _) when Path.same p Predef.path_int64 ->
-        Ty_range (Int64.min_int, Int64.max_int)
+    | Tconstr (p, [], _) when Path.same p Predef.path_int32 -> Ty_machine 32
+    | Tconstr (p, [], _) when Path.same p Predef.path_int64 -> Ty_machine 64
     | Tconstr (p, [], _) when Path.same p Predef.path_bool -> Ty_bool
     | Tconstr (p, [], _) when Path.same p Predef.path_unit -> Ty_unit
     | Tconstr (p, [], _) when Path.same p Predef.path_exn -> Ty_exn

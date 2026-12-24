@@ -16,7 +16,7 @@ def even₀_group : Group := [
 /-- The contract of `even`. -/
 def even₀_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (n₂ : Int), arg0 = .int n₂ ∧ ((-4611686018427387904) ≤ n₂) ∧ (n₂ ≤ 4611686018427387903) ∧ (n₂ ≥ 0)
+      | [arg0], _ => ∃ (n₂ : Int), arg0 = .int n₂ ∧ ((isSInt 63) n₂) ∧ (n₂ ≥ 0)
       | _, _ => False
     post := fun
       | [arg0], _, res, _ => ∃ (n₂ : Int) (result₄ : Bool), arg0 = .int n₂ ∧ res = .bool result₄ ∧ True
@@ -44,7 +44,7 @@ theorem even₀_gives : even₀_spec.Gives .bool := by
 /-- The contract of `odd`. -/
 def odd₁_spec : FunSpec := {
     pre := fun
-      | [arg0], _ => ∃ (n₅ : Int), arg0 = .int n₅ ∧ ((-4611686018427387904) ≤ n₅) ∧ (n₅ ≤ 4611686018427387903) ∧ (n₅ ≥ 0)
+      | [arg0], _ => ∃ (n₅ : Int), arg0 = .int n₅ ∧ ((isSInt 63) n₅) ∧ (n₅ ≥ 0)
       | _, _ => False
     post := fun
       | [arg0], _, res, _ => ∃ (n₅ : Int) (result₇ : Bool), arg0 = .int n₅ ∧ res = .bool result₇ ∧ True

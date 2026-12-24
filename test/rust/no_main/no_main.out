@@ -15,7 +15,7 @@ $ diva rust opt no_main.rs
 [exit 0]
 
 $ diva rust hints no_main.rs
-type of x#0 : [-2147483648, 2147483647]
+type of x#0 : int32
 x#0 : ⊥
 [exit 0]
 
