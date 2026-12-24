@@ -1510,7 +1510,9 @@ theorem branch_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
       rcases ht with rfl | rfl
       · exact hn.1
       · exact hn.2)
-  simp only [AState.branch, hs1, Option.bind_some, Bool.false_eq_true, ↓reduceIte]
+  simp only [AState.branch, hs1, Option.bind_some, Bool.false_or]
+  split
+  · exact ⟨σ1, rfl, hd1, hb1⟩
   split
   · exact ⟨σ1, rfl, hd1, hb1⟩
   · split

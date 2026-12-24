@@ -21,45 +21,45 @@ uninit.c:66:29-32: `a[0]` may be read before it is set (in the call `first(b)`)
 [exit 1]
 
 $ diva c opt uninit.c
-(let f = (fun c -> (let x = (if (c <> 0) then 1 else 0) in (let %set_x = (if (c <> 0) then true else false) in (let x = x in (let %set_x = %set_x in (let %uninit = (assert %set_x) in x)))))) in (let g = (fun c -> (let x = (if (c > 0) then 1 else 2) in (let %set_x = (if (c > 0) then true else true) in (let x = x in x)))) in (let h = (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let k = (fun n -> (let %join = (fun i -> (fun s -> (fun %set_s -> (let %uninit = (assert %set_s) in s)))) in (let rec %loop i = (fun s -> (fun %set_s -> (if (i < n) then (let s = i in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (((%loop i) s) true))) else (((%join i) s) %set_s)))) in (((%loop 0) 0) false)))) in (let norm1 = (fun p -> (let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let full = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 1} in (let p = {p with 1 = 2} in (norm1 p))))) in (let half = (fun _ -> (let %r = (1 + (let %uninit = (assert false) in 0)) in 1)) in (let copy = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 3} in (let q = (let %uninit = (assert false) in p) in 3)))) in (let elem = (fun k -> (let %set_a = (Array.make 3 false) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (%set_a.(0) <- true) in (let _ = (a.(2) <- 3) in (let _ = (%set_a.(2) <- true) in (let %i = k in (let %uninit = (assert %set_a.(%i)) in a.(%i)))))))))) in (let first = (fun a -> (fun %set_a -> (let %uninit = (assert %set_a.(0)) in a.(0)))) in (let param = (fun _ -> (let %set_b = (Array.make 2 false) in (let b = (Array.make 2 0) in (let _ = (b.(1) <- 4) in (let _ = (%set_b.(1) <- true) in ((first b) %set_b)))))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((g 0) + (h 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (k 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (full ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (elem 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (f 0)) in %r) + (half ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (copy ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (elem 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (param ())) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))))))
+(let f = (fun c -> (let x = (if (c <> 0) then 1 else 0) in (let %set_x = (if (c <> 0) then true else false) in (let x = x in (let %uninit = (assert %set_x) in x))))) in (let g = (fun c -> (let x = (if (c > 0) then 1 else 2) in (let %set_x = (if (c > 0) then true else true) in (let x = x in x)))) in (let h = (fun n -> (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < n) then (let s = (let %r = (s + i) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop 0) 0)))) in (let k = (fun n -> (let %join = (fun i -> (fun s -> (fun %set_s -> (let %uninit = (assert %set_s) in s)))) in (let rec %loop i = (fun s -> (fun %set_s -> (if (i < n) then (let s = i in (let i = (let %r = (i + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (((%loop i) s) true))) else (((%join i) s) %set_s)))) in (((%loop 0) 0) false)))) in (let norm1 = (fun p -> (let %r = (p.0 + p.1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let full = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 1} in (let p = {p with 1 = 2} in (norm1 p))))) in (let half = (fun _ -> (let %r = (1 + (let %uninit = (assert false) in 0)) in 1)) in (let copy = (fun _ -> (let p = {0; 0} in (let p = {p with 0 = 3} in (let q = (let %uninit = (assert false) in p) in 3)))) in (let elem = (fun k -> (let %set_a = (Array.make 3 false) in (let a = (Array.make 3 0) in (let _ = (a.(0) <- 1) in (let _ = (%set_a.(0) <- true) in (let _ = (a.(2) <- 3) in (let _ = (%set_a.(2) <- true) in (let %i = k in (let %uninit = (assert %set_a.(%i)) in a.(%i)))))))))) in (let first = (fun a -> (fun %set_a -> (let %uninit = (assert %set_a.(0)) in a.(0)))) in (let param = (fun _ -> (let %set_b = (Array.make 2 false) in (let b = (Array.make 2 0) in (let _ = (b.(1) <- 4) in (let _ = (%set_b.(1) <- true) in ((first b) %set_b)))))) in (let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((let %r = ((g 0) + (h 3)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (k 2)) in (let _ = (assert (%r <= 2147483647)) in %r)) + (full ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (elem 0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (f 0)) in %r) + (half ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (copy ())) in (let _ = (assert (%r <= 2147483647)) in %r)) + (elem 1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + (param ())) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))))))
 [exit 0]
 
 $ diva c hints uninit.c
 c#0 : 0
-c#12 : 0
-n#28 : 3
-i#34 : 3
-s#35 : [0, 2147483647]
-i#38 : [0, 3]
-$%loop#37 : [0, 2147483647]
-s#39 : [0, 2147483647]
-n#45 : 2
-i#49 : 2
-s#50 : [0, 1]
-%set_s#51 : bool
-i#54 : [0, 2]
-$%loop#53 : [0, 1]
-s#55 : [0, 1]
-%set_s#56 : bool
-p#62 : {1; 2}
-_#65 : ()
-_#73 : ()
-_#80 : ()
-k#90 : 0
-k#90 : 1
+c#11 : 0
+n#26 : 3
+i#32 : 3
+s#33 : [0, 2147483647]
+i#36 : [0, 3]
+$%loop#35 : [0, 2147483647]
+s#37 : [0, 2147483647]
+n#43 : 2
+i#47 : 2
+s#48 : [0, 1]
+%set_s#49 : bool
+i#52 : [0, 2]
+$%loop#51 : [0, 1]
+s#53 : [0, 1]
+%set_s#54 : bool
+p#60 : {1; 2}
+_#63 : ()
+_#71 : ()
+_#78 : ()
+k#88 : 0
+k#88 : 1
 !0 : bool
 !0.length : 3
 !1 : [0, 1] ∪ 3
 !1.length : 3
-a#101 : array !3
-%set_a#102 : array !2
-_#105 : ()
+a#99 : array !3
+%set_a#100 : array !2
+_#103 : ()
 !2 : bool
 !2.length : 2
 !3 : 0 ∪ 4
 !3.length : 2
-!3 at %set_a#102 : [1] 4, others 0
-!2 at %set_a#102 : [1] true, others false
+!3 at %set_a#100 : [1] 4, others 0
+!2 at %set_a#100 : [1] true, others false
 [exit 0]
 
 $ diva c cert --check uninit.c

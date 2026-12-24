@@ -734,11 +734,11 @@ def narrow (fs : List (Diff Term A)) (x : Var) (a : AVal A) : AVal A :=
   | none => a
 
 /-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt`).
-    `none` if the facts contradict. -/
-def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) (σ : AEnv A) :
+    `none` if the facts contradict. If the values of `σ` already give `c`, it adds no fact. -/
+def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) (σ0 : AEnv A) :
     Option (AEnv A) :=
-  (σ.assume c b).bind fun σ =>
-    if opt then some σ
+  (σ0.assume c b).bind fun σ =>
+    if opt || (σ0.assume c !b).isNone then some σ
     else
       let ts := ((condFacts c b : List (Diff Term A)).filter (ext || ·.noLen)).flatMap Relation.terms
       let fs := (μ.assumeRel ext c b).facts H σ ts

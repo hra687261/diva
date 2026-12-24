@@ -1131,7 +1131,8 @@ partial def stmt (jumps : Option Jumps) (env : Env) (s : Json) (k : Env → S Sr
     else exprStmt env s k
 
 /-- The `if` `s` without jumps, then `k`, without join point. Each local `x` of `xs` gets
-    the value of an `if`: `let x' = (if c then (t; x) else (e; x)) in let x = x' in k`. -/
+    the value of an `if`: `let x' = (if c then (t; x) else (e; x)) in let x = x' in k`. The
+    last local needs no `x'`, as no `if` after it reads its old value. -/
 partial def ifValues (env : Env) (s c t : Json) (e : Option Json) (xs : List String)
     (k : Env → S Src.LExpr) : S Src.LExpr := do
   let c ← cond env c
@@ -1144,11 +1145,11 @@ partial def ifValues (env : Env) (s c t : Json) (e : Option Json) (xs : List Str
   let targets := if xs.isEmpty then [none] else xs.map some
   -- the new values, in fresh names, so that each `if` sees the values before them
   let mut vals : List (String × Src.LExpr) := []
-  for x in targets do
-    let tmp ← fresh ((x.getD "_") ++ "%if")
+  for (x, i) in targets.zipIdx do
+    let tmp ← if i + 1 == targets.length then pure (x.getD "_") else fresh ((x.getD "_") ++ "%if")
     vals := vals ++ [(tmp, ite s c (← after (some t) x) (← after e x))]
-  -- then each local gets its new value
-  let rest := (xs.zip vals).foldr (fun (x, (tmp, _)) r =>
+  -- then each other local gets its new value
+  let rest := (xs.dropLast.zip vals).foldr (fun (x, (tmp, _)) r =>
     letin s x ⟨.var tmp, .leaf (span s)⟩ r) (← k env)
   return vals.foldr (fun (tmp, v) r => letin s tmp v r) rest
 

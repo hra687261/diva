@@ -15,8 +15,8 @@ $ diva c hints unsigned.c
 h#1 : [0, 4294967295]
 c#2 : [0, 9]
 k#10 : 10
-k#22 : [0, 10]
-$%loop#21 : [0, 99]
+k#21 : [0, 10]
+$%loop#20 : [0, 99]
 [exit 0]
 
 $ diva c cert --check unsigned.c
