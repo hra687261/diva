@@ -15,6 +15,7 @@ import Diva.AbsInt.Domain
 import Diva.AbsInt.AVal
 import Diva.AbsInt.Rel
 import Diva.AbsInt.Diff
+import Diva.AbsInt.DiffSound
 import Diva.AbsInt.ItvUnion
 import Diva.AbsInt.Aeval
 import Diva.AbsInt.Concrete

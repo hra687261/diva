@@ -140,11 +140,20 @@ def Term.links : Term → Bool
   | .zero => false
   | _ => true
 
+/-- `t` isn't a length. The value of a length needs the store, so the proved checker keeps
+    only the facts without one (`Diff.noLen`). -/
+def Term.noLen : Term → Bool
+  | .len _ => false
+  | _ => true
+
 variable {D : Type} [NumDomain D]
 
 /-- `f` relates two terms, neither of them `zero`. The others are intervals, which the
     environment of the analysis already has (`termFact` gives them back). -/
 def Diff.between (f : Diff Term D) : Bool := f.a.links && f.b.links
+
+/-- `f` has no length (`Term.noLen`). -/
+def Diff.noLen (f : Diff Term D) : Bool := f.a.noLen && f.b.noLen
 
 /-- The fact that `x = e` gives, if `e` is a term plus a constant, not about `x`: in
     `let x = x + 1`, the two `x` are not the same. -/
