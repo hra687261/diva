@@ -11,6 +11,10 @@ $ diva ocaml opt mli.ml
 [exit 0]
 
 $ diva ocaml hints mli.ml
+type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of inc#2 : function
+type of x#4 : [-4611686018427387904, 4611686018427387903]
+type of twice#5 : function
 x#0 : 3
 x#0 : 4
 x#4 : 3

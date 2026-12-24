@@ -11,6 +11,13 @@ $ diva ocaml opt lib.ml multi_file.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_file.ml
+type of Lib.total#0 : [-4611686018427387904, 4611686018427387903] ref
+type of x#1 : [-4611686018427387904, 4611686018427387903]
+type of Lib.next#3 : function
+type of x#5 : [-4611686018427387904, 4611686018427387903]
+type of Lib.add#10 : function
+type of x#11 : [-4611686018427387904, 4611686018427387903]
+type of twice#12 : function
 !0 : 0
 x#1 : ⊥
 x#1 : 5

@@ -15,6 +15,12 @@ $ diva go opt array_prove.go
 [exit 0]
 
 $ diva go hints array_prove.go
+type of x#0 : [-9223372036854775808, 9223372036854775807]
+type of a#5 : any
+type of i#12 : [-9223372036854775808, 9223372036854775807]
+type of s#14 : any
+type of i#26 : [-9223372036854775808, 9223372036854775807]
+type of s#31 : any
 x#0 : 1
 !0 : [0, 3]
 !0.length : 3

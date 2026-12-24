@@ -11,6 +11,9 @@ $ diva ocaml opt chars.ml
 [exit 0]
 
 $ diva ocaml hints chars.ml
+type of c#3 : [0, 255]
+type of next#5 : function
+type of r#12 : [-4611686018427387904, 4611686018427387903]
 n#0 : 98
 n#0 : 3
 c#3 : 97

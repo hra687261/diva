@@ -11,6 +11,18 @@ $ diva ocaml opt relations.ml
 [exit 0]
 
 $ diva ocaml hints relations.ml
+type of n#0 : [-4611686018427387904, 4611686018427387903]
+type of make#1 : function
+type of t#2 : any
+type of fill#9 : function
+type of t#10 : any
+type of n#11 : [-4611686018427387904, 4611686018427387903]
+type of fill2#19 : function
+type of n#20 : [-4611686018427387904, 4611686018427387903]
+type of m#22 : [-4611686018427387904, 4611686018427387903]
+type of safe#25 : function
+type of a#26 : any
+type of b#27 : any
 n#0 : 3
 n#0 : 7
 !0 : [0, 12]

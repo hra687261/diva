@@ -11,6 +11,8 @@ $ diva c opt unsigned_relations.c
 [exit 0]
 
 $ diva c hints unsigned_relations.c
+type of y#0 : uint32
+type of x#1 : uint32
 y#0 : 3
 [exit 0]
 

@@ -17,6 +17,7 @@ $ diva go opt overflow.go
 [exit 0]
 
 $ diva go hints overflow.go
+type of x#0 : [-128, 127]
 x#0 : 127
 [exit 0]
 

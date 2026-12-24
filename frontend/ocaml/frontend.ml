@@ -209,9 +209,9 @@ let used : prelude_fn list ref = ref []
 (* The constructors seen so far, by name, with the [Uid.t] of their declaration. *)
 let ctors : (string, Shape.Uid.t) Hashtbl.t = Hashtbl.create 16
 
-(* The types of the parameters, for DIVA's inference: for the parameter of a function
-   that no code calls, the analysis assumes its type instead of any value. Each one is
-   keyed by the part of the file of its [Lam] and its name. *)
+(* The types of the names bound by a [Lam] or a [Letin], keyed by the part of the file of
+   that node and the name. For the parameter of a function that no code calls, the
+   analysis assumes its type instead of any value. *)
 let types : (Location.t * string * ty) list ref = ref []
 
 (* The modules of the files before the current one, and the libraries: the [Ident.t] of
@@ -562,7 +562,7 @@ let rec type_of env depth (t : Types.type_expr) =
     | Tarrow _ -> Ty_fun
     | _ -> Ty_any
 
-(* Records that the parameter [x] of the [Lam] at [loc] has the type [t]. *)
+(* Records that the name [x] bound at [loc] has the type [t]. *)
 let record_type loc x env t =
   if not !in_prelude then types := (loc, x, type_of env 3 t) :: !types
 
@@ -1028,13 +1028,17 @@ let rec expr (e : expression) : expr =
          of the file. *)
       let bind pat v rest =
         match simple_name pat with
-        | Some x -> letin loc x (var loc v) (rest ())
+        | Some x ->
+            record_type loc x pat.pat_env pat.pat_type;
+            letin loc x (var loc v) (rest ())
         | None -> pattern pat v (rest ()) (match_failure loc)
       in
       let let_value vb rest =
         let a = expr vb.vb_expr in
         match simple_name vb.vb_pat with
-        | Some x -> letin loc x a (rest ())
+        | Some x ->
+            record_type loc x vb.vb_pat.pat_env vb.vb_pat.pat_type;
+            letin loc x a (rest ())
         | None ->
             let v = fresh () in
             letin loc v a (pattern vb.vb_pat v (rest ()) (match_failure loc))
@@ -1736,6 +1740,7 @@ let item src comments next (si : structure_item) =
     | Some "_" -> [ Expr_item (expr vb.vb_expr) ]
     | Some x ->
         let e = expr vb.vb_expr in
+        record_type e.loc (top x) vb.vb_pat.pat_env vb.vb_pat.pat_type;
         [ Let_item (top x, e, spec (Some x), signature vb (arity e)) ]
     | None ->
         (* [let p = e]: [e] is named [v], then each name of [p] is defined by a test

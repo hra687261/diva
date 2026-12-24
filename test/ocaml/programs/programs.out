@@ -11,6 +11,16 @@ $ diva ocaml opt programs.ml
 [exit 0]
 
 $ diva ocaml hints programs.ml
+type of %t1#1 : [-4611686018427387904, 4611686018427387903] list
+type of l#5 : any list
+type of head#9 : function
+type of l#10 : [-4611686018427387904, 4611686018427387903] list
+type of safe_head#13 : function
+type of n#14 : [-4611686018427387904, 4611686018427387903]
+type of s#15 : [-4611686018427387904, 4611686018427387903] ref
+type of sum_to#23 : function
+type of n#25 : [-4611686018427387904, 4611686018427387903]
+type of l#29 : [-4611686018427387904, 4611686018427387903] list
 %t1#1 : list of [1, 3] (length [0, 3])
 $length#0 : [0, 4611686018427387903]
 l#5 : []

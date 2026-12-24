@@ -163,7 +163,7 @@ fn machine_type(file: &File, t: &Ty) -> Sexp {
     }
 }
 
-/// The type `t` of a parameter, for its type hint (a struct or a tuple is the record of its
+/// The type `t` of a local, for its type hint (a struct or a tuple is the record of its
 /// parts).
 fn type_sexp(file: &File, t: &Ty) -> Sexp {
     match t {
@@ -173,8 +173,14 @@ fn type_sexp(file: &File, t: &Ty) -> Sexp {
         Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| type_sexp(file, &t))),
         Ty::Tuple(ts) => list("record", ts.iter().map(|t| type_sexp(file, t))),
         Ty::Enum(e, args) => variant_type(file, *e, args, type_sexp),
-        Ty::Unit | Ty::Param(_) | Ty::Var(_) => Sexp::atom("unit"),
+        Ty::Unit => Sexp::atom("unit"),
+        Ty::Param(_) | Ty::Var(_) => Sexp::atom("any"),
     }
+}
+
+/// The type hint `(START STOP "x" TYPE)` of the local `x` of type `t`, bound by the node at `at`.
+fn hint(file: &File, at: At, x: &str, t: &Ty) -> Sexp {
+    Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), Sexp::str(x), type_sexp(file, t)])
 }
 
 /// The type of the enum `e` with the type arguments `args`: `(variant ("C") ("D" T))`, with
@@ -341,6 +347,26 @@ impl<'a> Emit<'a> {
 
     fn names(&self, xs: impl IntoIterator<Item = LocalId>) -> Vec<String> {
         xs.into_iter().map(|x| self.name(x)).collect()
+    }
+
+    /// Adds to `hints` the type of each local that a `letin` of `code` binds.
+    fn let_types(&self, code: &Sexp, hints: &mut Vec<Sexp>) {
+        let args = match code {
+            Sexp::Node { kind, at, args } => {
+                if let ("letin", Some(Sexp::Str(x))) = (*kind, args.first()) {
+                    if let Some(i) = self.names.iter().position(|n| n == x) {
+                        let t = self.resolved(&self.f.locals[i].ty);
+                        hints.push(hint(self.file, *at, x, &t));
+                    }
+                }
+                args
+            }
+            Sexp::List(args) => args,
+            _ => return,
+        };
+        for a in args {
+            self.let_types(a, hints);
+        }
     }
 
     /// `t` with its variables replaced: an integer literal that nothing else gives a type is
@@ -1007,17 +1033,16 @@ struct Range<'e> {
 /// The item of the function `id`, with its contract and its `info`, and the types of its
 /// parameters: `(START STOP "x" TYPE)`, where `START STOP` are the bytes of `fun x` (of the
 /// body, for the first parameter of a `letrec`).
+/// The item of the function `id`, with the type hints of its locals.
 fn function(file: &File, id: FnId, binding: Binding) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[id];
     let mut emit = Emit::new(file, f, false);
     let mut code = emit.block(&f.body, Next::Return)?;
     let at = emit.at(f.span);
     let names = emit.names(0..f.params);
-    let hint = |at: At, i: usize| {
-        let ty = type_sexp(file, &f.locals[i].ty);
-        Sexp::List(vec![Sexp::atom(at.0), Sexp::atom(at.1), Sexp::str(&names[i]), ty])
-    };
+    let hint = |at: At, i: usize| hint(file, at, &names[i], &f.locals[i].ty);
     let mut hints = Vec::new();
+    emit.let_types(&code, &mut hints);
     for i in (1..f.params).rev() {
         code = lam(at, &names[i], code);
         hints.push(hint(at, i));
@@ -1127,20 +1152,25 @@ pub fn program(file: &File) -> std::result::Result<Sexp, FileError> {
             hints.extend(h);
         }
     }
-    items.push(list("types", hints));
     if let Some(m) = file.main {
-        items.push(main(file, m).map_err(in_file(m))?);
+        let (item, h) = main(file, m).map_err(in_file(m))?;
+        items.push(item);
+        hints.extend(h);
     }
+    items.push(list("types", hints));
     Ok(Sexp::List(items))
 }
 
-/// The item `(expr BODY INFO)` of the function `main`, whose body is the program.
-fn main(file: &File, m: FnId) -> Result<Sexp> {
+/// The item `(expr BODY INFO)` of the function `main`, whose body is the program, with the
+/// type hints of its locals.
+fn main(file: &File, m: FnId) -> Result<(Sexp, Vec<Sexp>)> {
     let f = &file.functions[m];
     if f.contract.is_some() {
         return unsupported(f.name_span, "a contract on `main`");
     }
     let mut emit = Emit::new(file, f, true);
     let body = emit.block(&f.body, Next::Return)?;
-    Ok(list("expr", [body, emit.info(false)]))
+    let mut hints = Vec::new();
+    emit.let_types(&body, &mut hints);
+    Ok((list("expr", [body, emit.info(false)]), hints))
 }

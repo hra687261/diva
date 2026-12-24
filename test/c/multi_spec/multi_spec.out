@@ -11,6 +11,8 @@ $ diva c opt multi_spec.c lib.c
 [exit 0]
 
 $ diva c hints multi_spec.c lib.c
+type of x#0 : int32
+type of x#3 : int32
 x#0 : 3
 x#3 : 3
 [exit 0]

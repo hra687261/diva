@@ -13,6 +13,27 @@ $ diva ocaml opt types.ml
 [exit 0]
 
 $ diva ocaml hints types.ml
+type of b#0 : bool
+type of negate#1 : function
+type of s#2 : Circle | Rect
+type of area#11 : function
+type of l#12 : [-4611686018427387904, 4611686018427387903] list
+type of first#16 : function
+type of c#17 : [0, 255]
+type of code#19 : function
+type of n#21 : [-4611686018427387904, 4611686018427387903]
+type of n#24 : [-4611686018427387904, 4611686018427387903]
+type of quad#26 : function
+type of n#27 : [-4611686018427387904, 4611686018427387903]
+type of half#28 : function
+type of r#29 : [-4611686018427387904, 4611686018427387903] ref
+type of x#30 : [-4611686018427387904, 4611686018427387903]
+type of inv#32 : function
+type of r#33 : [-4611686018427387904, 4611686018427387903] ref ref
+type of bump2#37 : function
+type of r#38 : [-4611686018427387904, 4611686018427387903] ref ref
+type of reset#39 : function
+type of z#41 : [-4611686018427387904, 4611686018427387903]
 b#0 : ⊥
 s#2 : ⊥
 l#12 : ⊥
@@ -49,6 +70,27 @@ types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml hints --entry negate,area,first,code types.ml
+type of b#0 : bool
+type of negate#1 : function
+type of s#2 : Circle | Rect
+type of area#11 : function
+type of l#12 : [-4611686018427387904, 4611686018427387903] list
+type of first#16 : function
+type of c#17 : [0, 255]
+type of code#19 : function
+type of n#21 : [-4611686018427387904, 4611686018427387903]
+type of n#24 : [-4611686018427387904, 4611686018427387903]
+type of quad#26 : function
+type of n#27 : [-4611686018427387904, 4611686018427387903]
+type of half#28 : function
+type of r#29 : [-4611686018427387904, 4611686018427387903] ref
+type of x#30 : [-4611686018427387904, 4611686018427387903]
+type of inv#32 : function
+type of r#33 : [-4611686018427387904, 4611686018427387903] ref ref
+type of bump2#37 : function
+type of r#38 : [-4611686018427387904, 4611686018427387903] ref ref
+type of reset#39 : function
+type of z#41 : [-4611686018427387904, 4611686018427387903]
 b#0 : bool
 s#2 : Circle [-4611686018427387904, 4611686018427387903] | Rect {[-4611686018427387904, 4611686018427387903]; [-4611686018427387904, 4611686018427387903]}
 l#12 : list of [-4611686018427387904, 4611686018427387903]
@@ -105,6 +147,27 @@ types.ml:29:9-14: `10 / 0`: possible division by zero (divisor: 0)
 [exit 1]
 
 $ diva ocaml hints --entry bump2,reset types.ml
+type of b#0 : bool
+type of negate#1 : function
+type of s#2 : Circle | Rect
+type of area#11 : function
+type of l#12 : [-4611686018427387904, 4611686018427387903] list
+type of first#16 : function
+type of c#17 : [0, 255]
+type of code#19 : function
+type of n#21 : [-4611686018427387904, 4611686018427387903]
+type of n#24 : [-4611686018427387904, 4611686018427387903]
+type of quad#26 : function
+type of n#27 : [-4611686018427387904, 4611686018427387903]
+type of half#28 : function
+type of r#29 : [-4611686018427387904, 4611686018427387903] ref
+type of x#30 : [-4611686018427387904, 4611686018427387903]
+type of inv#32 : function
+type of r#33 : [-4611686018427387904, 4611686018427387903] ref ref
+type of bump2#37 : function
+type of r#38 : [-4611686018427387904, 4611686018427387903] ref ref
+type of reset#39 : function
+type of z#41 : [-4611686018427387904, 4611686018427387903]
 b#0 : ⊥
 s#2 : ⊥
 l#12 : ⊥

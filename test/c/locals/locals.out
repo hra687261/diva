@@ -11,6 +11,14 @@ $ diva c opt locals.c
 [exit 0]
 
 $ diva c hints locals.c
+type of x#0 : int32
+type of y#2 : int32
+type of y#4 : int32
+type of x#7 : int32
+type of x#9 : int32
+type of x#10 : int32
+type of y#12 : int32
+type of x#14 : int32
 [exit 0]
 
 $ diva c cert --check locals.c

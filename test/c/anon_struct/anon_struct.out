@@ -11,6 +11,8 @@ $ diva c opt anon_struct.c
 [exit 0]
 
 $ diva c hints anon_struct.c
+type of s#0 : {int32; int32}
+type of s#2 : {int32; int32}
 s#0 : {2; 5}
 [exit 0]
 

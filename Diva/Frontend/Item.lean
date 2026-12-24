@@ -44,6 +44,21 @@ partial def Ty.mapM [Monad m] [Inhabited (m (Ty β))] (f : α → m β) : Ty α 
   | .variant cs => return .variant (← cs.mapM fun (c, t) => return (← f c, ← t.mapM (·.mapM f)))
   | .any => pure .any
 
+/-- `t` as `diva hints` prints it, such as `int32 list` or `{int; bool}`. -/
+partial def Ty.text [ToString α] : Ty α → String
+  | .int => "int"
+  | .range lo hi => s!"[{lo}, {hi}]"
+  | .machine t => s!"{if t.signed then "int" else "uint"}{t.bits}"
+  | .bool => "bool"
+  | .unit => "unit"
+  | .ctor => "constructor"
+  | .fn => "function"
+  | .list t => s!"{t.text} list"
+  | .ref t => s!"{t.text} ref"
+  | .record ts => "{" ++ "; ".intercalate (ts.map text) ++ "}"
+  | .variant cs => " | ".intercalate (cs.map (toString ·.1))
+  | .any => "any"
+
 /-- The machine integer type of `t`, if it is one. -/
 def Ty.machine? : Ty α → Option IntType
   | .machine t => some t

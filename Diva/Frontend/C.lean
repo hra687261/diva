@@ -747,6 +747,8 @@ structure Names where
   joins : List String := []
   /-- The loops so far that have no `loop invariant`: the byte where each one starts. -/
   bareLoops : List Nat := []
+  /-- The types of the locals bound so far (`typedLet`). -/
+  types : List TypeHint := []
 
 /-- The translation of statements, which also gives each local of the function its own
     name. -/
@@ -795,6 +797,14 @@ def invariantsOf (env : Env) (s : Json) (ln : String) : S Unit := do
 def letin (t : Json) (x : String) (e rest : Src.LExpr) : Src.LExpr :=
   node t (.letin x e.expr rest.expr) [e, rest]
 
+/-- `letin` for the local `x` of type `ty`, whose type is recorded (`Names.types`). -/
+def typedLet (env : Env) (t : Json) (x : String) (ty : CType) (e rest : Src.LExpr) :
+    S Src.LExpr := do
+  if let some ty := valueTy env ty then
+    let sp := span t
+    modify fun st => { st with types := ⟨sp.start, sp.stop, x, ty⟩ :: st.types }
+  return letin t x e rest
+
 /-- The local that `t` refers to (`DeclRefExpr`), with the id of its declaration, and with
     the casts of clang around it. -/
 partial def local? (env : Env) (t : Json) : Option (DeclId × Local) :=
@@ -834,8 +844,8 @@ def exprStmt (env : Env) (t : Json) (k : Env → S Src.LExpr) : S Src.LExpr := d
         let env' := if !fs.isEmpty then env else
           { env with locals := env.locals.map fun (i, y) =>
               if i == id then (i, { y with flag := none }) else (i, y) }
-        return letin t x.name v (letin t flag flags (← k env'))
-      | _, _ => return letin t x.name (setPath t f fs xv) (← k env)
+        return ← typedLet env t x.name x.ty v (letin t flag flags (← k env'))
+      | _, _ => return ← typedLet env t x.name x.ty (setPath t f fs xv) (← k env)
     let f := setPath t f fs
     if let some x := globalRef? env l then
       let r : Src.LExpr := ⟨.var x, .leaf (span l)⟩
@@ -943,21 +953,22 @@ def decls (env : Env) (ds : List Json) (k : Env → S Src.LExpr) : S Src.LExpr :
       match inner d with
       | [e] =>
         let rest ← decls { env with locals := (id, { name := y, ty := .struct s }) :: env.locals } ds k
-        return letin d y (← sexpr env e) rest
+        typedLet env d y (.struct s) (← sexpr env e) rest
       | _ =>
         let flag ← fresh ("%set_" ++ y)
         let rest ← decls { env with locals := (id, ⟨y, .struct s, some flag⟩) :: env.locals } ds k
-        return letin d flag (← flagsOf env d false (.struct s)) (letin d y (← zeroOf env d (.struct s)) rest)
+        return letin d flag (← flagsOf env d false (.struct s))
+          (← typedLet env d y (.struct s) (← zeroOf env d (.struct s)) rest)
     | some (.int ty) =>
       match inner d with
       | [e] =>
         let rest ← decls { env with locals := (id, ⟨y, .int ty, none⟩) :: env.locals } ds k
-        return letin d y (← expr env e) rest
+        typedLet env d y (.int ty) (← expr env e) rest
       -- no value: `x` is `0`, and its flag `%set_x` is `false` until `x` is set
       | _ =>
         let flag ← fresh ("%set_" ++ y)
         let rest ← decls { env with locals := (id, ⟨y, .int ty, some flag⟩) :: env.locals } ds k
-        return letin d flag (bool d false) (letin d y (int d 0) rest)
+        return letin d flag (bool d false) (← typedLet env d y (.int ty) (int d 0) rest)
     | _ => unsupported d (.type (qualType d))
 
 /-- The ids of the locals that `t` assigns: `x = e`, `x += e`, `x++`, ... -/
@@ -1439,10 +1450,12 @@ def function (src : String) (contract : Option (Nat × String)) (fns : List Stri
     -- type of `x` is keyed by this span (`Resolve`).
     let l := match e.loc with
       | .node _ ks => Loc.node sp ks
-    return (f, .decl (.recFn f x e.expr) spec info, l, types.map (fun (x, ty) => hint sp x ty), b, loops)
+    return (f, .decl (.recFn f x e.expr) spec info, l,
+      types.map (fun (x, ty) => hint sp x ty) ++ rec_.types, b, loops)
   else
     let e := lams (if names.isEmpty then ["_"] else names)
-    return (f, .decl (.val f e.expr) spec info, e.loc, types.map (fun (x, ty) => hint sp x ty), b, loops)
+    return (f, .decl (.val f e.expr) spec info, e.loc,
+      types.map (fun (x, ty) => hint sp x ty) ++ rec_.types, b, loops)
 
 /-- The declarations of the file `path` among the top-level declarations `decls` of
     clang's tree. clang writes the file of a position only when it changes from the
@@ -1674,10 +1687,9 @@ def translate (tus : List (String × Nat × Json)) (src : String) (checks : Chec
       if items.any (·.1 == f) || (f == "main" && main.isSome) then
         throw (span d, .definedTwice f)
       -- the body of `main` is the program, after the functions
+      types := types ++ ts
       if f == "main" then main := some (b, { i.info with params := [] })
-      else
-        items := items.push (f, i, l)
-        types := types ++ ts
+      else items := items.push (f, i, l)
     -- a global variable. Without a value, it is `0`, as in C.
     | "VarDecl" =>
       prevEnd := (span d).stop

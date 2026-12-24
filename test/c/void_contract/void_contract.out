@@ -11,6 +11,8 @@ $ diva c opt void_contract.c
 [exit 0]
 
 $ diva c hints void_contract.c
+type of a#0 : int32
+type of b#2 : int32
 a#0 : 3
 [exit 0]
 

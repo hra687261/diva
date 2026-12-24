@@ -11,6 +11,10 @@ $ diva ocaml opt shape.ml multi_ctor.ml
 [exit 0]
 
 $ diva ocaml hints shape.ml multi_ctor.ml
+type of s#0 : Circle | Square
+type of Shape.area#9 : function
+type of s#10 : Circle | Square
+type of side#13 : function
 s#0 : Circle 2
 s#10 : Square 4
 [exit 0]

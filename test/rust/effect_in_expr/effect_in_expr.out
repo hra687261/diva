@@ -15,6 +15,14 @@ $ diva rust opt effect_in_expr.rs
 [exit 0]
 
 $ diva rust hints effect_in_expr.rs
+type of x#0 : [-2147483648, 2147483647]
+type of i#3 : [-2147483648, 2147483647]
+type of z#8 : [-2147483648, 2147483647]
+type of x#10 : [-2147483648, 2147483647]
+type of w#13 : [-2147483648, 2147483647]
+type of i#21 : [-2147483648, 2147483647]
+type of x#24 : [-2147483648, 2147483647]
+type of y#25 : [-2147483648, 2147483647]
 x#1 : 2
 y#2 : 2
 i#5 : 3

@@ -11,6 +11,17 @@ $ diva c opt typedefs.c
 [exit 0]
 
 $ diva c hints typedefs.c
+type of a#0 : int32
+type of p#4 : {int32; int32}
+type of x#5 : int32
+type of a#7 : int32
+type of p#11 : {int32; int32}
+type of q#12 : {int32; int32}
+type of small#15 : uint8
+type of small#17 : uint8
+type of t#18 : int32
+type of p#19 : {int32; int32}
+type of s#20 : {int32; int32}
 a#0 : 8
 p#4 : ⊥
 a#7 : 4

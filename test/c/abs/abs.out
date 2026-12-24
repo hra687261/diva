@@ -11,6 +11,10 @@ $ diva c opt abs.c
 [exit 0]
 
 $ diva c hints abs.c
+type of a#0 : int32
+type of b#1 : int32
+type of a#6 : int64
+type of b#7 : int64
 a#0 : 3
 a#0 : -4
 b#1 : 10

@@ -19,6 +19,9 @@ $ diva c opt contract_layouts.c
 [exit 0]
 
 $ diva c hints contract_layouts.c
+type of y#0 : int32
+type of z#4 : int32
+type of x#8 : int32
 y#0 : 0
 z#4 : 0
 x#8 : 0

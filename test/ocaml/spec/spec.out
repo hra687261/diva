@@ -11,6 +11,10 @@ $ diva ocaml opt spec.ml
 [exit 0]
 
 $ diva ocaml hints spec.ml
+type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of double#2 : function
+type of x#3 : [-4611686018427387904, 4611686018427387903]
+type of quad#4 : function
 x#0 : 3
 x#0 : 6
 x#3 : 3

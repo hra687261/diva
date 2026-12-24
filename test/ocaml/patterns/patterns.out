@@ -11,6 +11,21 @@ $ diva ocaml opt patterns.ml
 [exit 0]
 
 $ diva ocaml hints patterns.ml
+type of s#0 : Square | Rect | Empty
+type of area#10 : function
+type of %t2#11 : {any; any}
+type of swap#14 : function
+type of p#15 : {[-4611686018427387904, 4611686018427387903]; [-4611686018427387904, 4611686018427387903]}
+type of sum_pair#20 : function
+type of l#21 : [-4611686018427387904, 4611686018427387903] list
+type of first_pos#32 : function
+type of d#33 : any
+type of o#34 : None | Some
+type of get_or#36 : function
+type of n#37 : [-4611686018427387904, 4611686018427387903]
+type of small#38 : function
+type of l1#40 : any list
+type of l2#41 : any list
 s#0 : Empty
 s#0 : Square 5
 s#0 : Rect {3; 4}

@@ -11,6 +11,11 @@ $ diva c opt conds.c
 [exit 0]
 
 $ diva c hints conds.c
+type of x#0 : int32
+type of y#1 : int32
+type of a#4 : int32
+type of b#5 : int32
+type of x#7 : int32
 x#0 : ⊥
 y#1 : ⊥
 a#4 : ⊥
@@ -33,6 +38,11 @@ no runtime error is possible
 [exit 0]
 
 $ diva c hints --entry big,max,sign conds.c
+type of x#0 : int32
+type of y#1 : int32
+type of a#4 : int32
+type of b#5 : int32
+type of x#7 : int32
 x#0 : [-2147483648, 2147483647]
 y#1 : [-2147483648, 2147483647]
 a#4 : [-2147483648, 2147483647]

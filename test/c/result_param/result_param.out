@@ -11,6 +11,7 @@ $ diva c opt result_param.c
 [exit 0]
 
 $ diva c hints result_param.c
+type of result#0 : int32
 result#0 : 3
 [exit 0]
 

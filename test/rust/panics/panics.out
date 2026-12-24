@@ -17,6 +17,11 @@ $ diva rust opt panics.rs
 [exit 0]
 
 $ diva rust hints panics.rs
+type of a#0 : [-2147483648, 2147483647]
+type of b#1 : [-2147483648, 2147483647]
+type of n#4 : [0, 255]
+type of x#8 : [-128, 127]
+type of d#11 : [0, 255]
 a#0 : 1
 b#1 : 0
 n#4 : 42

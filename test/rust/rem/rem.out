@@ -17,6 +17,9 @@ $ diva rust opt rem.rs
 [exit 0]
 
 $ diva rust hints rem.rs
+type of a#0 : [-2147483648, 2147483647]
+type of b#1 : [-2147483648, 2147483647]
+type of min#9 : [-2147483648, 2147483647]
 a#0 : -2147483648
 b#1 : -1
 [exit 0]

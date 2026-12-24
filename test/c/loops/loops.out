@@ -11,6 +11,27 @@ $ diva c opt loops.c
 [exit 0]
 
 $ diva c hints loops.c
+type of n#0 : int32
+type of s#1 : int32
+type of i#2 : int32
+type of s#10 : int32
+type of i#12 : int32
+type of n#14 : int32
+type of d#15 : int32
+type of n#23 : int32
+type of d#25 : int32
+type of s#27 : int32
+type of i#28 : int32
+type of t#31 : int32
+type of k#32 : int32
+type of n#35 : int32
+type of d#36 : int32
+type of n#48 : int32
+type of d#50 : int32
+type of t#56 : int32
+type of k#58 : int32
+type of s#65 : int32
+type of i#67 : int32
 n#0 : ⊥
 i#3 : ⊥
 s#4 : ⊥

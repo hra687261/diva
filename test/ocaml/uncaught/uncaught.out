@@ -16,6 +16,11 @@ $ diva ocaml opt uncaught.ml
 [exit 0]
 
 $ diva ocaml hints uncaught.ml
+type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of check#2 : function
+type of safe#5 : [-4611686018427387904, 4611686018427387903]
+type of bad#6 : [-4611686018427387904, 4611686018427387903]
+type of wrong#10 : [-4611686018427387904, 4611686018427387903]
 x#0 : -1
 x#0 : -2
 [exit 0]

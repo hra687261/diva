@@ -15,6 +15,9 @@ $ diva go opt spec_loop.go
 [exit 0]
 
 $ diva go hints spec_loop.go
+type of n#0 : [-2147483648, 2147483647]
+type of i#1 : [-2147483648, 2147483647]
+type of i#7 : [-2147483648, 2147483647]
 n#0 : 5
 i#2 : 5
 i#5 : [0, 5]

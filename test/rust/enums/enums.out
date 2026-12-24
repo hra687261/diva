@@ -15,6 +15,35 @@ $ diva rust opt enums.rs
 [exit 0]
 
 $ diva rust hints enums.rs
+type of s#0 : Shape::Circle | Shape::Rect | Shape::Empty
+type of w#8 : [-2147483648, 2147483647]
+type of h#9 : [-2147483648, 2147483647]
+type of s#13 : Shape::Circle | Shape::Rect | Shape::Empty
+type of w#16 : [-2147483648, 2147483647]
+type of w#23 : [-2147483648, 2147483647]
+type of x#25 : [-2147483648, 2147483647]
+type of x#34 : [-2147483648, 2147483647]
+type of h#35 : [-2147483648, 2147483647]
+type of h#39 : [-2147483648, 2147483647]
+type of c#42 : [0, 1114111]
+type of %self#43 : [0, 1114111]
+type of a#49 : [0, 1114111]
+type of b#50 : [0, 1114111]
+type of n#66 : [0, 255]
+type of r#74 : [-2147483648, 2147483647]
+type of r#78 : [-2147483648, 2147483647]
+type of %self#79 : Some | None
+type of %d#80 : [-2147483648, 2147483647]
+type of %self#82 : Some | None
+type of %d#83 : [-2147483648, 2147483647]
+type of r#87 : [-2147483648, 2147483647]
+type of r#95 : [-2147483648, 2147483647]
+type of r#99 : [-2147483648, 2147483647]
+type of r#105 : [-2147483648, 2147483647]
+type of r#111 : [-2147483648, 2147483647]
+type of r#114 : [-2147483648, 2147483647]
+type of r#119 : [-2147483648, 2147483647]
+type of r#124 : [-2147483648, 2147483647]
 s#0 : Shape::Circle 2
 s#0 : Shape::Rect {2; 3}
 s#0 : Shape::Empty

@@ -11,6 +11,7 @@ $ diva c opt compile_commands.json
 [exit 0]
 
 $ diva c hints compile_commands.json
+type of x#0 : int32
 x#0 : 10
 [exit 0]
 

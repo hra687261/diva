@@ -13,6 +13,7 @@ $ diva c opt bad_call.c
 [exit 0]
 
 $ diva c hints bad_call.c
+type of x#0 : int32
 x#0 : 2000
 [exit 0]
 

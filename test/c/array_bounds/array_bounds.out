@@ -19,6 +19,10 @@ $ diva c opt array_bounds.c
 [exit 0]
 
 $ diva c hints array_bounds.c
+type of s#6 : int32
+type of i#7 : int32
+type of s#15 : int32
+type of i#17 : int32
 !0 : [0, 5]
 !0.length : 5
 i#8 : 6

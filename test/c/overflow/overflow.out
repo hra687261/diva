@@ -13,6 +13,16 @@ $ diva c opt overflow.c
 [exit 0]
 
 $ diva c hints overflow.c
+type of x#0 : int32
+type of y#1 : int32
+type of x#5 : int32
+type of x#8 : int32
+type of x#11 : int32
+type of y#12 : int32
+type of x#16 : int32
+type of y#17 : int32
+type of x#20 : int32
+type of x#22 : int32
 x#0 : ⊥
 y#1 : ⊥
 x#5 : ⊥

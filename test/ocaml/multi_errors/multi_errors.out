@@ -13,6 +13,12 @@ $ diva ocaml opt lib.ml multi_errors.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_errors.ml
+type of x#0 : [-4611686018427387904, 4611686018427387903]
+type of Lib.twice#2 : function
+type of n#4 : [-4611686018427387904, 4611686018427387903]
+type of d#5 : [-4611686018427387904, 4611686018427387903]
+type of Lib.ratio#7 : function
+type of a#8 : [-4611686018427387904, 4611686018427387903]
 x#0 : 12
 n#4 : ⊥
 d#5 : ⊥

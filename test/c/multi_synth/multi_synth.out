@@ -13,6 +13,7 @@ $ diva c opt multi_synth.c lib.c
 [exit 0]
 
 $ diva c hints multi_synth.c lib.c
+type of x#0 : int32
 x#0 : 4
 [exit 0]
 

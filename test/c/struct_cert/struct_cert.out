@@ -11,6 +11,12 @@ $ diva c opt struct_cert.c
 [exit 0]
 
 $ diva c hints struct_cert.c
+type of p#0 : {int32; int32}
+type of p#2 : {int32; int32}
+type of s#5 : {{int32; int32}; {int32; int32}}
+type of s#8 : {{int32; int32}; {int32; int32}}
+type of s#9 : {{int32; int32}; {int32; int32}}
+type of p#10 : {int32; int32}
 p#0 : {5; 7}
 p#2 : ⊥
 s#5 : {{1; 2}; {5; 7}}

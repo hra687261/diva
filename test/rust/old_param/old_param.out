@@ -15,6 +15,7 @@ $ diva rust opt old_param.rs
 [exit 0]
 
 $ diva rust hints old_param.rs
+type of x#0 : [-2147483648, 2147483647]
 x#0 : 3
 [exit 0]
 

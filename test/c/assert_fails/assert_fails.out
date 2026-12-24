@@ -13,6 +13,7 @@ $ diva c opt assert_fails.c
 [exit 0]
 
 $ diva c hints assert_fails.c
+type of x#0 : int32
 x#0 : 7
 [exit 0]
 

@@ -13,6 +13,8 @@ $ diva c opt no_return.c
 [exit 0]
 
 $ diva c hints no_return.c
+type of x#0 : int32
+type of x#2 : int32
 x#0 : 0
 x#2 : 3
 [exit 0]

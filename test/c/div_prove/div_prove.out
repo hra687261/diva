@@ -11,6 +11,7 @@ $ diva c opt div_prove.c
 [exit 0]
 
 $ diva c hints div_prove.c
+type of a#0 : int32
 a#0 : 3
 [exit 0]
 

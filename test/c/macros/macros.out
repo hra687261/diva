@@ -13,6 +13,7 @@ $ diva c opt macros.c
 [exit 0]
 
 $ diva c hints macros.c
+type of z#0 : int32
 z#0 : 0
 [exit 0]
 

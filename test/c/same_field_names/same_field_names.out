@@ -11,6 +11,10 @@ $ diva c opt same_field_names.c
 [exit 0]
 
 $ diva c hints same_field_names.c
+type of p#0 : {int32; int32}
+type of q#1 : {int32; int32}
+type of p#4 : {int32; int32}
+type of q#5 : {int32; int32}
 p#0 : {1; 2}
 [exit 0]
 

@@ -19,6 +19,7 @@ $ diva c opt multi_file.c counter.c
 [exit 0]
 
 $ diva c hints multi_file.c counter.c
+type of x#1 : int32
 !0 : [10, 2147483647]
 x#1 : [10, 2147483647]
 _#5 : ()
