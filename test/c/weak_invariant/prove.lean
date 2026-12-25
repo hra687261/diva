@@ -13,7 +13,7 @@ open Diva
 def loopContracts : Contracts := fun f => match f.id with
   | 6 => some <| fun ρ => {
       pre := fun
-        | [arg0, arg1], _ => ∃ (i₇ : Int) (s₈ : Int) (n₀ : Int), arg0 = .int i₇ ∧ arg1 = .int s₈ ∧ ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₇) ∧ (isSInt32 s₈) ∧ ((0 ≤ i₇) ∧ (i₇ ≤ n₀))
+        | [arg0, arg1], _ => ∃ (i₇ : Int) (s₈ : Int) (n₀ : Int), arg0 = .int i₇ ∧ arg1 = .int s₈ ∧ ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ (isSInt32 n₀) ∧ (0 ≤ n₀) ∧ (n₀ ≤ 1000) ∧ (isSInt32 i₇) ∧ (isSInt32 s₈) ∧ ((0 ≤ i₇) ∧ (i₇ ≤ n₀))
         | _, _ => False
       post := fun _ _ res _ => ∃ (n₀ : Int) (result₁₄ : Int), ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ res = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ = (2 * n₀)) }
   | _ => none
@@ -79,7 +79,7 @@ theorem twice₁₃_body : twice₁₃_fn.BodyOk loopContracts [twice₁₃_fn] 
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop6_link⟩, trivial⟩)
     (fun _ _ ⟨result₁₄, hres, h⟩ => .intro n₀ (.intro result₁₄ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → (∀ t1 : Int, (t1 = (0 : Int)) → ((∀ t2 : Store, True → (∀ t3 : Int, True → (∀ t4 : Int, True → ((loop6_sspec.pre [(Value.int n₀), (Value.int t3), (Value.int t4)] (t2)) → (∀ t5 : Int, ((t3 < n₀) → (t5 = (t4 + (2 : Int)))) → (((t3 < n₀) → (((-2147483648 : Int) ≤ t5) ∧ (t5 ≤ (2147483647 : Int)))) ∧ (∀ t6 : Int, ((t3 < n₀) → (t6 = t5)) → (∀ t7 : Int, ((t3 < n₀) → (t7 = (t3 + (1 : Int)))) → (((t3 < n₀) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (∀ t8 : Int, ((t3 < n₀) → (t8 = t7)) → (((t3 < n₀) → (loop6_sspec.pre [(Value.int n₀), (Value.int t8), (Value.int t6)] (t2))) ∧ (∀ t9 : Int, True → (∀ t10 : Store, ((t3 < n₀) → (loop6_sspec.post [(Value.int n₀), (Value.int t8), (Value.int t6)] (t2) (Value.int t9) (t10))) → (∀ t11 : Int, ((¬ (t3 < n₀)) → (t11 = t3)) → (∀ t12 : Int, ((¬ (t3 < n₀)) → (t12 = t4)) → (∀ t13 : Int, (((t3 < n₀) → (t13 = t9)) ∧ ((¬ (t3 < n₀)) → (t13 = t12))) → (∀ t14 : Store, (((t3 < n₀) → (t14 = t10)) ∧ ((¬ (t3 < n₀)) → (t14 = t2))) → (loop6_sspec.post [(Value.int n₀), (Value.int t3), (Value.int t4)] (t2) (Value.int t13) (t14))))))))))))))))))) ∧ ((loop6_sspec.pre [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ)) ∧ (∀ t2 : Int, True → (∀ t3 : Store, (loop6_sspec.post [(Value.int n₀), (Value.int t1), (Value.int t0)] (μ) (Value.int t2) (t3)) → (∃ (result₁₄ : Int), (Value.int t2) = .int result₁₄ ∧ (isSInt32 result₁₄) ∧ (result₁₄ = (2 * n₀))))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop6_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop6_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Int.reduceBEq, Bool.false_and, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy

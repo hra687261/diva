@@ -1,0 +1,46 @@
+$ diva rust run mut_contract.rs
+0
+[exit 0]
+
+$ diva rust print mut_contract.rs
+(let set = (fun s -> (fun i -> (fun x -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %v = x in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let swap = (fun s -> (fun i -> (fun j -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (i < s.2) then (j < s.2) else false)) in (let t = (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %v = (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in (let %v = t in (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ())))))))))))))))))) in (let clear1 = (fun a -> (let %requires = (assert ((0 + 3) <= (Array.length a))) in (let _ = (let %v = 0 in (let %a = a in (let %i = 1 in (%a.(%i) <- %v)))) in ()))) in (let mark = (fun d -> (fun s -> (let %requires = (assert ((d.1 + d.2) <= (Array.length d.0))) in (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (d.2 > 0) then (s.2 > 0) else false)) in (let %v = 9 in (let %s = d in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let b = (let %a = (Array.make 2 4) in (let _ = (%a.(1) <- 5) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 3})) 0) 7) in (let _ = (((swap (let %s = a in {%s; 0; 3})) 0) 2) in (let x = a.(2) in (let _ = ((mark (let %s = a in {%s; 0; 3})) (let %s = b in {%s; 0; 2})) in (let _ = (clear1 a) in (let %r = ((let %r = ((let %r = ((let %r = (x - 7) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + a.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 5) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))))))))
+[exit 0]
+
+$ diva rust analyze mut_contract.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt mut_contract.rs
+(let set = (fun s -> (fun i -> (fun x -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %v = x in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let swap = (fun s -> (fun i -> (fun j -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (i < s.2) then (j < s.2) else false)) in (let t = (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %v = (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in (let %v = t in (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ())))))))))))))))))) in (let clear1 = (fun a -> (let %requires = (assert (3 <= (Array.length a))) in (let _ = (let %a = a in (%a.(1) <- 0)) in ()))) in (let mark = (fun d -> (fun s -> (let %requires = (assert ((d.1 + d.2) <= (Array.length d.0))) in (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (d.2 > 0) then (s.2 > 0) else false)) in (let %s = d in (let %l = %s.2 in (let _ = (assert (0 < %l)) in (let _ = (let %a = %s.0 in (let %i = (%s.1 + 0) in (%a.(%i) <- 9))) in ()))))))))) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let b = (let %a = (Array.make 2 4) in (let _ = (%a.(1) <- 5) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 3})) 0) 7) in (let _ = (((swap (let %s = a in {%s; 0; 3})) 0) 2) in (let x = a.(2) in (let _ = ((mark (let %s = a in {%s; 0; 3})) (let %s = b in {%s; 0; 2})) in (let _ = (clear1 a) in (let %r = ((let %r = ((let %r = ((let %r = (x - 7) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + a.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) - 5) in (let _ = (assert (if (-2147483648 <= %r) then true else false)) in %r)))))))))))))
+[exit 0]
+
+$ diva rust hints mut_contract.rs
+s#0 : {array !0; 0; 3}
+i#1 : 0
+x#2 : 7
+s#14 : {array !0; 0; 3}
+i#15 : 0
+j#16 : 2
+a#46 : array !0
+d#53 : {array !0; 0; 3}
+s#54 : {array !1; 0; 2}
+!0 : [0, 7] ∪ 9
+!0.length : 3
+!1 : [4, 5]
+!1.length : 2
+!0 at x#2 : [1] 2, [2] 3, [<i#1] ⊥, others 1
+!0 at j#16 : [0] 7, [1] 2, [2] 3, [<i#15] ⊥, others 1
+!0 at s#54 : [0] 3, [1] 2, [2] 7, others 1
+!0 at a#46 : [0] 9, [1] 2, [2] 7, others 1
+[exit 0]
+
+$ diva rust cert --check mut_contract.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean mut_contract.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

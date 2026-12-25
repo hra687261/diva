@@ -13,7 +13,7 @@ def f₂₉_spec : FunSpec := {
       | [arg0, arg1], _ => ∃ (x₀ : Int) (k₁ : Int), arg0 = .int x₀ ∧ arg1 = .int k₁ ∧ (isSInt32 x₀) ∧ (isUInt32 k₁) ∧ ((((0 ≤ x₀) ∧ (x₀ ≤ 1000)) ∧ (0 ≤ k₁)) ∧ (k₁ ≤ 3))
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (x₀ : Int) (k₁ : Int) («%result₃₀» : Int), arg0 = .int x₀ ∧ arg1 = .int k₁ ∧ res = .int «%result₃₀» ∧ (isSInt32 «%result₃₀»)
+      | [arg0, arg1], μ, res, μ' => ∃ (x₀ : Int) (k₁ : Int) («%result₃₀» : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ arg1 = .int k₁ ∧ res = .int «%result₃₀» ∧ (isSInt32 «%result₃₀»)
       | _, _, _, _ => False }
 
 /-- `let f x k = ...`, with its contract. -/
@@ -31,7 +31,7 @@ theorem f₂₉_gives : f₂₉_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [f₂₉_spec] at h
   split at h
-  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+  · obtain ⟨_, _, r, _, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -50,7 +50,7 @@ def shift₃₄_spec : FunSpec := {
       | [arg0], _ => ∃ (k₃₁ : Int), arg0 = .int k₃₁ ∧ (isUInt32 k₃₁) ∧ (k₃₁ ≤ 32)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (k₃₁ : Int) («%result₃₅» : Int), arg0 = .int k₃₁ ∧ res = .int «%result₃₅» ∧ (isUInt32 «%result₃₅»)
+      | [arg0], μ, res, μ' => ∃ (k₃₁ : Int) («%result₃₅» : Int), μ <+: μ' ∧ arg0 = .int k₃₁ ∧ res = .int «%result₃₅» ∧ (isUInt32 «%result₃₅»)
       | _, _, _, _ => False }
 
 /-- `let shift k = ...`, with its contract. -/
@@ -67,7 +67,7 @@ theorem shift₃₄_gives : shift₃₄_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [shift₃₄_spec] at h
   split at h
-  · obtain ⟨_, r, _, hr, _⟩ := h
+  · obtain ⟨_, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -86,7 +86,7 @@ def rotate₄₃_spec : FunSpec := {
       | [arg0, arg1], _ => ∃ (u₃₆ : Int) (k₃₇ : Int), arg0 = .int u₃₆ ∧ arg1 = .int k₃₇ ∧ (isUInt32 u₃₆) ∧ (isUInt32 k₃₇)
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (u₃₆ : Int) (k₃₇ : Int) (result : Int), arg0 = .int u₃₆ ∧ arg1 = .int k₃₇ ∧ res = .int result ∧ (isUInt32 result)
+      | [arg0, arg1], μ, res, μ' => ∃ (u₃₆ : Int) (k₃₇ : Int) (result : Int), μ <+: μ' ∧ arg0 = .int u₃₆ ∧ arg1 = .int k₃₇ ∧ res = .int result ∧ (isUInt32 result)
       | _, _, _, _ => False }
 
 /-- `let rotate u k = ...`, without a contract: it gets the empty contract. Its proof
@@ -105,7 +105,7 @@ theorem rotate₄₃_gives : rotate₄₃_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [rotate₄₃_spec] at h
   split at h
-  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+  · obtain ⟨_, _, r, _, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 

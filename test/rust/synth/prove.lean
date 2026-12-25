@@ -13,7 +13,7 @@ def max₂_spec : FunSpec := {
       | [arg0, arg1], _ => ∃ (a₀ : Int) (b₁ : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ (isSInt32 a₀) ∧ (isSInt32 b₁)
       | _, _ => False
     post := fun
-      | [arg0, arg1], _, res, _ => ∃ (a₀ : Int) (b₁ : Int) («%result₃» : Int), arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁)))
+      | [arg0, arg1], μ, res, μ' => ∃ (a₀ : Int) (b₁ : Int) («%result₃» : Int), μ <+: μ' ∧ arg0 = .int a₀ ∧ arg1 = .int b₁ ∧ res = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁)))
       | _, _, _, _ => False }
 
 /-- `let max a b = ...`, with its contract. -/
@@ -31,7 +31,7 @@ theorem max₂_gives : max₂_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [max₂_spec] at h
   split at h
-  · obtain ⟨_, _, r, _, _, hr, _⟩ := h
+  · obtain ⟨_, _, r, _, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -40,12 +40,12 @@ theorem max₂_body : max₂_fn.BodyOk .none [max₂_fn] := by
   intro va0 va1 μ ⟨a₀, b₁, hva0, hva1, hpre⟩
   subst hva0 hva1
   apply Vc.vc_body [(⟨0, "a"⟩, .int), (⟨1, "b"⟩, .int)] []
-    (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))
+    (fun («%result₃_v» : Value) (μ' : Store) => ∃ («%result₃» : Int), «%result₃_v» = .int «%result₃» ∧ μ <+: μ' ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))
     [(⟨2, "max"⟩, none)] [] [] true
     (.forall_ .int (.and (.imp (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩)) (.eq (.tmp 0) (.var ⟨0, "a"⟩))) (.imp (.not (.lt (.var ⟨1, "b"⟩) (.var ⟨0, "a"⟩))) (.eq (.tmp 0) (.var ⟨1, "b"⟩)))) (.post .init [(.int (.tmp 0))]))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₃», hres, h⟩ => .intro a₀ (.intro b₁ (.intro «%result₃» (⟨rfl, rfl, hres, h⟩))))
-  kernel_show ((∀ t0 : Int, (((b₁ < a₀) → (t0 = a₀)) ∧ ((¬ (b₁ < a₀)) → (t0 = b₁))) → (∃ («%result₃» : Int), (Value.int t0) = .int «%result₃» ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))))
+    (fun _ _ ⟨«%result₃», hres, hf0, h⟩ => .intro a₀ (.intro b₁ (.intro «%result₃» (⟨hf0, rfl, rfl, hres, h⟩))))
+  kernel_show ((∀ t0 : Int, (((b₁ < a₀) → (t0 = a₀)) ∧ ((¬ (b₁ < a₀)) → (t0 = b₁))) → (∃ («%result₃» : Int), (Value.int t0) = .int «%result₃» ∧ μ <+: μ ∧ (isSInt32 «%result₃») ∧ (((«%result₃» ≥ a₀) ∧ («%result₃» ≥ b₁)) ∧ ((«%result₃» = a₀) ∨ («%result₃» = b₁))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

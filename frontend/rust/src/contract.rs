@@ -8,7 +8,7 @@ use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::{Lit, UnOp};
 
-use crate::ir::{Arith, Clause, Contract, Local, Result, Term, error, unsupported};
+use crate::ir::{Arith, Clause, Cmp, Contract, EnumInfo, Local, Result, Term, error, holds_array, unsupported};
 use crate::lower::{Op, binary_op};
 use crate::modules::{Crate, ModId};
 use crate::types::Ty;
@@ -42,14 +42,15 @@ pub fn contract(
     attrs: &[syn::Attribute],
     krate: &Crate,
     m: ModId,
-    f: &Ident,
+    sig: &syn::Signature,
     params: &[Local],
     result: Ty,
     fields: &[Vec<(String, Ty)>],
 ) -> Result<Option<Contract>> {
+    let f = &sig.ident;
     let structs = Structs { krate, fields };
     let param = |x: &Ident| params.iter().position(|p| *x == p.name).map(|i| (Term::Local(i), params[i].ty.clone()));
-    let mut c = Contract { requires: Vec::new(), ensures: Vec::new() };
+    let mut c = Contract { requires: Vec::new(), ensures: Vec::new(), facts: Vec::new() };
     for a in attrs {
         if a.path().is_ident("doc") {
             continue;
@@ -79,6 +80,8 @@ pub fn contract(
         }
     }
     let empty = c.requires.is_empty() && c.ensures.is_empty();
+    c.facts = params.iter().enumerate().flat_map(|(i, p)| type_facts(Term::Local(i), &p.ty, fields)).collect();
+    c.facts.extend(separate(sig, params));
     Ok(if empty { None } else { Some(c) })
 }
 
@@ -111,6 +114,22 @@ pub fn term(e: &syn::Expr, names: &Names, structs: &Structs, scope: &str) -> Res
             _ => return unsupported(e.span(), "this literal (only integers and booleans)"),
         },
         syn::Expr::Path(_) | syn::Expr::Field(_) => place(e, names, structs, scope)?.0,
+        // `a.len()` and `a.is_empty()` on an array, a slice or a `Vec`
+        syn::Expr::MethodCall(m) if m.args.is_empty() && (m.method == "len" || m.method == "is_empty") => {
+            let (a, t) = place(&m.receiver, names, structs, scope)?;
+            let Some((_, _, len)) = parts(a, &t) else {
+                return error(m.receiver.span(), format!("this isn't an array, a slice or a `Vec`, so it has no `{}`", m.method));
+            };
+            if m.method == "len" { len } else { Term::Cmp(Cmp::Eq, Box::new(len), Box::new(zero())) }
+        }
+        // `a[i]` on an array, a slice or a `Vec`: the element `i` of its part of its array
+        syn::Expr::Index(ix) => {
+            let (a, t) = place(&ix.expr, names, structs, scope)?;
+            let Some((arr, off, len)) = parts(a, &t) else {
+                return error(ix.expr.span(), "this isn't an array, a slice or a `Vec`, so it has no elements".to_string());
+            };
+            Term::Get(Box::new(arr), Box::new(off), sub(&ix.index)?, Box::new(len))
+        }
         // `old(e)`: the value of `e` before the call
         syn::Expr::Call(c) if c.args.len() == 1 && matches!(&*c.func, syn::Expr::Path(p) if p.path.is_ident("old")) => {
             Term::Old(sub(&c.args[0])?)
@@ -132,6 +151,106 @@ pub fn term(e: &syn::Expr, names: &Names, structs: &Structs, scope: &str) -> Res
         }
         _ => return unsupported(e.span(), "this expression in a contract (for now)"),
     })
+}
+
+/// The caller's arrays that the function `sig` may write: those of its `&mut` slices and
+/// arrays, `Vec`s moved in and `mut` arrays (`params`). `None` if one holds arrays in arrays.
+pub fn writes(sig: &syn::Signature, params: &[Local], fields: &[Vec<(String, Ty)>], enums: &[EnumInfo]) -> Option<Vec<Term>> {
+    let arrays = |t: &Ty| matches!(t, Ty::Slice(_)) || holds_array(t, fields, enums, true);
+    let mut ws = Vec::new();
+    for (i, (arg, p)) in sig.inputs.iter().zip(params).enumerate() {
+        let (shared, through) = match reference(arg) {
+            Some(m) => (!m, m),
+            None => (false, false),
+        };
+        if shared || !arrays(&p.ty) || (!through && !p.mutable && !holds_vec(&p.ty, fields, enums)) {
+            continue;
+        }
+        let a = Term::Local(i);
+        match &p.ty {
+            Ty::Array(t, _) if !arrays(t) => ws.push(a),
+            Ty::Slice(t) | Ty::Vec(t) if !arrays(t) => ws.push(Term::Field(Box::new(a), 0)),
+            _ => return None,
+        }
+    }
+    Some(ws)
+}
+
+/// `Some(m)` if the parameter `arg` is a reference, `&mut` if `m`, such as `&mut self`.
+fn reference(arg: &syn::FnArg) -> Option<bool> {
+    match arg {
+        syn::FnArg::Receiver(r) => match r.kind {
+            syn::ReceiverKind::Reference(_, _, m) => Some(m.is_some()),
+            _ => None,
+        },
+        syn::FnArg::Typed(a) => match &*a.ty {
+            syn::Type::Reference(r) => Some(r.mutability.is_some()),
+            _ => None,
+        },
+    }
+}
+
+/// For each two parameters with elements, one of them `&mut`: their elements don't overlap, as
+/// Rust's borrows ensure. Only `prove` checks these `requires`.
+fn separate(sig: &syn::Signature, params: &[Local]) -> Vec<Term> {
+    let muts: Vec<bool> = sig.inputs.iter().map(|a| reference(a) == Some(true)).collect();
+    let ps: Vec<_> = params.iter().enumerate().map(|(i, p)| parts(Term::Local(i), &p.ty)).collect();
+    let b = Box::new;
+    let before = |o: &Term, n: &Term, o2: &Term| Term::Cmp(Cmp::Le, b(Term::Arith(Arith::Add, b(o.clone()), b(n.clone()))), b(o2.clone()));
+    let mut ts = Vec::new();
+    for i in 0..ps.len() {
+        for j in i + 1..ps.len() {
+            if let (true, Some((a, oa, na)), Some((c, oc, nc))) = (muts[i] || muts[j], &ps[i], &ps[j]) {
+                let same = Term::Not(b(Term::SameArray(b(a.clone()), b(c.clone()))));
+                ts.push(Term::Or(b(same), b(Term::Or(b(before(oa, na, oc)), b(before(oc, nc, oa))))));
+            }
+        }
+    }
+    ts
+}
+
+/// A value of type `t` holds a `Vec`: `t` is one, or has one in an element, a field, a
+/// component or a variant.
+fn holds_vec(t: &Ty, fields: &[Vec<(String, Ty)>], enums: &[EnumInfo]) -> bool {
+    match t {
+        Ty::Vec(_) => true,
+        Ty::Array(t, _) => holds_vec(t, fields, enums),
+        Ty::Struct(s) => fields[*s].iter().any(|(_, t)| holds_vec(t, fields, enums)),
+        Ty::Tuple(ts) => ts.iter().any(|t| holds_vec(t, fields, enums)),
+        Ty::Enum(e, args) => enums[*e].variants.iter().any(|v| v.fields.iter().any(|(_, t)| holds_vec(&t.subst(args), fields, enums))),
+        _ => false,
+    }
+}
+
+/// The term `0`.
+fn zero() -> Term {
+    Term::Int("0".to_string())
+}
+
+/// The array, the offset and the length of the elements of `a` of the type `t`, if `t` is an
+/// array, a slice `(array, offset, length)` or a `Vec` `(array, length)`.
+fn parts(a: Term, t: &Ty) -> Option<(Term, Term, Term)> {
+    let field = |i| Term::Field(Box::new(a.clone()), i);
+    match t {
+        Ty::Array(_, n) => Some((a.clone(), zero(), Term::Int(n.to_string()))),
+        Ty::Slice(_) => Some((field(0), field(1), field(2))),
+        Ty::Vec(_) => Some((field(0), zero(), field(1))),
+        _ => None,
+    }
+}
+
+/// What the type `ty` of `t` says: the elements of an array, a slice or a `Vec` are in its
+/// array, and the same for the fields of a struct. `fields` are the fields of each struct.
+fn type_facts(t: Term, ty: &Ty, fields: &[Vec<(String, Ty)>]) -> Vec<Term> {
+    match ty {
+        Ty::Struct(s) => fields[*s].iter().enumerate()
+            .flat_map(|(i, (_, ft))| type_facts(Term::Field(Box::new(t.clone()), i), ft, fields))
+            .collect(),
+        _ => match parts(t, ty) {
+            Some((arr, off, len)) => vec![Term::Cmp(Cmp::Le, Box::new(Term::Arith(Arith::Add, Box::new(off), Box::new(len))), Box::new(Term::Alen(Box::new(arr))))],
+            None => vec![],
+        },
+    }
 }
 
 /// The name or the field `e` (`p.x.y`), and its type. Each field name becomes its index in

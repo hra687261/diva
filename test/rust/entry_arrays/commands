@@ -1,3 +1,8 @@
 analyze --entry first,get
+analyze --entry rows
 analyze --entry bad
 analyze --entry head
+analyze --entry last
+analyze --entry peek
+analyze --entry bad_slice
+analyze --entry bad_vec

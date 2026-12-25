@@ -58,6 +58,7 @@ def Ty.kind? : Ty α → Option Kind
   | .int | .range .. | .machine _ => some .int
   | .bool => some .bool
   | .list t => some (.list t.kind?)
+  | .array t _ => some (.array t.kind? t.machine?)
   | .record ts => (fields ts).map .record
   | _ => none
 where
@@ -115,6 +116,9 @@ structure ItemInfo (α : Type := Var) where
       puts the invariant of each one. In C, the loop starts there. In Rust, the code of the
       body of the loop starts there. `spec` asks the oracle for their invariants. -/
   bareLoops : List Nat := []
+  /-- The arrays that the function may write, from its parameters (`Store.frame`). `none`: no
+      frame. `some []`: the function writes only what it creates. -/
+  writes : Option (List (Term α)) := none
   deriving Inhabited, BEq
 
 /-- A top-level item: a declaration `let f x = e` (without `in`), with the contract

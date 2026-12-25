@@ -148,6 +148,11 @@ fn char_range() -> Sexp {
     list("range", [Sexp::atom(0), Sexp::atom(u32::from(char::MAX))])
 }
 
+/// `usize`, the type of an index.
+fn usize() -> Sexp {
+    list("machine", [Sexp::atom(64), Sexp::atom("unsigned")])
+}
+
 /// The type `t`, for type hints and `prove`: an integer type is a machine type, a struct or
 /// a tuple is the record of the types of its parts, and an enum is the variant type of its
 /// variants.
@@ -161,8 +166,10 @@ fn type_sexp(file: &File, t: &Ty) -> Sexp {
         Ty::Tuple(ts) => list("record", ts.iter().map(|t| type_sexp(file, t))),
         Ty::Enum(e, args) => variant_type(file, *e, args, type_sexp),
         Ty::Array(t, n) => list("array", [type_sexp(file, t), Sexp::atom(n)]),
-        // any value for now: its offset and its length are tied to the length of its array
-        Ty::Slice(_) | Ty::Vec(_) => Sexp::atom("any"),
+        // `(array, offset, length)` and `(array, length)`. The type doesn't say that they are
+        // within the length of the array.
+        Ty::Slice(t) => list("record", [list("array", [type_sexp(file, t)]), usize(), usize()]),
+        Ty::Vec(t) => list("record", [list("array", [type_sexp(file, t)]), usize()]),
         Ty::Unit => Sexp::atom("unit"),
         Ty::Param(_) | Ty::Var(_) => Sexp::atom("any"),
     }
@@ -1214,22 +1221,28 @@ impl<'a> Emit<'a> {
             Term::Not(a) => list("not", [self.term(a)]),
             Term::Field(a, i) => list("field", [Sexp::atom(i), self.term(a)]),
             Term::Old(a) => list("old", [self.term(a)]),
+            Term::Get(a, o, i, n) => list("get", [self.term(a), self.term(o), self.term(i), self.term(n)]),
+            Term::Alen(a) => list("alen", [self.term(a)]),
+            Term::SameArray(a, b) => list("same", [self.term(a), self.term(b)]),
         }
     }
 
-    /// `(contract "%result" (requires START STOP TERM) ... (ensures START STOP TERM) ...)`
+    /// `(contract "%result" (requires TERM) ... (requires START STOP TERM) ... (ensures START
+    /// STOP TERM) ...)`, where the first `requires` are the facts of the types.
     fn contract(&self, c: &Contract) -> Sexp {
         let clause = |kind: &str, c: &Clause| {
             let at = self.at(c.span);
             list(kind, [Sexp::atom(at.0), Sexp::atom(at.1), self.term(&c.term)])
         };
+        let facts = c.facts.iter().map(|t| list("requires", [self.term(t)]));
         let requires = c.requires.iter().map(|c| clause("requires", c));
         let ensures = c.ensures.iter().map(|c| clause("ensures", c));
-        list("contract", std::iter::once(Sexp::str(RESULT)).chain(requires).chain(ensures))
+        list("contract", std::iter::once(Sexp::str(RESULT)).chain(facts).chain(requires).chain(ensures))
     }
 
     /// `(info FIELD ...)`: the join points and the loops, and for a function, the types of
-    /// its parameters and of its result. A function without parameters takes `()`.
+    /// its parameters and of its result, and the arrays of its caller that it may write. A
+    /// function without parameters takes `()`.
     fn info(&self, function: bool) -> Sexp {
         let mut fields = Vec::new();
         if function {
@@ -1241,6 +1254,9 @@ impl<'a> Emit<'a> {
             };
             fields.push(list("params", params));
             fields.push(list("result", [type_sexp(self.file, &f.result)]));
+            if let Some(ws) = &f.writes {
+                fields.push(list("writes", ws.iter().map(|t| self.term(t))));
+            }
         }
         fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));
         let loops = self.loops.iter().map(|(ln, tys)| {

@@ -8,7 +8,7 @@ use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
-use crate::contract::{ContractItem, Structs, contract, term};
+use crate::contract::{ContractItem, Structs, contract, term, writes};
 use crate::ir::{
     Arith, Arm, Block, Cmp, Ctor, EnumInfo, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop,
     Pattern, Result, Stmt, Term, Variant, error, holds_array, unsupported,
@@ -63,10 +63,15 @@ fn type_of(c: &Crate, m: ModId, this: Option<Owner>, ty: &syn::Type) -> Result<T
             Ok(Ty::Slice(Box::new(type_of(c, m, this, &s.elem)?)))
         }
         // `&T` is a `T`: what it points to doesn't change while the reference is used. A
-        // `&mut [T; N]` shares the array.
+        // `&mut [T; N]` shares the array. A `&mut Vec<T>` is the slice of its elements: a push
+        // through it is unsupported.
         syn::Type::Reference(r) if r.mutability.is_none() || matches!(&*r.elem, syn::Type::Array(_)) => {
             type_of(c, m, this, &r.elem)
         }
+        syn::Type::Reference(r) if matches!(type_of(c, m, this, &r.elem), Ok(Ty::Vec(_))) => match type_of(c, m, this, &r.elem)? {
+            Ty::Vec(u) => Ok(Ty::Slice(u)),
+            _ => unreachable!("matched above"),
+        },
         syn::Type::Paren(p) => type_of(c, m, this, &p.elem),
         syn::Type::Array(a) => Ok(Ty::Array(Box::new(type_of(c, m, this, &a.elem)?), length(&a.len)?)),
         syn::Type::Path(p) if p.qself.is_none() => {
@@ -2124,7 +2129,7 @@ fn function(
     let (mut body, t) = l.block(def.block)?;
     let span = def.block.span();
     l.unify(span, &t, &sig.result)?;
-    let contract = contract(def.attrs, c, def.module, &def.sig.ident, &sig.params, sig.result.clone(), structs)?;
+    let contract = contract(def.attrs, c, def.module, &def.sig, &sig.params, sig.result.clone(), structs)?;
     let mut result = sig.result.clone();
     // a method with `&mut self` gives `(v, self)`, where `v` is the value of its body
     if let Some(x) = l.write_back {
@@ -2149,5 +2154,6 @@ fn function(
         contract,
         result,
         calls: l.calls.into_iter().collect(),
+        writes: writes(&def.sig, &sig.params, structs, enums),
     })
 }

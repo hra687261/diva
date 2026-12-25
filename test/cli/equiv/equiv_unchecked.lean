@@ -66,7 +66,7 @@ def clamp_equiv₁₃_spec : FunSpec := {
       | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₂ : Bool), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₂ ∧ (r₁₂ = true)
+      | [arg0, arg1, arg2], μ, res, μ' => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int) (r₁₂ : Bool), μ <+: μ' ∧ arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ res = .bool r₁₂ ∧ (r₁₂ = true)
       | _, _, _, _ => False }
 
 /-- `let clamp_equiv x lo hi = ...`, with its contract. -/
@@ -84,7 +84,7 @@ theorem clamp_equiv₁₃_gives : clamp_equiv₁₃_spec.Gives .bool := by
   intro vs μ v μ' h
   simp only [clamp_equiv₁₃_spec] at h
   split at h
-  · obtain ⟨_, _, _, r, _, _, _, hr, _⟩ := h
+  · obtain ⟨_, _, _, r, _, _, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -93,12 +93,12 @@ theorem clamp_equiv₁₃_body : clamp_equiv₁₃_fn.BodyOk .none [clamp_equiv�
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   apply Vc.vc_body [(⟨0, "x"⟩, .int), (⟨1, "lo"⟩, .int), (⟨2, "hi"⟩, .int)] []
-    (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Bool), r₁₂_v = .bool r₁₂ ∧ (r₁₂ = true))
+    (fun (r₁₂_v : Value) (μ' : Store) => ∃ (r₁₂ : Bool), r₁₂_v = .bool r₁₂ ∧ μ <+: μ' ∧ (r₁₂ = true))
     [(⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [] [] false
     (.forall_ .int (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.and (.imp (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩)) (.eq (.tmp 0) (.var ⟨1, "lo"⟩))) (.imp (.not (.lt (.var ⟨0, "x"⟩) (.var ⟨1, "lo"⟩))) (.eq (.tmp 0) (.var ⟨0, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩)) (.eq (.tmp 1) (.var ⟨2, "hi"⟩))) (.imp (.not (.lt (.var ⟨2, "hi"⟩) (.var ⟨0, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.forall_ .int (.eq (.tmp 2) (.var ⟨0, "x"⟩)) (.forall_ .int (.eq (.tmp 3) (.var ⟨1, "lo"⟩)) (.forall_ .int (.eq (.tmp 4) (.var ⟨2, "hi"⟩)) (.forall_ .int (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.and (.imp (.lt (.tmp 4) (.tmp 2)) (.eq (.tmp 5) (.tmp 4))) (.imp (.not (.lt (.tmp 4) (.tmp 2))) (.eq (.tmp 5) (.tmp 2))))) (.forall_ .int (.and (.imp (.lt (.tmp 2) (.tmp 3)) (.eq (.tmp 6) (.tmp 3))) (.imp (.not (.lt (.tmp 2) (.tmp 3))) (.eq (.tmp 6) (.tmp 5)))) (.and (.imp (.eq (.tmp 1) (.tmp 6)) (.post .init [(.bool (.lit true))])) (.imp (.not (.eq (.tmp 1) (.tmp 6))) (.post .init [(.bool (.lit false))]))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨r₁₂, hres, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r₁₂ (⟨rfl, rfl, rfl, hres, h⟩)))))
-  kernel_show ((∀ t0 : Int, ((¬ (hi₂ < x₀)) → (((x₀ < lo₁) → (t0 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t0 = x₀)))) → (∀ t1 : Int, (((hi₂ < x₀) → (t1 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t1 = t0))) → (∀ t2 : Int, (t2 = x₀) → (∀ t3 : Int, (t3 = lo₁) → (∀ t4 : Int, (t4 = hi₂) → (∀ t5 : Int, ((¬ (t2 < t3)) → (((t4 < t2) → (t5 = t4)) ∧ ((¬ (t4 < t2)) → (t5 = t2)))) → (∀ t6 : Int, (((t2 < t3) → (t6 = t3)) ∧ ((¬ (t2 < t3)) → (t6 = t5))) → (((t1 = t6) → (∃ (r₁₂ : Bool), (Value.bool true) = .bool r₁₂ ∧ (r₁₂ = true))) ∧ ((¬ (t1 = t6)) → (∃ (r₁₂ : Bool), (Value.bool false) = .bool r₁₂ ∧ (r₁₂ = true))))))))))))
+    (fun _ _ ⟨r₁₂, hres, hf0, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (.intro r₁₂ (⟨hf0, rfl, rfl, rfl, hres, h⟩)))))
+  kernel_show ((∀ t0 : Int, ((¬ (hi₂ < x₀)) → (((x₀ < lo₁) → (t0 = lo₁)) ∧ ((¬ (x₀ < lo₁)) → (t0 = x₀)))) → (∀ t1 : Int, (((hi₂ < x₀) → (t1 = hi₂)) ∧ ((¬ (hi₂ < x₀)) → (t1 = t0))) → (∀ t2 : Int, (t2 = x₀) → (∀ t3 : Int, (t3 = lo₁) → (∀ t4 : Int, (t4 = hi₂) → (∀ t5 : Int, ((¬ (t2 < t3)) → (((t4 < t2) → (t5 = t4)) ∧ ((¬ (t4 < t2)) → (t5 = t2)))) → (∀ t6 : Int, (((t2 < t3) → (t6 = t3)) ∧ ((¬ (t2 < t3)) → (t6 = t5))) → (((t1 = t6) → (∃ (r₁₂ : Bool), (Value.bool true) = .bool r₁₂ ∧ μ <+: μ ∧ (r₁₂ = true))) ∧ ((¬ (t1 = t6)) → (∃ (r₁₂ : Bool), (Value.bool false) = .bool r₁₂ ∧ μ <+: μ ∧ (r₁₂ = true))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
@@ -113,7 +113,7 @@ def clamp_requires_a_b₁₄_spec : FunSpec := {
       | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
+      | [arg0, arg1, arg2], μ, _, μ' => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (lo₁ ≤ hi₂)
       | _, _, _, _ => False }
 
 /-- `let clamp_requires_a_b x lo hi = ...`, with its contract. -/
@@ -131,12 +131,12 @@ theorem clamp_requires_a_b₁₄_body : clamp_requires_a_b₁₄_fn.BodyOk .none
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [(⟨0, "x"⟩, .int), (⟨1, "lo"⟩, .int), (⟨2, "hi"⟩, .int)] []
-    (fun μ' : Store => (lo₁ ≤ hi₂))
+    (fun μ' : Store => μ <+: μ' ∧ (lo₁ ≤ hi₂))
     [(⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [] []
     (.post .init [])
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show (((lo₁ ≤ hi₂)))
+    (fun _ _ ⟨hf0, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨hf0, rfl, rfl, rfl, h⟩))))
+  kernel_show ((μ <+: μ ∧ (lo₁ ≤ hi₂)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -151,7 +151,7 @@ def clamp_requires_b_a₁₅_spec : FunSpec := {
       | [arg0, arg1, arg2], _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ (isSInt32 x₀) ∧ (isSInt32 lo₁) ∧ (isSInt32 hi₂) ∧ (lo₁ ≤ hi₂)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, _, _ => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ True
+      | [arg0, arg1, arg2], μ, _, μ' => ∃ (x₀ : Int) (lo₁ : Int) (hi₂ : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ arg1 = .int lo₁ ∧ arg2 = .int hi₂ ∧ True
       | _, _, _, _ => False }
 
 /-- `let clamp_requires_b_a x lo hi = ...`, with its contract. -/
@@ -169,12 +169,12 @@ theorem clamp_requires_b_a₁₅_body : clamp_requires_b_a₁₅_fn.BodyOk .none
   intro va0 va1 va2 μ ⟨x₀, lo₁, hi₂, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   apply Vc.vc_body_unit [(⟨0, "x"⟩, .int), (⟨1, "lo"⟩, .int), (⟨2, "hi"⟩, .int)] []
-    (fun μ' : Store => True)
+    (fun μ' : Store => μ <+: μ' ∧ True)
     [(⟨15, "clamp_requires_b_a"⟩, none), (⟨14, "clamp_requires_a_b"⟩, none), (⟨13, "clamp_equiv"⟩, none), (⟨7, "clamp"⟩, none)] [] []
     (.post .init [])
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ h => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨rfl, rfl, rfl, h⟩))))
-  kernel_show ((True))
+    (fun _ _ ⟨hf0, h⟩ => .intro x₀ (.intro lo₁ (.intro hi₂ (⟨hf0, rfl, rfl, rfl, h⟩))))
+  kernel_show ((μ <+: μ ∧ True))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

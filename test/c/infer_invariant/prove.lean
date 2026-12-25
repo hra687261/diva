@@ -13,7 +13,7 @@ open Diva
 def loopContracts : Contracts := fun f => match f.id with
   | 4 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (i₅ : Int) (n₀ : Int), arg0 = .int i₅ ∧ ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ (isSInt32 n₀) ∧ ((0 ≤ n₀) ∧ (n₀ ≤ 1000)) ∧ (isSInt32 i₅)
+        | [arg0], _ => ∃ (i₅ : Int) (n₀ : Int), arg0 = .int i₅ ∧ ρ.lookup ⟨0, "n"⟩ = some (.int n₀) ∧ (isSInt32 n₀) ∧ (0 ≤ n₀) ∧ (n₀ ≤ 1000) ∧ (isSInt32 i₅)
         | _, _ => False
       post := fun _ _ res _ => ∃ (result₉ : Int), res = .int result₉ ∧ (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000)) }
   | _ => none
@@ -79,7 +79,7 @@ theorem count₈_body : count₈_fn.BodyOk loopContracts [count₈_fn] := by
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop4_link⟩, trivial⟩)
     (fun _ _ ⟨result₉, hres, h⟩ => .intro n₀ (.intro result₉ (⟨rfl, hres, h⟩)))
   kernel_show ((∀ t0 : Int, (t0 = (0 : Int)) → ((∀ t1 : Store, True → (∀ t2 : Int, True → ((loop4_sspec.pre [(Value.int n₀), (Value.int t2)] (t1)) → (∀ t3 : Int, ((t2 < n₀) → (t3 = (t2 + (1 : Int)))) → (((t2 < n₀) → (((-2147483648 : Int) ≤ t3) ∧ (t3 ≤ (2147483647 : Int)))) ∧ (∀ t4 : Int, ((t2 < n₀) → (t4 = t3)) → (((t2 < n₀) → (loop4_sspec.pre [(Value.int n₀), (Value.int t4)] (t1))) ∧ (∀ t5 : Int, True → (∀ t6 : Store, ((t2 < n₀) → (loop4_sspec.post [(Value.int n₀), (Value.int t4)] (t1) (Value.int t5) (t6))) → (∀ t7 : Int, ((¬ (t2 < n₀)) → (t7 = t2)) → (∀ t8 : Int, (((t2 < n₀) → (t8 = t5)) ∧ ((¬ (t2 < n₀)) → (t8 = t7))) → (∀ t9 : Store, (((t2 < n₀) → (t9 = t6)) ∧ ((¬ (t2 < n₀)) → (t9 = t1))) → (loop4_sspec.post [(Value.int n₀), (Value.int t2)] (t1) (Value.int t8) (t9)))))))))))))) ∧ ((loop4_sspec.pre [(Value.int n₀), (Value.int t0)] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (loop4_sspec.post [(Value.int n₀), (Value.int t0)] (μ) (Value.int t1) (t2)) → (∃ (result₉ : Int), (Value.int t1) = .int result₉ ∧ (isSInt32 result₉) ∧ ((0 ≤ result₉) ∧ (result₉ ≤ 1000)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop4_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop4_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Int.reduceBEq, Bool.false_and, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `count` meets its contract: every call of `count` on arguments that satisfy

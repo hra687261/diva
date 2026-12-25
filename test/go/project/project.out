@@ -124,63 +124,57 @@ where
  d := x✝²
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  d ≥ 9223372036854775807
-  3 ≤ c ≤ 9223372036854775807
-  -9223372036854775808 ≤ b ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
   -9223372036854775808 ≤ a ≤ 9223372036854775807
 where
- a := x✝
- b := t14✝
- c := t15✝
- d := t17✝
+ a := t14✝
+ b := t15✝
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ c ≤ 9223372036854775807
-  101 ≤ b ≤ 9223372036854775807
-  -9223372036854775808 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  101 ≤ a ≤ 9223372036854775807
 where
- a := x✝
- b := t14✝
- c := t15✝
+ a := t14✝
+ b := t15✝
+ c := t17✝
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ c ≤ 9223372036854775807
-  -9223372036854775808 ≤ b ≤ 100
-  b + d ≤ -9223372036854775809
-  -9223372036854775808 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 100
+  a + c ≤ -9223372036854775810
 where
- a := x✝
- b := t14✝
- c := t15✝
- d := t20✝
+ a := t14✝
+ b := t15✝
+ c := t17✝
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ c ≤ 9223372036854775807
-  -9223372036854775808 ≤ b ≤ 100
-  b + d ≥ 9223372036854775808
-  -9223372036854775808 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 100
+  a + c ≥ 9223372036854775807
 where
- a := x✝
- b := t14✝
- c := t15✝
- d := t20✝
+ a := t14✝
+ b := t15✝
+ c := t17✝
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ c ≤ 9223372036854775807
-  -9223372036854775808 ≤ b ≤ 100
-  -9223372036854775808 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  -9223372036854775808 ≤ a ≤ 100
 where
- a := x✝
- b := t14✝
- c := t15✝
+ a := t14✝
+ b := t15✝
+ c := t17✝
 prove.lean:145:12: error: omega could not prove the goal:
 a possible counterexample may satisfy the constraints
-  3 ≤ c ≤ 9223372036854775807
-  101 ≤ b ≤ 9223372036854775807
-  -9223372036854775808 ≤ a ≤ 9223372036854775807
+  -9223372036854775808 ≤ c ≤ 9223372036854775807
+  3 ≤ b ≤ 9223372036854775807
+  101 ≤ a ≤ 9223372036854775807
 where
- a := x✝
- b := t14✝
- c := t15✝
+ a := t14✝
+ b := t15✝
+ c := t17✝
 [exit 1]
 

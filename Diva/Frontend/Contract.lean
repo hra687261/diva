@@ -64,32 +64,46 @@ inductive Term (α : Type := Var) where
   | field : Term α → Nat → Term α
   /-- `old t`: the value of `t` in the store before the call. -/
   | old : Term α → Term α
+  /-- `get a off i len`: the element `off + i` of the array `a`, read as the element `i` of
+      its `len` elements from `off` on, such as `s[i]` of a Rust slice. It needs
+      `0 <= i < len` (`Term.wf`). -/
+  | get : Term α → Term α → Term α → Term α → Term α
+  /-- `alen a`: the number of elements of the array `a`. -/
+  | alen : Term α → Term α
+  /-- `sameArray a b`: `a` and `b` are the same array. Only frontends write it, in the clauses
+      that they add (`Term.implicit`). -/
+  | sameArray : Term α → Term α → Term α
   deriving Inhabited, Repr, BEq
 
 /-- The names used in `t`. -/
 def Term.vars : Term α → List α
   | .int _ | .bool _ => []
   | .var x => [x]
-  | .binop _ a b | .and a b | .or a b => a.vars ++ b.vars
-  | .not a | .length a | .inRange _ a | .field a _ | .old a => a.vars
+  | .binop _ a b | .and a b | .or a b | .sameArray a b => a.vars ++ b.vars
+  | .not a | .length a | .inRange _ a | .field a _ | .old a | .alen a => a.vars
+  | .get a o i n => a.vars ++ o.vars ++ i.vars ++ n.vars
 
 /-- The names used in `t` inside an `old`. -/
 def Term.oldVars : Term α → List α
   | .int _ | .bool _ | .var _ => []
-  | .binop _ a b | .and a b | .or a b => a.oldVars ++ b.oldVars
-  | .not a | .length a | .inRange _ a | .field a _ => a.oldVars
+  | .binop _ a b | .and a b | .or a b | .sameArray a b => a.oldVars ++ b.oldVars
+  | .not a | .length a | .inRange _ a | .field a _ | .alen a => a.oldVars
+  | .get a o i n => a.oldVars ++ o.oldVars ++ i.oldVars ++ n.oldVars
   | .old a => a.vars
 
-/-- `t` without `old`, where each name `x` inside an `old` is replaced by `f x`. -/
-def Term.unOld (f : α → α) : Term α → Term α
-  | .old a => rename a
-  | .binop op a b => .binop op (a.unOld f) (b.unOld f)
-  | .and a b => .and (a.unOld f) (b.unOld f)
-  | .or a b => .or (a.unOld f) (b.unOld f)
-  | .not a => .not (a.unOld f)
-  | .length a => .length (a.unOld f)
-  | .inRange t a => .inRange t (a.unOld f)
-  | .field a i => .field (a.unOld f) i
+/-- `t` where each name `x` inside an `old` is replaced by `f x`. -/
+def Term.renameOld (f : α → α) : Term α → Term α
+  | .old a => .old (rename a)
+  | .binop op a b => .binop op (a.renameOld f) (b.renameOld f)
+  | .and a b => .and (a.renameOld f) (b.renameOld f)
+  | .or a b => .or (a.renameOld f) (b.renameOld f)
+  | .not a => .not (a.renameOld f)
+  | .length a => .length (a.renameOld f)
+  | .inRange t a => .inRange t (a.renameOld f)
+  | .field a i => .field (a.renameOld f) i
+  | .get a o i n => .get (a.renameOld f) (o.renameOld f) (i.renameOld f) (n.renameOld f)
+  | .alen a => .alen (a.renameOld f)
+  | .sameArray a b => .sameArray (a.renameOld f) (b.renameOld f)
   | t => t
 where
   /-- `t` with each name `x` replaced by `f x`. An `old` inside does nothing more. -/
@@ -103,6 +117,9 @@ where
   | .inRange t a => .inRange t (rename a)
   | .field a i => .field (rename a) i
   | .old a => rename a
+  | .get a o i n => .get (rename a) (rename o) (rename i) (rename n)
+  | .alen a => .alen (rename a)
+  | .sameArray a b => .sameArray (rename a) (rename b)
   | t => t
 
 /-- `t` with each name `x` replaced by `f x`. -/
@@ -118,6 +135,41 @@ def Term.mapM [Monad m] (f : α → m β) : Term α → m (Term β)
   | .inRange t a => return .inRange t (← a.mapM f)
   | .field a i => return .field (← a.mapM f) i
   | .old a => return .old (← a.mapM f)
+  | .get a o i n => return .get (← a.mapM f) (← o.mapM f) (← i.mapM f) (← n.mapM f)
+  | .alen a => return .alen (← a.mapM f)
+  | .sameArray a b => return .sameArray (← a.mapM f) (← b.mapM f)
+
+/-- `t` reads the elements of an array. -/
+def Term.readsElems : Term α → Bool
+  | .int _ | .bool _ | .var _ => false
+  | .get .. => true
+  | .binop _ a b | .and a b | .or a b | .sameArray a b => a.readsElems || b.readsElems
+  | .not a | .length a | .inRange _ a | .field a _ | .old a | .alen a => a.readsElems
+
+/-- The conjuncts of `t`: `a && b` gives those of `a` and of `b`. -/
+def Term.conjuncts : Term α → List (Term α)
+  | .and a b => a.conjuncts ++ b.conjuncts
+  | t => [t]
+
+/-- The condition under which `t` reads its elements in bounds: `0 <= i < len` for each
+    `get`, where it is read. In `a && b`, `b` is read only if `a` holds, and in `a || b`
+    only if `a` doesn't. As when the contract runs. -/
+def Term.wf [BEq α] : Term α → Term α
+  | .get a o i n =>
+    all [a.wf, o.wf, i.wf, n.wf, .binop .le (.int 0) i, .binop .lt i n]
+  | .and a b => all [a.wf, imp a b.wf]
+  | .or a b => all [a.wf, imp (.not a) b.wf]
+  | .binop _ a b | .sameArray a b => all [a.wf, b.wf]
+  | .not a | .length a | .inRange _ a | .field a _ | .old a | .alen a => a.wf
+  | .int _ | .bool _ | .var _ => .bool true
+where
+  /-- The terms `ts` joined by `&&`, without the `true`s. -/
+  all (ts : List (Term α)) : Term α :=
+    match ts.filter (· != .bool true) with
+    | [] => .bool true
+    | t :: ts => ts.foldl .and t
+  /-- `p ==> q`, or `true` if `q` is. -/
+  imp (p q : Term α) : Term α := if q == .bool true then q else .or (.not p) q
 
 /-- A `requires` or `ensures` clause of a contract. -/
 structure Clause (α : Type := Var) where
@@ -125,6 +177,8 @@ structure Clause (α : Type := Var) where
   /-- Where the clause is in the file. `none` for a clause that DIVA adds, such as an
       inferred one. -/
   span : Option Span := none
+  /-- The clause says that the next one reads its elements in bounds (`Term.wf`). -/
+  bounds : Bool := false
   deriving Inhabited, Repr
 
 /-- Two clauses are equal if they have the same term. Where they are doesn't count. -/
@@ -136,13 +190,23 @@ def Clause.terms (cs : List (Clause α)) : List (Term α) := cs.map (·.term)
 
 /-- The clause `c` with its names changed by `f`. -/
 def Clause.mapM [Monad m] (f : α → m β) (c : Clause α) : m (Clause β) := do
-  return { term := ← c.term.mapM f, span := c.span }
+  return { term := ← c.term.mapM f, span := c.span, bounds := c.bounds }
 
-/-- The kind of a name of a contract: an integer, a boolean, a list or a record. -/
+/-- The clauses `cs`, each one that reads elements after its condition of bounds
+    (`Term.wf`). -/
+def Clause.withBounds [BEq α] (cs : List (Clause α)) : List (Clause α) :=
+  cs.flatMap fun c =>
+    if c.bounds || c.term.wf == .bool true then [c]
+    else [{ c with term := c.term.wf, bounds := true }, c]
+
+/-- The kind of a name of a contract: an integer, a boolean, a list, an array or a record. -/
 inductive Kind where
   | int | bool
   /-- A list, with the kind of its elements if it is known. -/
   | list (elem : Option Kind)
+  /-- An array: the address of its elements in the store. With the kind of its elements if
+      it is known, and their machine integer type if they have one. -/
+  | array (elem : Option Kind) (t : Option IntType)
   /-- A record: the kind of each field, with its machine integer type if it has one, such
       as `int` of C. -/
   | record (fields : List (Kind × Option IntType))
@@ -153,6 +217,11 @@ def Kind.isList : Kind → Bool
   | .list _ => true
   | _ => false
 
+/-- `k` is a list or an array: a value with no fields. -/
+def Kind.isValue : Kind → Bool
+  | .list _ | .array .. => true
+  | _ => false
+
 /-- `k` is a record. -/
 def Kind.isRecord : Kind → Bool
   | .record _ => true
@@ -160,8 +229,8 @@ def Kind.isRecord : Kind → Bool
 
 /-- The kind of the value of `t`, if `t` shows it: a name doesn't. -/
 def Term.kind? : Term α → Option Kind
-  | .int _ | .length _ => some .int
-  | .bool _ | .and .. | .or .. | .not _ | .inRange .. => some .bool
+  | .int _ | .length _ | .alen _ | .get .. => some .int
+  | .bool _ | .and .. | .or .. | .not _ | .inRange .. | .sameArray .. => some .bool
   | .binop op _ _ => some (if op.isCmp then .bool else .int)
   -- a field: its kind is in the type of the record
   | .var _ | .field .. => none
@@ -178,6 +247,9 @@ def Term.kindsAt (k : Kind) : Term α → List (α × Kind)
   | .length a => a.kindsAt (.list none)
   | .inRange _ a => a.kindsAt .int
   | .old a => a.kindsAt k
+  -- an array: its kind comes from its type
+  | .alen _ | .sameArray .. => []
+  | .get _ o i n => o.kindsAt .int ++ i.kindsAt .int ++ n.kindsAt .int
   -- a record: its kind comes from its type (`Spec.kinds`), not from its use
   | .field .. => []
   | .binop op a b =>
@@ -201,6 +273,8 @@ structure Spec (α : Type := Var) where
   ensures : List (Clause α) := []
   /-- The kinds of the names whose type the frontend knows (`Ty.kind?`). -/
   kinds : List (α × Kind) := []
+  /-- The arrays that the function may write (`ItemInfo.writes`). -/
+  writes : Option (List (Term α)) := none
   deriving Inhabited, Repr, BEq
 
 /-- The empty contract: no `requires` and no `ensures`. -/
@@ -211,6 +285,18 @@ def Spec.requiresTerms (sp : Spec α) : List (Term α) := Clause.terms sp.requir
 
 /-- The terms of the `ensures` of `sp`. -/
 def Spec.ensuresTerms (sp : Spec α) : List (Term α) := Clause.terms sp.ensures
+
+/-- `t` uses `sameArray`: a clause that a frontend adds, which only `prove` checks. -/
+def Term.implicit : Term α → Bool
+  | .sameArray .. => true
+  | .binop _ a b | .and a b | .or a b => a.implicit || b.implicit
+  | .not a | .length a | .inRange _ a | .field a _ | .old a | .alen a => a.implicit
+  | .get a o i n => a.implicit || o.implicit || i.implicit || n.implicit
+  | .int _ | .bool _ | .var _ => false
+
+/-- The `requires` of `sp` that run when the function is called: all but the implicit ones. -/
+def Spec.checkedRequires (sp : Spec α) : List (Clause α) :=
+  sp.requires.filter (!·.term.implicit)
 
 /-- The kind of the name `x` of `sp`: from its type if known (`kinds`), else from how the
     clauses of `sp` and the terms `extra` use it (`kindOf`). -/

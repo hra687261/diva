@@ -1,0 +1,131 @@
+$ diva rust run elem_contract_error.rs
+runtime error: assertion failed
+[exit 1]
+
+$ diva rust print elem_contract_error.rs
+(let past = (fun a -> (let %requires = (assert ((0 + 4) <= (Array.length a))) in 0)) in (let get = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i <= s.2)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let first = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (s.2 > 1)) in (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i))))))))) in (let positive = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert ((let _ = (assert (if (0 <= i) then (i < s.2) else false)) in s.0.((s.1 + i))) > 0)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in ((positive (let %s = a in {%s; 0; 4})) 4))))))
+[exit 0]
+
+$ diva rust analyze elem_contract_error.rs
+elem_contract_error.rs:25:12-19: `s[i] > 0` may fail (in the call `positive(&a, 4)`)
+   25 | #[requires(s[i] > 0)]
+      |            ^^^^^^^^
+elem_contract_error.rs:25:12-19: `s[i] > 0`: the index (4) may be out of bounds (length: 4) (in the call `positive(&a, 4)`)
+   25 | #[requires(s[i] > 0)]
+      |            ^^^^^^^^
+elem_contract_error.rs:27:5-8: `s[i]` may fail (in the call `positive(&a, 4)`)
+   27 |     s[i]
+      |     ^^^^
+[exit 1]
+
+$ diva rust opt elem_contract_error.rs
+(let positive = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert ((let _ = (assert (if (0 <= i) then (i < s.2) else false)) in s.0.((s.1 + i))) > 0)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in ((positive (let %s = a in {%s; 0; 4})) 4)))
+[exit 0]
+
+$ diva rust hints elem_contract_error.rs
+a#0 : ⊥
+s#3 : ⊥
+i#4 : ⊥
+s#11 : ⊥
+s#18 : {array !0; 0; 4}
+i#19 : 4
+!0 : [1, 4]
+!0.length : 4
+!0 at i#19 : [1] 2, [2] 3, [3] 4, others 1
+[exit 0]
+
+$ diva rust cert --check elem_contract_error.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean elem_contract_error.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+elem_contract_error.rs:6:15-30: an index of `r == a[4] - a[4]` may be out of bounds, in `past`
+    6 | #[ensures(|r| r == a[4] - a[4])]
+      |               ^^^^^^^^^^^^^^^^
+`get` may fail, or break a `requires` or a loop invariant
+elem_contract_error.rs:19:15-23: `first` may not meet `r == s[1]`
+   19 | #[ensures(|r| r == s[1])]
+      |               ^^^^^^^^^
+prove.lean:49:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  b - c ≥ 1
+  a ≥ 4
+where
+ a := μ.alen (Value.arr l✝)
+ b := ↑(List.length μ)
+ c := ↑l✝
+prove.lean:49:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  b - c ≥ 1
+  a ≥ 4
+where
+ a := μ.alen (Value.arr l✝)
+ b := ↑(List.length μ)
+ c := ↑l✝
+prove.lean:96:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  d - e ≥ 1
+  0 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a + b - c ≤ 0
+where
+ a := s₃_1
+ b := t0✝
+ c := μ.alen (Value.arr l✝)
+ d := ↑(List.length μ)
+ e := ↑l✝
+prove.lean:96:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ 1
+  0 ≤ c ≤ 18446744073709551615
+  0 ≤ b ≤ 18446744073709551615
+  b - c ≥ 0
+  0 ≤ a ≤ 18446744073709551615
+  a + b - d ≤ 0
+where
+ a := s₃_1
+ b := s₃_2
+ c := t0✝
+ d := μ.alen (Value.arr l✝)
+ e := ↑(List.length μ)
+ f := ↑l✝
+prove.lean:141:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ 1
+  -2147483648 ≤ d ≤ 2147483647
+  d - g ≤ -1
+  2 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a + b - c ≤ 0
+where
+ a := s₁₁_1
+ b := s₁₁_2
+ c := μ.alen (Value.arr l✝)
+ d := μ.elem (Value.arr l✝) (s₁₁_1 + 0)
+ e := ↑(List.length μ)
+ f := ↑l✝
+ g := μ.elem (Value.arr l✝) (s₁₁_1 + 1)
+prove.lean:204:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:204:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≤ 0
+where
+ a := match [][0]? with
+| some (Value.int n) => n
+| x => 0
+[exit 1]
+

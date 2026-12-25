@@ -5,8 +5,8 @@
 # `main` (exit code 0), which gives `()`. So `diva rust run` must give the same exit code,
 # modulo 256, or a runtime error where Rust panics. A program that DIVA doesn't run is
 # skipped, and so is a program with a comment `// rdiff: reason`, where DIVA and Rust differ
-# on purpose. A program that rustc rejects fails: the Rust frontend assumes that rustc
-# accepts it. The programs may use `diva-contracts`, which `frontend/rust/build.sh` builds.
+# on purpose, or that rustc rejects on purpose. Another program that rustc rejects fails: the
+# Rust frontend assumes that rustc accepts it. The programs may use `diva-contracts`, which `frontend/rust/build.sh` builds.
 # A library (a test whose `Cargo.toml` has a `[lib]`, or a file without `main`) is only
 # compiled: it has nothing to run.
 # Run from the repository root, with rustc (`nix develop`).
@@ -24,6 +24,10 @@ for test in test/rust/*/*.rs; do
   compile() {
     rustc --edition 2024 --crate-type $kind -L "$contracts" --extern diva_contracts -o "$exe" "$test" 2>&1
   }
+  if reason=$(grep -o 'rdiff: .*' "$test"); then
+    echo "skip $test (${reason#rdiff: })"
+    continue
+  fi
   ok=true
   if ! err=$(compile); then
     ok=false
@@ -38,10 +42,6 @@ for test in test/rust/*/*.rs; do
   fi
   if [ $kind = lib ]; then
     echo "skip $test (a library has no \`main\` to run)"
-    continue
-  fi
-  if reason=$(grep -o 'rdiff: .*' "$test"); then
-    echo "skip $test (${reason#rdiff: })"
     continue
   fi
   # what DIVA gives: an exit code, or `panic`

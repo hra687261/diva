@@ -72,4 +72,33 @@ predicates, so that `omega` sees the bounds. -/
 @[simp] def isUInt32 (x : Int) : Prop := isUInt 32 x
 @[simp] def isUInt64 (x : Int) : Prop := isUInt 64 x
 
+/-! ## Arrays in contracts
+
+A contract reads an array parameter through the store: its length, and its elements. -/
+
+/-- The elements of the array `a` in `μ`, or none if `a` isn't an array of `μ`. -/
+def Store.cells (μ : Store) : Value → List Value
+  | .arr l => μ[l]?.getD []
+  | _ => []
+
+/-- The number of elements of the array `a` in `μ`, or `0` if `a` isn't an array. -/
+def Store.alen (μ : Store) (a : Value) : Int := (μ.cells a).length
+
+/-- The integer at the index `i` of the array `a` in `μ`, or `0` if there is none. -/
+def Store.elem (μ : Store) (a : Value) (i : Int) : Int :=
+  match (μ.cells a)[i.toNat]? with
+  | some (.int n) => n
+  | _ => 0
+
+/-- `a` is an array of `μ`, and each of its elements is an integer `n` such that `p n`.
+    Irreducible, so that `intro` keeps it whole. -/
+@[irreducible] def Store.elemsIn (μ : Store) (a : Value) (p : Int → Prop) : Prop :=
+  ∃ l c, a = .arr l ∧ μ[l]? = some c ∧ ∀ v ∈ c, ∃ n, v = .int n ∧ p n
+
+/-- `μ'` is `μ` after writes to the arrays `ws` only: each array of `ws` keeps its length,
+    and each other cell is the same. Irreducible, so that `intro` keeps it whole. -/
+@[irreducible] def Store.frame (μ μ' : Store) (ws : List Value) : Prop :=
+  μ.length ≤ μ'.length ∧ ∀ l < μ.length,
+    (.arr l ∈ ws → μ'[l]?.map List.length = μ[l]?.map List.length) ∧ (.arr l ∉ ws → μ'[l]? = μ[l]?)
+
 end Diva

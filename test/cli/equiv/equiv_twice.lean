@@ -66,7 +66,7 @@ def twice_equiv₁₂_spec : FunSpec := {
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt64 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) (r₁₁ : Bool), arg0 = .int x₀ ∧ res = .bool r₁₁ ∧ (r₁₁ = true)
+      | [arg0], μ, res, μ' => ∃ (x₀ : Int) (r₁₁ : Bool), μ <+: μ' ∧ arg0 = .int x₀ ∧ res = .bool r₁₁ ∧ (r₁₁ = true)
       | _, _, _, _ => False }
 
 /-- `let twice_equiv x = ...`, with its contract. -/
@@ -83,7 +83,7 @@ theorem twice_equiv₁₂_gives : twice_equiv₁₂_spec.Gives .bool := by
   intro vs μ v μ' h
   simp only [twice_equiv₁₂_spec] at h
   split at h
-  · obtain ⟨_, r, _, hr, _⟩ := h
+  · obtain ⟨_, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -92,12 +92,12 @@ theorem twice_equiv₁₂_body : twice_equiv₁₂_fn.BodyOk .none [twice_equiv�
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun (r₁₁_v : Value) (μ' : Store) => ∃ (r₁₁ : Bool), r₁₁_v = .bool r₁₁ ∧ (r₁₁ = true))
+    (fun (r₁₁_v : Value) (μ' : Store) => ∃ (r₁₁ : Bool), r₁₁_v = .bool r₁₁ ∧ μ <+: μ' ∧ (r₁₁ = true))
     [(⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [] [] false
     (.forall_ .int (.eq (.tmp 0) (.add (.var ⟨0, "x"⟩) (.var ⟨0, "x"⟩))) (.and (.and (.le (.lit (-9223372036854775808)) (.tmp 0)) (.le (.tmp 0) (.lit 9223372036854775807))) (.forall_ .int (.eq (.tmp 1) (.var ⟨0, "x"⟩)) (.forall_ .int (.eq (.tmp 2) (.add (.tmp 1) (.tmp 1))) (.and (.and (.le (.lit (-4611686018427387904)) (.tmp 2)) (.le (.tmp 2) (.lit 4611686018427387903))) (.and (.imp (.eq (.tmp 0) (.tmp 2)) (.post .init [(.bool (.lit true))])) (.imp (.not (.eq (.tmp 0) (.tmp 2))) (.post .init [(.bool (.lit false))]))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨r₁₁, hres, h⟩ => .intro x₀ (.intro r₁₁ (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∀ t1 : Int, (t1 = x₀) → (∀ t2 : Int, (t2 = (t1 + t1)) → ((((-4611686018427387904 : Int) ≤ t2) ∧ (t2 ≤ (4611686018427387903 : Int))) ∧ (((t0 = t2) → (∃ (r₁₁ : Bool), (Value.bool true) = .bool r₁₁ ∧ (r₁₁ = true))) ∧ ((¬ (t0 = t2)) → (∃ (r₁₁ : Bool), (Value.bool false) = .bool r₁₁ ∧ (r₁₁ = true))))))))))
+    (fun _ _ ⟨r₁₁, hres, hf0, h⟩ => .intro x₀ (.intro r₁₁ (⟨hf0, rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (x₀ + x₀)) → ((((-9223372036854775808 : Int) ≤ t0) ∧ (t0 ≤ (9223372036854775807 : Int))) ∧ (∀ t1 : Int, (t1 = x₀) → (∀ t2 : Int, (t2 = (t1 + t1)) → ((((-4611686018427387904 : Int) ≤ t2) ∧ (t2 ≤ (4611686018427387903 : Int))) ∧ (((t0 = t2) → (∃ (r₁₁ : Bool), (Value.bool true) = .bool r₁₁ ∧ μ <+: μ ∧ (r₁₁ = true))) ∧ ((¬ (t0 = t2)) → (∃ (r₁₁ : Bool), (Value.bool false) = .bool r₁₁ ∧ μ <+: μ ∧ (r₁₁ = true))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hpre ⊢
   all_goals split_omega
 
@@ -112,7 +112,7 @@ def twice_requires_a_b₁₃_spec : FunSpec := {
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt64 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, _, _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ True
+      | [arg0], μ, _, μ' => ∃ (x₀ : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ True
       | _, _, _, _ => False }
 
 /-- `let twice_requires_a_b x = ...`, with its contract. -/
@@ -129,12 +129,12 @@ theorem twice_requires_a_b₁₃_body : twice_requires_a_b₁₃_fn.BodyOk .none
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_unit [(⟨0, "x"⟩, .int)] []
-    (fun μ' : Store => True)
+    (fun μ' : Store => μ <+: μ' ∧ True)
     [(⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [] []
     (.post .init [])
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ h => .intro x₀ (⟨rfl, h⟩))
-  kernel_show ((True))
+    (fun _ _ ⟨hf0, h⟩ => .intro x₀ (⟨hf0, rfl, h⟩))
+  kernel_show ((μ <+: μ ∧ True))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -149,7 +149,7 @@ def twice_requires_b_a₁₄_spec : FunSpec := {
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isSInt64 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, _, _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ True
+      | [arg0], μ, _, μ' => ∃ (x₀ : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ True
       | _, _, _, _ => False }
 
 /-- `let twice_requires_b_a x = ...`, with its contract. -/
@@ -166,12 +166,12 @@ theorem twice_requires_b_a₁₄_body : twice_requires_b_a₁₄_fn.BodyOk .none
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_unit [(⟨0, "x"⟩, .int)] []
-    (fun μ' : Store => True)
+    (fun μ' : Store => μ <+: μ' ∧ True)
     [(⟨14, "twice_requires_b_a"⟩, none), (⟨13, "twice_requires_a_b"⟩, none), (⟨12, "twice_equiv"⟩, none), (⟨6, "clamp"⟩, none)] [] []
     (.post .init [])
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ h => .intro x₀ (⟨rfl, h⟩))
-  kernel_show ((True))
+    (fun _ _ ⟨hf0, h⟩ => .intro x₀ (⟨hf0, rfl, h⟩))
+  kernel_show ((μ <+: μ ∧ True))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

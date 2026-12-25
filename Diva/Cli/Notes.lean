@@ -84,6 +84,8 @@ inductive Note where
   /-- `f` may not meet the clause at `sp`. -/
   | mayNotMeet (sm : SourceMap) (f : Var) (sp : Span)
   | mayNotMeetEnsures (f : Var) (c : Expr)
+  /-- An index that the clause of `f` at `sp` reads may be out of bounds. -/
+  | indexMayBeOut (sm : SourceMap) (f : Var) (sp : Option Span)
   | proved
   | noFunction
   | nothingToSpec
@@ -149,6 +151,9 @@ def Note.lines : Note → List String
   | .mayFailOrBreak f => [s!"`{f}` may fail, or break a `requires` or a loop invariant"]
   | .mayNotMeet sm f sp => s!"{sm.format sp}: `{f}` may not meet `{sm.code sp}`" :: sm.excerpt sp
   | .mayNotMeetEnsures f c => [s!"`{f}` may not meet `ensures {condText c}`"]
+  | .indexMayBeOut sm f (some sp) =>
+    s!"{sm.format sp}: an index of `{sm.code sp}` may be out of bounds, in `{f}`" :: sm.excerpt sp
+  | .indexMayBeOut _ f none => [s!"an index of an `ensures` of `{f}` may be out of bounds"]
   | .proved =>
     ["checked by Lean: the functions meet their contracts, and the top-level expressions don't fail"]
   | .noFunction => ["the program has no function"]

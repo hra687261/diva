@@ -1,0 +1,61 @@
+import Diva.Verify.VcSound
+import Diva.Verify.Tactics
+
+/-! Written by `diva prove`. For each function `f` with a contract, `f_fn` is the
+function, and the theorem `f_correct` states that `f` meets its contract. `f_body` is
+the proof obligation of `f`. If its proof fails, write one by hand. -/
+
+open Diva
+
+/-- The contract of `set`. -/
+def set₁₂_spec : FunSpec := {
+    pre := fun
+      | [arg0, arg1, arg2], μ => ∃ (s₀_0 : Diva.Value) (s₀_1 : Int) (s₀_2 : Int) (i₁ : Int) (x₂ : Int), arg0 = .record [s₀_0, .int s₀_1, .int s₀_2] ∧ arg1 = .int i₁ ∧ arg2 = .int x₂ ∧ isUInt64 s₀_1 ∧ isUInt64 s₀_2 ∧ Diva.Store.elemsIn μ s₀_0 (fun x => isSInt32 x) ∧ (isUInt64 i₁) ∧ (isSInt32 x₂) ∧ ((s₀_1 + s₀_2) ≤ (Diva.Store.alen μ s₀_0)) ∧ (i₁ < s₀_2)
+      | _, _ => False
+    post := fun
+      | [arg0, arg1, arg2], μ, _, μ' => ∃ (s₀_0 : Diva.Value) (s₀_1 : Int) (s₀_2 : Int) (i₁ : Int) (x₂ : Int), Diva.Store.frame μ μ' [s₀_0] ∧ Diva.Store.elemsIn μ' s₀_0 (fun x => isSInt32 x) ∧ arg0 = .record [s₀_0, .int s₀_1, .int s₀_2] ∧ arg1 = .int i₁ ∧ arg2 = .int x₂ ∧ isUInt64 s₀_1 ∧ isUInt64 s₀_2 ∧ ((0 ≤ i₁) ∧ (i₁ < s₀_2)) ∧ ((Diva.Store.elem μ' s₀_0 (s₀_1 + i₁)) = x₂)
+      | _, _, _, _ => False }
+
+/-- `let set s i x = ...`, with its contract. -/
+def set₁₂_fn : RecFun where
+  name := ⟨12, "set"⟩
+  recursive := false
+  x := ⟨0, "s"⟩
+  rest := [⟨1, "i"⟩, ⟨2, "x"⟩]
+  body := (.letin ⟨3, "%v"⟩ (.var ⟨2, "x"⟩) (.letin ⟨4, "%s"⟩ (.var ⟨0, "s"⟩) (.letin ⟨5, "%i"⟩ (.var ⟨1, "i"⟩) (.letin ⟨6, "%l"⟩ (.field (.var ⟨4, "%s"⟩) 2) (.letin ⟨7, "_"⟩ (.assert (.binop .lt (.var ⟨5, "%i"⟩) (.var ⟨6, "%l"⟩))) (.letin ⟨11, "_"⟩ (.letin ⟨8, "%v"⟩ (.var ⟨3, "%v"⟩) (.letin ⟨9, "%a"⟩ (.field (.var ⟨4, "%s"⟩) 0) (.letin ⟨10, "%i"⟩ (.binop .add (.field (.var ⟨4, "%s"⟩) 1) (.var ⟨5, "%i"⟩)) (.set (.var ⟨9, "%a"⟩) (.var ⟨10, "%i"⟩) (.var ⟨8, "%v"⟩))))) .unit))))))
+  ρ := []
+  spec := set₁₂_spec
+
+/-- The proof obligation of `set`. If the proof fails, write one by hand. -/
+theorem set₁₂_body : set₁₂_fn.BodyOk .none [set₁₂_fn] := by
+  intro s₀ va1 va2 μ ⟨s₀_0, s₀_1, s₀_2, i₁, x₂, hva0, hva1, hva2, hr0, hr1, he0, hpre⟩
+  subst hva1 hva2
+  apply Vc.vc_body_unit [(⟨1, "i"⟩, .int), (⟨2, "x"⟩, .int), (⟨0, "s"⟩, .val)] []
+    (fun μ' : Store => Diva.Store.frame μ μ' [s₀_0] ∧ Diva.Store.elemsIn μ' s₀_0 (fun x => isSInt32 x) ∧ ((0 ≤ i₁) ∧ (i₁ < s₀_2)) ∧ ((Diva.Store.elem μ' s₀_0 (s₀_1 + i₁)) = x₂))
+    [(⟨12, "set"⟩, none)] [] []
+    (.forall_ .int (.eq (.tmp 0) (.var ⟨2, "x"⟩)) (.forall_ .int (.eq (.tmp 1) (.var ⟨1, "i"⟩)) (.and (.vok (.field 2 (.var ⟨0, "s"⟩))) (.forall_ .val (.vgives (.field 2 (.var ⟨0, "s"⟩)) (.tmp 2)) (.and (.isInt (.tmp 2)) (.forall_ .int (.veq (.tmp 2) (.int (.tmp 3))) (.and (.lt (.tmp 1) (.tmp 3)) (.forall_ .int (.eq (.tmp 4) (.tmp 0)) (.and (.vok (.field 0 (.var ⟨0, "s"⟩))) (.forall_ .val (.vgives (.field 0 (.var ⟨0, "s"⟩)) (.tmp 5)) (.and (.vok (.field 1 (.var ⟨0, "s"⟩))) (.forall_ .val (.vgives (.field 1 (.var ⟨0, "s"⟩)) (.tmp 6)) (.and (.isInt (.tmp 6)) (.forall_ .int (.veq (.tmp 6) (.int (.tmp 7))) (.forall_ .int (.eq (.tmp 8) (.add (.tmp 7) (.tmp 1))) (.and (.ok .init (.set (.tmp 5) (.int (.tmp 8)) (.int (.tmp 4)))) (.post (.after .init (.set (.tmp 5) (.int (.tmp 8)) (.int (.tmp 4)))) [])))))))))))))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
+    (fun _ _ ⟨hf0, hee0, h⟩ => .intro s₀_0 (.intro s₀_1 (.intro s₀_2 (.intro i₁ (.intro x₂ (⟨hf0, hee0, hva0, rfl, rfl, hr0, hr1, h⟩))))))
+  kernel_show ((∀ t0 : Int, (t0 = x₂) → (∀ t1 : Int, (t1 = i₁) → ((Outcome.isOk (fieldV s₀ 2) = true) ∧ (∀ t2 : Value, ((fieldV s₀ 2) = .ok t2) → ((Value.isInt t2 = true) ∧ (∀ t3 : Int, (t2 = (Value.int t3)) → ((t1 < t3) ∧ (∀ t4 : Int, (t4 = t0) → ((Outcome.isOk (fieldV s₀ 0) = true) ∧ (∀ t5 : Value, ((fieldV s₀ 0) = .ok t5) → ((Outcome.isOk (fieldV s₀ 1) = true) ∧ (∀ t6 : Value, ((fieldV s₀ 1) = .ok t6) → ((Value.isInt t6 = true) ∧ (∀ t7 : Int, (t6 = (Value.int t7)) → (∀ t8 : Int, (t8 = (t7 + t1)) → ((Outcome.isOk (setV μ t5 (Value.int t8) (Value.int t4)).1 = true) ∧ (Diva.Store.frame μ (setV μ t5 (Value.int t8) (Value.int t4)).2 [s₀_0] ∧ Diva.Store.elemsIn (setV μ t5 (Value.int t8) (Value.int t4)).2 s₀_0 (fun x => isSInt32 x) ∧ ((0 ≤ i₁) ∧ (i₁ < s₀_2)) ∧ ((Diva.Store.elem (setV μ t5 (Value.int t8) (Value.int t4)).2 s₀_0 (s₀_1 + i₁)) = x₂)))))))))))))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
+  all_goals split_omega
+
+/-- `set` meets its contract: every call of `set` on arguments that satisfy
+    `requires` gives a result that satisfies `ensures`. -/
+theorem set₁₂_correct : set₁₂_fn.Meets :=
+  RecFun.meets_of_verified (S := .none) (Γ := [set₁₂_fn]) (.cons .nil set₁₂_body) (by simp)
+
+/-- The proof obligation of the top-level expression `(let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 2})) 0) 7) in (let %r = (a.(0) + (let %r = (10 / (let %r = (a.(1) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))`. Each call in it must
+    get arguments that satisfy `requires`. If the proof fails, write one by hand. -/
+theorem top1_wp (μ : Store) :
+    wp .none [set₁₂_fn] (.letin ⟨16, "a"⟩ (.letin ⟨14, "%a"⟩ (.alloc 0 (.int 2) (.int 1)) (.letin ⟨15, "_"⟩ (.set (.var ⟨14, "%a"⟩) (.int 1) (.int 2)) (.var ⟨14, "%a"⟩))) (.letin ⟨18, "_"⟩ (.app (.app (.app (.var ⟨12, "set"⟩) (.letin ⟨17, "%s"⟩ (.var ⟨16, "a"⟩) (.record [(.var ⟨17, "%s"⟩), (.int 0), (.int 2)]))) (.int 0)) (.int 7)) (.letin ⟨-5, "%r"⟩ (.binop .add (.get (.var ⟨16, "a"⟩) (.int 0)) (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.letin ⟨-5, "%r"⟩ (.binop .sub (.get (.var ⟨16, "a"⟩) (.int 1)) (.int 1)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨20, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (fun _ _ => True) [(⟨12, "set"⟩, set₁₂_fn.clos)] μ := by
+  apply Vc.vc_body_unit [] [] (fun _ => True) [(⟨12, "set"⟩, some ⟨3, [], .val⟩)] [] []
+    (.and (.ok .init (.alloc (.int (.lit 2)) (.int (.lit 1)))) (.forall_ .val (.gives .init (.alloc (.int (.lit 2)) (.int (.lit 1))) (.tmp 0)) (.and (.ok (.after .init (.alloc (.int (.lit 2)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.forall_ .val (.vgives (.record (.cons (.tmp 0) (.cons (.int (.lit 0)) (.cons (.int (.lit 2)) .nil)))) (.tmp 1)) (.and (.pre ⟨12, "set"⟩ [(.tmp 1), (.int (.lit 0)), (.int (.lit 7))] (.after (.after .init (.alloc (.int (.lit 2)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2))))) (.forall_ .val .tt (.forall_ .store (.postOf ⟨12, "set"⟩ [(.tmp 1), (.int (.lit 0)), (.int (.lit 7))] (.after (.after .init (.alloc (.int (.lit 2)) (.int (.lit 1)))) (.set (.tmp 0) (.int (.lit 1)) (.int (.lit 2)))) (.tmp 2) (.tmp 3)) (.and (.ok (.tmp 3) (.get (.tmp 0) (.int (.lit 0)))) (.forall_ .val (.gives (.tmp 3) (.get (.tmp 0) (.int (.lit 0))) (.tmp 4)) (.and (.ok (.tmp 3) (.get (.tmp 0) (.int (.lit 1)))) (.forall_ .val (.gives (.tmp 3) (.get (.tmp 0) (.int (.lit 1))) (.tmp 5)) (.and (.isInt (.tmp 5)) (.forall_ .int (.veq (.tmp 5) (.int (.tmp 6))) (.forall_ .int (.eq (.tmp 7) (.sub (.tmp 6) (.lit 1))) (.and (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647))) (.and (.not (.eq (.tmp 7) (.lit 0))) (.forall_ .int (.eq (.tmp 8) (.div (.lit 10) (.tmp 7))) (.and (.and (.le (.lit (-2147483648)) (.tmp 8)) (.le (.tmp 8) (.lit 2147483647))) (.and (.isInt (.tmp 4)) (.forall_ .int (.veq (.tmp 4) (.int (.tmp 9))) (.forall_ .int (.eq (.tmp 10) (.add (.tmp 9) (.tmp 8))) (.and (.and (.le (.lit (-2147483648)) (.tmp 10)) (.le (.tmp 10) (.lit 2147483647))) (.post (.tmp 3) [])))))))))))))))))))))))
+    (by decide +kernel) rfl rfl (by exact ⟨rfl, ⟨rfl, rfl, rfl, trivial⟩, trivial⟩) trivial (fun _ _ _ => trivial)
+  kernel_show ((Outcome.isOk (allocV μ (Value.int (2 : Int)) (Value.int (1 : Int))).1 = true) ∧ (∀ t0 : Value, ((allocV μ (Value.int (2 : Int)) (Value.int (1 : Int))).1 = .ok t0) → ((Outcome.isOk (setV (allocV μ (Value.int (2 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).1 = true) ∧ (∀ t1 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (2 : Int)) Value.nil)))))) = .ok t1) → ((set₁₂_spec.pre [t1, (Value.int (0 : Int)), (Value.int (7 : Int))] ((setV (allocV μ (Value.int (2 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2)) ∧ (∀ t2 : Value, True → (∀ t3 : Store, (set₁₂_spec.post [t1, (Value.int (0 : Int)), (Value.int (7 : Int))] ((setV (allocV μ (Value.int (2 : Int)) (Value.int (1 : Int))).2 t0 (Value.int (1 : Int)) (Value.int (2 : Int))).2) t2 (t3)) → ((Outcome.isOk (getV t3 t0 (Value.int (0 : Int))) = true) ∧ (∀ t4 : Value, ((getV t3 t0 (Value.int (0 : Int))) = .ok t4) → ((Outcome.isOk (getV t3 t0 (Value.int (1 : Int))) = true) ∧ (∀ t5 : Value, ((getV t3 t0 (Value.int (1 : Int))) = .ok t5) → ((Value.isInt t5 = true) ∧ (∀ t6 : Int, (t5 = (Value.int t6)) → (∀ t7 : Int, (t7 = (t6 - (1 : Int))) → ((((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int))) ∧ ((¬ (t7 = (0 : Int))) ∧ (∀ t8 : Int, (t8 = (Int.tdiv (10 : Int) t7)) → ((((-2147483648 : Int) ≤ t8) ∧ (t8 ≤ (2147483647 : Int))) ∧ ((Value.isInt t4 = true) ∧ (∀ t9 : Int, (t4 = (Value.int t9)) → (∀ t10 : Int, (t10 = (t9 + t8)) → ((((-2147483648 : Int) ≤ t10) ∧ (t10 ≤ (2147483647 : Int))) ∧ True))))))))))))))))))))))
+  try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, set₁₂_spec, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true]
+  all_goals split_omega
+
+/-- The top-level expression `(let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 2})) 0) 7) in (let %r = (a.(0) + (let %r = (10 / (let %r = (a.(1) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))` runs without error. -/
+theorem top1_safe (μ : Store) : Holds (.letin ⟨16, "a"⟩ (.letin ⟨14, "%a"⟩ (.alloc 0 (.int 2) (.int 1)) (.letin ⟨15, "_"⟩ (.set (.var ⟨14, "%a"⟩) (.int 1) (.int 2)) (.var ⟨14, "%a"⟩))) (.letin ⟨18, "_"⟩ (.app (.app (.app (.var ⟨12, "set"⟩) (.letin ⟨17, "%s"⟩ (.var ⟨16, "a"⟩) (.record [(.var ⟨17, "%s"⟩), (.int 0), (.int 2)]))) (.int 0)) (.int 7)) (.letin ⟨-5, "%r"⟩ (.binop .add (.get (.var ⟨16, "a"⟩) (.int 0)) (.letin ⟨-5, "%r"⟩ (.binop .div (.int 10) (.letin ⟨-5, "%r"⟩ (.binop .sub (.get (.var ⟨16, "a"⟩) (.int 1)) (.int 1)) (.letin ⟨19, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨20, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩)))) (.letin ⟨21, "_"⟩ (.assert (.ite (.binop .le (.int (-2147483648)) (.var ⟨-5, "%r"⟩)) (.binop .le (.var ⟨-5, "%r"⟩) (.int 2147483647)) (.bool false))) (.var ⟨-5, "%r"⟩))))) (fun _ _ => True) [(⟨12, "set"⟩, set₁₂_fn.clos)] μ :=
+  Holds.of_wp (S := .none) (Γ := [set₁₂_fn]) (.cons .nil set₁₂_body) (top1_wp μ)

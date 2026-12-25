@@ -316,8 +316,9 @@ def clauseMessages (sm : SourceMap) (o : Prove.Output) (errors : String) :
     let mine := failed.filter (·.fn == f)
     if mine.any (·.clause.isNone) then [.mayFailOrBreak f]
     else mine.filterMap fun c => c.clause.map fun
+      | { span, bounds := true, .. } => .indexMayBeOut sm f span
       | { span := some sp, .. } => .mayNotMeet sm f sp
-      | { term, span := none } => .mayNotMeetEnsures f term.toExpr
+      | { term, span := none, .. } => .mayNotMeetEnsures f term.toExpr
 
 /-- `diva prove --oracle`: build the Lean file of `sm` (`Prove.file`) and check it with
     `lean`. Each proof that Lean doesn't accept is replaced by one from `oracle`, with

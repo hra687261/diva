@@ -16,16 +16,23 @@ ITEM    ::= (let "f" EXPR [SPEC] [INFO])         let f = e
 SPEC    ::= "(*@ ... *)" [START]                 the text of the contract (Gospel)
           | (contract "r" CLAUSE ...)            a contract whose result is named `r`
 CLAUSE  ::= (requires START STOP TERM) | (ensures START STOP TERM)
+          | (requires TERM)                      a `requires` that the frontend adds
 TERM    ::= (int N) | (bool true|false) | (var "x") | (binop OP TERM TERM)
           | (and TERM TERM) | (or TERM TERM) | (not TERM)
           | (field I TERM)                       the field `I` of a record, from 0
           | (old TERM)                           the value of `TERM` before the call
+          | (get A OFF I LEN)                    the element `OFF + I` of the array `A`, where
+                                                 `0 <= I < LEN`
+          | (alen TERM)                          the length of an array
+          | (same A B)                           `A` and `B` are the same array, only in the
+                                                 `requires` that the frontend adds
 INFO    ::= (info FIELD ...)                     what the frontend knows about the item
 FIELD   ::= (params TYPE ...) | (result TYPE)    the types of the parameters and the result
           | (joins "k" ...)                      functions that end the branches of an `if`
           | (loops ("l" TYPE ...) ...)           the loop functions, with their parameter types
           | (invariants ("l" TERM ...) ...)      the invariants of the loop `l`
           | (bareLoops START ...)                the start byte of each loop without invariant
+          | (writes TERM ...)                    the arrays that the function may write
 ```
 
 - The `INFO` of a function gives the types of its parameters and of its result, which

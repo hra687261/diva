@@ -17,7 +17,8 @@ def notExpr (e : Expr α) : Expr α := .ite e (.bool false) (.bool true)
 
 /-- The term `t` of a contract as an expression. `a && b` is `if a then b else false`,
     as the parser reads `&&`, and `a || b` is `if a then true else b`. `length l` is the
-    primitive `List.length l`, and `t.i` is `field`. A global variable `x` of `refs` is `!x`. -/
+    primitive `List.length l`, and `t.i` is `field`. A global variable `x` of `refs` is `!x`.
+    An element of an array is read after the check of its index. -/
 def Term.toExpr (refs : List Var := []) : Term → Expr
   | .int n => .int n
   | .bool b => .bool b
@@ -33,6 +34,14 @@ def Term.toExpr (refs : List Var := []) : Term → Expr
   | .field a i => .field (a.toExpr refs) i
   -- the checks run at the start of the function, where `old t` is `t`
   | .old a => a.toExpr refs
+  | .alen a => .len (a.toExpr refs)
+  -- never run: the clauses with it aren't checked (`Spec.checkedRequires`)
+  | .sameArray .. => .bool false
+  -- `a.(off + i)`, after the check that `i` is one of the `len` elements
+  | .get a o i n =>
+    let i := i.toExpr refs
+    .letin Var.wild (.assert (.ite (.binop .le (.int 0) i) (.binop .lt i (n.toExpr refs))
+      (.bool false))) (.get (a.toExpr refs) (.binop .add (o.toExpr refs) i))
 
 /-- The condition `e` of a `requires` check, as the contract writes it: `Term.toExpr`
     backwards. `if a then b else false` is `a && b`, and `if a then true else b` is
@@ -78,14 +87,15 @@ def lamParams : Expr → List Var
     start of its body, once all its parameters are given: `requires t` becomes
     `let %requires = assert t in` (`Var.requires`). So in the body, after the checks, the
     precondition holds. A call that breaks the precondition fails, as in Eiffel or SPARK.
-    `ensures` isn't checked. `refs` are the global variables (`Item.toExpr`). -/
+    `ensures` and the implicit `requires` aren't checked (`Spec.checkedRequires`). `refs` are
+    the global variables (`Item.toExpr`). -/
 def Binding.withRequires (b : Binding) (spec : Option Spec) (refs : List Var := []) :
     Binding :=
   match spec with
   | none => b
   | some sp =>
     let check (body : Expr) : Expr :=
-      sp.requires.foldr (fun c e => .letin Var.requires (.assert (c.term.toExpr refs)) e) body
+      sp.checkedRequires.foldr (fun c e => .letin Var.requires (.assert (c.term.toExpr refs)) e) body
     match b with
     | .val f e => .val f (insideLams check e)
     | .recFn f x e => .recFn f x (insideLams check e)
@@ -121,7 +131,7 @@ def Binding.withRequiresLoc (b : Binding) (l : Loc) : Option Spec → Loc
   | some sp =>
     let check (bl : Loc) : Loc :=
       let start : Span := ⟨bl.span.start, bl.span.start⟩
-      let spans := sp.requires.map fun c => c.span.getD start
+      let spans := sp.checkedRequires.map fun c => c.span.getD start
       spans.foldr (fun c r => .node bl.span [.node c [.leaf c], r]) bl
     match b with
     | .val _ e | .recFn _ _ e | .recAnd _ _ e => insideLamsLoc check e l

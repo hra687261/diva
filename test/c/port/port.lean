@@ -60,7 +60,7 @@ def clamp₈_spec : FunSpec := {
       | [arg0, arg1, arg2], _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ (isSInt32 x₅) ∧ (isSInt32 lo₆) ∧ (isSInt32 hi₇) ∧ (lo₆ ≤ hi₇)
       | _, _ => False
     post := fun
-      | [arg0, arg1, arg2], _, res, _ => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int) («%result₉» : Int), arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉»)
+      | [arg0, arg1, arg2], μ, res, μ' => ∃ (x₅ : Int) (lo₆ : Int) (hi₇ : Int) («%result₉» : Int), μ <+: μ' ∧ arg0 = .int x₅ ∧ arg1 = .int lo₆ ∧ arg2 = .int hi₇ ∧ res = .int «%result₉» ∧ (isSInt32 «%result₉»)
       | _, _, _, _ => False }
 
 /-- `let clamp x lo hi = ...`, with its contract. -/
@@ -78,7 +78,7 @@ theorem clamp₈_gives : clamp₈_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [clamp₈_spec] at h
   split at h
-  · obtain ⟨_, _, _, r, _, _, _, hr, _⟩ := h
+  · obtain ⟨_, _, _, r, _, _, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -87,12 +87,12 @@ theorem clamp₈_body : clamp₈_fn.BodyOk .none [clamp₈_fn, clamp₃_fn] := b
   intro va0 va1 va2 μ ⟨x₅, lo₆, hi₇, hva0, hva1, hva2, hpre⟩
   subst hva0 hva1 hva2
   apply Vc.vc_body [(⟨5, "x"⟩, .int), (⟨6, "lo"⟩, .int), (⟨7, "hi"⟩, .int)] []
-    (fun («%result₉_v» : Value) (μ' : Store) => ∃ («%result₉» : Int), «%result₉_v» = .int «%result₉» ∧ (isSInt32 «%result₉»))
+    (fun («%result₉_v» : Value) (μ' : Store) => ∃ («%result₉» : Int), «%result₉_v» = .int «%result₉» ∧ μ <+: μ' ∧ (isSInt32 «%result₉»))
     [(⟨8, "clamp"⟩, none), (⟨3, "clamp"⟩, none)] [] [] true
     (.forall_ .int (.imp (.not (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩))) (.and (.imp (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩)) (.eq (.tmp 0) (.var ⟨6, "lo"⟩))) (.imp (.not (.lt (.var ⟨5, "x"⟩) (.var ⟨6, "lo"⟩))) (.eq (.tmp 0) (.var ⟨5, "x"⟩))))) (.forall_ .int (.and (.imp (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩)) (.eq (.tmp 1) (.var ⟨7, "hi"⟩))) (.imp (.not (.lt (.var ⟨7, "hi"⟩) (.var ⟨5, "x"⟩))) (.eq (.tmp 1) (.tmp 0)))) (.post .init [(.int (.tmp 1))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₉», hres, h⟩ => .intro x₅ (.intro lo₆ (.intro hi₇ (.intro «%result₉» (⟨rfl, rfl, rfl, hres, h⟩)))))
-  kernel_show ((∀ t0 : Int, ((¬ (hi₇ < x₅)) → (((x₅ < lo₆) → (t0 = lo₆)) ∧ ((¬ (x₅ < lo₆)) → (t0 = x₅)))) → (∀ t1 : Int, (((hi₇ < x₅) → (t1 = hi₇)) ∧ ((¬ (hi₇ < x₅)) → (t1 = t0))) → (∃ («%result₉» : Int), (Value.int t1) = .int «%result₉» ∧ (isSInt32 «%result₉»)))))
+    (fun _ _ ⟨«%result₉», hres, hf0, h⟩ => .intro x₅ (.intro lo₆ (.intro hi₇ (.intro «%result₉» (⟨hf0, rfl, rfl, rfl, hres, h⟩)))))
+  kernel_show ((∀ t0 : Int, ((¬ (hi₇ < x₅)) → (((x₅ < lo₆) → (t0 = lo₆)) ∧ ((¬ (x₅ < lo₆)) → (t0 = x₅)))) → (∀ t1 : Int, (((hi₇ < x₅) → (t1 = hi₇)) ∧ ((¬ (hi₇ < x₅)) → (t1 = t0))) → (∃ («%result₉» : Int), (Value.int t1) = .int «%result₉» ∧ μ <+: μ ∧ (isSInt32 «%result₉»)))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

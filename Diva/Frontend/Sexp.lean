@@ -252,6 +252,9 @@ partial def term : Sexp → Except Error Src.Term
   | .list [.atom "not", a] => return .not (← term a)
   | .list [.atom "field", i, t] => return .field (← term t) (← nat i)
   | .list [.atom "old", a] => return .old (← term a)
+  | .list [.atom "get", a, o, i, n] => return .get (← term a) (← term o) (← term i) (← term n)
+  | .list [.atom "alen", a] => return .alen (← term a)
+  | .list [.atom "same", a, b] => return .sameArray (← term a) (← term b)
   | x => .error (.notA x .term)
 
 /-- The contract `(contract "r" CLAUSE ...)`, whose result is named `r`. -/
@@ -259,6 +262,7 @@ def contract (r : Sexp) (clauses : List Sexp) : Except Error Src.Spec := do
   clauses.foldlM (init := { result := ← name r }) fun sp c => match c with
     | .list [.atom "requires", a, b, t] => return { sp with
         requires := sp.requires ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
+    | .list [.atom "requires", t] => return { sp with requires := sp.requires ++ [{ term := ← term t }] }
     | .list [.atom "ensures", a, b, t] => return { sp with
         ensures := sp.ensures ++ [{ term := ← term t, span := some ⟨← nat a, ← nat b⟩ }] }
     | x => .error (.notA x .clause)
@@ -282,6 +286,7 @@ def info : Sexp → Except Error Src.ItemInfo
     | .list (.atom "loops" :: ls) => return { i with loops := ← ls.mapM loop }
     | .list (.atom "invariants" :: ls) => return { i with invariants := ← ls.mapM invariants }
     | .list (.atom "bareLoops" :: ns) => return { i with bareLoops := ← ns.mapM nat }
+    | .list (.atom "writes" :: ts) => return { i with writes := some (← ts.mapM term) }
     | x => .error (.notA x .infoField)
   | x => .error (.notA x .info)
 

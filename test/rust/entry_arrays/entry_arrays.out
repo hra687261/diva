@@ -3,7 +3,7 @@ $ diva rust run entry_arrays.rs
 [exit 0]
 
 $ diva rust print entry_arrays.rs
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (i < (Array.length a)) then a.(i) else 0))) in (let bad = (fun a -> (fun i -> a.(i))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in ()))))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (i < (Array.length a)) then a.(i) else 0))) in (let bad = (fun a -> (fun i -> a.(i))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let last = (fun v -> (if (v.1 = 0) then 0 else (let %s = v in (let %i = (let %r = (v.1 - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let peek = (fun b -> (if (b.0.1 = 0) then 0 else (let %s = b.0 in (let %i = 0 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let bad_slice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let bad_vec = (fun v -> (fun i -> (let %s = v in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let rows = (fun v -> v.1) in ())))))))))
 [exit 0]
 
 $ diva rust analyze entry_arrays.rs
@@ -21,6 +21,13 @@ i#3 : ⊥
 a#5 : ⊥
 i#6 : ⊥
 s#8 : ⊥
+v#14 : ⊥
+b#21 : ⊥
+s#27 : ⊥
+i#28 : ⊥
+v#34 : ⊥
+i#35 : ⊥
+v#41 : ⊥
 [exit 0]
 
 $ diva rust cert --check entry_arrays.rs
@@ -37,6 +44,10 @@ $ diva rust analyze --entry first,get entry_arrays.rs
 no runtime error found, for all arguments of `first`, `get` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
 
+$ diva rust analyze --entry rows entry_arrays.rs
+no runtime error found, for all arguments of `rows` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
 $ diva rust analyze --entry bad entry_arrays.rs
 entry_arrays.rs:13:5-8: `a[i]`: the index ([0, 18446744073709551615]) may be out of bounds (length: 2)
    13 |     a[i]
@@ -44,32 +55,50 @@ entry_arrays.rs:13:5-8: `a[i]`: the index ([0, 18446744073709551615]) may be out
 [exit 1]
 
 $ diva rust analyze --entry head entry_arrays.rs
-entry_arrays.rs:19:8-19: `s.is_empty()`: may not be a record with a field 2 (⊤)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |        ^^^^^^^^^^^^
-entry_arrays.rs:19:8-19: `s.is_empty()`: the operands may not be two integers or two booleans (⊤ and 0)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |        ^^^^^^^^^^^^
-entry_arrays.rs:19:34-37: `s[0]`: may not be a record with a field 2 (⊤)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: the operands may not be integers (0 and ⊤)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
 entry_arrays.rs:19:34-37: `s[0]` may fail
    19 |     if s.is_empty() { 0 } else { s[0] }
       |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: may not be a record with a field 0 (⊤)
+entry_arrays.rs:19:34-37: `s[0]`: the index ([0, 18446744073709551615]) may be out of bounds (length: [0, +∞])
    19 |     if s.is_empty() { 0 } else { s[0] }
       |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: may not be a record with a field 1 (⊤)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: the operands may not be integers (⊤ and 0)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: may not be an array (⊤)
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
+[exit 1]
+
+$ diva rust analyze --entry last entry_arrays.rs
+entry_arrays.rs:23:36-46: `v.len() - 1`: may overflow 64-bit unsigned integers (result: [-1, 18446744073709551614])
+   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
+      |                                    ^^^^^^^^^^^
+entry_arrays.rs:23:34-47: `v[v.len() - 1]` may fail
+   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
+      |                                  ^^^^^^^^^^^^^^
+entry_arrays.rs:23:34-47: `v[v.len() - 1]`: the index ([0, 18446744073709551614]) may be out of bounds (length: [0, +∞])
+   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
+      |                                  ^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva rust analyze --entry peek entry_arrays.rs
+entry_arrays.rs:31:36-41: `b.v[0]` may fail
+   31 |     if b.v.is_empty() { 0 } else { b.v[0] }
+      |                                    ^^^^^^
+entry_arrays.rs:31:36-41: `b.v[0]`: the index (0) may be out of bounds (length: [0, +∞])
+   31 |     if b.v.is_empty() { 0 } else { b.v[0] }
+      |                                    ^^^^^^
+[exit 1]
+
+$ diva rust analyze --entry bad_slice entry_arrays.rs
+entry_arrays.rs:36:5-8: `s[i]` may fail
+   36 |     s[i]
+      |     ^^^^
+entry_arrays.rs:36:5-8: `s[i]`: the index ([0, 36893488147419103229]) may be out of bounds (length: [0, +∞])
+   36 |     s[i]
+      |     ^^^^
+[exit 1]
+
+$ diva rust analyze --entry bad_vec entry_arrays.rs
+entry_arrays.rs:40:5-8: `v[i]` may fail
+   40 |     v[i]
+      |     ^^^^
+entry_arrays.rs:40:5-8: `v[i]`: the index ([0, 18446744073709551614]) may be out of bounds (length: [0, +∞])
+   40 |     v[i]
+      |     ^^^^
 [exit 1]
 

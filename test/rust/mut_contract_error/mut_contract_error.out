@@ -1,0 +1,93 @@
+$ diva rust run mut_contract_error.rs
+()
+[exit 0]
+
+$ diva rust print mut_contract_error.rs
+(let swap = (fun s -> (fun i -> (fun j -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (i < s.2) then (j < s.2) else false)) in (let t = (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %v = (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in (let %v = t in (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ())))))))))))))))))) in (let bump = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (s.2 > 1) then ((let _ = (assert (if (0 <= 1) then (1 < s.2) else false)) in s.0.((s.1 + 1))) = 5) else false)) in (let %v = 6 in (let %s = s in (let %i = 1 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 5) in %a)) in (let _ = (((swap (let %s = a in {%s; 0; 2})) 0) 1) in (let _ = (let %v = 5 in (let %a = a in (let %i = 1 in (%a.(%i) <- %v)))) in (let _ = (bump (let %s = a in {%s; 0; 2})) in ()))))))
+[exit 0]
+
+$ diva rust analyze mut_contract_error.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt mut_contract_error.rs
+(let swap = (fun s -> (fun i -> (fun j -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (i < s.2) then (j < s.2) else false)) in (let t = (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %v = (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in (let %v = t in (let %s = s in (let %i = j in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ())))))))))))))))))) in (let bump = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (s.2 > 1) then ((let _ = (assert (1 < s.2)) in s.0.((s.1 + 1))) = 5) else false)) in (let %s = s in (let %l = %s.2 in (let _ = (assert (1 < %l)) in (let _ = (let %a = %s.0 in (let %i = (%s.1 + 1) in (%a.(%i) <- 6))) in ()))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 5) in %a)) in (let _ = (((swap (let %s = a in {%s; 0; 2})) 0) 1) in (let _ = (let %a = a in (%a.(1) <- 5)) in (let _ = (bump (let %s = a in {%s; 0; 2})) in ()))))))
+[exit 0]
+
+$ diva rust hints mut_contract_error.rs
+s#0 : {array !0; 0; 2}
+i#1 : 0
+j#2 : 1
+s#32 : {array !0; 0; 2}
+!0 : 1 ∪ [5, 6]
+!0.length : 2
+!0 at j#2 : [1] 5, [<i#1] ⊥, others 1
+!0 at s#32 : [0] 5, [1] 5, others 1
+[exit 0]
+
+$ diva rust cert --check mut_contract_error.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean mut_contract_error.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+mut_contract_error.rs:7:15-31: `swap` may not meet `s[i] == old(s[i])`
+    7 | #[ensures(|_| s[i] == old(s[i]))]
+      |               ^^^^^^^^^^^^^^^^^
+mut_contract_error.rs:16:15-23: `bump` may not meet `s[1] == 5`
+   16 | #[ensures(|_| s[1] == 5)]
+      |               ^^^^^^^^^
+prove.lean:41:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  -2147483648 ≤ i ≤ 2147483647
+  h ≥ 0
+  g ≥ 0
+  g - h ≥ 1
+  -2147483648 ≤ f ≤ 2147483647
+  f - i ≥ 1
+  0 ≤ d ≤ 18446744073709551615
+  0 ≤ c ≤ 18446744073709551615
+  c - d ≥ 1
+  0 ≤ b ≤ 18446744073709551615
+  b - c ≥ 1
+  b - d ≥ 1
+  0 ≤ a ≤ 18446744073709551615
+  a + c - e ≤ -1
+  a + b - e ≤ 0
+where
+ a := s₀_1
+ b := s₀_2
+ c := t14✝
+ d := t21✝
+ e := μ.alen (Value.arr l✝)
+ f := μ.elem (Value.arr l✝) (s₀_1 + t14✝)
+ g := ↑(List.length μ)
+ h := ↑l✝
+ i := (setV μ (Value.arr l✝) (Value.int (s₀_1 + t14✝)) (Value.int (μ.elem (Value.arr l✝) (s₀_1 + t21✝)))).snd.elem
+  (Value.arr l✝) (s₀_1 + t14✝)
+prove.lean:77:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  d - e ≥ 1
+  2 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a - c ≤ -2
+  a + b - c ≤ 0
+where
+ a := s₃₂_1
+ b := s₃₂_2
+ c := μ.alen (Value.arr l✝)
+ d := ↑(List.length μ)
+ e := ↑l✝
+prove.lean:93:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≤ 1
+  a ≤ 4
+where
+ a := t3✝.elem (Value.arr (List.length μ)) 1
+ b := t3✝.alen (Value.arr (List.length μ))
+[exit 1]
+

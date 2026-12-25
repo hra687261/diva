@@ -13,9 +13,9 @@ open Diva
 def loopContracts : Contracts := fun f => match f.id with
   | 11 => some <| fun ρ => {
       pre := fun
-        | [arg0], _ => ∃ (c₁₂_0 : Int) (c₁₂_1 : Int) (n₇ : Int), arg0 = .record [.int c₁₂_0, .int c₁₂_1] ∧ ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ isSInt32 c₁₂_0 ∧ isSInt32 c₁₂_1 ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000)) ∧ (((0 ≤ c₁₂_0) ∧ (c₁₂_0 ≤ n₇)) ∧ (c₁₂_1 = (2 * c₁₂_0)))
+        | [arg0], _ => ∃ (c₁₂_0 : Int) (c₁₂_1 : Int) (n₇ : Int), arg0 = .record [.int c₁₂_0, .int c₁₂_1] ∧ ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ isSInt32 c₁₂_0 ∧ isSInt32 c₁₂_1 ∧ (isSInt32 n₇) ∧ (0 ≤ n₇) ∧ (n₇ ≤ 1000) ∧ (((0 ≤ c₁₂_0) ∧ (c₁₂_0 ≤ n₇)) ∧ (c₁₂_1 = (2 * c₁₂_0)))
         | _, _ => False
-      post := fun _ _ res _ => ∃ (n₇ : Int) («%result₁₈» : Int), ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ res = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)) }
+      post := fun _ μ res μ' => ∃ (n₇ : Int) («%result₁₈» : Int), ρ.lookup ⟨7, "n"⟩ = some (.int n₇) ∧ μ <+: μ' ∧ res = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)) }
   | _ => none
 
 /-- The contract of `swap`. -/
@@ -24,7 +24,7 @@ def swap₁_spec : FunSpec := {
       | [arg0], _ => ∃ (p₀_0 : Int) (p₀_1 : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ ((((0 ≤ p₀_0) ∧ (p₀_0 ≤ 100)) ∧ (0 ≤ p₀_1)) ∧ (p₀_1 ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (p₀_0 : Int) (p₀_1 : Int) («%result₂_0» : Int) («%result₂_1» : Int), arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0))
+      | [arg0], μ, res, μ' => ∃ (p₀_0 : Int) (p₀_1 : Int) («%result₂_0» : Int) («%result₂_1» : Int), μ <+: μ' ∧ arg0 = .record [.int p₀_0, .int p₀_1] ∧ res = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 p₀_0 ∧ isSInt32 p₀_1 ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0))
       | _, _, _, _ => False }
 
 /-- `let swap p = ...`, with its contract. -/
@@ -40,12 +40,12 @@ def swap₁_fn : RecFun where
 theorem swap₁_body : swap₁_fn.BodyOk loopContracts [swap₁_fn] := by
   intro p₀ μ ⟨p₀_0, p₀_1, hva, hr0, hr1, hpre⟩
   apply Vc.vc_body [(⟨0, "p"⟩, .val)] []
-    (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂_0» : Int) («%result₂_1» : Int), «%result₂_v» = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0)))
+    (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂_0» : Int) («%result₂_1» : Int), «%result₂_v» = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ μ <+: μ' ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0)))
     [(⟨1, "swap"⟩, none)] [] [] false
     (.and (.vok (.field 1 (.var ⟨0, "p"⟩))) (.forall_ .val (.vgives (.field 1 (.var ⟨0, "p"⟩)) (.tmp 0)) (.and (.vok (.field 0 (.var ⟨0, "p"⟩))) (.forall_ .val (.vgives (.field 0 (.var ⟨0, "p"⟩)) (.tmp 1)) (.forall_ .val (.vgives (.record (.cons (.tmp 0) (.cons (.tmp 1) .nil))) (.tmp 2)) (.post .init [(.tmp 2)]))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₂_0», «%result₂_1», hres, hq0, hq1, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro «%result₂_0» (.intro «%result₂_1» (⟨hva, hres, hr0, hr1, hq0, hq1, h⟩)))))
-  kernel_show (((Outcome.isOk (fieldV p₀ 1) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 1) = .ok t0) → ((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t1 : Value, ((fieldV p₀ 0) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → (∃ («%result₂_0» : Int) («%result₂_1» : Int), t2 = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0)))))))))
+    (fun _ _ ⟨«%result₂_0», «%result₂_1», hres, hq0, hq1, hf0, h⟩ => .intro p₀_0 (.intro p₀_1 (.intro «%result₂_0» (.intro «%result₂_1» (⟨hf0, hva, hres, hr0, hr1, hq0, hq1, h⟩)))))
+  kernel_show (((Outcome.isOk (fieldV p₀ 1) = true) ∧ (∀ t0 : Value, ((fieldV p₀ 1) = .ok t0) → ((Outcome.isOk (fieldV p₀ 0) = true) ∧ (∀ t1 : Value, ((fieldV p₀ 0) = .ok t1) → (∀ t2 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons t0 (Value.cons t1 Value.nil))))) = .ok t2) → (∃ («%result₂_0» : Int) («%result₂_1» : Int), t2 = .record [.int «%result₂_0», .int «%result₂_1»] ∧ isSInt32 «%result₂_0» ∧ isSInt32 «%result₂_1» ∧ μ <+: μ ∧ ((«%result₂_0» = p₀_1) ∧ («%result₂_1» = p₀_0)))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 ⊢
   all_goals split_omega
 
@@ -60,7 +60,7 @@ def height₅_spec : FunSpec := {
       | [arg0], _ => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int), arg0 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (((0 ≤ s₃_0_1) ∧ (s₃_0_1 ≤ s₃_1_1)) ∧ (s₃_1_1 ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int) («%result₆» : Int), arg0 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ res = .int «%result₆» ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))
+      | [arg0], μ, res, μ' => ∃ (s₃_0_0 : Int) (s₃_0_1 : Int) (s₃_1_0 : Int) (s₃_1_1 : Int) («%result₆» : Int), μ <+: μ' ∧ arg0 = .record [.record [.int s₃_0_0, .int s₃_0_1], .record [.int s₃_1_0, .int s₃_1_1]] ∧ res = .int «%result₆» ∧ isSInt32 s₃_0_0 ∧ isSInt32 s₃_0_1 ∧ isSInt32 s₃_1_0 ∧ isSInt32 s₃_1_1 ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))
       | _, _, _, _ => False }
 
 /-- `let height s = ...`, with its contract. -/
@@ -77,7 +77,7 @@ theorem height₅_gives : height₅_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [height₅_spec] at h
   split at h
-  · obtain ⟨_, _, _, _, r, _, hr, _⟩ := h
+  · obtain ⟨_, _, _, _, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -85,12 +85,12 @@ theorem height₅_gives : height₅_spec.Gives .int := by
 theorem height₅_body : height₅_fn.BodyOk loopContracts [height₅_fn, swap₁_fn] := by
   intro s₃ μ ⟨s₃_0_0, s₃_0_1, s₃_1_0, s₃_1_1, hva, hr0, hr1, hr2, hr3, hpre⟩
   apply Vc.vc_body [(⟨3, "s"⟩, .val)] []
-    (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1)))
+    (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ μ <+: μ' ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1)))
     [(⟨5, "height"⟩, none), (⟨1, "swap"⟩, none)] [] [] true
     (.and (.vok (.field 1 (.var ⟨3, "s"⟩))) (.forall_ .val (.vgives (.field 1 (.var ⟨3, "s"⟩)) (.tmp 0)) (.and (.vok (.field 1 (.tmp 0))) (.forall_ .val (.vgives (.field 1 (.tmp 0)) (.tmp 1)) (.and (.vok (.field 0 (.var ⟨3, "s"⟩))) (.forall_ .val (.vgives (.field 0 (.var ⟨3, "s"⟩)) (.tmp 2)) (.and (.vok (.field 1 (.tmp 2))) (.forall_ .val (.vgives (.field 1 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 1)) (.forall_ .int (.veq (.tmp 1) (.int (.tmp 4))) (.and (.isInt (.tmp 3)) (.forall_ .int (.veq (.tmp 3) (.int (.tmp 5))) (.forall_ .int (.eq (.tmp 6) (.sub (.tmp 4) (.tmp 5))) (.and (.and (.le (.lit (-2147483648)) (.tmp 6)) (.le (.tmp 6) (.lit 2147483647))) (.post .init [(.int (.tmp 6))])))))))))))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₆», hres, h⟩ => .intro s₃_0_0 (.intro s₃_0_1 (.intro s₃_1_0 (.intro s₃_1_1 (.intro «%result₆» (⟨hva, hres, hr0, hr1, hr2, hr3, h⟩))))))
-  kernel_show (((Outcome.isOk (fieldV s₃ 1) = true) ∧ (∀ t0 : Value, ((fieldV s₃ 1) = .ok t0) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t1 : Value, ((fieldV t0 1) = .ok t1) → ((Outcome.isOk (fieldV s₃ 0) = true) ∧ (∀ t2 : Value, ((fieldV s₃ 0) = .ok t2) → ((Outcome.isOk (fieldV t2 1) = true) ∧ (∀ t3 : Value, ((fieldV t2 1) = .ok t3) → ((Value.isInt t1 = true) ∧ (∀ t4 : Int, (t1 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∃ («%result₆» : Int), (Value.int t6) = .int «%result₆» ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))))))))))))))))))
+    (fun _ _ ⟨«%result₆», hres, hf0, h⟩ => .intro s₃_0_0 (.intro s₃_0_1 (.intro s₃_1_0 (.intro s₃_1_1 (.intro «%result₆» (⟨hf0, hva, hres, hr0, hr1, hr2, hr3, h⟩))))))
+  kernel_show (((Outcome.isOk (fieldV s₃ 1) = true) ∧ (∀ t0 : Value, ((fieldV s₃ 1) = .ok t0) → ((Outcome.isOk (fieldV t0 1) = true) ∧ (∀ t1 : Value, ((fieldV t0 1) = .ok t1) → ((Outcome.isOk (fieldV s₃ 0) = true) ∧ (∀ t2 : Value, ((fieldV s₃ 0) = .ok t2) → ((Outcome.isOk (fieldV t2 1) = true) ∧ (∀ t3 : Value, ((fieldV t2 1) = .ok t3) → ((Value.isInt t1 = true) ∧ (∀ t4 : Int, (t1 = (Value.int t4)) → ((Value.isInt t3 = true) ∧ (∀ t5 : Int, (t3 = (Value.int t5)) → (∀ t6 : Int, (t6 = (t4 - t5)) → ((((-2147483648 : Int) ≤ t6) ∧ (t6 ≤ (2147483647 : Int))) ∧ (∃ («%result₆» : Int), (Value.int t6) = .int «%result₆» ∧ μ <+: μ ∧ (isSInt32 «%result₆») ∧ («%result₆» = (s₃_1_1 - s₃_0_1))))))))))))))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre hr0 hr1 hr2 hr3 ⊢
   all_goals split_omega
 
@@ -105,7 +105,7 @@ def twice₁₇_spec : FunSpec := {
       | [arg0], _ => ∃ (n₇ : Int), arg0 = .int n₇ ∧ (isSInt32 n₇) ∧ ((0 ≤ n₇) ∧ (n₇ ≤ 1000))
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (n₇ : Int) («%result₁₈» : Int), arg0 = .int n₇ ∧ res = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇))
+      | [arg0], μ, res, μ' => ∃ (n₇ : Int) («%result₁₈» : Int), μ <+: μ' ∧ arg0 = .int n₇ ∧ res = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇))
       | _, _, _, _ => False }
 
 /-- `let twice n = ...`, with its contract. -/
@@ -122,7 +122,7 @@ theorem twice₁₇_gives : twice₁₇_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [twice₁₇_spec] at h
   split at h
-  · obtain ⟨_, r, _, hr, _⟩ := h
+  · obtain ⟨_, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -154,13 +154,13 @@ theorem twice₁₇_body : twice₁₇_fn.BodyOk loopContracts [twice₁₇_fn, 
   intro va μ ⟨n₇, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨7, "n"⟩, .int)] []
-    (fun («%result₁₈_v» : Value) (μ' : Store) => ∃ («%result₁₈» : Int), «%result₁₈_v» = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)))
+    (fun («%result₁₈_v» : Value) (μ' : Store) => ∃ («%result₁₈» : Int), «%result₁₈_v» = .int «%result₁₈» ∧ μ <+: μ' ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)))
     [(⟨17, "twice"⟩, none), (⟨5, "height"⟩, none), (⟨1, "swap"⟩, none)] [(⟨11, "%loop"⟩, loop11_sspec)] [(⟨11, "%loop"⟩, ⟨[⟨7, "n"⟩], [.val], .int⟩)] true
     (.forall_ .val (.vgives (.record (.cons (.int (.lit 0)) (.cons (.int (.lit 0)) .nil))) (.tmp 0)) (.and (.forall_ .store .tt (.forall_ .val .tt (.imp (.pre ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 2)] (.tmp 1)) (.and (.vok (.field 0 (.tmp 2))) (.forall_ .val (.vgives (.field 0 (.tmp 2)) (.tmp 3)) (.and (.isInt (.tmp 3)) (.forall_ .int (.veq (.tmp 3) (.int (.tmp 4))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vok (.field 1 (.tmp 2)))) (.forall_ .val (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vgives (.field 1 (.tmp 2)) (.tmp 5))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.isInt (.tmp 5))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.veq (.tmp 5) (.int (.tmp 6)))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.eq (.tmp 7) (.add (.tmp 6) (.lit 2)))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 7)) (.le (.tmp 7) (.lit 2147483647)))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vok (.setField 1 (.tmp 2) (.int (.tmp 7))))) (.forall_ .val (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vgives (.setField 1 (.tmp 2) (.int (.tmp 7))) (.tmp 8))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vok (.field 0 (.tmp 8)))) (.forall_ .val (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vgives (.field 0 (.tmp 8)) (.tmp 9))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.isInt (.tmp 9))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.veq (.tmp 9) (.int (.tmp 10)))) (.forall_ .int (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.eq (.tmp 11) (.add (.tmp 10) (.lit 1)))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.and (.le (.lit (-2147483648)) (.tmp 11)) (.le (.tmp 11) (.lit 2147483647)))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vok (.setField 0 (.tmp 8) (.int (.tmp 11))))) (.forall_ .val (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.vgives (.setField 0 (.tmp 8) (.int (.tmp 11))) (.tmp 12))) (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.pre ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 12)] (.tmp 1))) (.forall_ .int .tt (.forall_ .store (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.postOf ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 12)] (.tmp 1) (.int (.tmp 13)) (.tmp 14))) (.and (.imp (.not (.lt (.tmp 4) (.var ⟨7, "n"⟩))) (.vok (.field 1 (.tmp 2)))) (.forall_ .val (.imp (.not (.lt (.tmp 4) (.var ⟨7, "n"⟩))) (.vgives (.field 1 (.tmp 2)) (.tmp 15))) (.forall_ .val (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.veq (.tmp 16) (.int (.tmp 13)))) (.imp (.not (.lt (.tmp 4) (.var ⟨7, "n"⟩))) (.veq (.tmp 16) (.tmp 15)))) (.forall_ .store (.and (.imp (.lt (.tmp 4) (.var ⟨7, "n"⟩)) (.seq (.tmp 17) (.tmp 14))) (.imp (.not (.lt (.tmp 4) (.var ⟨7, "n"⟩))) (.seq (.tmp 17) (.tmp 1)))) (.postOf ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 2)] (.tmp 1) (.tmp 16) (.tmp 17)))))))))))))))))))))))))))))))) (.and (.pre ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 0)] .init) (.forall_ .int .tt (.forall_ .store (.postOf ⟨11, "%loop"⟩ [(.int (.var ⟨7, "n"⟩)), (.tmp 0)] .init (.int (.tmp 1)) (.tmp 2)) (.post (.tmp 2) [(.int (.tmp 1))]))))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, rfl, trivial, trivial⟩) (by exact ⟨⟨by decide, _, rfl, loop11_link⟩, trivial⟩)
-    (fun _ _ ⟨«%result₁₈», hres, h⟩ => .intro n₇ (.intro «%result₁₈» (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t0) → ((∀ t1 : Store, True → (∀ t2 : Value, True → ((loop11_sspec.pre [(Value.int n₇), t2] (t1)) → ((Outcome.isOk (fieldV t2 0) = true) ∧ (∀ t3 : Value, ((fieldV t2 0) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → (((t4 < n₇) → (Outcome.isOk (fieldV t2 1) = true)) ∧ (∀ t5 : Value, ((t4 < n₇) → ((fieldV t2 1) = .ok t5)) → (((t4 < n₇) → (Value.isInt t5 = true)) ∧ (∀ t6 : Int, ((t4 < n₇) → (t5 = (Value.int t6))) → (∀ t7 : Int, ((t4 < n₇) → (t7 = (t6 + (2 : Int)))) → (((t4 < n₇) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (((t4 < n₇) → (Outcome.isOk (setFieldV t2 1 (Value.int t7)) = true)) ∧ (∀ t8 : Value, ((t4 < n₇) → ((setFieldV t2 1 (Value.int t7)) = .ok t8)) → (((t4 < n₇) → (Outcome.isOk (fieldV t8 0) = true)) ∧ (∀ t9 : Value, ((t4 < n₇) → ((fieldV t8 0) = .ok t9)) → (((t4 < n₇) → (Value.isInt t9 = true)) ∧ (∀ t10 : Int, ((t4 < n₇) → (t9 = (Value.int t10))) → (∀ t11 : Int, ((t4 < n₇) → (t11 = (t10 + (1 : Int)))) → (((t4 < n₇) → (((-2147483648 : Int) ≤ t11) ∧ (t11 ≤ (2147483647 : Int)))) ∧ (((t4 < n₇) → (Outcome.isOk (setFieldV t8 0 (Value.int t11)) = true)) ∧ (∀ t12 : Value, ((t4 < n₇) → ((setFieldV t8 0 (Value.int t11)) = .ok t12)) → (((t4 < n₇) → (loop11_sspec.pre [(Value.int n₇), t12] (t1))) ∧ (∀ t13 : Int, True → (∀ t14 : Store, ((t4 < n₇) → (loop11_sspec.post [(Value.int n₇), t12] (t1) (Value.int t13) (t14))) → (((¬ (t4 < n₇)) → (Outcome.isOk (fieldV t2 1) = true)) ∧ (∀ t15 : Value, ((¬ (t4 < n₇)) → ((fieldV t2 1) = .ok t15)) → (∀ t16 : Value, (((t4 < n₇) → (t16 = (Value.int t13))) ∧ ((¬ (t4 < n₇)) → (t16 = t15))) → (∀ t17 : Store, (((t4 < n₇) → (t17 = t14)) ∧ ((¬ (t4 < n₇)) → (t17 = t1))) → (loop11_sspec.post [(Value.int n₇), t2] (t1) t16 (t17)))))))))))))))))))))))))))))))) ∧ ((loop11_sspec.pre [(Value.int n₇), t0] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (loop11_sspec.post [(Value.int n₇), t0] (μ) (Value.int t1) (t2)) → (∃ («%result₁₈» : Int), (Value.int t1) = .int «%result₁₈» ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)))))))))
-  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop11_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
+    (fun _ _ ⟨«%result₁₈», hres, hf0, h⟩ => .intro n₇ (.intro «%result₁₈» (⟨hf0, rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Value, ((Outcome.ok (Value.record (Value.elems (Value.cons (Value.int (0 : Int)) (Value.cons (Value.int (0 : Int)) Value.nil))))) = .ok t0) → ((∀ t1 : Store, True → (∀ t2 : Value, True → ((loop11_sspec.pre [(Value.int n₇), t2] (t1)) → ((Outcome.isOk (fieldV t2 0) = true) ∧ (∀ t3 : Value, ((fieldV t2 0) = .ok t3) → ((Value.isInt t3 = true) ∧ (∀ t4 : Int, (t3 = (Value.int t4)) → (((t4 < n₇) → (Outcome.isOk (fieldV t2 1) = true)) ∧ (∀ t5 : Value, ((t4 < n₇) → ((fieldV t2 1) = .ok t5)) → (((t4 < n₇) → (Value.isInt t5 = true)) ∧ (∀ t6 : Int, ((t4 < n₇) → (t5 = (Value.int t6))) → (∀ t7 : Int, ((t4 < n₇) → (t7 = (t6 + (2 : Int)))) → (((t4 < n₇) → (((-2147483648 : Int) ≤ t7) ∧ (t7 ≤ (2147483647 : Int)))) ∧ (((t4 < n₇) → (Outcome.isOk (setFieldV t2 1 (Value.int t7)) = true)) ∧ (∀ t8 : Value, ((t4 < n₇) → ((setFieldV t2 1 (Value.int t7)) = .ok t8)) → (((t4 < n₇) → (Outcome.isOk (fieldV t8 0) = true)) ∧ (∀ t9 : Value, ((t4 < n₇) → ((fieldV t8 0) = .ok t9)) → (((t4 < n₇) → (Value.isInt t9 = true)) ∧ (∀ t10 : Int, ((t4 < n₇) → (t9 = (Value.int t10))) → (∀ t11 : Int, ((t4 < n₇) → (t11 = (t10 + (1 : Int)))) → (((t4 < n₇) → (((-2147483648 : Int) ≤ t11) ∧ (t11 ≤ (2147483647 : Int)))) ∧ (((t4 < n₇) → (Outcome.isOk (setFieldV t8 0 (Value.int t11)) = true)) ∧ (∀ t12 : Value, ((t4 < n₇) → ((setFieldV t8 0 (Value.int t11)) = .ok t12)) → (((t4 < n₇) → (loop11_sspec.pre [(Value.int n₇), t12] (t1))) ∧ (∀ t13 : Int, True → (∀ t14 : Store, ((t4 < n₇) → (loop11_sspec.post [(Value.int n₇), t12] (t1) (Value.int t13) (t14))) → (((¬ (t4 < n₇)) → (Outcome.isOk (fieldV t2 1) = true)) ∧ (∀ t15 : Value, ((¬ (t4 < n₇)) → ((fieldV t2 1) = .ok t15)) → (∀ t16 : Value, (((t4 < n₇) → (t16 = (Value.int t13))) ∧ ((¬ (t4 < n₇)) → (t16 = t15))) → (∀ t17 : Store, (((t4 < n₇) → (t17 = t14)) ∧ ((¬ (t4 < n₇)) → (t17 = t1))) → (loop11_sspec.post [(Value.int n₇), t2] (t1) t16 (t17)))))))))))))))))))))))))))))))) ∧ ((loop11_sspec.pre [(Value.int n₇), t0] (μ)) ∧ (∀ t1 : Int, True → (∀ t2 : Store, (loop11_sspec.post [(Value.int n₇), t0] (μ) (Value.int t1) (t2)) → (∃ («%result₁₈» : Int), (Value.int t1) = .int «%result₁₈» ∧ μ <+: t2 ∧ (isSInt32 «%result₁₈») ∧ («%result₁₈» = (2 * n₇)))))))))
+  all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, loop11_sspec, Vc.ofContract, Vc.splitEnv, loopContracts, List.lookup, Var.mk_beq_mk, beq_self_eq_true, Bool.and_self, Int.reduceBEq, Bool.false_and, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
 /-- `twice` meets its contract: every call of `twice` on arguments that satisfy

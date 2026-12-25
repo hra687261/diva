@@ -388,6 +388,8 @@ pub struct Function {
     pub result: Ty,
     /// The functions that it calls.
     pub calls: Vec<FnId>,
+    /// The arrays of its caller that it may write (`contract::writes`).
+    pub writes: Option<Vec<Term>>,
 }
 
 pub struct File {
@@ -435,6 +437,7 @@ pub struct Variant {
 
 /// A term of a contract or of a loop invariant. Its arithmetic is on integers without
 /// bounds.
+#[derive(Clone)]
 pub enum Term {
     Int(String),
     Bool(bool),
@@ -450,6 +453,12 @@ pub enum Term {
     Field(Box<Term>, usize),
     /// `old(t)`: the value of `t` before the call.
     Old(Box<Term>),
+    /// `(get a off i len)`: the element `off + i` of the array `a`, where `0 <= i < len`.
+    Get(Box<Term>, Box<Term>, Box<Term>, Box<Term>),
+    /// The length of the array `a`.
+    Alen(Box<Term>),
+    /// `a` and `b` are the same array, in the `requires` that the frontend adds.
+    SameArray(Box<Term>, Box<Term>),
 }
 
 pub struct Clause {
@@ -460,4 +469,6 @@ pub struct Clause {
 pub struct Contract {
     pub requires: Vec<Clause>,
     pub ensures: Vec<Clause>,
+    /// The `requires` that the types of the parameters give, such as the bounds of a slice.
+    pub facts: Vec<Term>,
 }

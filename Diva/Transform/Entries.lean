@@ -114,9 +114,9 @@ structure Args (A : Type) where
   σ : AbsInt.AEnv A := []
   arrays : List (Ty × Nat) := []
 
-/-- The argument for a parameter `x` of type `t`: a free name, a new ref, or a new array
-    (length `x.len`, elements `x.elem`). Arrays with the same element type share a site,
-    since the caller may pass the same array twice. -/
+/-- The argument for a parameter `x` of type `t`: a free name, a new ref, a new array
+    (length `x.len`, elements `x.elem`) or a record of arguments. Arrays with the same element
+    type share a site, since the caller may pass the same array twice. -/
 partial def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (x : String) :
     Ty → StateM (Args A) Expr
   | .ref t => do
@@ -131,6 +131,8 @@ partial def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (x : String) :
       | some n => pure (.int n)
       | none => name s!"{x}.len" (AbsInt.Flat.ofInt Ty.nonneg)
     return .alloc s len (← argOf s!"{x}.elem" t)
+  -- a record: each field is an argument, `x.0`, `x.1`, ...
+  | .record ts => return .record (← ts.zipIdx.mapM fun (t, i) => argOf s!"{x}.{i}" t)
   | t => name x t.flat
 where
   /-- A new free name `x` with the values `v`. -/

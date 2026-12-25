@@ -13,7 +13,7 @@ def check_range₄_spec : FunSpec := {
       | [arg0], _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ (isSInt32 a₀) ∧ ((0 ≤ a₀) ∧ (a₀ ≤ 100))
       | _, _ => False
     post := fun
-      | [arg0], _, _, _ => ∃ (a₀ : Int), arg0 = .int a₀ ∧ True
+      | [arg0], μ, _, μ' => ∃ (a₀ : Int), μ <+: μ' ∧ arg0 = .int a₀ ∧ True
       | _, _, _, _ => False }
 
 /-- `let check_range a = ...`, with its contract. -/
@@ -30,12 +30,12 @@ theorem check_range₄_body : check_range₄_fn.BodyOk .none [check_range₄_fn]
   intro va μ ⟨a₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body_unit [(⟨0, "a"⟩, .int)] []
-    (fun μ' : Store => True)
+    (fun μ' : Store => μ <+: μ' ∧ True)
     [(⟨4, "check_range"⟩, none)] [] []
     (.forall_ .int (.eq (.tmp 0) (.mul (.var ⟨0, "a"⟩) (.lit 1000))) (.and (.and (.le (.lit (-2147483648)) (.tmp 0)) (.le (.tmp 0) (.lit 2147483647))) (.forall_ .int (.eq (.tmp 1) (.tmp 0)) (.and (.le (.tmp 1) (.lit 100000)) (.post .init [])))))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
-    (fun _ _ h => .intro a₀ (⟨rfl, h⟩))
-  kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Int, (t1 = t0) → ((t1 ≤ (100000 : Int)) ∧ (True))))))
+    (fun _ _ ⟨hf0, h⟩ => .intro a₀ (⟨hf0, rfl, h⟩))
+  kernel_show ((∀ t0 : Int, (t0 = (a₀ * (1000 : Int))) → ((((-2147483648 : Int) ≤ t0) ∧ (t0 ≤ (2147483647 : Int))) ∧ (∀ t1 : Int, (t1 = t0) → ((t1 ≤ (100000 : Int)) ∧ (μ <+: μ ∧ True))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 

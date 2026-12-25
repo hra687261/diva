@@ -1,0 +1,37 @@
+$ diva rust run elem_frame.rs
+8
+[exit 0]
+
+$ diva rust print elem_frame.rs
+(let get = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in (let b = (let %a = (Array.make 3 0) in (let _ = (%a.(1) <- 1) in (let _ = (%a.(2) <- 2) in %a))) in (let x = ((get (let %s = a in {%s; 0; 4})) 1) in (let y = ((get (let %s = a in {%s; 0; 4})) 2) in (let %r = ((let %r = (a.(((x + 18446744073709551616) mod 18446744073709551616)) + y) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(((b.(2) + 18446744073709551616) mod 18446744073709551616))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))
+[exit 0]
+
+$ diva rust analyze elem_frame.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt elem_frame.rs
+(let get = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in (let b = (let %a = (Array.make 3 0) in (let _ = (%a.(1) <- 1) in (let _ = (%a.(2) <- 2) in %a))) in (let x = ((get (let %s = a in {%s; 0; 4})) 1) in (let y = ((get (let %s = a in {%s; 0; 4})) 2) in (let %r = ((let %r = (a.(((x + 18446744073709551616) mod 18446744073709551616)) + y) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) + b.(((b.(2) + 18446744073709551616) mod 18446744073709551616))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))))
+[exit 0]
+
+$ diva rust hints elem_frame.rs
+s#0 : {array !0; 0; 4}
+i#1 : 1
+i#1 : 2
+!0 : [1, 4]
+!0.length : 4
+!1 : [0, 2]
+!1.length : 3
+!0 at i#1 : [1] 2, [2] 3, [3] 4, others 1
+[exit 0]
+
+$ diva rust cert --check elem_frame.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean elem_frame.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

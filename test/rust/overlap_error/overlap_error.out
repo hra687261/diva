@@ -1,0 +1,35 @@
+$ diva rust run overlap_error.rs
+0
+[exit 0]
+
+$ diva rust print overlap_error.rs
+(let mark = (fun d -> (fun s -> (let %requires = (assert ((d.1 + d.2) <= (Array.length d.0))) in (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (d.2 > 0) then (s.2 > 0) else false)) in (let %v = 9 in (let %s = d in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = ((mark (let %s = a in {%s; 0; 2})) (let %s = a in {%s; 0; 2})) in (let %r = (a.(0) - 9) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva rust analyze overlap_error.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt overlap_error.rs
+(let mark = (fun d -> (fun s -> (let %requires = (assert ((d.1 + d.2) <= (Array.length d.0))) in (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (d.2 > 0) then (s.2 > 0) else false)) in (let %s = d in (let %l = %s.2 in (let _ = (assert (0 < %l)) in (let _ = (let %a = %s.0 in (let %i = (%s.1 + 0) in (%a.(%i) <- 9))) in ()))))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = ((mark (let %s = a in {%s; 0; 2})) (let %s = a in {%s; 0; 2})) in (let %r = (a.(0) - 9) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva rust hints overlap_error.rs
+d#0 : {array !0; 0; 2}
+s#1 : {array !0; 0; 2}
+!0 : [1, 9]
+!0.length : 2
+!0 at s#1 : [1] 2, others 1
+[exit 0]
+
+$ diva rust cert --check overlap_error.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean overlap_error.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:56:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+[exit 1]
+

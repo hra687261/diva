@@ -1,0 +1,40 @@
+$ diva rust run mut_frame_error.rs
+17
+[exit 0]
+
+$ diva rust print mut_frame_error.rs
+(let set = (fun s -> (fun i -> (fun x -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %v = x in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 2})) 0) 7) in (let %r = (a.(0) + (let %r = (10 / (let %r = (a.(1) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva rust analyze mut_frame_error.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt mut_frame_error.rs
+(let set = (fun s -> (fun i -> (fun x -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %v = x in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ()))))))))))) in (let a = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let _ = (((set (let %s = a in {%s; 0; 2})) 0) 7) in (let %r = (a.(0) + (let %r = (10 / (let %r = (a.(1) - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in %r)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))
+[exit 0]
+
+$ diva rust hints mut_frame_error.rs
+s#0 : {array !0; 0; 2}
+i#1 : 0
+x#2 : 7
+!0 : [1, 7]
+!0.length : 2
+!0 at x#2 : [1] 2, [<i#1] ⊥, others 1
+[exit 0]
+
+$ diva rust cert --check mut_frame_error.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean mut_frame_error.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+prove.lean:57:12: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+prove.lean:57:12: error: Tactic `simp` failed with a nested error:
+maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+[exit 1]
+

@@ -1,0 +1,40 @@
+$ diva rust run elem_contract.rs
+4
+[exit 0]
+
+$ diva rust print elem_contract.rs
+(let first = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (s.2 > 0)) in (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i))))))))) in (let last = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (s.2 = 0) then false else true)) in (let %s = s in (let %i = (let %r = (s.2 - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i))))))))) in (let get = (fun s -> (fun i -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (i < s.2)) in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))))) in (let middle = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (s.2 >= 3)) in (let t = (let %s = s in (let %lo = 1 in (let %hi = 3 in (let _ = (assert (%lo <= %hi)) in (let _ = (assert (%hi <= %s.2)) in {%s.0; (%s.1 + %lo); (%hi - %lo)}))))) in (let %r = ((let %s = t in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) + (let %s = t in (let %i = 1 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i))))))) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let next = (fun a -> (fun i -> (let %requires = (assert ((0 + 4) <= (Array.length a))) in (let %requires = (assert (if (i < 4) then ((let _ = (assert (if (0 <= i) then (i < 4) else false)) in a.((0 + i))) < 100) else false)) in (let %r = (a.(i) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let second = (fun v -> (let %requires = (assert ((0 + v.1) <= (Array.length v.0))) in (let %requires = (assert (v.1 > 1)) in (let %s = v in (let %i = 1 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i)))))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in ((next a) 2))))))))
+[exit 0]
+
+$ diva rust analyze elem_contract.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt elem_contract.rs
+(let next = (fun a -> (fun i -> (let %requires = (assert (4 <= (Array.length a))) in (let %requires = (assert (if (i < 4) then ((let _ = (assert (if (0 <= i) then true else false)) in a.(i)) < 100) else false)) in (let %r = (a.(i) + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in ((next a) 2)))
+[exit 0]
+
+$ diva rust hints elem_contract.rs
+s#0 : ⊥
+s#7 : ⊥
+s#15 : ⊥
+i#16 : ⊥
+s#23 : ⊥
+a#41 : array !0
+i#42 : 2
+v#46 : ⊥
+!0 : [1, 4]
+!0.length : 4
+!0 at i#42 : [1] 2, [2] 3, [3] 4, others 1
+[exit 0]
+
+$ diva rust cert --check elem_contract.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean elem_contract.rs
+[diva] running Lean on prove.lean
+wrote prove.lean
+checked by Lean: the functions meet their contracts, and the top-level expressions don't fail
+[exit 0]
+

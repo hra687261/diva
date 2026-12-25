@@ -481,7 +481,8 @@ A result of DIVA is correct if the trusted parts are correct:
 - the Lean kernel, which checks every proof;
 - the semantics of the core language ([Ast.lean](Diva/Core/Ast.lean),
   [Semantics.lean](Diva/Core/Semantics.lean)), and the definitions used in the statements
-  of the theorems, such as `HoareTriple` ([Hoare.lean](Diva/Verify/Hoare.lean));
+  of the theorems, such as `HoareTriple` and the reads of arrays in contracts
+  (`Store.alen`, `Store.elem`, `Store.elemsIn`, `Store.frame`) ([Hoare.lean](Diva/Verify/Hoare.lean));
 - the frontends, which translate OCaml, C, Rust, Go and their contracts (Gospel, ACSL,
   `diva-contracts`, `//@` comments) into the core language ([frontend/](frontend),
   [Diva/Frontend/](Diva/Frontend));
@@ -522,8 +523,14 @@ make test-update -j4  # the same, and rewrite the expected outputs
 
 - C: pointers (other than array parameters), global structs.
 - `prove` for the bit operations (`&`, `|`, `^`, shifts): `omega` doesn't handle them.
-- `prove`: global arrays, and arrays across calls and loops. Contracts can't read arrays
-  (`a[i]`), and have no `\old` or `assigns`.
+- `prove` and arrays:
+  - global arrays.
+  - in a function that writes arrays, a loop forgets what `requires` says about their
+    elements: its invariant must say it again.
+  - after a Rust call that writes an array, only its length and `ensures` are known (no
+    quantifiers). Go and C calls forget all arrays.
+  - contracts: C and Go can't read arrays, Rust reads only integer elements. C has no
+    `\old` or `assigns`.
 - `analyze`: unions of intervals from the join of two branches (`x < 0 || x > 10`), and
   relations between variables (`a != b ==> a - b != 0`).
 - `analyze`: say that an `assert` always fails, instead of may fail, once the analysis
@@ -538,11 +545,12 @@ make test-update -j4  # the same, and rewrite the expected outputs
 - Rust: storing the result of a `checked_*` method in a variable (today it must be used
   right away, as in `a.checked_add(b).unwrap()`).
 - Rust: `while let`, `==` on enums and tuples, traits, `&mut` other than on arrays, slices
-  and `Vec`s, `&mut Vec<T>` parameters, `v[i].push(x)`, the other methods of arrays, slices
-  and `Vec`s, `iter()` outside a `for`, `--entry` on slices and `Vec`s, and the Unicode
-  methods of `char`, such as `c.is_alphabetic()`.
+  and `Vec`s, `push` on a `&mut Vec<T>` parameter, `v[i].push(x)`, the other methods of
+  arrays, slices and `Vec`s, `iter()` outside a `for`, and the Unicode methods of `char`,
+  such as `c.is_alphabetic()`.
 - `analyze` on `Vec`s: a `push` that grows the array, when the length isn't known, and the
-  length of a `Vec` against the length of its array, give false alarms.
+  length of a `Vec` against the length of its array, give false alarms. So does `--entry`
+  on slices and `Vec`s, whose types don't tie the offset and the length to the array.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

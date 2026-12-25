@@ -1,0 +1,144 @@
+$ diva rust run slice_loop_error.rs
+0
+[exit 0]
+
+$ diva rust print slice_loop_error.rs
+(let last = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (s.2 > 0)) in (let i = 0 in (let %join = (fun i -> 0) in (let rec %loop i = (if (i < s.2) then (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (%loop i)) else (%join i)) in (%loop i))))))) in (let clear = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (s.2 > 0) then ((let _ = (assert (if (0 <= 0) then (0 < s.2) else false)) in s.0.((s.1 + 0))) = 3) else false)) in (let i = 0 in (let rec %loop i = (if (i < s.2) then (let %v = 0 in (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (%loop i)))))))) else ()) in (%loop i)))))) in (let a = (let %a = (Array.make 1 3) in %a) in (let _ = (clear (let %s = a in {%s; 0; 1})) in (let _ = (last (let %s = a in {%s; 0; 1})) in 0)))))
+[exit 0]
+
+$ diva rust analyze slice_loop_error.rs
+slice_loop_error.rs:22:9-12: `s[i]` may fail (in the call `clear(&mut a)`)
+   22 |         s[i] = 0;
+      |         ^^^^
+slice_loop_error.rs:20:5-24:5: `while i < s.len() { invariant!(i <= s.len() && s[0] == 3)...`: the function called may fail (in the call `clear(&mut a)`)
+   20 |     while i < s.len() {
+      |     ^^^^^^^^^^^^^^^^^^^
+slice_loop_error.rs:11:9-14: `i += 1`: may overflow 64-bit unsigned integers (result: [1, 18446744073709551616]) (in the call `last(&a)`)
+   11 |         i += 1;
+      |         ^^^^^^
+slice_loop_error.rs:9:5-12:5: `while i < s.len() { invariant!(i <= s.len() && s[i] >= -1...`: the function called may fail (in the call `last(&a)`)
+    9 |     while i < s.len() {
+      |     ^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva rust opt slice_loop_error.rs
+(let last = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (s.2 > 0)) in (let %join = (fun i -> 0) in (let rec %loop i = (if (i < s.2) then (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (%loop i)) else (%join i)) in (%loop 0)))))) in (let clear = (fun s -> (let %requires = (assert ((s.1 + s.2) <= (Array.length s.0))) in (let %requires = (assert (if (s.2 > 0) then ((let _ = (assert (0 < s.2)) in s.0.((s.1 + 0))) = 3) else false)) in (let rec %loop i = (if (i < s.2) then (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- 0))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (%loop i))))))) else ()) in (%loop 0))))) in (let a = (let %a = (Array.make 1 3) in %a) in (let _ = (clear (let %s = a in {%s; 0; 1})) in (let _ = (last (let %s = a in {%s; 0; 1})) in 0)))))
+[exit 0]
+
+$ diva rust hints slice_loop_error.rs
+s#0 : {array !0; 0; 1}
+i#2 : [0, 18446744073709551615]
+i#5 : [0, 18446744073709551615]
+$%loop#4 : 0
+s#10 : {array !0; 0; 1}
+i#13 : [0, 18446744073709551615]
+$%loop#12 : ()
+!0 : 0 ∪ 3
+!0.length : 1
+!0 at i#13 : [0] 0 ∪ 3, others 3
+!0 at s#10 : 3
+[exit 0]
+
+$ diva rust cert --check slice_loop_error.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean slice_loop_error.rs
+[diva] running Lean on prove.lean
+[diva] the proof failed: checking each clause
+wrote prove.lean
+`last` may fail, or break a `requires` or a loop invariant
+`clear` may fail, or break a `requires` or a loop invariant
+prove.lean:87:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  k ≥ 0
+  j ≥ 0
+  j - k ≥ 1
+  i ≥ -1000000
+  g ≥ 0
+  f ≥ 0
+  f - g ≥ 1
+  0 ≤ d ≤ 18446744073709551614
+  0 ≤ c ≤ 18446744073709551615
+  c + d - h ≤ -1
+  1 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a + b - e ≤ 0
+where
+ a := s₀_1
+ b := s₀_2
+ c := x✝¹
+ d := t2✝
+ e := μ.alen (Value.arr l✝¹)
+ f := ↑(List.length μ)
+ g := ↑l✝¹
+ h := t1✝.alen (Value.arr l✝)
+ i := t1✝.elem (Value.arr l✝) (x✝¹ + t2✝)
+ j := ↑(List.length t1✝)
+ k := ↑l✝
+prove.lean:87:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  m ≤ -1000001
+  l ≥ 0
+  k ≥ 0
+  k - l ≥ 1
+  j ≥ -1000000
+  h ≥ 0
+  g ≥ 0
+  g - h ≥ 1
+  0 ≤ e ≤ 18446744073709551615
+  1 ≤ d ≤ 18446744073709551615
+  d - e ≥ 1
+  0 ≤ c ≤ 18446744073709551615
+  c + d - i ≤ 0
+  1 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a + b - f ≤ 0
+where
+ a := s₀_1
+ b := s₀_2
+ c := x✝¹
+ d := x✝
+ e := t2✝
+ f := μ.alen (Value.arr l✝¹)
+ g := ↑(List.length μ)
+ h := ↑l✝¹
+ i := t1✝.alen (Value.arr l✝)
+ j := t1✝.elem (Value.arr l✝) (x✝¹ + t2✝)
+ k := ↑(List.length t1✝)
+ l := ↑l✝
+ m := t1✝.elem (Value.arr l✝) (x✝¹ + (t2✝ + 1))
+prove.lean:87:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  d - e ≥ 1
+  1 ≤ b ≤ 18446744073709551615
+  0 ≤ a ≤ 18446744073709551615
+  a + b - c ≤ 0
+where
+ a := s₀_1
+ b := s₀_2
+ c := μ.alen (Value.arr l✝)
+ d := ↑(List.length μ)
+ e := ↑l✝
+prove.lean:144:12: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ 1
+  1 ≤ b ≤ 18446744073709551615
+  b ≥ 1
+  0 ≤ a ≤ 18446744073709551615
+  a - c ≤ -1
+  a + b - c ≤ 0
+  a + b - d ≤ 0
+where
+ a := x✝¹
+ b := x✝
+ c := t1✝.alen (Value.arr l✝)
+ d := μ.alen (Value.arr l✝)
+ e := ↑(List.length t1✝)
+ f := ↑l✝
+[exit 1]
+

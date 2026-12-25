@@ -13,7 +13,7 @@ def digit₁_spec : FunSpec := {
       | [arg0], _ => ∃ (x₀ : Int), arg0 = .int x₀ ∧ (isUInt32 x₀)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₀ : Int) («%result₂» : Int), arg0 = .int x₀ ∧ res = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)
+      | [arg0], μ, res, μ' => ∃ (x₀ : Int) («%result₂» : Int), μ <+: μ' ∧ arg0 = .int x₀ ∧ res = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)
       | _, _, _, _ => False }
 
 /-- `let digit x = ...`, with its contract. -/
@@ -30,7 +30,7 @@ theorem digit₁_gives : digit₁_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [digit₁_spec] at h
   split at h
-  · obtain ⟨_, r, _, hr, _⟩ := h
+  · obtain ⟨_, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -39,12 +39,12 @@ theorem digit₁_body : digit₁_fn.BodyOk .none [digit₁_fn] := by
   intro va μ ⟨x₀, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨0, "x"⟩, .int)] []
-    (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂» : Int), «%result₂_v» = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10))
+    (fun («%result₂_v» : Value) (μ' : Store) => ∃ («%result₂» : Int), «%result₂_v» = .int «%result₂» ∧ μ <+: μ' ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10))
     [(⟨1, "digit"⟩, none)] [] [] true
     (.post .init [(.int (.mod (.var ⟨0, "x"⟩) (.lit 10)))])
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₂», hres, h⟩ => .intro x₀ (.intro «%result₂» (⟨rfl, hres, h⟩)))
-  kernel_show ((∃ («%result₂» : Int), (Value.int (Int.tmod x₀ (10 : Int))) = .int «%result₂» ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)))
+    (fun _ _ ⟨«%result₂», hres, hf0, h⟩ => .intro x₀ (.intro «%result₂» (⟨hf0, rfl, hres, h⟩)))
+  kernel_show ((∃ («%result₂» : Int), (Value.int (Int.tmod x₀ (10 : Int))) = .int «%result₂» ∧ μ <+: μ ∧ (isUInt32 «%result₂») ∧ («%result₂» < 10)))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
@@ -59,7 +59,7 @@ def dec₅_spec : FunSpec := {
       | [arg0], _ => ∃ (x₃ : Int), arg0 = .int x₃ ∧ (isUInt32 x₃) ∧ (x₃ > 0)
       | _, _ => False
     post := fun
-      | [arg0], _, res, _ => ∃ (x₃ : Int) («%result₆» : Int), arg0 = .int x₃ ∧ res = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))
+      | [arg0], μ, res, μ' => ∃ (x₃ : Int) («%result₆» : Int), μ <+: μ' ∧ arg0 = .int x₃ ∧ res = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))
       | _, _, _, _ => False }
 
 /-- `let dec x = ...`, with its contract. -/
@@ -76,7 +76,7 @@ theorem dec₅_gives : dec₅_spec.Gives .int := by
   intro vs μ v μ' h
   simp only [dec₅_spec] at h
   split at h
-  · obtain ⟨_, r, _, hr, _⟩ := h
+  · obtain ⟨_, r, _, _, hr, _⟩ := h
     exact ⟨r, hr⟩
   · exact h.elim
 
@@ -85,12 +85,12 @@ theorem dec₅_body : dec₅_fn.BodyOk .none [dec₅_fn, digit₁_fn] := by
   intro va μ ⟨x₃, hva, hpre⟩
   subst hva
   apply Vc.vc_body [(⟨3, "x"⟩, .int)] []
-    (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
+    (fun («%result₆_v» : Value) (μ' : Store) => ∃ («%result₆» : Int), «%result₆_v» = .int «%result₆» ∧ μ <+: μ' ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1)))
     [(⟨5, "dec"⟩, none), (⟨1, "digit"⟩, none)] [] [] true
     (.forall_ .int (.eq (.tmp 0) (.sub (.var ⟨3, "x"⟩) (.lit 1))) (.and (.and (.le (.lit 0) (.tmp 0)) (.le (.tmp 0) (.lit 4294967295))) (.post .init [(.int (.tmp 0))])))
     (by decide +kernel) rfl rfl (by exact ⟨rfl, trivial, rfl, trivial, trivial⟩) trivial
-    (fun _ _ ⟨«%result₆», hres, h⟩ => .intro x₃ (.intro «%result₆» (⟨rfl, hres, h⟩)))
-  kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → ((((0 : Int) ≤ t0) ∧ (t0 ≤ (4294967295 : Int))) ∧ (∃ («%result₆» : Int), (Value.int t0) = .int «%result₆» ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))))))
+    (fun _ _ ⟨«%result₆», hres, hf0, h⟩ => .intro x₃ (.intro «%result₆» (⟨hf0, rfl, hres, h⟩)))
+  kernel_show ((∀ t0 : Int, (t0 = (x₃ - (1 : Int))) → ((((0 : Int) ≤ t0) ∧ (t0 ≤ (4294967295 : Int))) ∧ (∃ («%result₆» : Int), (Value.int t0) = .int «%result₆» ∧ μ <+: μ ∧ (isUInt32 «%result₆») ∧ («%result₆» = (x₃ - 1))))))
   all_goals try simp only [isSInt, isUInt, isSInt8, isSInt16, isSInt32, isSInt64, isUInt8, isUInt16, isUInt32, isUInt64, Value.length, Value.lengthNat, Value.int.injEq, Value.bool.injEq, Option.some.injEq, exists_and_left, exists_eq_left, exists_eq_left', true_implies, Value.isProperList, Value.allInts, Bool.and_eq_true] at hpre ⊢
   all_goals split_omega
 
