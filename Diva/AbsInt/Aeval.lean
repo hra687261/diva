@@ -856,11 +856,11 @@ def bindFacts (ext : Bool) (σ : AEnv A) (x : Var) (e1 : Expr) (μ : AState A) :
       (condFacts c true).filter fun (f : Diff Node A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
   let copies := if ext then μ.copies x e1 else []
-  -- `x` as a sum of terms, not about the older `x`
+  -- `x` as a sum of terms, not about the older `x`. With `ext`, a constant is a sum too.
   let sums := match e1, sumOf μ.sumEnv e1 with
     | .assert _, _ | _, none => []
     | _, some (ns, d) =>
-      if μ.relational && ns.any (·.links) && !ns.any (·.mentions x) &&
+      if μ.relational && (ns.any (·.links) || ext && ns.isEmpty) && !ns.any (·.mentions x) &&
         (ext || ns.all (·.noLen)) then [(x, ns, d)] else []
   -- with `ext`, the linear facts of `assert c` and the copies
   let lins := if !ext || !μ.relational then [] else
@@ -1046,21 +1046,15 @@ def factsOr (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List 
   | fs => fs
 
 /-- The facts give `Σ ns ≤ k`: as a difference (`pairOf`), or as one once a linear fact
-    `Σ ms ≤ k'` with a term of `ns` is taken away, `Σ ns - Σ ms ≤ k - k'`. Else they do once
-    the terms with one value in `σ` are this value. -/
+    `Σ ms ≤ k'` with a term of `ns` is taken away, `Σ ns - Σ ms ≤ k - k'`. -/
 def givesSum (μ : AState A) (H : Hints A) (σ : AEnv A) (ns : List Node) (k : Int) : Bool :=
   let diff (ns : List Node) (k : Int) : Bool := match pairOf ns with
     | some (x, y) =>
       let q := Diff.le x y k
       Relation.gives (μ.factsOr H σ (Relation.terms q)) q
     | none => false
-  let gives (ns : List Node) (k : Int) : Bool := diff ns k || μ.lins.any fun l =>
+  diff ns k || μ.lins.any fun l =>
     l.ns.any ns.contains && diff (cancel (ns ++ l.ns.map Signed.neg)) (k - l.k)
-  let (ms, k') := ns.foldl (init := ([], k)) fun (ms, k) n =>
-    match (termFact H σ ⟨n.t, true⟩).bind (asConst ·.d) with
-    | some c => (ms, if n.pos then k - c else k + c)
-    | none => (ms ++ [n], k)
-  gives ns k || ms.length < ns.length && gives ms k'
 
 /-- The facts of `μ` and the values of `σ` give `c` (`provesIn`), else they do once the names
     of `sums` are read as their sums. With `ext`, the values of `σ` alone may give `c`, and so
@@ -1172,16 +1166,20 @@ def alloc (μ : AState A) (H : Hints A) (σ : AEnv A) (s : Nat) (v : Flat A) : A
     | some c => μ.set s { c.joinAll v with single := false }
     | none => μ
 
+/-- `μ` with the definitions of `μ₀` (`sums`, `fieldSums`). The names are immutable, so a
+    definition holds in the whole scope of its names, whatever branch ran. After an `if` or a
+    `let`, the definitions are those of the state before it. -/
+def defsOf (μ₀ μ : AState A) : AState A :=
+  { μ with sums := μ₀.sums, fieldSums := μ₀.fieldSums }
+
 /-- `μ₁` and `μ₂` after the two branches of an `if`: each current element may be that of
-    either branch. The facts and roots are those that hold after both. -/
+    either branch. The facts and roots are those that hold after both. The definitions are
+    those of `μ₁`: the caller puts back those of the state before the `if` (`defsOf`). -/
 def join (μ₁ μ₂ : AState A) : AState A :=
   { μ₁ with
     store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d)
     rels := Relation.joinAll μ₁.rels μ₂.rels
-    -- a name has one sum at most (`forgetFacts`)
-    sums := keepAll μ₂.sums.contains μ₁.sums
     lins := Lin.joinAll μ₁.lins μ₂.lins
-    fieldSums := keepAll μ₂.fieldSums.contains μ₁.fieldSums
     defs := μ₁.defs.filter fun (x, r) => μ₁.defs.lookup x == some r && μ₂.defs.lookup x == some r }
 
 /-- The current elements at the start of the function whose last parameter is `x`: its
@@ -1935,7 +1933,8 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
-      storeM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
+      μ.defsOf <| storeM opt ext H
+        ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     -- `e1` fails, so the code after it never runs: any state will do
     | none => μ
@@ -1947,9 +1946,9 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       let ht := if ac.tt then (μ.branch opt ext H c true σ).map (storeM opt ext H (μ.assumeRel ext c true) · t) else none
       let he := if ac.ff then (μ.branch opt ext H c false σ).map (storeM opt ext H (μ.assumeRel ext c false) · e) else none
       match ht, he with
-      | some μ₁, some μ₂ => μ₁.join μ₂
-      | some μ₁, none => μ₁
-      | none, some μ₂ => μ₂
+      | some μ₁, some μ₂ => μ.defsOf (μ₁.join μ₂)
+      | some μ₁, none => μ.defsOf μ₁
+      | none, some μ₂ => μ.defsOf μ₂
       -- no branch runs: any state will do
       | none, none => μ
   -- a call of a function of `fns`, with arguments in its preconditions: its `exits`
@@ -2124,7 +2123,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     | some σ' =>
       let r2 := runM opt ext H ((if ext then r1.store.guard ext e2 else μ).bindLet ext σ x e1)
         ((x, r1.val) :: σ') e2
-      ⟨r2.val, r1.fails || r2.fails, r1.raises.join r2.raises, r2.store⟩
+      ⟨r2.val, r1.fails || r2.fails, r1.raises.join r2.raises, μ.defsOf r2.store⟩
     | none => ⟨AVal.bot, r1.fails || false, r1.raises.join Flat.bot, μ⟩
   | .lam x b =>
     -- one pass on the body for each summary
@@ -2206,9 +2205,9 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
      if !c.pure then μ.forget
      else
        match rt.map (·.store), re.map (·.store) with
-       | some μ₁, some μ₂ => μ₁.join μ₂
-       | some μ₁, none => μ₁
-       | none, some μ₂ => μ₂
+       | some μ₁, some μ₂ => μ.defsOf (μ₁.join μ₂)
+       | some μ₁, none => μ.defsOf μ₁
+       | none, some μ₂ => μ.defsOf μ₂
        | none, none => μ⟩
   | .assert c =>
     let rc := runM opt ext H μ σ c
