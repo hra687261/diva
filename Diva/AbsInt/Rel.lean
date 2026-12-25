@@ -1,3 +1,5 @@
+import Std.Data.HashMap
+
 /-!
 # Relations (generic)
 
@@ -38,6 +40,17 @@ class Relation (F : Type) (T V : outParam Type) where
   trivial : F → Bool
   /-- `f` never holds, such as `x - x ∈ [1, 2]`: the facts that give it contradict. -/
   empty : F → Bool
+  /-- A number that two facts that join share (`join_key`). `joinAll` only tries the facts
+      with the key of `f`. -/
+  key : F → UInt64
+  join_key : ∀ {f g h}, join f g = some h → key f = key g
+  /-- A number for the term `t`: a form of `f` from `t` (`orient`) needs the number of an
+      end of `f`. `reach` only tries the facts with an end of that number. -/
+  termKey : T → UInt64
+  /-- `f` has a form from `t` (`orient`), found without building it. -/
+  about : F → T → Bool
+  about_orient : ∀ f t, about f t = (orient f t).isSome
+  orient_key : ∀ {f t g}, orient f t = some g → termKey t = termKey (src f) ∨ termKey t = termKey (dst f)
   implies_sound : ∀ {v f g}, implies f g = true → holds v f → holds v g
   merge_sound : ∀ {v f g h}, merge f g = some h → holds v f → holds v g → holds v h
   join_sound : ∀ {v f g h}, join f g = some h → holds v f ∨ holds v g → holds v h
@@ -53,8 +66,6 @@ variable {F T V : Type} [Relation F T V] [DecidableEq T]
 /-- The terms of `f`. -/
 def terms (f : F) : List T := [src f, dst f]
 
-/-- `f` is about `t`: it has a form from `t` (`orient`). -/
-def about (f : F) (t : T) : Bool := (orient f t).isSome
 
 /-- `fs` with the fact `f`: merged into a fact it merges with, else added. Unchanged if a
     fact of `fs` gives `f`. -/
@@ -99,6 +110,152 @@ def reach (fs : List F) (s : T) : List F :=
 /-- The facts that hold after one of two branches of an `if`, whose facts are `fs` and `gs`:
     a fact of `fs` joined with one of `gs`. -/
 def joinAll (fs gs : List F) : List F := fs.filterMap fun f => gs.findSome? (join f ·)
+
+/-- `joinAll`, looking for the facts of `gs` that join `f` only among those with its key
+    (`key`). The compiled code uses it (`joinAll_eq_indexed`). -/
+def joinAllIndexed (fs gs : List F) : List F :=
+  let m := gs.foldl (fun (m : Std.HashMap UInt64 (Array F)) g =>
+    m.insert (key g) ((m.getD (key g) #[]).push g)) ∅
+  fs.filterMap fun f => (m.getD (key f) #[]).toList.findSome? (join f ·)
+
+omit [DecidableEq T] in
+/-- The index of `joinAllIndexed` gives, for the key `k`, the facts of `gs` with that key, in
+    their order. -/
+theorem index_getD (gs : List F) : ∀ (m : Std.HashMap UInt64 (Array F)) (k : UInt64),
+    ((gs.foldl (fun (m : Std.HashMap UInt64 (Array F)) g =>
+      m.insert (key g) ((m.getD (key g) #[]).push g)) m).getD k #[]).toList =
+      (m.getD k #[]).toList ++ gs.filter (key · == k) := by
+  induction gs with
+  | nil => intro m k; simp
+  | cons g gs ih =>
+    intro m k
+    rw [List.foldl_cons, ih, Std.HashMap.getD_insert]
+    by_cases h : key g = k
+    · subst h
+      simp
+    · simp [h]
+
+omit [DecidableEq T] in
+/-- A fact with another key doesn't join `f`: the first fact that joins is among those with
+    its key. -/
+theorem findSome_key (f : F) (gs : List F) :
+    (gs.filter (key · == key f)).findSome? (join f ·) = gs.findSome? (join f ·) := by
+  induction gs with
+  | nil => rfl
+  | cons g gs ih =>
+    by_cases h : key g = key f
+    · simp [h, List.findSome?_cons, ih]
+    · have hj : join f g = none := by
+        cases hj : join f g with
+        | none => rfl
+        | some _ => exact absurd (join_key hj).symm h
+      simp [h, hj, ih]
+
+omit [DecidableEq T] in
+theorem joinAll_eq_indexed_at (fs gs : List F) : joinAll fs gs = joinAllIndexed fs gs := by
+  simp only [joinAll, joinAllIndexed, index_getD, Std.HashMap.getD_empty, Array.toList_empty,
+    List.nil_append, findSome_key]
+
+/-- Each fact of `gs` under the number `tk` of each of its ends. -/
+def endIndex (tk : T → UInt64) (gs : List F) : Std.HashMap UInt64 (Array F) :=
+  gs.foldl (init := ∅) fun m g =>
+    let a := tk (src g)
+    let b := tk (dst g)
+    let m := m.insert a ((m.getD a #[]).push g)
+    if b == a then m else m.insert b ((m.getD b #[]).push g)
+
+/-- The rounds of `reach`, with `forms t` the forms of the facts from the term `t`. -/
+def reachGo (forms : T → List F) : Nat → List F → List F → List F
+  | 0, known, _ => known
+  | k + 1, known, fresh =>
+    let next := (fresh.flatMap fun f => (forms (dst f)).filterMap (compose f ·)).foldl insert known
+    let added := next.filter fun f => !known.any (implies · f)
+    if added.isEmpty then next else reachGo forms k next added
+
+/-- `reach`, looking for the forms of facts from `t` only among those with an end of the
+    number of `t` (`termKey`). The compiled code uses it (`reach_eq_indexed`). -/
+def reachIndexed (fs : List F) (s : T) : List F :=
+  let tk := termKey (F := F) (V := V)
+  let m := endIndex tk fs
+  let forms t := (m.getD (tk t) #[]).toList.filterMap (orient · t)
+  let start := (forms s).foldl insert []
+  reachGo forms (2 * (fs.flatMap terms).eraseDups.length) start start
+
+omit [DecidableEq T] in
+/-- The index `endIndex` gives, for the number `k`, the facts of `gs` with an end of that
+    number, in their order. -/
+theorem endIndex_getD (tk : T → UInt64) (gs : List F) :
+    ∀ (m : Std.HashMap UInt64 (Array F)) (k : UInt64),
+    ((gs.foldl (fun m g =>
+      let a := tk (src g)
+      let b := tk (dst g)
+      let m := m.insert a ((m.getD a #[]).push g)
+      if b == a then m else m.insert b ((m.getD b #[]).push g)) m).getD k #[]).toList =
+      (m.getD k #[]).toList ++ gs.filter (fun g => tk (src g) == k || tk (dst g) == k) := by
+  induction gs with
+  | nil => intro m k; simp
+  | cons g gs ih =>
+    intro m k
+    rw [List.foldl_cons, ih]
+    by_cases hb : tk (dst g) = tk (src g)
+    · by_cases h : tk (src g) = k
+      · subst h
+        simp [hb]
+      · simp [hb, h, Std.HashMap.getD_insert]
+    · by_cases ha : tk (src g) = k
+      · subst ha
+        simp [hb, Std.HashMap.getD_insert, Ne.symm hb]
+      · by_cases hk : tk (dst g) = k
+        · subst hk
+          simp [hb, ha, Std.HashMap.getD_insert]
+        · simp [hb, ha, hk, Std.HashMap.getD_insert]
+
+omit [DecidableEq T] in
+/-- A fact without an end of the number of `t` has no form from `t`. -/
+theorem filterMap_orient_key {tk : T → UInt64}
+    (hk : ∀ {f : F} {t g}, orient f t = some g → tk t = tk (src f) ∨ tk t = tk (dst f)) (t : T)
+    (gs : List F) :
+    (gs.filter fun g => tk (src g) == tk t || tk (dst g) == tk t).filterMap (orient · t) =
+      gs.filterMap (orient · t) := by
+  induction gs with
+  | nil => rfl
+  | cons g gs ih =>
+    rw [List.filter_cons]
+    split
+    · simp only [List.filterMap_cons, ih]
+    · rename_i h
+      have ho : orient g t = none := by
+        cases ho : orient g t with
+        | none => rfl
+        | some _ => rcases hk ho with e | e <;> simp [e] at h
+      rw [ih]
+      simp only [List.filterMap_cons, ho]
+
+omit [DecidableEq T] in
+/-- The rounds of `reach` are those of `reachGo` with the forms from `fs`. -/
+theorem reach_go_eq (fs : List F) : ∀ (k : Nat) (known fresh : List F),
+    reach.go fs k known fresh = reachGo (fun t => fs.filterMap (orient · t)) k known fresh := by
+  intro k
+  induction k with
+  | zero => intro _ _; rfl
+  | succ k ih =>
+    intro known fresh
+    simp only [reach.go, reachGo, List.filterMap_filterMap, ih]
+
+/-- `reach` and `reachIndexed` give the same facts. -/
+theorem reach_eq_indexed_at (fs : List F) (s : T) : reach fs s = reachIndexed fs s := by
+  have h : ∀ t, ((endIndex (termKey (F := F) (V := V)) fs).getD (termKey (F := F) (V := V) t)
+      #[]).toList.filterMap (orient · t) = fs.filterMap (orient · t) := by
+    intro t
+    simp only [endIndex, endIndex_getD, Std.HashMap.getD_empty, Array.toList_empty,
+      List.nil_append, filterMap_orient_key orient_key]
+  simp only [reach, reachIndexed, reach_go_eq, h]
+
+/-- The compiled code follows the chains with the index (`reachIndexed`). It comes before the
+    uses of `reach`, so that they are compiled with it. -/
+@[csimp] theorem reach_eq_indexed : @reach = @reachIndexed := by
+  funext F T V _ _ fs s
+  exact reach_eq_indexed_at fs s
 
 omit [DecidableEq T] in
 theorem joinAll_sound {v : T → V} {fs gs : List F}
@@ -226,6 +383,12 @@ theorem contradict_sound {fs rs : List F} (hfs : AllHold v fs) (hrs : AllHold v 
     exact empty_sound he (hrs f hf)
 
 end Sound
+
+/-- The compiled code joins with the index (`joinAllIndexed`). -/
+@[csimp] theorem joinAll_eq_indexed : @joinAll = @joinAllIndexed := by
+  funext F T V _ fs gs
+  exact joinAll_eq_indexed_at fs gs
+
 
 end Relation
 

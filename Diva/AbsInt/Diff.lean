@@ -100,11 +100,19 @@ theorem orient_a {f g : Diff (Signed T) D} {s : Signed T} (h : orient f s = some
   repeat (split at h; · cases h; assumption)
   cases h
 
-instance : Relation (Diff (Signed T) D) (Signed T) Int where
+/-- A form of `f` (`orient`) has the terms of `f`, without their signs, in some order. -/
+theorem orient_t {f g : Diff (Signed T) D} {s : Signed T} (h : orient f s = some g) :
+    (g.a.t = f.a.t ∧ g.b.t = f.b.t) ∨ (g.a.t = f.b.t ∧ g.b.t = f.a.t) := by
+  unfold orient at h
+  repeat (split at h; · cases h; simp)
+  cases h
+
+instance [Hashable T] : Relation (Diff (Signed T) D) (Signed T) Int where
   holds v f := γ f.d (Signed.val (fun t => v ⟨t, true⟩) f.a - Signed.val (fun t => v ⟨t, true⟩) f.b)
   src f := f.a
   dst f := f.b
-  implies f g := f.a = g.a && f.b = g.b && leq f.d g.d
+  -- `b` first: in `reach`, all facts have the same `a`
+  implies f g := f.b = g.b && f.a = g.a && leq f.d g.d
   -- `g` in the form of `f` (`orient`), if it is about the same pair
   merge f g := (orient g f.a).bind fun g =>
     if g.b = f.b then some ⟨f.a, f.b, meet f.d g.d⟩ else none
@@ -115,9 +123,34 @@ instance : Relation (Diff (Signed T) D) (Signed T) Int where
   orient := orient
   trivial f := f.a = f.b && leq (const 0) f.d
   empty f := leq f.d bot || (f.a = f.b && !(cmpEq (const 0) f.d).1)
+  -- the terms without their signs, in any order: the forms of `orient` have the same key
+  key f := hash f.a.t + hash f.b.t
+  join_key {f g h} hj := by
+    obtain ⟨g', ho, hj⟩ := Option.bind_eq_some_iff.mp hj
+    split at hj
+    · rename_i hb
+      have ha := orient_a ho
+      show hash f.a.t + hash f.b.t = hash g.a.t + hash g.b.t
+      rw [← ha, ← hb]
+      rcases orient_t ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · rw [h1, h2]
+      · rw [h1, h2, UInt64.add_comm]
+    · cases hj
+  termKey s := hash s.t
+  about f s := f.a == s || f.b == s || f.b.neg == s || f.a.neg == s
+  about_orient f s := by
+    unfold orient
+    by_cases h1 : f.a = s <;> by_cases h2 : f.b = s <;> by_cases h3 : f.b.neg = s <;>
+      by_cases h4 : f.a.neg = s <;> simp [h1, h2, h3, h4]
+  orient_key {f s g} ho := by
+    show hash s.t = hash f.a.t ∨ hash s.t = hash f.b.t
+    rw [← orient_a ho]
+    rcases orient_t ho with ⟨h1, _⟩ | ⟨h1, _⟩
+    · exact .inl (congrArg hash h1)
+    · exact .inr (congrArg hash h1)
   implies_sound {v f g} h hf := by
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨⟨ha, hb⟩, hd⟩ := h
+    obtain ⟨⟨hb, ha⟩, hd⟩ := h
     rw [← ha, ← hb]
     exact leq_sound hf hd
   merge_sound {v f g k} h hf hg := by
@@ -185,7 +218,7 @@ inductive Term where
   | var (x : Var)
   | len (x : Var)
   | zero
-  deriving DecidableEq
+  deriving DecidableEq, Hashable
 
 /-- `t` is about the name `x`. -/
 def Term.mentions (x : Var) : Term → Bool
