@@ -209,6 +209,30 @@ theorem hasField_mem {a : AVal A} {v : Value} {i : Nat} (hf : a.hasField i = tru
   case bool b => cases b <;> simp [Flat.mem, Flat.bot] at hk
   all_goals simp [Flat.mem, Flat.bot] at hk
 
+/-- If `op` fails on `va` and `vb`, `binopMayFail` says so: a divisor `eb` that the facts
+    prove is not `0` can't give a division by `0`. -/
+theorem binopMayFail_sound {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env} {op : BinOp}
+    {eb : Expr} {a b : AVal A} {va vb : Value} {μs μs' : Store} {k : Err}
+    (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hμ : μ.RelsHold ρ) (ha : a.mem va) (hb : b.mem vb)
+    (he : Eval ρ μs eb (.ok vb) μs') (h : op.denote va vb = .err k) :
+    μ.binopMayFail false H σ op eb a b = true := by
+  unfold AState.binopMayFail
+  rw [opMayFail_sound ha hb h, Bool.true_and, Bool.not_eq_true']
+  cases hp : ((op == .div || op == .mod) && a.within Flat.ints && b.within Flat.ints &&
+      μ.proves false H σ (.binop .ne eb (.int 0))) with
+  | false => rfl
+  | true =>
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hp
+    obtain ⟨⟨⟨hop, hwa⟩, hwb⟩, hpr⟩ := hp
+    obtain ⟨x, rfl⟩ := int_of_within hwa ha
+    obtain ⟨y, rfl⟩ := int_of_within hwb hb
+    -- the error is a division by `0`, but the facts prove `eb ≠ 0`
+    have hy : y = 0 := by
+      rcases hop with rfl | rfl <;> simp only [BinOp.denote] at h <;> split at h <;>
+        first | assumption | cases h
+    subst hy
+    cases proves_sound hσ hB hμ hpr (Eval.binop he Eval.int)
+
 theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
     (h : Eval ρ μ e r μ') :
     ∀ {H : Hints A} {σ : AEnv A} {ν : AState A} {k : Err}, σ.Describes ρ → σ.Bound ρ →
@@ -265,7 +289,8 @@ theorem mayFail_sound_aux {ρ : Env} {μ μ' : Store} {e : Expr} {r : Outcome}
   | binop ha hb =>
     intro H σ ν k hσ hB hν hr
     simp only [mayFailM, Bool.or_eq_true]
-    exact Or.inr (opMayFail_sound (aevalM_sound hσ hB hν ha) (aevalM_sound hσ hB hν hb) hr)
+    exact Or.inr (binopMayFail_sound hσ hB hν (aevalM_sound hσ hB hν ha)
+      (aevalM_sound hσ hB hν hb) hb hr)
   | binopErrL _ ih =>
     intro H σ ν k hσ hB hν hr
     simp only [mayFailM, Bool.or_eq_true]

@@ -3,3 +3,6 @@ analyze --entry head
 analyze --entry badSlice
 analyze --entry same
 analyze --entry badSame
+analyze --entry gap
+analyze --entry gapMod
+analyze --entry badGap

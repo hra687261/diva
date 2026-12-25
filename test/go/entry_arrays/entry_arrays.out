@@ -3,7 +3,7 @@ $ diva go run entry_arrays.go
 [exit 0]
 
 $ diva go print entry_arrays.go
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let same = (fun x -> (fun y -> (if (x.2 <> y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let badSame = (fun x -> (fun y -> (if (x.2 < y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in ()))))))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let same = (fun x -> (fun y -> (if (x.2 <> y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let badSame = (fun x -> (fun y -> (if (x.2 < y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let gap = (fun x -> (fun y -> (if (x.2 < y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let gapMod = (fun x -> (fun y -> (if (x.2 < y.2) then (10 mod (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else 0))) in (let badGap = (fun x -> (fun y -> (if (x.2 <= y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in ())))))))))
 [exit 0]
 
 $ diva go analyze entry_arrays.go
@@ -35,6 +35,12 @@ i#41 : ⊥
 v#44 : ⊥
 $%loop#43 : ⊥
 i#45 : ⊥
+x#54 : ⊥
+y#55 : ⊥
+x#59 : ⊥
+y#60 : ⊥
+x#63 : ⊥
+y#64 : ⊥
 [exit 0]
 
 $ diva go cert --check entry_arrays.go
@@ -85,5 +91,19 @@ entry_arrays.go:51:12-15: `y[i]`: the index ([0, 18446744073709551613]) may be o
 entry_arrays.go:50:2-52:2: `for i := 0; i < len(x); i++ { v |= int(y[i]) }`: the function called may fail
    50 | 	for i := 0; i < len(x); i++ {
       | 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry gap entry_arrays.go
+no runtime error found, for all arguments of `gap` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry gapMod entry_arrays.go
+no runtime error found, for all arguments of `gapMod` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badGap entry_arrays.go
+entry_arrays.go:74:10-31: `10 / (len(y) - len(x))`: possible division by zero (divisor: [-9223372036854775807, 9223372036854775807])
+   74 | 		return 10 / (len(y) - len(x))
+      | 		       ^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 

@@ -1,0 +1,57 @@
+$ diva ocaml run div_facts.ml
+()
+[exit 0]
+
+$ diva ocaml analyze div_facts.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt div_facts.ml
+(let gap = (fun x -> (fun y -> (if (if (-100 < x) then (if (x < y) then (y < 100) else false) else false) then (let %r = (10 / (let %r = (y - x) in %r)) in %r) else 0))) in (let rec %for i = (if (i <= 3) then (let _ = (let _ = ((gap i) (let %r = (4 - i) in %r)) in ()) in (%for (i + 1))) else ()) in (%for 0)))
+[exit 0]
+
+$ diva ocaml hints div_facts.ml
+x#0 : [0, 3]
+y#1 : [1, 4]
+p#5 : ⊥
+p#31 : ⊥
+p#56 : ⊥
+p#82 : ⊥
+i#110 : [0, 4]
+$%for#109 : ()
+[exit 0]
+
+$ diva ocaml cert --check div_facts.ml
+[diva] running Lean on div_facts.lean
+wrote div_facts.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean div_facts.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry gap div_facts.ml
+no runtime error is possible, for all arguments of `gap` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva ocaml analyze --entry ratio div_facts.ml
+no runtime error found, for all arguments of `ratio` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry rest div_facts.ml
+no runtime error found, for all arguments of `rest` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry bad_ratio div_facts.ml
+div_facts.ml:14:57-76: `10 / (snd p - fst p)`: possible division by zero (divisor: [-198, 198])
+   14 |   if -100 < fst p && fst p <= snd p && snd p < 100 then 10 / (snd p - fst p) else 0
+      |                                                         ^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml analyze --entry bad_rest div_facts.ml
+div_facts.ml:17:57-78: `10 mod (snd p - fst p)`: possible division by zero (divisor: [-198, 198])
+   17 |   if -100 < fst p && fst p <= snd p && snd p < 100 then 10 mod (snd p - fst p) else 0
+      |                                                         ^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+

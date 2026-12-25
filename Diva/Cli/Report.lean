@@ -190,7 +190,7 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
     let va := aevalExt H μ σ a
     let vb := aevalExt H μ σ b
     [.part D μ σ a (l.kid 0) call, .part D μ σ b (l.kid 1) call,
-     .msgs (if opMayFail op va vb then [about l e (opReasons op va vb)] else [])]
+     .msgs (if μ.binopMayFail true H σ op b va vb then [about l e (opReasons op va vb)] else [])]
   | σ, e@(.cons a b), l =>
     let vb := aevalExt H μ σ b
     [.part D μ σ a (l.kid 0) call, .part D μ σ b (l.kid 1) call,

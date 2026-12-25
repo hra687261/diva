@@ -859,6 +859,13 @@ def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) :
       gs.all fun g => g.trivial || (Relation.reach fs g.a).any g.decides
   | none => false
 
+/-- `op` may fail on `a` and `b` (`opMayFail`), unless it divides integers by an `eb` that the
+    facts prove is not `0`. -/
+def binopMayFail (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (op : BinOp) (eb : Expr)
+    (a b : AVal A) : Bool :=
+  opMayFail op a b && !((op == .div || op == .mod) && a.within Flat.ints && b.within Flat.ints &&
+    μ.proves ext H σ (.binop .ne eb (.int 0)))
+
 /-- The integer at the path `p` of fields of `a`, or with `l` the length of the array there,
     as a term plus a constant (`Term.at`). After `let y = e1`, a term of `y` is read in `e1`:
     the values are immutable. -/
@@ -1485,7 +1492,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
   | .var x => (σ.lookup x).isNone
   | .binop op a b =>
     mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ b ||
-      opMayFail op (aevalM opt ext H μ σ a) (aevalM opt ext H μ σ b)
+      μ.binopMayFail ext H σ op b (aevalM opt ext H μ σ a) (aevalM opt ext H μ σ b)
   | .cons a b =>
     mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ b || !(aevalM opt ext H μ σ b).within Flat.listV
   | .letin x e1 e2 =>
@@ -1894,7 +1901,8 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
   | .binop op a b =>
     let ra := runM opt ext H μ σ a
     let rb := runM opt ext H μ σ b
-    ⟨abinopE op a b ra.val rb.val, ra.fails || rb.fails || opMayFail op ra.val rb.val,
+    ⟨abinopE op a b ra.val rb.val,
+     ra.fails || rb.fails || μ.binopMayFail ext H σ op b ra.val rb.val,
      ra.raises.join rb.raises, μ.stay (.binop op a b)⟩
   | .letin x e1 e2 =>
     let μ₁ := μ.first ext x e1 e2 σ

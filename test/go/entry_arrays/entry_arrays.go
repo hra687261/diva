@@ -53,4 +53,27 @@ func badSame(x, y []byte) int {
 	return v
 }
 
+// `len(x) < len(y)`, so the divisor is not 0
+func gap(x, y []int) int {
+	if len(x) < len(y) {
+		return 10 / (len(y) - len(x))
+	}
+	return 0
+}
+
+func gapMod(x, y []int) int {
+	if len(x) < len(y) {
+		return 10 % (len(y) - len(x))
+	}
+	return 0
+}
+
+// the divisor may be 0
+func badGap(x, y []int) int {
+	if len(x) <= len(y) {
+		return 10 / (len(y) - len(x))
+	}
+	return 0
+}
+
 func main() {}

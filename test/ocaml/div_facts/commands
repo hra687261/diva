@@ -1,0 +1,5 @@
+analyze --entry gap
+analyze --entry ratio
+analyze --entry rest
+analyze --entry bad_ratio
+analyze --entry bad_rest

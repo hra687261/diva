@@ -66,7 +66,6 @@ variable {F T V : Type} [Relation F T V] [DecidableEq T]
 /-- The terms of `f`. -/
 def terms (f : F) : List T := [src f, dst f]
 
-
 /-- `fs` with the fact `f`: merged into a fact it merges with, else added. Unchanged if a
     fact of `fs` gives `f`. -/
 def insert (fs : List F) (f : F) : List F :=
