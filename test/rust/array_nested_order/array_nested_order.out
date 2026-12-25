@@ -1,0 +1,42 @@
+$ diva rust run array_nested_order.rs
+runtime error: index out of bounds
+[exit 1]
+
+$ diva rust print array_nested_order.rs
+(let idx = (fun i -> i) in (let m = (let %v = (Array.make 2 0) in (let %a = (Array.make 2 %v) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (let %c = %v in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a))))) in (let i = (idx 5) in (let %v = 1 in (let %v = m.(i) in (let %join = (fun %v -> (let _ = (let %v = %v in (let %a = %v in (let %i = %v in (%a.(%i) <- %v)))) in ())) in (if (m.(0).(0) = 0) then 3 else (let %v = 0 in (%join %v)))))))))
+[exit 0]
+
+$ diva rust analyze array_nested_order.rs
+array_nested_order.rs:11:5-8: `m[i]`: the index (5) may be out of bounds (length: 2)
+   11 |     m[i][if m[0][0] == 0 { std::process::exit(3) } else { 0 }] = 1;
+      |     ^^^^
+[exit 1]
+
+$ diva rust opt array_nested_order.rs
+(let idx = (fun i -> i) in (let m = (let %v = (Array.make 2 0) in (let %a = (Array.make 2 %v) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (let %c = %v in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a))))) in (let i = (idx 5) in (let %v = m.(5) in (let %join = (fun %v -> (let _ = (let %a = %v in (let %i = %v in (%a.(%i) <- 1))) in ())) in (if (m.(0).(0) = 0) then 3 else (%join 0)))))))
+[exit 0]
+
+$ diva rust hints array_nested_order.rs
+i#0 : 5
+!0 : [0, 1]
+!0.length : 2
+!1 : array !0 | array !2
+!1.length : 2
+%j#6 : [0, 2]
+$%each#5 : ()
+!2 : [0, 1]
+!2.length : 2
+%j#11 : [0, 2]
+$%each#10 : ()
+%v#20 : 0
+!1 at %j#6 : array !0 | array !2, several arrays
+[exit 0]
+
+$ diva rust cert --check array_nested_order.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_nested_order.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

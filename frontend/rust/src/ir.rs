@@ -104,6 +104,29 @@ pub enum Kind {
     Ctor(Ctor, Vec<(usize, Expr)>),
     /// `match e { p1 => e1, ... }`
     Match(Box<Expr>, Vec<Arm>),
+    /// `[e1, e2, e3]`
+    Array(Vec<Expr>),
+    /// `[e; n]`, with elements of type `t`: `e` is computed once, then `n`, and each element
+    /// gets its own copy (`Copy`).
+    Repeat(Box<Expr>, Box<Expr>, Ty),
+    /// Any value of type `t`: for the cells of a `Vec` after its length, which are never read.
+    Zero(Ty),
+    /// `Push(v, x)`: the `Vec` `v` after `v.push(x)`. When its array is full, `x` goes in a new
+    /// array, twice as long.
+    Push(Box<Expr>, Box<Expr>),
+    /// `e.clone()` on a value of type `t`: a copy of its arrays and of its `Vec`s.
+    Clone(Box<Expr>, Ty),
+    /// `a.len()`
+    Len(Box<Expr>),
+    /// `a[i]`, which panics if `i` is out of bounds.
+    Index(Box<Expr>, Box<Expr>),
+    /// `a[i] = v`, which changes the array `a` in place. `v` is computed first, as in Rust.
+    SetIndex(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `a[i] += v`, and the other operators, as `SetIndex`.
+    UpdateIndex(Arith, Box<Expr>, Box<Expr>, Box<Expr>, Ty),
+    /// `e`, of type `t`, with a copy of each array that it holds, as Rust copies it. No copy
+    /// if `e` is new: a literal whose parts are new or hold no array (`emit`).
+    Copy(Box<Expr>, Ty),
     /// `a.wrapping_add(b)`, and the other operators: `a op b` modulo `2^bits`, without overflow.
     Wrapping(Arith, Box<Expr>, Box<Expr>, IntTy),
     /// `a op b`, without overflow check: for `a.checked_add(b)`, and the other operators.
@@ -125,8 +148,9 @@ pub enum Kind {
     Return(Option<Box<Expr>>),
     /// `while c { ... }`. `loop { ... }` has no condition.
     While(Option<Box<Expr>>, Loop),
-    /// `for x in start..end`, or `start..=end` if `inclusive`.
-    For { var: LocalId, start: Box<Expr>, end: Box<Expr>, inclusive: bool, body: Loop },
+    /// `for x in start..end`, or `start..=end` if `inclusive`. `each`: a local defined at the
+    /// start of each iteration, for `for y in a`, where `y` is `a[x]`.
+    For { var: LocalId, start: Box<Expr>, end: Box<Expr>, inclusive: bool, body: Loop, each: Option<(LocalId, Box<Expr>)> },
     Break,
     Continue,
 }
@@ -147,13 +171,23 @@ impl Expr {
             assigned.extend(&e.assigned);
         };
         match &kind {
-            Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) | Kind::Break | Kind::Continue => {}
+            Kind::Int(_) | Kind::Bool(_) | Kind::Unit | Kind::Local(_) | Kind::Break | Kind::Continue | Kind::Zero(_) => {}
             Kind::Assign(_, a) | Kind::Update(_, _, a, _) | Kind::Exit(a) | Kind::Assert(a) => add(a),
             Kind::Arith(_, a, b, _) | Kind::Wrapping(_, a, b, _) | Kind::Exact(_, a, b) | Kind::Cmp(_, a, b) => {
                 add(a);
                 add(b);
             }
-            Kind::Call(_, args) => args.iter().for_each(add),
+            Kind::Call(_, args) | Kind::Array(args) => args.iter().for_each(add),
+            Kind::Copy(e, _) | Kind::Clone(e, _) | Kind::Len(e) => add(e),
+            Kind::Repeat(a, i, _) | Kind::Push(a, i) | Kind::Index(a, i) => {
+                add(a);
+                add(i);
+            }
+            Kind::SetIndex(a, i, v) | Kind::UpdateIndex(_, a, i, v, _) => {
+                add(a);
+                add(i);
+                add(v);
+            }
             Kind::Struct(fields) | Kind::Ctor(_, fields) => fields.iter().for_each(|(_, e)| add(e)),
             Kind::Match(s, arms) => {
                 add(s);
@@ -182,10 +216,11 @@ impl Expr {
                 c.iter().for_each(|c| add(c));
                 add(&l.body.expr);
             }
-            Kind::For { start, end, body, .. } => {
+            Kind::For { start, end, body, each, .. } => {
                 add(start);
                 add(end);
                 add(&body.body.expr);
+                each.iter().for_each(|(_, e)| add(e));
             }
         }
         match &kind {
@@ -193,10 +228,14 @@ impl Expr {
                 effects = true;
                 assigned.insert(*x);
             }
-            Kind::While(..) => effects = true,
-            Kind::For { var, .. } => {
+            // the array changes, not the local that holds it
+            Kind::While(..) | Kind::SetIndex(..) | Kind::UpdateIndex(..) => effects = true,
+            Kind::For { var, each, .. } => {
                 effects = true;
                 assigned.remove(var);
+                each.iter().for_each(|(y, _)| {
+                    assigned.remove(y);
+                });
             }
             // the names of the patterns aren't seen after the `match`
             Kind::Match(_, arms) => {
@@ -361,6 +400,23 @@ pub struct File {
     pub main: Option<FnId>,
     /// The byte where each file starts, in the text of all the files (`modules::Source`).
     pub bases: Vec<usize>,
+}
+
+/// A value of type `t` holds an array: `t` is one, or has one in a field, a component or a
+/// variant. With `vecs`, a `Vec` counts too. A slice shares its array, so it holds none.
+/// `structs` and `enums` are those of `File`.
+pub fn holds_array(t: &Ty, structs: &[Vec<(String, Ty)>], enums: &[EnumInfo], vecs: bool) -> bool {
+    match t {
+        Ty::Array(..) => true,
+        Ty::Vec(_) => vecs,
+        Ty::Struct(s) => structs[*s].iter().any(|(_, t)| holds_array(t, structs, enums, vecs)),
+        Ty::Tuple(ts) => ts.iter().any(|t| holds_array(t, structs, enums, vecs)),
+        Ty::Enum(e, args) => enums[*e]
+            .variants
+            .iter()
+            .any(|v| v.fields.iter().any(|(_, t)| holds_array(&t.subst(args), structs, enums, vecs))),
+        _ => false,
+    }
 }
 
 /// An enum: the number of its type parameters, and its variants.

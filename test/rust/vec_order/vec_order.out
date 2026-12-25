@@ -1,0 +1,43 @@
+$ diva rust run vec_order.rs
+3
+[exit 0]
+
+$ diva rust print vec_order.rs
+(let idx = (fun i -> i) in (let v = {(Array.make 0 ()); 0} in (let v = (let %v = v in (let %x = v.1 in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let v = (let %v = v in (let %x = (let %r = (v.1 + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let %join = (fun %v -> (let %s = v in (let %i = (idx 10) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = %i in (%a.(%i) <- %v)))) in ())))))) in (if ((let %s = v in (let %i = 1 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) = 2) then 3 else (let %v = 0 in (%join %v))))))))
+[exit 0]
+
+$ diva rust analyze vec_order.rs
+vec_order.rs:12:5-14: `v[idx(10)]` may fail
+   12 |     v[idx(10)] = if v[1] == 2 { std::process::exit(3) } else { 0 };
+      |     ^^^^^^^^^^
+[exit 1]
+
+$ diva rust opt vec_order.rs
+(let idx = (fun i -> i) in (let v = {(Array.make 0 ()); 0} in (let v = (let %v = v in (let %c = %v.0 in {(if (0 < (Array.length %c)) then (let _ = (%c.(0) <- 0) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) 0) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); 1})) in (let v = (let %v = v in (let %c = %v.0 in {(if (1 < (Array.length %c)) then (let _ = (%c.(1) <- 2) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) 2) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); 2})) in (let %join = (fun %v -> (let %s = v in (let %i = (idx 10) in (let _ = (assert false) in (let _ = (let %v = %v in (let %a = %s.0 in (%a.(10) <- %v))) in ()))))) in (if ((let %s = v in %s.0.(1)) = 2) then 3 else (%join 0)))))))
+[exit 0]
+
+$ diva rust hints vec_order.rs
+i#0 : 10
+!0 : ()
+!0.length : 0
+!1 : 0
+!1.length : 1
+%j#12 : 0
+$%each#11 : ()
+!2 : 0 ∪ 2
+!2.length : 3
+%j#26 : [0, 1]
+$%each#25 : ()
+%v#30 : 0
+!1 at %j#12 : [<%j#12] ⊥, others 0
+!2 at %j#26 : [<%j#26] 0, others 2
+[exit 0]
+
+$ diva rust cert --check vec_order.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean vec_order.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

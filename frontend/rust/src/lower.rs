@@ -11,24 +11,64 @@ use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 use crate::contract::{ContractItem, Structs, contract, term};
 use crate::ir::{
     Arith, Arm, Block, Cmp, Ctor, EnumInfo, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop,
-    Pattern, Result, Stmt, Term, Variant, error, unsupported,
+    Pattern, Result, Stmt, Term, Variant, error, holds_array, unsupported,
 };
-use crate::modules::{Crate, Def, EnumId, FnDef, ModId, OPTION, Owner, RESULT, StructDef};
+use crate::modules::{Crate, Def, EnumId, FnDef, ModId, OPTION, Owner, RESULT, StructDef, VecFn};
 use crate::types::{IntTy, Ty, Types};
 
-const TYPES: &str = "this type (only integers, `bool`, `char`, tuples, `Option`, `Result`, `&T`, and the structs and enums of the crate)";
+const TYPES: &str = "this type (only integers, `bool`, `char`, tuples, arrays `[T; N]`, slices, `Vec`, `Option`, `Result`, `&T`, and the structs and enums of the crate)";
 
 /// `u32`, the type of the code of a `char`.
 const U32: IntTy = IntTy { bits: 32, signed: false };
+
+/// `usize`, the type of an index.
+const USIZE: IntTy = IntTy { bits: 64, signed: false };
+
+/// The length `n` of `[T; n]` or `[v; n]`: an integer literal.
+fn length(n: &syn::Expr) -> Result<u64> {
+    match n {
+        syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(i), .. }) => i.base10_parse().or_else(|_| unsupported(n.span(), "this length")),
+        _ => unsupported(n.span(), "this length (only an integer literal, for now)"),
+    }
+}
+
+/// `t` has a type not known yet.
+fn has_var(t: &Ty) -> bool {
+    match t {
+        Ty::Var(_) => true,
+        Ty::Tuple(ts) | Ty::Enum(_, ts) => ts.iter().any(has_var),
+        Ty::Array(t, _) | Ty::Slice(t) | Ty::Vec(t) => has_var(t),
+        _ => false,
+    }
+}
+
+/// `e`, the left side of `=`, writes into an element of an array.
+fn has_index(e: &syn::Expr) -> bool {
+    match e {
+        syn::Expr::Paren(p) => has_index(&p.expr),
+        syn::Expr::Field(f) => has_index(&f.base),
+        syn::Expr::Index(_) => true,
+        _ => false,
+    }
+}
 
 /// The type named by `ty`, in the module `m` of the crate `c`, where `Self` is `this`.
 fn type_of(c: &Crate, m: ModId, this: Option<Owner>, ty: &syn::Type) -> Result<Ty> {
     match ty {
         syn::Type::Tuple(t) if t.elems.is_empty() => Ok(Ty::Unit),
         syn::Type::Tuple(t) => Ok(Ty::Tuple(t.elems.iter().map(|e| type_of(c, m, this, e)).collect::<Result<_>>()?)),
-        // `&T` is a `T`: what it points to doesn't change while the reference is used
-        syn::Type::Reference(r) if r.mutability.is_none() => type_of(c, m, this, &r.elem),
+        // `&[T]` and `&mut [T]` are slices, which share their array
+        syn::Type::Reference(r) if matches!(&*r.elem, syn::Type::Slice(_)) => {
+            let syn::Type::Slice(s) = &*r.elem else { unreachable!("matched above") };
+            Ok(Ty::Slice(Box::new(type_of(c, m, this, &s.elem)?)))
+        }
+        // `&T` is a `T`: what it points to doesn't change while the reference is used. A
+        // `&mut [T; N]` shares the array.
+        syn::Type::Reference(r) if r.mutability.is_none() || matches!(&*r.elem, syn::Type::Array(_)) => {
+            type_of(c, m, this, &r.elem)
+        }
         syn::Type::Paren(p) => type_of(c, m, this, &p.elem),
+        syn::Type::Array(a) => Ok(Ty::Array(Box::new(type_of(c, m, this, &a.elem)?), length(&a.len)?)),
         syn::Type::Path(p) if p.qself.is_none() => {
             if let Some(id) = p.path.get_ident() {
                 if id == "bool" {
@@ -49,6 +89,10 @@ fn type_of(c: &Crate, m: ModId, this: Option<Owner>, ty: &syn::Type) -> Result<T
             };
             match c.path(m, this, &path) {
                 Some(Def::Struct(s)) if args.is_empty() => Ok(Ty::Struct(s)),
+                Some(Def::Vec) if args.len() == 1 => match &args[0] {
+                    syn::GenericArgument::Type(t) => Ok(Ty::Vec(Box::new(type_of(c, m, this, t)?))),
+                    a => unsupported(a.span(), TYPES),
+                },
                 Some(Def::Enum(e)) if args.len() == c.enums[e].params => {
                     let ts = args.iter().map(|a| match a {
                         syn::GenericArgument::Type(t) => type_of(c, m, this, t),
@@ -252,6 +296,7 @@ enum StdMacro {
     /// `panic!`, `unreachable!`, `todo!` and `unimplemented!`
     Panic,
     Assert,
+    Vec,
 }
 
 impl StdMacro {
@@ -261,6 +306,8 @@ impl StdMacro {
             Some(StdMacro::Panic)
         } else if name == "assert" {
             Some(StdMacro::Assert)
+        } else if name == "vec" {
+            Some(StdMacro::Vec)
         } else {
             None
         }
@@ -395,6 +442,203 @@ impl Lower<'_> {
         self.unify(at, t, &i)
     }
 
+    /// A value of type `t` may hold an array: it does, or its type isn't known yet.
+    fn may_hold(&self, t: &Ty) -> bool {
+        let t = self.types.deep(t);
+        has_var(&t) || holds_array(&t, self.structs, self.enums, false)
+    }
+
+    /// `e`, of type `t`, with its own copy of the arrays that it holds (`Kind::Copy`). A value
+    /// read from a place gets one, since the place or a reference to it may change after.
+    fn copy(&self, e: Expr, t: Ty) -> Expr {
+        if self.may_hold(&t) { Expr::new(e.span, Kind::Copy(Box::new(e), t)) } else { e }
+    }
+
+    /// `e` as a place, without a copy, if it is one: a local, or a field or an element of a
+    /// place. Its type.
+    fn place(&mut self, e: &syn::Expr) -> Result<Option<(Expr, Ty)>> {
+        let at = e.span();
+        match e {
+            syn::Expr::Paren(p) => self.place(&p.expr),
+            syn::Expr::Group(g) => self.place(&g.expr),
+            syn::Expr::Path(p) => Ok(single_name(p)
+                .and_then(|x| self.local(x))
+                .map(|l| (Expr::new(at, Kind::Local(l)), self.locals[l].ty.clone()))),
+            syn::Expr::Field(f) => {
+                let Some((base, t)) = self.place(&f.base)? else { return Ok(None) };
+                let (i, ty) = self.field(at, &t, &f.member)?;
+                Ok(Some((Expr::new(at, Kind::Field(Box::new(base), i)), ty)))
+            }
+            syn::Expr::Index(ix) => {
+                let Some((base, t)) = self.place(&ix.expr)? else { return Ok(None) };
+                let (k, ty) = self.element(at, base, &t, &ix.index, Vec::new(), |a, j| Kind::Index(a, j))?;
+                Ok(Some((Expr::new(at, k), ty)))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// `e` without a copy: the place if it is one (`place`), the slice `a[i..j]`, which is
+    /// behind a reference or a receiver, or else its value.
+    fn operand(&mut self, e: &syn::Expr) -> Result<(Expr, Ty)> {
+        if let syn::Expr::Index(ix) = e {
+            if let syn::Expr::Range(r) = &*ix.index {
+                let (a, ta) = self.operand(&ix.expr)?;
+                let (k, t) = self.range_slice(e.span(), a, &ta, r)?;
+                return Ok((Expr::new(e.span(), k), t));
+            }
+        }
+        if let Some(p) = self.place(e)? {
+            return Ok(p);
+        }
+        self.expr(e)
+    }
+
+    /// The type of the elements of an array, a slice or a `Vec` of type `t`.
+    fn elem_of(&self, at: Span, t: &Ty) -> Result<Ty> {
+        match self.types.resolve(t) {
+            Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Vec(elem) => Ok(*elem),
+            _ => unsupported(at, "this index (only on an array, a slice or a `Vec`, for now)"),
+        }
+    }
+
+    /// The parts of `s()`, an array, a slice or a `Vec` of type `t`: the array that holds its
+    /// elements, the index of the first one there (`None` for `0`), and their number. A slice
+    /// is `(array, offset, length)`, and a `Vec` is `(array, length)`.
+    fn parts(&self, at: Span, s: &dyn Fn() -> Expr, t: &Ty) -> (Expr, Option<Expr>, Expr) {
+        let part = |j| Expr::new(at, Kind::Field(Box::new(s()), j));
+        match self.types.resolve(t) {
+            Ty::Array(_, n) => (s(), None, Expr::new(at, Kind::Int(n.to_string()))),
+            Ty::Slice(_) => (part(0), Some(part(1)), part(2)),
+            Ty::Vec(_) => (part(0), None, part(1)),
+            _ => unreachable!("`elem_of` checks the type"),
+        }
+    }
+
+    /// The array that holds the element `x` of `s()`, of type `t` (`parts`), and its index
+    /// there.
+    fn cell(&self, at: Span, s: &dyn Fn() -> Expr, t: &Ty, x: Expr) -> (Expr, Expr) {
+        let (array, offset, _) = self.parts(at, s, t);
+        let j = match offset {
+            Some(o) => Expr::new(at, Kind::Exact(Arith::Add, Box::new(o), Box::new(x))),
+            None => x,
+        };
+        (array, j)
+    }
+
+    /// `k(a, j)` for the element `base[i]` of an array, a slice or a `Vec` `base` of type `t`,
+    /// and the type of the elements: `a` is the array that holds it, and `j` its index there
+    /// (`cell`). Unless `base` is an array, `i` must be below its length, else Rust panics.
+    /// `before`: statements that come first, unless `base` is an array.
+    fn element<K>(&mut self, at: Span, base: Expr, t: &Ty, i: &syn::Expr, before: Vec<Stmt>, k: K) -> Result<(Kind, Ty)>
+    where
+        K: FnOnce(Box<Expr>, Box<Expr>) -> Kind,
+    {
+        if let syn::Expr::Range(r) = i {
+            return unsupported(r.span(), "this slice (only `&a[i..j]` and `&mut a[i..j]`, for now)");
+        }
+        let elem = self.elem_of(at, t)?;
+        let (v, ti) = self.expr(i)?;
+        self.unify(i.span(), &ti, &Ty::Int(USIZE))?;
+        if let Ty::Array(..) = self.types.resolve(t) {
+            return Ok((k(Box::new(base), Box::new(v)), elem));
+        }
+        let scope = self.scope.len();
+        let s = self.define(Local { name: "%s".to_string(), mutable: false, ty: t.clone() });
+        let x = self.define(Local { name: "%i".to_string(), mutable: false, ty: Ty::Int(USIZE) });
+        let l = self.define(Local { name: "%l".to_string(), mutable: false, ty: Ty::Int(USIZE) });
+        self.scope.truncate(scope);
+        let local = |y| Expr::new(at, Kind::Local(y));
+        let below = Expr::new(at, Kind::Cmp(Cmp::Lt, Box::new(local(x)), Box::new(local(l))));
+        let (_, _, len) = self.parts(at, &|| local(s), t);
+        let mut stmts = before;
+        stmts.extend([
+            Stmt::Let { span: at, local: s, value: base },
+            Stmt::Let { span: i.span(), local: x, value: v },
+            Stmt::Let { span: at, local: l, value: len },
+            Stmt::Expr(Expr::new(at, Kind::Assert(Box::new(below)))),
+        ]);
+        let (array, j) = self.cell(at, &|| local(s), t, local(x));
+        let value = Expr::new(at, k(Box::new(array), Box::new(j)));
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), elem))
+    }
+
+    /// `&base[r]`, where `base` is an array, a slice or a `Vec` of type `t`: the slice of the elements
+    /// from `lo` to `hi`, excluded, that shares the array of `base`. A bound left out is `0`
+    /// or the length. Rust panics unless `lo <= hi <= len`.
+    fn range_slice(&mut self, at: Span, base: Expr, t: &Ty, r: &syn::ExprRange) -> Result<(Kind, Ty)> {
+        let elem = self.elem_of(at, t)?;
+        let usize = Ty::Int(USIZE);
+        let scope = self.scope.len();
+        let s = self.define(Local { name: "%s".to_string(), mutable: false, ty: t.clone() });
+        let lo = self.define(Local { name: "%lo".to_string(), mutable: false, ty: usize.clone() });
+        let hi = self.define(Local { name: "%hi".to_string(), mutable: false, ty: usize.clone() });
+        self.scope.truncate(scope);
+        let local = |y| Expr::new(at, Kind::Local(y));
+        let int = |k: u64| Expr::new(at, Kind::Int(k.to_string()));
+        let (array, offset, len) = self.parts(at, &|| local(s), t);
+        let (_, _, len_again) = self.parts(at, &|| local(s), t);
+        let mut bound = |e: &Option<Box<syn::Expr>>, missing: Expr| -> Result<Expr> {
+            let Some(e) = e else { return Ok(missing) };
+            let (v, tv) = self.expr(e)?;
+            self.unify(e.span(), &tv, &usize)?;
+            Ok(v)
+        };
+        let vlo = bound(&r.start, int(0))?;
+        let mut vhi = bound(&r.end, len)?;
+        if matches!(r.limits, syn::RangeLimits::Closed(_)) {
+            vhi = Expr::new(at, Kind::Arith(Arith::Add, Box::new(vhi), Box::new(int(1)), usize.clone()));
+        }
+        let le = |a, b| Expr::new(at, Kind::Assert(Box::new(Expr::new(at, Kind::Cmp(Cmp::Le, Box::new(a), Box::new(b))))));
+        let stmts = vec![
+            Stmt::Let { span: at, local: s, value: base },
+            Stmt::Let { span: at, local: lo, value: vlo },
+            Stmt::Let { span: at, local: hi, value: vhi },
+            Stmt::Expr(le(local(lo), local(hi))),
+            Stmt::Expr(le(local(hi), len_again)),
+        ];
+        let exact = |op, a, b| Expr::new(at, Kind::Exact(op, Box::new(a), Box::new(b)));
+        let offset = match offset {
+            Some(o) => exact(Arith::Add, o, local(lo)),
+            None => local(lo),
+        };
+        let fields = vec![(0, array), (1, offset), (2, exact(Arith::Sub, local(hi), local(lo)))];
+        let value = Expr::new(at, Kind::Struct(fields));
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), Ty::Slice(Box::new(elem))))
+    }
+
+    /// The statements that compute `v`, of type `tv`, in a new local, and that local, unless
+    /// `t` is an array type: Rust computes `v` before `s[i]` in `s[i] = v`. For an array,
+    /// `SetIndex` already does.
+    fn first(&mut self, at: Span, t: &Ty, v: Expr, tv: Ty) -> (Vec<Stmt>, Expr) {
+        if matches!(self.types.resolve(t), Ty::Array(..)) {
+            return (Vec::new(), v);
+        }
+        let scope = self.scope.len();
+        let x = self.define(Local { name: "%v".to_string(), mutable: false, ty: tv });
+        self.scope.truncate(scope);
+        (vec![Stmt::Let { span: at, local: x, value: v }], Expr::new(at, Kind::Local(x)))
+    }
+
+    /// `v`, of type `t`, where a value of type `expected` is expected: a `&[T; N]` or a
+    /// `&Vec<T>` becomes the slice of all its elements, as in Rust.
+    fn coerce(&mut self, at: Span, v: Expr, t: &Ty, expected: &Ty) -> Result<Expr> {
+        if let (Ty::Slice(u), Ty::Array(w, _) | Ty::Vec(w)) = (self.types.resolve(expected), self.types.resolve(t)) {
+            self.unify(at, &u, &w)?;
+            let scope = self.scope.len();
+            let s = self.define(Local { name: "%s".to_string(), mutable: false, ty: t.clone() });
+            self.scope.truncate(scope);
+            let local = || Expr::new(at, Kind::Local(s));
+            let (array, offset, len) = self.parts(at, &local, t);
+            let offset = offset.unwrap_or_else(|| Expr::new(at, Kind::Int("0".to_string())));
+            let value = Expr::new(at, Kind::Struct(vec![(0, array), (1, offset), (2, len)]));
+            let stmts = vec![Stmt::Let { span: at, local: s, value: v }];
+            return Ok(Expr::new(at, Kind::Block(Block::new(at, stmts, Some(Box::new(value))))));
+        }
+        self.unify(at, t, expected)?;
+        Ok(v)
+    }
+
     /// The `mut` local that `e`, the left side of `=` or `+=`, names.
     fn assigned(&self, e: &syn::Expr) -> Result<LocalId> {
         let x = match e {
@@ -456,7 +700,8 @@ impl Lower<'_> {
             for i in 0..n {
                 if !fields.iter().any(|(j, _)| *j == i) {
                     let x = Expr::new(rest.span(), Kind::Local(base));
-                    fields.push((i, Expr::new(rest.span(), Kind::Field(Box::new(x), i))));
+                    let f = Expr::new(rest.span(), Kind::Field(Box::new(x), i));
+                    fields.push((i, self.copy(f, self.structs[sid][i].1.clone())));
                 }
             }
         }
@@ -576,6 +821,7 @@ impl Lower<'_> {
                 self.unify(at, &tl, t)?;
                 Ok(Pattern::Lit(e))
             }
+            Pat::Slice(_) => unsupported(at, "patterns on arrays (for now)"),
             Pat::Or(o) => {
                 let scope = self.scope.len();
                 let alts = o.cases.iter().map(|q| self.pattern_on(q, t)).collect::<Result<Vec<_>>>()?;
@@ -726,25 +972,43 @@ impl Lower<'_> {
     }
 
     /// `place = v`, where `v` has the type `t`. `x.a.b = v` is
-    /// `x = SetField(x, a, SetField(x.a, b, v))`. `v` is computed first, as in Rust.
+    /// `x = SetField(x, a, SetField(x.a, b, v))`, and `a[i] = v` changes the array `a` in
+    /// place. `v` is computed first, as in Rust.
     fn assign(&mut self, place: &syn::Expr, v: Expr, t: Ty) -> Result<Kind> {
         let at = place.span();
+        if let syn::Expr::Index(ix) = place {
+            let (a, ta) = self.operand(&ix.expr)?;
+            let te = self.elem_of(at, &ta)?;
+            self.unify(at, &te, &t)?;
+            // in a slice or a `Vec`, `v` comes first too
+            let (before, v) = self.first(at, &ta, v, t);
+            let (k, _) = self.element(at, a, &ta, &ix.index, before, |a, j| Kind::SetIndex(a, j, Box::new(v)))?;
+            return Ok(k);
+        }
         let syn::Expr::Field(f) = place else {
             let x = self.assigned(place)?;
             let tx = self.locals[x].ty.clone();
             self.unify(at, &tx, &t)?;
             return Ok(Kind::Assign(x, Box::new(v)));
         };
-        let (_, tb) = self.expr(&f.base)?;
+        if has_index(&f.base) {
+            return unsupported(at, "an assignment to a field of an element of an array (for now)");
+        }
+        let (b, tb) = self.operand(&f.base)?;
         let (i, tf) = self.field(at, &tb, &f.member)?;
         self.unify(at, &tf, &t)?;
-        let (b, _) = self.expr(&f.base)?;
         self.assign(&f.base, Expr::new(at, Kind::SetField(Box::new(b), i, Box::new(v))), tb)
     }
 
     /// `e` and its type.
     fn expr(&mut self, e: &syn::Expr) -> Result<(Expr, Ty)> {
         let at = e.span();
+        // the value of a place is a copy (`copy`)
+        if matches!(e, syn::Expr::Path(_) | syn::Expr::Field(_) | syn::Expr::Index(_)) {
+            if let Some((p, t)) = self.place(e)? {
+                return Ok((self.copy(p, t.clone()), t));
+            }
+        }
         let (kind, ty) = match e {
             syn::Expr::Paren(p) => return self.expr(&p.expr),
             syn::Expr::Group(g) => return self.expr(&g.expr),
@@ -776,19 +1040,53 @@ impl Lower<'_> {
                 }
                 (Kind::Struct(fields), Ty::Tuple(tys))
             }
-            // `&e` is the value of `e`, and `*e` too: what a `&T` points to doesn't change
-            // while the reference is used
-            syn::Expr::Reference(r) if r.mutability.is_none() => return self.expr(&r.expr),
-            syn::Expr::Unary(u) if matches!(u.op, UnOp::Deref(_)) => return self.expr(&u.expr),
-            syn::Expr::Path(p) => match single_name(p).and_then(|x| self.local(x)) {
-                Some(l) => (Kind::Local(l), self.locals[l].ty.clone()),
-                None => match p.qself.is_none().then(|| self.variant(&p.path)).flatten() {
-                    Some(c) if self.enums[c.enum_].variants[c.variant].fields.is_empty() => self.ctor_call(at, c, &[])?,
-                    Some(_) => return unsupported(at, "a variant used as a function (for now)"),
-                    None if self.function(p).is_some() => return unsupported(at, "a function used as a value (for now)"),
-                    None => return unsupported(at, "this name"),
-                },
+            // `&e` is the value of `e`, without a copy: what a `&T` points to doesn't change
+            // while the reference is used. `*e` is a copy of it.
+            syn::Expr::Reference(r) if r.mutability.is_none() => return self.operand(&r.expr),
+            // `&mut a` on an array or a slice shares it. On a `Vec`, it is the slice of its
+            // elements: a push through it would be lost.
+            syn::Expr::Reference(r) => {
+                let (v, t) = self.operand(&r.expr)?;
+                return match self.types.resolve(&t) {
+                    Ty::Array(..) | Ty::Slice(_) => Ok((v, t)),
+                    Ty::Vec(u) => {
+                        let slice = Ty::Slice(u);
+                        Ok((self.coerce(at, v, &t, &slice)?, slice))
+                    }
+                    _ => unsupported(at, "`&mut` (only on an array, a slice or a `Vec`, for now)"),
+                };
+            }
+            syn::Expr::Unary(u) if matches!(u.op, UnOp::Deref(_)) => {
+                let (v, t) = self.expr(&u.expr)?;
+                return Ok((self.copy(v, t.clone()), t));
+            }
+            syn::Expr::Path(p) => match p.qself.is_none().then(|| self.variant(&p.path)).flatten() {
+                Some(c) if self.enums[c.enum_].variants[c.variant].fields.is_empty() => self.ctor_call(at, c, &[])?,
+                Some(_) => return unsupported(at, "a variant used as a function (for now)"),
+                None if self.function(p).is_some() => return unsupported(at, "a function used as a value (for now)"),
+                None => return unsupported(at, "this name"),
             },
+            syn::Expr::Array(a) => {
+                let t = self.types.fresh();
+                let mut es = Vec::new();
+                for e in &a.elems {
+                    let (v, te) = self.expr(e)?;
+                    self.unify(e.span(), &te, &t)?;
+                    es.push(v);
+                }
+                (Kind::Array(es), Ty::Array(Box::new(t), a.elems.len() as u64))
+            }
+            syn::Expr::Repeat(r) => {
+                let n = length(&r.len)?;
+                let (v, t) = self.expr(&r.expr)?;
+                let len = Expr::new(r.len.span(), Kind::Int(n.to_string()));
+                (Kind::Repeat(Box::new(v), Box::new(len), t.clone()), Ty::Array(Box::new(t), n))
+            }
+            // `a[i]` on a value `a` that isn't a place
+            syn::Expr::Index(ix) => {
+                let (a, ta) = self.expr(&ix.expr)?;
+                self.element(at, a, &ta, &ix.index, Vec::new(), |a, j| Kind::Index(a, j))?
+            }
             syn::Expr::Unary(u) => {
                 let (a, t) = self.expr(&u.expr)?;
                 match u.op {
@@ -1084,22 +1382,144 @@ impl Lower<'_> {
         if checked_op(m).is_some() {
             return unsupported(m.span(), CHECKED_USES);
         }
-        let (r, tr) = self.expr(&m.receiver)?;
+        let (r, tr) = self.operand(&m.receiver)?;
         match self.types.resolve(&tr) {
-            Ty::Enum(id, _) if id == OPTION || id == RESULT => self.option_method(m, r, tr),
+            Ty::Array(..) | Ty::Slice(_) | Ty::Vec(_) => self.array_method(m, r, tr),
             Ty::Struct(s) => self.user_method(m, Owner::Struct(s), r, tr),
-            Ty::Enum(e, _) => self.user_method(m, Owner::Enum(e), r, tr),
-            _ => {
+            Ty::Enum(id, _) if id != OPTION && id != RESULT => self.user_method(m, Owner::Enum(id), r, tr),
+            t => {
+                let r = self.copy(r, tr.clone());
+                if let Ty::Enum(..) = t {
+                    return self.option_method(m, r, tr);
+                }
                 let args: Vec<&syn::Expr> = m.args.iter().collect();
                 self.method(m.span(), &m.method, (m.receiver.span(), r, tr), &args)
             }
         }
     }
 
-    /// `r.f(args)`, for a function `f` of the `impl` of `owner`: the call `owner::f(r, args)`,
-    /// where `r` is the receiver, of type `tr`. With `&mut self`, the call gives the result
-    /// and the new value of `self`, which is written back to the receiver: a `mut` local or
+    /// A method on an array, a slice or a `Vec` `a` of type `t`, where `r` is `a` without a
+    /// copy. `push`, `pop` and `clear` write the new `Vec` back to `a` (`write_back`).
+    fn array_method(&mut self, m: &syn::ExprMethodCall, r: Expr, t: Ty) -> Result<(Kind, Ty)> {
+        let at = m.span();
+        let tt = self.types.resolve(&t);
+        let elem = self.elem_of(at, &t)?;
+        let usize = Ty::Int(USIZE);
+        let int = |k: &str| Expr::new(at, Kind::Int(k.to_string()));
+        let len = |r| match tt {
+            Ty::Array(..) => Kind::Len(Box::new(r)),
+            Ty::Slice(_) => Kind::Field(Box::new(r), 2),
+            _ => Kind::Field(Box::new(r), 1),
+        };
+        let vec = matches!(tt, Ty::Vec(_));
+        let args: Vec<&syn::Expr> = m.args.iter().collect();
+        match (m.method.to_string().as_str(), args.as_slice()) {
+            ("len", []) => Ok((len(r), usize)),
+            ("is_empty", []) => Ok((Kind::Cmp(Cmp::Eq, Box::new(Expr::new(at, len(r))), Box::new(int("0"))), Ty::Bool)),
+            ("clone", []) if !matches!(tt, Ty::Slice(_)) => Ok((Kind::Clone(Box::new(r), t.clone()), t)),
+            ("swap", [i, j]) => self.swap(at, r, &t, i, j),
+            ("push", [x]) if vec => {
+                let (v, tx) = self.expr(x)?;
+                self.unify(x.span(), &tx, &elem)?;
+                let new = Expr::new(at, Kind::Push(Box::new(r), Box::new(v)));
+                Ok((self.write_back(&m.receiver, new, t)?, Ty::Unit))
+            }
+            ("clear", []) if vec => {
+                let new = Expr::new(at, Kind::Struct(vec![(0, Expr::new(at, Kind::Field(Box::new(r), 0))), (1, int("0"))]));
+                Ok((self.write_back(&m.receiver, new, t)?, Ty::Unit))
+            }
+            // `if %v.1 == 0 { None } else { a = {%v.0, %n}; Some(%v.0[%n]) }`, where `%n` is
+            // `%v.1 - 1`
+            ("pop", []) if vec => {
+                let scope = self.scope.len();
+                let v = self.define(Local { name: "%v".to_string(), mutable: false, ty: t.clone() });
+                let n = self.define(Local { name: "%n".to_string(), mutable: false, ty: usize.clone() });
+                self.scope.truncate(scope);
+                let local = |y| Expr::new(at, Kind::Local(y));
+                let part = |j| Expr::new(at, Kind::Field(Box::new(local(v)), j));
+                let empty = Expr::new(at, Kind::Cmp(Cmp::Eq, Box::new(part(1)), Box::new(int("0"))));
+                let option = |variant, fields| Expr::new(at, Kind::Ctor(Ctor { enum_: OPTION, variant }, fields));
+                let new = Expr::new(at, Kind::Struct(vec![(0, part(0)), (1, local(n))]));
+                let back = self.write_back(&m.receiver, new, t.clone())?;
+                let last = Expr::new(at, Kind::Index(Box::new(part(0)), Box::new(local(n))));
+                let stmts = vec![
+                    Stmt::Let { span: at, local: n, value: Expr::new(at, Kind::Exact(Arith::Sub, Box::new(part(1)), Box::new(int("1")))) },
+                    Stmt::Expr(Expr::new(at, back)),
+                ];
+                let some = Expr::new(at, Kind::Block(Block::new(at, stmts, Some(Box::new(option(0, vec![(0, last)]))))));
+                let test = Expr::new(at, if_else(empty, option(1, Vec::new()), some));
+                let stmts = vec![Stmt::Let { span: m.receiver.span(), local: v, value: r }];
+                Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(test)))), Ty::Enum(OPTION, vec![elem])))
+            }
+            ("iter", []) => unsupported(m.method.span(), "`iter` here (only in `for x in a.iter()`, for now)"),
+            _ => unsupported(
+                m.method.span(),
+                "this method (only `len`, `is_empty`, `clone`, `swap`, `push`, `pop`, `clear`, and `iter` in a `for`, for now)",
+            ),
+        }
+    }
+
+    /// `a.swap(i, j)` on an array, a slice or a `Vec` `a` of type `t`, where `r` is `a`: Rust
+    /// panics unless `i` and `j` are below the length, in this order.
+    fn swap(&mut self, at: Span, r: Expr, t: &Ty, i: &syn::Expr, j: &syn::Expr) -> Result<(Kind, Ty)> {
+        let elem = self.elem_of(at, t)?;
+        let usize = Ty::Int(USIZE);
+        let (vi, ti) = self.expr(i)?;
+        self.unify(i.span(), &ti, &usize)?;
+        let (vj, tj) = self.expr(j)?;
+        self.unify(j.span(), &tj, &usize)?;
+        let scope = self.scope.len();
+        let s = self.define(Local { name: "%s".to_string(), mutable: false, ty: t.clone() });
+        let x = self.define(Local { name: "%i".to_string(), mutable: false, ty: usize.clone() });
+        let y = self.define(Local { name: "%j".to_string(), mutable: false, ty: usize.clone() });
+        let (a, b) = (
+            self.define(Local { name: "%a".to_string(), mutable: false, ty: elem.clone() }),
+            self.define(Local { name: "%b".to_string(), mutable: false, ty: elem }),
+        );
+        self.scope.truncate(scope);
+        let local = |l| Expr::new(at, Kind::Local(l));
+        let base = || local(s);
+        let below = |k| {
+            let (_, _, len) = self.parts(at, &base, t);
+            Stmt::Expr(Expr::new(at, Kind::Assert(Box::new(Expr::new(at, Kind::Cmp(Cmp::Lt, Box::new(local(k)), Box::new(len)))))))
+        };
+        let get = |k| {
+            let (array, index) = self.cell(at, &base, t, local(k));
+            Expr::new(at, Kind::Index(Box::new(array), Box::new(index)))
+        };
+        let set = |k, v| {
+            let (array, index) = self.cell(at, &base, t, local(k));
+            Stmt::Expr(Expr::new(at, Kind::SetIndex(Box::new(array), Box::new(index), Box::new(local(v)))))
+        };
+        let stmts = vec![
+            Stmt::Let { span: at, local: s, value: r },
+            Stmt::Let { span: i.span(), local: x, value: vi },
+            Stmt::Let { span: j.span(), local: y, value: vj },
+            below(x),
+            below(y),
+            Stmt::Let { span: at, local: a, value: get(x) },
+            Stmt::Let { span: at, local: b, value: get(y) },
+            set(x, b),
+            set(y, a),
+        ];
+        Ok((Kind::Block(Block::new(at, stmts, None)), Ty::Unit))
+    }
+
+    /// `receiver = v`, for a method that changes its receiver, of type `t`: a `mut` local or
     /// a field of one.
+    fn write_back(&mut self, receiver: &syn::Expr, v: Expr, t: Ty) -> Result<Kind> {
+        if !matches!(receiver, syn::Expr::Path(_) | syn::Expr::Field(_)) {
+            return unsupported(receiver.span(), "this receiver of a method that changes it (only a `mut` local or its fields, for now)");
+        }
+        self.assign(receiver, v, t)
+    }
+
+    /// `r.f(args)`, for a method `f` of the `impl` of `owner`, becomes `owner::f(r, args)`.
+    /// `r` is the receiver, of type `tr`. It is passed according to the `self` of `f`:
+    /// - `&self`: `r` itself.
+    /// - `self`: a copy of `r` (`copy`).
+    /// - `&mut self`: `r` itself. `f` gives its result and the new `self`, which is written
+    ///   back to `r` (`write_back`).
     fn user_method(&mut self, m: &syn::ExprMethodCall, owner: Owner, r: Expr, tr: Ty) -> Result<(Kind, Ty)> {
         let at = m.span();
         let f = match self.krate.methods.get(&(owner, m.method.to_string())) {
@@ -1109,17 +1529,14 @@ impl Lower<'_> {
         self.calls.insert(f);
         let signatures = self.signatures;
         let sig = &signatures[f];
+        let r = if sig.receiver == Some(Receiver::Value) { self.copy(r, tr.clone()) } else { r };
         let mut args = vec![r];
         for (a, p) in m.args.iter().zip(&sig.params[1..]) {
             let (v, t) = self.expr(a)?;
-            self.unify(a.span(), &t, &p.ty)?;
-            args.push(v);
+            args.push(self.coerce(a.span(), v, &t, &p.ty)?);
         }
         if sig.receiver != Some(Receiver::Mut) {
             return Ok((Kind::Call(f, args), sig.result.clone()));
-        }
-        if !matches!(&*m.receiver, syn::Expr::Path(_) | syn::Expr::Field(_)) {
-            return unsupported(m.receiver.span(), "this receiver of a method with `&mut self` (only a `mut` local or its fields, for now)");
         }
         // `let %r = f(r, args); r = %r.1; %r.0`
         let scope = self.scope.len();
@@ -1127,7 +1544,7 @@ impl Lower<'_> {
         let x = self.define(Local { name: "%r".to_string(), mutable: false, ty: pair });
         self.scope.truncate(scope);
         let part = |i| Expr::new(at, Kind::Field(Box::new(Expr::new(at, Kind::Local(x))), i));
-        let back = self.assign(&m.receiver, part(1), tr)?;
+        let back = self.write_back(&m.receiver, part(1), tr)?;
         let stmts = vec![
             Stmt::Let { span: at, local: x, value: Expr::new(at, Kind::Call(f, args)) },
             Stmt::Expr(Expr::new(at, back)),
@@ -1293,6 +1710,9 @@ impl Lower<'_> {
         match b.op {
             BinOp::Shl(_) | BinOp::Shr(_) => return self.shift(at, matches!(b.op, BinOp::Shl(_)), &b.left, &b.right),
             // `a <<= k` is `a = a << k`
+            BinOp::ShlAssign(_) | BinOp::ShrAssign(_) if has_index(&b.left) => {
+                return unsupported(at, "`<<=` and `>>=` on an element of an array (for now)");
+            }
             BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => {
                 let (new, t) = self.shift(at, matches!(b.op, BinOp::ShlAssign(_)), &b.left, &b.right)?;
                 return Ok((self.assign(&b.left, Expr::new(at, new), t)?, Ty::Unit));
@@ -1300,6 +1720,17 @@ impl Lower<'_> {
             _ => {}
         }
         if let Some(op) = update_op(&b.op) {
+            // `a[i] += v` changes the array `a` in place
+            if let syn::Expr::Index(ix) = &*b.left {
+                let (v, tv) = self.expr(&b.right)?;
+                let (a, ta) = self.operand(&ix.expr)?;
+                let t = self.elem_of(at, &ta)?;
+                self.unify(at, &t, &tv)?;
+                self.integer(at, &t)?;
+                let (before, v) = self.first(at, &ta, v, t.clone());
+                let update = |a, j| Kind::UpdateIndex(op, a, j, Box::new(v), t);
+                return Ok((self.element(at, a, &ta, &ix.index, before, update)?.0, Ty::Unit));
+            }
             if let syn::Expr::Field(_) = &*b.left {
                 // `x.a += v` is `x.a = x.a + v`
                 let (v, tv) = self.expr(&b.right)?;
@@ -1333,6 +1764,9 @@ impl Lower<'_> {
                 match self.types.resolve(&tl) {
                     Ty::Struct(_) | Ty::Tuple(_) => return unsupported(at, "comparisons of structs and tuples (for now)"),
                     Ty::Enum(..) => return unsupported(at, "comparisons of enums (for now)"),
+                    Ty::Array(..) | Ty::Slice(_) | Ty::Vec(_) => {
+                        return unsupported(at, "comparisons of arrays, slices and `Vec`s (for now)");
+                    }
                     _ => {}
                 }
                 (Kind::Cmp(op, Box::new(l), Box::new(r)), Ty::Bool)
@@ -1345,9 +1779,7 @@ impl Lower<'_> {
 
     /// `for x in a..b { ... }` or `for x in a..=b { ... }`.
     fn for_loop(&mut self, f: &syn::ExprForLoop) -> Result<(Kind, Ty)> {
-        let syn::Expr::Range(r) = &*f.expr else {
-            return unsupported(f.expr.span(), "this `for` (only on a range `a..b` or `a..=b`, for now)");
-        };
+        let syn::Expr::Range(r) = &*f.expr else { return self.for_each(f) };
         let (Some(a), Some(b)) = (&r.start, &r.end) else {
             return unsupported(r.span(), "a range without a start or an end");
         };
@@ -1364,8 +1796,43 @@ impl Lower<'_> {
         let body = self.loop_body(&f.body)?;
         self.scope.truncate(scope);
         let inclusive = matches!(r.limits, syn::RangeLimits::Closed(_));
-        let kind = Kind::For { var, start: Box::new(start), end: Box::new(end), inclusive, body };
+        let kind = Kind::For { var, start: Box::new(start), end: Box::new(end), inclusive, body, each: None };
         Ok((kind, Ty::Unit))
+    }
+
+    /// `for y in a { ... }` on an array, a slice or a `Vec` `a`: `let %s = a; for %i in
+    /// 0..len { ... }`, where each iteration starts with `y = %s[%i]`. An array is copied, as
+    /// Rust copies it, but not with `a.iter()`, which borrows it.
+    fn for_each(&mut self, f: &syn::ExprForLoop) -> Result<(Kind, Ty)> {
+        let at = f.span();
+        let (a, ta) = match &*f.expr {
+            syn::Expr::MethodCall(m) if m.method == "iter" && m.args.is_empty() && m.turbofish.is_none() => {
+                self.operand(&m.receiver)?
+            }
+            e => self.expr(e)?,
+        };
+        let elem = match self.types.resolve(&ta) {
+            Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Vec(elem) => elem,
+            _ => return unsupported(f.expr.span(), "this `for` (only on a range `a..b` or `a..=b`, an array, a slice or a `Vec`, for now)"),
+        };
+        let (name, mutable) = pattern(&f.pat)?;
+        if mutable {
+            return unsupported(f.pat.span(), "`for mut` (for now)");
+        }
+        let scope = self.scope.len();
+        let s = self.define(Local { name: "%s".to_string(), mutable: false, ty: ta.clone() });
+        let i = self.define(Local { name: "%i".to_string(), mutable: false, ty: Ty::Int(USIZE) });
+        let y = self.define(Local { name, mutable: false, ty: *elem });
+        let body = self.loop_body(&f.body)?;
+        self.scope.truncate(scope);
+        let local = |l| Expr::new(at, Kind::Local(l));
+        let (_, _, end) = self.parts(at, &|| local(s), &ta);
+        let (array, j) = self.cell(at, &|| local(s), &ta, local(i));
+        let each = Expr::new(at, Kind::Index(Box::new(array), Box::new(j)));
+        let start = Box::new(Expr::new(at, Kind::Int("0".to_string())));
+        let kind = Kind::For { var: i, start, end: Box::new(end), inclusive: false, body, each: Some((y, Box::new(each))) };
+        let stmts = vec![Stmt::Let { span: f.expr.span(), local: s, value: a }];
+        Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(Expr::new(at, kind))))), Ty::Unit))
     }
 
     /// The body `b` of a loop, whose first statements may be `invariant!(e);`.
@@ -1398,8 +1865,11 @@ impl Lower<'_> {
             return unsupported(at, "`invariant!` here (only at the start of the body of a loop)");
         }
         let Some(mac) = StdMacro::of(&m.path) else {
-            return unsupported(at, "this macro (only `panic!`, `unreachable!`, `todo!`, `unimplemented!` and `assert!`, for now)");
+            return unsupported(at, "this macro (only `panic!`, `unreachable!`, `todo!`, `unimplemented!`, `assert!` and `vec!`, for now)");
         };
+        if let StdMacro::Vec = mac {
+            return self.vec_macro(at, &m.tokens);
+        }
         let args: Vec<syn::Expr> = match m.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated) {
             Ok(args) => args.into_iter().collect(),
             Err(_) => return unsupported(at, "these arguments of a macro"),
@@ -1416,6 +1886,7 @@ impl Lower<'_> {
                 self.unify(at, &t, &Ty::Bool)?;
                 (Kind::Assert(Box::new(c)), Ty::Unit)
             }
+            StdMacro::Vec => unreachable!("`vec!` is read above"),
         })
     }
 
@@ -1439,6 +1910,10 @@ impl Lower<'_> {
             }
         }
         let f = match &*c.func {
+            syn::Expr::Path(p) if p.qself.is_none() => match self.krate.path(self.module, self.this, &p.path) {
+                Some(Def::VecFn(f)) => return self.vec_fn(c, f),
+                _ => self.function(p),
+            },
             syn::Expr::Path(p) => self.function(p),
             _ => None,
         };
@@ -1454,10 +1929,64 @@ impl Lower<'_> {
         let mut args = Vec::new();
         for (a, p) in c.args.iter().zip(&sig.params) {
             let (v, t) = self.expr(a)?;
-            self.unify(a.span(), &t, &p.ty)?;
-            args.push(v);
+            args.push(self.coerce(a.span(), v, &t, &p.ty)?);
         }
         Ok((Kind::Call(f, args), sig.result.clone()))
+    }
+
+    /// The call `c` of `Vec::new()` or `Vec::with_capacity(n)`: a `Vec` is `(array, length)`.
+    /// The cells of the array after the length are never read.
+    fn vec_fn(&mut self, c: &syn::ExprCall, f: VecFn) -> Result<(Kind, Ty)> {
+        let at = c.span();
+        let t = self.types.fresh();
+        let args: Vec<&syn::Expr> = c.args.iter().collect();
+        let array = match (f, args.as_slice()) {
+            (VecFn::New, []) => Expr::new(at, Kind::Array(Vec::new())),
+            (VecFn::WithCapacity, [n]) => {
+                let (n, tn) = self.expr(n)?;
+                self.unify(n.span, &tn, &Ty::Int(USIZE))?;
+                let zero = Expr::new(at, Kind::Zero(t.clone()));
+                Expr::new(at, Kind::Repeat(Box::new(zero), Box::new(n), t.clone()))
+            }
+            _ => return unsupported(at, "this call"),
+        };
+        let zero = Expr::new(at, Kind::Int("0".to_string()));
+        Ok((Kind::Struct(vec![(0, array), (1, zero)]), Ty::Vec(Box::new(t))))
+    }
+
+    /// `vec![...]`, whose tokens are `tokens`: the same as an array literal, but a `Vec`.
+    /// `vec![v; n]` computes `v`, then `n`, and clones `v` for each element (`Repeat`).
+    fn vec_macro(&mut self, at: Span, tokens: &proc_macro2::TokenStream) -> Result<(Kind, Ty)> {
+        let mut group = proc_macro2::Group::new(proc_macro2::Delimiter::Bracket, tokens.clone());
+        group.set_span(at);
+        let e: syn::Expr = match syn::parse2(proc_macro2::TokenTree::Group(group).into()) {
+            Ok(e) => e,
+            Err(_) => return unsupported(at, "these arguments of `vec!`"),
+        };
+        let usize = Ty::Int(USIZE);
+        match &e {
+            syn::Expr::Array(a) => {
+                let (v, t) = self.expr(&e)?;
+                let Ty::Array(u, _) = t else { unreachable!("an array literal is an array") };
+                let len = Expr::new(at, Kind::Int(a.elems.len().to_string()));
+                Ok((Kind::Struct(vec![(0, v), (1, len)]), Ty::Vec(u)))
+            }
+            syn::Expr::Repeat(r) => {
+                let (v, t) = self.expr(&r.expr)?;
+                let (n, tn) = self.expr(&r.len)?;
+                self.unify(r.len.span(), &tn, &usize)?;
+                let scope = self.scope.len();
+                let x = self.define(Local { name: "%x".to_string(), mutable: false, ty: t.clone() });
+                let k = self.define(Local { name: "%n".to_string(), mutable: false, ty: usize });
+                self.scope.truncate(scope);
+                let local = |y| Expr::new(at, Kind::Local(y));
+                let array = Expr::new(at, Kind::Repeat(Box::new(local(x)), Box::new(local(k)), t.clone()));
+                let value = Expr::new(at, Kind::Struct(vec![(0, array), (1, local(k))]));
+                let stmts = vec![Stmt::Let { span: r.expr.span(), local: x, value: v }, Stmt::Let { span: r.len.span(), local: k, value: n }];
+                Ok((Kind::Block(Block::new(at, stmts, Some(Box::new(value)))), Ty::Vec(Box::new(t))))
+            }
+            _ => unsupported(at, "these arguments of `vec!`"),
+        }
     }
 
     /// `b` and its type.
@@ -1504,9 +2033,10 @@ impl Lower<'_> {
         if let Some((_, d)) = &init.diverge {
             return unsupported(d.span(), "`let ... else`");
         }
-        let (value, ty) = self.expr(&init.expr)?;
+        let (mut value, mut ty) = self.expr(&init.expr)?;
         if let Some(a) = annotation {
-            self.unify(l.span(), &ty, &a)?;
+            value = self.coerce(l.span(), value, &ty, &a)?;
+            ty = a;
         }
         let mut stmts = Vec::new();
         self.bind_let(l.span(), pat, value, ty, &mut stmts)?;

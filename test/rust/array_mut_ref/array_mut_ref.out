@@ -1,0 +1,42 @@
+$ diva rust run array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust print array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust analyze array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust opt array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust hints array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust cert --check array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_mut_ref.rs
+array_mut_ref.rs:5:13-18: DIVA doesn't support `&mut` (only on an array, a slice or a `Vec`, for now)
+    5 |     let r = &mut x;
+      |             ^^^^^^
+[exit 1]
+

@@ -1,0 +1,32 @@
+$ diva rust run array_order.rs
+3
+[exit 0]
+
+$ diva rust print array_order.rs
+(let idx = (fun i -> i) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let i = (idx 10) in (let %join = (fun %v -> (let %v = a in (let %v = 1 in (let _ = (let %v = %v in (let %a = %v in (let %i = %v in (%a.(%i) <- (let %r = (%a.(%i) + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let %join = (fun %v -> (let %v = a in (let %v = i in (let _ = (let %v = %v in (let %a = %v in (let %i = %v in (%a.(%i) <- %v)))) in ())))) in (if (a.(1) = 4) then 3 else (let %v = 0 in (%join %v)))))))) in (if (a.(0) = 1) then (let %v = 2 in (%join %v)) else 4)))))
+[exit 0]
+
+$ diva rust analyze array_order.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt array_order.rs
+(let idx = (fun i -> i) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let i = (idx 10) in (let %join = (fun %v -> (let %v = a in (let _ = (let %v = %v in (let %a = %v in (%a.(1) <- (let %r = (%a.(1) + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let %join = (fun %v -> (let %v = a in (let _ = (let %v = %v in (let %a = %v in (%a.(10) <- %v))) in ()))) in (if (a.(1) = 4) then 3 else (%join 0)))))) in (if (a.(0) = 1) then (%join 2) else 4)))))
+[exit 0]
+
+$ diva rust hints array_order.rs
+i#0 : 10
+!0 : [0, 2147483647]
+!0.length : 3
+%v#7 : 2
+%v#15 : 0
+[exit 0]
+
+$ diva rust cert --check array_order.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_order.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

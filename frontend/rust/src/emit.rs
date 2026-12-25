@@ -15,7 +15,7 @@ use proc_macro2::Span;
 
 use crate::ir::{
     Arith, Arm, Block, Clause, Cmp, Contract, Ctor, Expr, File, FileError, FnId, Function, Kind, LocalId, Loop,
-    Pattern, Result, Stmt, Term, unsupported,
+    Pattern, Result, Stmt, Term, holds_array, unsupported,
 };
 use crate::sexp::{At, Sexp};
 use crate::types::{IntTy, Ty};
@@ -48,7 +48,7 @@ fn bool_(at: At, b: bool) -> Sexp {
     node("bool", at, vec![Sexp::atom(b)])
 }
 
-fn int(at: At, n: i32) -> Sexp {
+fn int(at: At, n: impl ToString) -> Sexp {
     node("int", at, vec![Sexp::atom(n)])
 }
 
@@ -160,6 +160,9 @@ fn type_sexp(file: &File, t: &Ty) -> Sexp {
         Ty::Struct(s) => list("record", file.structs[*s].iter().map(|(_, t)| type_sexp(file, &t))),
         Ty::Tuple(ts) => list("record", ts.iter().map(|t| type_sexp(file, t))),
         Ty::Enum(e, args) => variant_type(file, *e, args, type_sexp),
+        Ty::Array(t, n) => list("array", [type_sexp(file, t), Sexp::atom(n)]),
+        // any value for now: its offset and its length are tied to the length of its array
+        Ty::Slice(_) | Ty::Vec(_) => Sexp::atom("any"),
         Ty::Unit => Sexp::atom("unit"),
         Ty::Param(_) | Ty::Var(_) => Sexp::atom("any"),
     }
@@ -249,6 +252,7 @@ fn branches(e: &Expr) -> bool {
     }
     match &e.kind {
         Kind::If(..) | Kind::Match(..) | Kind::While(..) | Kind::For { .. } => true,
+        Kind::Copy(e, _) => branches(e),
         // the code after a block follows its value, or its last statement
         Kind::Block(b) => match (&b.value, b.stmts.last()) {
             (Some(v), _) => branches(v),
@@ -436,6 +440,189 @@ impl<'a> Emit<'a> {
         }
     }
 
+    /// A value of type `t` holds an array. With `vecs`, a `Vec` counts too.
+    fn holds(&self, t: &Ty, vecs: bool) -> bool {
+        holds_array(t, &self.file.structs, &self.file.enums, vecs)
+    }
+
+    /// `e`, of type `t`, holds only new arrays: it is a copy, or a literal whose parts are new
+    /// or hold no array. A copy of it would change nothing.
+    fn new_value(&self, e: &Expr, t: &Ty) -> bool {
+        if !self.holds(t, false) {
+            return true;
+        }
+        let file = self.file;
+        match (&e.kind, t) {
+            (Kind::Copy(..) | Kind::Clone(..) | Kind::Repeat(..), _) => true,
+            (Kind::Array(es), Ty::Array(u, _)) => es.iter().all(|e| self.new_value(e, u)),
+            (Kind::Struct(fs), Ty::Struct(s)) => fs.iter().all(|(i, e)| self.new_value(e, &file.structs[*s][*i].1)),
+            (Kind::Struct(fs), Ty::Tuple(ts)) => fs.iter().all(|(i, e)| self.new_value(e, &ts[*i])),
+            (Kind::Ctor(c, fs), Ty::Enum(_, args)) => {
+                let fields = &file.enums[c.enum_].variants[c.variant].fields;
+                fs.iter().all(|(i, e)| self.new_value(e, &fields[*i].1.subst(args)))
+            }
+            _ => false,
+        }
+    }
+
+    /// The copy of the value `v` of type `t`: each array in it is a new array, with copies of
+    /// the elements. With `vecs`, each `Vec` too, as `clone` does. Else a `Vec` is moved.
+    fn copy(&mut self, at: At, t: &Ty, v: Sexp, vecs: bool) -> Sexp {
+        if !self.holds(t, vecs) {
+            return v;
+        }
+        let c = self.fresh("%c");
+        let cv = || var(at, &c);
+        let file = self.file;
+        let code = match t {
+            Ty::Array(u, n) => {
+                let first = if *n == 0 { unit(at) } else { node("get", at, vec![cv(), int(at, 0)]) };
+                self.copy_array(at, u, cv(), int(at, n), first, vecs)
+            }
+            // the elements of a `Vec` up to its length, then that length
+            Ty::Vec(u) => {
+                let z = self.zero(at, u);
+                let a = self.copy_array(at, u, field(at, cv(), 0), field(at, cv(), 1), z, vecs);
+                struct_value(at, vec![(0, a), (1, field(at, cv(), 1))])
+            }
+            Ty::Struct(s) => {
+                let fields = file.structs[*s].iter().enumerate();
+                struct_value(at, fields.map(|(i, (_, u))| (i, self.copy(at, u, field(at, cv(), i), vecs))).collect())
+            }
+            Ty::Tuple(ts) => {
+                struct_value(at, ts.iter().enumerate().map(|(i, u)| (i, self.copy(at, u, field(at, cv(), i), vecs))).collect())
+            }
+            // a test of each variant that holds an array. The others stay as they are.
+            Ty::Enum(e, args) => {
+                let mut code = cv();
+                for v in file.enums[*e].variants.iter().rev() {
+                    let tys: Vec<Ty> = v.fields.iter().map(|(_, u)| u.subst(args)).collect();
+                    if !tys.iter().any(|u| self.holds(u, vecs)) {
+                        continue;
+                    }
+                    let p = self.fresh("%p");
+                    let inner = match tys.as_slice() {
+                        [u] => self.copy(at, u, var(at, &p), vecs),
+                        _ => struct_value(at, tys.iter().enumerate().map(|(i, u)| (i, self.copy(at, u, field(at, var(at, &p), i), vecs))).collect()),
+                    };
+                    let new = node("ctor", at, vec![Sexp::str(&v.ctor), inner]);
+                    code = node("ctorCase", at, vec![cv(), Sexp::str(&v.ctor), Sexp::str(&p), new, code]);
+                }
+                code
+            }
+            _ => unreachable!("only these types hold arrays"),
+        };
+        letin(at, &c, v, code)
+    }
+
+    /// A copy of the array `a`, of length `n`, whose elements have the type `u` (`copy`). `a`
+    /// is a name or a field of one. The copy starts with `first` in each cell.
+    fn copy_array(&mut self, at: At, u: &Ty, a: Sexp, n: Sexp, first: Sexp, vecs: bool) -> Sexp {
+        let (b, j) = (self.fresh("%b"), self.fresh("%j"));
+        let elem = self.copy(at, u, node("get", at, vec![a, var(at, &j)]), vecs);
+        let set = node("set", at, vec![var(at, &b), var(at, &j), elem]);
+        let fill = self.times(at, n.clone(), &j, set, var(at, &b));
+        letin(at, &b, node("alloc", at, vec![n, first]), fill)
+    }
+
+    /// The code of `body` for each `j` from `0` to `n - 1`, then of `after`. `n` goes to a local
+    /// `%l`, so that the analysis narrows `j` by `j < %l`.
+    fn times(&mut self, at: At, n: Sexp, j: &str, body: Sexp, after: Sexp) -> Sexp {
+        let (l, lp) = (self.fresh("%l"), self.fresh("%each"));
+        let next = app(at, var(at, &lp), binop(at, "add", var(at, j), int(at, 1)));
+        let step = ite(at, binop(at, "lt", var(at, j), var(at, &l)), seq(at, body, next), unit(at));
+        let start = seq(at, app(at, var(at, &lp), int(at, 0)), after);
+        letin(at, &l, n, node("letrec", at, vec![Sexp::str(&lp), Sexp::str(j), step, start]))
+    }
+
+    fn array(&mut self, at: At, vs: Vec<Sexp>) -> Sexp {
+        let n = vs.len();
+        let mut vs = vs.into_iter();
+        let Some(first) = vs.next() else { return node("alloc", at, vec![int(at, 0), unit(at)]) };
+        let a = self.fresh("%a");
+        let mut sets = Vec::new();
+        for (i, v) in vs.enumerate() {
+            sets.push(node("set", at, vec![var(at, &a), int(at, i + 1), v]));
+        }
+        let code = sets.into_iter().rev().fold(var(at, &a), |code, s| seq(at, s, code));
+        letin(at, &a, node("alloc", at, vec![int(at, n), first]), code)
+    }
+
+
+    /// `[v; n]`, with elements of type `t`: if they hold an array or a `Vec`, each one is its
+    /// own copy, as `vec![v; n]` clones `v`.
+    fn repeat(&mut self, at: At, v: Sexp, n: Sexp, t: &Ty) -> Sexp {
+        if !self.holds(t, true) {
+            return node("alloc", at, vec![n, v]);
+        }
+        let (x, a, j) = (self.fresh("%v"), self.fresh("%a"), self.fresh("%j"));
+        let elem = self.copy(at, t, var(at, &x), true);
+        let fill = self.times(at, node("len", at, vec![var(at, &a)]), &j, node("set", at, vec![var(at, &a), var(at, &j), elem]), var(at, &a));
+        letin(at, &x, v, letin(at, &a, node("alloc", at, vec![n, var(at, &x)]), fill))
+    }
+
+    /// Any value of type `t` (`Kind::Zero`).
+    fn zero(&mut self, at: At, t: &Ty) -> Sexp {
+        let file = self.file;
+        match t {
+            Ty::Int(_) | Ty::Char => int(at, 0),
+            Ty::Bool => bool_(at, false),
+            Ty::Struct(s) => struct_value(at, file.structs[*s].iter().enumerate().map(|(i, (_, u))| (i, self.zero(at, u))).collect()),
+            Ty::Tuple(ts) => struct_value(at, ts.iter().enumerate().map(|(i, u)| (i, self.zero(at, u))).collect()),
+            Ty::Array(u, n) => {
+                let z = self.zero(at, u);
+                self.repeat(at, z, int(at, n), u)
+            }
+            Ty::Slice(u) | Ty::Vec(u) => {
+                let z = self.zero(at, u);
+                let mut parts = vec![(0, node("alloc", at, vec![int(at, 0), z])), (1, int(at, 0))];
+                if let Ty::Slice(_) = t {
+                    parts.push((2, int(at, 0)));
+                }
+                struct_value(at, parts)
+            }
+            // the first variant
+            Ty::Enum(e, args) => {
+                let v = &file.enums[*e].variants[0];
+                let fields = v.fields.iter().enumerate().map(|(i, (_, u))| (i, self.zero(at, &u.subst(args)))).collect();
+                ctor(file, at, Ctor { enum_: *e, variant: 0 }, fields)
+            }
+            Ty::Unit | Ty::Param(_) | Ty::Var(_) => unit(at),
+        }
+    }
+
+    /// `Kind::Push`: `v` is `{array; length}`. When the array is full, the new one has the
+    /// length `2n + 1`, the `n` elements of the old one, then `x`.
+    fn push(&mut self, at: At, v: Sexp, x: Sexp) -> Sexp {
+        let (w, y, c, n) = (self.fresh("%v"), self.fresh("%x"), self.fresh("%c"), self.fresh("%n"));
+        let (b, j, l) = (self.fresh("%b"), self.fresh("%j"), self.fresh("%l"));
+        let (cv, nv, lv) = (|| var(at, &c), || var(at, &n), || var(at, &l));
+        let set = node("set", at, vec![cv(), nv(), var(at, &y)]);
+        let size = binop(at, "add", binop(at, "add", lv(), lv()), int(at, 1));
+        let copy = node("set", at, vec![var(at, &b), var(at, &j), node("get", at, vec![cv(), var(at, &j)])]);
+        let fill = self.times(at, lv(), &j, copy, var(at, &b));
+        let grow = letin(at, &l, node("len", at, vec![cv()]), letin(at, &b, node("alloc", at, vec![size, var(at, &y)]), fill));
+        let array = ite(at, binop(at, "lt", nv(), node("len", at, vec![cv()])), seq(at, set, cv()), grow);
+        let new = struct_value(at, vec![(0, array), (1, binop(at, "add", nv(), int(at, 1)))]);
+        let parts = letin(at, &c, field(at, var(at, &w), 0), letin(at, &n, field(at, var(at, &w), 1), new));
+        letin(at, &w, v, letin(at, &y, x, parts))
+    }
+
+    /// `a[i] = v`, then `a[i] op= v` with `op`. `v` comes first, as in Rust: then `a`, `i`
+    /// and the bounds check.
+    fn set_index(&mut self, at: At, op: Option<(Arith, &Ty)>, a: Sexp, i: Sexp, v: Sexp) -> Sexp {
+        let (x, y, k) = (self.fresh("%v"), self.fresh("%a"), self.fresh("%i"));
+        let new = match op {
+            Some((op, t)) => {
+                let old = node("get", at, vec![var(at, &y), var(at, &k)]);
+                self.arith(at, op, t, old, var(at, &x))
+            }
+            None => var(at, &x),
+        };
+        let set = node("set", at, vec![var(at, &y), var(at, &k), new]);
+        letin(at, &x, v, letin(at, &y, a, letin(at, &k, i, set)))
+    }
+
     /// `v` modulo `2^bits`, as a value of `to`. `in_range`: `v` is already from `0` to
     /// `2^bits - 1`. `above`: `v` is at least `-2^bits`.
     fn wrap(&mut self, at: At, to: IntTy, v: Sexp, in_range: bool, above: bool) -> Sexp {
@@ -499,6 +686,33 @@ impl<'a> Emit<'a> {
                 self.match_on(at, s, v, arms, &mut |me, e| me.direct(e))?
             }
             Kind::Field(e, i) => field(at, self.direct(e)?, *i),
+            Kind::Array(es) => {
+                let vs = es.iter().map(|e| self.direct(e)).collect::<Result<Vec<_>>>()?;
+                self.array(at, vs)
+            }
+            Kind::Repeat(v, n, t) => {
+                let (v, n, t) = (self.direct(v)?, self.direct(n)?, self.resolved(t));
+                self.repeat(at, v, n, &t)
+            }
+            Kind::Zero(t) => {
+                let t = self.resolved(t);
+                self.zero(at, &t)
+            }
+            Kind::Push(v, x) => {
+                let (v, x) = (self.direct(v)?, self.direct(x)?);
+                self.push(at, v, x)
+            }
+            Kind::Clone(v, t) => {
+                let (v, t) = (self.direct(v)?, self.resolved(t));
+                self.copy(at, &t, v, true)
+            }
+            Kind::Index(a, i) => node("get", at, vec![self.direct(a)?, self.direct(i)?]),
+            Kind::Len(a) => node("len", at, vec![self.direct(a)?]),
+            Kind::Copy(v, t) => {
+                let t = self.resolved(t);
+                let code = self.direct(v)?;
+                if self.new_value(v, &t) { code } else { self.copy(at, &t, code, false) }
+            }
             Kind::SetField(s, i, v) => set_field(at, self.direct(s)?, *i, self.direct(v)?),
             Kind::Cast(c, from, to) => {
                 let v = self.direct(c)?;
@@ -722,6 +936,58 @@ impl<'a> Emit<'a> {
                 s.match_on(at, m, v[0].clone(), arms, &mut |s, e| s.exec(e, next.clone()))
             })?,
             Kind::Field(e, i) => self.operands(at, &[e], |_, v| Ok(next.give(at, field(at, v[0].clone(), *i))))?,
+            Kind::Array(es) => {
+                let es: Vec<&Expr> = es.iter().collect();
+                self.operands(at, &es, |s, v| {
+                    let r = s.array(at, v);
+                    Ok(next.give(at, r))
+                })?
+            }
+            Kind::Repeat(v, n, t) => {
+                let t = self.resolved(t);
+                self.operands(at, &[v, n], |s, v| {
+                    let r = s.repeat(at, v[0].clone(), v[1].clone(), &t);
+                    Ok(next.give(at, r))
+                })?
+            }
+            Kind::Zero(t) => {
+                let t = self.resolved(t);
+                let r = self.zero(at, &t);
+                next.give(at, r)
+            }
+            Kind::Push(a, x) => self.operands(at, &[a, x], |s, v| {
+                let r = s.push(at, v[0].clone(), v[1].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::Clone(v, t) => {
+                let t = self.resolved(t);
+                self.operands(at, &[v], |s, w| {
+                    let r = s.copy(at, &t, w[0].clone(), true);
+                    Ok(next.give(at, r))
+                })?
+            }
+            Kind::Index(a, i) => {
+                self.operands(at, &[a, i], |_, v| Ok(next.give(at, node("get", at, v))))?
+            }
+            Kind::Len(a) => self.operands(at, &[a], |_, v| Ok(next.give(at, node("len", at, v))))?,
+            Kind::SetIndex(a, i, v) => self.operands(at, &[v, a, i], |s, w| {
+                let r = s.set_index(at, None, w[1].clone(), w[2].clone(), w[0].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::UpdateIndex(op, a, i, v, t) => self.operands(at, &[v, a, i], |s, w| {
+                let r = s.set_index(at, Some((*op, t)), w[1].clone(), w[2].clone(), w[0].clone());
+                Ok(next.give(at, r))
+            })?,
+            Kind::Copy(v, t) => {
+                let t = self.resolved(t);
+                if self.new_value(v, &t) {
+                    return self.exec(v, next);
+                }
+                self.operands(at, &[v], |s, w| {
+                    let r = s.copy(at, &t, w[0].clone(), false);
+                    Ok(next.give(at, r))
+                })?
+            }
             // `v` is computed first, as in Rust
             Kind::SetField(s, i, v) => {
                 self.operands(at, &[v, s], |_, w| Ok(next.give(at, set_field(at, w[1].clone(), *i, w[0].clone()))))?
@@ -767,9 +1033,9 @@ impl<'a> Emit<'a> {
                 Ok(ite(at, c[0].clone(), t, f))
             })?,
             Kind::While(c, l) => self.while_loop(e, c.as_deref(), l, next)?,
-            Kind::For { var, start, end, inclusive, body } => {
+            Kind::For { var, start, end, inclusive, body, each } => {
                 let range = Range { start, end, inclusive: *inclusive };
-                self.for_loop(e, *var, range, body, next)?
+                self.for_loop(e, *var, range, body, each.as_ref(), next)?
             }
             _ => unreachable!("an expression with effects"),
         })
@@ -903,8 +1169,9 @@ impl<'a> Emit<'a> {
 
     /// `for i in a..b { body }` is `let rec %loop i x = if i < b then [body; %loop (i + 1) x]
     /// else exit in %loop a x`, where `x` are the locals that the loop changes. `a..=b` stops
-    /// after `i = b`, so `i + 1` never overflows.
-    fn for_loop(&mut self, e: &Expr, i: LocalId, r: Range, l: &Loop, next: Next) -> Result<Sexp> {
+    /// after `i = b`, so `i + 1` never overflows. `each`: a local defined at the start of
+    /// each iteration.
+    fn for_loop(&mut self, e: &Expr, i: LocalId, r: Range, l: &Loop, each: Option<&(LocalId, Box<Expr>)>, next: Next) -> Result<Sexp> {
         let at = self.at(e.span);
         let (a, b) = (self.direct(r.start)?, self.direct(r.end)?);
         let (s, t) = (self.fresh("%start"), self.fresh("%end"));
@@ -925,8 +1192,12 @@ impl<'a> Emit<'a> {
         self.jumps.push(Jumps { brk: exit.clone(), cont: step.clone() });
         let body = self.block(&l.body, Next::Then(step));
         self.jumps.pop();
+        let body = match each {
+            Some((y, v)) => letin(at, &self.name(*y), self.direct(v)?, body?),
+            None => body?,
+        };
         let first = apps(at, var(at, &ln), std::iter::once(var(at, &s)).chain(others()));
-        let code = letrec(at, &ln, &xs, ite(at, test, body?, exit), first);
+        let code = letrec(at, &ln, &xs, ite(at, test, body, exit), first);
         Ok(letin(at, &s, a, letin(at, &t, b, code)))
     }
 

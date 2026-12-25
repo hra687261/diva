@@ -1,0 +1,37 @@
+$ diva rust run vec_bounds.rs
+runtime error: assertion failed
+[exit 1]
+
+$ diva rust print vec_bounds.rs
+(let idx = (fun i -> i) in (let v = {(let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))); 3} in (let %join = (fun v -> (let v = {v.0; 0} in (let v = (let %v = v in (let %x = 4 in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let %s = v in (let %i = (idx 1) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i)))))))) in (let %v = v in (if (%v.1 = 0) then (let _ = None in (%join v)) else (let %n = (%v.1 - 1) in (let v = {%v.0; %n} in (let _ = (Some %v.0.(%n)) in (%join v)))))))))
+[exit 0]
+
+$ diva rust analyze vec_bounds.rs
+vec_bounds.rs:13:24-32: `v[idx(1)]` may fail
+   13 |     std::process::exit(v[idx(1)]);
+      |                        ^^^^^^^^^
+[exit 1]
+
+$ diva rust opt vec_bounds.rs
+(let idx = (fun i -> i) in (let v = {(let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))); 3} in (let %join = (fun v -> (let v = {v.0; 0} in (let v = (let %v = v in (let %c = %v.0 in {(if (0 < (Array.length %c)) then (let _ = (%c.(0) <- 4) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) 4) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); 1})) in (let %s = v in (let %i = (idx 1) in (let _ = (assert false) in %s.0.(1))))))) in (let %v = v in (let v = {%v.0; 2} in (let _ = (Some %v.0.(2)) in (%join v)))))))
+[exit 0]
+
+$ diva rust hints vec_bounds.rs
+i#0 : 1
+!0 : [1, 4]
+!0.length : 3
+v#6 : {array !0; 2}
+!1 : ⊥
+!1.length : ⊥
+%j#17 : ⊥
+$%each#16 : ⊥
+[exit 0]
+
+$ diva rust cert --check vec_bounds.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean vec_bounds.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

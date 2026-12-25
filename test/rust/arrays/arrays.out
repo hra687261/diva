@@ -1,0 +1,163 @@
+$ diva rust run arrays.rs
+0
+[exit 0]
+
+$ diva rust print arrays.rs
+(let Grid::row = (fun self -> (let %c = self.0.(0) in (let %b = (Array.make 3 %c.(0)) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (let sum = (fun a -> (let s = 0 in (let %join = (fun s -> s) in (let %s = (let %c = a in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let %start = 0 in (let %end = 4 in (let rec %loop %i = (fun s -> (if (%i < %end) then (let x = %s.(%i) in (let s = (let %r = (s + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) s))) else (%join s))) in ((%loop %start) s)))))))) in (let bump = (fun a -> (let _ = (let %v = 10 in (let %a = a in (let %i = 0 in (%a.(%i) <- (let %r = (%a.(%i) + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in a.(0))) in (let first = (fun r -> r.(0)) in (let id = (fun r -> (let %c = r in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (let make = (fun n -> (let %a = (Array.make 4 n) in (let _ = (%a.(1) <- (let %r = (n + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%a.(2) <- (let %r = (n + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%a.(3) <- (let %r = (n + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in %a))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in (let _ = (let %v = 5 in (let %a = a in (let %i = 1 in (%a.(%i) <- %v)))) in (let _ = (let %v = a.(1) in (let %a = a in (let %i = 2 in (%a.(%i) <- (let %r = (%a.(%i) + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))))) in (let b = (let %c = a in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let _ = (let %v = 9 in (let %a = a in (let %i = 0 in (%a.(%i) <- %v)))) in (let m = (let %v = (Array.make 3 0) in (let %a = (Array.make 2 %v) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (let %c = %v in (let %b = (Array.make 3 %c.(0)) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a))))) in (let _ = (let %v = 7 in (let %a = m.(1) in (let %i = 2 in (%a.(%i) <- %v)))) in (let row = (let %c = m.(1) in (let %b = (Array.make 3 %c.(0)) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let g = {(let %c = m in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- (let %c = %c.(%j) in (let %b = (Array.make 3 %c.(0)) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); 2} in (let _ = (let %v = 8 in (let %a = m.(1) in (let %i = 0 in (%a.(%i) <- %v)))) in (let _ = (let %v = 4 in (let %a = g.0.(0) in (let %i = 1 in (%a.(%i) <- %v)))) in (let r = (Grid::row g) in (let _ = (let %v = 6 in (let %a = g.0.(0) in (let %i = 1 in (%a.(%i) <- %v)))) in (let t = {(let %c = b in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); 1} in (let u = (let %c = t in {(let %c = %c.0 in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))); %c.1}) in (let _ = (let %v = 0 in (let %a = u.0 in (let %i = 3 in (%a.(%i) <- %v)))) in (let s = (Shape::Dots (let %a = (Array.make 2 3) in (let _ = (%a.(1) <- 4) in %a))) in (let d = (let %m = (let %c = s in (match %c with Shape::Dots %p -> (Shape::Dots (let %c = %p in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) | _ -> %c)) in (match %m with Shape::Dots p -> (let %r = (p.(0) + p.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match %m with Shape::Empty _ -> 0 | _ -> (assert false)))) in (let c = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let p = c in (let e = (let %c = p in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let _ = (let %v = 9 in (let %a = c in (let %i = 0 in (%a.(%i) <- %v)))) in (let f = (id c) in (let _ = (let %v = 9 in (let %a = c in (let %i = 1 in (%a.(%i) <- %v)))) in (let o = (Some (let %c = c in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) in (let _ = (let %v = 5 in (let %a = c in (let %i = 0 in (%a.(%i) <- %v)))) in (let h = (match o with Some x -> (let %c = x in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) | _ -> (match o with None _ -> (let %a = (Array.make 2 0) in (let _ = (%a.(1) <- 0) in %a)) | _ -> (assert false))) in (let k = (let %c = c in (let %b = (Array.make 2 %c.(0)) in (let %l = 2 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let _ = (let %v = 7 in (let %a = c in (let %i = 1 in (%a.(%i) <- %v)))) in (let n = 0 in (let %join = (fun n -> (let checks = (let %a = (Array.make 13 (b.(0) = 1)) in (let _ = (%a.(1) <- (b.(2) = 8)) in (let _ = (%a.(2) <- ((Array.length a) = 4)) in (let _ = (%a.(3) <- (if (row.(0) = 0) then (row.(2) = 7) else false)) in (let _ = (%a.(4) <- (if (m.(1).(0) = 8) then (g.0.(1).(0) = 0) else false)) in (let _ = (%a.(5) <- (r.(1) = 4)) in (let _ = (%a.(6) <- (if (t.0.(3) = 4) then (u.0.(3) = 0) else false)) in (let _ = (%a.(7) <- (d = 7)) in (let _ = (%a.(8) <- (if (if (e.(0) = 1) then (f.(0) = 9) else false) then (f.(1) = 2) else false)) in (let _ = (%a.(9) <- (if (if (h.(0) = 9) then (k.(1) = 9) else false) then (c.(1) = 7) else false)) in (let _ = (%a.(10) <- (if (n = 0) then (g.1 = 2) else false)) in (let _ = (%a.(11) <- (if (if ((sum (let %c = b in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) = 18) then ((bump (let %c = b in (let %b = (Array.make 4 %c.(0)) in (let %l = 4 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) = 11) else false) then (b.(0) = 1) else false)) in (let _ = (%a.(12) <- (if ((first a) = 9) then ((make 2).(3) = 5) else false)) in %a))))))))))))) in (let code = 0 in (let %join = (fun code -> (let %c = ((code + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let %start = 0 in (let %end = (Array.length checks) in (let rec %loop k = (fun code -> (if (k < %end) then (if (if checks.(k) then false else true) then (let code = (let %r = (k + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop (k + 1)) code)) else ((%loop (k + 1)) code)) else (%join code))) in ((%loop %start) code)))))))) in (let %s = g.0 in (let %start = 0 in (let %end = 2 in (let rec %loop %i = (fun n -> (if (%i < %end) then (let row = %s.(%i) in (let n = (let %r = (n + row.(0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) n))) else (%join n))) in ((%loop %start) n))))))))))))))))))))))))))))))))))))))))))
+[exit 0]
+
+$ diva rust analyze arrays.rs
+arrays.rs:23:9-14: `s += x`: may overflow 32-bit integers (result: [1, 2147483655]) (in the call `sum(b)`)
+   23 |         s += x;
+      |         ^^^^^^
+arrays.rs:22:5-24:5: `for x in a { s += x; }`: the function called may fail (in the call `sum(b)`)
+   22 |     for x in a {
+      |     ^^^^^^^^^^^^
+arrays.rs:30:5-14: `a[0] += 10`: may overflow 32-bit integers (result: [11, 2147483657]) (in the call `bump(b)`)
+   30 |     a[0] += 10;
+      |     ^^^^^^^^^^
+arrays.rs:85:9-19: `n += row[0]`: may overflow 32-bit integers (result: [0, 2147483655])
+   85 |         n += row[0];
+      |         ^^^^^^^^^^^
+arrays.rs:84:5-86:5: `for row in &g.cells { n += row[0]; }`: the function called may fail
+   84 |     for row in &g.cells {
+      |     ^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva rust opt arrays.rs
+(let Grid::row = (fun self -> (let %c = self.0.(0) in (let %b = (Array.make 3 %c.(0)) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let sum = (fun a -> (let %join = (fun s -> s) in (let %s = (let %c = a in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let rec %loop %i = (fun s -> (if (%i < 4) then (let x = %s.(%i) in (let s = (let %r = (s + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) s))) else (%join s))) in ((%loop 0) 0))))) in (let bump = (fun a -> (let _ = (let %a = a in (%a.(0) <- (let %r = (%a.(0) + 10) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)))) in a.(0))) in (let first = (fun r -> r.(0)) in (let id = (fun r -> (let %c = r in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let make = (fun n -> (let %a = (Array.make 4 n) in (let _ = (%a.(1) <- (let %r = (n + 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%a.(2) <- (let %r = (n + 2) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let _ = (%a.(3) <- (let %r = (n + 3) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in %a))))) in (let a = (let %a = (Array.make 4 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in (let _ = (%a.(3) <- 4) in %a)))) in (let _ = (let %a = a in (%a.(1) <- 5)) in (let _ = (let %v = a.(1) in (let %a = a in (%a.(2) <- (let %r = (%a.(2) + %v) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))))) in (let b = (let %c = a in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let _ = (let %a = a in (%a.(0) <- 9)) in (let m = (let %v = (Array.make 3 0) in (let %a = (Array.make 2 %v) in (let %l = (Array.length %a) in (let rec %each %j = (if (%j < %l) then (let _ = (%a.(%j) <- (let %c = %v in (let %b = (Array.make 3 %c.(0)) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %a))))) in (let _ = (let %a = m.(1) in (%a.(2) <- 7)) in (let row = (let %c = m.(1) in (let %b = (Array.make 3 %c.(0)) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let g = {(let %c = m in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- (let %c = %c.(%j) in (let %b = (Array.make 3 %c.(0)) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); 2} in (let _ = (let %a = m.(1) in (%a.(0) <- 8)) in (let _ = (let %a = g.0.(0) in (%a.(1) <- 4)) in (let r = (Grid::row g) in (let _ = (let %a = g.0.(0) in (%a.(1) <- 6)) in (let t = {(let %c = b in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); 1} in (let u = (let %c = t in {(let %c = %c.0 in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))); 1}) in (let _ = (let %a = u.0 in (%a.(3) <- 0)) in (let s = (Shape::Dots (let %a = (Array.make 2 3) in (let _ = (%a.(1) <- 4) in %a))) in (let d = (let %m = (let %c = s in (match %c with Shape::Dots %p -> (Shape::Dots (let %c = %p in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) | _ -> %c)) in (match %m with Shape::Dots p -> (let %r = (p.(0) + p.(1)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) | _ -> (match %m with Shape::Empty _ -> 0 | _ -> (assert false)))) in (let c = (let %a = (Array.make 2 1) in (let _ = (%a.(1) <- 2) in %a)) in (let p = c in (let e = (let %c = p in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let _ = (let %a = c in (%a.(0) <- 9)) in (let f = (id c) in (let _ = (let %a = c in (%a.(1) <- 9)) in (let o = (Some (let %c = c in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) in (let _ = (let %a = c in (%a.(0) <- 5)) in (let h = (match o with Some x -> (let %c = x in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) | _ -> (match o with None _ -> (let %a = (Array.make 2 0) in (let _ = (%a.(1) <- 0) in %a)) | _ -> (assert false))) in (let k = (let %c = c in (let %b = (Array.make 2 %c.(0)) in (let rec %each %j = (if (%j < 2) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))) in (let _ = (let %a = c in (%a.(1) <- 7)) in (let %join = (fun n -> (let checks = (let %a = (Array.make 13 (b.(0) = 1)) in (let _ = (%a.(1) <- (b.(2) = 8)) in (let _ = (%a.(2) <- ((Array.length a) = 4)) in (let _ = (%a.(3) <- (if (row.(0) = 0) then (row.(2) = 7) else false)) in (let _ = (%a.(4) <- (if (m.(1).(0) = 8) then (g.0.(1).(0) = 0) else false)) in (let _ = (%a.(5) <- (r.(1) = 4)) in (let _ = (%a.(6) <- (if (t.0.(3) = 4) then (u.0.(3) = 0) else false)) in (let _ = (%a.(7) <- (d = 7)) in (let _ = (%a.(8) <- (if (if (e.(0) = 1) then (f.(0) = 9) else false) then (f.(1) = 2) else false)) in (let _ = (%a.(9) <- (if (if (h.(0) = 9) then (k.(1) = 9) else false) then (c.(1) = 7) else false)) in (let _ = (%a.(10) <- (if (n = 0) then true else false)) in (let _ = (%a.(11) <- (if (if ((sum (let %c = b in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) = 18) then ((bump (let %c = b in (let %b = (Array.make 4 %c.(0)) in (let rec %each %j = (if (%j < 4) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) = 11) else false) then (b.(0) = 1) else false)) in (let _ = (%a.(12) <- (if ((first a) = 9) then ((make 2).(3) = 5) else false)) in %a))))))))))))) in (let %join = (fun code -> (let %c = ((code + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let %end = (Array.length checks) in (let rec %loop k = (fun code -> (if (k < %end) then (if (if checks.(k) then false else true) then (let code = (let %r = (k + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop (k + 1)) code)) else ((%loop (k + 1)) code)) else (%join code))) in ((%loop 0) 0)))))) in (let %s = g.0 in (let rec %loop %i = (fun n -> (if (%i < 2) then (let row = %s.(%i) in (let n = (let %r = (n + row.(0)) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (%i + 1)) n))) else (%join n))) in ((%loop 0) 0)))))))))))))))))))))))))))))))))))))))
+[exit 0]
+
+$ diva rust hints arrays.rs
+self#0 : {array !10; 2}
+!0 : [0, 8]
+!0.length : 3
+%j#5 : [0, 3]
+$%each#4 : ()
+a#9 : array !23
+s#11 : [0, 2147483647]
+!1 : [1, 5] ∪ 8
+!1.length : 4
+%j#17 : [0, 4]
+$%each#16 : ()
+%i#24 : [0, 4]
+$%loop#23 : [0, 2147483647]
+s#25 : [0, 2147483647]
+a#30 : array !24
+r#37 : array !4
+r#39 : array !16
+!2 : [1, 9]
+!2.length : 2
+%j#44 : [0, 2]
+$%each#43 : ()
+n#48 : 2
+!3 : [2, 5]
+!3.length : 4
+!4 : [1, 5] ∪ [8, 9]
+!4.length : 4
+!5 : [1, 5] ∪ 8
+!5.length : 4
+%j#75 : [0, 4]
+$%each#74 : ()
+!6 : [0, 8]
+!6.length : 3
+!7 : array !6 | array !8
+!7.length : 2
+%j#87 : [0, 2]
+$%each#86 : ()
+!8 : [0, 8]
+!8.length : 3
+%j#92 : [0, 3]
+$%each#91 : ()
+!9 : [0, 8]
+!9.length : 3
+%j#106 : [0, 3]
+$%each#105 : ()
+!10 : array !6 | array !8 | array !11
+!10.length : 2
+%j#114 : [0, 2]
+$%each#113 : ()
+!11 : [0, 8]
+!11.length : 3
+%j#119 : [0, 3]
+$%each#118 : ()
+!12 : [1, 5] ∪ 8
+!12.length : 4
+%j#142 : [0, 4]
+$%each#141 : ()
+!13 : [0, 5] ∪ 8
+!13.length : 4
+%j#151 : [0, 4]
+$%each#150 : ()
+!14 : [3, 4]
+!14.length : 2
+!15 : [3, 4]
+!15.length : 2
+%j#169 : [0, 2]
+$%each#168 : ()
+!16 : [1, 9]
+!16.length : 2
+!17 : [1, 2]
+!17.length : 2
+%j#186 : [0, 2]
+$%each#185 : ()
+!18 : [1, 9]
+!18.length : 2
+%j#204 : [0, 2]
+$%each#203 : ()
+!19 : [1, 9]
+!19.length : 2
+%j#217 : [0, 2]
+$%each#216 : ()
+!20 : ⊥
+!20.length : ⊥
+!21 : [1, 9]
+!21.length : 2
+%j#229 : [0, 2]
+$%each#228 : ()
+n#238 : [0, 2147483647]
+!22 : bool
+!22.length : 13
+!23 : [1, 5] ∪ 8
+!23.length : 4
+%j#254 : [0, 4]
+$%each#253 : ()
+!24 : [1, 5] ∪ [8, 9] ∪ [11, 2147483647]
+!24.length : 4
+%j#261 : [0, 4]
+$%each#260 : ()
+code#268 : [0, 13]
+k#274 : [0, 13]
+$%loop#273 : [0, 13]
+code#275 : [0, 13]
+%i#283 : [0, 2]
+$%loop#282 : [0, 13]
+n#284 : [0, 2147483647]
+!0 at %j#5 : [0, 8]
+!1 at %j#17 : [1, 5] ∪ [8, 9]
+!2 at %j#44 : [1, 9]
+!5 at %j#75 : [<%j#75] 1 ∪ [4, 5] ∪ 8, others 1
+!4 at %j#75 : [1] 5, [2] 8, [3] 4, others 1
+!7 at %j#87 : array !6 | array !8, several arrays
+!9 at %j#106 : [0, 8]
+!10 at %j#114 : array !6 | array !8 | array !11, several arrays
+!12 at %j#142 : [1, 5] ∪ [8, 9]
+!13 at %j#151 : [1, 5] ∪ [8, 9]
+!15 at %j#169 : [3, 4]
+!17 at %j#186 : [<%j#186] [1, 2], others 1
+!16 at %j#186 : [1] 2, others 1
+!18 at %j#204 : [1, 9]
+!19 at %j#217 : [1, 9]
+!21 at %j#229 : [1, 9]
+!23 at %j#254 : [1, 5] ∪ [8, 9]
+!24 at %j#261 : [1, 5] ∪ [8, 9]
+[exit 0]
+
+$ diva rust cert --check arrays.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean arrays.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

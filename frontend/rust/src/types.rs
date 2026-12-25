@@ -59,6 +59,12 @@ pub enum Ty {
     Tuple(Vec<Ty>),
     /// An enum (`ir::EnumId`), with the types of its parameters: `Option<i32>`.
     Enum(usize, Vec<Ty>),
+    /// An array, with the type of its elements and its length: `[T; N]`.
+    Array(Box<Ty>, u64),
+    /// A slice `&[T]` or `&mut [T]`, with the type of its elements.
+    Slice(Box<Ty>),
+    /// A `Vec<T>`, with the type of its elements.
+    Vec(Box<Ty>),
     /// The parameter `i` of a generic enum, in the types of its variants: `T` in `Some(T)`.
     Param(usize),
     Var(usize),
@@ -71,6 +77,9 @@ impl Ty {
             Ty::Param(i) => args[*i].clone(),
             Ty::Tuple(ts) => Ty::Tuple(ts.iter().map(|t| t.subst(args)).collect()),
             Ty::Enum(e, ts) => Ty::Enum(*e, ts.iter().map(|t| t.subst(args)).collect()),
+            Ty::Array(t, n) => Ty::Array(Box::new(t.subst(args)), *n),
+            Ty::Slice(t) => Ty::Slice(Box::new(t.subst(args))),
+            Ty::Vec(t) => Ty::Vec(Box::new(t.subst(args))),
             t => t.clone(),
         }
     }
@@ -117,13 +126,16 @@ impl Types {
         }
     }
 
-    /// `t`, with all its variables replaced, also inside tuples and enum types. An integer literal that
-    /// nothing else gives a type is an `i32`.
+    /// `t`, with all its variables replaced, also inside tuples, enum types and arrays. An
+    /// integer literal that nothing else gives a type is an `i32`.
     pub fn deep(&self, t: &Ty) -> Ty {
         match self.resolve(t) {
             Ty::Var(v) if self.vars[v].int => Ty::Int(IntTy::I32),
             Ty::Tuple(ts) => Ty::Tuple(ts.iter().map(|t| self.deep(t)).collect()),
             Ty::Enum(e, ts) => Ty::Enum(e, ts.iter().map(|t| self.deep(t)).collect()),
+            Ty::Array(t, n) => Ty::Array(Box::new(self.deep(&t)), n),
+            Ty::Slice(t) => Ty::Slice(Box::new(self.deep(&t))),
+            Ty::Vec(t) => Ty::Vec(Box::new(self.deep(&t))),
             t => t,
         }
     }
@@ -151,6 +163,8 @@ impl Types {
             (Ty::Enum(e, ts), Ty::Enum(f, us)) if e == f => {
                 ts.iter().zip(us).try_for_each(|(t, u)| self.unify(t, u))
             }
+            (Ty::Array(t, n), Ty::Array(u, m)) if n == m => self.unify(t, u),
+            (Ty::Slice(t), Ty::Slice(u)) | (Ty::Vec(t), Ty::Vec(u)) => self.unify(t, u),
             _ => Err(Mismatch),
         }
     }

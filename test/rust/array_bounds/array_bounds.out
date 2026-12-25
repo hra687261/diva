@@ -1,0 +1,49 @@
+$ diva rust run array_bounds.rs
+runtime error: index out of bounds
+[exit 1]
+
+$ diva rust print array_bounds.rs
+(let get = (fun a -> (fun i -> a.(i))) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let s = 0 in (let %join = (fun s -> s) in (let %start = 0 in (let %end = 4 in (let rec %loop i = (fun s -> (if (i < %end) then (let s = (let %r = (s + ((get (let %c = a in (let %b = (Array.make 3 %c.(0)) in (let %l = 3 in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))) i)) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop %start) s))))))))
+[exit 0]
+
+$ diva rust analyze array_bounds.rs
+array_bounds.rs:4:5-8: `a[i]`: the index ([0, 3]) may be out of bounds (length: 3) (in the call `get(a, i)`)
+    4 |     a[i]
+      |     ^^^^
+array_bounds.rs:11:9-22: `s += get(a, i)`: may overflow 8-bit unsigned integers (result: [1, 258])
+   11 |         s += get(a, i);
+      |         ^^^^^^^^^^^^^^
+array_bounds.rs:10:5-12:5: `for i in 0..4 { s += get(a, i); }`: the function called may fail
+   10 |     for i in 0..4 {
+      |     ^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva rust opt array_bounds.rs
+(let get = (fun a -> (fun i -> a.(i))) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let %join = (fun s -> s) in (let rec %loop i = (fun s -> (if (i < 4) then (let s = (let %r = (s + ((get (let %c = a in (let %b = (Array.make 3 %c.(0)) in (let rec %each %j = (if (%j < 3) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b))))) i)) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) in ((%loop (i + 1)) s)) else (%join s))) in ((%loop 0) 0)))))
+[exit 0]
+
+$ diva rust hints array_bounds.rs
+a#0 : array !1
+i#1 : [0, 3]
+!0 : [1, 3]
+!0.length : 3
+s#8 : [0, 255]
+i#13 : [0, 4]
+$%loop#12 : [0, 255]
+s#14 : [0, 255]
+!1 : [1, 3]
+!1.length : 3
+%j#19 : [0, 3]
+$%each#18 : ()
+!1 at %j#19 : [1, 3]
+!0 at s#14 : [1, 3], several arrays
+[exit 0]
+
+$ diva rust cert --check array_bounds.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_bounds.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

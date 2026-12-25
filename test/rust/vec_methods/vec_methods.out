@@ -1,0 +1,63 @@
+$ diva rust run vec_methods.rs
+0
+[exit 0]
+
+$ diva rust print vec_methods.rs
+(let e = {(Array.make 0 ()); 0} in (let %join = (fun e -> (fun none -> (let e = (let %v = e in (let %x = (let %c = ((e.1 + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let e = (let %v = e in (let %x = (let %c = ((e.1 + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let %join = (fun e -> (fun last -> (let c = {(let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))); 3} in (let %s = c in (let %i = 0 in (let %j = 2 in (let _ = (assert (%i < %s.1)) in (let _ = (assert (%j < %s.1)) in (let %a = %s.0.(%i) in (let %b = %s.0.(%j) in (let _ = (let %v = %b in (let %a = %s.0 in (let %i = %i in (%a.(%i) <- %v)))) in (let _ = (let %v = %a in (let %a = %s.0 in (let %i = %j in (%a.(%i) <- %v)))) in (let c0 = (let %s = c in (let %i = 0 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) in (let c = {c.0; 0} in (let a = (let %a = (Array.make 3 4) in (let _ = (%a.(1) <- 5) in (let _ = (%a.(2) <- 6) in %a))) in (let %s = a in (let %i = 0 in (let %j = 1 in (let _ = (assert (%i < 3)) in (let _ = (assert (%j < 3)) in (let %a = %s.(%i) in (let %b = %s.(%j) in (let _ = (let %v = %b in (let %a = %s in (let %i = %i in (%a.(%i) <- %v)))) in (let _ = (let %v = %a in (let %a = %s in (let %i = %j in (%a.(%i) <- %v)))) in (let f = (let %x = 0 in (let %n = 3 in {(Array.make %n %x); %n})) in (let f = (let %v = f in (let %x = f.1 in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let checks = (let %a = (Array.make 4 (if (if none then (e.1 = 1) else false) then ((let %s = e in (let %i = 0 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) = 0) else false)) in (let _ = (%a.(1) <- (match last with Some x -> (x = 1) | _ -> (match last with None _ -> false | _ -> (assert false)))) in (let _ = (%a.(2) <- (if (if (if (c.1 = 0) then (c0 = 3) else false) then (a.(0) = 5) else false) then (a.(1) = 4) else false)) in (let _ = (%a.(3) <- (if (f.1 = 4) then ((let %s = f in (let %i = 3 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) = 3) else false)) in %a)))) in (let code = 0 in (let %join = (fun code -> (let %c = ((code + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let %start = 0 in (let %end = (Array.length checks) in (let rec %loop k = (fun code -> (if (k < %end) then (if (if checks.(k) then false else true) then (let code = (let %r = (k + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop (k + 1)) code)) else ((%loop (k + 1)) code)) else (%join code))) in ((%loop %start) code))))))))))))))))))))))))))))))))) in (let %v = e in (if (%v.1 = 0) then (let last = None in ((%join e) last)) else (let %n = (%v.1 - 1) in (let e = {%v.0; %n} in (let last = (Some %v.0.(%n)) in ((%join e) last))))))))))) in (let %join = (fun e -> (fun %v -> (let %m = %v in (match %m with Some _ -> (let none = false in ((%join e) none)) | _ -> (let none = true in ((%join e) none)))))) in (let %v = e in (if (%v.1 = 0) then (let %v = None in ((%join e) %v)) else (let %n = (%v.1 - 1) in (let e = {%v.0; %n} in (let %v = (Some %v.0.(%n)) in ((%join e) %v)))))))))
+[exit 0]
+
+$ diva rust analyze vec_methods.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt vec_methods.rs
+(let e = {(Array.make 0 ()); 0} in (let %join = (fun e -> (fun none -> (let e = (let %v = e in (let %x = (let %c = ((e.1 + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let e = (let %v = e in (let %x = (let %c = ((e.1 + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296))) in (let %c = %v.0 in (let %n = %v.1 in {(if (%n < (Array.length %c)) then (let _ = (%c.(%n) <- %x) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) %x) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); (%n + 1)})))) in (let %join = (fun e -> (fun last -> (let c = {(let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))); 3} in (let %s = c in (let %a = %s.0.(0) in (let %b = %s.0.(2) in (let _ = (let %v = %b in (let %a = %s.0 in (%a.(0) <- %v))) in (let _ = (let %v = %a in (let %a = %s.0 in (%a.(2) <- %v))) in (let c0 = (let %s = c in %s.0.(0)) in (let a = (let %a = (Array.make 3 4) in (let _ = (%a.(1) <- 5) in (let _ = (%a.(2) <- 6) in %a))) in (let %s = a in (let %a = %s.(0) in (let %b = %s.(1) in (let _ = (let %v = %b in (let %a = %s in (%a.(0) <- %v))) in (let _ = (let %v = %a in (let %a = %s in (%a.(1) <- %v))) in (let f = {(Array.make 3 0); 3} in (let f = (let %v = f in (let %c = %v.0 in {(if (3 < (Array.length %c)) then (let _ = (%c.(3) <- 3) in %c) else (let %l = (Array.length %c) in (let %b = (Array.make ((%l + %l) + 1) 3) in (let %l = %l in (let rec %each %j = (if (%j < %l) then (let _ = (%b.(%j) <- %c.(%j)) in (%each (%j + 1))) else ()) in (let _ = (%each 0) in %b)))))); 4})) in (let checks = (let %a = (Array.make 4 (if (if none then (e.1 = 1) else false) then ((let %s = e in (let %l = %s.1 in (let _ = (assert (0 < %l)) in %s.0.(0)))) = 0) else false)) in (let _ = (%a.(1) <- (match last with Some x -> (x = 1) | _ -> (match last with None _ -> false | _ -> (assert false)))) in (let _ = (%a.(2) <- (if (if (c0 = 3) then (a.(0) = 5) else false) then (a.(1) = 4) else false)) in (let _ = (%a.(3) <- ((let %s = f in %s.0.(3)) = 3)) in %a)))) in (let %join = (fun code -> (let %c = ((code + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))) in (let %end = (Array.length checks) in (let rec %loop k = (fun code -> (if (k < %end) then (if (if checks.(k) then false else true) then (let code = (let %r = (k + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop (k + 1)) code)) else ((%loop (k + 1)) code)) else (%join code))) in ((%loop 0) 0)))))))))))))))))))))) in (let %v = e in (if (%v.1 = 0) then (let last = None in ((%join e) last)) else (let %n = (%v.1 - 1) in (let e = {%v.0; %n} in (let last = (Some %v.0.(%n)) in ((%join e) last))))))))))) in (let %join = (fun e -> (fun %v -> (let %m = %v in (match %m with Some _ -> ((%join e) false) | _ -> ((%join e) true))))) in (let %v = None in ((%join e) %v)))))
+[exit 0]
+
+$ diva rust hints vec_methods.rs
+!0 : ()
+!0.length : 0
+e#1 : {array !0; 0}
+none#2 : true
+!1 : 0
+!1.length : 1
+%j#13 : 0
+$%each#12 : ()
+!2 : [0, 1]
+!2.length : 3
+%j#27 : [0, 1]
+$%each#26 : ()
+e#31 : {array !2; 1}
+last#32 : Some [0, 1]
+!3 : [1, 3]
+!3.length : 3
+!4 : [4, 6]
+!4.length : 3
+!5 : 0
+!5.length : 3
+!6 : 0 ∪ 3
+!6.length : 7
+%j#89 : [0, 3]
+$%each#88 : ()
+!7 : bool
+!7.length : 4
+code#111 : [0, 4]
+k#117 : [0, 4]
+$%loop#116 : [0, 4]
+code#118 : [0, 4]
+e#128 : {array !0; 0}
+%v#129 : None
+!1 at %j#13 : [<%j#13] ⊥, others 0
+!2 at %j#27 : [<%j#27] 0, others 1
+!6 at %j#89 : [<%j#89] 0, others 3
+!7 at code#118 : bool
+[exit 0]
+
+$ diva rust cert --check vec_methods.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean vec_methods.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

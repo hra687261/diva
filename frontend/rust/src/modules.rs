@@ -140,6 +140,17 @@ pub enum Def {
     Contracts,
     /// An item of `diva_contracts`
     Contract(ContractItem),
+    /// `Vec`
+    Vec,
+    /// A function of `Vec`
+    VecFn(VecFn),
+}
+
+/// The functions of `Vec` that the frontend knows.
+#[derive(Clone, Copy)]
+pub enum VecFn {
+    New,
+    WithCapacity,
 }
 
 pub struct Module {
@@ -280,7 +291,9 @@ impl<'a> Crate<'a> {
                     None => Def::Fn(*self.methods.get(&(Owner::Enum(e), x.to_string()))?),
                 },
                 Def::Struct(s) => Def::Fn(*self.methods.get(&(Owner::Struct(s), x.to_string()))?),
-                Def::Fn(_) | Def::Variant(..) | Def::Contract(_) => return None,
+                Def::Vec if *x == "new" => Def::VecFn(VecFn::New),
+                Def::Vec if *x == "with_capacity" => Def::VecFn(VecFn::WithCapacity),
+                Def::Fn(_) | Def::Variant(..) | Def::Contract(_) | Def::Vec | Def::VecFn(_) => return None,
             };
         }
         Some(d)
@@ -497,7 +510,7 @@ impl<'a> Builder<'a> {
             Def::Enum(e) => (c.enums[e].variants.iter().enumerate())
                 .map(|(i, v)| (Ident::new(v, proc_macro2::Span::call_site()), Def::Variant(e, i)))
                 .collect(),
-            Def::Fn(_) | Def::Struct(_) | Def::Variant(..) | Def::Contract(_) => Vec::new(),
+            Def::Fn(_) | Def::Struct(_) | Def::Variant(..) | Def::Contract(_) | Def::Vec | Def::VecFn(_) => Vec::new(),
         };
         let mut added = false;
         for (x, d) in names {
@@ -510,10 +523,11 @@ impl<'a> Builder<'a> {
     }
 }
 
-/// The names of the prelude of Rust that the frontend knows: `Option`, `Result` and their
-/// variants.
+/// The names of the prelude of Rust that the frontend knows: `Option`, `Result`, their
+/// variants and `Vec`.
 fn prelude(x: &Ident) -> Option<Def> {
     Some(match x.to_string().as_str() {
+        "Vec" => Def::Vec,
         "Option" => Def::Enum(OPTION),
         "Result" => Def::Enum(RESULT),
         "Some" => Def::Variant(OPTION, 0),

@@ -1,0 +1,42 @@
+$ diva rust run array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust print array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust analyze array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust opt array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust hints array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust cert --check array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_pattern.rs
+array_pattern.rs:6:9-14: DIVA doesn't support patterns on arrays (for now)
+    6 |         [x, y] => x + y,
+      |         ^^^^^^
+[exit 1]
+

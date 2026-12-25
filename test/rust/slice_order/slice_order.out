@@ -1,0 +1,31 @@
+$ diva rust run slice_order.rs
+3
+[exit 0]
+
+$ diva rust print slice_order.rs
+(let idx = (fun i -> i) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let s = (let %s = a in (let %lo = 0 in (let %hi = 3 in (let _ = (assert (%lo <= %hi)) in (let _ = (assert (%hi <= 3)) in {%s; %lo; (%hi - %lo)}))))) in (let %join = (fun %v -> (let %s = s in (let %i = (idx 10) in (let %l = %s.2 in (let _ = (assert (%i < %l)) in (let _ = (let %v = %v in (let %a = %s.0 in (let %i = (%s.1 + %i) in (%a.(%i) <- %v)))) in ())))))) in (if ((let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))) = 1) then 3 else (let %v = 0 in (%join %v)))))))
+[exit 0]
+
+$ diva rust analyze slice_order.rs
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust opt slice_order.rs
+(let idx = (fun i -> i) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let s = (let %s = a in {%s; 0; 3}) in (let %join = (fun %v -> (let %s = s in (let %i = (idx 10) in (let _ = (assert false) in (let _ = (let %v = %v in (let %a = %s.0 in (%a.(10) <- %v))) in ()))))) in (if ((let %s = s in %s.0.(0)) = 1) then 3 else (%join 0))))))
+[exit 0]
+
+$ diva rust hints slice_order.rs
+i#0 : 10
+!0 : [1, 3]
+!0.length : 3
+%v#12 : ⊥
+[exit 0]
+
+$ diva rust cert --check slice_order.rs
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean slice_order.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

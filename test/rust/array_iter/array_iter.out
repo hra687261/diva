@@ -1,0 +1,42 @@
+$ diva rust run array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust print array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust analyze array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust opt array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust hints array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust cert --check array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
+$ diva rust prove --check -o prove.lean array_iter.rs
+array_iter.rs:5:16-19: DIVA doesn't support `iter` here (only in `for x in a.iter()`, for now)
+    5 |     let it = a.iter();
+      |                ^^^^
+[exit 1]
+
