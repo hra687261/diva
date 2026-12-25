@@ -28,6 +28,6 @@ checked by Lean: the functions meet their contracts, and the top-level expressio
 [exit 0]
 
 $ diva c analyze --entry next,ratio narrow_sides.c
-no runtime error is possible, for all arguments of `next`, `ratio` that the types and the `requires` allow
+no runtime error is possible, for all arguments of `next`, `ratio` that the types and the `requires` allow, and that aren't the program's own refs or arrays
 [exit 0]
 

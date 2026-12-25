@@ -1,0 +1,5 @@
+analyze --entry first,get
+analyze --entry alias
+analyze --entry no_alias
+analyze --entry same
+analyze --entry alias_ref

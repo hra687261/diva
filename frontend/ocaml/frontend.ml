@@ -92,6 +92,7 @@ type ty =
   | Ty_fun
   | Ty_list of ty
   | Ty_ref of ty  (** a ref, with the type of its contents *)
+  | Ty_array of ty  (** an array, with the type of its elements *)
   | Ty_tuple of ty list  (** a tuple: the types of its components *)
   | Ty_record of string * field list  (** a record type: its name and its fields *)
   | Ty_variant of (string * ty option) list
@@ -335,8 +336,8 @@ let spec_sexp = function
   | None -> []
 
 (* [t] as [(machine BITS)], [(range LO HI)], [bool], [unit], [exn], [fun], [(list T)],
-   [(ref T)], [(record T ...)] for a tuple, [(record "point" ("x" T) ...)] for a record,
-   [(variant ("C") ("D" T))] or [any]. *)
+   [(ref T)], [(array T)], [(record T ...)] for a tuple, [(record "point" ("x" T) ...)]
+   for a record, [(variant ("C") ("D" T))] or [any]. *)
 let rec ty_to_sexp = function
   | Ty_machine bits -> List [ Atom "machine"; Atom (string_of_int bits) ]
   | Ty_range (lo, hi) ->
@@ -348,6 +349,7 @@ let rec ty_to_sexp = function
   | Ty_fun -> Atom "fun"
   | Ty_list t -> List [ Atom "list"; ty_to_sexp t ]
   | Ty_ref t -> List [ Atom "ref"; ty_to_sexp t ]
+  | Ty_array t -> List [ Atom "array"; ty_to_sexp t ]
   | Ty_tuple ts -> List (Atom "record" :: List.map ty_to_sexp ts)
   | Ty_record (n, fs) ->
       let field (f : field) = List [ Str f.name; ty_to_sexp f.ty ] in
@@ -527,6 +529,7 @@ let rec type_of env depth (t : Types.type_expr) =
     | Tconstr (p, [], _) when Path.same p Predef.path_unit -> Ty_unit
     | Tconstr (p, [], _) when Path.same p Predef.path_exn -> Ty_exn
     | Tconstr (p, [ a ], _) when Path.same p Predef.path_list -> Ty_list (sub a)
+    | Tconstr (p, [ a ], _) when Path.same p Predef.path_array -> Ty_array (sub a)
     | Tconstr (p, [ a ], _) when Path.same p Predef.path_option ->
         Ty_variant [ ("None", None); ("Some", Some (sub a)) ]
     | Tconstr (p, [ a ], _) when is_ref_type p -> Ty_ref (sub a)

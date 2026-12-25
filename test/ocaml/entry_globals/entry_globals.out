@@ -1,0 +1,40 @@
+$ diva ocaml run entry_globals.ml
+()
+[exit 0]
+
+$ diva ocaml analyze entry_globals.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt entry_globals.ml
+(let g = (ref 1) in (let f_ref = (fun r -> (let _ = (r := 0) in (let %r = (10 / !g) in %r))) in (let h = (let %t1 = (Array.make 2 1) in (let _ = (%t1.(1) <- 1) in %t1)) in (let f_arr = (fun a -> (fun i -> (let _ = (if (if (0 <= i) then (i < (Array.length a)) else false) then (a.(i) <- 0) else ()) in (let %r = (10 / h.(0)) in %r)))) in (let _ = (let %t4 = ((f_arr (let %t3 = (Array.make 1 1) in %t3)) 0) in (let %t2 = (f_ref (ref 1)) in (let %r = (%t2 + %t4) in %r))) in ())))))
+[exit 0]
+
+$ diva ocaml hints entry_globals.ml
+!0 : 1
+r#1 : ref !3
+!1 : 1
+!1.length : 2
+a#8 : array !2
+i#9 : 0
+!2 : [0, 1]
+!2.length : 1
+!3 : [0, 1]
+[exit 0]
+
+$ diva ocaml cert --check entry_globals.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean entry_globals.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry f_ref entry_globals.ml
+no runtime error found, for all arguments of `f_ref` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry f_arr entry_globals.ml
+no runtime error found, for all arguments of `f_arr` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+

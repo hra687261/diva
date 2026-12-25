@@ -21,6 +21,8 @@ inductive Ty (α : Type := Var) where
   | list (t : Ty α)
   /-- A ref, with the type of its contents. -/
   | ref (t : Ty α)
+  /-- An array, with the type of its elements, and its length if the type gives it. -/
+  | array (t : Ty α) (len : Option Nat)
   /-- A record, such as a struct of C or a tuple of OCaml: the types of its fields. -/
   | record (ts : List (Ty α))
   /-- A variant type: its constructors, each with the type of its argument, if any. -/
@@ -40,6 +42,7 @@ partial def Ty.mapM [Monad m] [Inhabited (m (Ty β))] (f : α → m β) : Ty α 
   | .fn => pure .fn
   | .list t => return .list (← t.mapM f)
   | .ref t => return .ref (← t.mapM f)
+  | .array t n => return .array (← t.mapM f) n
   | .record ts => return .record (← ts.mapM (·.mapM f))
   | .variant cs => return .variant (← cs.mapM fun (c, t) => return (← f c, ← t.mapM (·.mapM f)))
   | .any => pure .any

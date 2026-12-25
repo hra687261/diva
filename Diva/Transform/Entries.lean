@@ -7,7 +7,8 @@ import Diva.Frontend.Resolve
 
 The analysis starts from the top-level code, which OCaml always runs. With `--entry f,g`,
 `f` and `g` are also called after it (`withEntries`), with any arguments of their
-parameters' types (`Ty.flat`), which trusts the frontend's types.
+parameters' types (`Ty.flat`), which trusts the frontend's types. Ref and array arguments
+are new, not the program's own.
 -/
 
 namespace Diva.Ty
@@ -19,11 +20,14 @@ variable {A : Type} [NumDomain A]
 /-- The integers from `lo` to `hi`. A join of `lo` and `hi` could leave out those between. -/
 def rangeOf (lo hi : Int) : A := meet (assumeLe (const lo) top).2 (assumeLe top (const hi)).1
 
+/-- The integers from `0`, such as the lengths of arrays. -/
+def nonneg : A := (assumeLe (const 0) top).2
+
 /-- The values of the type `t`. -/
 partial def flat [Inhabited A] : Ty → Flat A
-  -- a ref given by other code: any value, because the analysis describes a ref by the
-  -- place of the program that creates it (see `withEntries`)
-  | .ref _ => Flat.top
+  -- a ref or an array given by other code: any value, because the analysis describes them
+  -- by the place of the program that creates them (see `withEntries`)
+  | .ref _ | .array .. => Flat.top
   | .int => Flat.ofInt AbsDomain.top
   | .range lo hi => Flat.ofInt (rangeOf lo hi)
   | .machine t => Flat.ofInt (rangeOf t.min t.max)
@@ -102,16 +106,37 @@ def atEnd (c : Expr) (lc : Loc) : Expr → Loc → LExpr
     else ⟨.letin Var.wild c (.letin x a r), .node l.span [lc, l]⟩
   | r, l => ⟨.letin Var.wild c r, .node l.span [lc, l]⟩
 
-/-- The argument for a parameter of type `t`: the free name `a`, with the values of `t`.
-    For a ref, a new ref at the site `s` (and `s + 1`, ... for a ref of a ref) that holds
-    the argument for the type of its contents: the analysis knows a ref by the site that
-    creates it, and its contents by the hint of that site. Also gives the next free site. -/
-def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (a : Var) :
-    Ty → Nat → Expr × Nat × AbsInt.Flat A
-  | .ref t, s =>
-    let (c, s', v) := argOf a t (s + 1)
-    (.ref s c, s', v)
-  | t, s => (.var a, s, t.flat)
+/-- What `argOf` gives as it goes: the next id and the next site, the values of the free
+    names, and the site of the arrays of each type of elements. -/
+structure Args (A : Type) where
+  next : Nat
+  site : Nat
+  σ : AbsInt.AEnv A := []
+  arrays : List (Ty × Nat) := []
+
+/-- The argument for a parameter `x` of type `t`: a free name, a new ref, or a new array
+    (length `x.len`, elements `x.elem`). Arrays with the same element type share a site,
+    since the caller may pass the same array twice. -/
+partial def argOf {A : Type} [AbsInt.NumDomain A] [Inhabited A] (x : String) :
+    Ty → StateM (Args A) Expr
+  | .ref t => do
+    let s ← modifyGet fun st => (st.site, { st with site := st.site + 1 })
+    return .ref s (← argOf x t)
+  | .array t n => do
+    let s ← match (← get).arrays.lookup t with
+      | some s => pure s
+      | none => modifyGet fun st =>
+        (st.site, { st with site := st.site + 1, arrays := (t, st.site) :: st.arrays })
+    let len ← match n with
+      | some n => pure (.int n)
+      | none => name s!"{x}.len" (AbsInt.Flat.ofInt Ty.nonneg)
+    return .alloc s len (← argOf s!"{x}.elem" t)
+  | t => name x t.flat
+where
+  /-- A new free name `x` with the values `v`. -/
+  name (x : String) (v : AbsInt.Flat A) : StateM (Args A) Expr :=
+    modifyGet fun st => (.var ⟨st.next, x⟩,
+      { st with next := st.next + 1, σ := st.σ ++ [(⟨st.next, x⟩, AbsInt.AVal.ofFlat v)] })
 
 /-- Why `withEntries` fails: the program has no top-level function `name`. -/
 inductive Entries.Error where
@@ -131,9 +156,7 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     Except Entries.Error (LExpr × AbsInt.AEnv A) := do
   let fns := topFns e l
   let mut out : LExpr := ⟨e, l⟩
-  let mut σ : AbsInt.AEnv A := []
-  let mut site := e.sitesEnd
-  let mut next := next
+  let mut st : Args A := { next, site := e.sitesEnd }
   for name in fs do
     -- the last declaration of `name`: the one that the end of the program sees. `name`
     -- comes from the command line, so it is a name of the source.
@@ -143,13 +166,10 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     -- the parameters whose argument is a name: the `requires` may name them
     let mut names : List (Var × Var) := []
     for (x, i) in xs.zipIdx do
-      let a : Var := ⟨next, s!"%{name}.{i}"⟩
-      next := next + 1
-      let (arg, nextSite, v) := argOf (A := A) a ((types.lookup x).getD .any) site
-      site := nextSite
+      let (arg, st') := (argOf s!"%{name}.{i}" ((types.lookup x).getD .any)).run st
+      st := st'
       call := .app call arg
-      if arg matches .var _ then names := (x, a) :: names
-      σ := σ ++ [(a, AbsInt.AVal.ofFlat v)]
+      if let .var a := arg then names := (x, a) :: names
     -- the `requires` on these parameters, on the arguments
     let conds := (reqs.filter fun c => (freeNames [] c).all fun y => (names.lookup y).isSome)
       |>.map (renameIn names)
@@ -157,6 +177,6 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
       | [] => call
       | c :: cs => .ite (cs.foldl (fun g c => .ite g c (.bool false)) c) call .unit
     out := atEnd guarded (.leaf Span.entry) out.expr out.loc
-  return (out, σ)
+  return (out, st.σ)
 
 end Diva

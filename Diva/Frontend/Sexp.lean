@@ -192,6 +192,8 @@ partial def ty : Sexp → Except Error Src.Ty
     return .machine { bits := ← nat bits, signed := false }
   | .list [.atom "list", t] => return .list (← ty t)
   | .list [.atom "ref", t] => return .ref (← ty t)
+  | .list [.atom "array", t] => return .array (← ty t) none
+  | .list [.atom "array", t, n] => return .array (← ty t) (some (← nat n))
   -- `%n` is the constructor of the tuples of `n` components, as in the code (`tuple_ctor`)
   -- a record type with its name and its named fields: `(record "point" ("x" T) ("y" T))`
   | .list (.atom "record" :: .str _ :: fs) => return .record (← fs.mapM fieldTy)

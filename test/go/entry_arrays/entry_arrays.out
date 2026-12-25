@@ -1,0 +1,36 @@
+$ diva go run entry_arrays.go
+()
+[exit 0]
+
+$ diva go print entry_arrays.go
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in ()))
+[exit 0]
+
+$ diva go analyze entry_arrays.go
+no runtime error is possible
+[exit 0]
+
+$ diva go opt entry_arrays.go
+()
+[exit 0]
+
+$ diva go hints entry_arrays.go
+a#0 : ⊥
+a#2 : ⊥
+i#3 : ⊥
+[exit 0]
+
+$ diva go cert --check entry_arrays.go
+[diva] running Lean on entry_arrays.lean
+wrote entry_arrays.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva go prove --check -o prove.lean entry_arrays.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+
+$ diva go analyze --entry first,get entry_arrays.go
+no runtime error found, for all arguments of `first`, `get` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+

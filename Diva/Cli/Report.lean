@@ -538,10 +538,11 @@ def Outcome.fails : Outcome A → Bool
   | _ => false
 
 /-- What a safe outcome covers with the entry points `fs` (`--entry`): the arguments that
-    the types of the parameters (from the frontend) and the `requires` allow. -/
+    the types of the parameters (from the frontend) and the `requires` allow, other than
+    the program's own refs and arrays. -/
 def forAll : List String → String
   | [] => ""
-  | fs => s!", for all arguments of {", ".intercalate (fs.map (s!"`{·}`"))} that the types and the `requires` allow"
+  | fs => s!", for all arguments of {", ".intercalate (fs.map (s!"`{·}`"))} that the types and the `requires` allow, and that aren't the program's own refs or arrays"
 
 /-- The lines of `o`, with the entry points `entries`. `place`, `code` and `excerpt` are
     those of `lines`. -/

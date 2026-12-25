@@ -244,6 +244,11 @@ func machineType(n ast.Node, ty types.Type) string {
 	if ty == nil {
 		return "unit"
 	}
+	// an array has the length of its type. A slice is any value for now: it also has an
+	// offset and a capacity.
+	if a, ok := ty.Underlying().(*types.Array); ok {
+		return list("array", machineType(n, a.Elem()), atom(a.Len()))
+	}
 	if _, _, ok := seqType(ty); ok {
 		return "any"
 	}
