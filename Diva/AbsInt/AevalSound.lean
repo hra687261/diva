@@ -1016,7 +1016,17 @@ theorem apply_sound [NumDomain A] {af aa : AVal A} {s : Group} {x : Var}
         cases h0 : S₀.rest with
         | nil => rw [h0] at hPs; exact hPs.elim
         | cons _ _ => rw [h0] at hchk; exact hchk.elim
-  next => exact AVal.mem_top _
+  next =>
+    split
+    next => exact AVal.mem_top _
+    next hno =>
+      -- `af` has no summary and is not "any function": it has no closure
+      simp only [Bool.or_eq_true, not_or, Bool.not_eq_true, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] at hno
+      cases hf with
+      | flat h => simp [Flat.mem, hno.1] at h
+      | list _ hm _ => exact hm.elim
+      | sum _ _ _ hS => simp [hno.2] at hS
 
 /-- The summary `S` of `let rec f x = b` describes its closure, if `b` was checked against
     `S`, with `f` bound to `S`. -/
@@ -1226,7 +1236,7 @@ theorem field_mem [NumDomain A] {a : AVal A} {v₀ v : Value} {i : Nat} (ha : a.
     (hr : fieldV v₀ i = .ok v) :
     (match a.fields with
       | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
-      | none => AVal.top).mem v := by
+      | none => if a.record then AVal.top else AVal.ofFlat Flat.bot).mem v := by
   cases v₀
   case record vs =>
     simp only [fieldV] at hr
@@ -1238,7 +1248,7 @@ theorem field_mem [NumDomain A] {a : AVal A} {v₀ v : Value} {i : Nat} (ha : a.
       have hm := AVal.mem_record ha
       simp only [Flat.mem] at hm
       cases hf : a.fields with
-      | none => exact AVal.mem_top _
+      | none => simp only [hm.1, if_true]; exact AVal.mem_top _
       | some ws =>
         rw [hf] at hm
         obtain ⟨w', hw', hm'⟩ := Flat.memFields_get hm.2 hv

@@ -1241,8 +1241,8 @@ impl<'a> Emit<'a> {
     }
 
     /// `(info FIELD ...)`: the join points and the loops, and for a function, the types of
-    /// its parameters and of its result, and the arrays of its caller that it may write. A
-    /// function without parameters takes `()`.
+    /// its parameters and of its result, the arrays of its caller that it may write, and
+    /// what the types of its parameters say. A function without parameters takes `()`.
     fn info(&self, function: bool) -> Sexp {
         let mut fields = Vec::new();
         if function {
@@ -1256,6 +1256,9 @@ impl<'a> Emit<'a> {
             fields.push(list("result", [type_sexp(self.file, &f.result)]));
             if let Some(ws) = &f.writes {
                 fields.push(list("writes", ws.iter().map(|t| self.term(t))));
+            }
+            if !f.facts.is_empty() {
+                fields.push(list("facts", f.facts.iter().map(|t| self.term(t))));
             }
         }
         fields.push(list("joins", self.joins.iter().map(|k| Sexp::str(k))));

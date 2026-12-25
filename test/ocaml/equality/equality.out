@@ -14,8 +14,8 @@ $ diva ocaml hints equality.ml
 k#0 : 3
 k#0 : 1
 k#0 : 0
-b#4 : false
 b#4 : true
+b#4 : false
 b#4 : bool
 %t124#16 : [{1; Leaf}]
 $%t123#15 : false
@@ -31,12 +31,12 @@ $%t114#46 : true
 %t102#57 : {1; 2}
 $%t101#56 : true
 %t103#58 : {1; 2}
-%t83#67 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+%t83#67 : Node {Node {Leaf; 1; Leaf} | Leaf; [1, 3]; Node {Leaf; 3; Leaf} | Leaf} | Leaf
 $%t82#66 : bool
-%t84#68 : Leaf | Node {Leaf; [1, 3]; Node {Leaf; [2, 3]; Leaf | Node ...} | Leaf}
-%t66#83 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+%t84#68 : Node {Leaf; [1, 3]; Node {Leaf; [2, 3]; Node ... | Leaf} | Leaf} | Leaf
+%t66#83 : Node {Node {Leaf; 1; Leaf} | Leaf; [1, 3]; Node {Leaf; 3; Leaf} | Leaf} | Leaf
 $%t65#82 : bool
-%t67#84 : Node {Leaf | Node {Leaf; 1; Leaf}; [1, 3]; Leaf | Node {Leaf; 3; Leaf}} | Leaf
+%t67#84 : Node {Node {Leaf; 1; Leaf} | Leaf; [1, 3]; Node {Leaf; 3; Leaf} | Leaf} | Leaf
 %t55#101 : None
 $%t54#100 : false
 %t56#102 : Some 1

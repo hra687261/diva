@@ -422,7 +422,8 @@ int inc(int x);
 
 Options of `analyze`:
 - `--entry f,g`: also analyze `f` and `g` for all the arguments of their types, as functions
-  of a library. Ref and array arguments are new, not the program's own;
+  of a library. Ref and array arguments are new, not the program's own. The call assumes
+  the `requires` and what the types say, such as `0 <= offset` for a Go slice;
 - `--oracle CMD`: ask a command (such as an LLM), for hints when the analysis finds a possible failure;
 - `--fuel N`: how deep a run may go (also for `run`). `analyze` runs the calls whose
   arguments are literals, such as `count [1; 2; 3]`, and uses their results.
@@ -550,7 +551,8 @@ make test-update -j4  # the same, and rewrite the expected outputs
   such as `c.is_alphabetic()`.
 - `analyze` on `Vec`s: a `push` that grows the array, when the length isn't known, and the
   length of a `Vec` against the length of its array, give false alarms. So does `--entry`
-  on slices and `Vec`s, whose types don't tie the offset and the length to the array.
+  on slices and `Vec`s: the call assumes that they are in their array, but the analysis
+  doesn't relate the fields of a record to each other or to the length of the array.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

@@ -62,15 +62,31 @@ def requiresOf : Expr → List Expr
   | .letin x (.assert c) r => if x == Var.requires then c :: requiresOf r else []
   | _ => []
 
-/-- The condition `c` of a `requires`, where the names of `m` are replaced by the names that
-    `m` gives them. Such a condition binds no name (`Term.toExpr`). -/
-def renameIn (m : List (Var × Var)) : Expr → Expr
-  | .var x => .var ((m.lookup x).getD x)
-  | .deref a => .deref (renameIn m a)
-  | .binop op a b => .binop op (renameIn m a) (renameIn m b)
-  | .ite a b c => .ite (renameIn m a) (renameIn m b) (renameIn m c)
-  | .listLen a => .listLen (renameIn m a)
+/-- The condition `c` of a `requires` or a fact, where the parameters are replaced by the
+    arguments that `m` gives them. A field of a record written out is that field, and the
+    length of a new array is its length. Such a condition binds no name (`Term.toExpr`). -/
+def substIn (m : List (Var × Expr)) : Expr → Expr
+  | .var x => (m.lookup x).getD (.var x)
+  | .deref a => .deref (substIn m a)
+  | .binop op a b => .binop op (substIn m a) (substIn m b)
+  | .ite a b c => .ite (substIn m a) (substIn m b) (substIn m c)
+  | .listLen a => .listLen (substIn m a)
+  | .field a i => match substIn m a with
+    | .record es => es[i]?.getD (.field (.record es) i)
+    | a' => .field a' i
+  | .len a => match substIn m a with
+    | .alloc _ n _ => n
+    | a' => .len a'
   | e => e
+
+/-- `c` is made of names, integers and booleans, with operations and `if`s: it allocates
+    nothing, so it can guard a call. -/
+def isCond : Expr → Bool
+  | .var _ | .int _ | .bool _ => true
+  | .binop _ a b => isCond a && isCond b
+  | .ite a b c => isCond a && isCond b && isCond c
+  | .listLen a | .deref a => isCond a
+  | _ => false
 
 /-- The top-level functions of `e`, with their parameters and the conditions of their
     `requires`. `l` has the positions of `e`: the span of each function is that of its
@@ -152,9 +168,10 @@ def Entries.Error.msg : Entries.Error → String
 /-- `e`, then a call of each function of `fs` on free names. `σ` gives these names the
     values of their parameter types `types` (a ref gets a new ref, `argOf`). The free names
     get ids from `next` on. Each call is made only if its arguments satisfy the `requires`
-    (`if c then f a b else ()`), since callers promise them. `l` has the positions of `e`. -/
+    and the facts of the types that `facts` gives each function (`if c then f a b else ()`),
+    since callers promise them. `l` has the positions of `e`. -/
 def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
-    (types : List (Var × Ty)) (next : Nat) (e : Expr) (l : Loc) :
+    (types : List (Var × Ty)) (facts : List (Var × List Expr)) (next : Nat) (e : Expr) (l : Loc) :
     Except Entries.Error (LExpr × AbsInt.AEnv A) := do
   let fns := topFns e l
   let mut out : LExpr := ⟨e, l⟩
@@ -165,16 +182,16 @@ def withEntries {A : Type} [AbsInt.NumDomain A] [Inhabited A] (fs : List String)
     let some (f, xs, _, reqs) := (fns.filter (·.1.name == name)).getLast?
       | throw (.noFunction name)
     let mut call := Expr.var f
-    -- the parameters whose argument is a name: the `requires` may name them
-    let mut names : List (Var × Var) := []
+    let mut args : List (Var × Expr) := []
     for (x, i) in xs.zipIdx do
       let (arg, st') := (argOf s!"%{name}.{i}" ((types.lookup x).getD .any)).run st
       st := st'
       call := .app call arg
-      if let .var a := arg then names := (x, a) :: names
-    -- the `requires` on these parameters, on the arguments
-    let conds := (reqs.filter fun c => (freeNames [] c).all fun y => (names.lookup y).isSome)
-      |>.map (renameIn names)
+      args := (x, arg) :: args
+    -- the `requires` and the facts, on the free names of the arguments
+    let free := args.flatMap fun (_, a) => freeNames [] a
+    let conds := (reqs ++ (facts.lookup f).getD []).map (substIn args) |>.filter fun c =>
+      isCond c && (freeNames [] c).all free.contains
     let guarded := match conds with
       | [] => call
       | c :: cs => .ite (cs.foldl (fun g c => .ite g c (.bool false)) c) call .unit

@@ -8,7 +8,7 @@ use syn::spanned::Spanned;
 use syn::punctuated::Punctuated;
 use syn::{BinOp, Ident, Lit, Pat, Token, UnOp};
 
-use crate::contract::{ContractItem, Structs, contract, term, writes};
+use crate::contract::{ContractItem, Structs, contract, facts, term, writes};
 use crate::ir::{
     Arith, Arm, Block, Cmp, Ctor, EnumInfo, Expr, File, FileError, FnId, Function, Kind, Local, LocalId, Loop,
     Pattern, Result, Stmt, Term, Variant, error, holds_array, unsupported,
@@ -2155,5 +2155,6 @@ fn function(
         result,
         calls: l.calls.into_iter().collect(),
         writes: writes(&def.sig, &sig.params, structs, enums),
+        facts: facts(&sig.params, structs),
     })
 }

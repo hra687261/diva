@@ -1,1 +1,3 @@
 analyze --entry first,get
+analyze --entry head
+analyze --entry badSlice

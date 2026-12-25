@@ -13,4 +13,18 @@ func get(a [4]int8, i int) int8 {
 	return 0
 }
 
+// a slice is a record of an array and integers. The types of `--entry` don't tie the
+// integers to the length of the array, so this alarms
+func head(s []int) int {
+	if len(s) == 0 {
+		return 0
+	}
+	return s[0]
+}
+
+// may be out of bounds
+func badSlice(s []int, i int) int {
+	return s[i]
+}
+
 func main() {}

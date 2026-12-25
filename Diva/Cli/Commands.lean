@@ -97,7 +97,7 @@ def print (sm : SourceMap)
 
 /-- The program that `read` reads in `sm`, with a call of each entry point of `entries`,
     and the values of the arguments of these calls (`withEntries`). The values come from
-    the types of the parameters, `types` (from the OCaml frontend). Also gives the join
+    the types of the parameters, `types`, and the facts of these types. Also gives the join
     points of C (`Program.joins`). -/
 def readEntries (read : Reader) (sm : SourceMap)
     (types : List TypeHint) (entries : List String) :
@@ -106,7 +106,11 @@ def readEntries (read : Reader) (sm : SourceMap)
   | .error e => .error (parseError sm e)
   | .ok p =>
     let ⟨e, l⟩ := p.lexpr
-    match withEntries entries p.types p.next e l with
+    -- the facts of the types of the parameters of each function
+    let facts := p.items.filterMap fun (i, _) => match i with
+      | .decl b _ info => some (b.name, info.facts.map (·.toExpr))
+      | .expr .. => none
+    match withEntries entries p.types facts p.next e l with
     | .ok (le, σ) => .ok (le, σ, p.joins)
     | .error msg => .error { err := [Note.entries msg], code := 1 }
 

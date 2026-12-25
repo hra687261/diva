@@ -13,16 +13,10 @@ slice_range.rs:4:5-12: `a[1..hi]` may fail (in the call `part(&a, 4)`)
 slice_range.rs:4:5-18: `a[1..hi].len()`: may not be a record with a field 2 (⊥) (in the call `part(&a, 4)`)
     4 |     a[1..hi].len()
       |     ^^^^^^^^^^^^^^
-slice_range.rs:9:25-49: `part(&a, 3) + part(&a, 4)`: the operands may not be integers (2 and ⊤)
-    9 |     std::process::exit((part(&a, 3) + part(&a, 4)) as i32);
-      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^
-slice_range.rs:9:25-49: `part(&a, 3) + part(&a, 4)`: may overflow 64-bit unsigned integers (result: [-∞, +∞])
-    9 |     std::process::exit((part(&a, 3) + part(&a, 4)) as i32);
-      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
 $ diva rust opt slice_range.rs
-(let part = (fun a -> (fun hi -> (let %s = a in (let %hi = hi in (let _ = (assert (1 <= %hi)) in (let _ = (assert (%hi <= 3)) in {%s; 1; (%hi - 1)})))).2)) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let %c = (((let %r = (((part a) 3) + ((part a) 4)) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))
+(let part = (fun a -> (fun hi -> (let %s = a in (let %hi = hi in (let _ = (assert (1 <= %hi)) in (let _ = (assert (%hi <= 3)) in {%s; 1; (%hi - 1)})))).2)) in (let a = (let %a = (Array.make 3 1) in (let _ = (%a.(1) <- 2) in (let _ = (%a.(2) <- 3) in %a))) in (let %c = (((let %r = (((part a) 3) + ((part a) 4)) in %r) + 4294967296) mod 4294967296) in (if (%c <= 2147483647) then %c else (%c - 4294967296)))))
 [exit 0]
 
 $ diva rust hints slice_range.rs

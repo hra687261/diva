@@ -244,13 +244,14 @@ func machineType(n ast.Node, ty types.Type) string {
 	if ty == nil {
 		return "unit"
 	}
-	// an array has the length of its type. A slice is any value for now: it also has an
-	// offset and a capacity.
+	// an array has the length of its type. A slice is the record of its array, of any
+	// length, and its offset, length and capacity (`sliceArray`, ...).
 	if a, ok := ty.Underlying().(*types.Array); ok {
 		return list("array", machineType(n, a.Elem()), atom(a.Len()))
 	}
-	if _, _, ok := seqType(ty); ok {
-		return "any"
+	if elem, _, ok := seqType(ty); ok {
+		i := machineType(n, types.Typ[types.Int])
+		return list("record", list("array", machineType(n, elem)), i, i, i)
 	}
 	if isBool(ty) {
 		return "bool"
@@ -1008,6 +1009,27 @@ const (
 	sliceCap
 )
 
+// typeFacts is what the type `ty` of the term `x` says: a slice is in its array, with
+// `0 <= offset`, `0 <= length <= capacity`, and the same for the fields of a struct.
+func typeFacts(x string, ty types.Type) []string {
+	if s, ok := structType(ty); ok {
+		var facts []string
+		for i := range s.NumFields() {
+			facts = append(facts, typeFacts(list("field", atom(i), x), s.Field(i).Type())...)
+		}
+		return facts
+	}
+	if _, isArray, ok := seqType(ty); !ok || isArray {
+		return nil
+	}
+	field := func(i int) string { return list("field", atom(i), x) }
+	le := func(a, b string) string { return list("binop", "le", a, b) }
+	zero := list("int", "0")
+	end := list("binop", "add", field(sliceOffset), field(sliceCap))
+	return []string{le(zero, field(sliceOffset)), le(zero, field(sliceLen)),
+		le(field(sliceLen), field(sliceCap)), le(end, list("alen", field(sliceArray)))}
+}
+
 // sliceField is the field `i` of the slice `s`: `sliceArray`, ...
 func (t *translator) sliceField(n ast.Node, s string, i int) string {
 	return t.node("field", n, atom(i), s)
@@ -1557,10 +1579,12 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	for i := len(params) - 1; i >= 1; i-- {
 		code = t.lam(d, names[i], code)
 	}
+	var facts []string
 	for i, p := range params {
 		ty := t.info.Defs[p].Type()
 		hints = append(hints, list(t.at(d), str(names[i]), machineType(p, ty)))
 		paramTypes = append(paramTypes, machineType(p, ty))
+		facts = append(facts, typeFacts(list("var", str(names[i])), ty)...)
 	}
 	first := "_"
 	if len(params) > 0 {
@@ -1583,7 +1607,11 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	if c, ok := f.contract(d, byName, goName, result); ok {
 		extras = append(extras, c)
 	}
-	extras = append(extras, list(append([]string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}, f.bodyInfo()...)...))
+	info := []string{"info", list(append([]string{"params"}, paramTypes...)...), list("result", machineType(d, result))}
+	if len(facts) > 0 {
+		info = append(info, list(append([]string{"facts"}, facts...)...))
+	}
+	extras = append(extras, list(append(info, f.bodyInfo()...)...))
 	name := str(t.name(t.info.Defs[d.Name]))
 	if head == "let" {
 		return list(append([]string{"let", name, t.lam(d, first, code)}, extras...)...), hints

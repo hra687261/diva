@@ -119,6 +119,9 @@ structure ItemInfo (α : Type := Var) where
   /-- The arrays that the function may write, from its parameters (`Store.frame`). `none`: no
       frame. `some []`: the function writes only what it creates. -/
   writes : Option (List (Term α)) := none
+  /-- What the types of the parameters say, such as the bounds of a slice. Unchecked: the
+      calls of `--entry` assume them (`withEntries`). -/
+  facts : List (Term α) := []
   deriving Inhabited, BEq
 
 /-- A top-level item: a declaration `let f x = e` (without `in`), with the contract

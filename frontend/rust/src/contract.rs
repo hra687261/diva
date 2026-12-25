@@ -80,7 +80,7 @@ pub fn contract(
         }
     }
     let empty = c.requires.is_empty() && c.ensures.is_empty();
-    c.facts = params.iter().enumerate().flat_map(|(i, p)| type_facts(Term::Local(i), &p.ty, fields)).collect();
+    c.facts = facts(params, fields);
     c.facts.extend(separate(sig, params));
     Ok(if empty { None } else { Some(c) })
 }
@@ -237,6 +237,11 @@ fn parts(a: Term, t: &Ty) -> Option<(Term, Term, Term)> {
         Ty::Vec(_) => Some((field(0), zero(), field(1))),
         _ => None,
     }
+}
+
+/// What the types of the parameters `params` say (`type_facts`).
+pub fn facts(params: &[Local], fields: &[Vec<(String, Ty)>]) -> Vec<Term> {
+    params.iter().enumerate().flat_map(|(i, p)| type_facts(Term::Local(i), &p.ty, fields)).collect()
 }
 
 /// What the type `ty` of `t` says: the elements of an array, a slice or a `Vec` are in its

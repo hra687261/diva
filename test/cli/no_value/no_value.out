@@ -1,0 +1,30 @@
+$ diva run no_value.ml
+runtime error: type error
+[exit 1]
+
+$ diva analyze no_value.ml
+no_value.ml:3:15-17: `x.0`: may not be a record with a field 0 (2) (in the call `field 2`)
+    3 | let field x = x.0 + 1
+      |               ^^^
+no_value.ml:4:14-16: `f 1`: may call something that is not a function (3) (in the call `call 3`)
+    4 | let call f = f 1 + 1
+      |              ^^^
+[exit 1]
+
+$ diva opt no_value.ml
+(let field = (fun x -> (x.0 + 1)) in (let call = (fun f -> ((f 1) + 1)) in ((field 2) + (call 3))))
+[exit 0]
+
+$ diva hints no_value.ml
+x#0 : 2
+f#2 : 3
+[exit 0]
+
+$ diva cert --check no_value.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva prove --check -o prove.lean no_value.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

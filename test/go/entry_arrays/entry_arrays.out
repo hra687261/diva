@@ -3,7 +3,7 @@ $ diva go run entry_arrays.go
 [exit 0]
 
 $ diva go print entry_arrays.go
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in ()))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in ()))))
 [exit 0]
 
 $ diva go analyze entry_arrays.go
@@ -18,6 +18,9 @@ $ diva go hints entry_arrays.go
 a#0 : ⊥
 a#2 : ⊥
 i#3 : ⊥
+s#5 : ⊥
+s#11 : ⊥
+i#12 : ⊥
 [exit 0]
 
 $ diva go cert --check entry_arrays.go
@@ -33,4 +36,22 @@ no function has a contract: write one in comments `//@ requires ...` and `//@ en
 $ diva go analyze --entry first,get entry_arrays.go
 no runtime error found, for all arguments of `first`, `get` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
 [exit 0]
+
+$ diva go analyze --entry head entry_arrays.go
+entry_arrays.go:22:9-12: `s[0]` may fail
+   22 | 	return s[0]
+      | 	       ^^^^
+entry_arrays.go:22:9-12: `s[0]`: the index ([0, 9223372036854775807]) may be out of bounds (length: [0, +∞])
+   22 | 	return s[0]
+      | 	       ^^^^
+[exit 1]
+
+$ diva go analyze --entry badSlice entry_arrays.go
+entry_arrays.go:27:9-12: `s[i]` may fail
+   27 | 	return s[i]
+      | 	       ^^^^
+entry_arrays.go:27:9-12: `s[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
+   27 | 	return s[i]
+      | 	       ^^^^
+[exit 1]
 

@@ -321,7 +321,8 @@ def apply [NumDomain A] (opt : Bool) (af aa : AVal A) : AVal A :=
     -- a curried function: the closure for the next parameters
     | P :: Ps =>
       { AVal.summary ⟨P, Ps, S.res, S.fails, S.raises⟩ with more := Ss.filterMap Summary.next }
-  | [] => AVal.top
+  -- no summary used: any value, unless `af` may not be a function (then the call fails)
+  | [] => if af.fn || af.sum.isSome then AVal.top else AVal.bot
 
 /-- The preconditions of the parameters of the `fun`s that `b` starts with: for
     `fun y -> fun z -> e`, those of `y` and `z`. -/
@@ -1355,9 +1356,10 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
   -- records: the value of each field
   | .record fs => AVal.recordOf (some (fieldsOfM opt ext H μ σ fs))
   | .field e i =>
-    match (aevalM opt ext H μ σ e).fields with
+    let a := aevalM opt ext H μ σ e
+    match a.fields with
     | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
-    | none => AVal.top
+    | none => if a.record then AVal.top else AVal.ofFlat Flat.bot
   -- `{e with i = v}` where `e` is no record fails: no value
   | .setField e i v =>
     let a := aevalM opt ext H μ σ e
@@ -1990,7 +1992,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     let re := runM opt ext H μ σ e
     ⟨match re.val.fields with
      | some ws => AVal.ofFlat (ws[i]?.getD Flat.bot)
-     | none => AVal.top,
+     | none => if re.val.record then AVal.top else AVal.ofFlat Flat.bot,
      re.fails || !re.val.hasField i, re.raises, μ.stay (.field e i)⟩
   | .setField e i v =>
     let re := runM opt ext H μ σ e

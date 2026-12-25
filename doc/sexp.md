@@ -33,6 +33,7 @@ FIELD   ::= (params TYPE ...) | (result TYPE)    the types of the parameters and
           | (invariants ("l" TERM ...) ...)      the invariants of the loop `l`
           | (bareLoops START ...)                the start byte of each loop without invariant
           | (writes TERM ...)                    the arrays that the function may write
+          | (facts TERM ...)                     what the types of the parameters say
 ```
 
 - The `INFO` of a function gives the types of its parameters and of its result, which

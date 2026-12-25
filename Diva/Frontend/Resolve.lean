@@ -341,9 +341,11 @@ def item (types : List TypeHint) (sc refs grp : Scope) :
     let refs := match b, b' with
       | .val x (.ref ..), .val v _ => (x, v) :: refs
       | _, _ => refs
-    -- the arrays that the function writes name its parameters
-    let writes ← info.writes.mapM (·.mapM (term (xs.zip vs) fun y => (some l.span, .notParam y f)))
-    return ((.decl b' spec { ← itemInfo info with writes }, l), (f, b'.name) :: sc, refs)
+    -- the arrays that the function writes, and the facts of the types, name its parameters
+    let param := term (xs.zip vs) fun y => (some l.span, .notParam y f)
+    let writes ← info.writes.mapM (·.mapM param)
+    let facts ← info.facts.mapM param
+    return ((.decl b' spec { ← itemInfo info with writes, facts }, l), (f, b'.name) :: sc, refs)
 
 /-- The names of the functions of the group that starts with the first of the items `is`:
     the `recAnd`s, then the `recFn` that ends the group. Empty if the first item doesn't

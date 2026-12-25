@@ -287,6 +287,7 @@ def info : Sexp → Except Error Src.ItemInfo
     | .list (.atom "invariants" :: ls) => return { i with invariants := ← ls.mapM invariants }
     | .list (.atom "bareLoops" :: ns) => return { i with bareLoops := ← ns.mapM nat }
     | .list (.atom "writes" :: ts) => return { i with writes := some (← ts.mapM term) }
+    | .list (.atom "facts" :: ts) => return { i with facts := ← ts.mapM term }
     | x => .error (.notA x .infoField)
   | x => .error (.notA x .info)
 

@@ -390,6 +390,8 @@ pub struct Function {
     pub calls: Vec<FnId>,
     /// The arrays of its caller that it may write (`contract::writes`).
     pub writes: Option<Vec<Term>>,
+    /// What the types of its parameters say (`contract::facts`).
+    pub facts: Vec<Term>,
 }
 
 pub struct File {
