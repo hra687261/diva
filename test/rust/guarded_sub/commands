@@ -1,0 +1,5 @@
+analyze --entry sub
+analyze --entry bad_ne
+analyze --entry bad_flip
+analyze --entry sub3
+analyze --entry bad_sub3

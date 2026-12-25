@@ -596,9 +596,9 @@ structure FnInfo where
     parameter is `x` (`AState.entries`). -/
 abbrev Entries (A : Type) := List ((Var × Nat) × Contents A)
 
-/-- For each `x`: the facts at the start of the function whose last parameter is `x`
-    (`AState.entryRels`). -/
-abbrev EntryRels (A : Type) := List (Var × List (Diff Node A))
+/-- For each `x`: the facts and the linear facts at the start of the function whose last
+    parameter is `x` (`AState.entryRels`). -/
+abbrev EntryRels (A : Type) := List (Var × List (Diff Node A) × List Lin)
 
 /-- The state of the analysis: the store, only with `ext`, and the facts (`rels`). Without
     `ext`, the facts are the only part used, and a body starts with nothing known. -/
@@ -624,6 +624,14 @@ structure AState (A : Type) where
   /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
       the `if`s around. -/
   rels : List (Diff Node A) := []
+  /-- `(x, s)`: the name `x` is the sum `s` of signed terms plus a constant (`sumOf`), from
+      `let x = e`. `proves` reads its goals with them. -/
+  sums : List (Var × List Node × Int) := []
+  /-- With `ext`, the linear facts that hold here (`Lin`): from the conditions around. -/
+  lins : List Lin := []
+  /-- With `ext`, `(t, s)`: the integer or length `t` of a record or an array bound by `let` is
+      the sum `s` (`argSum`). The checks and `relFails` read their goals with them (`readSum`). -/
+  fieldSums : List (Term × List Node × Int) := []
   /-- The checks use the facts (`branch`, `proves`). Without them the check is cheaper. A
       certificate turns them off if the program is proved without them. -/
   relational : Bool := true
@@ -676,15 +684,74 @@ def rebind (x : Var) (k : Option Int) (μ : AState A) : AState A :=
         | none => (s, { c with rest := c.all, below := none })
       | none => (s, c) }
 
-/-- A root of `defs`, an end of `below` or a fact is about `x`. -/
+/-- `l.filter p`, without a copy when every element passes. -/
+def keepAll {α : Type} (p : α → Bool) (l : List α) : List α := if l.all p then l else l.filter p
+
+omit [NumDomain A] in
+@[simp] theorem keepAll_eq {α : Type} (p : α → Bool) (l : List α) : keepAll p l = l.filter p := by
+  unfold keepAll
+  split
+  · rename_i h
+    exact (List.filter_eq_self.mpr fun a ha => List.all_eq_true.mp h a ha).symm
+  · rfl
+
+/-- The sum `(y, s)` of `sums` is about `x`. -/
+def sumMentions (x : Var) (p : Var × List Node × Int) : Bool :=
+  p.1 == x || p.2.1.any (·.mentions x)
+
+/-- A root of `defs`, an end of `below`, a fact or a sum is about `x`. -/
 def mentions (μ : AState A) (x : Var) : Bool :=
   μ.defs.any (fun (z, y, _) => z == x || y == x) ||
     μ.store.any (fun (_, c) => c.below.any (·.1 == x)) ||
-    μ.rels.any fun f => (Relation.terms f).any (·.mentions x)
+    μ.rels.any (fun f => (Relation.terms f).any (·.mentions x)) || μ.sums.any (sumMentions x) ||
+    μ.lins.any (fun l => l.ns.any (·.mentions x)) ||
+    μ.fieldSums.any fun (t, ns, _) => t.mentions x || ns.any (·.mentions x)
 
-/-- `μ` without the facts about `x`. -/
+/-- `μ` without the facts and sums about `x`. In its linear facts, `x` is replaced by its sum
+    if it has one. -/
 def forgetFacts (μ : AState A) (x : Var) : AState A :=
-  { μ with rels := μ.rels.filter fun f => !(Relation.terms f).any (·.mentions x) }
+  let lins := match μ.sums.lookup x with
+    | some s => μ.lins.map (Lin.subst x s)
+    | none => μ.lins
+  { μ with rels := keepAll (fun f => !(Relation.terms f).any (·.mentions x)) μ.rels
+           sums := keepAll (fun p => !sumMentions x p) μ.sums
+           lins := keepAll (fun l => !l.ns.any (·.mentions x)) lins
+           fieldSums := keepAll (fun (t, ns, _) => !t.mentions x && !ns.any (·.mentions x))
+             μ.fieldSums }
+
+/-- `n` read with `fieldSums`: the sum of its term if it has one. -/
+def readNode (μ : AState A) (n : Node) : List Node × Int :=
+  match μ.fieldSums.find? (·.1 == n.t) with
+  | some (_, ns, d) => if n.pos then (ns, d) else (ns.map Signed.neg, -d)
+  | none => ([n], 0)
+
+/-- `Σ ns + d`, each term read with `fieldSums` (`readNode`). -/
+def readSum (μ : AState A) (ns : List Node) (d : Int) : List Node × Int :=
+  if μ.fieldSums.isEmpty then (ns, d) else
+  let (ms, e) := ns.foldl (init := ([], d)) fun (ms, e) n =>
+    let (ns', d') := μ.readNode n
+    (ms ++ ns', e + d')
+  (cancel ms, e)
+
+/-- `t + d`, with `t` read with `fieldSums` if it stays one term. -/
+def readTerm (μ : AState A) (p : Node × Int) : Node × Int :=
+  match μ.readSum [p.1] p.2 with
+  | ([], e) => (.zero, e)
+  | ([t], e) => (t, e)
+  | _ => p
+
+/-- The goal `Σ ns ≤ k` read with `fieldSums` (`readSum`). -/
+def readLin (μ : AState A) (l : Lin) : Lin :=
+  let (ns, e) := μ.readSum l.ns 0
+  ⟨ns, l.k - e⟩
+
+/-- The sums of `μ`, as names bound in `sumOf`. -/
+def sumEnv (μ : AState A) : List (Var × Option (List Node × Int)) :=
+  μ.sums.map fun (x, s) => (x, some s)
+
+/-- A name of `e` has a sum in `μ`: reading `e` with `sumEnv` may change it. -/
+def hasSums (μ : AState A) (e : Expr) : Bool :=
+  !μ.sums.isEmpty && (freeNames [] e).any fun y => (μ.sums.lookup y).isSome
 
 /-- `μ` without anything about `x`, for a new `x`: the roots and ends of `below` (`rebind`), and
     the facts. A name that DIVA reserves, such as `%r`, is bound many times. -/
@@ -714,23 +781,111 @@ def copies (μ : AState A) (x : Var) (e1 : Expr) : List (Diff Node A) :=
     ps.eraseDups.map fun (t, t') => Diff.eq ⟨t, true⟩ ⟨t', true⟩ 0
   | none => []
 
+/-- The integer at the path `p` of fields of `a`, or with `l` the length of the array there,
+    as a sum of terms plus a constant (`Term.at`). `env` has the `let`s around that bind a sum
+    (`sumOf`). After `let y = e1` with `e1` not a sum, a term of `y` is read in `e1`: the values
+    are immutable. In `e2`, `y` and the sums that mention it are no longer those of `env`. -/
+partial def argSum (env : List (Var × Option (List Node × Int))) (a : Expr) (p : List Nat)
+    (l : Bool) : Option (List Node × Int) :=
+  match a, p with
+  | .record es, i :: p => es[i]?.bind fun e => argSum env e p l
+  | .alloc _ n _, [] => if l then sumOf env n else none
+  | .letin y e1 e2, p =>
+    match sumOf env e1 with
+    | some s => argSum ((y, some s) :: env) e2 p l
+    | none =>
+      let inner := env.filterMap fun (z, s) =>
+        if z == y then none else some (z, s.bind fun s => if s.1.any (·.mentions y) then none else s)
+      (argSum inner e2 p l).bind fun (ns, d) =>
+      ns.foldlM (init := ([], d)) fun (ms, e) n =>
+        match n.t.view with
+        | some (z, q, l') =>
+          if z == y then
+            (argSum env e1 q l').map fun (ts, d') =>
+              if n.pos then (ms ++ ts, e + d') else (ms ++ ts.map Signed.neg, e - d')
+          else some (ms ++ [n], e)
+        | none => some (ms ++ [n], e)
+  | a, p =>
+    if p.isEmpty && !l then sumOf env a
+    else (pathOf a).bind fun (y, q) =>
+      (rootIn env y).map fun z => ([⟨Term.at z (q ++ p) l, true⟩], 0)
+
+/-- `argSum` when it is one term plus a constant. -/
+def argAt (env : List (Var × Option (List Node × Int))) (a : Expr) (p : List Nat)
+    (l : Bool) : Option (Node × Int) :=
+  match argSum env a p l with
+  | some ([], d) => some (.zero, d)
+  | some ([t], d) => some (t, d)
+  | _ => none
+
+/-- The paths of fields to the integers (`false`) and to the arrays (`true`) of the argument
+    `a`: from its form, else from its value in `σ` (`Flat.paths`). `env` has the names of the
+    `let`s around `a`, with their definitions. -/
+partial def argPaths (σ : AEnv A) (env : List (Var × Expr)) :
+    Expr → List (List Nat × Bool)
+  | .record es => es.zipIdx.flatMap fun (e, i) => (argPaths σ env e).map fun (p, l) => (i :: p, l)
+  | .alloc .. => [([], true)]
+  | .letin y e1 e2 => argPaths σ ((y, e1) :: env) e2
+  | a => match pathOf a with
+    | some (y, q) => match env.lookup y with
+      | some e1 => (argPaths σ env e1).filterMap fun (p, l) =>
+        if q.isPrefixOf p then some (p.drop q.length, l) else none
+      | none => ((σ.get y).flat.atPath q).paths
+    | none => [([], false)]
+
+/-- The linear facts of `μ` copied for `let x = y.q`, as in `copies`. -/
+def copyLins (μ : AState A) (x : Var) (e1 : Expr) : List Lin :=
+  match pathOf e1 with
+  | some (y, q) =>
+    if y == x then [] else
+    μ.lins.filterMap fun l =>
+      if l.ns.any (·.mentions x) then none else
+      let ns := l.ns.map fun n => match n.t.rename y q x with
+        | some t => ⟨t, n.pos⟩
+        | none => n
+      if ns == l.ns then none else some ⟨ns, l.k⟩
+  | none => []
+
 /-- The facts for `e2` in `let x = e1 in e2`: `x = e1` (`letFacts`), or the condition `c` if
     `e1` is `assert c`, with `ext` those of `copies`, and those of `μ` not about the older
     `x`. -/
-def bindFacts (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
+def bindFacts (ext : Bool) (σ : AEnv A) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let facts := match e1 with
     -- after `assert c`, the facts of `c` hold. Those about `x` are about the older `x`.
     | .assert c =>
       (condFacts c true).filter fun (f : Diff Node A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
   let copies := if ext then μ.copies x e1 else []
+  -- `x` as a sum of terms, not about the older `x`
+  let sums := match e1, sumOf μ.sumEnv e1 with
+    | .assert _, _ | _, none => []
+    | _, some (ns, d) =>
+      if μ.relational && ns.any (·.links) && !ns.any (·.mentions x) &&
+        (ext || ns.all (·.noLen)) then [(x, ns, d)] else []
+  -- with `ext`, the linear facts of `assert c` and the copies
+  let lins := if !ext || !μ.relational then [] else
+    (match e1 with
+      | .assert c => (condLinsIn [] c true).filter fun l => !l.ns.any (·.mentions x)
+      | _ => []) ++ μ.copyLins x e1
+  -- with `ext`, the integers and lengths of a record or an array as sums (`argAt`), or those of
+  -- `y.q` for `let x = y.q`
+  let fieldSums := if !ext then [] else match pathOf e1 with
+    | some (y, q) =>
+      if y == x then [] else μ.fieldSums.filterMap fun (t, s) =>
+        if s.1.any (·.mentions x) then none else (t.rename y q x).map (·, s)
+    | none => (argPaths σ [] e1).filterMap fun (p, l) =>
+      if p.isEmpty && !l then none else
+      (argSum [] e1 p l).bind fun (ts, d) =>
+        let (ns, e) := μ.readSum ts d
+        if ns.any (·.mentions x) then none else some (Term.at x p l, ns, e)
   let μ := μ.forgetFacts x
-  { μ with rels := facts.filter (keeps ext μ) ++ copies ++ μ.rels }
+  { μ with rels := facts.filter (keeps ext μ) ++ copies ++ μ.rels, sums := sums ++ μ.sums,
+           lins := lins ++ μ.lins, fieldSums := fieldSums ++ μ.fieldSums }
 
 /-- The state for `e2` in `let x = e1 in e2`: its facts (`bindFacts`), and with `ext`, `x` is in
     `defs` if `e1` is `y + d`. -/
-def bindLet (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
-  let μ := μ.bindFacts ext x e1
+def bindLet (ext : Bool) (σ : AEnv A) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
+  let μ := μ.bindFacts ext σ x e1
   -- `defs` and the store are only used with `ext`
   if !ext then μ else
   match μ.rootOf e1 with
@@ -742,8 +897,17 @@ def bindLet (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
       { μ with defs := (x, (y, d)) :: μ.defs }
   | none => μ.rebind x none
 
-theorem bindLet_rels (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) :
-    (μ.bindLet ext x e1).rels = (μ.bindFacts ext x e1).rels := by
+theorem bindLet_rels (ext : Bool) (σ : AEnv A) (x : Var) (e1 : Expr) (μ : AState A) :
+    (μ.bindLet ext σ x e1).rels = (μ.bindFacts ext σ x e1).rels := by
+  simp only [bindLet]
+  split
+  · rfl
+  · split
+    · split <;> rfl
+    · rfl
+
+theorem bindLet_sums (ext : Bool) (σ : AEnv A) (x : Var) (e1 : Expr) (μ : AState A) :
+    (μ.bindLet ext σ x e1).sums = (μ.bindFacts ext σ x e1).sums := by
   simp only [bindLet]
   split
   · rfl
@@ -753,7 +917,8 @@ theorem bindLet_rels (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) :
 
 /-- The state for the branch of `if c` where `c` is `b`: with the facts that `c` gives. -/
 def assumeRel (ext : Bool) (c : Expr) (b : Bool) (μ : AState A) : AState A :=
-  { μ with rels := (condFacts c b).filter (keeps ext μ) ++ μ.rels }
+  { μ with rels := (condFacts c b).filter (keeps ext μ) ++ μ.rels
+           lins := (if ext && μ.relational then condLinsIn [] c b else []) ++ μ.lins }
 
 /-- The fact `t - zero ∈ d` for a positive term `t`, where `d` describes the values of `t` in
     `σ`, if they are integers. Its forms (`orient`) give those of `-t`.
@@ -780,15 +945,27 @@ def termFact (H : Hints A) (σ : AEnv A) (n : Node) : Option (Diff Node A) :=
 def linked (μ : AState A) (ts : List Node) : List (Diff Node A) :=
   Relation.connected Signed.links μ.rels ts
 
-/-- The facts of `μ` connected to the terms `ts` (`linked`), with the values in `σ` of their
-    terms (`termFact`). None if no relation is connected to `ts`. -/
-def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (Diff Node A) :=
-  match μ.linked ts with
+/-- The facts of `rs` connected to the terms `ts`, with the values in `σ` of their terms
+    (`termFact`). None if no relation is connected to `ts`. -/
+def factsIn (rs : List (Diff Node A)) (H : Hints A) (σ : AEnv A) (ts : List Node) :
+    List (Diff Node A) :=
+  match Relation.connected Signed.links rs ts with
   -- no relation: the values of `σ` say it all
   | [] => []
   | fs =>
     let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
     fs ++ ts.filterMap (termFact H σ)
+
+/-- The facts of `μ` connected to the terms `ts` (`linked`, `factsIn`). -/
+def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (Diff Node A) :=
+  factsIn μ.rels H σ ts
+
+/-- The integers and lengths of `fieldSums` that are one term plus a constant, as
+    differences. They are only made for a query, so the state doesn't grow. -/
+def fieldEqs (μ : AState A) : List (Diff Node A) :=
+  μ.fieldSums.filterMap fun (t, ns, d) => match ns with
+    | [n] => some (Diff.eq ⟨t, true⟩ n d)
+    | _ => none
 
 /-- What the fact `f` says of the term `t`: `zero - t ∈ d` gives `t ∈ 0 - d`, `zero - (-t) ∈ d`
     gives `t ∈ d`, and `t - (-t) ∈ d` gives `t ∈ d / 2` rounded inward: the floor of `d / 2`
@@ -849,15 +1026,67 @@ def afterAssert (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) :
   | _ => some σ
 
 /-- The facts of `μ` and the values of `σ` give `c`: `c` is a comparison of terms, or `&&` of
-    them (`exactGoals`), and a fact that the chains from its first term reach gives each goal. -/
-def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
-  μ.relational && match exactGoals c with
+    them (`exactGoals`, with the names of `env` read as sums), and a fact that the chains from
+    its first term reach gives each goal. -/
+def provesIn (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A)
+    (env : List (Var × Option (List Node × Int))) (c : Expr) : Bool :=
+  match exactGoals env c with
   | some gs =>
     let fs := μ.facts H σ (gs.flatMap fun g => [g.a, g.b])
     -- without `ext`, only names and `0` (`keeps`)
     (ext || gs.all fun g => g.a.noLen && g.b.noLen) &&
       gs.all fun g => g.trivial || (Relation.reach fs g.a).any g.decides
   | none => false
+
+/-- The facts connected to the terms `ts`, with the differences of `fieldEqs` (`factsIn`),
+    else the intervals of these terms. -/
+def factsOr (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (Diff Node A) :=
+  match factsIn (μ.fieldEqs ++ μ.rels) H σ ts with
+  | [] => ts.eraseDups.filterMap (termFact H σ)
+  | fs => fs
+
+/-- The facts give `Σ ns ≤ k`: as a difference (`pairOf`), or as one once a linear fact
+    `Σ ms ≤ k'` with a term of `ns` is taken away, `Σ ns - Σ ms ≤ k - k'`. Else they do once
+    the terms with one value in `σ` are this value. -/
+def givesSum (μ : AState A) (H : Hints A) (σ : AEnv A) (ns : List Node) (k : Int) : Bool :=
+  let diff (ns : List Node) (k : Int) : Bool := match pairOf ns with
+    | some (x, y) =>
+      let q := Diff.le x y k
+      Relation.gives (μ.factsOr H σ (Relation.terms q)) q
+    | none => false
+  let gives (ns : List Node) (k : Int) : Bool := diff ns k || μ.lins.any fun l =>
+    l.ns.any ns.contains && diff (cancel (ns ++ l.ns.map Signed.neg)) (k - l.k)
+  let (ms, k') := ns.foldl (init := ([], k)) fun (ms, k) n =>
+    match (termFact H σ ⟨n.t, true⟩).bind (asConst ·.d) with
+    | some c => (ms, if n.pos then k - c else k + c)
+    | none => (ms ++ [n], k)
+  gives ns k || ms.length < ns.length && gives ms k'
+
+/-- The facts of `μ` and the values of `σ` give `c` (`provesIn`), else they do once the names
+    of `sums` are read as their sums. With `ext`, the values of `σ` alone may give `c`, and so
+    may sums of more terms (`exactLins`, `givesSum`): their opposite terms cancel, and linear
+    facts apply. They give `a ≠ b` if they give `a < b` or `b < a`. -/
+def provesOne (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) : Bool :=
+  -- the goals read with `fieldSums`, when the differences can't read a goal, the reading
+  -- changes one, or a linear fact is about one
+  let lin (c : Expr) (env : List (Var × Option (List Node × Int))) :=
+    (exactLins env c).any fun gs =>
+      let rs := gs.map μ.readLin
+      ((exactGoals env c).isNone || rs != gs ||
+          rs.any fun g => μ.lins.any (·.ns.any fun m => g.ns.any (·.t == m.t))) &&
+        rs.all fun g => μ.givesSum H σ g.ns g.k
+  let lins (c : Expr) := lin c [] || μ.hasSums c && lin c μ.sumEnv
+  μ.relational &&
+    (μ.provesIn ext H σ [] c || μ.hasSums c && μ.provesIn ext H σ μ.sumEnv c ||
+      ext && ((σ.assume c false).isNone || lins c || match c with
+        | .binop .ne a b => lins (.binop .lt a b) || lins (.binop .lt b a)
+        | _ => false))
+
+/-- The facts of `μ` and the values of `σ` give `c`: each part of `c₁ && c₂` by itself, and
+    a condition by any way of `provesOne`. -/
+def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → Bool
+  | .ite c₁ c₂ (.bool false) => μ.proves ext H σ c₁ && μ.proves ext H σ c₂
+  | c => μ.provesOne ext H σ c
 
 /-- `op` may fail on `a` and `b` (`opMayFail`), unless it divides integers by an `eb` that the
     facts prove is not `0`. -/
@@ -866,34 +1095,19 @@ def binopMayFail (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (op : 
   opMayFail op a b && !((op == .div || op == .mod) && a.within Flat.ints && b.within Flat.ints &&
     μ.proves ext H σ (.binop .ne eb (.int 0)))
 
-/-- The integer at the path `p` of fields of `a`, or with `l` the length of the array there,
-    as a term plus a constant (`Term.at`). After `let y = e1`, a term of `y` is read in `e1`:
-    the values are immutable. -/
-partial def argAt (a : Expr) (p : List Nat) (l : Bool) : Option (Node × Int) :=
-  match a, p with
-  | .record es, i :: p => es[i]?.bind fun e => argAt e p l
-  | .alloc _ n _, [] => if l then termOf n else none
-  | .letin y e1 e2, p => (argAt e2 p l).bind fun (n, d) =>
-    match n.t.view with
-    | some (z, q, l') =>
-      if z == y then (argAt e1 q l').map fun (t, d') => if n.pos then (t, d' + d) else (t.neg, d - d')
-      else some (n, d)
-    | none => some (n, d)
-  | a, p =>
-    if p.isEmpty && !l then termOf a
-    else (pathOf a).map fun (y, q) => (⟨Term.at y (q ++ p) l, true⟩, 0)
-
 /-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts and the values of `σ` give
-    `i < len a` (`facts`). `ea` and `ei` are the expressions of `a` and `i`. -/
+    `i < len a` (`givesSum`), with `i` a sum, its names read as their sums if needed. `ea` and
+    `ei` are the expressions of `a` and `i`. -/
 def inBoundsAt (μ : AState A) (H : Hints A) (σ : AEnv A) (ea ei : Expr) (a i : AVal A) : Bool :=
+  -- `Σ xs + d < n + k`
+  let below (env : List (Var × Option (List Node × Int))) := match argAt [] ea [] true, sumOf env ei with
+    | some (n, k), some (xs, d) =>
+      let (ns, e) := μ.readSum (xs ++ [n.neg]) 0
+      μ.givesSum H σ (cancel ns) (k - 1 - d - e)
+    | _, _ => false
   inBounds H a i ||
     i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
-      match argAt ea [] true, termOf ei with
-      | some (n, k), some (x, d) =>
-        -- `x + d < n + k`
-        let q := Diff.le x n (k - 1 - d)
-        Relation.gives (μ.facts H σ (Relation.terms q)) q
-      | _, _ => false
+      (below [] || μ.hasSums ei && below μ.sumEnv)
 
 /-- The current elements of the site `s`, if known. -/
 def get? (μ : AState A) (s : Nat) : Option (Contents A) := μ.store.lookup s
@@ -964,6 +1178,10 @@ def join (μ₁ μ₂ : AState A) : AState A :=
   { μ₁ with
     store := μ₁.store.filterMap fun (s, c) => (μ₂.get? s).map fun d => (s, c.join d)
     rels := Relation.joinAll μ₁.rels μ₂.rels
+    -- a name has one sum at most (`forgetFacts`)
+    sums := keepAll μ₂.sums.contains μ₁.sums
+    lins := Lin.joinAll μ₁.lins μ₂.lins
+    fieldSums := keepAll μ₂.fieldSums.contains μ₁.fieldSums
     defs := μ₁.defs.filter fun (x, r) => μ₁.defs.lookup x == some r && μ₂.defs.lookup x == some r }
 
 /-- The current elements at the start of the function whose last parameter is `x`: its
@@ -1003,7 +1221,8 @@ def withExits (μ μe : AState A) (x : Var) (fn : Expr) : AState A :=
     about the arrays. -/
 def enter (μ : AState A) (x : Var) : AState A :=
   if μ.fns.any (·.2.last == x) then
-    { μ with store := μ.entryOf x, rels := (μ.entryRels.lookup x).getD [] ++ μ.rels }
+    let (fs, ls) := (μ.entryRels.lookup x).getD ([], [])
+    { μ with store := μ.entryOf x, rels := fs ++ μ.rels, lins := ls ++ μ.lins }
   else μ.forget
 
 /-- The state for `b` in `fun x -> b`: without the facts and roots about another `x`, and that
@@ -1089,30 +1308,15 @@ def hereOf (pairs : List (Var × Expr)) (n : Node) : Option (Node × Int) :=
   match n.t.view with
   | some (p, path, l) =>
     match pairs.lookup p with
-    | some a => (argAt a path l).map fun (t, d) => if n.pos then (t, d) else (t.neg, -d)
+    | some a => (argAt [] a path l).map fun (t, d) => if n.pos then (t, d) else (t.neg, -d)
     | none => some (n, 0)
   | none => some (n, 0)
 
-/-- The paths of fields to the integers (`false`) and to the arrays (`true`) of the argument
-    `a`: from its form, else from its value in `σ` (`Flat.paths`). `env` has the names of the
-    `let`s around `a`, with their definitions. -/
-partial def argPaths (σ : AEnv A) (env : List (Var × Expr)) :
-    Expr → List (List Nat × Bool)
-  | .record es => es.zipIdx.flatMap fun (e, i) => (argPaths σ env e).map fun (p, l) => (i :: p, l)
-  | .alloc .. => [([], true)]
-  | .letin y e1 e2 => argPaths σ ((y, e1) :: env) e2
-  | a => match pathOf a with
-    | some (y, q) => match env.lookup y with
-      | some e1 => (argPaths σ env e1).filterMap fun (p, l) =>
-        if q.isPrefixOf p then some (p.drop q.length, l) else none
-      | none => ((σ.get y).flat.atPath q).paths
-    | none => [([], false)]
-
 /-- For a call `e` of a function of `fns`: the relations here between the integers and the
-    lengths in its parameters and free names (`FnInfo.free`), as facts at its start, and the
-    intervals of these terms apart (`termFact`). -/
+    lengths in its parameters and free names (`FnInfo.free`), as facts at its start, the
+    intervals of these terms apart (`termFact`), and the linear facts on these terms. -/
 def relClaim (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) :
-    Option (Var × List (Diff Node A) × List (Diff Node A)) :=
+    Option (Var × List (Diff Node A) × List (Diff Node A) × List Lin) :=
   (μ.callee? e).map fun fn =>
     let args := fn.params.zip e.spine.2
     -- each integer or length `c` of a parameter is `t + d`, with `t` a term here
@@ -1132,6 +1336,13 @@ def relClaim (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) :
         ⟨c, zero, add g.d (const d)⟩
     let freeIvs := fn.free.flatMap fun x =>
       (argPaths σ [] (.var x)).filterMap fun (p, l) => termFact H σ ⟨Term.at x p l, true⟩
+    -- a term `n` here as a term of the start, plus what it adds to the bound: `t = c - d`
+    let atStart (n : Node) : Option (Node × Int) :=
+      if free n then some (n, 0) else
+      (ps.find? fun (_, t, _) => t.t == n.t && t.t != .zero).map fun (c, t, d) =>
+        if t.pos == n.pos then (c, d) else (c.neg, -d)
+    let lins := μ.lins.filterMap fun l =>
+      (l.ns.mapM atStart).map fun ms => ⟨ms.map (·.1), l.k + (ms.map (·.2)).sum⟩
     (fn.last, between ++ ps.flatMap (fun (c, t, d) =>
       let chains := Relation.reach fs t
       -- `c - c'`, for `c' = t' + d'` after `c` (the flip gives `c' - c`): `t - t'` plus
@@ -1142,25 +1353,27 @@ def relClaim (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) :
         else (chains.find? (·.b == t')).map fun f => ⟨c, c', add f.d (const (d - d'))⟩
       -- `c - u`, for a term `u` of a free name: `t - u` plus `d`
       let frees := (chains.filter (free ·.b)).map fun f => ⟨c, f.b, add f.d (const d)⟩
-      pairs ++ frees ++ (if free t then [Diff.eq c t d] else [])), ivs ++ freeIvs)
+      pairs ++ frees ++ (if free t then [Diff.eq c t d] else [])), ivs ++ freeIvs, lins)
 
 /-- With `ext`, a fact at the start of the function that `e` calls (`entryRels`) may not hold at
     this call: it isn't given by the facts here about the arguments. -/
 def relFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   ext && match μ.callee? e with
   | some fn =>
-    let here := hereOf (fn.params.zip e.spine.2)
+    let here (n : Node) := (hereOf (fn.params.zip e.spine.2) n).map μ.readTerm
+    let (rs, ls) := (μ.entryRels.lookup fn.last).getD ([], [])
     -- each fact `a - b ∈ d`, with `a = ta + da` and `b = tb + db`: `ta - tb ∈ d - (da - db)`
-    let qs := ((μ.entryRels.lookup fn.last).getD []).map fun f =>
+    let qs := rs.map fun f =>
       match here f.a, here f.b with
       | some (a, da), some (b, db) => some (⟨a, b, sub f.d (const (da - db))⟩ : Diff Node A)
       | _, _ => none
-    let ts := qs.filterMap id |>.flatMap Relation.terms
     -- without relations, the intervals of the terms may still give the facts
-    let fs := match μ.facts H σ ts with
-      | [] => ts.eraseDups.filterMap (termFact H σ)
-      | fs => fs
-    qs.any fun | some q => !Relation.gives fs q | none => true
+    let fs := μ.factsOr H σ (qs.filterMap id |>.flatMap Relation.terms)
+    qs.any (fun | some q => !Relation.gives fs q | none => true) ||
+      -- each linear fact `Σ c ≤ k`, with `c = t + d`: `Σ t ≤ k - Σ d`
+      ls.any fun l => match l.ns.mapM here with
+        | some ts => !μ.givesSum H σ (cancel (ts.map (·.1))) (l.k - (ts.map (·.2)).sum)
+        | none => true
   | none => false
 
 /-- A claim of `entryClaims` at the call `e`, in `σ`, isn't in its entry. -/
@@ -1357,7 +1570,7 @@ def aevalM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
-      aevalM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
+      aevalM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     | none => AVal.bot
   | .lam x b =>
@@ -1501,7 +1714,7 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     mayFailM opt ext H μ₁ σ e1 ||
       match μ.afterAssert opt ext H σ e1 with
       | some σ' =>
-        mayFailM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
+        mayFailM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
           ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
       | none => false
   | .app f a =>
@@ -1643,7 +1856,7 @@ def raisesM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : A
     (raisesM opt ext H μ₁ σ e1).join
       (match μ.afterAssert opt ext H σ e1 with
        | some σ' =>
-         raisesM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
+         raisesM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
            ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
        | none => Flat.bot)
   | .letrec f x b e2 =>
@@ -1722,7 +1935,7 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     let μ₁ := μ.first ext x e1 e2 σ
     match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
-      storeM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext x e1)
+      storeM opt ext H ((if ext then (storeM opt ext H μ₁ σ e1).guard ext e2 else μ).bindLet ext σ x e1)
         ((x, aevalM opt ext H μ₁ σ e1) :: σ') e2
     -- `e1` fails, so the code after it never runs: any state will do
     | none => μ
@@ -1909,7 +2122,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     let r1 := runM opt ext H μ₁ σ e1
     match μ.afterAssert opt ext H σ e1 with
     | some σ' =>
-      let r2 := runM opt ext H ((if ext then r1.store.guard ext e2 else μ).bindLet ext x e1)
+      let r2 := runM opt ext H ((if ext then r1.store.guard ext e2 else μ).bindLet ext σ x e1)
         ((x, r1.val) :: σ') e2
       ⟨r2.val, r1.fails || r2.fails, r1.raises.join r2.raises, r2.store⟩
     | none => ⟨AVal.bot, r1.fails || false, r1.raises.join Flat.bot, μ⟩

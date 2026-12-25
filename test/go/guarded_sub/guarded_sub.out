@@ -1,0 +1,57 @@
+$ diva go run guarded_sub.go
+()
+[exit 0]
+
+$ diva go print guarded_sub.go
+(let sub8 = (fun a -> (fun b -> (if (a < b) then (let %r = (b - a) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0))) in (let sub64 = (fun a -> (fun b -> (if (a < b) then (let %r = (b - a) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) else 0))) in (let badNe = (fun a -> (fun b -> (if (a <> b) then (let %r = (b - a) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0))) in (let badFlip = (fun a -> (fun b -> (if (a < b) then (let %r = (a - b) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) else 0))) in ()))))
+[exit 0]
+
+$ diva go analyze guarded_sub.go
+no runtime error is possible
+[exit 0]
+
+$ diva go opt guarded_sub.go
+()
+[exit 0]
+
+$ diva go hints guarded_sub.go
+a#0 : ⊥
+b#1 : ⊥
+a#4 : ⊥
+b#5 : ⊥
+a#8 : ⊥
+b#9 : ⊥
+a#12 : ⊥
+b#13 : ⊥
+[exit 0]
+
+$ diva go cert --check guarded_sub.go
+[diva] running Lean on guarded_sub.lean
+wrote guarded_sub.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva go prove --check -o prove.lean guarded_sub.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+
+$ diva go analyze --entry sub8 guarded_sub.go
+no runtime error is possible, for all arguments of `sub8` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva go analyze --entry sub64 guarded_sub.go
+no runtime error is possible, for all arguments of `sub64` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva go analyze --entry badNe guarded_sub.go
+guarded_sub.go:22:10-14: `b - a`: may overflow 8-bit unsigned integers (result: [-255, 255])
+   22 | 		return b - a
+      | 		       ^^^^^
+[exit 1]
+
+$ diva go analyze --entry badFlip guarded_sub.go
+guarded_sub.go:29:10-14: `a - b`: may overflow 64-bit unsigned integers (result: [-18446744073709551615, 18446744073709551613])
+   29 | 		return a - b
+      | 		       ^^^^^
+[exit 1]
+

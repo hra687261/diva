@@ -6,3 +6,13 @@ analyze --entry badSame
 analyze --entry gap
 analyze --entry gapMod
 analyze --entry badGap
+analyze --entry last
+analyze --entry badLast
+analyze --entry tail1
+analyze --entry badTail1
+analyze --entry from
+analyze --entry badFrom
+analyze --entry part
+analyze --entry badPart
+analyze --entry tailSum
+analyze --entry badTailSum

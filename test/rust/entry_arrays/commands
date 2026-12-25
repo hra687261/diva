@@ -11,3 +11,9 @@ analyze --entry sum
 analyze --entry bad_sum
 analyze --entry same
 analyze --entry bad_same
+analyze --entry second
+analyze --entry bad_second
+analyze --entry part
+analyze --entry bad_part
+analyze --entry tail_sum
+analyze --entry bad_tail_sum

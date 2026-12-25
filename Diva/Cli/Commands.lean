@@ -228,7 +228,8 @@ def hints (sm : SourceMap)
   | .ok (⟨e, _⟩, σ, _) =>
     let (H, E, R) := inferAll σ e (ext := true)
     let hs : List String := H.map (fun (x, a) => s!"{x} : {a}") ++
-      E.map (fun ((x, s), c) => c.text x s) ++ R.flatMap fun (x, fs) => fs.map (Diff.text x)
+      E.map (fun ((x, s), c) => c.text x s) ++
+      R.flatMap fun (x, fs, ls) => fs.map (Diff.text x) ++ ls.map (Lin.text x)
     { out := hs.map Line.data }
 
 /-- `diva cert`: parse the program `sm`, and print its certificate

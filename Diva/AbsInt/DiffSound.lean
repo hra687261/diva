@@ -558,12 +558,13 @@ theorem condFacts_sound {c : Expr} {b : Bool} {ρ : Env} {μ μ' : Store}
 
 /-- If the goals of `c` (`exactGoals`) hold, `c` is true. -/
 theorem exactGoals_sound {c : Expr} :
-    ∀ {gs : List Goal} {ρ : Env} {μ μ' : Store} {v : Value}, exactGoals c = some gs →
-      (∀ g ∈ gs, g.noLen = true) → (∀ g ∈ gs, g.holds (Term.val ρ)) →
+    ∀ {env : List (Var × Option (List Node × Int))} {gs : List Goal} {ρ₀ ρ : Env} {μ μ' : Store}
+      {v : Value}, EnvOk ρ₀ ρ env → exactGoals env c = some gs →
+      (∀ g ∈ gs, g.noLen = true) → (∀ g ∈ gs, g.holds (Term.val ρ₀)) →
       Eval ρ μ c (.ok v) μ' → v = .bool true := by
   induction c with
   | binop op l r =>
-    intro gs ρ μ μ' v h hn hh he
+    intro env gs ρ₀ ρ μ μ' v henv h hn hh he
     generalize hres : Outcome.ok v = res at he
     cases he with
     | binopErrL _ => cases hres
@@ -576,7 +577,7 @@ theorem exactGoals_sound {c : Expr} :
         injection h with h
         subst h
         revert hne hn hh
-        unfold condGoals condGoalsIn
+        unfold condGoalsIn
         split
         · rename_i x y d e hxy
           split
@@ -588,7 +589,7 @@ theorem exactGoals_sound {c : Expr} :
             | have hg := hh _ (List.mem_singleton_self _)
               have hgn := hn _ (List.mem_singleton_self _)
               simp only [Goal.noLen, Bool.and_eq_true] at hgn
-              have hlr := sides_val hxy (by obtain ⟨_, _⟩ := hgn; assumption)
+              have hlr := sides_valIn henv hxy (by obtain ⟨_, _⟩ := hgn; assumption)
                 (by obtain ⟨_, _⟩ := hgn; assumption) hl hr
               have hc := cmp_num (by rfl) hres
               simp only [Goal.holds] at hg
@@ -599,24 +600,24 @@ theorem exactGoals_sound {c : Expr} :
         · intro hne
           exact absurd rfl hne
   | ite c₁ c₂ c₃ ih₁ ih₂ _ =>
-    intro gs ρ μ μ' v h hn hh he
+    intro env gs ρ₀ ρ μ μ' v henv h hn hh he
     unfold exactGoals at h
     split at h
     · rename_i heq
       cases heq
-      cases h1 : exactGoals c₁ <;> cases h2 : exactGoals c₂ <;> simp [h1, h2] at h
+      cases h1 : exactGoals env c₁ <;> cases h2 : exactGoals env c₂ <;> simp [h1, h2] at h
       subst h
       have hn1 := fun g hg => hn g (List.mem_append_left _ hg)
       have hh1 := fun g hg => hh g (List.mem_append_left _ hg)
       cases he with
       | ifT hc ht =>
-        exact ih₂ h2 (fun g hg => hn g (List.mem_append_right _ hg))
+        exact ih₂ henv h2 (fun g hg => hn g (List.mem_append_right _ hg))
           (fun g hg => hh g (List.mem_append_right _ hg)) ht
-      | ifF hc _ => cases ih₁ h1 hn1 hh1 hc
+      | ifF hc _ => cases ih₁ henv h1 hn1 hh1 hc
     · rename_i heq
       cases heq
     · cases h
-  | _ => intro gs ρ μ μ' v h; simp [exactGoals] at h
+  | _ => intro env gs ρ₀ ρ μ μ' v _ h; simp [exactGoals] at h
 
 end AbsInt
 

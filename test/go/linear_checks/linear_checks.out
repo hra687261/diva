@@ -1,0 +1,105 @@
+$ diva go run linear_checks.go
+()
+[exit 0]
+
+$ diva go print linear_checks.go
+(let width = (fun lo -> (fun hi -> (if (if (0 <= lo) then (lo <= hi) else false) then (let %r = (hi - lo) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let badWidth = (fun lo -> (fun hi -> (if (lo <= hi) then (let %r = (hi - lo) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let share = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (i < j) else false) then (j <= x.2) else false) then (let %r = (x.2 / (let %r = (j - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0)))) in (let badShare = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (i <= j) else false) then (j <= x.2) else false) then (let %r = (x.2 / (let %r = (j - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0)))) in (let per = (fun x -> (fun i -> (if (if (0 <= i) then (i < x.2) else false) then (let %r = (100 / (let %r = (x.2 - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let badPer = (fun x -> (fun i -> (if (if (0 <= i) then (i <= x.2) else false) then (let %r = (100 / (let %r = (x.2 - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let pair = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (0 <= j) else false) then (i < (let %r = (x.2 - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else false) then (let %s = x in (let %i = (let %r = (i + j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) else 0)))) in (let badPair = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (0 <= j) else false) then (i <= (let %r = (x.2 - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else false) then (let %s = x in (let %i = (let %r = (i + j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) else 0)))) in (let rest = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (0 <= j) else false) then (i < (let %r = (x.2 - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else false) then (let %r = (100 / (let %r = ((let %r = (x.2 - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0)))) in (let badRest = (fun x -> (fun i -> (fun j -> (if (if (if (0 <= i) then (0 <= j) else false) then (i <= (let %r = (x.2 - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else false) then (let %r = (100 / (let %r = ((let %r = (x.2 - i) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) - j) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0)))) in ()))))))))))
+[exit 0]
+
+$ diva go analyze linear_checks.go
+no runtime error is possible
+[exit 0]
+
+$ diva go opt linear_checks.go
+()
+[exit 0]
+
+$ diva go hints linear_checks.go
+lo#0 : ⊥
+hi#1 : ⊥
+lo#4 : ⊥
+hi#5 : ⊥
+x#8 : ⊥
+i#9 : ⊥
+j#10 : ⊥
+x#14 : ⊥
+i#15 : ⊥
+j#16 : ⊥
+x#20 : ⊥
+i#21 : ⊥
+x#25 : ⊥
+i#26 : ⊥
+x#30 : ⊥
+i#31 : ⊥
+j#32 : ⊥
+x#40 : ⊥
+i#41 : ⊥
+j#42 : ⊥
+x#50 : ⊥
+i#51 : ⊥
+j#52 : ⊥
+x#58 : ⊥
+i#59 : ⊥
+j#60 : ⊥
+[exit 0]
+
+$ diva go cert --check linear_checks.go
+[diva] running Lean on linear_checks.lean
+wrote linear_checks.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva go prove --check -o prove.lean linear_checks.go
+no function has a contract: write one in comments `//@ requires ...` and `//@ ensures ...` before the function
+[exit 1]
+
+$ diva go analyze --entry width linear_checks.go
+no runtime error is possible, for all arguments of `width` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva go analyze --entry badWidth linear_checks.go
+linear_checks.go:14:10-16: `hi - lo`: may overflow 64-bit integers (result: [-18446744073709551615, 18446744073709551615])
+   14 | 		return hi - lo
+      | 		       ^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry share linear_checks.go
+no runtime error found, for all arguments of `share` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badShare linear_checks.go
+linear_checks.go:30:10-25: `len(x) / (j - i)`: possible division by zero (divisor: [-9223372036854775807, 9223372036854775807])
+   30 | 		return len(x) / (j - i)
+      | 		       ^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry per linear_checks.go
+no runtime error found, for all arguments of `per` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badPer linear_checks.go
+linear_checks.go:46:10-27: `100 / (len(x) - i)`: possible division by zero (divisor: [-9223372036854775807, 9223372036854775807])
+   46 | 		return 100 / (len(x) - i)
+      | 		       ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry pair linear_checks.go
+no runtime error found, for all arguments of `pair` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badPair linear_checks.go
+linear_checks.go:62:10-15: `x[i+j]` may fail
+   62 | 		return x[i+j]
+      | 		       ^^^^^^
+[exit 1]
+
+$ diva go analyze --entry rest linear_checks.go
+no runtime error found, for all arguments of `rest` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badRest linear_checks.go
+linear_checks.go:78:10-31: `100 / (len(x) - i - j)`: possible division by zero (divisor: [-9223372036854775808, 9223372036854775807])
+   78 | 		return 100 / (len(x) - i - j)
+      | 		       ^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+

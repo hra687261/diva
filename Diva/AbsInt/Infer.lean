@@ -64,8 +64,9 @@ inductive Claim (A : Type) where
   | hint (k : HintKey) (a : Flat A)
   | entry (k : Var × Nat) (c : Contents A)
   /-- The facts at a call, at the start of the function whose last parameter is `x`
-      (`AState.entryRels`), and the intervals of their terms `is`, apart. -/
-  | rels (x : Var) (fs is : List (Diff Node A))
+      (`AState.entryRels`), the intervals of their terms `is`, apart, and the linear facts
+      `ls`. -/
+  | rels (x : Var) (fs is : List (Diff Node A)) (ls : List Lin)
 
 /-- The claims on hints of `cs`. -/
 def Claim.hints (cs : List (Claim A)) : List (HintKey × Flat A) :=
@@ -76,8 +77,9 @@ def Claim.entries (cs : List (Claim A)) : List ((Var × Nat) × Contents A) :=
   cs.filterMap fun | .entry k c => some (k, c) | _ => none
 
 /-- The claims on the facts at the start of functions of `cs`. -/
-def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Node A) × List (Diff Node A)) :=
-  cs.filterMap fun | .rels x fs is => some (x, fs, is) | _ => none
+def Claim.facts (cs : List (Claim A)) :
+    List (Var × List (Diff Node A) × List (Diff Node A) × List Lin) :=
+  cs.filterMap fun | .rels x fs is ls => some (x, fs, is, ls) | _ => none
 
 /-- The difference of the terms of `f` that the intervals `is` give, through `0`. -/
 def viaZero (is : List (Diff Node A)) (f : Diff Node A) : Option (Diff Node A) :=
@@ -85,19 +87,30 @@ def viaZero (is : List (Diff Node A)) (f : Diff Node A) : Option (Diff Node A) :
     (is.findSome? (Relation.orient · f.b)).bind fun h =>
       (Relation.orient h ⟨.zero, true⟩).bind (Relation.compose g ·)
 
+/-- The intervals `is` of the terms of the linear fact `l` give it. -/
+def linByIvs (is : List (Diff Node A)) (l : Lin) : Bool :=
+  match l.ns.mapM fun n => (is.findSome? (Relation.orient · n)).map (·.d) with
+  | some ds => !(NumDomain.cmpLe (ds.foldl NumDomain.add (NumDomain.const 0)) (NumDomain.const l.k)).2
+  | none => false
+
 /-- The join of two claims of facts, each with its intervals: a pair of terms that a fact of
     either side is about gets the join of its differences on both sides. A side without that
-    fact gives the difference of its intervals (`viaZero`). -/
-def joinClaims (a b : List (Diff Node A) × List (Diff Node A)) :
-    List (Diff Node A) × List (Diff Node A) :=
-  let (fs, is) := a
-  let (gs, js) := b
+    fact gives the difference of its intervals (`viaZero`). A linear fact on the same sum on
+    both sides gets the larger bound. A side without it keeps it if its intervals give it. -/
+def joinClaims (a b : List (Diff Node A) × List (Diff Node A) × List Lin) :
+    List (Diff Node A) × List (Diff Node A) × List Lin :=
+  let (fs, is, ls) := a
+  let (gs, js, ms) := b
   let left := fs.filterMap fun f =>
     (gs.findSome? (Relation.join f ·)).orElse fun _ => (viaZero js f).bind (Relation.join f ·)
   let right := gs.filterMap fun g =>
     if fs.any fun f => (Relation.join g f).isSome then none
     else (viaZero is g).bind (Relation.join g ·)
-  (left ++ right, Relation.joinAll is js)
+  let linL := ls.filterMap fun l =>
+    (ms.find? (·.ns == l.ns)).map (fun m => ⟨l.ns, max l.k m.k⟩) |>.orElse fun _ =>
+      if linByIvs js l then some l else none
+  let linR := ms.filter fun m => !ls.any (·.ns == m.ns) && linByIvs is m
+  (left ++ right, Relation.joinAll is js, linL ++ linR)
 
 mutual
 
@@ -126,7 +139,7 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
     let (v1, μ₂) :=
       if ext then
         let (v, μ') := aevalStore true ext H μ₁ σ e1
-        (v, (μ'.guard ext e2).bindLet ext x e1)
+        (v, (μ'.guard ext e2).bindLet ext σ x e1)
       else (aevalM true ext H μ₁ σ e1, μ)
     let after := ((μ.afterAssert true ext H σ e1).map fun σ' =>
       claims ext H μ₂ ov ((x, callee C e1) :: C) ((x, v1) :: σ') e2).getD []
@@ -151,7 +164,7 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
           fun (k, c) => .entry k c
        else []) ++
       -- the facts about the arguments, for the start of the function called
-      (if ext then ((μ.relClaim H σ (.app f a)).map fun (x, fs, is) => [.rels x fs is]).getD []
+      (if ext then ((μ.relClaim H σ (.app f a)).map fun (x, fs, is, ls) => [.rels x fs is ls]).getD []
        else [])
   | .letrec f x b e2 =>
     -- the state as in `aevalM`
@@ -392,13 +405,18 @@ def Entries.within (E E' : Entries A) : Bool :=
 
 /-- The facts of `R` give those of `R'` with the same key. -/
 def EntryRels.within (R R' : EntryRels A) : Bool :=
-  R.all fun (x, fs) => (R'.lookup x).any fun gs => gs.all fun g => fs.any (Relation.implies · g)
+  R.all fun (x, fs, ls) => (R'.lookup x).any fun (gs, ms) =>
+    gs.all (fun g => fs.any (Relation.implies · g)) &&
+      ms.all fun m => ls.any fun l => l.ns == m.ns && l.k ≤ m.k
 
 /-- The facts of `old` that are also in `new`, each with its values changed by `f` from those
-    of `old` and `new`. -/
-def EntryRels.step (f : A → A → A) (old new : List (Diff Node A)) : List (Diff Node A) :=
-  old.filterMap fun g => (new.find? fun k => k.a == g.a && k.b == g.b).map fun k =>
-    ⟨g.a, g.b, f g.d k.d⟩
+    of `old` and `new`. The same for the linear facts, with `g` on their bounds. -/
+def EntryRels.step (f : A → A → A) (g : Int → Int → Option Int)
+    (old new : List (Diff Node A) × List Lin) : List (Diff Node A) × List Lin :=
+  (old.1.filterMap fun o => (new.1.find? fun k => k.a == o.a && k.b == o.b).map fun k =>
+    ⟨o.a, o.b, f o.d k.d⟩,
+   old.2.filterMap fun o => (new.2.find? (·.ns == o.ns)).bind fun n =>
+    (g o.k n.k).map (⟨o.ns, ·⟩))
 
 /-- The hint keys of the program, and which ones get one hint per context. -/
 structure Keys where
@@ -442,7 +460,7 @@ def collect (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (cs : Lis
   let R' := xs.filterMap fun x =>
     match rs.filterMap fun (x', fs) => if x' == x then some fs else none with
     | [] => (R.lookup x).map (x, ·)
-    | c :: cs => some (x, (cs.foldl joinClaims c).1)
+    | c :: cs => let (fs, _, ls) := cs.foldl joinClaims c; some (x, fs, ls)
   (H', E', R')
 
 /-- `H`, with the hints of `fixed` replacing those of `H` for the same keys. For example,
@@ -461,7 +479,8 @@ def covers (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (cs : List (Cla
         | [] => true
         | hs => hs.any fun h => a.leq h.2
     | .entry k c => (E.lookup k).any c.leq
-    | .rels x fs is => (R.lookup x).any fun gs => gs.all (Relation.gives (fs ++ is))
+    | .rels x fs is ls => (R.lookup x).any fun (gs, ms) =>
+      gs.all (Relation.gives (fs ++ is)) && ms.all fun m => ls.any fun l => l.ns == m.ns && l.k ≤ m.k
 
 /-- Grow `H` and `E` until they cover their claims, or stop changing. A key gets its hint
     widened with the thresholds `ts`, or with one hint per context, all the contexts found
@@ -486,8 +505,10 @@ partial def up (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ : A
         [(k, old.widenWith ts (found.headD Flat.bot))])
     let E' : Entries A := nowE.map fun (k, c) => (k, ((E.lookup k).map (·.widenWith ts c)).getD c)
     -- a fact stays if the claims still give it, with its values widened
+    -- a linear fact's bound grows to a threshold, else the fact goes
+    let widen (o n : Int) : Option Int := if n ≤ o then some o else (ts.filter (n ≤ ·)).min?
     let R' : EntryRels A := nowR.map fun (x, fs) =>
-      (x, ((R.lookup x).map (EntryRels.step (NumDomain.widenWith ts) · fs)).getD fs)
+      (x, ((R.lookup x).map (EntryRels.step (NumDomain.widenWith ts) widen · fs)).getD fs)
     if H'.within H && H.within H' && E'.within E && E.within E' && R'.within R && R.within R'
     then (H, E, R)
     else up ext K fixed ts σ e H' E' R' (claimsOf ext H' E' R' σ e)
@@ -509,7 +530,7 @@ partial def down (ext : Bool) (K : Keys) (fixed : Hints A) (ts : List Int) (σ :
       [(k, ((H.lookup k).getD Flat.bot).narrow ts new)])
   let E' : Entries A := nowE.map fun (k, c) => (k, ((E.lookup k).map (·.narrow ts c)).getD c)
   let R' : EntryRels A := nowR.map fun (x, fs) =>
-    (x, ((R.lookup x).map (EntryRels.step (NumDomain.narrow ts) · fs)).getD fs)
+    (x, ((R.lookup x).map (EntryRels.step (NumDomain.narrow ts) (fun _ n => some n) · fs)).getD fs)
   let same (G : Hints A × Entries A × EntryRels A) :=
     G.1.within H' && H'.within G.1 && G.1.length == H'.length &&
       G.2.1.within E' && E'.within G.2.1 && G.2.1.length == E'.length &&
@@ -542,21 +563,28 @@ def inferAll (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := fal
   let (H, E, R) := down ext K fixed ts σ e [] H E R
   (H.filter fun (k, a) => !Flat.top.leq a || (H.filter (·.1 == k)).length > 1,
    E.map fun (k, c) => (k, c.tidy),
-   R.filter fun (_, fs) => !fs.isEmpty)
+   R.filter fun (_, fs, ls) => !fs.isEmpty || !ls.isEmpty)
+
+/-- The term `n` as `diva hints` prints it: `-len a#3.1`. -/
+def Node.text (n : Node) : String :=
+  let path (y : Var) (p : List Nat) := y.text ++ String.join (p.map (s!".{·}"))
+  let s := match n.t with
+    | .var y => y.text
+    | .len y => s!"len {y.text}"
+    | .field y p => path y p
+    | .fieldLen y p => s!"len {path y p}"
+    | .zero => "0"
+  if n.pos then s else s!"-{s}"
 
 /-- The fact `f` at the start of the function whose last parameter is `x`, as `diva hints`
     prints it: `i#4 - j#5 at j#5 : 0`. -/
 def Diff.text [ToString A] (x : Var) (f : Diff Node A) : String :=
-  let term (n : Node) : String :=
-    let path (y : Var) (p : List Nat) := y.text ++ String.join (p.map (s!".{·}"))
-    let s := match n.t with
-      | .var y => y.text
-      | .len y => s!"len {y.text}"
-      | .field y p => path y p
-      | .fieldLen y p => s!"len {path y p}"
-      | .zero => "0"
-    if n.pos then s else s!"-{s}"
-  s!"{term f.a} - {term f.b} at {x.text} : {f.d}"
+  s!"{f.a.text} - {f.b.text} at {x.text} : {f.d}"
+
+/-- The linear fact `l` at the start of the function whose last parameter is `x`, as
+    `diva hints` prints it: `s#1.1 + s#1.3 + -len s#1.0 at s#1 : <= 0`. -/
+def Lin.text (x : Var) (l : Lin) : String :=
+  s!"{" + ".intercalate (l.ns.map Node.text)} at {x.text} : <= {l.k}"
 
 /-- The entry `c` of the site `s` at the start of the function whose last parameter is `x`,
     as `diva hints` prints it: `!0 at i#4 : [1] 5, [<i#4] [0, 9], others 0`. Without element

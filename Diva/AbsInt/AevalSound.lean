@@ -1285,18 +1285,40 @@ theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
 
 /-! ## The facts of the state -/
 
-/-- The facts of `μ` hold in `ρ`, and are only on names and `0`. -/
-def AState.RelsHold [NumDomain A] (μ : AState A) (ρ : Env) : Prop :=
-  ∀ f ∈ μ.rels, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f
+/-- The sum `(x, ns, d)`, if only on names, is the value of `x` in `ρ`. -/
+def SumHolds (ρ : Env) (p : Var × List Node × Int) : Prop :=
+  (∀ n ∈ p.2.1, n.noLen = true) → intOf ρ p.1 = sumVal (Term.val ρ) p.2.1 + p.2.2
 
-theorem AState.RelsHold.empty [NumDomain A] {ρ : Env} : (AState.empty : AState A).RelsHold ρ := by
-  intro f h
-  cases h
+/-- The facts of `μ` hold in `ρ`, and are only on names and `0`. Its sums hold too. -/
+structure AState.RelsHold [NumDomain A] (μ : AState A) (ρ : Env) : Prop where
+  facts : ∀ f ∈ μ.rels, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f
+  sums : ∀ p ∈ μ.sums, SumHolds ρ p
+
+theorem AState.RelsHold.empty [NumDomain A] {ρ : Env} : (AState.empty : AState A).RelsHold ρ :=
+  ⟨fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
 
 theorem AState.RelsHold.start [NumDomain A] {ρ : Env} {r : Bool} :
-    (AState.start r : AState A).RelsHold ρ := by
-  intro f h
-  cases h
+    (AState.start r : AState A).RelsHold ρ :=
+  ⟨fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+
+/-- Sums that hold give the names of `sumOf` their values (`EnvOk`). -/
+theorem envOk_of_sums {ρ : Env} :
+    ∀ {l : List (Var × List Node × Int)}, (∀ p ∈ l, SumHolds ρ p) →
+      EnvOk ρ ρ (l.map fun (x, s) => (x, some s))
+  | [], _ => EnvOk.nil
+  | (x, ns, d) :: l, h => by
+    intro y
+    have ih := envOk_of_sums (fun p hp => h p (List.mem_cons_of_mem _ hp)) y
+    by_cases hy : y = x
+    · subst hy
+      simp only [List.map_cons, List.lookup, beq_self_eq_true]
+      exact h _ List.mem_cons_self
+    · have hb : (y == x) = false := by simpa using hy
+      simpa [List.lookup, hb] using ih
+
+theorem AState.RelsHold.envOk [NumDomain A] {μ : AState A} {ρ : Env} (h : μ.RelsHold ρ) :
+    EnvOk ρ ρ μ.sumEnv :=
+  envOk_of_sums h.sums
 
 /-- A term has the same value in two environments that agree on its name. -/
 theorem Term.val_agree {t : Term} {ρ ρ' : Env}
@@ -1323,12 +1345,47 @@ theorem AState.mem_forgetNames [NumDomain A] {f : Diff Node A} :
   | cons x xs ih =>
     intro h
     obtain ⟨h1, h2⟩ := ih (μ := μ.forgetName x) h
-    simp only [AState.forgetName, AState.forgetFacts, AState.rebind, List.mem_filter,
+    simp only [AState.forgetName, AState.forgetFacts, AState.rebind, AState.keepAll_eq, List.mem_filter,
       Bool.not_eq_true', List.any_eq_false] at h1
     refine ⟨h1.1, fun y hy t ht => ?_⟩
     rcases List.mem_cons.mp hy with rfl | hy
     · simpa using h1.2 t ht
     · exact h2 y hy t ht
+
+theorem AState.mem_forgetNames_sums [NumDomain A] {p : Var × List Node × Int} :
+    ∀ {μ : AState A} {xs : List Var}, p ∈ (μ.forgetNames xs).sums →
+      p ∈ μ.sums ∧ ∀ x ∈ xs, AState.sumMentions x p = false := by
+  intro μ xs
+  induction xs generalizing μ with
+  | nil => intro h; exact ⟨h, fun _ hx => nomatch hx⟩
+  | cons x xs ih =>
+    intro h
+    obtain ⟨h1, h2⟩ := ih (μ := μ.forgetName x) h
+    simp only [AState.forgetName, AState.forgetFacts, AState.rebind, AState.keepAll_eq, List.mem_filter,
+      Bool.not_eq_true'] at h1
+    refine ⟨h1.1, fun y hy => ?_⟩
+    rcases List.mem_cons.mp hy with rfl | hy
+    · exact h1.2
+    · exact h2 y hy
+
+/-- A sum has the same value in two environments that agree on its names. -/
+theorem sumVal_agree {ns : List Node} {ρ ρ' : Env}
+    (h : ∀ n ∈ ns, ∀ y, n.mentions y = true → ρ'.lookup y = ρ.lookup y) :
+    sumVal (Term.val ρ') ns = sumVal (Term.val ρ) ns := by
+  unfold sumVal
+  rw [List.map_congr_left fun n hn => Signed.val_agree (h n hn)]
+
+/-- A sum holds in an environment that agrees with `ρ` on its names. -/
+theorem SumHolds.agree {p : Var × List Node × Int} {ρ ρ' : Env}
+    (hag : ∀ y, AState.sumMentions y p = true → ρ'.lookup y = ρ.lookup y) (h : SumHolds ρ p) :
+    SumHolds ρ' p := by
+  intro hn
+  have h1 : intOf ρ' p.1 = intOf ρ p.1 := by
+    simp only [intOf]
+    rw [hag p.1 (by simp [AState.sumMentions])]
+  rw [h1, h hn, sumVal_agree fun n hn y hy => hag y (by
+    simp only [AState.sumMentions, Bool.or_eq_true, List.any_eq_true]
+    exact Or.inr ⟨n, hn, hy⟩)]
 
 /-- A fact holds in an environment that agrees with `ρ` on the names of its terms. -/
 theorem holds_agree [NumDomain A] {f : Diff Node A} {ρ ρ' : Env}
@@ -1345,10 +1402,14 @@ theorem holds_agree [NumDomain A] {f : Diff Node A} {ρ ρ' : Env}
 theorem AState.RelsHold.forget [NumDomain A] {μ : AState A} {ρ ρ' : Env} {xs : List Var}
     (h : μ.RelsHold ρ) (hag : ∀ y, y ∉ xs → ρ'.lookup y = ρ.lookup y) :
     (μ.forgetNames xs).RelsHold ρ' := by
-  intro f hf
-  obtain ⟨hf, hx⟩ := AState.mem_forgetNames hf
-  obtain ⟨hn, hh⟩ := h f hf
-  exact ⟨hn, holds_agree (fun t ht y hy => hag y fun hyx => by simp [hx y hyx t ht] at hy) hh⟩
+  constructor
+  · intro f hf
+    obtain ⟨hf, hx⟩ := AState.mem_forgetNames hf
+    obtain ⟨hn, hh⟩ := h.facts f hf
+    exact ⟨hn, holds_agree (fun t ht y hy => hag y fun hyx => by simp [hx y hyx t ht] at hy) hh⟩
+  · intro p hp
+    obtain ⟨hp, hx⟩ := AState.mem_forgetNames_sums hp
+    exact (h.sums p hp).agree fun y hy => hag y fun hyx => by simp [hx y hyx] at hy
 
 /-- `ρ` with `x` bound agrees with `ρ` on the other names. -/
 theorem lookup_cons_ne {x y : Var} {v : Value} {ρ : Env} (h : y ∉ [x]) :
@@ -1359,7 +1420,9 @@ theorem lookup_cons_ne {x y : Var} {v : Value} {ρ : Env} (h : y ∉ [x]) :
 /-- The facts of `μ` but those about `x` hold once `x` is bound. -/
 theorem AState.RelsHold.forgetFacts [NumDomain A] {μ : AState A} {ρ : Env} {x : Var} {v : Value}
     (h : μ.RelsHold ρ) : (μ.forgetFacts x).RelsHold ((x, v) :: ρ) :=
-  AState.RelsHold.forget (xs := [x]) h fun _ hy => lookup_cons_ne hy
+  -- `forgetNames [x]` has the same facts and sums
+  have h' := AState.RelsHold.forget (xs := [x]) (ρ' := (x, v) :: ρ) h fun _ hy => lookup_cons_ne hy
+  ⟨fun f hf => h'.facts f hf, fun p hp => h'.sums p hp⟩
 
 theorem termFact_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {n : Node}
     {f : Diff Node A} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (ht : n.noLen = true)
@@ -1397,14 +1460,14 @@ theorem termFact_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {n :
 theorem linked_sound [NumDomain A] {μ : AState A} {ρ : Env} {ts : List Node}
     (hμ : μ.RelsHold ρ) :
     ∀ f ∈ μ.linked ts, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f :=
-  fun f hf => hμ f (Relation.connected_sub f hf)
+  fun f hf => hμ.facts f (Relation.connected_sub f hf)
 
 /-- The facts of `μ` connected to the terms `ts` (`AState.facts`) hold. -/
 theorem facts_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
     {ts : List Node} (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hμ : μ.RelsHold ρ)
     (hts : ∀ t ∈ ts, t.noLen = true) :
     Relation.AllHold (Signed.lift (Term.val ρ)) (μ.facts H σ ts) := by
-  unfold AState.facts
+  unfold AState.facts AState.factsIn
   split
   · intro f hf
     cases hf
@@ -1425,13 +1488,14 @@ theorem facts_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {�
       · exact hn.1
       · exact hn.2
 
-/-- If the facts give `c` (`proves`), a run of `c` gives `true`. -/
-theorem proves_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
-    {c : Expr} {μs μs' : Store} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
-    (hμ : μ.RelsHold ρ) (hp : μ.proves false H σ c = true) (he : Eval ρ μs c (.ok v) μs') :
+/-- If the facts give `c` with the names of `env` bound (`provesIn`), a run of `c` gives
+    `true`. -/
+theorem provesIn_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
+    {env : List (Var × Option (List Node × Int))} {c : Expr} {μs μs' : Store} {v : Value}
+    (hσ : σ.Describes ρ) (hB : σ.Bound ρ) (hμ : μ.RelsHold ρ) (henv : EnvOk ρ ρ env)
+    (hp : μ.provesIn false H σ env c = true) (he : Eval ρ μs c (.ok v) μs') :
     v = .bool true := by
-  unfold AState.proves at hp
-  replace hp := (Bool.and_eq_true _ _).mp hp |>.2
+  unfold AState.provesIn at hp
   split at hp
   · rename_i gs hgs
     simp only [Bool.false_or, Bool.and_eq_true, List.all_eq_true] at hp
@@ -1446,31 +1510,85 @@ theorem proves_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
       rcases ht with rfl | rfl
       · exact this.1
       · exact this.2)
-    refine exactGoals_sound hgs hnl (fun g hgm => ?_) he
+    refine exactGoals_sound henv hgs hnl (fun g hgm => ?_) he
     rcases Bool.or_eq_true_iff.mp (hg g hgm) with ht | ht
     · exact Goal.trivial_holds ht
     · obtain ⟨f, hf, hd⟩ := List.any_eq_true.mp ht
       exact Goal.decides_holds hd (Relation.reach_sound hfs f hf)
   · cases hp
 
+/-- If the facts give `c` (`provesOne`), a run of `c` gives `true`. -/
+theorem provesOne_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
+    {c : Expr} {μs μs' : Store} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hμ : μ.RelsHold ρ) (hp : μ.provesOne false H σ c = true) (he : Eval ρ μs c (.ok v) μs') :
+    v = .bool true := by
+  -- without `ext`, the sums of more terms aren't used
+  simp only [AState.provesOne, Bool.false_and, Bool.or_false, Bool.and_eq_true, Bool.or_eq_true] at hp
+  rcases hp.2 with hp | ⟨_, hp⟩
+  · exact provesIn_sound hσ hB hμ EnvOk.nil hp he
+  · exact provesIn_sound hσ hB hμ hμ.envOk hp he
+
+/-- If the facts give `c` (`proves`), a run of `c` gives `true`. -/
+theorem proves_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {ρ : Env}
+    {c : Expr} {μs μs' : Store} {v : Value} (hσ : σ.Describes ρ) (hB : σ.Bound ρ)
+    (hμ : μ.RelsHold ρ) (hp : μ.proves false H σ c = true) (he : Eval ρ μs c (.ok v) μs') :
+    v = .bool true := by
+  induction c generalizing μs μs' v with
+  | ite c₁ c₂ c₃ ih₁ ih₂ _ =>
+    unfold AState.proves at hp
+    split at hp
+    · -- `c₁ && c₂`: both parts are true
+      rename_i heq
+      cases heq
+      simp only [Bool.and_eq_true] at hp
+      cases he with
+      | ifT h1 h2 => exact ih₂ hp.2 h2
+      | ifF h1 _ => cases ih₁ hp.1 h1
+    · exact provesOne_sound hσ hB hμ hp he
+  | _ =>
+    unfold AState.proves at hp
+    exact provesOne_sound hσ hB hμ hp he
+
 /-- The facts of the branch of `if c` where `c` is `b` hold when `c` gives `b`. -/
 theorem assumeRel_sound [NumDomain A] {μ : AState A} {ρ : Env} {c : Expr} {b : Bool}
     {μs μs' : Store} (hμ : μ.RelsHold ρ) (he : Eval ρ μs c (.ok (.bool b)) μs') :
     (μ.assumeRel false c b).RelsHold ρ := by
-  intro f hf
+  refine ⟨fun f hf => ?_, hμ.sums⟩
   simp only [AState.assumeRel, List.mem_append, List.mem_filter] at hf
   rcases hf with ⟨hf, hk⟩ | hf
   · have hn : f.noLen = true := by
       simp only [AState.keeps, Bool.false_or, Bool.and_eq_true] at hk
       exact hk.2
     exact ⟨hn, condFacts_sound he hf hn⟩
-  · exact hμ f hf
+  · exact hμ.facts f hf
 
 /-- The facts after `let x = e1` hold when `x` has the value of `e1`. -/
-theorem bindLet_sound [NumDomain A] {μ : AState A} {ρ : Env} {x : Var} {e1 : Expr}
+theorem bindLet_sound [NumDomain A] {μ : AState A} {σ : AEnv A} {ρ : Env} {x : Var} {e1 : Expr}
     {μs μs' : Store} {v : Value} (hμ : μ.RelsHold ρ) (he : Eval ρ μs e1 (.ok v) μs') :
-    (μ.bindLet false x e1).RelsHold ((x, v) :: ρ) := by
-  intro f hf
+    (μ.bindLet false σ x e1).RelsHold ((x, v) :: ρ) := by
+  refine ⟨fun f hf => ?_, fun p hp => ?_⟩
+  rotate_left
+  · rw [AState.bindLet_sums] at hp
+    simp only [AState.bindFacts, List.mem_append] at hp
+    rcases hp with hp | hp
+    · split at hp
+      · cases hp
+      · cases hp
+      · rename_i ns d _ hs
+        split at hp
+        · rename_i hc
+          simp only [List.mem_singleton] at hp
+          subst hp
+          simp only [Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false] at hc
+          intro hn
+          have hval := sumOf_eval hs hn hμ.envOk he
+          rw [sumVal_agree (ρ := ρ) fun n hn y hy => lookup_cons_ne fun hyx => by
+            simp only [List.mem_singleton] at hyx
+            subst hyx
+            simp [hc.1.2 n hn] at hy]
+          simp [intOf, hval]
+        · cases hp
+    · exact (AState.RelsHold.forgetFacts hμ).sums p hp
   rw [AState.bindLet_rels] at hf
   simp only [AState.bindFacts, Bool.false_eq_true, ↓reduceIte, List.append_nil,
     List.mem_append, List.mem_filter] at hf
@@ -1490,7 +1608,7 @@ theorem bindLet_sound [NumDomain A] {μ : AState A} {ρ : Env} {x : Var} {e1 : E
         simp only [Bool.not_eq_true', List.any_eq_false] at hx
         simp [hx t ht] at hy
     · exact letFacts_sound he hf hn
-  · exact AState.RelsHold.forgetFacts hμ f hf
+  · exact (AState.RelsHold.forgetFacts hμ).facts f hf
 
 /-- `L ++ ρ` agrees with `ρ` on the names not in `L`. -/
 theorem lookup_append_ne {L ρ : Env} {y : Var} (h : y ∉ L.map (·.1)) :
@@ -1714,7 +1832,7 @@ theorem aeval_sound_aux [NumDomain A] {ρ : Env} {μ μ' : Store} {e : Expr} {r 
     intro H σ ν v hσ hB hν hr
     obtain ⟨σ', ha, hd, hb⟩ := AState.afterAssert_sound (H := H) hσ hB hν h1
     have hv := (ih2 (H := H) (hd.cons (ih1 (H := H) hσ hB hν rfl).1) hb.cons
-      (bindLet_sound hν h1) hr).1
+      (bindLet_sound (σ := σ) hν h1) hr).1
     simp only [aevalM, AState.first_false, ha, Bool.false_eq_true, ↓reduceIte]
     exact ⟨hv, trivial⟩
   | @letrec f _ _ _ _ _ _ _ _ ih2 =>

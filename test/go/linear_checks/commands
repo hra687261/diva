@@ -1,0 +1,10 @@
+analyze --entry width
+analyze --entry badWidth
+analyze --entry share
+analyze --entry badShare
+analyze --entry per
+analyze --entry badPer
+analyze --entry pair
+analyze --entry badPair
+analyze --entry rest
+analyze --entry badRest

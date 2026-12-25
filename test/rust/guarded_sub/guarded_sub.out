@@ -1,0 +1,70 @@
+$ diva rust run guarded_sub.rs
+()
+[exit 0]
+
+$ diva rust print guarded_sub.rs
+(let sub = (fun a -> (fun b -> (if (a < b) then (let %r = (b - a) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0))) in (let bad_ne = (fun a -> (fun b -> (if (a <> b) then (let %r = (b - a) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0))) in (let bad_flip = (fun a -> (fun b -> (if (a < b) then (let %r = (a - b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0))) in (let sub3 = (fun a -> (fun b -> (fun c -> (if (if (if (b < 100) then (c < 100) else false) then ((let %r = (b + c) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) <= a) else false) then (let %r = ((let %r = (a - b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) - c) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0)))) in (let bad_sub3 = (fun a -> (fun b -> (fun c -> (if (if (if (if (b < 100) then (c < 100) else false) then (a < 255) else false) then ((let %r = (b + c) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) <= (let %r = (a + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r))) else false) then (let %r = ((let %r = (a - b) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) - c) in (let _ = (assert (if (0 <= %r) then (%r <= 255) else false)) in %r)) else 0)))) in ())))))
+[exit 0]
+
+$ diva rust analyze guarded_sub.rs
+no runtime error is possible
+[exit 0]
+
+$ diva rust opt guarded_sub.rs
+()
+[exit 0]
+
+$ diva rust hints guarded_sub.rs
+a#0 : ⊥
+b#1 : ⊥
+a#4 : ⊥
+b#5 : ⊥
+a#8 : ⊥
+b#9 : ⊥
+a#12 : ⊥
+b#13 : ⊥
+c#14 : ⊥
+a#19 : ⊥
+b#20 : ⊥
+c#21 : ⊥
+[exit 0]
+
+$ diva rust cert --check guarded_sub.rs
+[diva] running Lean on guarded_sub.lean
+wrote guarded_sub.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva rust prove --check -o prove.lean guarded_sub.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+
+$ diva rust analyze --entry sub guarded_sub.rs
+no runtime error is possible, for all arguments of `sub` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva rust analyze --entry bad_ne guarded_sub.rs
+guarded_sub.rs:9:17-21: `b - a`: may overflow 8-bit unsigned integers (result: [-255, 255])
+    9 |     if a != b { b - a } else { 0 }
+      |                 ^^^^^
+[exit 1]
+
+$ diva rust analyze --entry bad_flip guarded_sub.rs
+guarded_sub.rs:13:16-20: `a - b`: may overflow 8-bit unsigned integers (result: [-255, 253])
+   13 |     if a < b { a - b } else { 0 }
+      |                ^^^^^
+[exit 1]
+
+$ diva rust analyze --entry sub3 guarded_sub.rs
+no runtime error found, for all arguments of `sub3` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust analyze --entry bad_sub3 guarded_sub.rs
+guarded_sub.rs:24:58-62: `a - b`: may overflow 8-bit unsigned integers (result: [-99, 254])
+   24 |     if b < 100 && c < 100 && a < 255 && b + c <= a + 1 { a - b - c } else { 0 }
+      |                                                          ^^^^^
+guarded_sub.rs:24:58-66: `a - b - c`: may overflow 8-bit unsigned integers (result: [-99, 254])
+   24 |     if b < 100 && c < 100 && a < 255 && b + c <= a + 1 { a - b - c } else { 0 }
+      |                                                          ^^^^^^^^^
+[exit 1]
+

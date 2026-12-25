@@ -1,0 +1,4 @@
+analyze --entry sub8
+analyze --entry sub64
+analyze --entry badNe
+analyze --entry badFlip

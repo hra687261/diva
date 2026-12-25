@@ -432,16 +432,86 @@ def condGoals (c : Expr) (b : Bool) : List Goal := condGoalsIn [] c b
 def condFacts (c : Expr) (b : Bool) : List (Diff Node D) := (condGoals c b).map Goal.fact
 
 /-- The goals that say exactly that `c` is true, if `c` is a comparison of two terms plus
-    constants, or `c₁ && c₂` of such (`condGoals`). -/
-def exactGoals : Expr → Option (List Goal)
+    constants, or `c₁ && c₂` of such, with the names of `env` bound (`condGoalsIn`). -/
+def exactGoals (env : List (Var × Option (List Node × Int))) : Expr → Option (List Goal)
   | .ite c₁ c₂ (.bool false) => do
-    let a ← exactGoals c₁
-    let b ← exactGoals c₂
+    let a ← exactGoals env c₁
+    let b ← exactGoals env c₂
     pure (a ++ b)
   | c@(.binop ..) =>
-    match condGoals c true with
+    match condGoalsIn env c true with
     | [] => none
     | gs => some gs
+  | _ => none
+
+/-- A linear fact: the sum of the signed terms `ns` is at most `k`. Differences can't hold it
+    when it has three terms or more. -/
+structure Lin where
+  ns : List Node
+  k : Int
+  deriving DecidableEq
+
+/-- `ns` without its terms `0` and its pairs of a term and its opposite. -/
+def cancel (ns : List Node) : List Node :=
+  ns.foldl (init := []) fun acc n =>
+    if !n.links then acc else if acc.contains n.neg then acc.erase n.neg else acc ++ [n]
+
+/-- The linear facts that hold after either `ls` or `ms`: those on the same sum on both
+    sides, with the larger bound. -/
+def Lin.joinAll (ls ms : List Lin) : List Lin :=
+  ls.filterMap fun l => (ms.find? (·.ns == l.ns)).map fun m => ⟨l.ns, max l.k m.k⟩
+
+/-- `l` with the term `.var x` replaced by the sum `s` (`ns`, plus `d`). -/
+def Lin.subst (x : Var) (s : List Node × Int) (l : Lin) : Lin :=
+  let (ns, d) := s
+  l.ns.foldl (init := ⟨[], l.k⟩) fun r n =>
+    if n.t != .var x then { r with ns := r.ns ++ [n] }
+    else if n.pos then ⟨cancel (r.ns ++ ns), r.k - d⟩
+    else ⟨cancel (r.ns ++ ns.map Signed.neg), r.k + d⟩
+
+/-- What `c` says when it is `b`, as linear facts, inside the `let`s of `env`: the comparisons
+    with more than two terms, which `condGoalsIn` leaves out. -/
+def condLinsIn (env : List (Var × Option (List Node × Int))) : Expr → Bool → List Lin
+  | .binop op l r, b =>
+    match (sumOf env l).bind fun (xs, d) => (sumOf env r).map fun (ys, e) =>
+        (xs ++ ys.map Signed.neg, d, e) with
+    | some (s, d, e) =>
+      if (pairOf s).isSome then [] else
+      -- `s + d op e`, with `s` a sum
+      let s := cancel s
+      let neg := s.map Signed.neg
+      match op, b with
+      | .le, true | .gt, false => [⟨s, e - d⟩]
+      | .lt, true | .ge, false => [⟨s, e - d - 1⟩]
+      | .le, false | .gt, true => [⟨neg, d - e - 1⟩]
+      | .lt, false | .ge, true => [⟨neg, d - e⟩]
+      | .eq, true | .ne, false => [⟨s, e - d⟩, ⟨neg, d - e⟩]
+      | _, _ => []
+    | none => []
+  | .ite c (.bool false) (.bool true), b => condLinsIn env c !b
+  | .ite c₁ c₂ (.bool false), true => condLinsIn env c₁ true ++ condLinsIn env c₂ true
+  | .letin y e1 e2, b => condLinsIn ((y, sumOf env e1) :: env) e2 b
+  | _, _ => []
+
+/-- The goals that say exactly that `c` is true, as sums at most a bound: for a comparison of
+    sums, or `c₁ && c₂` of such. Unlike `condLinsIn`, also those of two terms or less. -/
+def exactLins (env : List (Var × Option (List Node × Int))) : Expr → Option (List Lin)
+  | .ite c₁ c₂ (.bool false) => do
+    let a ← exactLins env c₁
+    let b ← exactLins env c₂
+    pure (a ++ b)
+  | .binop op l r => do
+    let (xs, d) ← sumOf env l
+    let (ys, e) ← sumOf env r
+    let s := cancel (xs ++ ys.map Signed.neg)
+    -- `s + d op e`
+    match op with
+    | .le => pure [⟨s, e - d⟩]
+    | .lt => pure [⟨s, e - d - 1⟩]
+    | .ge => pure [⟨s.map Signed.neg, d - e⟩]
+    | .gt => pure [⟨s.map Signed.neg, d - e - 1⟩]
+    | .eq => pure [⟨s, e - d⟩, ⟨s.map Signed.neg, d - e⟩]
+    | _ => none
   | _ => none
 
 end Diva.AbsInt

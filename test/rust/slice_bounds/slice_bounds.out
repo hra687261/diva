@@ -32,6 +32,7 @@ i#18 : [0, 3]
 $%loop#17 : [0, 255]
 t#19 : [0, 255]
 !0 at t#19 : [1, 4], several arrays
+s#0.1 - s#0.2 at i#1 : -1
 [exit 0]
 
 $ diva rust cert --check slice_bounds.rs

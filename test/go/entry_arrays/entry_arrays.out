@@ -3,7 +3,7 @@ $ diva go run entry_arrays.go
 [exit 0]
 
 $ diva go print entry_arrays.go
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let same = (fun x -> (fun y -> (if (x.2 <> y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let badSame = (fun x -> (fun y -> (if (x.2 < y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let gap = (fun x -> (fun y -> (if (x.2 < y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let gapMod = (fun x -> (fun y -> (if (x.2 < y.2) then (10 mod (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else 0))) in (let badGap = (fun x -> (fun y -> (if (x.2 <= y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in ())))))))))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let same = (fun x -> (fun y -> (if (x.2 <> y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let badSame = (fun x -> (fun y -> (if (x.2 < y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let gap = (fun x -> (fun y -> (if (x.2 < y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let gapMod = (fun x -> (fun y -> (if (x.2 < y.2) then (10 mod (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) else 0))) in (let badGap = (fun x -> (fun y -> (if (x.2 <= y.2) then (let %r = (10 / (let %r = (y.2 - x.2) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r))) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) else 0))) in (let last = (fun x -> (fun n -> (if (if (n >= 0) then (n < x.2) else false) then (let %s = x in (let %i = (let %r = ((let %r = (x.2 - 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) - n) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) else 0))) in (let badLast = (fun x -> (fun n -> (if (if (n >= 0) then (n < x.2) else false) then (let %s = x in (let %i = (let %r = (x.2 - n) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) else 0))) in (let tail1 = (fun x -> (if (x.2 > 2) then (let y = (let %s = x in (let %b = 1 in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let %s = y in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) else 0)) in (let badTail1 = (fun x -> (if (x.2 > 1) then (let y = (let %s = x in (let %b = 1 in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let %s = y in (let %i = 1 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) else 0)) in (let from = (fun x -> (fun i -> (if (if (i >= 0) then (i < x.2) else false) then (let y = (let %s = x in (let %b = i in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let %s = y in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) else 0))) in (let badFrom = (fun x -> (fun i -> (if (if (i >= 0) then (i <= x.2) else false) then (let y = (let %s = x in (let %b = i in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let %s = y in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) else 0))) in (let part = (fun x -> (fun n -> (if (if (0 <= n) then (n < x.2) else false) then (let w = (let %s = x in (let %b = n in (let _ = (assert (if (0 <= %b) then (%b <= %s.3) else false)) in {%s.0; %s.1; %b; %s.3}))) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < w.2) then (let s = (let %s = w in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop s) i)))))) else 0))) in (let badPart = (fun x -> (fun n -> (if (if (0 <= n) then (n < x.2) else false) then (let w = (let %s = x in (let %b = n in (let _ = (assert (if (0 <= %b) then (%b <= %s.3) else false)) in {%s.0; %s.1; %b; %s.3}))) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i <= w.2) then (let s = (let %s = w in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop s) i)))))) else 0))) in (let tailSum = (fun x -> (if (x.2 > 0) then (let u = (let %s = x in (let %b = 1 in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < u.2) then (let s = (let %s = u in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop s) i)))))) else 0)) in (let badTailSum = (fun x -> (if (x.2 > 0) then (let u = (let %s = x in (let %b = 1 in (let _ = (assert (if (0 <= %b) then (%b <= %s.2) else false)) in {%s.0; (%s.1 + %b); (%s.2 - %b); (%s.3 - %b)}))) in (let s = 0 in (let i = 0 in (let %k = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i <= u.2) then (let s = (let %s = u in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop s) i))) else ((%k s) i))) in ((%loop s) i)))))) else 0)) in ())))))))))))))))))))
 [exit 0]
 
 $ diva go analyze entry_arrays.go
@@ -41,6 +41,42 @@ x#59 : ⊥
 y#60 : ⊥
 x#63 : ⊥
 y#64 : ⊥
+x#68 : ⊥
+n#69 : ⊥
+x#77 : ⊥
+n#78 : ⊥
+x#85 : ⊥
+x#95 : ⊥
+x#105 : ⊥
+i#106 : ⊥
+x#116 : ⊥
+i#117 : ⊥
+x#127 : ⊥
+n#128 : ⊥
+s#135 : ⊥
+i#136 : ⊥
+s#139 : ⊥
+$%loop#138 : ⊥
+i#140 : ⊥
+x#149 : ⊥
+n#150 : ⊥
+s#157 : ⊥
+i#158 : ⊥
+s#161 : ⊥
+$%loop#160 : ⊥
+i#162 : ⊥
+x#171 : ⊥
+s#178 : ⊥
+i#179 : ⊥
+s#182 : ⊥
+$%loop#181 : ⊥
+i#183 : ⊥
+x#192 : ⊥
+s#199 : ⊥
+i#200 : ⊥
+s#203 : ⊥
+$%loop#202 : ⊥
+i#204 : ⊥
 [exit 0]
 
 $ diva go cert --check entry_arrays.go
@@ -58,34 +94,21 @@ no runtime error found, for all arguments of `first`, `get` that the types and t
 [exit 0]
 
 $ diva go analyze --entry head entry_arrays.go
-entry_arrays.go:23:9-12: `s[0]`: the index ([0, 9223372036854775807]) may be out of bounds (length: [0, +∞])
-   23 | 	return s[0]
-      | 	       ^^^^
-[exit 1]
+no runtime error found, for all arguments of `head` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva go analyze --entry badSlice entry_arrays.go
 entry_arrays.go:28:9-12: `s[i]` may fail
    28 | 	return s[i]
       | 	       ^^^^
-entry_arrays.go:28:9-12: `s[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
-   28 | 	return s[i]
-      | 	       ^^^^
 [exit 1]
 
 $ diva go analyze --entry same entry_arrays.go
-entry_arrays.go:39:12-15: `y[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
-   39 | 		v |= int(y[i])
-      | 		         ^^^^
-entry_arrays.go:38:2-40:2: `for i := 0; i < len(x); i++ { v |= int(y[i]) }`: the function called may fail
-   38 | 	for i := 0; i < len(x); i++ {
-      | 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[exit 1]
+no runtime error found, for all arguments of `same` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva go analyze --entry badSame entry_arrays.go
 entry_arrays.go:51:12-15: `y[i]` may fail
-   51 | 		v |= int(y[i])
-      | 		         ^^^^
-entry_arrays.go:51:12-15: `y[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
    51 | 		v |= int(y[i])
       | 		         ^^^^
 entry_arrays.go:50:2-52:2: `for i := 0; i < len(x); i++ { v |= int(y[i]) }`: the function called may fail
@@ -105,5 +128,64 @@ $ diva go analyze --entry badGap entry_arrays.go
 entry_arrays.go:74:10-31: `10 / (len(y) - len(x))`: possible division by zero (divisor: [-9223372036854775807, 9223372036854775807])
    74 | 		return 10 / (len(y) - len(x))
       | 		       ^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry last entry_arrays.go
+no runtime error found, for all arguments of `last` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badLast entry_arrays.go
+entry_arrays.go:90:10-20: `x[len(x)-n]` may fail
+   90 | 		return x[len(x)-n]
+      | 		       ^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry tail1 entry_arrays.go
+no runtime error found, for all arguments of `tail1` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badTail1 entry_arrays.go
+entry_arrays.go:108:10-13: `y[1]` may fail
+  108 | 		return y[1]
+      | 		       ^^^^
+[exit 1]
+
+$ diva go analyze --entry from entry_arrays.go
+no runtime error found, for all arguments of `from` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badFrom entry_arrays.go
+entry_arrays.go:126:10-13: `y[0]` may fail
+  126 | 		return y[0]
+      | 		       ^^^^
+entry_arrays.go:126:10-13: `y[0]`: the index ([0, 18446744073709551614]) may be out of bounds (length: [0, +∞])
+  126 | 		return y[0]
+      | 		       ^^^^
+[exit 1]
+
+$ diva go analyze --entry part entry_arrays.go
+no runtime error found, for all arguments of `part` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badPart entry_arrays.go
+entry_arrays.go:150:8-11: `w[i]` may fail
+  150 | 			s = w[i]
+      | 			    ^^^^
+entry_arrays.go:149:3-151:3: `for i := 0; i <= len(w); i++ { s = w[i] }`: the function called may fail
+  149 | 		for i := 0; i <= len(w); i++ {
+      | 		^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry tailSum entry_arrays.go
+no runtime error found, for all arguments of `tailSum` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva go analyze --entry badTailSum entry_arrays.go
+entry_arrays.go:176:8-11: `u[i]` may fail
+  176 | 			s = u[i]
+      | 			    ^^^^
+entry_arrays.go:175:3-177:3: `for i := 0; i <= len(u); i++ { s = u[i] }`: the function called may fail
+  175 | 		for i := 0; i <= len(u); i++ {
+      | 		^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 
