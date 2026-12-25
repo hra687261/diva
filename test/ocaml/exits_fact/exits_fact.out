@@ -1,0 +1,28 @@
+$ diva ocaml run exits_fact.ml
+()
+[exit 0]
+
+$ diva ocaml analyze exits_fact.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt exits_fact.ml
+(let a = (Array.make 1 0) in (let put = (fun x -> (a.(0) <- (x mod 10))) in (let _ = (put 3) in (let _ = (put 25) in (assert (if (a.(0) >= 0) then (a.(0) <= 9) else false))))))
+[exit 0]
+
+$ diva ocaml hints exits_fact.ml
+!0 : 0 ∪ 3 ∪ 5
+!0.length : 1
+x#1 : 3
+x#1 : 25
+!0 at x#1 : [0] 0 ∪ 3 ∪ 5, others 0
+[exit 0]
+
+$ diva ocaml cert --check exits_fact.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean exits_fact.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

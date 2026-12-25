@@ -889,6 +889,18 @@ def afterCall (μ : AState A) (x : Var) : AState A :=
   { μ with store := μ.exits.filterMap fun ((y, s), c) =>
       if y == x then some (s, { c with rest := c.all, below := none }) else none }
 
+/-- The state at the end of the last body of `fun _ -> b`, whose last parameter is `x`, from
+    the state `μ` after `b`. If `b` is a `fun`, its run already found the exits of `x`: their
+    sites. -/
+def lastState (b : Expr) (x : Var) (μ : AState A) : AState A :=
+  if b.isLam then { μ with store := μ.exits.filterMap fun ((y, s), c) => if y == x then some (s, c) else none }
+  else μ
+
+/-- The join of the states `μs`, or `μ` if there are none. -/
+def joinAll (μ : AState A) : List (AState A) → AState A
+  | [] => μ
+  | μ₁ :: μs => μs.foldl join μ₁
+
 /-- `μ`, with the `exits` of the function `fn` whose last parameter is `x`: the sites of `μe`,
     the state at the end of its last body. Not the sites that `fn` allocates: a new array
     there isn't one of the caller. -/
@@ -1617,14 +1629,15 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
       then μ.afterCall fn.last
       else μ.forget
     | _, _ => μ.forget
-  -- a function of `fns`: the state at the end of its last body gives its `exits`
+  -- a function of `fns`: the states at the end of its last body, one for each precondition of
+  -- `y`, give its `exits`
   | .lam y b =>
     match (lamParams (.lam y b)).getLast? with
     | some x =>
       if ext && μ.fns.any (·.2.last == x) then
-        let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-        let μe := if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
-        μ.withExits μe x (.lam y b)
+        let ends := (H.param y :: H.moreParams y).map fun P =>
+          AState.lastState b x (storeM opt ext H (μ.body ext y b) ((y, AVal.ofFlat P) :: σ) b)
+        μ.withExits (μ.joinAll ends) x (.lam y b)
       else μ
     | none => μ
   | .set a i v =>
@@ -1635,13 +1648,6 @@ def storeM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AE
     if n.pure && v.pure then μ.alloc H σ s (aevalM opt ext H μ σ v).flat else μ.forget
   | e => if e.pure then μ else μ.forget
 
-/-- The state at the end of the last body of the `fun`s that `e` starts with, each parameter in
-    its preconditions (`AState.exits`). -/
-def exitM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
-  | .lam y b =>
-    let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-    if b.isLam then exitM opt ext H μ σb b else storeM opt ext H (μ.body ext y b) σb b
-  | _ => μ
 
 /-- Each argument of the call `e` is in the preconditions of its parameter. `ps` are the
     parameters, the last one first. -/
@@ -1789,24 +1795,21 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     | none => ⟨AVal.bot, r1.fails || false, r1.raises.join Flat.bot, μ⟩
   | .lam x b =>
     -- one pass on the body for each summary
-    let summs (P : Flat A) : List (Summary A) :=
-      let σb := (x, AVal.ofFlat P) :: σ
+    let run (P : Flat A) := runM opt ext H (μ.body ext x b) ((x, AVal.ofFlat P) :: σ) b
+    let summ (P : Flat A) (r : Run A) : List (Summary A) :=
       match b with
-      | .lam _ _ =>
-        (runM opt ext H (μ.body ext x b) σb b).val.sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
-      | _ =>
-        let r := runM opt ext H (μ.body ext x b) σb b
-        [⟨P, [], r.val.flat, r.fails, if ext then r.raises else Flat.bot⟩]
-    ⟨match (H.param x :: H.moreParams x).flatMap summs with
+      | .lam _ _ => r.val.sums.map fun T => ⟨P, T.pre :: T.rest, T.res, T.fails, T.raises⟩
+      | _ => [⟨P, [], r.val.flat, r.fails, if ext then r.raises else Flat.bot⟩]
+    let rs := (H.param x :: H.moreParams x).map fun P => (P, run P)
+    ⟨match rs.flatMap fun p => summ p.1 p.2 with
      | S :: Ss => { AVal.summary S with more := Ss }
      | [] => AVal.fnV,
      false, Flat.bot,
      match (lamParams (.lam x b)).getLast? with
      | some y =>
        if ext && μ.fns.any (·.2.last == y) then
-         let σb := (x, AVal.ofFlat (H.anyParam x)) :: σ
-         let μe := if b.isLam then exitR opt ext H μ σb b else (runM opt ext H (μ.body ext x b) σb b).store
-         μ.withExits μe y (.lam x b)
+         -- the runs of the summaries give the states at the end of the last body
+         μ.withExits (μ.joinAll (rs.map fun p => AState.lastState b y p.2.store)) y (.lam x b)
        else μ
      | none => μ⟩
   | .app f a =>
@@ -2038,12 +2041,6 @@ def argsFitR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     | [] => false
   | _ => ps.isEmpty
 
-/-- `exitM`, with `runM` (`exitR_eq`). -/
-def exitR [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) : Expr → AState A
-  | .lam y b =>
-    let σb := (y, AVal.ofFlat (H.anyParam y)) :: σ
-    if b.isLam then exitR opt ext H μ σb b else (runM opt ext H (μ.body ext y b) σb b).store
-  | _ => μ
 
 end
 
@@ -2069,7 +2066,9 @@ theorem runM_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
     simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ e1]
     rcases h : μ.afterAssert opt ext H σ e1 with _ | σ' <;> simp [runM_eq _ _ e2]
   | μ, σ, .lam x b => by
-    simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ b, exitR_eq _ _ b]
+    simp only [runM, aevalM, mayFailM, raisesM, storeM, runM_eq _ _ b, List.map_cons, List.map_map,
+      List.flatMap_cons, List.flatMap_map]
+    rfl
   | μ, σ, .app f a => by
     simp [runM, aevalM, mayFailM, raisesM, storeM, runM_eq μ σ f, runM_eq μ σ a, argsFitR_eq _ _ _ f]
   | μ, σ, .letrec f x b e2 => by
@@ -2162,12 +2161,7 @@ theorem argsFitR_eq : ∀ (μ : AState A) (σ : AEnv A) (ps : List Var) (e : Exp
     | app g b => cases ps <;> simp [argsFitR, argsFitM, runM_eq μ σ b, argsFitR_eq μ σ _ g]
     | _ => simp [argsFitR, argsFitM]
 
-theorem exitR_eq : ∀ (μ : AState A) (σ : AEnv A) (e : Expr),
-    exitR opt ext H μ σ e = exitM opt ext H μ σ e
-  | μ, σ, e => by
-    cases e with
-    | lam y b => simp [exitR, exitM, runM_eq _ _ b, exitR_eq _ _ b]
-    | _ => simp [exitR, exitM]
+
 
 end
 

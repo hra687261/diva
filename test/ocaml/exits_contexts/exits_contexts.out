@@ -1,0 +1,30 @@
+$ diva ocaml run exits_contexts.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml analyze exits_contexts.ml
+exits_contexts.ml:10:3-20: `assert (a.(0) = 1)` may fail
+   10 |   assert (a.(0) = 1)
+      |   ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml opt exits_contexts.ml
+(let a = (Array.make 1 0) in (let put = (fun x -> (a.(0) <- x)) in (let _ = (put 1) in (let _ = (put 2) in (assert (a.(0) = 1))))))
+[exit 0]
+
+$ diva ocaml hints exits_contexts.ml
+!0 : [0, 2]
+!0.length : 1
+x#1 : 1
+x#1 : 2
+!0 at x#1 : [0] [0, 2], others 0
+[exit 0]
+
+$ diva ocaml cert --check exits_contexts.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean exits_contexts.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

@@ -1,0 +1,31 @@
+$ diva ocaml run exits_curried.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml analyze exits_curried.ml
+exits_curried.ml:9:3-20: `assert (a.(0) = 1)` may fail
+    9 |   assert (a.(0) = 1)
+      |   ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml opt exits_curried.ml
+(let a = (Array.make 1 0) in (let put = (fun x -> (fun y -> (a.(0) <- (let %r = (x + y) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))) in (let _ = ((put 0) 1) in (let _ = ((put 1) 1) in (assert (a.(0) = 1))))))
+[exit 0]
+
+$ diva ocaml hints exits_curried.ml
+!0 : [0, 2]
+!0.length : 1
+x#1 : 0
+x#1 : 1
+y#2 : 1
+!0 at y#2 : [0] [0, 2], others 0
+[exit 0]
+
+$ diva ocaml cert --check exits_curried.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean exits_curried.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+

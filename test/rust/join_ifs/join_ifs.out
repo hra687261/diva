@@ -1,0 +1,70 @@
+$ diva rust run join_ifs.rs
+34
+[exit 0]
+
+$ diva rust print join_ifs.rs
+(let idx = (fun i -> i) in (let e = (idx 8) in (let t = 0 in (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let s = 0 in (let %join = (fun s -> (let %r = (s + t) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %start = 0 in (let %end = e in (let rec %loop x = (fun s -> (if (x < %end) then (let s = (let %r = (s + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (x + 1)) s)) else (%join s))) in ((%loop %start) s)))))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%join e) t))) else ((%join e) t))))))
+[exit 0]
+
+$ diva rust analyze join_ifs.rs
+join_ifs.rs:39:24-28: `s + t`: may overflow 32-bit integers (result: [33, 2147483680])
+   39 |     std::process::exit(s + t);
+      |                        ^^^^^
+join_ifs.rs:37:9-14: `s += x`: may overflow 32-bit integers (result: [0, 2147483648])
+   37 |         s += x;
+      |         ^^^^^^
+join_ifs.rs:36:5-38:5: `for x in 0..e { s += x; }`: the function called may fail
+   36 |     for x in 0..e {
+      |     ^^^^^^^^^^^^^^^
+join_ifs.rs:31:5-34:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   31 |     if e > 0 {
+      |     ^^^^^^^^^^
+join_ifs.rs:27:5-30:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   27 |     if e > 0 {
+      |     ^^^^^^^^^^
+join_ifs.rs:23:5-26:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   23 |     if e > 0 {
+      |     ^^^^^^^^^^
+join_ifs.rs:19:5-22:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   19 |     if e > 0 {
+      |     ^^^^^^^^^^
+join_ifs.rs:15:5-18:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   15 |     if e > 0 {
+      |     ^^^^^^^^^^
+join_ifs.rs:11:5-14:5: `if e > 0 { t += e; e -= 1; }`: the function called may fail
+   11 |     if e > 0 {
+      |     ^^^^^^^^^^
+[exit 1]
+
+$ diva rust opt join_ifs.rs
+(let idx = (fun i -> i) in (let e = (idx 8) in (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun e -> (fun t -> (let %join = (fun s -> (let %r = (s + t) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r))) in (let %end = e in (let rec %loop x = (fun s -> (if (x < %end) then (let s = (let %r = (s + x) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in ((%loop (x + 1)) s)) else (%join s))) in ((%loop 0) 0)))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in ((%join e) t))) else ((%join e) t))))) in (if (e > 0) then (let t = (let %r = (t + e) in (let _ = (assert (if (-2147483648 <= %r) then (%r <= 2147483647) else false)) in %r)) in (let e = (let %r = (e - 1) in (let _ = (assert (%r <= 2147483647)) in %r)) in ((%join e) t))) else ((%join e) t))))) in ((%join 7) 8))))
+[exit 0]
+
+$ diva rust hints join_ifs.rs
+i#0 : 8
+e#4 : 7
+t#5 : 8
+e#6 : 6
+t#7 : 15
+e#8 : 5
+t#9 : 21
+e#10 : 4
+t#11 : 26
+e#12 : 3
+t#13 : 30
+e#14 : 2
+t#15 : 33
+s#17 : [0, 2147483647]
+x#23 : [0, 2]
+$%loop#22 : [33, 2147483647]
+s#24 : [0, 2147483647]
+[exit 0]
+
+$ diva rust cert --check join_ifs.rs
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva rust prove --check -o prove.lean join_ifs.rs
+no function has a contract: write one in the attributes `#[requires(...)]` and `#[ensures(...)]` of the function
+[exit 1]
+

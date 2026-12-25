@@ -1,0 +1,30 @@
+$ diva ocaml run exits_branch.ml
+runtime error: assertion failed
+[exit 1]
+
+$ diva ocaml analyze exits_branch.ml
+exits_branch.ml:9:3-20: `assert (a.(0) = 0)` may fail
+    9 |   assert (a.(0) = 0)
+      |   ^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva ocaml opt exits_branch.ml
+(let a = (Array.make 1 0) in (let maybe = (fun x -> (if (x > 5) then (a.(0) <- 7) else ())) in (let _ = (maybe 1) in (let _ = (maybe 9) in (assert (a.(0) = 0))))))
+[exit 0]
+
+$ diva ocaml hints exits_branch.ml
+!0 : 0 ∪ 7
+!0.length : 1
+x#1 : 1
+x#1 : 9
+!0 at x#1 : [0] [0, 7], others 0
+[exit 0]
+
+$ diva ocaml cert --check exits_branch.ml
+the program may fail, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean exits_branch.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
