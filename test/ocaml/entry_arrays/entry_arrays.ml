@@ -13,8 +13,8 @@ let alias a b =
   end
   else 0
 
-(* the same without the write through [b]: the division is still reported, since a guard
-   on [Array.length a] against a constant is lost *)
+(* the same without the write through [b]: the division is still reported, since the
+   elements of an argument array aren't followed after a write *)
 let no_alias a b =
   if Array.length a > 0 && Array.length b > 0 then begin
     a.(0) <- 1;

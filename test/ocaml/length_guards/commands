@@ -1,0 +1,4 @@
+analyze --entry first,last3,via_n
+analyze --entry bad_ge
+analyze --entry bad_one
+analyze --entry bad_else

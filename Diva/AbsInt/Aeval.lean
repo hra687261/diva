@@ -795,15 +795,15 @@ def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) :
       gs.all fun g => g.trivial || (Relation.reach fs g.a).any g.decides
   | none => false
 
-/-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts give `i < len a`. `ea` and
-    `ei` are the expressions of `a` and `i`. -/
-def inBoundsAt (μ : AState A) (H : Hints A) (ea ei : Expr) (a i : AVal A) : Bool :=
+/-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts and the values of `σ` give
+    `i < len a` (`facts`). `ea` and `ei` are the expressions of `a` and `i`. -/
+def inBoundsAt (μ : AState A) (H : Hints A) (σ : AEnv A) (ea ei : Expr) (a i : AVal A) : Bool :=
   inBounds H a i ||
     i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
       match ea, termOf ei with
       | .var t, some (x, d) =>
         let q := Diff.le x (.len t) (-1 - d)
-        Relation.gives (μ.linked (Relation.terms q)) q
+        Relation.gives (μ.facts H σ (Relation.terms q)) q
       | _, _ => false
 
 /-- The current elements of the site `s`, if known. -/
@@ -1463,13 +1463,13 @@ def mayFailM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : 
     if ext then
       let aa := aevalM opt ext H μ σ a
       mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ i || !aa.arrsOnly ||
-        !μ.inBoundsAt H a i aa (aevalM opt ext H μ σ i)
+        !μ.inBoundsAt H σ a i aa (aevalM opt ext H μ σ i)
     else true
   | .set a i v =>
     if ext then
       let aa := aevalM opt ext H μ σ a
       mayFailM opt ext H μ σ a || mayFailM opt ext H μ σ i || mayFailM opt ext H μ σ v ||
-        !aa.arrsOnly || !μ.inBoundsAt H a i aa (aevalM opt ext H μ σ i) ||
+        !aa.arrsOnly || !μ.inBoundsAt H σ a i aa (aevalM opt ext H μ σ i) ||
         !fitsAt H aa.arrs (aevalM opt ext H μ σ v)
     else true
   | .len a =>
@@ -1931,7 +1931,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     let ra := runM opt ext H μ σ a
     let ri := runM opt ext H μ σ i
     ⟨if ext then AVal.ofFlat (Hints.joinAt (μ.read H σ · i ri.val.int) ra.val.arrs) else AVal.top,
-     if ext then ra.fails || ri.fails || !ra.val.arrsOnly || !μ.inBoundsAt H a i ra.val ri.val
+     if ext then ra.fails || ri.fails || !ra.val.arrsOnly || !μ.inBoundsAt H σ a i ra.val ri.val
      else true,
      ra.raises.join ri.raises, μ.stay (.get a i)⟩
   | .len a =>
@@ -1955,7 +1955,7 @@ def runM [NumDomain A] (opt ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv
     ⟨if ext then AVal.unitV else AVal.top,
      if ext then
        ra.fails || ri.fails || rv.fails || !ra.val.arrsOnly ||
-         !μ.inBoundsAt H a i ra.val ri.val || !fitsAt H ra.val.arrs rv.val
+         !μ.inBoundsAt H σ a i ra.val ri.val || !fitsAt H ra.val.arrs rv.val
      else true,
      (ra.raises.join ri.raises).join rv.raises,
      if a.pure && i.pure && v.pure then μ.write ra.val.arrs i ri.val.int rv.val.flat

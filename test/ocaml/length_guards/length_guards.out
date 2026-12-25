@@ -1,0 +1,64 @@
+$ diva ocaml run length_guards.ml
+()
+[exit 0]
+
+$ diva ocaml analyze length_guards.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt length_guards.ml
+(let first = (fun a -> (if ((Array.length a) > 0) then a.(0) else 0)) in (let last3 = (fun a -> (if ((Array.length a) = 3) then a.(2) else 0)) in (let via_n = (fun a -> (let n = (Array.length a) in (if (n > 0) then a.(0) else 0))) in (let bad_ge = (fun a -> (if ((Array.length a) >= 0) then a.(0) else 0)) in (let bad_one = (fun a -> (if ((Array.length a) > 0) then a.(1) else 0)) in (let bad_else = (fun a -> (if ((Array.length a) > 0) then 0 else a.(0))) in (let e = (Array.make 0 ()) in (let t = (let %t1 = (Array.make 3 1) in (let _ = (%t1.(1) <- 2) in (let _ = (%t1.(2) <- 3) in %t1))) in (let _ = (let %t17 = (bad_else t) in (let %t16 = (let %t15 = (bad_one t) in (let %t14 = (let %t13 = (bad_ge t) in (let %t12 = (let %t11 = (via_n t) in (let %t10 = (let %t9 = (via_n e) in (let %t8 = (let %t7 = (last3 t) in (let %t6 = (let %t5 = (last3 e) in (let %t4 = (let %t3 = (first t) in (let %t2 = (first e) in (let %r = (%t2 + %t3) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t4 + %t5) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t6 + %t7) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t8 + %t9) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t10 + %t11) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t12 + %t13) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t14 + %t15) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in (let %r = (%t16 + %t17) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r)))) in ())))))))))
+[exit 0]
+
+$ diva ocaml hints length_guards.ml
+a#0 : array !1
+a#0 : array !0
+a#2 : array !1
+a#2 : array !0
+a#4 : array !1
+a#4 : array !0
+a#7 : array !1
+a#9 : array !1
+a#11 : array !1
+!0 : ()
+!0.length : 0
+!1 : [1, 3]
+!1.length : 3
+!1 at a#11 : [1] 2, [2] 3, others 1
+!1 at a#9 : [1] 2, [2] 3, others 1
+!1 at a#7 : [1] 2, [2] 3, others 1
+!1 at a#4 : [1] 2, [2] 3, others 1
+!1 at a#2 : [1] 2, [2] 3, others 1
+!1 at a#0 : [1] 2, [2] 3, others 1
+[exit 0]
+
+$ diva ocaml cert --check length_guards.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean length_guards.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry first,last3,via_n length_guards.ml
+no runtime error found, for all arguments of `first`, `last3`, `via_n` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry bad_ge length_guards.ml
+length_guards.ml:12:44-48: `a.(0)`: the index (0) may be out of bounds (length: [0, +∞])
+   12 | let bad_ge a = if Array.length a >= 0 then a.(0) else 0
+      |                                            ^^^^^
+[exit 1]
+
+$ diva ocaml analyze --entry bad_one length_guards.ml
+length_guards.ml:14:44-48: `a.(1)`: the index (1) may be out of bounds (length: [0, +∞])
+   14 | let bad_one a = if Array.length a > 0 then a.(1) else 0
+      |                                            ^^^^^
+[exit 1]
+
+$ diva ocaml analyze --entry bad_else length_guards.ml
+length_guards.ml:16:52-56: `a.(0)`: the index (0) may be out of bounds (length: [0, +∞])
+   16 | let bad_else a = if Array.length a > 0 then 0 else a.(0)
+      |                                                    ^^^^^
+[exit 1]
+

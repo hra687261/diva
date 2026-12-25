@@ -363,11 +363,11 @@ def steps (H : Hints A) (μ : AState A) (joins : List Var) (call : Option Span)
       writeMsgs l e [site] (aevalExt H μ σ v))]
   | σ, e@(.get a i), l =>
     [.part D μ σ a (l.kid 0) call, .part D μ σ i (l.kid 1) call,
-     .msgs (accessMsgs μ l e a i (aevalExt H μ σ a) (aevalExt H μ σ i))]
+     .msgs (accessMsgs μ σ l e a i (aevalExt H μ σ a) (aevalExt H μ σ i))]
   | σ, e@(.set a i v), l =>
     let aa := aevalExt H μ σ a
     [.part D μ σ a (l.kid 0) call, .part D μ σ i (l.kid 1) call, .part D μ σ v (l.kid 2) call,
-     .msgs (match accessMsgs μ l e a i aa (aevalExt H μ σ i) with
+     .msgs (match accessMsgs μ σ l e a i aa (aevalExt H μ σ i) with
        | [] => writeMsgs l e aa.arrs (aevalExt H μ σ v)
        | ms => ms)]
   | σ, e@(.len a), l =>
@@ -419,10 +419,11 @@ where
   writeMsgs (l : Loc) (e : Expr) (ss : List Nat) (v : AVal A) : List (Msg A) :=
     ss.filterMap fun s =>
       if v.flat.leq (H.cell s) then none else some (about l e [.writeNotInHint s v (H.cell s)])
-  /-- The messages of the access `e` to the array `ea` at the index `ei`, of values `a` and `i`. -/
-  accessMsgs (μ : AState A) (l : Loc) (e ea ei : Expr) (a i : AVal A) : List (Msg A) :=
+  /-- The messages of the access `e` to the array `ea` at the index `ei`, of values `a` and `i`
+      in `σ`. -/
+  accessMsgs (μ : AState A) (σ : AEnv A) (l : Loc) (e ea ei : Expr) (a i : AVal A) : List (Msg A) :=
     if !a.arrsOnly then [about l e [.notArray a]]
-    else if μ.inBoundsAt H ea ei a i then []
+    else if μ.inBoundsAt H σ ea ei a i then []
     else [about l e [.outOfBounds i (Hints.joinAt H.len a.arrs)]]
 
 /-- The messages of each body diagnosed at a call, by key (`Step.body`). -/

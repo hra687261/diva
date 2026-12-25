@@ -257,12 +257,12 @@ def termOf (e : Expr) : Option (Node × Int) :=
 
 variable {D : Type} [NumDomain D]
 
-/-- `f` relates two terms, neither of them `zero`. The others are intervals, which the
-    environment of the analysis already has (`termFact` gives them back). -/
-def Diff.between (f : Diff Node D) : Bool := f.a.links && f.b.links
-
 /-- `f` has no length (`Term.noLen`). -/
 def Diff.noLen (f : Diff Node D) : Bool := f.a.noLen && f.b.noLen
+
+/-- `f` relates two terms, neither of them `zero`, or has a length. The others are intervals of
+    names, which the environment of the analysis already has (`termFact` gives them back). -/
+def Diff.between (f : Diff Node D) : Bool := f.a.links && f.b.links || !f.noLen
 
 /-- The fact that `x = e` gives, if `e` is a term plus a constant, not about `x`: in
     `let x = x + 1`, the two `x` are not the same. -/

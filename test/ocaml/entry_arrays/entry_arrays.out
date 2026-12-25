@@ -54,33 +54,16 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 [exit 1]
 
 $ diva ocaml analyze --entry first,get entry_arrays.ml
-entry_arrays.ml:3:42-46: `a.(0)`: the index (0) may be out of bounds (length: [0, +∞])
-    3 | let first a = if Array.length a > 0 then a.(0) else 0
-      |                                          ^^^^^
-[exit 1]
+no runtime error found, for all arguments of `first`, `get` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva ocaml analyze --entry alias entry_arrays.ml
-entry_arrays.ml:10:5-14: `a.(0) <- 1`: the index (0) may be out of bounds (length: [0, +∞])
-   10 |     a.(0) <- 1;
-      |     ^^^^^^^^^^
-entry_arrays.ml:11:5-14: `b.(0) <- 0`: the index (0) may be out of bounds (length: [0, +∞])
-   11 |     b.(0) <- 0;
-      |     ^^^^^^^^^^
-entry_arrays.ml:12:10-14: `a.(0)`: the index (0) may be out of bounds (length: [0, +∞])
-   12 |     10 / a.(0)
-      |          ^^^^^
 entry_arrays.ml:12:5-14: `10 / a.(0)`: possible division by zero (divisor: [-4611686018427387904, 4611686018427387903])
    12 |     10 / a.(0)
       |     ^^^^^^^^^^
 [exit 1]
 
 $ diva ocaml analyze --entry no_alias entry_arrays.ml
-entry_arrays.ml:20:5-14: `a.(0) <- 1`: the index (0) may be out of bounds (length: [0, +∞])
-   20 |     a.(0) <- 1;
-      |     ^^^^^^^^^^
-entry_arrays.ml:21:10-14: `a.(0)`: the index (0) may be out of bounds (length: [0, +∞])
-   21 |     10 / a.(0)
-      |          ^^^^^
 entry_arrays.ml:21:5-14: `10 / a.(0)`: possible division by zero (divisor: [-4611686018427387904, 4611686018427387903])
    21 |     10 / a.(0)
       |     ^^^^^^^^^^
