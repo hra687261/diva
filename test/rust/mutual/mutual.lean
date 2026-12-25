@@ -12,7 +12,7 @@ def program : Diva.Expr :=
 def hints : Diva.AbsInt.Hints Diva.AbsInt.ItvUnion := [
   (.param ⟨2, "n"⟩, { int := ⟨(.range (.fin 0) (.fin 4)), [(3, 3)]⟩, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.result ⟨0, "ping"⟩, { int := (.ofItv (.range (.fin 0) (.fin 1))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
-  (.param ⟨5, "n"⟩, { int := (.ofItv (.range (.fin 0) (.fin 3))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
+  (.param ⟨5, "n"⟩, { int := ⟨(.range (.fin 0) (.fin 3)), [(2, 2)]⟩, tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) }),
   (.result ⟨1, "pong"⟩, { int := (.ofItv (.range (.fin 0) (.fin 1))), tt := false, ff := false, unit := false, list := false, fn := false, loc := false, ctor := false, len := (.ofItv .bot) })]
 
 /-- The program never fails, whatever the starting store. -/

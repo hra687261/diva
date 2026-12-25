@@ -21,6 +21,7 @@ n#7 : ⊥
 c#9 : ⊥
 c#12 : ⊥
 $%loop#11 : ⊥
+p#0.0 - p#0.1 at p#0 : -1
 [exit 0]
 
 $ diva rust cert --check struct_contract.rs

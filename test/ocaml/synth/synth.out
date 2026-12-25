@@ -15,6 +15,7 @@ $ diva ocaml opt synth.ml
 $ diva ocaml hints synth.ml
 a#0 : 3
 b#1 : 4
+a#0 - b#1 at b#1 : -1
 [exit 0]
 
 $ diva ocaml cert --check synth.ml

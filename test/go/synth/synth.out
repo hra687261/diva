@@ -19,6 +19,7 @@ $ diva go opt synth.go
 $ diva go hints synth.go
 a#0 : 3
 b#1 : 4
+a#0 - b#1 at b#1 : -1
 [exit 0]
 
 $ diva go cert --check synth.go

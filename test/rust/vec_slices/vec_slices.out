@@ -65,6 +65,11 @@ $%loop#112 : [0, 3]
 sum#114 : [0, 2147483647]
 !1 at %j#51 : [<%j#51] [0, 7], others 8
 !3 at %j#96 : [<%j#96] [0, 8], others 0
+%end#6 - %s#4.2 at t#9 : 0
+%end#85 - len checks#79 at code#88 : 0
+%l#94 - %c#92.1 at %j#96 : 0
+%end#101 - %s#99.1 at sum#104 : 0
+%end#111 - %s#109.1 at sum#114 : 0
 [exit 0]
 
 $ diva rust cert --check vec_slices.rs

@@ -20,6 +20,13 @@ s#1 : {array !0; 0; 2}
 !0 : [1, 9]
 !0.length : 2
 !0 at s#1 : [1] 2, others 1
+len d#0.0 - len s#1.0 at s#1 : 0
+d#0.1 - d#0.2 at s#1 : -2
+d#0.1 - s#1.1 at s#1 : 0
+d#0.1 - s#1.2 at s#1 : -2
+d#0.2 - s#1.1 at s#1 : 2
+d#0.2 - s#1.2 at s#1 : 0
+s#1.1 - s#1.2 at s#1 : -2
 [exit 0]
 
 $ diva rust cert --check overlap_error.rs

@@ -6,3 +6,8 @@ analyze --entry last
 analyze --entry peek
 analyze --entry bad_slice
 analyze --entry bad_vec
+analyze --entry bad_last
+analyze --entry sum
+analyze --entry bad_sum
+analyze --entry same
+analyze --entry bad_same

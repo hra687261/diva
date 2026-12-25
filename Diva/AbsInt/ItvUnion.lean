@@ -104,8 +104,26 @@ def widenWith (ts : List Int) (a b : ItvUnion) : ItvUnion :=
 def narrow (ts : List Int) (a b : ItvUnion) : ItvUnion :=
   norm ⟨a.hull.narrow ts b.hull, if a.gaps.isEmpty then b.gaps else a.gaps⟩
 
-def add (a b : ItvUnion) : ItvUnion := ofItv (a.hull.add b.hull)
-def sub (a b : ItvUnion) : ItvUnion := ofItv (a.hull.sub b.hull)
+/-- The gap `g` moved by `k`. -/
+def shift (k : Int) (g : Int × Int) : Int × Int := (g.1 + k, g.2 + k)
+
+/-- The integers `k - n` for `n` in the gap `g`. -/
+def flip (k : Int) (g : Int × Int) : Int × Int := (k - g.2, k - g.1)
+
+/-- With a constant on one side, the gaps of the other side move with it. -/
+def add (a b : ItvUnion) : ItvUnion :=
+  match a.asConst, b.asConst with
+  | some k, _ => ⟨a.hull.add b.hull, b.gaps.map (shift k)⟩
+  | none, some k => ⟨a.hull.add b.hull, a.gaps.map (shift k)⟩
+  | none, none => ofItv (a.hull.add b.hull)
+
+/-- With a constant on one side, the gaps of the other side move with it: `0 - b` has the gaps
+    of `b`, flipped. -/
+def sub (a b : ItvUnion) : ItvUnion :=
+  match a.asConst, b.asConst with
+  | some k, _ => ⟨a.hull.sub b.hull, b.gaps.map (flip k)⟩
+  | none, some k => ⟨a.hull.sub b.hull, a.gaps.map (shift (-k))⟩
+  | none, none => ofItv (a.hull.sub b.hull)
 def mul (a b : ItvUnion) : ItvUnion := ofItv (a.hull.mul b.hull)
 /-- The divisor is not `0` when the division gives a value. So `a` is divided by the
     negative part of `b` and by its positive part, apart: `b` in `[-∞, -1] ∪ [1, +∞]`
@@ -258,6 +276,55 @@ theorem mem_const (n : Int) : (const n).mem n := mem_ofItv (Itv.mem_singleton n)
 
 theorem asConst_sound {a : ItvUnion} {n m : Int} (h : a.asConst = some n) (hm : a.mem m) :
     m = n := Itv.asConst_sound h hm.1
+
+/-- `n + k` is in no gap of `gs` moved by `k` if `n` is in no gap of `gs`. -/
+theorem outside_shift {gs : List (Int × Int)} {n k : Int} (h : ∀ g ∈ gs, inGap n g = false) :
+    ∀ g ∈ gs.map (shift k), inGap (n + k) g = false := by
+  intro g hg
+  obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
+  rw [← h g' hg']
+  simp only [inGap, shift]
+  congr 1 <;> exact decide_eq_decide.mpr (by omega)
+
+/-- `k - n` is in no gap of `gs` flipped by `k` if `n` is in no gap of `gs`. -/
+theorem outside_flip {gs : List (Int × Int)} {n k : Int} (h : ∀ g ∈ gs, inGap n g = false) :
+    ∀ g ∈ gs.map (flip k), inGap (k - n) g = false := by
+  intro g hg
+  obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
+  rw [← h g' hg']
+  simp only [inGap, flip]
+  rw [Bool.and_comm]
+  congr 1 <;> exact decide_eq_decide.mpr (by omega)
+
+/-- `add` keeps the sums. -/
+theorem mem_add {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) :
+    (add a b).mem (n + m) := by
+  unfold add
+  split
+  · rename_i k hk
+    obtain rfl := asConst_sound hk ha
+    refine ⟨Itv.mem_add ha.1 hb.1, ?_⟩
+    rw [Int.add_comm]
+    exact outside_shift hb.2
+  · rename_i k _ hk
+    obtain rfl := asConst_sound hk hb
+    exact ⟨Itv.mem_add ha.1 hb.1, outside_shift ha.2⟩
+  · exact mem_ofItv (Itv.mem_add ha.1 hb.1)
+
+/-- `sub` keeps the differences. -/
+theorem mem_sub {a b : ItvUnion} {n m : Int} (ha : a.mem n) (hb : b.mem m) :
+    (sub a b).mem (n - m) := by
+  unfold sub
+  split
+  · rename_i k hk
+    obtain rfl := asConst_sound hk ha
+    exact ⟨Itv.mem_sub ha.1 hb.1, outside_flip hb.2⟩
+  · rename_i k _ hk
+    obtain rfl := asConst_sound hk hb
+    refine ⟨Itv.mem_sub ha.1 hb.1, ?_⟩
+    rw [Int.sub_eq_add_neg]
+    exact outside_shift ha.2
+  · exact mem_ofItv (Itv.mem_sub ha.1 hb.1)
 
 theorem mem_leq {a b : ItvUnion} {n : Int} (h : a.mem n) (hl : a.leq b = true) : b.mem n := by
   simp only [leq, Bool.and_eq_true, List.all_eq_true] at hl
@@ -459,8 +526,8 @@ instance : NumDomain ItvUnion where
   widen_sound_r := ItvUnion.mem_widen_r
   const_sound := ItvUnion.mem_const
   asConst_sound := ItvUnion.asConst_sound
-  add_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_add h1.1 h2.1)
-  sub_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_sub h1.1 h2.1)
+  add_sound := ItvUnion.mem_add
+  sub_sound := ItvUnion.mem_sub
   mul_sound := fun h1 h2 => ItvUnion.mem_ofItv (Itv.mem_mul h1.1 h2.1)
   div_sound := ItvUnion.mem_div
   mod_sound := fun h1 h2 hm => ItvUnion.mem_ofItv (Itv.mem_mod h1.1 h2.1 hm)

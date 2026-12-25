@@ -21,6 +21,12 @@ x#2 : 7
 !0 : [1, 7]
 !0.length : 2
 !0 at x#2 : [1] 2, [<i#1] ⊥, others 1
+s#0.1 - s#0.2 at x#2 : -2
+s#0.1 - i#1 at x#2 : 0
+s#0.1 - x#2 at x#2 : -7
+s#0.2 - i#1 at x#2 : 2
+s#0.2 - x#2 at x#2 : -5
+i#1 - x#2 at x#2 : -7
 [exit 0]
 
 $ diva rust cert --check mut_frame_error.rs

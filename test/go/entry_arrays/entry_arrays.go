@@ -13,8 +13,9 @@ func get(a [4]int8, i int) int8 {
 	return 0
 }
 
-// a slice is a record of an array and integers. The types of `--entry` don't tie the
-// integers to the length of the array, so this alarms
+// a slice is a record of an array and integers, and its type ties them to the length of the
+// array. `s[0]` reads at `offset + 0`, a sum that the facts don't relate to the length yet, so
+// this alarms
 func head(s []int) int {
 	if len(s) == 0 {
 		return 0
@@ -25,6 +26,31 @@ func head(s []int) int {
 // may be out of bounds
 func badSlice(s []int, i int) int {
 	return s[i]
+}
+
+// `len(x) != len(y)` returns, so `i < len(x)` gives `i < len(y)`. The read alarms, as in
+// `head`, but not the check of `i`
+func same(x, y []byte) int {
+	if len(x) != len(y) {
+		return 0
+	}
+	v := 0
+	for i := 0; i < len(x); i++ {
+		v |= int(y[i])
+	}
+	return v
+}
+
+// `len(y)` may be less than `len(x)`: the check of `i` alarms
+func badSame(x, y []byte) int {
+	if len(x) < len(y) {
+		return 0
+	}
+	v := 0
+	for i := 0; i < len(x); i++ {
+		v |= int(y[i])
+	}
+	return v
 }
 
 func main() {}

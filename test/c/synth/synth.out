@@ -15,6 +15,7 @@ $ diva c opt synth.c
 $ diva c hints synth.c
 a#0 : 3
 b#1 : 4
+a#0 - b#1 at b#1 : -1
 [exit 0]
 
 $ diva c cert --check synth.c

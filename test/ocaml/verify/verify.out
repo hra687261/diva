@@ -22,6 +22,9 @@ b#4 : ⊥
 a#8 : 3
 b#9 : 5
 d#10 : 2
+a#8 - b#9 at d#10 : -2
+a#8 - d#10 at d#10 : 1
+b#9 - d#10 at d#10 : 3
 [exit 0]
 
 $ diva ocaml cert --check verify.ml

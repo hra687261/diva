@@ -19,6 +19,7 @@ $ diva rust opt synth.rs
 $ diva rust hints synth.rs
 a#0 : 3
 b#1 : 4
+a#0 - b#1 at b#1 : -1
 [exit 0]
 
 $ diva rust cert --check synth.rs

@@ -17,6 +17,7 @@ $ diva c hints multi_errors.c lib.c
 x#1 : 12
 n#5 : ⊥
 d#6 : ⊥
+n#5 - d#6 at d#6 : 3
 [exit 0]
 
 $ diva c cert --check multi_errors.c lib.c

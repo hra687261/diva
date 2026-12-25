@@ -3,7 +3,7 @@ $ diva go run entry_arrays.go
 [exit 0]
 
 $ diva go print entry_arrays.go
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in ()))))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (if (0 <= i) then (i < 4) else false) then a.(i) else 0))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let badSlice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i)))))))) in (let same = (fun x -> (fun y -> (if (x.2 <> y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in (let badSame = (fun x -> (fun y -> (if (x.2 < y.2) then 0 else (let v = 0 in (let i = 0 in (let %k = (fun v -> (fun i -> v)) in (let rec %loop v = (fun i -> (if (i < x.2) then (let v = (v lor (let %s = y in (let %i = i in (let %l = %s.2 in (let _ = (assert (if (0 <= %i) then (%i < %l) else false)) in %s.0.((%s.1 + %i))))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (-9223372036854775808 <= %r) then (%r <= 9223372036854775807) else false)) in %r)) in ((%loop v) i))) else ((%k v) i))) in ((%loop v) i)))))))) in ()))))))
 [exit 0]
 
 $ diva go analyze entry_arrays.go
@@ -21,6 +21,20 @@ i#3 : ⊥
 s#5 : ⊥
 s#11 : ⊥
 i#12 : ⊥
+x#18 : ⊥
+y#19 : ⊥
+v#22 : ⊥
+i#23 : ⊥
+v#26 : ⊥
+$%loop#25 : ⊥
+i#27 : ⊥
+x#36 : ⊥
+y#37 : ⊥
+v#40 : ⊥
+i#41 : ⊥
+v#44 : ⊥
+$%loop#43 : ⊥
+i#45 : ⊥
 [exit 0]
 
 $ diva go cert --check entry_arrays.go
@@ -38,20 +52,38 @@ no runtime error found, for all arguments of `first`, `get` that the types and t
 [exit 0]
 
 $ diva go analyze --entry head entry_arrays.go
-entry_arrays.go:22:9-12: `s[0]` may fail
-   22 | 	return s[0]
-      | 	       ^^^^
-entry_arrays.go:22:9-12: `s[0]`: the index ([0, 9223372036854775807]) may be out of bounds (length: [0, +∞])
-   22 | 	return s[0]
+entry_arrays.go:23:9-12: `s[0]`: the index ([0, 9223372036854775807]) may be out of bounds (length: [0, +∞])
+   23 | 	return s[0]
       | 	       ^^^^
 [exit 1]
 
 $ diva go analyze --entry badSlice entry_arrays.go
-entry_arrays.go:27:9-12: `s[i]` may fail
-   27 | 	return s[i]
+entry_arrays.go:28:9-12: `s[i]` may fail
+   28 | 	return s[i]
       | 	       ^^^^
-entry_arrays.go:27:9-12: `s[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
-   27 | 	return s[i]
+entry_arrays.go:28:9-12: `s[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
+   28 | 	return s[i]
       | 	       ^^^^
+[exit 1]
+
+$ diva go analyze --entry same entry_arrays.go
+entry_arrays.go:39:12-15: `y[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
+   39 | 		v |= int(y[i])
+      | 		         ^^^^
+entry_arrays.go:38:2-40:2: `for i := 0; i < len(x); i++ { v |= int(y[i]) }`: the function called may fail
+   38 | 	for i := 0; i < len(x); i++ {
+      | 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva go analyze --entry badSame entry_arrays.go
+entry_arrays.go:51:12-15: `y[i]` may fail
+   51 | 		v |= int(y[i])
+      | 		         ^^^^
+entry_arrays.go:51:12-15: `y[i]`: the index ([0, 18446744073709551613]) may be out of bounds (length: [0, +∞])
+   51 | 		v |= int(y[i])
+      | 		         ^^^^
+entry_arrays.go:50:2-52:2: `for i := 0; i < len(x); i++ { v |= int(y[i]) }`: the function called may fail
+   50 | 	for i := 0; i < len(x); i++ {
+      | 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [exit 1]
 

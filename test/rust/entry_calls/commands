@@ -1,0 +1,3 @@
+analyze --entry sum
+analyze --entry same
+analyze --entry bad_same

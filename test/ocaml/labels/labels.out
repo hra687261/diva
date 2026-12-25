@@ -60,6 +60,7 @@ x#15 : 5
 x#21 : 1
 y#22 : 10
 %t11#38 : ⊥
+x#21 - y#22 at y#22 : -9
 [exit 0]
 
 $ diva ocaml cert --check labels.ml

@@ -9,10 +9,10 @@ arrays.ml:13:10-19: `!s + t.(i)`: may overflow 63-bit integers (result: [2, 4611
 arrays.ml:12:3-14:6: `for i = 0 to Array.length t - 1 do s := !s + t.(i) done`: the function called may fail (in the call `sum a`)
    12 |   for i = 0 to Array.length t - 1 do
       |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-arrays.ml:31:1-9: `b + sum a`: may overflow 63-bit integers (result: [37, 4611686018427387940])
+arrays.ml:31:1-9: `b + sum a`: may overflow 63-bit integers (result: 37 ∪ [39, 4611686018427387940])
    31 | b + sum a + c + d
       | ^^^^^^^^^
-arrays.ml:31:1-17: `b + sum a + c + d`: may overflow 63-bit integers (result: [157, 4611686018427388023])
+arrays.ml:31:1-17: `b + sum a + c + d`: may overflow 63-bit integers (result: 157 ∪ [159, 4611686018427388023])
    31 | b + sum a + c + d
       | ^^^^^^^^^^^^^^^^^
 [exit 1]
@@ -34,6 +34,7 @@ t#23 : array !2
 !3 : ()
 !3.length : 0
 !2 at t#23 : 1
+%hi#14 - len t#10 at i#16 : -1
 [exit 0]
 
 $ diva ocaml cert --check arrays.ml

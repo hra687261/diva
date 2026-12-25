@@ -24,6 +24,9 @@ b#9 : 5
 c#10 : 2
 w#13 : 5
 h#14 : 3
+a#8 - b#9 at c#10 : -4
+a#8 - c#10 at c#10 : -1
+b#9 - c#10 at c#10 : 3
 [exit 0]
 
 $ diva cert --check params.ml

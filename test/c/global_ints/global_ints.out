@@ -6,7 +6,7 @@ $ diva c analyze global_ints.c
 global_ints.c:8:3-9: `count++`: may overflow 32-bit integers (result: [11, 2147483648]) (in the call `tick()`)
     8 |   count++;
       |   ^^^^^^^
-global_ints.c:23:10-22: `total + count`: may overflow 32-bit integers (result: [100, 2147483747])
+global_ints.c:23:10-22: `total + count`: may overflow 32-bit integers (result: 100 ∪ [110, 2147483747])
    23 |   return total + count;
       |          ^^^^^^^^^^^^^
 global_ints.c:12:3-12: `total += v`: may overflow 32-bit integers (result: [10, 4294967294]) (in the call `add(count)`)

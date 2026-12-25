@@ -42,6 +42,27 @@ x#57 : 1
 y#58 : 2
 !0 : [1, 2]
 !0.length : 2
+a#0 - b#1 at e#4 : -1
+a#0 - c#2 at e#4 : -2
+a#0 - d#3 at e#4 : -3
+a#0 - e#4 at e#4 : -4
+b#1 - c#2 at e#4 : -1
+b#1 - d#3 at e#4 : -2
+b#1 - e#4 at e#4 : -3
+c#2 - d#3 at e#4 : -1
+c#2 - e#4 at e#4 : -2
+d#3 - e#4 at e#4 : -1
+x#7 - y#8 at y#8 : -1
+x#10 - y#11 at y#11 : -1
+x#15 - y#16 at y#16 : -3
+x#19 - y#20 at y#20 : 0
+x#22 - y#23 at y#23 : -1
+x#34 - y#35 at y#35 : 0
+x#37 - y#38 at y#38 : 0
+x#45 - y#46 at y#46 : -1
+x#53 - y#54 at y#54 : -1
+x#57 - y#58 at y#58 : -1
+len t#48 - i#49 at i#49 : 2
 [exit 0]
 
 $ diva ocaml cert --check relation_corners.ml

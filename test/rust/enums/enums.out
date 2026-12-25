@@ -52,6 +52,7 @@ r#88 : 137
 r#89 : 138
 r#90 : 147
 r#91 : 148
+a#49 - b#50 at b#50 : -68 ∪ -1
 [exit 0]
 
 $ diva rust cert --check enums.rs

@@ -22,6 +22,7 @@ t#10 : array !0
 i#16 : [0, 7]
 $%for#15 : ()
 n#20 : 1
+%hi#5 - len t#2 at i#7 : -1
 [exit 0]
 
 $ diva ocaml cert --check relations.ml

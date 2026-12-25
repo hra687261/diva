@@ -1,0 +1,42 @@
+$ diva ocaml run gap_shift.ml
+0
+[exit 0]
+
+$ diva ocaml analyze gap_shift.ml
+no runtime error is possible
+[exit 0]
+
+$ diva ocaml opt gap_shift.ml
+(let shift = (fun x -> (if (if (-100 < x) then (if (x < 100) then (x <> 0) else false) else false) then (let %r = (100 / (let %r = ((let %r = (x - 1) in %r) + 1) in %r)) in %r) else 0)) in (let flip = (fun x -> (if (if (-100 < x) then (if (x < 100) then (x <> 0) else false) else false) then (let %r = (100 / (let %r = (0 - x) in %r)) in %r) else 0)) in (let %t2 = (flip 5) in (let %t1 = (shift 5) in 0))))
+[exit 0]
+
+$ diva ocaml hints gap_shift.ml
+x#0 : 5
+x#5 : 5
+x#9 : ⊥
+[exit 0]
+
+$ diva ocaml cert --check gap_shift.ml
+[diva] running Lean on gap_shift.lean
+wrote gap_shift.lean
+certificate checked by Lean: the program never fails
+[exit 0]
+
+$ diva ocaml prove --check -o prove.lean gap_shift.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry shift gap_shift.ml
+no runtime error is possible, for all arguments of `shift` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva ocaml analyze --entry flip gap_shift.ml
+no runtime error is possible, for all arguments of `flip` that the types and the `requires` allow, and that aren't the program's own refs or arrays
+[exit 0]
+
+$ diva ocaml analyze --entry bad_shift gap_shift.ml
+gap_shift.ml:7:57-69: `100 / (x + 1)`: possible division by zero (divisor: [-98, 0] ∪ [2, 100])
+    7 | let bad_shift x = if -100 < x && x < 100 && x <> 0 then 100 / (x + 1) else 0
+      |                                                         ^^^^^^^^^^^^^
+[exit 1]
+

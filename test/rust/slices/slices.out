@@ -87,6 +87,14 @@ c#187 : [0, 2147483647]
 !1 at a#44 : [1] 8, [2] 9, others 7
 !3 at %j#139 : array !2 | array !4, several arrays
 !5 at code#178 : bool
+%end#6 - %s#4.2 at t#9 : 0
+%end#20 - %s#18.2 at n#23 : 0
+%end#31 - s#28.2 at i#33 : 0
+s#0.1 - s#0.2 at s#0 : -5
+s#28.1 - v#29 at v#29 : 3
+%l#137 - len %a#136 at %j#139 : 0
+m#51.1 - m#51.2 at m#51 : -3
+%end#175 - len checks#169 at code#178 : 0
 [exit 0]
 
 $ diva rust cert --check slices.rs

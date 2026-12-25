@@ -10,13 +10,15 @@
    overflow check: a count of the elements of a list, which has fewer than [max_int]
    elements.
 
-   [[@diva.inline]] marks a function that takes a function [f] as an argument. Its code
-   is copied at each call that gives all its arguments. In the copy, [f] is the function
-   given by the call, which DIVA's analysis knows. Without the copy, the analysis knows
-   nothing about [f]: the hint of a parameter doesn't describe a function. *)
+   [[@diva.inline]] marks a function whose code is copied at each call that gives all
+   its arguments. For a function that takes a function [f] as an argument: in the copy,
+   [f] is the function given by the call, which DIVA's analysis knows. Without the copy,
+   the analysis knows nothing about [f]: the hint of a parameter doesn't describe a
+   function. For [fst] and [snd]: in the copy, the result is a field of the argument,
+   which the facts of the analysis can relate. *)
 
-let fst (a, _) = a
-let snd (_, b) = b
+let[@diva.inline] fst (a, _) = a
+let[@diva.inline] snd (_, b) = b
 let abs x = if x >= 0 then x else -x
 let min a b = if a <= b then a else b
 let max a b = if a >= b then a else b

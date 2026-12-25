@@ -551,8 +551,8 @@ make test-update -j4  # the same, and rewrite the expected outputs
   such as `c.is_alphabetic()`.
 - `analyze` on `Vec`s: a `push` that grows the array, when the length isn't known, and the
   length of a `Vec` against the length of its array, give false alarms. So does `--entry`
-  on slices and `Vec`s: the call assumes that they are in their array, but the analysis
-  doesn't relate the fields of a record to each other or to the length of the array.
+  on slices: an index of a slice is its offset plus a value, a sum of three terms that the
+  facts don't relate to the length of the array.
 - Missing proofs (the analysis of refs, exceptions, arrays and ADT values).
 - Add an MCP
 - Use one session/instance of an "oracle" for a whole run

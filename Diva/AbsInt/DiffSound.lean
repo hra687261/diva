@@ -6,8 +6,8 @@ import Diva.Core.Semantics
 
 What a fact of the analysis (`Diff Term D`) means in an environment: each term has the value
 `Term.val`. The facts that a `let` or a condition gives (`letFacts`, `condFacts`) hold after
-it. Only facts without a length (`Diff.noLen`) are covered: the value of a length needs the
-store.
+it. Only facts on names and `0` (`Diff.noLen`) are covered: the value of a length needs the
+store, and that of a field the records.
 -/
 
 namespace Diva
@@ -27,11 +27,11 @@ open AbsDomain NumDomain
 /-- The number of the value of `x` in `ρ` (`Value.num`), or `0`. -/
 def intOf (ρ : Env) (x : Var) : Int := ((ρ.lookup x).map Value.num).getD 0
 
-/-- The value of `t` in `ρ` (`Value.num`). A length gets `0`: the proved checker keeps no
-    fact on lengths (`Diff.noLen`). -/
+/-- The value of `t` in `ρ` (`Value.num`). A length or a field gets `0`: the proved checker
+    keeps no fact on them (`Diff.noLen`). -/
 def Term.val (ρ : Env) : Term → Int
   | .var x => intOf ρ x
-  | .len _ | .zero => 0
+  | _ => 0
 
 /-! ## Sums of signed terms -/
 
@@ -72,7 +72,7 @@ theorem sumVal_filter {w : Term → Int} {ns : List Node} :
       omega
 
 /-- The names of `env` (`sumOf`) have their values in `ρ`: a name of `env` bound to a sum
-    without length is that sum in `ρ₀`. A name not in `env` has its value of `ρ₀`. -/
+    only on names is that sum in `ρ₀`. A name not in `env` has its value of `ρ₀`. -/
 def EnvOk (ρ₀ ρ : Env) (env : List (Var × Option (List Node × Int))) : Prop :=
   ∀ y, match env.lookup y with
     | some (some (ns, d)) =>
@@ -102,7 +102,7 @@ theorem noLen_of_neg {ns : List Node} (h : ∀ n ∈ ns.map Signed.neg, n.noLen 
     ∀ n ∈ ns, n.noLen = true := fun n hn => by
   simpa [Signed.noLen] using h n.neg (List.mem_map_of_mem hn)
 
-/-- If `e` is a sum of signed terms plus `d` (`sumOf`), without length, its value as an
+/-- If `e` is a sum of signed terms plus `d` (`sumOf`), only on names, its value as an
     integer is the sum of their values plus `d`. -/
 theorem sumOf_eval {e : Expr} :
     ∀ {env : List (Var × Option (List Node × Int))} {ρ₀ ρ : Env} {μ μ' : Store} {v : Value}
@@ -148,7 +148,20 @@ theorem sumOf_eval {e : Expr} :
       · simp only [Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         simp [Signed.noLen, Signed.len, Term.noLen] at hn
+    | field e i =>
+      simp only [sumOf, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+      obtain ⟨_, _, _, _, h⟩ := h
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp [Signed.noLen, Term.noLen] at hn
     | _ => simp [sumOf] at h
+  | field e i _ =>
+    intro env ρ₀ ρ μ μ' v ns d h hn _ _
+    simp only [sumOf, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨_, _, _, _, h⟩ := h
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    simp [Signed.noLen, Term.noLen] at hn
   | binop op a b iha ihb =>
     intro env ρ₀ ρ μ μ' v ns d h hn henv he
     generalize hres : Outcome.ok v = res at he
@@ -205,6 +218,36 @@ theorem sumOf_eval {e : Expr} :
             rw [← hz' hnl]
             simp [intOf, List.lookup, hzy]
   | _ => intro env ρ₀ ρ μ μ' v ns d h; simp [sumOf] at h
+
+/-- After `let y = e1`, the names of `env` and `y`, bound to the sum of `e1` (`sumOf`), have
+    their values. -/
+theorem EnvOk.cons {env : List (Var × Option (List Node × Int))} {ρ₀ ρ : Env} {y : Var}
+    {e1 : Expr} {μ μ' : Store} {v1 : Value} (henv : EnvOk ρ₀ ρ env)
+    (h1 : Eval ρ μ e1 (.ok v1) μ') : EnvOk ρ₀ ((y, v1) :: ρ) ((y, sumOf env e1) :: env) := by
+  intro z
+  by_cases hz : z = y
+  · subst hz
+    simp only [List.lookup, beq_self_eq_true]
+    cases h1t : sumOf env e1 with
+    | none => trivial
+    | some p =>
+      obtain ⟨ns1, d1⟩ := p
+      intro hn1
+      simp only [intOf, List.lookup, beq_self_eq_true, Option.map_some, Option.getD_some]
+      exact sumOf_eval h1t hn1 henv h1
+  · have hzy : (z == y) = false := beq_false_of_ne hz
+    have hz' := henv z
+    simp only [List.lookup, hzy]
+    revert hz'
+    cases env.lookup z with
+    | none => intro hz'; simpa [List.lookup, hzy] using hz'
+    | some o =>
+      cases o with
+      | none => intro _; trivial
+      | some p =>
+        intro hz' hnl
+        rw [← hz' hnl]
+        simp [intOf, List.lookup, hzy]
 
 theorem sumOf_val {e : Expr} {ρ : Env} {μ μ' : Store} {v : Value} {ns : List Node} {d : Int}
     (h : sumOf [] e = some (ns, d)) (hn : ∀ n ∈ ns, n.noLen = true)
@@ -275,7 +318,7 @@ theorem pairOf_val {w : Term → Int} {ns : List Node} {x y : Node}
     simp only [sumVal, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Signed.val_neg]
     omega
 
-/-- The terms of the pair have no length: neither have those of `ns`. -/
+/-- The terms of the pair are names or `0`: so are those of `ns`. -/
 theorem pairOf_noLen {ns : List Node} {x y : Node} (h : pairOf ns = some (x, y))
     (hx : x.noLen = true) (hy : y.noLen = true) : ∀ n ∈ ns, n.noLen = true := by
   intro n hn
@@ -305,6 +348,27 @@ theorem pairOf_noLen {ns : List Node} {x y : Node} (h : pairOf ns = some (x, y))
   · obtain ⟨t, pos⟩ := n
     cases t <;> simp_all [Signed.links, Term.links, Signed.noLen, Term.noLen]
 
+/-- The comparison `l op r` inside the `let`s of `env` as `x - y` (`condGoalsIn`): the
+    difference of the values of `l` and `r` is the difference of the values of `x` and `y`,
+    plus `d - e`. -/
+theorem sides_valIn {env : List (Var × Option (List Node × Int))} {l r : Expr} {x y : Node}
+    {d e : Int} {ρ₀ ρ : Env} {μ₁ μ₂ μ₃ : Store} {va vb : Value} (henv : EnvOk ρ₀ ρ env)
+    (h : ((sumOf env l).bind fun (xs, d) => (sumOf env r).bind fun (ys, e) =>
+        (pairOf (xs ++ ys.map Signed.neg)).map fun (x, y) => (x, y, d, e)) = some (x, y, d, e))
+    (hx : x.noLen = true) (hy : y.noLen = true) (hl : Eval ρ μ₁ l (.ok va) μ₂)
+    (hr : Eval ρ μ₂ r (.ok vb) μ₃) :
+    va.num - vb.num = Signed.val (Term.val ρ₀) x - Signed.val (Term.val ρ₀) y + d - e := by
+  simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+  obtain ⟨xs, d', hsl, ys, e', hsr, x', y', hp, rfl, rfl, rfl, rfl⟩ := h
+  have hall := pairOf_noLen hp hx hy
+  have hvl := sumOf_eval hsl (fun n hn => hall n (List.mem_append_left _ hn)) henv hl
+  have hvr := sumOf_eval hsr (fun n hn => by
+    have := hall n.neg (List.mem_append_right _ (List.mem_map_of_mem hn))
+    simpa [Signed.noLen] using this) henv hr
+  have hpv := pairOf_val (w := Term.val ρ₀) hp
+  rw [sumVal_append, sumVal_neg] at hpv
+  omega
+
 /-- The comparison `l op r` as `x - y` (`condGoals`): the difference of the values of `l` and
     `r` is the difference of the values of `x` and `y`, plus `d - e`. -/
 theorem sides_val {l r : Expr} {x y : Node} {d e : Int} {ρ : Env} {μ₁ μ₂ μ₃ : Store}
@@ -313,17 +377,8 @@ theorem sides_val {l r : Expr} {x y : Node} {d e : Int} {ρ : Env} {μ₁ μ₂ 
         (pairOf (xs ++ ys.map Signed.neg)).map fun (x, y) => (x, y, d, e)) = some (x, y, d, e))
     (hx : x.noLen = true) (hy : y.noLen = true) (hl : Eval ρ μ₁ l (.ok va) μ₂)
     (hr : Eval ρ μ₂ r (.ok vb) μ₃) :
-    va.num - vb.num = Signed.val (Term.val ρ) x - Signed.val (Term.val ρ) y + d - e := by
-  simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
-  obtain ⟨xs, d', hsl, ys, e', hsr, x', y', hp, rfl, rfl, rfl, rfl⟩ := h
-  have hall := pairOf_noLen hp hx hy
-  have hvl := sumOf_val hsl (fun n hn => hall n (List.mem_append_left _ hn)) hl
-  have hvr := sumOf_val hsr (fun n hn => by
-    have := hall n.neg (List.mem_append_right _ (List.mem_map_of_mem hn))
-    simpa [Signed.noLen] using this) hr
-  have hpv := pairOf_val (w := Term.val ρ) hp
-  rw [sumVal_append, sumVal_neg] at hpv
-  omega
+    va.num - vb.num = Signed.val (Term.val ρ) x - Signed.val (Term.val ρ) y + d - e :=
+  sides_valIn EnvOk.nil h hx hy hl hr
 
 variable {D : Type} [NumDomain D]
 
@@ -369,7 +424,7 @@ def Goal.holds (v : Term → Int) (g : Goal) : Prop :=
   | .eq k => Signed.val v g.a - Signed.val v g.b = k
   | .ne k => Signed.val v g.a - Signed.val v g.b ≠ k
 
-/-- `g` has no length. -/
+/-- `g` is only on names and `0`. -/
 def Goal.noLen (g : Goal) : Bool := g.a.noLen && g.b.noLen
 
 theorem Goal.fact_holds {v : Term → Int} {g : Goal} (h : g.holds v) :
@@ -419,25 +474,26 @@ theorem Goal.decides_holds {v : Term → Int} {g : Goal} {f : Diff Node D}
     simp_all
 
 /-- The goals of `c` when it is `b` hold when `c` gives `b`. -/
-theorem condGoals_sound {c : Expr} :
-    ∀ {b : Bool} {ρ : Env} {μ μ' : Store}, Eval ρ μ c (.ok (.bool b)) μ' →
-      ∀ g ∈ condGoals c b, g.noLen = true → g.holds (Term.val ρ) := by
+theorem condGoalsIn_sound {c : Expr} :
+    ∀ {env : List (Var × Option (List Node × Int))} {b : Bool} {ρ₀ ρ : Env} {μ μ' : Store},
+      EnvOk ρ₀ ρ env → Eval ρ μ c (.ok (.bool b)) μ' →
+      ∀ g ∈ condGoalsIn env c b, g.noLen = true → g.holds (Term.val ρ₀) := by
   induction c with
   | binop op l r =>
-    intro b ρ μ μ' he g hg hn
+    intro env b ρ₀ ρ μ μ' henv he g hg hn
     generalize hres : Outcome.ok (Value.bool b) = res at he
     cases he with
     | binopErrL _ => cases hres
     | binopErrR _ _ => cases hres
     | binop hl hr =>
-      unfold condGoals at hg
+      unfold condGoalsIn at hg
       split at hg
       · rename_i x y d e hxy
         split at hg <;> simp only [List.mem_singleton, List.not_mem_nil] at hg
         all_goals
           subst hg
           simp only [Goal.noLen, Bool.and_eq_true] at hn
-          have hlr := sides_val hxy (by obtain ⟨_, _⟩ := hn; assumption)
+          have hlr := sides_valIn henv hxy (by obtain ⟨_, _⟩ := hn; assumption)
             (by obtain ⟨_, _⟩ := hn; assumption) hl hr
           have hc := cmp_num (by rfl) hres
           simp [BinOp.denote] at hc
@@ -445,22 +501,49 @@ theorem condGoals_sound {c : Expr} :
           omega
       · cases hg
   | ite c₁ c₂ c₃ ih₁ ih₂ _ =>
-    intro b ρ μ μ' he g hg hn
-    unfold condGoals at hg
+    intro env b ρ₀ ρ μ μ' henv he g hg hn
+    unfold condGoalsIn at hg
     split at hg
     · rename_i heq
       cases heq
+    · -- `not c₁`: `c₁` gives `!b`
+      rename_i heq
+      cases heq
+      cases he with
+      | ifT h1 h2 =>
+        cases h2
+        exact ih₁ henv h1 g hg hn
+      | ifF h1 h2 =>
+        cases h2
+        exact ih₁ henv h1 g hg hn
     · rename_i heq
       cases heq
       rcases List.mem_append.mp hg with hg | hg
       · cases he with
-        | ifT h1 _ => exact ih₁ h1 g hg hn
+        | ifT h1 _ => exact ih₁ henv h1 g hg hn
         | ifF _ h2 => cases h2
       · cases he with
-        | ifT _ h2 => exact ih₂ h2 g hg hn
+        | ifT _ h2 => exact ih₂ henv h2 g hg hn
         | ifF _ h2 => cases h2
+    · rename_i heq
+      cases heq
     · simp at hg
-  | _ => intro b ρ μ μ' he g hg; simp [condGoals] at hg
+  | letin y e1 e2 _ ih₂ =>
+    -- `c` after `let y = e1`: `y` is the sum of `e1`
+    intro env b ρ₀ ρ μ μ' henv he g hg hn
+    generalize hres : Outcome.ok (Value.bool b) = res at he
+    cases he with
+    | letinErr _ => cases hres
+    | letin h1 h2 =>
+      cases hres
+      exact ih₂ (EnvOk.cons henv h1) h2 g hg hn
+  | _ => intro env b ρ₀ ρ μ μ' _ he g hg; simp [condGoalsIn] at hg
+
+/-- `condGoalsIn_sound` outside any `let`. -/
+theorem condGoals_sound {c : Expr} :
+    ∀ {b : Bool} {ρ : Env} {μ μ' : Store}, Eval ρ μ c (.ok (.bool b)) μ' →
+      ∀ g ∈ condGoals c b, g.noLen = true → g.holds (Term.val ρ) :=
+  fun he => condGoalsIn_sound EnvOk.nil he
 
 /-- The facts of `c` when it is `b` hold when `c` gives `b`. -/
 theorem condFacts_sound {c : Expr} {b : Bool} {ρ : Env} {μ μ' : Store}
@@ -493,7 +576,7 @@ theorem exactGoals_sound {c : Expr} :
         injection h with h
         subst h
         revert hne hn hh
-        unfold condGoals
+        unfold condGoals condGoalsIn
         split
         · rename_i x y d e hxy
           split

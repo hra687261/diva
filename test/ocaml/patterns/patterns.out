@@ -28,6 +28,8 @@ n#37 : 5
 l1#40 : list of [1, 2] (length [0, 2])
 $zip#39 : list of {[1, 2]; 3}
 l2#41 : list of 3 (length [0, 1])
+%t2#11.0 - %t2#11.1 at %t2#11 : -1
+p#15.0 - p#15.1 at p#15 : -10
 [exit 0]
 
 $ diva ocaml cert --check patterns.ml

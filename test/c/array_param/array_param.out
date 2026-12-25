@@ -42,6 +42,8 @@ $%loop#23 : ()
 !1.length : 3
 !2 : true
 !2.length : 3
+len a#17 - len %set_a#18 at n#19 : 0
+len a#0 - len %set_a#1 at n#2 : 0
 [exit 0]
 
 $ diva c cert --check array_param.c

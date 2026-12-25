@@ -1285,7 +1285,7 @@ theorem setField_mem [NumDomain A] {a x : AVal A} {v₀ vw v : Value} {i : Nat}
 
 /-! ## The facts of the state -/
 
-/-- The facts of `μ` hold in `ρ`, and have no length. -/
+/-- The facts of `μ` hold in `ρ`, and are only on names and `0`. -/
 def AState.RelsHold [NumDomain A] (μ : AState A) (ρ : Env) : Prop :=
   ∀ f ∈ μ.rels, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f
 
@@ -1390,10 +1390,10 @@ theorem termFact_sound [NumDomain A] {H : Hints A} {σ : AEnv A} {ρ : Env} {n :
           Option.map_some, Option.getD_some, Value.num, Int.sub_zero, Bool.false_eq_true]
         exact AVal.mem_int hm
     · cases h
-  | len x => cases ht
+  | len x | field x p | fieldLen x p => cases ht
   | zero => simp [AState.termFact] at h
 
-/-- The facts of `μ` connected to the terms `ts` (`AState.linked`) hold and have no length. -/
+/-- The facts of `μ` connected to the terms `ts` (`AState.linked`) hold and are only on names and `0`. -/
 theorem linked_sound [NumDomain A] {μ : AState A} {ρ : Env} {ts : List Node}
     (hμ : μ.RelsHold ρ) :
     ∀ f ∈ μ.linked ts, f.noLen = true ∧ Relation.holds (Signed.lift (Term.val ρ)) f :=
@@ -1472,7 +1472,8 @@ theorem bindLet_sound [NumDomain A] {μ : AState A} {ρ : Env} {x : Var} {e1 : E
     (μ.bindLet false x e1).RelsHold ((x, v) :: ρ) := by
   intro f hf
   rw [AState.bindLet_rels] at hf
-  simp only [AState.bindFacts, List.mem_append, List.mem_filter] at hf
+  simp only [AState.bindFacts, Bool.false_eq_true, ↓reduceIte, List.append_nil,
+    List.mem_append, List.mem_filter] at hf
   rcases hf with ⟨hf, hk⟩ | hf
   · have hn : f.noLen = true := by
       simp only [AState.keeps, Bool.false_or, Bool.and_eq_true] at hk
@@ -1532,6 +1533,7 @@ theorem bound_sound [NumDomain A] {x : Var} {f : Diff Node A} {d : A} {ρ : Env}
   subst hx
   obtain ⟨a, ⟨t, pos⟩, e⟩ := f
   unfold AState.bound at hb
+  unfold AState.boundAt at hb
   split at hb
   · rename_i ht
     simp only at ht
@@ -1598,7 +1600,7 @@ theorem branch_sound [NumDomain A] {H : Hints A} {μ : AState A} {σ : AEnv A} {
       rcases ht with rfl | rfl
       · exact hn.1
       · exact hn.2)
-  simp only [AState.branch, hs1, Option.bind_some, Bool.false_or]
+  simp only [AState.branch, hs1, Option.bind_some, Bool.false_or, AState.narrowFields_false]
   split
   · exact ⟨σ1, rfl, hd1, hb1⟩
   split

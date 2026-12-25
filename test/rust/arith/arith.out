@@ -19,6 +19,9 @@ x#0 : -13
 lo#3 : 1
 x#4 : 5
 hi#5 : 9
+lo#3 - x#4 at hi#5 : -4
+lo#3 - hi#5 at hi#5 : -8
+x#4 - hi#5 at hi#5 : -4
 [exit 0]
 
 $ diva rust cert --check arith.rs

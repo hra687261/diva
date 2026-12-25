@@ -374,6 +374,32 @@ def AVal.refsOnly [NumDomain A] (a : AVal A) : Bool := a.flat.leq { Flat.bot wit
 /-- Every value that `a` describes is an array. -/
 def AVal.arrsOnly [NumDomain A] (a : AVal A) : Bool := a.flat.leq { Flat.bot with arrs := a.arrs }
 
+/-- `f` with the integers at the path `p` of fields met with `d`. -/
+def Flat.narrowAt [NumDomain A] (d : A) (f : Flat A) : List Nat → Flat A
+  | [] => if f.leq Flat.ints then Flat.ofInt (AbsDomain.meet f.int d) else f
+  | i :: p =>
+    match f.fields with
+    | some ws => { f with fields := some (ws.modify i fun w => w.narrowAt d p) }
+    | none => f
+
+/-- The paths of fields to the integers (`false`) and to the arrays (`true`) of `f`: `[]` if `f`
+    is only integers or only arrays. -/
+partial def Flat.paths [NumDomain A] (f : Flat A) : List (List Nat × Bool) :=
+  if f.leq Flat.ints then [([], false)]
+  else if f.leq { Flat.bot with arrs := f.arrs } then [([], true)]
+  else match f.fields with
+    | some ws => ws.zipIdx.flatMap fun (w, i) => w.paths.map fun (p, l) => (i :: p, l)
+    | none => []
+
+/-- The values at the path `p` of fields of the records of `f`: any if their fields are
+    unknown, none if `f` has no record. -/
+def Flat.atPath [NumDomain A] (f : Flat A) : List Nat → Flat A
+  | [] => f
+  | i :: p =>
+    match f.fields with
+    | some ws => (ws[i]?.getD Flat.bot).atPath p
+    | none => if f.record then Flat.top else Flat.bot
+
 /-- `a.(i)` is in bounds: `i` is an integer, `0 <= i`, and `i` is less than
     the length of the arrays of each site of `a`. -/
 def inBounds [NumDomain A] (H : Hints A) (a i : AVal A) : Bool :=
@@ -592,8 +618,8 @@ structure AState (A : Type) where
       is `x`, for a function of `fns` defined by `let`. A call goes on with them (`afterCall`). -/
   exits : Entries A := []
   /-- `(x, fs)`: the facts `fs` at the start of the function of `fns` whose last parameter is
-      `x`, between two of its parameters, or one and a free name. Each call checks them
-      (`relFails`). -/
+      `x`, between the integers and lengths in two of its parameters, or in one and a free
+      name. Each call checks them (`relFails`). -/
   entryRels : EntryRels A := []
   /-- Differences between integers that hold here (`Diff.lean`): from `let`s and the conditions of
       the `if`s around. -/
@@ -670,20 +696,36 @@ def forgetNames (μ : AState A) (xs : List Var) : AState A :=
   xs.foldl forgetName μ
 
 /-- The facts that the state `μ` keeps: none without `relational`, else those between two terms
-    (`Diff.between`), without a length unless `ext` (`Diff.noLen`). -/
+    (`Diff.between`), only on names and `0` unless `ext` (`Diff.noLen`). -/
 def keeps (ext : Bool) (μ : AState A) (f : Diff Node A) : Bool :=
   μ.relational && f.between && (ext || f.noLen)
 
+/-- For `let x = y.q`, the path `q` of fields of `y`, where both name the same record or array:
+    each field or length in `y.q` in the facts of `μ` is that of `x`. -/
+def copies (μ : AState A) (x : Var) (e1 : Expr) : List (Diff Node A) :=
+  match pathOf e1 with
+  | some (y, q) =>
+    if y == x then [] else
+    let ren (n : Node) := (n.t.rename y q x).map (·, n.t)
+    -- the renamed terms of the facts, in their order
+    let ps := μ.rels.foldr (init := []) fun f ps =>
+      let ps := match ren f.b with | some p => p :: ps | none => ps
+      match ren f.a with | some p => p :: ps | none => ps
+    ps.eraseDups.map fun (t, t') => Diff.eq ⟨t, true⟩ ⟨t', true⟩ 0
+  | none => []
+
 /-- The facts for `e2` in `let x = e1 in e2`: `x = e1` (`letFacts`), or the condition `c` if
-    `e1` is `assert c`, and those of `μ` not about the older `x`. -/
+    `e1` is `assert c`, with `ext` those of `copies`, and those of `μ` not about the older
+    `x`. -/
 def bindFacts (ext : Bool) (x : Var) (e1 : Expr) (μ : AState A) : AState A :=
   let facts := match e1 with
     -- after `assert c`, the facts of `c` hold. Those about `x` are about the older `x`.
     | .assert c =>
       (condFacts c true).filter fun (f : Diff Node A) => !(Relation.terms f).any (·.mentions x)
     | _ => letFacts x e1
+  let copies := if ext then μ.copies x e1 else []
   let μ := μ.forgetFacts x
-  { μ with rels := facts.filter (keeps ext μ) ++ μ.rels }
+  { μ with rels := facts.filter (keeps ext μ) ++ copies ++ μ.rels }
 
 /-- The state for `e2` in `let x = e1 in e2`: its facts (`bindFacts`), and with `ext`, `x` is in
     `defs` if `e1` is `y + d`. -/
@@ -726,6 +768,12 @@ def termFact (H : Hints A) (σ : AEnv A) (n : Node) : Option (Diff Node A) :=
   | .len x =>
     let a := σ.get x
     if a.arrsOnly then some ⟨n, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
+  | .field x p =>
+    let a := AVal.ofFlat ((σ.get x).flat.atPath p)
+    if a.within Flat.ints then some ⟨n, .zero, a.int⟩ else none
+  | .fieldLen x p =>
+    let a := AVal.ofFlat ((σ.get x).flat.atPath p)
+    if a.arrsOnly then some ⟨n, .zero, (Hints.joinAt H.len a.arrs).int⟩ else none
   | .zero => none
 
 /-- The facts of `μ` connected to the terms `ts`. A fact on `-x` is about `x` (`orient`). -/
@@ -742,22 +790,37 @@ def facts (μ : AState A) (H : Hints A) (σ : AEnv A) (ts : List Node) : List (D
     let ts := (ts ++ fs.flatMap Relation.terms).eraseDups
     fs ++ ts.filterMap (termFact H σ)
 
-/-- What the fact `f` says of `x`: `zero - x ∈ d` gives `x ∈ 0 - d`, `zero - (-x) ∈ d` gives
-    `x ∈ d`, and `x - (-x) ∈ d` gives `x ∈ d / 2` rounded inward: the floor of `d / 2`
+/-- What the fact `f` says of the term `t`: `zero - t ∈ d` gives `t ∈ 0 - d`, `zero - (-t) ∈ d`
+    gives `t ∈ d`, and `t - (-t) ∈ d` gives `t ∈ d / 2` rounded inward: the floor of `d / 2`
     (`d >> 1`) meets its ceiling. -/
-def bound (x : Var) (f : Diff Node A) : Option A :=
-  if f.b.t = .var x then
+def boundAt (t : Term) (f : Diff Node A) : Option A :=
+  if f.b.t = t then
     if f.a = .zero then some (if f.b.pos then sub (const 0) f.d else f.d)
-    else if f.a = .var x ∧ f.b.pos = false then
+    else if f.a = ⟨t, true⟩ ∧ f.b.pos = false then
       some (meet (shr f.d (const 1)) (sub (const 0) (shr (sub (const 0) f.d) (const 1))))
     else none
   else none
+
+/-- What the fact `f` says of `x` (`boundAt`). -/
+def bound (x : Var) (f : Diff Node A) : Option A := boundAt (.var x) f
 
 /-- `a`, the value of `x`, narrowed by the facts of `fs` (`bound`). -/
 def narrow (fs : List (Diff Node A)) (x : Var) (a : AVal A) : AVal A :=
   if a.within Flat.ints then
     AVal.ofInt (fs.foldl (fun d f => ((bound x f).map (meet d)).getD d) a.int)
   else a
+
+/-- With `ext`, `σ` with the integers in the fields of its records narrowed by the facts of `fs`
+    (`boundAt`). -/
+def narrowFields (ext : Bool) (fs : List (Diff Node A)) (σ : AEnv A) : AEnv A :=
+  if !ext then σ else
+  fs.foldl (init := σ) fun σ f => match f.b.t, boundAt f.b.t f with
+    | .field x p, some d =>
+      σ.map fun (y, a) => (y, if y == x then { a with toFlat := a.toFlat.narrowAt d p } else a)
+    | _, _ => σ
+
+@[simp] theorem narrowFields_false (fs : List (Diff Node A)) (σ : AEnv A) :
+    narrowFields false fs σ = σ := rfl
 
 /-- `σ` in the branch of `if c` where `c` is `b`, narrowed by the facts (not with `opt` or
     without `relational`). `none` if the facts contradict. If the values of `σ` already give
@@ -776,7 +839,7 @@ def branch (opt ext : Bool) (H : Hints A) (c : Expr) (b : Bool) (μ : AState A) 
         else
           -- the bounds from `zero`, and `x - (-x) ∈ d` for a term `x` of `c`
           let near := Relation.reach fs .zero ++ rs.filter fun f => f.b == f.a.neg
-          some <| σ.map fun p => (p.1, narrow near p.1 p.2)
+          some <| narrowFields ext near (σ.map fun p => (p.1, narrow near p.1 p.2))
 
 /-- `σ` for the code after `e1`. After `assert c`, `c` holds, as in the branch of an `if`
     (`branch`). `none` if `c` can't hold: the code after `e1` never runs. -/
@@ -791,19 +854,37 @@ def proves (ext : Bool) (H : Hints A) (μ : AState A) (σ : AEnv A) (c : Expr) :
   μ.relational && match exactGoals c with
   | some gs =>
     let fs := μ.facts H σ (gs.flatMap fun g => [g.a, g.b])
-    -- without `ext`, no length (`keeps`)
+    -- without `ext`, only names and `0` (`keeps`)
     (ext || gs.all fun g => g.a.noLen && g.b.noLen) &&
       gs.all fun g => g.trivial || (Relation.reach fs g.a).any g.decides
   | none => false
+
+/-- The integer at the path `p` of fields of `a`, or with `l` the length of the array there,
+    as a term plus a constant (`Term.at`). After `let y = e1`, a term of `y` is read in `e1`:
+    the values are immutable. -/
+partial def argAt (a : Expr) (p : List Nat) (l : Bool) : Option (Node × Int) :=
+  match a, p with
+  | .record es, i :: p => es[i]?.bind fun e => argAt e p l
+  | .alloc _ n _, [] => if l then termOf n else none
+  | .letin y e1 e2, p => (argAt e2 p l).bind fun (n, d) =>
+    match n.t.view with
+    | some (z, q, l') =>
+      if z == y then (argAt e1 q l').map fun (t, d') => if n.pos then (t, d' + d) else (t.neg, d - d')
+      else some (n, d)
+    | none => some (n, d)
+  | a, p =>
+    if p.isEmpty && !l then termOf a
+    else (pathOf a).map fun (y, q) => (⟨Term.at y (q ++ p) l, true⟩, 0)
 
 /-- `a.(i)` is in bounds (`inBounds`), or `0 <= i` and the facts and the values of `σ` give
     `i < len a` (`facts`). `ea` and `ei` are the expressions of `a` and `i`. -/
 def inBoundsAt (μ : AState A) (H : Hints A) (σ : AEnv A) (ea ei : Expr) (a i : AVal A) : Bool :=
   inBounds H a i ||
     i.within Flat.ints && !(cmpLe (const 0) i.int).2 &&
-      match ea, termOf ei with
-      | .var t, some (x, d) =>
-        let q := Diff.le x (.len t) (-1 - d)
+      match argAt ea [] true, termOf ei with
+      | some (n, k), some (x, d) =>
+        -- `x + d < n + k`
+        let q := Diff.le x n (k - 1 - d)
         Relation.gives (μ.facts H σ (Relation.terms q)) q
       | _, _ => false
 
@@ -995,54 +1076,83 @@ def entryClaims (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) (args : L
       ((x, s), { rest, elems := idx.map fun k => (k, c.elemIn σ k), below, single := c.single })
   | none => []
 
-/-- The parameters of the function `fn` that the call `e` calls, each with its argument as a
-    term plus a constant, if it is one. -/
-def paramTerms (fn : FnInfo) (e : Expr) : List (Var × Node × Int) :=
-  (fn.params.zip e.spine.2).filterMap fun (p, a) => (termOf a).map fun (t, d) => (p, t, d)
+/-- The term `n` of the function called, as a term here plus a constant: a term in a parameter
+    is that in its argument (`pairs`, `argAt`). `none` if the argument has no such term. -/
+def hereOf (pairs : List (Var × Expr)) (n : Node) : Option (Node × Int) :=
+  match n.t.view with
+  | some (p, path, l) =>
+    match pairs.lookup p with
+    | some a => (argAt a path l).map fun (t, d) => if n.pos then (t, d) else (t.neg, -d)
+    | none => some (n, 0)
+  | none => some (n, 0)
 
-/-- For a call `e` to a loop: the relations here between its parameters and free names
-    (`FnInfo.free`), as facts at its start. -/
-def relClaim (μ : AState A) (σ : AEnv A) (e : Expr) : Option (Var × List (Diff Node A)) :=
-  ((μ.callee? e).filter (·.recursive)).map fun fn =>
-    -- each integer parameter `p` is `t + d`, with `t` a term here
-    let ps := (paramTerms fn e).filter fun (_, t, _) => match t.t with
-      | .var y => (σ.get y).within Flat.ints
-      | _ => true
+/-- The paths of fields to the integers (`false`) and to the arrays (`true`) of the argument
+    `a`: from its form, else from its value in `σ` (`Flat.paths`). `env` has the names of the
+    `let`s around `a`, with their definitions. -/
+partial def argPaths (σ : AEnv A) (env : List (Var × Expr)) :
+    Expr → List (List Nat × Bool)
+  | .record es => es.zipIdx.flatMap fun (e, i) => (argPaths σ env e).map fun (p, l) => (i :: p, l)
+  | .alloc .. => [([], true)]
+  | .letin y e1 e2 => argPaths σ ((y, e1) :: env) e2
+  | a => match pathOf a with
+    | some (y, q) => match env.lookup y with
+      | some e1 => (argPaths σ env e1).filterMap fun (p, l) =>
+        if q.isPrefixOf p then some (p.drop q.length, l) else none
+      | none => ((σ.get y).flat.atPath q).paths
+    | none => [([], false)]
+
+/-- For a call `e` of a function of `fns`: the relations here between the integers and the
+    lengths in its parameters and free names (`FnInfo.free`), as facts at its start, and the
+    intervals of these terms apart (`termFact`). -/
+def relClaim (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) :
+    Option (Var × List (Diff Node A) × List (Diff Node A)) :=
+  (μ.callee? e).map fun fn =>
+    let args := fn.params.zip e.spine.2
+    -- each integer or length `c` of a parameter is `t + d`, with `t` a term here
+    let ps : List (Node × Node × Int) := args.flatMap fun (p, a) =>
+      (argPaths σ [] a).filterMap fun (path, l) =>
+        let c : Node := ⟨Term.at p path l, true⟩
+        (hereOf args c).map fun (t, d) => (c, t, d)
+    let free (n : Node) : Bool := fn.free.any n.mentions
     let fs := μ.linked (ps.map (·.2.1))
-    let free (n : Node) : Bool := match n.t with
-      | .var y | .len y => fn.free.contains y
-      | .zero => false
-    (fn.last, ps.flatMap fun (p, t, d) =>
+    -- the facts here between two terms of free names
+    let between := μ.rels.filter fun f => free f.a && free f.b
+    -- the interval of `c = t + d` is that of `t` plus `d`
+    let zero : Node := ⟨.zero, true⟩
+    let ivs := ps.filterMap fun (c, t, d) =>
+      if t.t == .zero then some ⟨c, zero, const d⟩
+      else ((termFact H σ ⟨t.t, true⟩).bind (Relation.orient · t)).map fun g =>
+        ⟨c, zero, add g.d (const d)⟩
+    let freeIvs := fn.free.flatMap fun x =>
+      (argPaths σ [] (.var x)).filterMap fun (p, l) => termFact H σ ⟨Term.at x p l, true⟩
+    (fn.last, between ++ ps.flatMap (fun (c, t, d) =>
       let chains := Relation.reach fs t
-      -- `p - q`, for a parameter `q = t' + d'` after `p` (the flip gives `q - p`): `t - t'`
-      -- plus `d - d'`
-      let after := ((ps.dropWhile fun (q, _, _) => q != p).drop 1)
-      let pairs := after.filterMap fun (q, t', d') =>
-        if t' == t then some (Diff.eq (.var p) (.var q) (d - d'))
-        else (chains.find? (·.b == t')).map fun f => ⟨.var p, .var q, add f.d (const (d - d'))⟩
-      -- `p - u`, for a free name `u`: `t - u` plus `d`
-      let frees := (chains.filter (free ·.b)).map fun f => ⟨.var p, f.b, add f.d (const d)⟩
-      pairs ++ frees ++ (if free t then [Diff.eq (.var p) t d] else []))
+      -- `c - c'`, for `c' = t' + d'` after `c` (the flip gives `c' - c`): `t - t'` plus
+      -- `d - d'`
+      let after := ((ps.dropWhile fun (c', _, _) => c' != c).drop 1)
+      let pairs := after.filterMap fun (c', t', d') =>
+        if t' == t then some (Diff.eq c c' (d - d'))
+        else (chains.find? (·.b == t')).map fun f => ⟨c, c', add f.d (const (d - d'))⟩
+      -- `c - u`, for a term `u` of a free name: `t - u` plus `d`
+      let frees := (chains.filter (free ·.b)).map fun f => ⟨c, f.b, add f.d (const d)⟩
+      pairs ++ frees ++ (if free t then [Diff.eq c t d] else [])), ivs ++ freeIvs)
 
 /-- With `ext`, a fact at the start of the function that `e` calls (`entryRels`) may not hold at
     this call: it isn't given by the facts here about the arguments. -/
 def relFails (ext : Bool) (μ : AState A) (H : Hints A) (σ : AEnv A) (e : Expr) : Bool :=
   ext && match μ.callee? e with
   | some fn =>
-    let ps := paramTerms fn e
-    -- a term of the function as a term here plus a constant
-    let here (n : Node) : Option (Node × Int) := match n.t with
-      | .var p =>
-        if fn.params.contains p then
-          (ps.lookup p).map fun (t, d) => if n.pos then (t, d) else (t.neg, -d)
-        else some (n, 0)
-      | _ => some (n, 0)
+    let here := hereOf (fn.params.zip e.spine.2)
     -- each fact `a - b ∈ d`, with `a = ta + da` and `b = tb + db`: `ta - tb ∈ d - (da - db)`
     let qs := ((μ.entryRels.lookup fn.last).getD []).map fun f =>
       match here f.a, here f.b with
       | some (a, da), some (b, db) => some (⟨a, b, sub f.d (const (da - db))⟩ : Diff Node A)
       | _, _ => none
-    let fs := μ.facts H σ (qs.filterMap id |>.flatMap Relation.terms)
+    let ts := qs.filterMap id |>.flatMap Relation.terms
+    -- without relations, the intervals of the terms may still give the facts
+    let fs := match μ.facts H σ ts with
+      | [] => ts.eraseDups.filterMap (termFact H σ)
+      | fs => fs
     qs.any fun | some q => !Relation.gives fs q | none => true
   | none => false
 

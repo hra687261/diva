@@ -3,7 +3,7 @@ $ diva rust run entry_arrays.rs
 [exit 0]
 
 $ diva rust print entry_arrays.rs
-(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (i < (Array.length a)) then a.(i) else 0))) in (let bad = (fun a -> (fun i -> a.(i))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let last = (fun v -> (if (v.1 = 0) then 0 else (let %s = v in (let %i = (let %r = (v.1 - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let peek = (fun b -> (if (b.0.1 = 0) then 0 else (let %s = b.0 in (let %i = 0 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let bad_slice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let bad_vec = (fun v -> (fun i -> (let %s = v in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let rows = (fun v -> v.1) in ())))))))))
+(let first = (fun a -> a.(0)) in (let get = (fun a -> (fun i -> (if (i < (Array.length a)) then a.(i) else 0))) in (let bad = (fun a -> (fun i -> a.(i))) in (let head = (fun s -> (if (s.2 = 0) then 0 else (let %s = s in (let %i = 0 in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let last = (fun v -> (if (v.1 = 0) then 0 else (let %s = v in (let %i = (let %r = (v.1 - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let peek = (fun b -> (if (b.0.1 = 0) then 0 else (let %s = b.0 in (let %i = 0 in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let bad_slice = (fun s -> (fun i -> (let %s = s in (let %i = i in (let %l = %s.2 in (let _ = (assert (%i < %l)) in %s.0.((%s.1 + %i)))))))) in (let bad_vec = (fun v -> (fun i -> (let %s = v in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))))) in (let bad_last = (fun v -> (let %s = v in (let %i = (let %r = (v.1 - 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i)))))) in (let sum = (fun v -> (let s = 0 in (let i = 0 in (let %join = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i < v.1) then (let s = (let %self = s in (let %other = (let %s = v in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) in (let %c = (((%self + %other) + 18446744073709551616) mod 18446744073709551616) in (if (%c <= 9223372036854775807) then %c else (%c - 18446744073709551616))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop s) i))) else ((%join s) i))) in ((%loop s) i)))))) in (let bad_sum = (fun v -> (let s = 0 in (let i = 0 in (let %join = (fun s -> (fun i -> s)) in (let rec %loop s = (fun i -> (if (i <= v.1) then (let s = (let %self = s in (let %other = (let %s = v in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) in (let %c = (((%self + %other) + 18446744073709551616) mod 18446744073709551616) in (if (%c <= 9223372036854775807) then %c else (%c - 18446744073709551616))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop s) i))) else ((%join s) i))) in ((%loop s) i)))))) in (let same = (fun a -> (fun b -> (let %join = (fun _ -> (let i = 0 in (let s = 0 in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < a.1) then (let s = (let %s = b in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop i) s)))))) in (if (a.1 <> b.1) then 0 else (%join ()))))) in (let bad_same = (fun a -> (fun b -> (let %join = (fun _ -> (let i = 0 in (let s = 0 in (let %join = (fun i -> (fun s -> s)) in (let rec %loop i = (fun s -> (if (i < a.1) then (let s = (let %s = b in (let %i = i in (let %l = %s.1 in (let _ = (assert (%i < %l)) in %s.0.(%i))))) in (let i = (let %r = (i + 1) in (let _ = (assert (if (0 <= %r) then (%r <= 18446744073709551615) else false)) in %r)) in ((%loop i) s))) else ((%join i) s))) in ((%loop i) s)))))) in (if (a.1 < b.1) then 0 else (%join ()))))) in (let rows = (fun v -> v.1) in ()))))))))))))))
 [exit 0]
 
 $ diva rust analyze entry_arrays.rs
@@ -28,6 +28,35 @@ i#28 : ⊥
 v#34 : ⊥
 i#35 : ⊥
 v#41 : ⊥
+v#48 : ⊥
+s#51 : ⊥
+i#52 : ⊥
+s#55 : 0
+$%loop#54 : ⊥
+i#56 : 0
+v#68 : ⊥
+s#71 : ⊥
+i#72 : ⊥
+s#75 : 0
+$%loop#74 : ⊥
+i#76 : 0
+a#88 : ⊥
+b#89 : ⊥
+_#90 : ⊥
+i#93 : ⊥
+s#94 : ⊥
+i#97 : 0
+$%loop#96 : ⊥
+s#98 : 0
+a#108 : ⊥
+b#109 : ⊥
+_#110 : ⊥
+i#113 : ⊥
+s#114 : ⊥
+i#117 : 0
+$%loop#116 : ⊥
+s#118 : 0
+v#128 : ⊥
 [exit 0]
 
 $ diva rust cert --check entry_arrays.rs
@@ -55,50 +84,63 @@ entry_arrays.rs:13:5-8: `a[i]`: the index ([0, 18446744073709551615]) may be out
 [exit 1]
 
 $ diva rust analyze --entry head entry_arrays.rs
-entry_arrays.rs:19:34-37: `s[0]` may fail
-   19 |     if s.is_empty() { 0 } else { s[0] }
-      |                                  ^^^^
-entry_arrays.rs:19:34-37: `s[0]`: the index ([0, 18446744073709551615]) may be out of bounds (length: [0, +∞])
-   19 |     if s.is_empty() { 0 } else { s[0] }
+entry_arrays.rs:20:34-37: `s[0]`: the index ([0, 18446744073709551615]) may be out of bounds (length: [0, +∞])
+   20 |     if s.is_empty() { 0 } else { s[0] }
       |                                  ^^^^
 [exit 1]
 
 $ diva rust analyze --entry last entry_arrays.rs
-entry_arrays.rs:23:36-46: `v.len() - 1`: may overflow 64-bit unsigned integers (result: [-1, 18446744073709551614])
-   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
-      |                                    ^^^^^^^^^^^
-entry_arrays.rs:23:34-47: `v[v.len() - 1]` may fail
-   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
-      |                                  ^^^^^^^^^^^^^^
-entry_arrays.rs:23:34-47: `v[v.len() - 1]`: the index ([0, 18446744073709551614]) may be out of bounds (length: [0, +∞])
-   23 |     if v.is_empty() { 0 } else { v[v.len() - 1] }
-      |                                  ^^^^^^^^^^^^^^
-[exit 1]
+no runtime error found, for all arguments of `last` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva rust analyze --entry peek entry_arrays.rs
-entry_arrays.rs:31:36-41: `b.v[0]` may fail
-   31 |     if b.v.is_empty() { 0 } else { b.v[0] }
-      |                                    ^^^^^^
-entry_arrays.rs:31:36-41: `b.v[0]`: the index (0) may be out of bounds (length: [0, +∞])
-   31 |     if b.v.is_empty() { 0 } else { b.v[0] }
-      |                                    ^^^^^^
-[exit 1]
+no runtime error found, for all arguments of `peek` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
 
 $ diva rust analyze --entry bad_slice entry_arrays.rs
-entry_arrays.rs:36:5-8: `s[i]` may fail
-   36 |     s[i]
+entry_arrays.rs:37:5-8: `s[i]` may fail
+   37 |     s[i]
       |     ^^^^
-entry_arrays.rs:36:5-8: `s[i]`: the index ([0, 36893488147419103229]) may be out of bounds (length: [0, +∞])
-   36 |     s[i]
+entry_arrays.rs:37:5-8: `s[i]`: the index ([0, 36893488147419103229]) may be out of bounds (length: [0, +∞])
+   37 |     s[i]
       |     ^^^^
 [exit 1]
 
 $ diva rust analyze --entry bad_vec entry_arrays.rs
-entry_arrays.rs:40:5-8: `v[i]` may fail
-   40 |     v[i]
+entry_arrays.rs:41:5-8: `v[i]` may fail
+   41 |     v[i]
       |     ^^^^
-entry_arrays.rs:40:5-8: `v[i]`: the index ([0, 18446744073709551614]) may be out of bounds (length: [0, +∞])
-   40 |     v[i]
-      |     ^^^^
+[exit 1]
+
+$ diva rust analyze --entry bad_last entry_arrays.rs
+entry_arrays.rs:46:7-17: `v.len() - 1`: may overflow 64-bit unsigned integers (result: [-1, 18446744073709551614])
+   46 |     v[v.len() - 1]
+      |       ^^^^^^^^^^^
+[exit 1]
+
+$ diva rust analyze --entry sum entry_arrays.rs
+no runtime error found, for all arguments of `sum` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust analyze --entry bad_sum entry_arrays.rs
+entry_arrays.rs:65:28-31: `v[i]` may fail
+   65 |         s = s.wrapping_add(v[i]);
+      |                            ^^^^
+entry_arrays.rs:64:5-67:5: `while i <= v.len() { s = s.wrapping_add(v[i]); i += 1; }`: the function called may fail
+   64 |     while i <= v.len() {
+      |     ^^^^^^^^^^^^^^^^^^^^
+[exit 1]
+
+$ diva rust analyze --entry same entry_arrays.rs
+no runtime error found, for all arguments of `same` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva rust analyze --entry bad_same entry_arrays.rs
+entry_arrays.rs:94:13-16: `b[i]` may fail
+   94 |         s = b[i];
+      |             ^^^^
+entry_arrays.rs:93:5-96:5: `while i < a.len() { s = b[i]; i += 1; }`: the function called may fail
+   93 |     while i < a.len() {
+      |     ^^^^^^^^^^^^^^^^^^^
 [exit 1]
 

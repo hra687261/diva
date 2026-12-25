@@ -212,34 +212,69 @@ end Diff
 /-! ## The facts of the analysis -/
 
 /-- What a fact of the analysis is about: the integer named `x`, the length of the array named
-    `x`, or `0`. A fact `t - zero ∈ d` says that `t` is in `d`, so chains of facts also carry
-    the intervals of the terms through the differences. -/
+    `x`, the integer or the length of the array at the path `p` of fields of the record `x`
+    (`x.1.0` has the path `[1, 0]`), or `0`. A fact `t - zero ∈ d` says that `t` is in `d`, so
+    chains of facts also carry the intervals of the terms through the differences. -/
 inductive Term where
   | var (x : Var)
   | len (x : Var)
+  | field (x : Var) (p : List Nat)
+  | fieldLen (x : Var) (p : List Nat)
   | zero
   deriving DecidableEq, Hashable
 
 /-- `t` is about the name `x`. -/
 def Term.mentions (x : Var) : Term → Bool
-  | .var y | .len y => y == x
+  | .var y | .len y | .field y _ | .fieldLen y _ => y == x
   | .zero => false
+
+/-- `t` as a name, a path of fields and whether it is a length: `x.1.0` and the length of
+    the array `x.1.0` are `(x, [1, 0], false)` and `(x, [1, 0], true)`. -/
+def Term.view : Term → Option (Var × List Nat × Bool)
+  | .var x => some (x, [], false)
+  | .len x => some (x, [], true)
+  | .field x p => some (x, p, false)
+  | .fieldLen x p => some (x, p, true)
+  | .zero => none
+
+/-- The integer at the path `p` of fields of `x`, or with `l` the length of the array there
+    (`Term.view`). -/
+def Term.at (x : Var) (p : List Nat) (l : Bool) : Term :=
+  match p, l with
+  | [], false => .var x
+  | [], true => .len x
+  | p, false => .field x p
+  | p, true => .fieldLen x p
+
+/-- The same term for `x`, if `t` is a length or a field in `y.q`, the path `q` of fields of `y`.
+    For `let x = y.q`, where both name the same record or array. -/
+def Term.rename (y : Var) (q : List Nat) (x : Var) : Term → Option Term
+  | .len z => if z == y && q.isEmpty then some (.len x) else none
+  | .field z p =>
+    if z == y && q.isPrefixOf p && p.length > q.length then some (Term.at x (p.drop q.length) false)
+    else none
+  | .fieldLen z p => if z == y && q.isPrefixOf p then some (Term.at x (p.drop q.length) true) else none
+  | .var _ | .zero => none
 
 /-- Terms that connect facts (`Relation.connected`): all but `zero`. -/
 def Term.links : Term → Bool
   | .zero => false
   | _ => true
 
-/-- `t` isn't a length. The value of a length needs the store, so the proved checker keeps
-    only the facts without one (`Diff.noLen`). -/
+/-- `t` is a name or `0`: the proved checker keeps only the facts on such terms
+    (`Diff.noLen`). A length needs the store, and a field the records. -/
 def Term.noLen : Term → Bool
-  | .len _ => false
-  | _ => true
+  | .var _ | .zero => true
+  | _ => false
 
 instance : HasZero Term := ⟨fun t => !t.links⟩
 
 @[simp] theorem Term.isZero_var (x : Var) : HasZero.isZero (Term.var x) = false := rfl
 @[simp] theorem Term.isZero_len (x : Var) : HasZero.isZero (Term.len x) = false := rfl
+@[simp] theorem Term.isZero_field (x : Var) (p : List Nat) :
+    HasZero.isZero (Term.field x p) = false := rfl
+@[simp] theorem Term.isZero_fieldLen (x : Var) (p : List Nat) :
+    HasZero.isZero (Term.fieldLen x p) = false := rfl
 @[simp] theorem Term.isZero_zero : HasZero.isZero Term.zero = true := rfl
 
 /-- A term with a sign: what the facts relate. -/
@@ -262,10 +297,24 @@ def mentions (x : Var) (n : Node) : Bool := n.t.mentions x
 /-- `n` connects facts: it isn't `zero` (`Term.links`). -/
 def links (n : Node) : Bool := n.t.links
 
-/-- `n` isn't a length (`Term.noLen`). -/
+/-- `n` is a name or `0` (`Term.noLen`). -/
 def noLen (n : Node) : Bool := n.t.noLen
 
 end Signed
+
+/-- `e` as a name and a path of fields: `x.1.0` is `(x, [1, 0])`. -/
+def pathOf : Expr → Option (Var × List Nat)
+  | .var y => some (y, [])
+  | .field e i => (pathOf e).map fun (y, p) => (y, p ++ [i])
+  | _ => none
+
+/-- The name outside the `let`s of `env` that the name `y` is: `y` if `env` doesn't bind it,
+    `z` if it binds it to `z`. -/
+def rootIn (env : List (Var × Option (List Node × Int))) (y : Var) : Option Var :=
+  match env.lookup y with
+  | none => some y
+  | some (some ([⟨.var z, true⟩], 0)) => some z
+  | _ => none
 
 /-- `e` as a sum of signed terms plus a constant, through `+`, `-` and `let`s. `env` gives the
     names bound by these `let`s: `none` if the value of the name is not a sum. Such a name is
@@ -274,6 +323,10 @@ def sumOf (env : List (Var × Option (List Node × Int))) : Expr → Option (Lis
   | .int k => some ([], k)
   | .var y => (env.lookup y).getD (some ([.var y], 0))
   | .len (.var y) => if (env.lookup y).isSome then none else some ([.len y], 0)
+  | .len (.field e i) => (pathOf e).bind fun (y, p) =>
+    (rootIn env y).map fun z => ([⟨.fieldLen z (p ++ [i]), true⟩], 0)
+  | .field e i => (pathOf e).bind fun (y, p) =>
+    (rootIn env y).map fun z => ([⟨.field z (p ++ [i]), true⟩], 0)
   | .binop .add a b => (sumOf env a).bind fun (xs, d) =>
     (sumOf env b).map fun (ys, k) => (xs ++ ys, d + k)
   | .binop .sub a b => (sumOf env a).bind fun (xs, d) =>
@@ -290,7 +343,7 @@ def termOf (e : Expr) : Option (Node × Int) :=
 
 variable {D : Type} [NumDomain D]
 
-/-- `f` has no length (`Term.noLen`). -/
+/-- `f` is only on names and `0` (`Term.noLen`). -/
 def Diff.noLen (f : Diff Node D) : Bool := f.a.noLen && f.b.noLen
 
 /-- `f` relates two terms, neither of them `zero`, or has a length. The others are intervals of
@@ -348,12 +401,13 @@ def pairOf (ns : List Node) : Option (Node × Node) :=
   | [x, y] => some (x, y.neg)
   | _ => none
 
-/-- What `c` says when it is `b`: a comparison of sums of at most two signed terms plus
-    constants (`sumOf`, `pairOf`), or `c₁ && c₂` (`if c₁ then c₂ else false`) when it is
-    true. -/
-def condGoals : Expr → Bool → List Goal
+/-- What `c` says when it is `b`, inside the `let`s of `env` (`sumOf`): a comparison of sums of
+    at most two signed terms plus constants (`sumOf`, `pairOf`), `not c` (`if c then false
+    else true`), `c₁ && c₂` (`if c₁ then c₂ else false`) when it is true, or `c` after
+    `let`s. -/
+def condGoalsIn (env : List (Var × Option (List Node × Int))) : Expr → Bool → List Goal
   | .binop op l r, b =>
-    match (sumOf [] l).bind fun (xs, d) => (sumOf [] r).bind fun (ys, e) =>
+    match (sumOf env l).bind fun (xs, d) => (sumOf env r).bind fun (ys, e) =>
         (pairOf (xs ++ ys.map Signed.neg)).map fun (x, y) => (x, y, d, e) with
     | some (x, y, d, e) =>
       -- `x - y + d op e`, as `x - y ≤ k`, `y - x ≤ k`, `x - y = k` or `x - y ≠ k`
@@ -366,8 +420,13 @@ def condGoals : Expr → Bool → List Goal
       | .eq, false | .ne, true => [⟨x, y, .ne (e - d)⟩]
       | _, _ => []
     | none => []
-  | .ite c₁ c₂ (.bool false), true => condGoals c₁ true ++ condGoals c₂ true
+  | .ite c (.bool false) (.bool true), b => condGoalsIn env c !b
+  | .ite c₁ c₂ (.bool false), true => condGoalsIn env c₁ true ++ condGoalsIn env c₂ true
+  | .letin y e1 e2, b => condGoalsIn ((y, sumOf env e1) :: env) e2 b
   | _, _ => []
+
+/-- What `c` says when it is `b` (`condGoalsIn`). -/
+def condGoals (c : Expr) (b : Bool) : List Goal := condGoalsIn [] c b
 
 /-- The facts that `c` gives when it is `b` (`condGoals`). -/
 def condFacts (c : Expr) (b : Bool) : List (Diff Node D) := (condGoals c b).map Goal.fact

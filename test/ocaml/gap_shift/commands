@@ -1,0 +1,3 @@
+analyze --entry shift
+analyze --entry flip
+analyze --entry bad_shift

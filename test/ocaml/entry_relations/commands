@@ -1,1 +1,3 @@
 analyze --entry shift
+analyze --entry get
+analyze --entry bad_get

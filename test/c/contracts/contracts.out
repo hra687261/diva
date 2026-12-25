@@ -14,6 +14,7 @@ $ diva c hints contracts.c
 x#0 : 3
 a#4 : 1
 b#5 : 2
+a#4 - b#5 at b#5 : -1
 [exit 0]
 
 $ diva c cert --check contracts.c

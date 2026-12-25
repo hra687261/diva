@@ -64,8 +64,8 @@ inductive Claim (A : Type) where
   | hint (k : HintKey) (a : Flat A)
   | entry (k : Var × Nat) (c : Contents A)
   /-- The facts at a call, at the start of the function whose last parameter is `x`
-      (`AState.entryRels`). -/
-  | rels (x : Var) (fs : List (Diff Node A))
+      (`AState.entryRels`), and the intervals of their terms `is`, apart. -/
+  | rels (x : Var) (fs is : List (Diff Node A))
 
 /-- The claims on hints of `cs`. -/
 def Claim.hints (cs : List (Claim A)) : List (HintKey × Flat A) :=
@@ -76,8 +76,28 @@ def Claim.entries (cs : List (Claim A)) : List ((Var × Nat) × Contents A) :=
   cs.filterMap fun | .entry k c => some (k, c) | _ => none
 
 /-- The claims on the facts at the start of functions of `cs`. -/
-def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Node A)) :=
-  cs.filterMap fun | .rels x fs => some (x, fs) | _ => none
+def Claim.facts (cs : List (Claim A)) : List (Var × List (Diff Node A) × List (Diff Node A)) :=
+  cs.filterMap fun | .rels x fs is => some (x, fs, is) | _ => none
+
+/-- The difference of the terms of `f` that the intervals `is` give, through `0`. -/
+def viaZero (is : List (Diff Node A)) (f : Diff Node A) : Option (Diff Node A) :=
+  (is.findSome? (Relation.orient · f.a)).bind fun g =>
+    (is.findSome? (Relation.orient · f.b)).bind fun h =>
+      (Relation.orient h ⟨.zero, true⟩).bind (Relation.compose g ·)
+
+/-- The join of two claims of facts, each with its intervals: a pair of terms that a fact of
+    either side is about gets the join of its differences on both sides. A side without that
+    fact gives the difference of its intervals (`viaZero`). -/
+def joinClaims (a b : List (Diff Node A) × List (Diff Node A)) :
+    List (Diff Node A) × List (Diff Node A) :=
+  let (fs, is) := a
+  let (gs, js) := b
+  let left := fs.filterMap fun f =>
+    (gs.findSome? (Relation.join f ·)).orElse fun _ => (viaZero js f).bind (Relation.join f ·)
+  let right := gs.filterMap fun g =>
+    if fs.any fun f => (Relation.join g f).isSome then none
+    else (viaZero is g).bind (Relation.join g ·)
+  (left ++ right, Relation.joinAll is js)
 
 mutual
 
@@ -131,7 +151,8 @@ def claims (ext : Bool) (H : Hints A) (μ : AState A) (ov : List (Var × List (F
           fun (k, c) => .entry k c
        else []) ++
       -- the facts about the arguments, for the start of the function called
-      (if ext then ((μ.relClaim σ (.app f a)).map fun (x, fs) => [.rels x fs]).getD [] else [])
+      (if ext then ((μ.relClaim H σ (.app f a)).map fun (x, fs, is) => [.rels x fs is]).getD []
+       else [])
   | .letrec f x b e2 =>
     -- the state as in `aevalM`
     let μ' := μ.direct ext f (.lam x b) σ [b, e2]
@@ -399,8 +420,8 @@ def claimsOf (ext : Bool) (H : Hints A) (E : Entries A) (R : EntryRels A) (σ : 
 
 /-- The hints that the claims `cs` give: their join, or their contexts for a key with one hint per
     context. A key without claims keeps its hints if `keep`, else gets `bot`. The entries and
-    the facts at the start of functions: the join of their claims. One without claims stays if
-    `keep`, else goes. -/
+    the facts at the start of functions: the join of their claims (`joinClaims`). One without
+    claims stays if `keep`, else goes. -/
 def collect (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (cs : List (Claim A))
     (keep : Bool := false) : Hints A × Entries A × EntryRels A :=
   let hs := Claim.hints cs
@@ -421,7 +442,7 @@ def collect (K : Keys) (H : Hints A) (E : Entries A) (R : EntryRels A) (cs : Lis
   let R' := xs.filterMap fun x =>
     match rs.filterMap fun (x', fs) => if x' == x then some fs else none with
     | [] => (R.lookup x).map (x, ·)
-    | fs :: fss => some (x, fss.foldl Relation.joinAll fs)
+    | c :: cs => some (x, (cs.foldl joinClaims c).1)
   (H', E', R')
 
 /-- `H`, with the hints of `fixed` replacing those of `H` for the same keys. For example,
@@ -440,7 +461,7 @@ def covers (fixed H : Hints A) (E : Entries A) (R : EntryRels A) (cs : List (Cla
         | [] => true
         | hs => hs.any fun h => a.leq h.2
     | .entry k c => (E.lookup k).any c.leq
-    | .rels x fs => (R.lookup x).any fun gs => gs.all (Relation.gives fs)
+    | .rels x fs is => (R.lookup x).any fun gs => gs.all (Relation.gives (fs ++ is))
 
 /-- Grow `H` and `E` until they cover their claims, or stop changing. A key gets its hint
     widened with the thresholds `ts`, or with one hint per context, all the contexts found
@@ -527,9 +548,12 @@ def inferAll (σ : AEnv A) (e : Expr) (fixed : Hints A := []) (ext : Bool := fal
     prints it: `i#4 - j#5 at j#5 : 0`. -/
 def Diff.text [ToString A] (x : Var) (f : Diff Node A) : String :=
   let term (n : Node) : String :=
+    let path (y : Var) (p : List Nat) := y.text ++ String.join (p.map (s!".{·}"))
     let s := match n.t with
       | .var y => y.text
       | .len y => s!"len {y.text}"
+      | .field y p => path y p
+      | .fieldLen y p => s!"len {path y p}"
       | .zero => "0"
     if n.pos then s else s!"-{s}"
   s!"{term f.a} - {term f.b} at {x.text} : {f.d}"

@@ -19,6 +19,7 @@ x#1 : 0
 x#1 : 1
 y#2 : 1
 !0 at y#2 : [0] [0, 2], others 0
+x#1 - y#2 at y#2 : [-1, 0]
 [exit 0]
 
 $ diva ocaml cert --check exits_curried.ml

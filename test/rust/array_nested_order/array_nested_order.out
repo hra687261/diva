@@ -30,6 +30,7 @@ $%each#5 : ()
 $%each#10 : ()
 %v#20 : 0
 !1 at %j#6 : array !0 | array !2, several arrays
+%l#4 - len %a#3 at %j#6 : 0
 [exit 0]
 
 $ diva rust cert --check array_nested_order.rs

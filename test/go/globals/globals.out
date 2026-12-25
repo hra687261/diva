@@ -13,7 +13,7 @@ globals.go:13:2-8: `count++`: may overflow 32-bit integers (result: [11, 2147483
 globals.go:33:14-26: `total + count`: may overflow 32-bit integers (result: [10, 4294967294])
    33 | 	os.Exit(int(total + count))
       | 	            ^^^^^^^^^^^^^
-globals.go:31:3-16: `total += count`: may overflow 32-bit integers (result: [100, 2147483747])
+globals.go:31:3-16: `total += count`: may overflow 32-bit integers (result: 100 ∪ [110, 2147483747])
    31 | 		total += count
       | 		^^^^^^^^^^^^^^
 globals.go:17:2-11: `total += v`: may overflow 32-bit integers (result: [10, 4294967294]) (in the call `add(count)`)

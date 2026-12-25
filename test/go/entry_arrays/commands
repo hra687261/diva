@@ -1,3 +1,5 @@
 analyze --entry first,get
 analyze --entry head
 analyze --entry badSlice
+analyze --entry same
+analyze --entry badSame

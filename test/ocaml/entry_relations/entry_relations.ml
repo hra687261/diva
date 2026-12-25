@@ -20,5 +20,13 @@ let shift n =
     go 0 0;
     go 0 1;
     b.(0)
+
+(* the fields of a pair are terms of the facts: `fst p < snd p <= Array.length a` *)
+let get a (p : int * int) =
+  if 0 <= fst p && fst p < snd p && snd p <= Array.length a then a.(fst p) else 0
+
+(* `fst p` may be `Array.length a` (reported) *)
+let bad_get a (p : int * int) =
+  if 0 <= fst p && fst p <= snd p && snd p <= Array.length a then a.(fst p) else 0
 ;;
 (copy [| 1; 2; 3 |]).(2)

@@ -28,6 +28,8 @@ h#13 : 4
 x#17 : 2
 x#20 : 2
 x#24 : 1
+lo#1 - hi#2 at hi#2 : -1000 ∪ -100
+w#12 - h#13 at h#13 : -1
 [exit 0]
 
 $ diva rust cert --check Cargo.toml

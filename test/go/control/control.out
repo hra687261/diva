@@ -48,8 +48,10 @@ p#62 : 111
 p#62 : 1
 p#62 : 0
 r#81 : 9
+i#35 - n#27 at j#45 : [-∞, -1]
 j#45 - n#27 at j#45 : [-∞, 0]
 j#45 - i#35 at j#45 : [1, +∞]
+j#39 - i#35 at j#39 : [1, +∞]
 [exit 0]
 
 $ diva go cert --check control.go

@@ -13,7 +13,7 @@ $ diva opt mutual.ml
 $ diva hints mutual.ml
 n#2 : [0, 8] ∪ 10
 $even#0 : bool
-n#3 : [0, 9]
+n#3 : [0, 7] ∪ 9
 $odd#1 : bool
 [exit 0]
 

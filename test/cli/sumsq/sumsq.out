@@ -14,6 +14,7 @@ $ diva hints sumsq.ml
 n#1 : [0, 10]
 $sumsq#0 : [0, +∞]
 acc#2 : [0, +∞]
+n#1 - acc#2 at acc#2 : [-∞, 8] ∪ 10
 [exit 0]
 
 $ diva cert --check sumsq.ml

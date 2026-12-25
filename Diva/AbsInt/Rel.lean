@@ -389,7 +389,6 @@ end Sound
   funext F T V _ fs gs
   exact joinAll_eq_indexed_at fs gs
 
-
 end Relation
 
 end Diva.AbsInt

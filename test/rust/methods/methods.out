@@ -34,6 +34,10 @@ s#18 : 1
 s#18 : 10
 s#18 : 110
 s#18 : 0
+a#0 - b#1 at b#1 : -7
+x#6 - lo#7 at hi#8 : -4 ∪ 50
+x#6 - hi#8 at hi#8 : -14 ∪ 40
+lo#7 - hi#8 at hi#8 : -10
 [exit 0]
 
 $ diva rust cert --check methods.rs

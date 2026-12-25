@@ -13,7 +13,7 @@ arrays.rs:23:9-14: `s += x`: may overflow 32-bit integers (result: [1, 214748365
 arrays.rs:22:5-24:5: `for x in a { s += x; }`: the function called may fail (in the call `sum(b)`)
    22 |     for x in a {
       |     ^^^^^^^^^^^^
-arrays.rs:30:5-14: `a[0] += 10`: may overflow 32-bit integers (result: [11, 2147483657]) (in the call `bump(b)`)
+arrays.rs:30:5-14: `a[0] += 10`: may overflow 32-bit integers (result: [11, 15] ∪ [18, 19] ∪ [21, 2147483657]) (in the call `bump(b)`)
    30 |     a[0] += 10;
       |     ^^^^^^^^^^
 arrays.rs:85:9-19: `n += row[0]`: may overflow 32-bit integers (result: [0, 2147483655])
@@ -151,6 +151,8 @@ n#284 : [0, 2147483647]
 !21 at %j#229 : [1, 9]
 !23 at %j#254 : [1, 5] ∪ [8, 9]
 !24 at %j#261 : [1, 5] ∪ [8, 9]
+%l#85 - len %a#84 at %j#87 : 0
+%end#272 - len checks#266 at code#275 : 0
 [exit 0]
 
 $ diva rust cert --check arrays.rs

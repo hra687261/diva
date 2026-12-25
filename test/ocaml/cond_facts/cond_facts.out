@@ -1,0 +1,57 @@
+$ diva ocaml run cond_facts.ml
+3
+[exit 0]
+
+$ diva ocaml analyze cond_facts.ml
+no runtime error found, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml opt cond_facts.ml
+(let get_let = (fun a -> (fun i -> (if (if (let n = (Array.length a) in (i < n)) then (0 <= i) else false) then a.(i) else 0))) in (let get_not = (fun a -> (fun i -> (if (if (if (i >= (Array.length a)) then false else true) then (0 <= i) else false) then a.(i) else 0))) in (let %t4 = ((get_not (let %t3 = (Array.make 2 1) in (let _ = (%t3.(1) <- 2) in %t3))) 0) in (let %t2 = ((get_let (let %t1 = (Array.make 2 1) in (let _ = (%t1.(1) <- 2) in %t1))) 1) in (let %r = (%t2 + %t4) in (let _ = (assert (if (-4611686018427387904 <= %r) then (%r <= 4611686018427387903) else false)) in %r))))))
+[exit 0]
+
+$ diva ocaml hints cond_facts.ml
+a#0 : array !1
+i#1 : 1
+a#4 : array !0
+i#5 : 0
+a#7 : ⊥
+i#8 : ⊥
+a#11 : ⊥
+i#12 : ⊥
+!0 : [1, 2]
+!0.length : 2
+!1 : [1, 2]
+!1.length : 2
+len a#4 - i#5 at i#5 : 2
+len a#0 - i#1 at i#1 : 1
+[exit 0]
+
+$ diva ocaml cert --check cond_facts.ml
+the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet, so there is no certificate (see `diva analyze`)
+[exit 1]
+
+$ diva ocaml prove --check -o prove.lean cond_facts.ml
+no function has a contract: write one in a `(*@ ... *)` comment after the function
+[exit 1]
+
+$ diva ocaml analyze --entry get_let cond_facts.ml
+no runtime error found, for all arguments of `get_let` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry get_not cond_facts.ml
+no runtime error found, for all arguments of `get_not` that the types and the `requires` allow, and that aren't the program's own refs or arrays, but not proved: the inlining of the calls that get a function as an argument, the calls on literals that are run, and the analysis of arrays, refs, exceptions and the elements of lists, aren't proved yet
+[exit 0]
+
+$ diva ocaml analyze --entry bad_let cond_facts.ml
+cond_facts.ml:7:72-76: `a.(i)`: the index ([0, 4611686018427387903]) may be out of bounds (length: [0, +∞])
+    7 | let bad_let a i = if (let n = Array.length a in i <= n) && 0 <= i then a.(i) else 0
+      |                                                                        ^^^^^
+[exit 1]
+
+$ diva ocaml analyze --entry bad_not cond_facts.ml
+cond_facts.ml:9:62-66: `a.(i)`: the index ([0, 4611686018427387903]) may be out of bounds (length: [0, +∞])
+    9 | let bad_not a i = if not (i > Array.length a) && 0 <= i then a.(i) else 0
+      |                                                              ^^^^^
+[exit 1]
+

@@ -51,6 +51,7 @@ e#128 : {array !0; 0}
 !2 at %j#27 : [<%j#27] 0, others 1
 !6 at %j#89 : [<%j#89] 0, others 3
 !7 at code#118 : bool
+%end#115 - len checks#109 at code#118 : 0
 [exit 0]
 
 $ diva rust cert --check vec_methods.rs

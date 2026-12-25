@@ -10,9 +10,6 @@ $ diva rust analyze elem_contract_error.rs
 elem_contract_error.rs:25:12-19: `s[i] > 0` may fail (in the call `positive(&a, 4)`)
    25 | #[requires(s[i] > 0)]
       |            ^^^^^^^^
-elem_contract_error.rs:25:12-19: `s[i] > 0`: the index (4) may be out of bounds (length: 4) (in the call `positive(&a, 4)`)
-   25 | #[requires(s[i] > 0)]
-      |            ^^^^^^^^
 elem_contract_error.rs:27:5-8: `s[i]` may fail (in the call `positive(&a, 4)`)
    27 |     s[i]
       |     ^^^^
@@ -32,6 +29,9 @@ i#19 : 4
 !0 : [1, 4]
 !0.length : 4
 !0 at i#19 : [1] 2, [2] 3, [3] 4, others 1
+s#18.1 - s#18.2 at i#19 : -4
+s#18.1 - i#19 at i#19 : -4
+s#18.2 - i#19 at i#19 : 0
 [exit 0]
 
 $ diva rust cert --check elem_contract_error.rs

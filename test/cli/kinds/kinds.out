@@ -17,6 +17,7 @@ y#2 : 2
 b#5 : false
 l#8 : []
 l#13 : [3; 4]
+x#1 - y#2 at y#2 : -1
 [exit 0]
 
 $ diva cert --check kinds.ml

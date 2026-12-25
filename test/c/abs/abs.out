@@ -17,6 +17,8 @@ b#1 : 10
 b#1 : -1
 a#6 : 5000000000
 b#7 : 4999999990
+a#0 - b#1 at b#1 : -7 ∪ -3
+a#6 - b#7 at b#7 : 10
 [exit 0]
 
 $ diva c cert --check abs.c

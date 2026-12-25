@@ -93,6 +93,9 @@ t#134 : [0, 9223372036854775807]
 !7 at %j#81 : [<%j#81] [0, 3] ∪ 100, others 0
 !11 at %j#102 : [<%j#102] 0 ∪ 5, others 0
 !12 at %j#114 : [<%j#114] [0, 3] ∪ 100, others 0
+i#20 - v#21 at v#21 : -19
+%l#89 - len %a#88 at %j#91 : 0
+%n#118 - len %s#117 at t#134 : 0
 [exit 0]
 
 $ diva go cert --check array_copy.go

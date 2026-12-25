@@ -1,0 +1,4 @@
+analyze --entry get_let
+analyze --entry get_not
+analyze --entry bad_let
+analyze --entry bad_not
