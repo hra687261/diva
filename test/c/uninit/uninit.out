@@ -25,40 +25,6 @@ $ diva c opt uninit.c
 [exit 0]
 
 $ diva c hints uninit.c
-type of c#0 : int32
-type of x#2 : int32
-type of x#3 : int32
-type of x#6 : int32
-type of c#11 : int32
-type of x#13 : int32
-type of x#14 : int32
-type of x#16 : int32
-type of x#19 : int32
-type of x#21 : int32
-type of n#26 : int32
-type of s#28 : int32
-type of s#29 : int32
-type of i#31 : int32
-type of s#39 : int32
-type of i#41 : int32
-type of n#43 : int32
-type of s#45 : int32
-type of i#46 : int32
-type of s#55 : int32
-type of i#58 : int32
-type of p#60 : {int32; int32}
-type of p#65 : {int32; int32}
-type of p#66 : {int32; int32}
-type of p#68 : {int32; int32}
-type of p#73 : {int32; int32}
-type of p#74 : {int32; int32}
-type of p#80 : {int32; int32}
-type of q#82 : {int32; int32}
-type of p#83 : {int32; int32}
-type of q#85 : {int32; int32}
-type of k#88 : int32
-type of a#99 : any
-type of %set_a#100 : any
 c#0 : 0
 c#11 : 0
 n#26 : 3

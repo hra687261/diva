@@ -15,15 +15,6 @@ $ diva rust opt mutable.rs
 [exit 0]
 
 $ diva rust hints mutable.rs
-type of n#0 : int32
-type of s#1 : int32
-type of s#4 : int32
-type of n#6 : int32
-type of s#8 : int32
-type of s#11 : int32
-type of x#13 : int32
-type of x#15 : int32
-type of x#20 : int32
 n#0 : 5
 s#2 : 100
 [exit 0]

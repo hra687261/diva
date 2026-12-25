@@ -13,9 +13,6 @@ $ diva c opt array_param_bounds.c
 [exit 0]
 
 $ diva c hints array_param_bounds.c
-type of a#0 : any
-type of %set_a#1 : any
-type of n#2 : int32
 a#0 : array !0
 %set_a#1 : array !1
 n#2 : 2

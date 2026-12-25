@@ -17,7 +17,6 @@ $ diva go opt overflow.go
 [exit 0]
 
 $ diva go hints overflow.go
-type of x#0 : int8
 x#0 : 127
 [exit 0]
 

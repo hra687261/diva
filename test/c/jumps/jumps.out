@@ -11,19 +11,6 @@ $ diva c opt jumps.c
 [exit 0]
 
 $ diva c hints jumps.c
-type of n#0 : int32
-type of d#1 : int32
-type of d#9 : int32
-type of odd#11 : int32
-type of i#12 : int32
-type of k#15 : int32
-type of j#17 : int32
-type of j#25 : int32
-type of j#27 : int32
-type of k#32 : int32
-type of i#41 : int32
-type of odd#43 : int32
-type of i#45 : int32
 n#0 : ⊥
 d#2 : ⊥
 d#5 : 2

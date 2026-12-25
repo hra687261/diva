@@ -19,9 +19,6 @@ $ diva c opt old_loop.c
 [exit 0]
 
 $ diva c hints old_loop.c
-type of n#1 : int32
-type of i#2 : int32
-type of i#10 : int32
 !0 : [0, 2147483647]
 n#1 : 3
 i#3 : 3

@@ -11,12 +11,6 @@ $ diva c opt concrete.c
 [exit 0]
 
 $ diva c hints concrete.c
-type of n#1 : int32
-type of n#4 : int32
-type of s#5 : int32
-type of i#6 : int32
-type of s#14 : int32
-type of i#16 : int32
 n#1 : [0, 10]
 $sum#0 : [0, 2147483647]
 n#4 : ⊥

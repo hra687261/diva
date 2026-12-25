@@ -225,14 +225,14 @@ def specTypes : Option Sexp → List SpecTy × SpecTy
     | _ => (ps, r)
   | _ => ([], .other)
 
-/-- The item `(types (START STOP "x" TYPE) ...)`: the types of the binders. -/
+/-- The item `(types (START STOP "x" TYPE) ...)`: the types of the parameters. -/
 def typeItem : Sexp → Except Error (List TypeHint)
   | .list (.atom "types" :: ts) => ts.mapM fun
     | .list [a, b, x, t] => return ⟨← nat a, ← nat b, ← name x, ← ty t⟩
     | x => .error (.notA x .paramType)
   | _ => .ok []
 
-/-- The types of the binders in the program `s`, from its item `(types ...)`. -/
+/-- The types of the parameters in the program `s`, from its item `(types ...)`. -/
 def types (s : String) : Except Error (List TypeHint) := do
   match ← parse s with
   | .list (.atom "program" :: xs) => return (← xs.mapM typeItem).flatten

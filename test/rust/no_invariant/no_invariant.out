@@ -15,10 +15,6 @@ $ diva rust opt no_invariant.rs
 [exit 0]
 
 $ diva rust hints no_invariant.rs
-type of x#0 : int32
-type of x#6 : int32
-type of x#9 : int32
-type of x#15 : int32
 x#0 : 37
 x#1 : 0
 x#4 : [0, 18] ∪ 37

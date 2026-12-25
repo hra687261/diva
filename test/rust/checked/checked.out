@@ -15,49 +15,6 @@ $ diva rust opt checked.rs
 [exit 0]
 
 $ diva rust hints checked.rs
-type of a#0 : int8
-type of b#1 : int8
-type of %a#2 : int8
-type of %b#3 : int8
-type of %c#4 : int8
-type of %d#5 : int8
-type of a#8 : int32
-type of b#9 : int32
-type of %a#10 : int32
-type of %b#11 : int32
-type of q#13 : int32
-type of a#16 : uint8
-type of b#17 : uint8
-type of %a#18 : uint8
-type of %b#19 : uint8
-type of %c#20 : uint8
-type of x#23 : int64
-type of n#24 : uint32
-type of %x#25 : int64
-type of %n#26 : uint32
-type of %p#27 : int64
-type of %n#28 : uint32
-type of %p#29 : int64
-type of %n#32 : uint32
-type of %p#33 : int64
-type of %p#35 : int64
-type of %n#37 : uint32
-type of r#39 : int32
-type of r#41 : int32
-type of r#43 : int32
-type of r#50 : int32
-type of m#58 : int32
-type of r#64 : int32
-type of %a#66 : uint32
-type of %b#67 : uint32
-type of %c#68 : uint32
-type of d#70 : uint32
-type of r#73 : int32
-type of %a#76 : uint8
-type of %b#77 : uint8
-type of %c#78 : uint8
-type of r#81 : int32
-type of r#84 : int32
 a#0 : 100
 b#1 : 27
 b#1 : 28

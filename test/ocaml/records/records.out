@@ -25,20 +25,6 @@ $ diva ocaml opt records.ml
 [exit 0]
 
 $ diva ocaml hints records.ml
-type of p#3 : {int63; int63}
-type of q#5 : {int63; int63}
-type of a#7 : int63
-type of %t2#8 : {int63; int63}
-type of manhattan#14 : function
-type of %t5#15 : {int63; int63}
-type of on_axis#18 : function
-type of s#19 : {{int63; int63}; {int63; int63}}
-type of len#28 : int63
-type of c#29 : {int63; int63 ref}
-type of d#32 : {int63; int63 ref}
-type of counts#41 : int63
-type of r#42 : int63 ref
-type of bump#44 : function
 x#0 : 2
 x#0 : 0
 %t2#8 : {0; 2}
@@ -57,20 +43,6 @@ no function has a contract: write one in a `(*@ ... *)` comment after the functi
 [exit 1]
 
 $ diva ocaml hints --entry manhattan,on_axis records.ml
-type of p#3 : {int63; int63}
-type of q#5 : {int63; int63}
-type of a#7 : int63
-type of %t2#8 : {int63; int63}
-type of manhattan#14 : function
-type of %t5#15 : {int63; int63}
-type of on_axis#18 : function
-type of s#19 : {{int63; int63}; {int63; int63}}
-type of len#28 : int63
-type of c#29 : {int63; int63 ref}
-type of d#32 : {int63; int63 ref}
-type of counts#41 : int63
-type of r#42 : int63 ref
-type of bump#44 : function
 x#0 : 2
 x#0 : 0
 x#0 : [-4611686018427387904, 4611686018427387903]
@@ -127,20 +99,6 @@ records.ml:38:1-55: `((a + len + if on_axis p then 1 else 0) * 100) + counts`: m
 [exit 1]
 
 $ diva ocaml hints --entry bump records.ml
-type of p#3 : {int63; int63}
-type of q#5 : {int63; int63}
-type of a#7 : int63
-type of %t2#8 : {int63; int63}
-type of manhattan#14 : function
-type of %t5#15 : {int63; int63}
-type of on_axis#18 : function
-type of s#19 : {{int63; int63}; {int63; int63}}
-type of len#28 : int63
-type of c#29 : {int63; int63 ref}
-type of d#32 : {int63; int63 ref}
-type of counts#41 : int63
-type of r#42 : int63 ref
-type of bump#44 : function
 x#0 : 2
 x#0 : 0
 %t2#8 : {0; 2}

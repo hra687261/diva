@@ -11,11 +11,6 @@ $ diva c opt weak_invariant.c
 [exit 0]
 
 $ diva c hints weak_invariant.c
-type of n#0 : int32
-type of s#1 : int32
-type of i#2 : int32
-type of s#10 : int32
-type of i#12 : int32
 n#0 : 5
 i#3 : 5
 s#4 : 0 ∪ [2, 2147483647]

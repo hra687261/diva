@@ -15,9 +15,6 @@ $ diva rust opt spec_loop.rs
 [exit 0]
 
 $ diva rust hints spec_loop.rs
-type of n#0 : int32
-type of i#1 : int32
-type of i#7 : int32
 n#0 : 5
 i#2 : 5
 i#5 : [0, 5]

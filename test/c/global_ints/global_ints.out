@@ -22,10 +22,6 @@ $ diva c opt global_ints.c
 [exit 0]
 
 $ diva c hints global_ints.c
-type of v#6 : int32
-type of i#12 : int32
-type of count#14 : int32
-type of i#21 : int32
 !0 : [10, 2147483647]
 !1 : 0 ∪ [10, 2147483647]
 _#2 : ()

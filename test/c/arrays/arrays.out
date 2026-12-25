@@ -32,13 +32,6 @@ $ diva c opt arrays.c
 [exit 0]
 
 $ diva c hints arrays.c
-type of i#5 : int32
-type of s#14 : int32
-type of i#15 : int32
-type of big#20 : int32
-type of s#32 : int32
-type of i#34 : int32
-type of i#43 : int32
 !0 : bool
 !0.length : 5
 !1 : [0, 26]

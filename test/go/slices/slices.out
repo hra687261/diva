@@ -59,24 +59,6 @@ $ diva go opt slices.go
 [exit 0]
 
 $ diva go hints slices.go
-type of s#0 : any
-type of n#1 : int64
-type of i#2 : int64
-type of s#21 : any
-type of i#23 : int64
-type of s#25 : any
-type of t#26 : int64
-type of v#35 : int64
-type of t#37 : int64
-type of a#45 : any
-type of s#50 : any
-type of t#68 : any
-type of u#73 : any
-type of e#74 : any
-type of e#75 : any
-type of w#79 : any
-type of x#92 : any
-type of y#107 : any
 s#0 : {array !3; 0; 0; 0}
 n#1 : 4
 s#3 : {array !3 | array !0; 0; [0, +∞]; [0, +∞]}

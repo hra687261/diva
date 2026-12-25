@@ -15,14 +15,6 @@ $ diva go opt struct_contract.go
 [exit 0]
 
 $ diva go hints struct_contract.go
-type of p#0 : {int32; int32}
-type of s#3 : {{int32; int32}; {int32; int32}}
-type of n#7 : int32
-type of c#8 : {int32; int32}
-type of c#14 : {int32; int32}
-type of c#16 : {int32; int32}
-type of q#19 : {int32; int32}
-type of s#20 : {{int32; int32}; {int32; int32}}
 p#0 : {1; 2}
 s#3 : {{0; 1}; {0; 4}}
 n#7 : ⊥

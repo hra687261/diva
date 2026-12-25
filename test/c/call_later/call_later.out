@@ -11,8 +11,6 @@ $ diva c opt call_later.c
 [exit 0]
 
 $ diva c hints call_later.c
-type of x#0 : int32
-type of x#3 : int32
 x#0 : 3
 x#3 : 3
 [exit 0]

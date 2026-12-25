@@ -19,14 +19,14 @@ scopes.
 - A contract may name the parameters, the globals defined before (`let x = ref v`), and in
   `ensures` the result. The header `r = f x y` names them. Any other name is an error.
 - A C loop invariant may name what is in scope in the loop body.
-- The types of the binders from a frontend (`TypeHint`) are keyed by the `Var` of each binder.
+- The parameter types from a frontend (`TypeHint`) are keyed by the `Var` of each parameter.
 -/
 
 namespace Diva
 
-/-- The type of a binder, as a frontend gives it: the span of its `fun` or `let`, its name in
-    the source, and its type. For the first parameter of a `let rec`, the span of the body.
-    `Resolve` gives the types by the `Var` of each binder. -/
+/-- The type of a parameter, as a frontend gives it: the span of its `fun`, its name in the
+    source, and its type. For the first parameter of a `let rec`, the span of the body.
+    `Resolve` gives the types by the `Var` of each parameter. -/
 structure TypeHint where
   start : Nat
   stop : Nat
@@ -37,7 +37,7 @@ structure TypeHint where
 /-- The program after the frontend: its top-level items, with their positions. -/
 structure Program where
   items : List (Item × Loc)
-  /-- The types of the binders that the frontend gives (`TypeHint`). -/
+  /-- The types of the parameters that the frontend gives (`TypeHint`). -/
   types : List (Var × Ty) := []
   /-- The first id that no name of the program has. A pass that adds names, such as
       `withEntries`, gives them the ids from `next` on. -/
@@ -73,7 +73,7 @@ abbrev Scope := List (String × Var)
 
 /-- What the resolution of an item knows besides the scope. -/
 structure Ctx where
-  /-- The types of the binders that the frontend gives. -/
+  /-- The types of the parameters that the frontend gives. -/
   types : List TypeHint := []
   /-- The invariants of the loops of the item, by the name of their function. -/
   invariants : Src.Invariants := []
@@ -84,7 +84,7 @@ structure State where
   next : Nat := Var.firstId
   /-- The next allocation site. -/
   site : Nat := 0
-  /-- The types of the binders found so far. -/
+  /-- The types of the parameters found so far. -/
   types : Array (Var × Ty) := #[]
   /-- The names without binder, with their `Var`s. -/
   free : List (String × Var) := []
@@ -125,7 +125,7 @@ def ctor (c : String) : M Var := do
   modify fun s => { s with ctors := (c, v) :: s.ctors }
   return v
 
-/-- Records the type of the binder `x` of `Var` `v`, if the frontend gives it: a type
+/-- Records the type of the parameter `x` of `Var` `v`, if the frontend gives it: a type
     hint with the span `sp` and the name `x`. -/
 def hint (ctx : Ctx) (sp : Span) (x : String) (v : Var) : M Unit :=
   match ctx.types.find? fun t => t.start == sp.start && t.stop == sp.stop && t.name == x with
@@ -156,7 +156,6 @@ partial def expr (ctx : Ctx) (sc : Scope) : Src.Expr → Loc → M Expr
   | .letin x a b, l => do
     let a ← expr ctx sc a (l.kid 0)
     let v ← bind x
-    hint ctx l.span x v
     return .letin v a (← expr ctx ((x, v) :: sc) b (l.kid 1))
   | .letrec f x b e, l => do
     let fv ← bind f
@@ -329,7 +328,6 @@ def item (types : List TypeHint) (sc refs grp : Scope) :
       | .val f e => do
         let e' ← expr ctx sc e l
         let fv ← bind f
-        hint ctx l.span f fv
         pure (Binding.val fv e', f, (splitLams e).1, (splitLams e').1)
       | .recFn f x e => do
         let fv ← fnVar f
@@ -384,7 +382,7 @@ def program (types : List TypeHint) (is : List (Src.Item × Loc)) :
 end Resolve
 
 /-- The program of the items `is` that a reader reads, after the frontend (`Resolve`).
-    `types` are the types of the binders that the frontend gives. -/
+    `types` are the types of the parameters that the frontend gives. -/
 def programOf (is : List (Src.Item × Loc)) (types : List TypeHint := []) :
     Except SrcError Program :=
   (Resolve.program types is).mapError fun (sp, kind) =>

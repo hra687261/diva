@@ -17,14 +17,6 @@ $ diva rust opt Cargo.toml
 [exit 0]
 
 $ diva rust hints Cargo.toml
-type of x#0 : int32
-type of x#3 : int8
-type of x#6 : int8
-type of y#7 : int32
-type of a#10 : int32
-type of b#11 : int32
-type of a#14 : int32
-type of b#15 : int32
 x#0 : [-2147483648, 2147483647]
 x#3 : [-128, 127]
 x#6 : [-128, 127]
@@ -45,14 +37,6 @@ no function has a contract: write one in the attributes `#[requires(...)]` and `
 [exit 1]
 
 $ diva rust hints --entry safe_div Cargo.toml
-type of x#0 : int32
-type of x#3 : int8
-type of x#6 : int8
-type of y#7 : int32
-type of a#10 : int32
-type of b#11 : int32
-type of a#14 : int32
-type of b#15 : int32
 x#0 : ⊥
 x#3 : ⊥
 x#6 : ⊥

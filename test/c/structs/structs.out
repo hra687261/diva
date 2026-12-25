@@ -11,17 +11,6 @@ $ diva c opt structs.c
 [exit 0]
 
 $ diva c hints structs.c
-type of p#0 : {int32; int32}
-type of d#1 : int32
-type of q#4 : {int32; int32}
-type of s#6 : {{int32; int32}; {int32; int32}}
-type of p#11 : {int32; int32}
-type of q#12 : {int32; int32}
-type of p#13 : {int32; int32}
-type of s#14 : {{int32; int32}; {int32; int32}}
-type of s#15 : {{int32; int32}; {int32; int32}}
-type of s#17 : {{int32; int32}; {int32; int32}}
-type of s#19 : {{int32; int32}; {int32; int32}}
 p#0 : {5; 2}
 d#1 : 1
 s#6 : {{1; 2}; {6; 10}}

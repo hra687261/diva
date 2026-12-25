@@ -11,9 +11,6 @@ $ diva c opt contracts.c
 [exit 0]
 
 $ diva c hints contracts.c
-type of x#0 : int32
-type of a#4 : int32
-type of b#5 : int32
 x#0 : 3
 a#4 : 1
 b#5 : 2

@@ -13,8 +13,6 @@ $ diva c opt int_conditions.c
 [exit 0]
 
 $ diva c hints int_conditions.c
-type of d#0 : int32
-type of z#4 : int32
 d#0 : 0
 z#4 : 0
 [exit 0]

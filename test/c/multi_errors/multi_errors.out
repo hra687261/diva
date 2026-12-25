@@ -13,11 +13,6 @@ $ diva c opt multi_errors.c lib.c
 [exit 0]
 
 $ diva c hints multi_errors.c lib.c
-type of x#1 : int32
-type of n#5 : int32
-type of d#6 : int32
-type of a#12 : int32
-type of b#14 : int32
 !0 : 0
 x#1 : 12
 n#5 : ⊥

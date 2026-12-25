@@ -11,11 +11,6 @@ $ diva c opt loop_contract.c
 [exit 0]
 
 $ diva c hints loop_contract.c
-type of n#0 : int32
-type of s#1 : int32
-type of i#2 : int32
-type of s#10 : int32
-type of i#12 : int32
 n#0 : 10
 i#3 : 10
 s#4 : [0, 2147483647]

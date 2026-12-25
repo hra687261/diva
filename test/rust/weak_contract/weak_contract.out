@@ -15,7 +15,6 @@ $ diva rust opt weak_contract.rs
 [exit 0]
 
 $ diva rust hints weak_contract.rs
-type of x#0 : int32
 x#0 : 3
 x#0 : 4
 [exit 0]

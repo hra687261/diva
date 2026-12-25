@@ -19,11 +19,6 @@ $ diva c opt global_arrays.c
 [exit 0]
 
 $ diva c hints global_arrays.c
-type of i#7 : int32
-type of s#13 : int32
-type of i#14 : int32
-type of s#22 : int32
-type of i#24 : int32
 !0 : [0, 3] ∪ 11
 !0.length : 4
 !1 : [0, 2147483647]

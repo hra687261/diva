@@ -11,30 +11,6 @@ $ diva c opt invariants.c
 [exit 0]
 
 $ diva c hints invariants.c
-type of n#0 : int32
-type of i#1 : int32
-type of i#7 : int32
-type of n#10 : int32
-type of s#11 : int32
-type of i#12 : int32
-type of s#20 : int32
-type of i#22 : int32
-type of n#25 : int32
-type of n#31 : int32
-type of n#34 : int32
-type of s#35 : int32
-type of i#36 : int32
-type of j#43 : int32
-type of i#47 : int32
-type of s#53 : int32
-type of j#55 : int32
-type of n#58 : int32
-type of i#59 : int32
-type of i#65 : int32
-type of s#68 : int32
-type of k#69 : int32
-type of s#81 : int32
-type of k#83 : int32
 n#0 : 3
 i#2 : 3
 i#5 : [0, 3]

@@ -11,11 +11,6 @@ $ diva ocaml opt record_contract.ml
 [exit 0]
 
 $ diva ocaml hints record_contract.ml
-type of p#0 : {int63; int63}
-type of swap#3 : function
-type of s#5 : {{int63; int63}; {int63; int63}}
-type of height#9 : function
-type of q#11 : {int63; int63}
 p#0 : {1; 2}
 s#5 : {{2; 1}; {0; 5}}
 [exit 0]

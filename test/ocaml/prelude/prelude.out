@@ -35,15 +35,6 @@ $ diva ocaml opt prelude.ml
 [exit 0]
 
 $ diva ocaml hints prelude.ml
-type of l#49 : int63 list
-type of n#50 : int63
-type of s#66 : int63
-type of x#68 : int63
-type of m#78 : int63 list
-type of r#79 : int63 list
-type of f#92 : int63
-type of h#93 : int63
-type of o#94 : int63
 %p1#0 : {1; 2}
 %p2#3 : {3; 4}
 x#6 : -5

@@ -11,9 +11,6 @@ $ diva c opt spec_loop.c
 [exit 0]
 
 $ diva c hints spec_loop.c
-type of n#0 : int32
-type of i#1 : int32
-type of i#7 : int32
 n#0 : 5
 i#2 : 5
 i#5 : [0, 5]

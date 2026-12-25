@@ -11,9 +11,6 @@ $ diva c opt array_prove.c
 [exit 0]
 
 $ diva c hints array_prove.c
-type of x#0 : int32
-type of i#10 : int32
-type of i#19 : int32
 x#0 : 1
 !0 : [0, 3]
 !0.length : 3

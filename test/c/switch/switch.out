@@ -11,15 +11,6 @@ $ diva c opt switch.c
 [exit 0]
 
 $ diva c hints switch.c
-type of m#0 : int32
-type of n#5 : int32
-type of s#6 : int32
-type of i#7 : int32
-type of i#16 : int32
-type of s#20 : int32
-type of s#22 : int32
-type of i#24 : int32
-type of s#26 : int32
 m#0 : 2
 m#0 : 4
 m#0 : 5

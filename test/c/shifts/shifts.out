@@ -11,13 +11,6 @@ $ diva c opt shifts.c
 [exit 0]
 
 $ diva c hints shifts.c
-type of a#0 : int32
-type of u#6 : uint32
-type of x#9 : int32
-type of x#10 : int32
-type of u#11 : uint32
-type of u#12 : uint32
-type of n#23 : int32
 a#0 : 5
 u#6 : 0
 [exit 0]

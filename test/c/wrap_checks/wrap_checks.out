@@ -11,10 +11,6 @@ $ diva c opt wrap_checks.c
 [exit 0]
 
 $ diva c hints wrap_checks.c
-type of u#0 : uint32
-type of u#1 : uint32
-type of big#2 : int64
-type of c#4 : int8
 [exit 0]
 
 $ diva c cert --check wrap_checks.c

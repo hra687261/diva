@@ -95,8 +95,6 @@ type function struct {
 	// the join functions `%k` of the function, its loops `("%loop" TYPE ...)`, their
 	// invariants `("%loop" TERM ...)`, and the bytes of the loops without invariants
 	joins, loopTys, loopInvs, bareLoops []string
-	// the type hints of the locals bound so far
-	hints []string
 }
 
 // loopJumps is the code of `break` and `continue` in a loop or a `switch`. `label` is the
@@ -309,17 +307,6 @@ func (f *function) local(id *ast.Ident) string {
 		unsupported(id, "this name")
 	}
 	return x
-}
-
-// letin is `let x = a in b`. If `x` is a local, its type hint is recorded. `_` names no
-// local, even when a Go local is called `_`.
-func (f *function) letin(n ast.Node, x, a, b string) string {
-	for obj, y := range f.names {
-		if y == x && x != "_" {
-			f.hints = append(f.hints, list(f.at(n), str(x), machineType(n, obj.Type())))
-		}
-	}
-	return f.translator.letin(n, x, a, b)
 }
 
 // define gives a name to the local that `id` defines.
@@ -1513,7 +1500,7 @@ func (f *function) stmtsThen(ss []ast.Stmt, k func() string) string {
 	return ""
 }
 
-// translateFunc is the item of the function `d`, and the hints of its locals.
+// translateFunc is the item of the function `d`, and the hints of its parameters.
 func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []string) {
 	f := &function{translator: t, decl: d, names: map[types.Object]string{}, used: t.globalNames()}
 	sig := t.info.Defs[d.Name].(*types.Func).Type().(*types.Signature)
@@ -1553,14 +1540,14 @@ func (t *translator) translateFunc(d *ast.FuncDecl, head string) (string, []stri
 	// a function without a result ends with `()`
 	code := f.stmts(d.Body.List, t.unit(d.Body))
 	if named != nil {
-		code = f.letin(d.Body, resultName, f.zero(named, f.result.Type()), code)
+		code = t.letin(d.Body, resultName, f.zero(named, f.result.Type()), code)
 	}
 	// a stub `{ panic(...) }` is `assert false` with the bytes of the whole body: `synth`
 	// replaces them by the new body
 	if f.isStub(d.Body) {
 		code = t.node("assert", d.Body, t.node("bool", d.Body, "false"))
 	}
-	hints := f.hints
+	var hints []string
 	var paramTypes []string
 	for i := len(params) - 1; i >= 1; i-- {
 		code = t.lam(d, names[i], code)
@@ -1775,13 +1762,12 @@ func program(fset *token.FileSet, srcs []*source) string {
 			hints = append(hints, h...)
 		}
 	}
+	items = append(items, list(append([]string{"types"}, hints...)...))
 	if main != nil {
 		f := &function{translator: t, decl: main, names: map[types.Object]string{}, used: t.globalNames(), main: true}
 		code := f.stmts(main.Body.List, t.unit(main.Body))
 		items = append(items, list("expr", code, list(append([]string{"info"}, f.bodyInfo()...)...)))
-		hints = append(hints, f.hints...)
 	}
-	items = append(items, list(append([]string{"types"}, hints...)...))
 	t.checkAnnotations()
 	return list(items...)
 }

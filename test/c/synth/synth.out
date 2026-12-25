@@ -13,8 +13,6 @@ $ diva c opt synth.c
 [exit 0]
 
 $ diva c hints synth.c
-type of a#0 : int32
-type of b#1 : int32
 a#0 : 3
 b#1 : 4
 [exit 0]

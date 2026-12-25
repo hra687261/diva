@@ -15,37 +15,6 @@ $ diva rust opt methods.rs
 [exit 0]
 
 $ diva rust hints methods.rs
-type of a#0 : int32
-type of b#1 : int32
-type of %self#3 : int32
-type of x#6 : int64
-type of lo#7 : int64
-type of hi#8 : int64
-type of %self#9 : int64
-type of %other#10 : int64
-type of %self#11 : int64
-type of %other#12 : int64
-type of c#14 : [0, 1114111]
-type of s#15 : uint32
-type of %self#19 : [0, 1114111]
-type of %self#23 : [0, 1114111]
-type of s#25 : uint32
-type of %self#27 : [0, 1114111]
-type of s#29 : uint32
-type of %self#31 : [0, 1114111]
-type of s#33 : uint32
-type of %self#36 : int32
-type of %self#38 : int32
-type of a#40 : int32
-type of b#43 : int64
-type of c#48 : uint32
-type of %self#49 : uint8
-type of %self#51 : uint8
-type of d#55 : int32
-type of %self#57 : int32
-type of %self#58 : int32
-type of %self#60 : [0, 1114111]
-type of e#62 : int32
 a#0 : 3
 b#1 : 10
 x#6 : 50

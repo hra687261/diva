@@ -11,10 +11,6 @@ $ diva ocaml opt lib.ml multi_spec.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_spec.ml
-type of x#0 : int63
-type of Lib.inc#2 : function
-type of x#3 : int63
-type of next#4 : function
 x#0 : 3
 x#3 : 3
 [exit 0]

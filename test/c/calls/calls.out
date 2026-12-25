@@ -11,11 +11,6 @@ $ diva c opt calls.c
 [exit 0]
 
 $ diva c hints calls.c
-type of a#1 : int32
-type of b#2 : int32
-type of n#6 : int32
-type of x#9 : int32
-type of x#12 : int32
 a#1 : [-∞, -1] ∪ [1, +∞]
 $gcd#0 : [-∞, +∞]
 b#2 : [-∞, +∞]

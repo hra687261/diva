@@ -11,12 +11,6 @@ $ diva ocaml opt raise_prove.ml
 [exit 0]
 
 $ diva ocaml hints raise_prove.ml
-type of x#0 : int63
-type of next#3 : function
-type of x#5 : int63
-type of guarded#9 : function
-type of x#11 : int63
-type of wrong#13 : function
 x#0 : ⊥
 x#5 : ⊥
 x#11 : ⊥

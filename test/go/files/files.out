@@ -15,7 +15,6 @@ $ diva go opt files.go twice.go
 [exit 0]
 
 $ diva go hints files.go twice.go
-type of x#1 : int64
 !0 : 1
 x#1 : 5
 [exit 0]

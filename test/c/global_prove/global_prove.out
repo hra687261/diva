@@ -16,7 +16,6 @@ $ diva c opt global_prove.c
 [exit 0]
 
 $ diva c hints global_prove.c
-type of v#7 : int32
 !0 : [10, 2147483647]
 !1 : 0
 _#2 : ()

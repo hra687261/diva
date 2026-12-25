@@ -15,9 +15,6 @@ $ diva go opt spec_loop.go
 [exit 0]
 
 $ diva go hints spec_loop.go
-type of n#0 : int32
-type of i#1 : int32
-type of i#7 : int32
 n#0 : 5
 i#2 : 5
 i#5 : [0, 5]

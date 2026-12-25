@@ -11,15 +11,6 @@ $ diva c opt struct_contract.c
 [exit 0]
 
 $ diva c hints struct_contract.c
-type of p#0 : {int32; int32}
-type of p#4 : {int32; int32}
-type of d#5 : int32
-type of p#6 : {int32; int32}
-type of s#9 : {{int32; int32}; {int32; int32}}
-type of p#13 : {int32; int32}
-type of p#16 : {int32; int32}
-type of s#17 : {{int32; int32}; {int32; int32}}
-type of q#18 : {int32; int32}
 p#0 : {3; 4}
 p#4 : {3; 4}
 d#5 : 7

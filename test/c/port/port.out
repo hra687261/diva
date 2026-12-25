@@ -11,9 +11,6 @@ $ diva c opt port.c
 [exit 0]
 
 $ diva c hints port.c
-type of x#0 : int32
-type of lo#1 : int32
-type of hi#2 : int32
 x#0 : 5
 lo#1 : 0
 hi#2 : 10

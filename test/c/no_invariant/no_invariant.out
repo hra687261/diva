@@ -11,10 +11,6 @@ $ diva c opt no_invariant.c
 [exit 0]
 
 $ diva c hints no_invariant.c
-type of x#0 : int32
-type of x#6 : int32
-type of x#9 : int32
-type of x#15 : int32
 x#0 : 37
 x#1 : 0
 x#4 : [0, 18] ∪ 37

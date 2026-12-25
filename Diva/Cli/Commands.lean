@@ -97,17 +97,17 @@ def print (sm : SourceMap)
 
 /-- The program that `read` reads in `sm`, with a call of each entry point of `entries`,
     and the values of the arguments of these calls (`withEntries`). The values come from
-    the types of the binders, `types` (from the frontend). Also gives the join points of
-    C (`Program.joins`) and the types of the names (`Program.types`). -/
+    the types of the parameters, `types` (from the OCaml frontend). Also gives the join
+    points of C (`Program.joins`). -/
 def readEntries (read : Reader) (sm : SourceMap)
     (types : List TypeHint) (entries : List String) :
-    Except Result (LExpr × AEnv ItvUnion × List Var × List (Var × Ty)) :=
+    Except Result (LExpr × AEnv ItvUnion × List Var) :=
   match read.program sm.text types with
   | .error e => .error (parseError sm e)
   | .ok p =>
     let ⟨e, l⟩ := p.lexpr
     match withEntries entries p.types p.next e l with
-    | .ok (le, σ) => .ok (le, σ, p.joins, p.types)
+    | .ok (le, σ) => .ok (le, σ, p.joins)
     | .error msg => .error { err := [Note.entries msg], code := 1 }
 
 /-- What the analysis finds in the program `sm` (`Report.report`), or the error that stops
@@ -118,7 +118,7 @@ def outcome (sm : SourceMap)
     (fuel : Option Nat := none) : Except Result (Report.Outcome ItvUnion) :=
   match readEntries read sm types entries with
   | .error r => .error r
-  | .ok (⟨e, l⟩, σ, joins, _) => .ok (Report.report σ e (l := l) (fuel := fuel) (joins := joins))
+  | .ok (⟨e, l⟩, σ, joins) => .ok (Report.report σ e (l := l) (fuel := fuel) (joins := joins))
 
 /-- The result of `analyze` for the outcome `o`, with the entry points `entries`. Exit code 0
     if the program can't fail, 1 otherwise. Code 0 may come from the unproved `mayFailExt`, and
@@ -167,7 +167,7 @@ def brokenRequires (sm : SourceMap)
     (fuel : Option Nat := none) : List Note :=
   match readEntries read sm types [] with
   | .error _ => []
-  | .ok (⟨e, l⟩, σ, joins, _) => [.brokenRequires sm (Report.brokenRequires σ e (l := l) (fuel := fuel) (joins := joins))]
+  | .ok (⟨e, l⟩, σ, joins) => [.brokenRequires sm (Report.brokenRequires σ e (l := l) (fuel := fuel) (joins := joins))]
 
 /-- `diva analyze --oracle`: parse the program `sm`, and ask `oracle` for hints, at most
     `rounds` times, until the program is safe with them (`Oracle.consult`). Print each
@@ -178,7 +178,7 @@ def analyzeOracle [Monad m] (oracle : String → m String) (rounds : Nat) (sm : 
     (fuel : Option Nat := none) : m Result :=
   match readEntries read sm types entries with
   | .error r => return r
-  | .ok (⟨e, l⟩, σ, joins, _) => do
+  | .ok (⟨e, l⟩, σ, joins) => do
     let (rs, H) ← Oracle.consult oracle σ e rounds (if sm.files.isEmpty then none else some ⟨sm, l⟩) fuel joins
     let shown := rs.zipIdx.map fun (r, i) => Line.note (.oracleRound i r.hints r.error r.accepted)
     let fixed := (rs.getLast?.map (·.hints)).getD []
@@ -221,10 +221,9 @@ def hints (sm : SourceMap)
     : Result :=
   match readEntries read sm types entries with
   | .error r => r
-  | .ok (⟨e, _⟩, σ, _, tys) =>
+  | .ok (⟨e, _⟩, σ, _) =>
     let (H, E, R) := inferAll σ e (ext := true)
-    let hs : List String := tys.map (fun (x, t) => s!"type of {x.text} : {t.text}") ++
-      H.map (fun (x, a) => s!"{x} : {a}") ++
+    let hs : List String := H.map (fun (x, a) => s!"{x} : {a}") ++
       E.map (fun ((x, s), c) => c.text x s) ++ R.flatMap fun (x, fs) => fs.map (Diff.text x)
     { out := hs.map Line.data }
 

@@ -11,10 +11,6 @@ $ diva c opt params.c
 [exit 0]
 
 $ diva c hints params.c
-type of x#0 : int32
-type of y#1 : int32
-type of x#5 : int32
-type of x#10 : int32
 x#0 : ⊥
 y#1 : ⊥
 x#5 : ⊥
@@ -50,10 +46,6 @@ params.c:6:25-29: `1 / x`: possible division by zero (divisor: [-2147483648, 214
 [exit 1]
 
 $ diva c hints --entry avg,safe,inv params.c
-type of x#0 : int32
-type of y#1 : int32
-type of x#5 : int32
-type of x#10 : int32
 x#0 : [-2147483648, 2147483647]
 y#1 : [-2147483648, 2147483647]
 x#5 : [-2147483648, 2147483647]

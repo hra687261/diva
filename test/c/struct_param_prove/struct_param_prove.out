@@ -11,14 +11,6 @@ $ diva c opt struct_param_prove.c
 [exit 0]
 
 $ diva c hints struct_param_prove.c
-type of p#0 : {int32; int32}
-type of p#3 : {int32; int32}
-type of d#4 : int32
-type of q#5 : {int32; int32}
-type of q#6 : {int32; int32}
-type of p#11 : {int32; int32}
-type of p#15 : {int32; int32}
-type of p#20 : {int32; int32}
 p#0 : {-3; 4}
 p#3 : {-3; 4}
 d#4 : 2

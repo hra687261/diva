@@ -13,9 +13,6 @@ $ diva ocaml opt overflow.ml
 [exit 0]
 
 $ diva ocaml hints overflow.ml
-type of n#1 : int63
-type of x#5 : int32
-type of next32#7 : function
 n#1 : [0, 10]
 $sum#0 : [0, 4611686018427387903]
 x#5 : 2147483647

@@ -15,8 +15,6 @@ $ diva rust opt spec.rs
 [exit 0]
 
 $ diva rust hints spec.rs
-type of n#1 : int32
-type of n#6 : int32
 n#1 : [-2147483648, 3]
 $count#0 : [0, 2147483647]
 _#2 : ()

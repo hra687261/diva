@@ -11,8 +11,6 @@ $ diva c opt nonzero.c
 [exit 0]
 
 $ diva c hints nonzero.c
-type of a#0 : int32
-type of b#1 : int32
 a#0 : 7
 b#1 : 2
 [exit 0]

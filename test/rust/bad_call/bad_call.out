@@ -17,7 +17,6 @@ $ diva rust opt bad_call.rs
 [exit 0]
 
 $ diva rust hints bad_call.rs
-type of x#0 : int32
 x#0 : 2000
 [exit 0]
 

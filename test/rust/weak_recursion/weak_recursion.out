@@ -15,7 +15,6 @@ $ diva rust opt weak_recursion.rs
 [exit 0]
 
 $ diva rust hints weak_recursion.rs
-type of n#1 : int32
 n#1 : [-1, 10]
 $sum#0 : [0, 2147483647]
 _#2 : ()

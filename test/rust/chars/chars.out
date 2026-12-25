@@ -15,11 +15,6 @@ $ diva rust opt chars.rs
 [exit 0]
 
 $ diva rust hints chars.rs
-type of c#0 : [0, 1114111]
-type of b#3 : uint8
-type of a#6 : [0, 1114111]
-type of big#7 : uint8
-type of z#8 : int32
 c#0 : 97
 b#3 : 122
 [exit 0]

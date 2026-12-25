@@ -13,8 +13,6 @@ $ diva ocaml opt lib.ml multi_synth.ml
 [exit 0]
 
 $ diva ocaml hints lib.ml multi_synth.ml
-type of x#0 : any
-type of Lib.twice#1 : function
 x#0 : 4
 [exit 0]
 

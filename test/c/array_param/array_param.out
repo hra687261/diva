@@ -22,18 +22,6 @@ $ diva c opt array_param.c
 [exit 0]
 
 $ diva c hints array_param.c
-type of a#0 : any
-type of %set_a#1 : any
-type of n#2 : int32
-type of s#3 : int32
-type of i#4 : int32
-type of s#13 : int32
-type of i#15 : int32
-type of a#17 : any
-type of %set_a#18 : any
-type of n#19 : int32
-type of i#20 : int32
-type of i#30 : int32
 a#0 : array !0
 %set_a#1 : array !2
 n#2 : 3

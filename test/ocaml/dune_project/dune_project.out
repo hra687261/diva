@@ -11,8 +11,6 @@ $ diva ocaml opt dune
 [exit 0]
 
 $ diva ocaml hints dune
-type of x#0 : int63
-type of Util.next#2 : function
 x#0 : 3
 [exit 0]
 

@@ -15,8 +15,6 @@ $ diva rust opt Cargo.toml
 [exit 0]
 
 $ diva rust hints Cargo.toml
-type of x#0 : int32
-type of x#3 : int32
 x#0 : 3
 x#3 : 3
 [exit 0]

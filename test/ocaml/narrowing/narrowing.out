@@ -11,14 +11,6 @@ $ diva ocaml opt narrowing.ml
 [exit 0]
 
 $ diva ocaml hints narrowing.ml
-type of a#0 : any
-type of x#1 : int63
-type of shifted#3 : function
-type of y#4 : int63
-type of z#5 : int63
-type of outside#7 : function
-type of x#8 : int63
-type of neither#10 : function
 !0 : 0
 !0.length : 11
 x#1 : 3

@@ -13,9 +13,6 @@ $ diva ocaml opt synth.ml
 [exit 0]
 
 $ diva ocaml hints synth.ml
-type of a#0 : any
-type of b#1 : any
-type of max#2 : function
 a#0 : 3
 b#1 : 4
 [exit 0]

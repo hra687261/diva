@@ -15,20 +15,6 @@ $ diva rust opt bits.rs
 [exit 0]
 
 $ diva rust hints bits.rs
-type of x#0 : int32
-type of k#1 : uint32
-type of a#2 : int32
-type of b#5 : int32
-type of c#9 : int32
-type of d#10 : int32
-type of e#12 : int32
-type of g#16 : int32
-type of k#31 : uint32
-type of u#36 : uint32
-type of k#37 : uint32
-type of r#44 : uint32
-type of r#45 : uint32
-type of r#46 : uint32
 x#0 : 1000
 k#1 : 3
 k#31 : 4
