@@ -10,7 +10,7 @@ endif
 .PHONY: all test test-update init
 
 all:
-	lake build
+	lake build --wfail
 	frontend/ocaml/build.sh
 	frontend/rust/build.sh
 	frontend/go/build.sh
@@ -22,7 +22,7 @@ JOBS = $(patsubst -j%,-j %,$(filter-out -j,$(filter -j%,$(MAKEFLAGS))))
 STATSARG = $(if $(STATS),--stats$(if $(filter-out 1,$(STATS)),=$(STATS)))
 
 test: all
-	lake build DivaTest
+	lake build --wfail DivaTest
 	test/cli.sh $(JOBS) $(UPDATE) $(STATSARG)
 
 test-update: UPDATE = --update
