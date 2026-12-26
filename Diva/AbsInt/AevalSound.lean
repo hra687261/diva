@@ -1248,7 +1248,7 @@ theorem field_mem [NumDomain A] {a : AVal A} {v₀ v : Value} {i : Nat} (ha : a.
       have hm := AVal.mem_record ha
       simp only [Flat.mem] at hm
       cases hf : a.fields with
-      | none => simp only [hm.1, if_true]; exact AVal.mem_top _
+      | none => simp only [hm.1, ite_true]; exact AVal.mem_top _
       | some ws =>
         rw [hf] at hm
         obtain ⟨w', hw', hm'⟩ := Flat.memFields_get hm.2 hv
@@ -1674,7 +1674,7 @@ theorem bound_sound [NumDomain A] {x : Var} {f : Diff Node A} {d : A} {ρ : Env}
       obtain ⟨rfl, rfl⟩ := ha
       simp only [Option.some.injEq] at hb
       subst hb
-      simp only [Signed.val, Term.isZero_var, Signed.var, Bool.false_eq_true, ↓reduceIte, Term.val] at hf
+      simp only [Signed.val, Term.isZero_var, Bool.false_eq_true, ↓reduceIte, Term.val] at hf
       rw [show ∀ m : Int, m - -m = 2 * m by omega] at hf
       have hlo := shr_sound (sub_sound (const_sound 0) hf) (const_sound 1) (by decide)
       rw [show (0 : Int) - 2 * intOf ρ x = 2 * -intOf ρ x by omega, shr_half] at hlo

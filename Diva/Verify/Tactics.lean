@@ -392,12 +392,12 @@ theorem elemsIn_setV {μ : Store} {b : Value} {p : Int → Prop} (he : μ.elemsI
   · by_cases hlm : l = m
     · subst hlm
       rw [hm] at h; cases h
-      refine ⟨l, c.set i.toNat (.int x), rfl, by simp [List.getElem?_set, hm], ?_⟩
+      refine ⟨l, c.set i.toNat (.int x), rfl, by simp [hm], ?_⟩
       intro v hv
       rcases List.mem_or_eq_of_mem_set hv with hv | rfl
       · exact hc v hv
       · exact ⟨x, rfl, hx⟩
-    · exact ⟨m, c, rfl, by simp [List.getElem?_set, hlm, hm], hc⟩
+    · exact ⟨m, c, rfl, by simp [hlm, hm], hc⟩
   · exact ⟨m, c, rfl, hm, hc⟩
 
 /-- A read after a write: the written integer at the same place, else the element before. -/
@@ -409,21 +409,21 @@ theorem elem_setV (μ : Store) (l m : Nat) (i j x : Int) :
   simp only [setV, Store.elem, Store.alen, Store.cells]
   cases h : μ[l]? with
   | none =>
-    refine ⟨fun ⟨rfl, _, _, hi⟩ => by simp [h] at hi; omega, fun _ _ => rfl⟩
+    refine ⟨fun ⟨rfl, _, _, hi⟩ => by simp at hi; omega, fun _ _ => rfl⟩
   | some c =>
     simp only
     constructor
     · rintro ⟨rfl, rfl, h0, hi⟩
-      simp only [h, Option.getD_some] at hi
-      simp [h0, hi, List.getElem?_set, h, Int.toNat_lt h0 |>.mpr hi]
+      simp only [Option.getD_some] at hi
+      simp [h0, hi, h, Int.toNat_lt h0 |>.mpr hi]
     · intro hne hj
       by_cases hok : 0 ≤ i ∧ i < c.length
       · simp only [hok, and_self, ite_true]
         by_cases hlm : l = m
         · subst hlm
           have hij : i.toNat ≠ j.toNat := by omega
-          simp [h, List.getElem?_set, hij]
-        · simp [List.getElem?_set, hlm]
+          simp [h, hij]
+        · simp [hlm]
       · simp only [hok, ite_false]
 
 
@@ -446,7 +446,7 @@ theorem elem_setV_cases (μ : Store) (l m : Nat) (i j x : Int) : 0 ≤ j →
       | some c =>
         simp only [h, Option.getD_some] at hi
         simp only
-        rw [if_neg (by omega)]
+        rw [ite_eq_right (by omega)]
     · exact (elem_setV μ l m i j x).2 hd hj
 
 /-- `simp` with the lemmas of `store_simp`. -/

@@ -536,12 +536,12 @@ private theorem two_pow_le {k l : Nat} (h : k ≤ l) : (2 : Int) ^ k ≤ 2 ^ l :
 theorem inBits_bitLen (n : Int) : Bits.InBits (bitLen n) n := by
   unfold Bits.InBits bitLen
   by_cases hn : n < 0
-  · simp only [hn, if_true]
+  · simp only [hn, ite_true]
     have h := Int.ofNat_lt.mpr (@Nat.lt_log2_self (-n - 1).toNat)
     simp only [Int.natCast_pow, Int.cast_ofNat_Int] at h
     generalize (2 : Int) ^ ((-n - 1).toNat.log2 + 1) = p at h ⊢
     omega
-  · simp only [hn, if_false]
+  · simp only [hn, ite_false]
     have h := Int.ofNat_lt.mpr (@Nat.lt_log2_self n.toNat)
     simp only [Int.natCast_pow, Int.cast_ofNat_Int] at h
     generalize (2 : Int) ^ (n.toNat.log2 + 1) = p at h ⊢
